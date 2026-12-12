@@ -13,6 +13,9 @@ import { UserGlyph } from "@/components/shared/rate-pill";
 import { Facehash } from "@/components/shared/facehash";
 import { facehashInk } from "@/lib/shared/facehash-colour";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
+import { ChainGlyph } from "@/components/shared/chain-toggle";
+import { protocolBrand } from "@/lib/shared/protocols";
+import type { ChainId } from "@/lib/shared/chains";
 import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_ONE_STATION,
@@ -159,6 +162,8 @@ export const KM = "max(1, var(--one-k))";
 const ICON = 18;
 /** Interest's dots: a fraction of the value moving, no mark. */
 const ICON_SMALL = 8;
+/** A "+N more" pill's width after a line's first icons. */
+const MORE_W = 26;
 /** An icon's scale with the zoom, as a station's (Miles, 12 Dec 2026). */
 const ICON_Z = "var(--one-z, 1) * max(1, var(--one-k, 1))";
 
@@ -304,6 +309,41 @@ export function RailOneStill({
         <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} />
       </div>
     </div>
+  );
+}
+
+/** `bg-brand-zone`'s tint (app/globals.css) as an SVG fill. */
+const BRAND_ZONE =
+  "oklch(calc(var(--brand-zone-l) + var(--brand-zone-blue-l) * var(--brand-blue) * var(--brand-strength, 1)) " +
+  "calc((var(--brand-zone-c) + var(--brand-zone-blue-c) * var(--brand-blue)) * var(--brand-strength, 1)) " +
+  "var(--brand-hue, 0))";
+
+function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
+  const hue = protocolBrand(wall.protocol)?.hue;
+  const { x, y, w, h } = wall.box;
+  const g = 16;
+  // All SVG: a foreignObject's HTML is placed wrongly under a transform in
+  // WebKit.
+  return (
+    <g
+      aria-hidden="true"
+      pointerEvents="none"
+      className="text-brand-mark"
+      style={{
+        ["--brand-hue" as string]: hue ?? 0,
+        ["--brand-blue" as string]: Math.max(0, 1 - Math.abs((hue ?? 0) - 260) / 45),
+        ...(hue == null ? { ["--brand-strength" as string]: 0 } : {}),
+      }}
+      data-one-wall=""
+    >
+      <rect x={x} y={y} width={w} height={h} rx={w / 2} style={{ fill: BRAND_ZONE }} />
+      <svg x={x + (w - g) / 2} y={y + 12} width={g} height={g} overflow="visible">
+        <ProtocolIcon id={wall.protocol} className="size-4" />
+      </svg>
+      <svg x={x + (w - g) / 2} y={y + h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
+        <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
+      </svg>
+    </g>
   );
 }
 
@@ -567,17 +607,22 @@ export function Drawing({
             );
           return (
             <g key={l.id} {...part(l.select)}>
-              {(l.bridges ?? []).map(([x, y]) => (
-                <line
-                  key={`${x}:${y}`}
-                  x1={x - 9}
-                  y1={y}
-                  x2={x + 9}
-                  y2={y}
-                  stroke={groundAt([x, y])}
-                  style={sw(LANE_W + 8)}
-                />
-              ))}
+              {(l.bridges ?? []).map(([x, y]) => {
+                // Along the lane where it crosses: across a level line on
+                // an upright one (a trunk over the lines under it).
+                const up = l.points.some((p, i) => i > 0 && p[0] === x && l.points[i - 1][0] === x);
+                return (
+                  <line
+                    key={`${x}:${y}`}
+                    x1={up ? x : x - 9}
+                    y1={up ? y - 9 : y}
+                    x2={up ? x : x + 9}
+                    y2={up ? y + 9 : y}
+                    stroke={groundAt([x, y])}
+                    style={sw(LANE_W + 8)}
+                  />
+                );
+              })}
               {(() => {
                 const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
                 // A link with no value on it: a footpath's thin line.
@@ -690,6 +735,10 @@ export function Drawing({
             </g>
           );
         })}
+
+        {/* The protocol's bar over the address's lines, where they enter
+            the protocol: the card's sidebar, its mark and the chain's. */}
+        {view.wall && <Wall wall={view.wall} />}
 
         {/* The stations, as on the Tube map (ui-jobs 1000): a circle on each
             line a station serves, an interchange's circles joined by a
@@ -1244,7 +1293,15 @@ export function Labels({
                   transform: "translate(0, -50%) rotate(180deg)",
                   whiteSpace: "nowrap",
                 }
-              : place(t.at, t.anchor)),
+              : t.along === "axis"
+                ? {
+                    position: "absolute",
+                    ...at(t.at),
+                    writingMode: "vertical-rl",
+                    transform: "translate(-50%, 0) rotate(180deg)",
+                    whiteSpace: "nowrap",
+                  }
+                : place(t.at, t.anchor)),
             fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13),
             ...halo,
           }}
@@ -1261,14 +1318,14 @@ export function Labels({
             // A setting's mark on the heading, its own press (Aave's E-Mode,
             // ui-jobs 998).
             <span
-              className="pointer-events-auto inline-flex cursor-pointer items-center gap-[0.3em] whitespace-nowrap font-semibold tracking-normal text-foreground"
+              className={`pointer-events-auto inline-flex cursor-pointer items-center gap-[0.3em] whitespace-nowrap font-semibold tracking-normal ${t.mark.off ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
               style={{ fontSize: fs(11, 9, 13) }}
               aria-label={t.mark.label}
               {...part(t.mark.select)}
               {...press(t.mark.select)}
               data-one-heading-mark={t.mark.select}
             >
-              <BoltSymbol />
+              <BoltSymbol off={t.mark.off} />
               {t.mark.text}
             </span>
           )}
@@ -1302,7 +1359,7 @@ export function Labels({
           key={`icon:${i.select}@${i.at}`}
           style={{
             ...place(i.at),
-            width: `calc(${i.small ? ICON_SMALL : ICON}px * ${ICON_Z})`,
+            width: `calc(${i.small ? ICON_SMALL : i.more != null ? MORE_W : ICON}px * ${ICON_Z})`,
             height: `calc(${i.small ? ICON_SMALL : ICON}px * ${ICON_Z})`,
             // Interest's dot: its line's ink, rimmed in the band's ground so a
             // bunch reads as beads (Miles, 12 Dec 2026).
@@ -1320,10 +1377,19 @@ export function Labels({
           data-one-icon-stop={i.select}
         >
           {/* Interest's: a dot per asset, named in its sheet (Miles, 12 Dec 2026). */}
-          {!i.small && (
-            <span className="flex h-full w-full [&_*]:!h-full [&_*]:!w-full">
-              <TokenChipIcon symbol={i.symbol} size={ICON} filterable={false} />
+          {i.more != null ? (
+            <span
+              className="flex h-full w-full items-center justify-center rounded-full bg-rb-200 font-semibold tabular-nums text-rb-800 dark:bg-rb-700 dark:text-rb-100"
+              style={{ fontSize: `calc(10px * ${ICON_Z})` }}
+            >
+              +{i.more}
             </span>
+          ) : (
+            !i.small && (
+              <span className="flex h-full w-full [&_*]:!h-full [&_*]:!w-full">
+                <TokenChipIcon symbol={i.symbol} size={ICON} filterable={false} />
+              </span>
+            )
           )}
         </span>
       ))}
@@ -1527,10 +1593,10 @@ export function railOneTriggerSwatch() {
 }
 
 /** A setting's mark on a heading: Aave's E-Mode bolt on a dark disc. */
-export function BoltSymbol() {
+export function BoltSymbol({ off = false }: { off?: boolean } = {}) {
   return (
     <svg viewBox="0 0 24 24" style={{ height: "1.1em", width: "1.1em" }} aria-hidden="true">
-      <circle cx={12} cy={12} r={12} fill="var(--rail-loop)" />
+      <circle cx={12} cy={12} r={12} fill={off ? "var(--rail-idle-text)" : "var(--rail-loop)"} />
       <path d="M13.2 4.5 7 13.2h4.4l-.8 6.3 6.4-8.9h-4.4z" fill="var(--background)" data-one-glyph="" />
     </svg>
   );

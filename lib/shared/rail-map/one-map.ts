@@ -263,13 +263,16 @@ export interface RailOneText {
   kind?: "muted" | "caps" | "critical";
   select?: string;
   /** Written along an upright line, reading bottom to top, beside it on
-   *  its right, its middle at `at` (ui-jobs 1000). */
-  along?: "up";
+   *  its right, its middle at `at` (ui-jobs 1000). `"axis"`: reading
+   *  bottom to top on the line's own axis, below where it ends, its top
+   *  end at `at` (Aave's credit delegate spur, ui-jobs 998). */
+  along?: "up" | "axis";
   /** Muted words after it ("market" after a market's name). */
   after?: string;
   /** A setting's mark after it, its own press (Aave's E-Mode on a market's
    *  heading, ui-jobs 998): its glyph, its words, and its name. */
-  mark?: { glyph: "bolt"; text: string; select: string; label: string };
+  /** `off`: the setting not on, its mark in an unused line's ink. */
+  mark?: { glyph: "bolt"; text: string; select: string; label: string; off?: true };
 }
 
 /** A count on the map: a route's transactions, another address's act (△,
@@ -380,6 +383,9 @@ export interface RailOneIcon {
   /** Drawn smaller: a fraction of the value moving, as interest is
    *  (Miles, 12 Dec 2026). */
   small?: true;
+  /** A pill naming how many more assets the line carries past its icons
+   *  (Miles, 12 Dec 2026); its sheet lists them. */
+  more?: number;
 }
 
 export interface RailOneMapView {
@@ -395,6 +401,10 @@ export interface RailOneMapView {
    *  the row's top circle (`label`); drawn and pressed as one station,
    *  centred on `at`. */
   hub: { at: Pt; circles: { at: Pt; idle?: true }[]; stem: Pt; annex?: Pt; label: Pt };
+  /** The protocol's bar, upright where the address's lines enter the
+   *  protocol: the card's sidebar in the protocol's hue, its mark at the
+   *  top and the chain's at the foot (Aave, Miles 12 Dec 2026). */
+  wall?: { box: { x: number; y: number; w: number; h: number }; protocol: string; chainId: number };
   stations: RailOneStation[];
   tracks: RailOneTrack[];
   /** The flows; a trunk carries `bridges` where a flow crosses it. */

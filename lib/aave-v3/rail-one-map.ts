@@ -112,7 +112,7 @@ export interface AaveOneLiquidation {
 }
 
 export interface AaveOneMapState {
-  deployment: Pick<AaveRailDeployment, "id" | "name" | "house" | "aToken" | "cover" | "markets">;
+  deployment: Pick<AaveRailDeployment, "id" | "name" | "house" | "aToken" | "cover" | "markets" | "chainId">;
   reserves: (Pick<AaveRailReserve, "key" | "market" | "address" | "symbol"> & {
     bonus: number | null;
     reserveFactor: number | null;
@@ -467,6 +467,7 @@ export function aaveOneMapState(
       house: dep.house,
       aToken: dep.aToken,
       cover: dep.cover,
+      ...(dep.chainId != null ? { chainId: dep.chainId } : {}),
       markets: dep.markets.map((m) => ({ key: m.key, name: m.name })),
     },
     reserves: reserves.map((r) => ({
@@ -498,16 +499,17 @@ const C = RAIL_ONE_COMPACT;
  *  share's (`loop`, `share`), then the foot. Markets one step apart, a
  *  market's name inside its box at its top left (Miles, 11 Dec 2026). */
 export const AAVE_ONE_BAND = {
-  liq: 56,
-  supply: 56,
-  debt: 56 + C.row,
+  liq: 40,
+  supply: 40,
+  debt: 40 + C.row,
   loop: 16,
   share: 40,
   foot: 18,
   gap: C.bandGap,
   heading: 0,
-  /** The market's name's baseline row and indent inside its box. */
-  name: 20,
+  /** The market's name's baseline over its box's foot, and its indent
+   *  (Miles, 12 Dec 2026). */
+  name: 14,
   indent: 16,
 } as const;
 
@@ -520,12 +522,15 @@ export const AAVE_ICON_STEP = 44;
 export const AAVE_BUNCH_STEP = 12;
 /** The step between interest's dots, overlapped as a bunch of icons is. */
 export const AAVE_SMALL_STEP = 5.5;
-/** The market's one station at its leftmost (Miles, 11 Dec 2026); further
- *  right where a line carries more icons, or its name more symbols after
- *  it, than that leaves room for. */
-const SX_MIN = 600;
+/** The most icons a line draws; past it, one fewer and a "+N" pill for the
+ *  rest, so the station sits close after them (Miles, 12 Dec 2026). */
+export const AAVE_ICONS_MAX = 6;
+/** The icons a line of `n` assets draws. */
+export const aaveIconsShown = (n: number) => (n > AAVE_ICONS_MAX ? AAVE_ICONS_MAX - 1 : n);
+/** A "+N" pill's centre past its line's last icon's. */
+const MORE_PAST = 20;
 /** A line's name ends this far past its last icon, clear of its count. */
-const NAME_PAST_ICONS = 90;
+const NAME_PAST_ICONS = 70;
 /** Half the room a line's name takes: Supply's and Debt's centre this far
  *  before where the longer ends. */
 const NAME_HALF = 24;
@@ -533,9 +538,6 @@ const NAME_HALF = 24;
 const SYMBOL_W = 48;
 /** A repay with aTokens' level run along Supply and Debt before its turn. */
 const AT_RUN = 40;
-/** A credit delegate's line, from where it fades in to the address's first
- *  line. */
-const DELEGATE_RUN = 200;
 const TOP = 48;
 /** The address's row: its x, and the routes out's turns. */
 const RX = 228;
@@ -631,26 +633,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   for (const m of dep.markets) {
     const rs = state.reserves.filter((r) => r.market === m.key);
     if (rs.length === 0) continue;
-    // The market's name inside its box (Miles, 11 Dec 2026), its E-Mode
-    // mark after it while on.
-    const e = state.emode[m.key];
-    texts.push({
-      text: m.name.toUpperCase(),
-      at: [BAND_X + B.indent, y + B.heading + B.name],
-      anchor: "start",
-      group: null,
-      kind: "caps",
-      ...(e
-        ? {
-            mark: {
-              glyph: "bolt" as const,
-              text: e.text,
-              select: `mark:emode:${m.key}`,
-              label: `${e.text} in ${m.name}${e.n > 0 ? `, switched ${e.n.toLocaleString("en-US")} time${e.n === 1 ? "" : "s"}` : ""}`,
-            },
-          }
-        : {}),
-    });
     y += B.heading;
     const Z = y;
     const dy = Z + B.debt;
@@ -667,6 +649,36 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const yS = at(4);
     const yE = at(6);
     const h = Math.max(yE + B.foot, dy + B.foot + B.loop) - Z;
+    // The market's name at its box's bottom left, the box's top kept for
+    // the counts (Miles, 12 Dec 2026), its E-Mode mark after it: muted
+    // while off, as every act the address can take is drawn (the rule,
+    // Miles 12 Dec 2026).
+    const e = state.emode[m.key];
+    texts.push({
+      text: m.name.toUpperCase(),
+      at: [BAND_X + B.indent, Z + h - B.name],
+      anchor: "start",
+      group: null,
+      kind: "caps",
+      ...(e
+        ? {
+            mark: {
+              glyph: "bolt" as const,
+              text: e.text,
+              select: `mark:emode:${m.key}`,
+              label: `${e.text} in ${m.name}${e.n > 0 ? `, switched ${e.n.toLocaleString("en-US")} time${e.n === 1 ? "" : "s"}` : ""}`,
+            },
+          }
+        : {
+            mark: {
+              glyph: "bolt" as const,
+              text: "E-Mode",
+              select: `mark:emode:${m.key}`,
+              label: `E-Mode off in ${m.name}`,
+              off: true as const,
+            },
+          }),
+    });
     markets.push({
       key: m.key,
       name: m.name,
@@ -696,10 +708,26 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const c = state.collateral[k];
     return c != null && (c.on || c.n > 0);
   };
-  const most = Math.max(1, ...markets.flatMap((m) => [m.supply.length, m.debt.length]));
+  const lens = markets.flatMap((m) => [m.supply.length, m.debt.length]);
+  /** Where the longest row of icons ends: its last icon's centre, or its pill's. */
+  const iconsEnd = Math.max(
+    PIP_X,
+    ...lens.map(
+      (n) => PIP_X + (aaveIconsShown(Math.max(1, n)) - 1) * AAVE_BUNCH_STEP + (n > AAVE_ICONS_MAX ? MORE_PAST : 0),
+    ),
+  );
+  /** The most repays with aTokens one market draws, their Us stepping left. */
+  const pairsMost = Math.max(
+    1,
+    ...markets.map((m) => m.reserves.filter((r) => route(`atoken:${r.key}`).state === "used").length),
+  );
   const symbols = Math.max(1, ...markets.map((m) => m.reserves.filter((r) => state.delegates[r.key]).length));
-  const NAME_X = Math.max(SX_MIN - 72 - BEND, PIP_X + (most - 1) * AAVE_BUNCH_STEP + NAME_PAST_ICONS);
-  const SX = Math.max(SX_MIN, NAME_X + 72 + BEND + (symbols - 1) * SYMBOL_W);
+  const NAME_X = iconsEnd + NAME_PAST_ICONS;
+  // Room for the Us of the repays with aTokens past the icons.
+  const SX = Math.max(
+    NAME_X + 72 + BEND + (symbols - 1) * SYMBOL_W,
+    iconsEnd + 30 + AT_RUN + 22 + C.row + (pairsMost - 1) * AAVE_ICON_STEP,
+  );
   /** A repay with aTokens' pair, left of the station between Supply and
    *  Debt; a second a step left of it. */
   const AT_X = SX - 22;
@@ -707,27 +735,38 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const earnedIn = (mk: Market) => aaveOneInterestIn(state, mk.key, "earned");
   /** Where a lane's icons start past its turn, and their row's room. */
   const LOOP_PAD = 20;
-  const bunchW = (n: number) => (n > 0 ? (n - 1) * AAVE_BUNCH_STEP + 18 + 2 * LOOP_PAD : 0);
+  /** A row of interest's dots, from its first's centre to its last's edge. */
+  const dotsW = (n: number) => (n > 0 ? 4 + (n - 1) * AAVE_SMALL_STEP + 4 : 0);
+  /** The fork past the station by the least that keeps clear (Miles, 12
+   *  Dec 2026): the interest paid's dots, then its arrow before the fork's
+   *  curve; the interest earned's dots on Borrowers' row before
+   *  "Borrowers" and its fade, which end `CROWD_PAST` after the fork. */
+  const CROWD_PAST = 100;
   const loopMost = Math.max(
     0,
-    ...markets.map((mk) => Math.max(bunchW(paidIn(mk).length), mk.yE - mk.yP + bunchW(earnedIn(mk).length))),
+    ...markets.map((mk) =>
+      Math.max(
+        LOOP_PAD + dotsW(paidIn(mk).length) + 60,
+        mk.yE - mk.yP + LOOP_PAD + dotsW(earnedIn(mk).length) + 86 - CROWD_PAST,
+      ),
+    ),
   );
-  const SPLIT_X = SX + Math.max(3 * C.lane, loopMost);
+  const SPLIT_X = SX + Math.max(2.5 * C.lane, loopMost);
   /** Where the Suppliers' and Borrowers' lines fade out past the split. */
-  const CROWD_X = SPLIT_X + 100;
+  const CROWD_X = SPLIT_X + CROWD_PAST;
   /** The market's east edge, past those lines' ends. */
   const BAND_W = CROWD_X + 16 - BAND_X;
-  /** The trunks drawn once, from where the stations end (decision 0075
-   *  point 9): the Liquidators' lines ending far enough past the east edge
-   *  that their name starts outside it (Miles, 12 Dec 2026), the cover and
-   *  the Treasury each a step further. */
-  const LIQ_X = BAND_X + BAND_W + 2 * C.trunk;
-  const COVER_X = LIQ_X + C.trunkStep;
+  /** The trunks drawn once, close past the east edge (decision 0075 point
+   *  9): the cover, then the Treasury a step on; the Liquidators' lines
+   *  passing under them and fading past, their name clear of the last
+   *  trunk (Miles, 12 Dec 2026). */
+  const COVER_X = BAND_X + BAND_W + C.trunk / 2;
   /** The cover serving the first market alone: its station on that
    *  market's row, no trunk, the Treasury's trunk under it in its column
    *  (Miles, 11 Dec 2026). */
   const coverOne = markets.filter((m) => m.covered).length === 1 && markets[0]?.covered === true;
-  const TRE_X = hasCover && !coverOne ? COVER_X + C.trunkStep : hasCover ? COVER_X : LIQ_X + C.trunkStep;
+  const TRE_X = hasCover && !coverOne ? COVER_X + C.trunkStep : COVER_X;
+  const LIQ_X = TRE_X + 96;
 
   const zones: RailZone[] = [];
   const bands: RailOneBand[] = [];
@@ -779,6 +818,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           [COVER_X, COVER_Y],
           [COVER_X, coverLow],
         ],
+        bridges: markets.filter((m) => m.yL > COVER_Y && m.yL < coverLow).map((m): Pt => [COVER_X, m.yL]),
         way: "one",
         label: "",
         labelAt: [COVER_X, COVER_Y],
@@ -804,6 +844,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         [TRE_X, first.yP],
         [TRE_X, TRE_Y],
       ],
+      // Over the Liquidators' lines, which pass under it.
+      bridges: markets.filter((m) => m.yL > first.yP && m.yL < TRE_Y).map((m): Pt => [TRE_X, m.yL]),
       way: "one",
       label: "",
       labelAt: [TRE_X, TRE_Y],
@@ -815,7 +857,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       at: [TRE_X, TRE_Y],
       shape: "pill",
       label: "Treasury",
-      name: { side: "below", at: [TRE_X, TRE_Y], align: "end" },
+      // Right of its node, clear of the last market's Borrowers.
+      name: { side: "right", at: [TRE_X, TRE_Y] },
     });
   }
 
@@ -865,7 +908,21 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         // where solid would say not used.
         ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
       });
-      carried.forEach((r, i) => {
+      const shown = aaveIconsShown(carried.length);
+      if (carried.length > shown)
+        icons.push({
+          select: `route:${id}`,
+          group: m,
+          at: [PIP_X + (shown - 1) * AAVE_BUNCH_STEP + MORE_PAST, at],
+          symbol: "",
+          line: `route:${id}`,
+          words: `${carried.length - shown} more: ${carried
+            .slice(shown)
+            .map((r) => r.symbol)
+            .join(", ")}`,
+          more: carried.length - shown,
+        });
+      carried.slice(0, shown).forEach((r, i) => {
         const rr = route(`${kind}:${r.key}`);
         icons.push({
           select: `route:${id}`,
@@ -877,7 +934,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         });
       });
       if (carried.length && rt.state === "used" && rt.n > 0)
-        counts.push(own(`route:${id}`, [PIP_X + ((carried.length - 1) * AAVE_BUNCH_STEP) / 2, at], rt, m));
+        counts.push(own(`route:${id}`, [PIP_X + ((shown - 1) * AAVE_BUNCH_STEP) / 2, at], rt, m));
       bends.set(id, [SX, stop]);
       stops.push([SX, stop]);
     }
@@ -932,6 +989,25 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     // along Supply, round a half circle, back along Debt; its reserve's
     // icon at the turn's far point, its count inside the U.
     const pairs = mk.reserves.filter((r) => route(`atoken:${r.key}`).state === "used");
+    // Never used in the market: one pair in an unused line's ink, what the
+    // address can do (Miles, 12 Dec 2026).
+    if (pairs.length === 0) {
+      const R = (dy - sy) / 2;
+      const cx = AT_X - R;
+      const mid = sy + R;
+      const arc: Pt[] = Array.from({ length: 13 }, (_, j) => {
+        const a = -Math.PI / 2 + (j * Math.PI) / 12;
+        return [Math.round((cx + R * Math.cos(a)) * 10) / 10, Math.round((mid + R * Math.sin(a)) * 10) / 10];
+      });
+      tracks.push({
+        route: `atoken:${m}`,
+        select: `route:atoken:${m}`,
+        group: m,
+        look: "idle",
+        points: [[cx - AT_RUN, sy], ...arc, [cx - AT_RUN, dy]],
+        strands: railStrands(["collateral"]),
+      });
+    }
     pairs.forEach((r, i) => {
       const at = route(`atoken:${r.key}`);
       const R = (dy - sy) / 2;
@@ -1144,7 +1220,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       way: "one",
       // The factors in the sheet, not on the map (decision 0075 point 10).
       label: "",
-      labelAt: [(SPLIT_X + LIQ_X) / 2, mk.yP - 16],
+      labelAt: [(SPLIT_X + TRE_X) / 2, mk.yP - 16],
       anchor: "middle",
       ...(rfCross.length ? { bridges: rfCross } : {}),
       ...(mUsed ? { via: "station:treasury" } : {}),
@@ -1241,7 +1317,16 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     .filter((t) => t.route === "rewards" || /^(supply|borrow):/.test(t.route))
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
   const half = Math.ceil(fan.length / 2);
-  const DX = Math.max(72, RX + 30 + LANE * half - BAND_X);
+  /** The protocol's bar (Miles, 12 Dec 2026): the card's sidebar stood
+   *  upright between the address's turns and the markets, its lines
+   *  entering the protocol through it; Other addresses stay outside it. */
+  const WALL_W = 40;
+  // As far left of its left edge as the markets start right of its right
+  // edge: the nearest turn up or down 24 px from it (Miles, 12 Dec 2026).
+  const mid = Math.floor((fan.length - 1) / 2);
+  const turnsMost = Math.max(0, ...fan.map((_, i) => (i < mid ? i : fan.length - 1 - i)));
+  const WALL_X = RX + 20 + LANE * turnsMost + 24;
+  const DX = WALL_X + WALL_W + 24 - BAND_X;
   railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, icons }, DX);
   const { circles, ry: RY } = railOneFan(fan, RX, () => false, FOOT / 2, LANE, CH);
   for (const t of fan) {
@@ -1251,16 +1336,12 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const HX = RX - NODE_STEP;
   const HY = RY;
   const hub = { at: [RX, RY] as Pt, circles, stem: [HX, HY] as Pt, label: circles[0]?.at ?? ([RX, RY] as Pt) };
-  // Over the stem, or under it where a short row leaves the address's name
-  // there (one market: three circles).
-  const nameLow = (circles[0]?.at[1] ?? HY) > HY - 64;
-  texts.push({
-    text: `OUTSIDE ${dep.house.toUpperCase()}`,
-    at: [HX - 10, nameLow ? (circles[0]?.at[1] ?? HY) + 66 : HY - 16],
-    anchor: "end",
-    group: null,
-    kind: "caps",
-  });
+  const WALL_TOP = (first?.Z ?? TOP) - 8;
+  const wall = {
+    box: { x: WALL_X, y: WALL_TOP, w: WALL_W, h: FOOT + 32 - WALL_TOP },
+    protocol: dep.id,
+    chainId: dep.chainId ?? 1,
+  };
   const tr = route("transfers");
   let wEnd = 0;
   if (state.routes.transfers) {
@@ -1275,10 +1356,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       look: tr.state === "used" ? "own" : "idle",
       ...(tr.state === "not-counted" ? { dotted: true as const } : {}),
       holderInk: true,
-      leaves: true,
+      // Other addresses are anyone: the line fades out (Miles, 12 Dec 2026).
+      fades: true,
       points: [
-        [HX, HY],
         [HX, end],
+        [HX, HY],
       ],
     });
     stations.push({
@@ -1295,34 +1377,36 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     // its line opens no filtered timeline. The station opens the sheet.
   }
 
-  // A credit delegate (Miles, 11 Dec 2026): another wallet's line in from
-  // the left into its market's Debt, fading where it leaves the map, its
-  // reserve's icon on it with its count; where that row is the address's
-  // own, beside its name and its arrow, its symbol after Debt's name.
-  const leftFree = (y: number) => y < HY - 110 || y > Math.max(HY + 90, wEnd + 20);
+  // A credit delegate (Miles, 12 Dec 2026): a spur hanging from its
+  // market's Debt between the address's lines and the protocol bar, its
+  // name written up its axis below the fade; the same in every market, the
+  // address's own row included. Used: Debt's ink, its reserve's icon and
+  // count on it. Not used: an unused line's ink, what the address can grant.
+  const SPUR_X = WALL_X - 12;
+  const SPUR = 40;
   for (const x of delegated) {
-    const debt = fan.find((t) => t.route === `borrow:${x.m}`);
-    const straight = debt != null && debt.points[0][1] === x.dy;
-    if (straight || !leftFree(x.dy)) {
-      parties.push(x.party);
-      continue;
-    }
     const sel = `party:${x.party.id}`;
-    const x0 = RX + 20 - DELEGATE_RUN;
-    const p: Pt = [x0 + DELEGATE_RUN - 56, x.dy];
+    const p: Pt = [SPUR_X, x.dy + 18];
     tracks.push({
       route: `delegate:${x.r.key}`,
       select: sel,
       group: x.m,
       look: "own",
       points: [
-        [x0, x.dy],
-        [BAND_X + DX, x.dy],
+        [SPUR_X, x.dy + SPUR + 16],
+        [SPUR_X, x.dy],
       ],
       strands: railStrands(["debt"]),
       fades: true,
     });
-    texts.push({ text: x.party.role, at: [x0, x.dy - 14], anchor: "start", group: x.m, select: sel });
+    texts.push({
+      text: x.party.role === "Credit delegate" ? "Delegate" : x.party.role,
+      at: [SPUR_X, x.dy + SPUR + 22],
+      anchor: "middle",
+      along: "axis",
+      group: x.m,
+      select: sel,
+    });
     icons.push({
       select: sel,
       group: x.m,
@@ -1331,7 +1415,31 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       line: sel,
       words: `${x.party.role} ${x.party.sub}, ${x.party.does}${x.n > 0 ? `, ${railTxWords(x.n)}` : ""}`,
     });
-    if (x.n > 0) counts.push({ select: sel, at: p, n: x.n, tone: "own", group: x.m, words: railTxWords(x.n) });
+    if (x.n > 0)
+      counts.push({ select: sel, at: p, n: x.n, tone: "own", group: x.m, words: railTxWords(x.n), side: "left" });
+  }
+  for (const mk of markets) {
+    if (delegated.some((x) => x.m === mk.key)) continue;
+    const sel = `route:delegate:${mk.key}`;
+    tracks.push({
+      route: `delegate:${mk.key}`,
+      select: sel,
+      group: mk.key,
+      look: "idle",
+      points: [
+        [SPUR_X, mk.dy + SPUR],
+        [SPUR_X, mk.dy],
+      ],
+      fades: true,
+    });
+    texts.push({
+      text: "Delegate",
+      at: [SPUR_X, mk.dy + SPUR + 6],
+      anchor: "middle",
+      along: "axis",
+      group: mk.key,
+      select: sel,
+    });
   }
 
   railOneFinish({ zones, stations, tracks, lanes, counts, hub, icons });
@@ -1360,15 +1468,19 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
                   ? 8
                   : 0;
   lanes.sort((a, b) => layer(a) - layer(b));
+  // The unused lines under the used, where one runs along or across
+  // another (Miles, 12 Dec 2026).
+  tracks.sort((a, b) => (a.look === "idle" ? 0 : 1) - (b.look === "idle" ? 0 : 1));
 
   return {
     // The foot under the lowest of the stations, the Rewards controller's
     // and the Treasury's names, and the arrow to other addresses. Right of
     // the Treasury's trunk, the cover's name (the Treasury's ends at its
     // node).
-    size: { w: TRE_X + 90 + DX, h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, wEnd + 30) + 24 },
+    size: { w: Math.max(TRE_X + 90, LIQ_X + 8) + DX, h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, wEnd + 30) + 24 },
     zones,
     bands,
+    wall,
     hub,
     stations,
     tracks,

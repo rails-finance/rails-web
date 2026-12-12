@@ -252,6 +252,21 @@ export function Chosen({
 
   if (kind === "route") {
     const [rk, key] = rest;
+    // What the address can do in a market and has not: its line in an
+    // unused line's ink (Miles, 12 Dec 2026).
+    if ((rk === "atoken" || rk === "delegate") && isMarket(key))
+      return (
+        <>
+          <RailOneSheetHead
+            title={`${rk === "atoken" ? `Repay with ${dep.aToken}s` : "Credit delegate"} · ${market(key)}`}
+          />
+          <p className="mb-3 text-base text-foreground" data-one-statement="">
+            {rk === "atoken"
+              ? `Repays a debt with the ${dep.aToken}s of the same asset: the Pool burns them, and nothing leaves the wallet. This address has not done it in ${market(key)}.`
+              : `Another address borrows on this address’s credit, up to the allowance this address sets for each asset, and the debt is this address’s. No delegate has borrowed in ${market(key)}.`}
+          </p>
+        </>
+      );
     if (rk === "atoken") {
       const s = parts.atoken.routes[`supply:${key}`];
       const b = parts.atoken.routes[`borrow:${key}`];
@@ -435,6 +450,17 @@ export function Chosen({
   }
   if (kind === "mark") {
     const m = model.stationMarks?.find((x) => x.id === id);
+    // A market whose E-Mode this address never switched: what it does.
+    const never = /^emode:(.+)$/.exec(id)?.[1];
+    if (!m && never && isMarket(never))
+      return (
+        <>
+          <RailOneSheetHead title={`E-Mode · ${market(never)}`} />
+          <p className="mb-3 text-base text-foreground" data-one-statement="">
+            {`E-Mode raises how much an address can borrow against assets that move together, such as stablecoins or ETH and its staked forms, within one category. This address has not switched it on in ${market(never)}.`}
+          </p>
+        </>
+      );
     if (!m) return null;
     const k = /^collateral:(.+)$/.exec(id)?.[1];
     return (

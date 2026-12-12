@@ -116,16 +116,17 @@ test("markets: one band and one station per market, one Supply and one Debt line
     ],
   );
   for (const b of view.bands) assert.deepEqual(b.box, view.zones.find((z) => z.id === `band:${b.key}`).box, b.key);
-  // Two lines per market, nothing per reserve.
+  // Two lines per market, nothing per reserve; the unused lines drawn
+  // first, under the used ones (Miles, 12 Dec 2026).
   assert.deepEqual(
     view.tracks.filter((t) => /^(supply|borrow):/.test(t.route)).map((t) => [t.route, t.look]),
     [
-      ["supply:core", "own"],
-      ["borrow:core", "own"],
       ["supply:prime", "idle"],
       ["borrow:prime", "idle"],
       ["supply:etherfi", "idle"],
       ["borrow:etherfi", "idle"],
+      ["supply:core", "own"],
+      ["borrow:core", "own"],
     ],
   );
   // A market never used: its lines and stations idle, no icon on them.
@@ -272,9 +273,10 @@ test("stations: Supply and Debt each a circle on the market's station, named bef
     ["station:supply:core", "station:debt:core"].map((id) => st(id).nameSide),
     ["collateral", "debt"],
   );
-  // A credit delegate clear of the address's row: another wallet's line
-  // in from the left into Core's Debt (Miles, 11 Dec 2026), fading off the
-  // map, its reserve's icon and count on it; no symbol after Debt's name.
+  // A credit delegate: a spur hanging from Core's Debt between the
+  // address's lines and the protocol bar (Miles, 12 Dec 2026), fading
+  // below, its reserve's icon and count on it, its name up its axis; no
+  // symbol after Debt's name.
   assert.equal(view.parties.length, 0);
   const line = view.tracks.find((t) => t.route === "delegate:core-weth");
   assert.equal(line.select, "party:delegate:core-weth");
@@ -285,13 +287,20 @@ test("stations: Supply and Debt each a circle on the market's station, named bef
   );
   const debt = view.tracks.find((t) => t.route === "borrow:core");
   const row = debt.points.at(-2)[1];
-  assert.ok(line.points.every((p) => p[1] === row));
-  assert.ok(line.points[0][0] < view.hub.at[0]);
-  assert.equal(line.points.at(-1)[0], view.zones.find((z) => z.id === "band:core").box.x);
+  const x = view.wall.box.x - 12;
+  assert.ok(line.points.every((p) => p[0] === x));
+  assert.equal(line.points.at(-1)[1], row);
+  assert.ok(line.points[0][1] > row);
   const icon = view.icons.find((i) => i.select === line.select);
   assert.deepEqual([icon.symbol, icon.group], ["WETH", "core"]);
   assert.equal(view.counts.find((c) => c.select === line.select).n, 2);
-  assert.equal(view.texts.find((t) => t.select === line.select).text, "Credit delegate");
+  const name = view.texts.find((t) => t.select === line.select);
+  assert.deepEqual([name.text, name.along], ["Delegate", "axis"]);
+  // Every market gets one: the ones no delegate borrowed in, unused.
+  for (const m of ["prime", "etherfi"]) {
+    const spur = view.tracks.find((t) => t.route === `delegate:${m}`);
+    assert.deepEqual([spur.look, spur.points[0][0]], ["idle", x], m);
+  }
   // Its line and Core's Debt light each other.
   const lights = aaveOneLights(view);
   assert.ok(lights(line.select, "route:borrow:core"));
@@ -413,9 +422,11 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, its r
   // (Miles, 11 Dec 2026). They light Supply.
   assert.ok(!view.icons.some((i) => i.select === "route:supply:core-usdc"));
   assert.equal(view.tracks.find((x) => x.route === "supply:core").look, "own");
-  assert.equal(
-    spark.view.tracks.some((x) => x.route.startsWith("atoken:")),
-    false,
+  // SparkLend's address never repaid with aTokens: its market's pair
+  // drawn unused (Miles, 12 Dec 2026).
+  assert.deepEqual(
+    spark.view.tracks.filter((x) => x.route.startsWith("atoken:")).map((x) => [x.route, x.look]),
+    [["atoken:spark", "idle"]],
   );
 });
 
@@ -500,7 +511,10 @@ test("SparkLend: one market's station through the same builder, the routes out n
     view.tracks.filter((t) => /^(supply|borrow):/.test(t.route)).map((t) => t.route),
     ["supply:spark", "borrow:spark"],
   );
-  assert.ok(view.texts.some((t) => t.text === "OUTSIDE SPARKLEND"));
+  // The protocol bar marks where SparkLend starts; no words for it
+  // (Miles, 12 Dec 2026).
+  assert.equal(view.wall.protocol, "spark");
+  assert.ok(!view.texts.some((t) => /^OUTSIDE/.test(t.text)));
   assert.ok(view.stations.some((s) => s.id === "transfers" && s.label === "Other addresses" && !s.note));
   assert.equal(view.stations.filter((s) => s.select.startsWith("station:market:")).length, 1);
   assert.equal(
@@ -598,7 +612,14 @@ test("a gap: every route not counted, no band says its reserves were not used", 
   assert.ok(Object.values(g.state.routes).every((r) => r.timeline == null));
   // The address's strands into each band dotted, as not counted; the
   // band's own lines and the trunks as they are. In the sample none is.
-  const strands = (v) => v.tracks.filter((t) => /^(supply|borrow|atoken):/.test(t.route) || t.route === "transfers");
+  // A market's unused repay with aTokens (Miles, 12 Dec 2026) is drawn in
+  // its band, as the band's own lines are.
+  const strands = (v) =>
+    v.tracks.filter(
+      (t) =>
+        (/^(supply|borrow|atoken):/.test(t.route) && !(t.route.startsWith("atoken:") && t.look === "idle")) ||
+        t.route === "transfers",
+    );
   assert.ok(strands(g.view).length >= 6);
   for (const t of strands(g.view)) assert.equal(t.dotted, true, t.route);
   for (const t of strands(aave.view)) assert.equal(t.dotted, undefined, t.route);
@@ -903,27 +924,30 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
     const edge = Math.max(...v.zones.map((z) => z.box.x + z.box.w));
     const at = (id) => v.stations.find((s) => s.id === id)?.at;
     const first = v.zones[0].box.y;
-    // The Liquidators' lines ending two trunk steps past the east edge
-    // (Miles, 12 Dec 2026); the cover's at the top of the first market it
-    // covers; the Treasury one step past the last trunk.
+    // The cover's trunk on the bands' east edge, the Treasury's beside it
+    // or in its column, the Liquidators' lines under the Treasury's line
+    // past it (Miles, 12 Dec 2026); the cover at the top of the first
+    // market it covers.
     const cover = at("cover");
     const coverZone = v.zones.find((z) =>
       v.lanes.some(
         (l) => l.id.startsWith("cover:") && l.points.at(-1)[1] > z.box.y && l.points.at(-1)[1] < z.box.y + z.box.h,
       ),
     );
+    const trunkX = edge + C.trunk / 2;
+    const tre = at("treasury")[0];
+    if (cover) assert.ok(tre === trunkX || tre === trunkX + C.trunkStep, `treasury ${tre}`);
+    else assert.equal(tre, trunkX);
     const liqX = v.lanes.find((l) => l.id.startsWith("liquidated:")).points[0][0];
-    assert.equal(liqX, edge + 2 * C.trunk);
-    // The cover serving the first market alone: its station on that row,
-    // the Treasury's trunk under it in its column (Miles, 11 Dec 2026).
+    assert.equal(liqX, tre + 96);
     const branch = v.lanes.find((l) => l.id.startsWith("cover:"));
     if (cover) {
-      assert.deepEqual(cover, [liqX + C.trunkStep, branch.points[0][1]]);
-      assert.ok(branch.points[0][1] > coverZone.box.y && branch.points[0][1] < coverZone.box.y + coverZone.box.h);
+      assert.deepEqual(cover, [trunkX, cover[1]]);
+      assert.ok(cover[1] >= coverZone.box.y && cover[1] < coverZone.box.y + coverZone.box.h);
+      assert.ok(branch);
     }
     for (const l of v.lanes.filter((x) => x.id.startsWith("liquidated:")))
       assert.ok(l.points[0][1] >= first + O.AAVE_ONE_BAND.liq, l.id);
-    assert.equal(at("treasury")[0], cover ? cover[0] : liqX + C.trunkStep);
     // Markets one step apart, each heading the only further room.
     for (let i = 1; i < v.zones.length; i++) {
       const [a, b] = [v.zones[i - 1].box, v.zones[i].box];
@@ -951,10 +975,13 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // each market's name inside its box (11 Dec 2026) 652 high; the interest
   // as two lines, to Suppliers and from Borrowers, each fading at that end
   // (11 Dec 2026) 1110 wide; Suppliers leaving the split at 45° 1130, 1088
-  // and 1118 wide; the Liquidators fading in from past the east edge these.
-  assert.deepEqual(aave.view.size, { w: 1170, h: 772 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1128, h: 772 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1158, h: 372 }); // was 1032 by 1956
+  // and 1118 wide; the Liquidators fading in from past the east edge 1170,
+  // 1128 and 1158 wide and 772 and 372 high; the Liquidators under the
+  // Treasury's line, the protocol bar, each market's name at its foot, the
+  // supply icons capped and the interest drawn tighter (12 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 933, h: 724 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 916, h: 724 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 900, h: 356 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {
