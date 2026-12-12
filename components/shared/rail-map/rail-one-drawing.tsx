@@ -49,10 +49,10 @@ export const ONE_VARS = [
   // the band and the canvas (ui-jobs 1000).
   "[--one-idle-name:#7F8EA4] dark:[--one-idle-name:#636E85]",
   "[--one-band-dim:#FAFAF9] dark:[--one-band-dim:#1A1E27]",
-  // What floats over the full map, its sheet, Key and chips, a step below
-  // the canvas in dark (Miles, 11 Dec 2026).
-  "[--one-float:var(--surface-overlay)] dark:[--one-float:var(--card-bg)]",
-  "[--one-sheet:var(--background)] dark:[--one-sheet:var(--card-bg)]",
+  // What floats over the full map, its sheet, Key and chips: in dark, near
+  // black, a clear step below the canvas (Miles, 12 Dec 2026).
+  "[--one-float:var(--surface-overlay)] dark:[--one-float:#08090D]",
+  "[--one-sheet:var(--background)] dark:[--one-sheet:#08090D]",
   // A station: white, ringed dark, on either canvas, as on the Tube map;
   // an unused one ringed in the idle grey.
   "[--one-fill:#FFFFFF] dark:[--one-fill:#FFFFFF]",
