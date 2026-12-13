@@ -679,6 +679,7 @@ export function RailOneMap({
           label={label}
           sel={sel}
           inert={inert}
+          holder={holder}
         />
         <Labels
           view={view}

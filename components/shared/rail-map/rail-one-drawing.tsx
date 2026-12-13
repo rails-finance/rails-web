@@ -11,7 +11,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 import { UserGlyph } from "@/components/shared/rate-pill";
 import { Facehash } from "@/components/shared/facehash";
-import { facehashInk } from "@/lib/shared/facehash-colour";
+import { facehashHsl, facehashInk } from "@/lib/shared/facehash-colour";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
 import { protocolBrand } from "@/lib/shared/protocols";
@@ -305,7 +305,16 @@ export function RailOneStill({
     >
       <style>{STILL_CSS}</style>
       <div className="relative shrink-0" data-one-still-box="">
-        <Drawing view={view} drawing={none} part={part} press={press} transform="" label={label} sel={null} />
+        <Drawing
+          view={view}
+          drawing={none}
+          part={part}
+          press={press}
+          transform=""
+          label={label}
+          sel={null}
+          holder={holder}
+        />
         <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} still />
       </div>
     </div>
@@ -343,6 +352,41 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
       <svg x={x + (w - g) / 2} y={y + h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
         <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
       </svg>
+    </g>
+  );
+}
+
+/** The address's bar (Aave, Miles 13 Dec 2026): the protocol's bar's twin
+ *  in the Facehash's colour, the face at the top where the protocol's mark
+ *  sits; grey with no face on a map for no address. Pressed as the
+ *  address. */
+function HolderBar({
+  bar: { x, y, w, h },
+  holder,
+  part,
+}: {
+  bar: NonNullable<RailOneMapView["hub"]["bar"]>;
+  holder?: RailOneHolder;
+  part: PartFn;
+}) {
+  const f = holder ? facehashHsl(holder.address) : null;
+  const g = 20;
+  return (
+    <g {...part("holder")} data-one-hub="" data-one-holder-bar="">
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={w / 2}
+        style={{ fill: f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)" }}
+      />
+      {holder && (
+        <svg x={x + (w - g) / 2} y={y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
+          <Facehash address={holder.address} size={g} />
+        </svg>
+      )}
+      <rect x={x} y={y} width={w} height={h} rx={w / 2} fill="transparent" data-one-hit="" data-one-select="holder" />
     </g>
   );
 }
@@ -542,6 +586,7 @@ export function Drawing({
   label,
   sel,
   inert = [],
+  holder,
 }: {
   view: RailOneMapView;
   drawing: React.RefObject<SVGGElement | null>;
@@ -554,6 +599,8 @@ export function Drawing({
   sel: string | null;
   /** Lines that open nothing: drawn with no press area. */
   inert?: readonly string[];
+  /** The address: its face on its bar. */
+  holder?: RailOneHolder;
 }) {
   // A part with no label to press is reached by Tab once, through its
   // first shape: a line's hit path, a router's ring, a settings mark,
@@ -805,54 +852,58 @@ export function Drawing({
             first, then every white, so touching rings merge as Glasgow
             Central's do; one press area over the row, the stem and the
             link. */}
-        <g {...part("holder")}>
-          {(() => {
-            // The row, its stem and the stem's circle one beaded shape
-            // (ui-jobs 1000): the circles touching, a connector's neck
-            // through them,
-            // the connector to the stem; all in ink, then all the white.
-            // The small station past the dotted link stands apart.
-            const { r, ring, link } = RAIL_ONE_STATION;
-            const beads = [...view.hub.circles.map((c) => c.at), view.hub.stem];
-            const row =
-              view.hub.circles.length > 1 ? railPathD([view.hub.circles[0].at, view.hub.circles.at(-1)!.at]) : null;
-            const stem = railPathD([view.hub.at, view.hub.stem]);
-            const ink = "var(--one-ring)";
-            const white = "var(--one-fill)";
-            return (
-              <>
-                {row && <path d={row} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />}
-                <path d={stem} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />
-                {beads.map((p) => (
-                  <Disc key={`ink:${p}`} at={p} r={r + ring / 2} fill={ink} />
-                ))}
-                {row && <path d={row} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />}
-                <path d={stem} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />
-                {beads.map((p) => (
-                  <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={white} />
-                ))}
-                {view.hub.annex && (
-                  <>
-                    <Disc at={view.hub.annex} r={r + ring / 2} fill={ink} />
-                    <Disc at={view.hub.annex} r={r - ring / 2} fill={white} />
-                  </>
-                )}
-              </>
-            );
-          })()}
-          <path
-            d={[
-              railPathD([view.hub.circles[0]?.at ?? view.hub.at, view.hub.circles.at(-1)?.at ?? view.hub.at]),
-              railPathD([view.hub.at, view.hub.stem, ...(view.hub.annex ? [view.hub.annex] : [])]),
-            ].join(" ")}
-            fill="none"
-            stroke="transparent"
-            strokeLinecap="round"
-            style={{ strokeWidth: "calc(32px / var(--one-z))" }}
-            data-one-hit=""
-            data-one-select="holder"
-          />
-        </g>
+        {view.hub.bar ? (
+          <HolderBar bar={view.hub.bar} holder={holder} part={part} />
+        ) : (
+          <g {...part("holder")}>
+            {(() => {
+              // The row, its stem and the stem's circle one beaded shape
+              // (ui-jobs 1000): the circles touching, a connector's neck
+              // through them,
+              // the connector to the stem; all in ink, then all the white.
+              // The small station past the dotted link stands apart.
+              const { r, ring, link } = RAIL_ONE_STATION;
+              const beads = [...view.hub.circles.map((c) => c.at), view.hub.stem];
+              const row =
+                view.hub.circles.length > 1 ? railPathD([view.hub.circles[0].at, view.hub.circles.at(-1)!.at]) : null;
+              const stem = railPathD([view.hub.at, view.hub.stem]);
+              const ink = "var(--one-ring)";
+              const white = "var(--one-fill)";
+              return (
+                <>
+                  {row && <path d={row} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />}
+                  <path d={stem} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />
+                  {beads.map((p) => (
+                    <Disc key={`ink:${p}`} at={p} r={r + ring / 2} fill={ink} />
+                  ))}
+                  {row && <path d={row} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />}
+                  <path d={stem} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />
+                  {beads.map((p) => (
+                    <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={white} />
+                  ))}
+                  {view.hub.annex && (
+                    <>
+                      <Disc at={view.hub.annex} r={r + ring / 2} fill={ink} />
+                      <Disc at={view.hub.annex} r={r - ring / 2} fill={white} />
+                    </>
+                  )}
+                </>
+              );
+            })()}
+            <path
+              d={[
+                railPathD([view.hub.circles[0]?.at ?? view.hub.at, view.hub.circles.at(-1)?.at ?? view.hub.at]),
+                railPathD([view.hub.at, view.hub.stem, ...(view.hub.annex ? [view.hub.annex] : [])]),
+              ].join(" ")}
+              fill="none"
+              stroke="transparent"
+              strokeLinecap="round"
+              style={{ strokeWidth: "calc(32px / var(--one-z))" }}
+              data-one-hit=""
+              data-one-select="holder"
+            />
+          </g>
+        )}
 
         {/* Route counts as pips. */}
         {view.counts
@@ -976,7 +1027,11 @@ export function Labels({
           fontSize: fs(13, 11, 16),
           ...halo,
         }}
-        className="pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
+        className={
+          view.hub.bar
+            ? "sr-only"
+            : "pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
+        }
         {...part("holder")}
         {...press("holder")}
         {...(holder ? { "aria-label": `This address, ${holder.address.slice(0, 6)}…${holder.address.slice(-4)}` } : {})}

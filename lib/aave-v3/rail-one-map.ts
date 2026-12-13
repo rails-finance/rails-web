@@ -584,8 +584,9 @@ const TOP = 48;
 /** A one-market map's stubs: a row each, and how far past the bar each runs. */
 const STUB_STEP = 36;
 const STUB_LEN = 120;
-/** The address's row: its x, and the routes out's turns. */
-const RX = 228;
+/** The address's bar's right edge, where its lines leave, and the routes
+ *  out's turns. Left of the bar, room for Other addresses' spur. */
+const RX = 168;
 const LANE = 14;
 const CH = 10;
 const REWARD_X = BAND_X + 150;
@@ -1415,28 +1416,31 @@ export function aaveOneMapView(
   }
   // A stub fades at its far end: its dashes start there.
   for (const t of fan) if (t.route.startsWith("stub:")) t.points.reverse();
-  const HX = RX - NODE_STEP;
-  const HY = RY;
+  const WALL_TOP = (first?.Z ?? TOP) - 8;
+  const WALL_H = FOOT + 32 - WALL_TOP;
+  // The address's bar (Miles, 13 Dec 2026): the protocol's bar's twin,
+  // left of the turns, its lines leaving its right edge.
+  const BAR_X = RX - WALL_W;
   const hub = {
     at: [RX, RY] as Pt,
     circles,
-    stem: [HX, HY] as Pt,
-    label: circles[0]?.at ?? ([RX, RY] as Pt),
+    stem: [RX, RY] as Pt,
+    // The phone's thumbnail starts at the bar's top, its face in view.
+    label: [RX, WALL_TOP + 8] as Pt,
+    bar: { x: BAR_X, y: WALL_TOP, w: WALL_W, h: WALL_H },
     ...(opts.anyone ? { name: "Any address" } : {}),
   };
-  const WALL_TOP = (first?.Z ?? TOP) - 8;
   const wall = {
-    box: { x: WALL_X, y: WALL_TOP, w: WALL_W, h: FOOT + 32 - WALL_TOP },
+    box: { x: WALL_X, y: WALL_TOP, w: WALL_W, h: WALL_H },
     protocol: dep.id,
     chainId: dep.chainId ?? 1,
   };
   const tr = route("transfers");
-  let wEnd = 0;
   if (state.routes.transfers) {
-    // Its arrow clear of the row's circles.
-    const low = Math.max(HY + 70, (circles.at(-1)?.at[1] ?? HY) + 28);
-    const end = low + 80;
-    wEnd = end;
+    // Other addresses: a spur off the bar's left edge near its foot,
+    // fading out, its name above it.
+    const sy = WALL_TOP + WALL_H - 36;
+    const sx = BAR_X - 72;
     tracks.push({
       route: "transfers",
       select: "route:transfers",
@@ -1447,18 +1451,18 @@ export function aaveOneMapView(
       // Other addresses are anyone: the line fades out (Miles, 12 Dec 2026).
       fades: true,
       points: [
-        [HX, end],
-        [HX, HY],
+        [sx, sy],
+        [BAR_X, sy],
       ],
     });
     stations.push({
       id: "transfers",
       select: "route:transfers",
       group: null,
-      at: [HX, end],
+      at: [sx, sy],
       shape: "arrow",
       label: "Other addresses",
-      labelAt: [HX - 10, end - 4],
+      labelAt: [BAR_X - 8, sy - 12],
       anchor: "end",
     });
     // No count on Other addresses (the manager's ruling for ui-jobs 998):
@@ -1563,10 +1567,13 @@ export function aaveOneMapView(
 
   return {
     // The foot under the lowest of the stations, the Rewards controller's
-    // and the Treasury's names, and the arrow to other addresses. Right of
+    // and the Treasury's names, and the bars' feet. Right of
     // the Treasury's trunk, the cover's name (the Treasury's ends at its
     // node).
-    size: { w: Math.max(TRE_X + 90, LIQ_X + 8) + DX, h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, wEnd + 30) + 24 },
+    size: {
+      w: Math.max(TRE_X + 90, LIQ_X + 8) + DX,
+      h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, WALL_TOP + WALL_H) + 24,
+    },
     zones,
     bands,
     wall,

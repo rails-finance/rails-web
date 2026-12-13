@@ -413,8 +413,19 @@ export interface RailOneMapView {
    *  the row's top circle (`label`); drawn and pressed as one station,
    *  centred on `at`. */
   /** `name`: in place of "This address", on a map drawn for no address
-   *  (Aave's protocol map, ui-jobs 1027). */
-  hub: { at: Pt; circles: { at: Pt; idle?: true }[]; stem: Pt; annex?: Pt; label: Pt; name?: string };
+   *  (Aave's protocol map, ui-jobs 1027). `bar`: the address drawn as a
+   *  bar like the protocol's, in its Facehash colour with the face at the
+   *  top, its lines leaving the right edge at the circles' rows; no
+   *  circles and no name are drawn (Aave, Miles 13 Dec 2026). */
+  hub: {
+    at: Pt;
+    circles: { at: Pt; idle?: true }[];
+    stem: Pt;
+    annex?: Pt;
+    label: Pt;
+    name?: string;
+    bar?: { x: number; y: number; w: number; h: number };
+  };
   /** The protocol's bar, upright where the address's lines enter the
    *  protocol: the card's sidebar in the protocol's hue, its mark at the
    *  top and the chain's at the foot (Aave, Miles 12 Dec 2026). */

@@ -982,10 +982,12 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // and 1118 wide; the Liquidators fading in from past the east edge 1170,
   // 1128 and 1158 wide and 772 and 372 high; the Liquidators under the
   // Treasury's line, the protocol bar, each market's name at its foot, the
-  // supply icons capped and the interest drawn tighter (12 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 933, h: 724 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 916, h: 724 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 900, h: 356 }); // was 1032 by 1956
+  // supply icons capped and the interest drawn tighter (12 Dec 2026) 933
+  // and 724; the address as a bar, Other addresses a spur off its foot
+  // (13 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 873, h: 732 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 856, h: 732 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 840, h: 324 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {
