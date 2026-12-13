@@ -10,7 +10,6 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
 import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
 import { aaveBoxFilter, type AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
-import { loadAaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import AaveV3PositionDetail from "./position-view";
 
 interface Props {
@@ -83,11 +82,6 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
     aaveV3BoxFilter(sp),
   ]);
 
-  // The map strip (ui-jobs 987) reads apart from the page and streams in
-  // when it answers: the address's map, or on a preview or in local dev
-  // `?fixture=<name>`'s.
-  const mapStrip = loadAaveAccountStrip(wallet, one(sp.fixture) ?? null, market);
-
   return (
     <PositionReadProvider
       focus={{ source: tail.position }}
@@ -110,7 +104,6 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
         initialLaneInterest={tail.laneInterest}
         boxFilter={boxFilter}
         boxAsked={boxAsked(sp)}
-        mapStrip={mapStrip}
       />
     </PositionReadProvider>
   );
