@@ -27,6 +27,11 @@ import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
 import { FIRST_VIEW_EVENTS, TroveFirstView } from "@/components/trove/TroveFirstView";
+import { DetailMenu } from "@/components/shared/position-card";
+import { TroveMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
+import { getTroveNftUrl } from "@/lib/utils/nft-utils";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
 import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
@@ -677,10 +682,43 @@ export default function TroveView({
               liveState={liveState}
               prices={prices}
               priceAssets={stripAssets}
+              priceReason={boldPriceReason(boldPrice)}
+              menu={
+                <DetailMenu
+                  menu={{
+                    leading: () => (
+                      <TroveMenuRows
+                        troveId={troveId}
+                        nftUrl={getTroveNftUrl(troveData.collateralType, troveData.id)}
+                        pagePath={`/ethereum/liquity-v2/trove/${collateralType}/${troveId}`}
+                      />
+                    ),
+                    exports: troveExports({
+                      trove: troveData,
+                      liveState,
+                      prices,
+                      debtInFront,
+                      trovesAhead,
+                      events: tl.sortedEvents,
+                      csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
+                    }),
+                  }}
+                  identityText={() =>
+                    positionTitle(troveWords("protocol_name"), {
+                      market: troveData.collateralType,
+                      noun: POSITION_NOUN["liquity-v2"],
+                      id: troveId,
+                    })
+                  }
+                  name={
+                    positionName({ market: troveData.collateralType, noun: POSITION_NOUN["liquity-v2"], id: troveId })
+                      .text
+                  }
+                />
+              }
               flowTimeline={flowTimeline}
               totalEvents={totalEvents}
               readBlock={readBlock}
-              now={flowsNow ?? renderedAt}
               map={strip}
               mapHref={mapHref}
               detailHref={detailHref}

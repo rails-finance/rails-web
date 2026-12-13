@@ -874,7 +874,9 @@ function identityTextOf(header: HTMLElement | null): string {
   return Array.from(holder.children).map(textOf).filter(Boolean).join(" · ");
 }
 
-function DetailMenu({
+/** The card's ⋮ menu; the Trove page's first view draws it in its heading
+ *  row (ui-jobs 1028). */
+export function DetailMenu({
   menu,
   identityText,
   name,
