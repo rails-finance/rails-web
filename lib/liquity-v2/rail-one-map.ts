@@ -34,6 +34,7 @@ import {
 } from "../shared/rail-map/one-map";
 import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
+import { liquityNotCounted, type LiquityRouteKind } from "../liquity-fork/rail-map-family";
 
 // ── What the map is drawn for ───────────────────────────────────────────────
 
@@ -252,6 +253,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   const lastTap = lastZ + ONE_BAND.tap;
   const GY = lastZ + ONE_BAND.h + 44;
   const route = (id: string) => state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0, words: "" };
+  // The routes Rails never sees, which stay dotted under a gap.
+  const blindTable = liquityNotCounted(cfg);
+  const alwaysBlind = (kind: LiquityRouteKind) => blindTable[kind]?.when === "always";
   // A route's count: a pip under its line, as a Tube stop's tick, named in
   // words.
   const own = (select: string, at: Pt, r: ReturnType<typeof route>, group: string | null): RailOneCount => ({
@@ -404,6 +408,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       used,
       box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h },
       head: [BAND_X + 10, Z + 10],
+      ...(!used && state.gap ? { idleWords: ", not counted" } : {}),
     });
     zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h }, ...(used ? {} : { dim: true }) });
 
@@ -488,7 +493,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           ? { strandNames: strandNames.map((n, i) => (i > 0 ? { ...n, at: [NAME_C, y] as Pt } : n)) }
           : {}),
         pill: pip,
-        ...railOneDotted(r.state, state.gap),
+        ...railOneDotted(r.state, state.gap, alwaysBlind(kind)),
       });
       if (r.state === "used") counts.push(own(`route:${id}`, pip, r, g));
     };
@@ -744,7 +749,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     select: "route:stake-vote",
     group: null,
     look: stake.state === "used" ? "own" : "idle",
-    ...railOneDotted(stake.state, state.gap),
+    ...railOneDotted(stake.state, state.gap, alwaysBlind("stake-vote")),
     // From the address's row (drawn below), along the foot.
     points: [
       [BAND_X, GY],
@@ -845,7 +850,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       select: `route:${id}`,
       group: null,
       look: r.state === "used" ? "own" : "idle",
-      ...railOneDotted(r.state, state.gap),
+      ...railOneDotted(r.state, state.gap, alwaysBlind(id)),
       ...(id === "other-addresses" ? { holderInk: true as const } : {}),
       leaves: true,
       points,
@@ -954,6 +959,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   return {
     size: { w: FRAME_X + 305 + DX, h: GY + 50 },
     zones,
+    ...(state.gap ? { gap: true as const } : {}),
     bands,
     hub,
     stations,

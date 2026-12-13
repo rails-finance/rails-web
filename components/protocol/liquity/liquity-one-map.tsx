@@ -83,7 +83,9 @@ export function LiquityOneMap({
   // Each selection's lit set, read once.
   const lights = useMemo(() => liquityOneLights(view), [view]);
   const cardLine = (b: RailOneBand) => {
-    if (!b.used) return "not used";
+    // Under a gap the card says nothing and its words for a screen reader
+    // say ", not counted" (`idleWords`).
+    if (!b.used) return model.gap ? "" : "not used";
     const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);
     return n > 0 ? `${n.toLocaleString("en-US")} transaction${n === 1 ? "" : "s"}` : "held";
   };

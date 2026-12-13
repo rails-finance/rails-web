@@ -173,6 +173,25 @@ const STRIP_CHAR_W = 9;
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
+/** The strip widths, in px, a word's run is tested against at the crop's
+ *  left and right edges: the narrowest wide strip (the md breakpoint) and
+ *  a common phone. */
+export const RAIL_STRIP_EDGE_W = { wide: 768, phone: 390 } as const;
+
+/** The box a word covers, in map units: along its line where it is
+ *  upright ("up": its middle at `at`, beside the line on its right;
+ *  "axis": its top end at `at`, on the line), else across from its
+ *  anchor. A muted word after it runs on. */
+function wordBox(t: RailOneMapView["texts"][number]): Box {
+  const run = (t.text.length + (t.after ? t.after.length + 1 : 0)) * STRIP_CHAR_W;
+  const [x, y] = t.at;
+  const h = STRIP_WORD_H / 2;
+  if (t.along === "up") return { x0: x, x1: x + 2 * h, y0: y - run / 2, y1: y + run / 2 };
+  if (t.along === "axis") return { x0: x - h, x1: x + h, y0: y, y1: y + run };
+  const x0 = t.anchor === "start" ? x : t.anchor === "end" ? x - run : x - run / 2;
+  return { x0, x1: x0 + run, y0: y - h, y1: y + h };
+}
+
 /** The map's box the junction framing can show on a phone and wide, at
  *  the widest strip, with a margin. */
 export function railStripJunctionBox(view: Pick<RailOneMapView, "hub">): Box {
@@ -250,6 +269,16 @@ export function railStripCull(
   const y0 = Math.max(...rows.map((r) => r[0]));
   const y1 = Math.min(...rows.map((r) => r[1]));
   const whole = (top: number, foot: number) => top >= y0 && foot <= y1;
+  // Each framing's left and right edges at its width in `RAIL_STRIP_EDGE_W`: a
+  // word one of them would cut across is left to the full map; a word
+  // wholly past an edge is out of that framing's sight and stays.
+  const cols = (["wide", "phone"] as const).map((on) => {
+    const c = railStripJunction(view, on);
+    const w = RAIL_STRIP_EDGE_W[on] / c.z;
+    const left = c.at[0] - (0.5 - (c.shift ?? 0)) * w;
+    return [left, left + w];
+  });
+  const across = (x0: number, x1: number) => cols.some(([l, r]) => (x0 < l && x1 > l) || (x0 < r && x1 > r));
   return {
     ...view,
     zones: view.zones.filter((z) => ours.has(z.id.replace(/^band:/, "")) || meets(extentOf(z), box)),
@@ -265,11 +294,10 @@ export function railStripCull(
     rates: pick(view.rates),
     counts: pick(view.counts),
     ...(view.icons ? { icons: pick(view.icons) } : {}),
-    texts: pick(view.texts).filter((t) =>
-      t.along === "axis"
-        ? whole(t.at[1], t.at[1] + t.text.length * STRIP_CHAR_W)
-        : whole(t.at[1] - STRIP_WORD_H / 2, t.at[1] + STRIP_WORD_H / 2),
-    ),
+    texts: pick(view.texts).filter((t) => {
+      const e = wordBox(t);
+      return whole(e.y0, e.y1) && !across(e.x0, e.x1);
+    }),
     ...(view.triggers ? { triggers: pick(view.triggers) } : {}),
   };
 }

@@ -92,7 +92,8 @@ export function CompoundV3OneMap({
     };
   }, [view]);
   const cardLine = (b: RailOneBand) => {
-    // Under a gap the dotted line says it (decision 0075 point 6).
+    // Under a gap the card says nothing and its words for a screen reader
+    // say ", not counted" (`idleWords`); the key's row names the gap.
     if (!b.used) return one.gap ? "" : "not used";
     return compoundOneCardLine(one, b.key);
   };

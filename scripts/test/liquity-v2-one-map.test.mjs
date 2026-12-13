@@ -490,6 +490,33 @@ test("one map: the trunks for other answers: two bands redeemed, the lowest rede
   assert.ok(![...M.railOneLit(idle, "station:gas-pool")].some((s) => s.startsWith("lane:gas-deposit:")));
 });
 
+test("one map: under a gap the routes Rails never sees stay dotted; the branch strands stand muted", () => {
+  const BLIND = ["surplus", "stake-vote", "pools", "dex-swaps"];
+  for (const status of ["too_heavy", "unserved", "incomplete"]) {
+    const m = Q.buildLiquityRailModel(Q.liquityRailAnswer({ ...oneJson, status, rows: null }), CTX);
+    const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m));
+    assert.ok(m.gap && v.gap, status);
+    const kind = (t) => t.route.split(":")[0];
+    const dotted = v.tracks.filter((t) => t.dotted);
+    assert.deepEqual([...new Set(dotted.map(kind))].sort(), [...BLIND].sort(), status);
+    // Every branch's Surplus claim dotted; its Borrow and Earn strands not.
+    for (const b of cfg.branches) {
+      assert.equal(v.tracks.find((t) => t.route === `surplus:${b.key}`).dotted, true, `${status} ${b.key}`);
+      for (const k of ["borrow", "earn"]) {
+        const t = v.tracks.find((x) => x.route === `${k}:${b.key}`);
+        assert.equal(t.dotted, undefined, `${status} ${k}:${b.key}`);
+        assert.equal(t.look, "idle", `${status} ${k}:${b.key}`);
+      }
+    }
+    assert.equal(v.tracks.find((t) => t.route === "other-addresses").dotted, undefined, status);
+    // An unused band's words for a screen reader say none is counted.
+    assert.ok(
+      v.bands.filter((b) => !b.used).every((b) => b.idleWords === ", not counted"),
+      status,
+    );
+  }
+});
+
 test("one map: the sample answer without parties draws none dotted", () => {
   const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(read("sample")), CTX);
   const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m));

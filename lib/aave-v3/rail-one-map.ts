@@ -1522,6 +1522,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     // node).
     size: { w: Math.max(TRE_X + 90, LIQ_X + 8) + DX, h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, wEnd + 30) + 24 },
     zones,
+    ...(state.gap ? { gap: true as const } : {}),
     bands,
     wall,
     hub,

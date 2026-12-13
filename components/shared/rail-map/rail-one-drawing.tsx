@@ -905,9 +905,9 @@ export function Labels({
   bright?: readonly string[];
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
-  // The routes Rails does not count, dotted: their names say so to a
-  // screen reader, as the dots do on the map.
-  const uncounted = new Set(view.tracks.filter((t) => t.dotted).map((t) => t.select));
+  // The routes Rails does not count, dotted, and every route under a gap:
+  // their names say so to a screen reader, as the dots and the key do.
+  const uncounted = new Set(view.tracks.filter((t) => t.dotted || view.gap).map((t) => t.select));
   const place = (p: Pt, anchor: "start" | "middle" | "end" = "middle"): React.CSSProperties => ({
     position: "absolute",
     ...at(p),
@@ -1220,7 +1220,11 @@ export function Labels({
             <Fragment key={t.route}>
               <div
                 style={over ? { ...nameStyle(t), color: ink(over.side) } : nameStyle(t)}
-                {...(t.dotted ? { "aria-label": `${spoken}, not counted` } : over ? { "aria-label": spoken } : {})}
+                {...(t.dotted || view.gap
+                  ? { "aria-label": `${spoken}, not counted` }
+                  : over
+                    ? { "aria-label": spoken }
+                    : {})}
                 className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--one-idle-name)]" : "text-foreground"}`}
                 data-one-name={t.route}
                 {...near}
