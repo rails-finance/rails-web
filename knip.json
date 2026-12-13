@@ -5,7 +5,9 @@
     "scripts/test/*.tsx",
     "scripts/verify/**/*.mjs",
     "scripts/verify/**/*.ts",
-    "scripts/yaml-loader.cjs"
+    "scripts/yaml-loader.cjs",
+    "lib/aave-v3/account-map-strip-load.ts",
+    "lib/liquity-v2/trove-map-strip-load.ts"
   ],
   "project": [
     "app/**/*.{ts,tsx}",
