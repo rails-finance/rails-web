@@ -29,8 +29,8 @@ export type RailOneLook = "own" | "lane" | "idle" | "caution" | "critical" | "pa
 /** A route drawn dotted: one Rails cannot see (decision 0075 point 6). An
  *  answer with a gap (too heavy for one page, not served yet) dots only the
  *  routes on the family's always-blind table (`alwaysBlind`, a rule with
- *  `when: "always"`): Rails could not see them with the whole history
- *  either. The gap's other lines stand in the unused ink and the map's note
+ *  `when: "always"`): Rails could not see them even with the whole
+ *  history. The gap's other lines stand in the unused ink and the map's note
  *  and key say none is counted (Miles, 13 Dec 2026). */
 export const railOneDotted = (state: string, gap: unknown, alwaysBlind = false): { dotted?: true } =>
   state === "not-counted" && (!gap || alwaysBlind) ? { dotted: true } : {};

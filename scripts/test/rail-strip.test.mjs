@@ -144,21 +144,18 @@ test("strip: the still's view keeps what its crop can show and what the position
 });
 
 test("strip: a word the crop's top, foot, left or right edge would cut is dropped; an upright word measures along its line", () => {
-  // The crop's rows (the tighter of wide and phone) and each framing's
-  // columns at its edge width.
+  // The crop's rows, the tighter of wide and phone.
   const rows = ["wide", "phone"].map((on) => {
     const c = S.railStripJunction(one, on);
     const half = S.RAIL_STRIP[on].h / 2 / c.z;
     return [c.at[1] - half, c.at[1] + half];
   });
   const [y0, y1] = [Math.max(...rows.map((r) => r[0])), Math.min(...rows.map((r) => r[1]))];
-  const cols = ["wide", "phone"].map((on) => {
-    const c = S.railStripJunction(one, on);
-    const w = S.RAIL_STRIP_EDGE_W[on] / c.z;
-    const left = c.at[0] - (0.5 - (c.shift ?? 0)) * w;
-    return [left, left + w];
-  });
-  const [wide, phone] = cols;
+  // Each framing's columns on this fixture, in map units: the wide strip
+  // at 768 px and zoom 0.7 with the junction a quarter in, the phone at
+  // 390 px and zoom 0.62 centred on it (RAIL_STRIP_EDGE_W, RAIL_STRIP).
+  const wide = [-46.29, 1050.86];
+  const phone = [-86.52, 542.52];
   const y = (y0 + y1) / 2;
   const hx = one.hub.at[0];
   const word = (text, at, anchor, along) => ({ text, at, anchor, group: null, ...(along ? { along } : {}) });

@@ -25,7 +25,7 @@ import type { RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
 import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
-import { railGapKeyLine, railGapLine } from "@/lib/shared/rail-map/decision";
+import { RAIL_NOT_COUNTED_LINE, railGapKeyLine, railGapLine } from "@/lib/shared/rail-map/decision";
 import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
 import {
@@ -138,6 +138,10 @@ export function AaveV3OneMap({
     />
   );
 }
+
+/** Rewards' sheet while Rails does not index reward claims. */
+export const REWARDS_NOT_COUNTED =
+  "Rails’ ledger does not record reward claims yet, so the map can’t say whether this address claimed.";
 
 const EMPTY_VIEW: RailView = {
   size: { w: 0, h: 0 },
@@ -423,24 +427,30 @@ export function Chosen({
         symbol={reserve(key)?.symbol}
         title={`${r.name}${key ? ` · ${named(key)}` : ""}`}
         r={
-          id === "transfers"
+          id === "rewards"
             ? {
                 ...r,
-                // Other addresses carries no count (ui-jobs 998): its
-                // sections' pills go too.
-                sections: r.sections.map((x) => ({ ...x, n: 0 })),
-                places: o.places ?? [],
-                notes: [...r.notes, ...(o.placesWords ? [o.placesWords] : [])],
+                // What Rails does not record, by name (ui-jobs 1027).
+                notes: r.notes.map((n) => (n === RAIL_NOT_COUNTED_LINE ? REWARDS_NOT_COUNTED : n)),
               }
-            : spentOnly
+            : id === "transfers"
               ? {
-                  // Lit by a repay with aTokens alone (its line's comment).
                   ...r,
-                  notes: [
-                    `This address supplied no ${reserve(key)?.symbol}. It held ${reserve(key)?.symbol} ${dep.aToken}s and repaid ${reserve(key)?.symbol} debt with them.`,
-                  ],
+                  // Other addresses carries no count (ui-jobs 998): its
+                  // sections' pills go too.
+                  sections: r.sections.map((x) => ({ ...x, n: 0 })),
+                  places: o.places ?? [],
+                  notes: [...r.notes, ...(o.placesWords ? [o.placesWords] : [])],
                 }
-              : r
+              : spentOnly
+                ? {
+                    // Lit by a repay with aTokens alone (its line's comment).
+                    ...r,
+                    notes: [
+                      `This address supplied no ${reserve(key)?.symbol}. It held ${reserve(key)?.symbol} ${dep.aToken}s and repaid ${reserve(key)?.symbol} debt with them.`,
+                    ],
+                  }
+                : r
         }
         words={o.state === "used" ? o.words : spentOnly ? "" : r.status}
         timeline={o.timeline}

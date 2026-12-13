@@ -490,7 +490,7 @@ test("one map: the trunks for other answers: two bands redeemed, the lowest rede
   assert.ok(![...M.railOneLit(idle, "station:gas-pool")].some((s) => s.startsWith("lane:gas-deposit:")));
 });
 
-test("one map: under a gap the routes Rails never sees stay dotted; the branch strands stand muted", () => {
+test("one map: under a gap the routes Rails cannot see stay dotted; the branch strands stand muted", () => {
   const BLIND = ["surplus", "stake-vote", "pools", "dex-swaps"];
   for (const status of ["too_heavy", "unserved", "incomplete"]) {
     const m = Q.buildLiquityRailModel(Q.liquityRailAnswer({ ...oneJson, status, rows: null }), CTX);

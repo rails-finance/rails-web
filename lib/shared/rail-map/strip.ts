@@ -193,14 +193,15 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 export const RAIL_STRIP_EDGE_W = { wide: 768, phone: 390 } as const;
 
 /** The box a word covers, in map units: along its line where it is
- *  upright ("up": its middle at `at`, beside the line on its right;
+ *  upright ("up": its middle at `at`, starting 5 units right of the line;
  *  "axis": its top end at `at`, on the line), else across from its
  *  anchor. A muted word after it runs on. */
 function wordBox(t: RailOneMapView["texts"][number]): Box {
   const run = (t.text.length + (t.after ? t.after.length + 1 : 0)) * STRIP_CHAR_W;
   const [x, y] = t.at;
   const h = STRIP_WORD_H / 2;
-  if (t.along === "up") return { x0: x, x1: x + 2 * h, y0: y - run / 2, y1: y + run / 2 };
+  // Drawn about 5 units right of its line.
+  if (t.along === "up") return { x0: x + 5, x1: x + 5 + 2 * h, y0: y - run / 2, y1: y + run / 2 };
   if (t.along === "axis") return { x0: x - h, x1: x + h, y0: y, y1: y + run };
   const x0 = t.anchor === "start" ? x : t.anchor === "end" ? x - run : x - run / 2;
   return { x0, x1: x0 + run, y0: y - h, y1: y + h };

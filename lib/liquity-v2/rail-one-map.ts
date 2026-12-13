@@ -253,7 +253,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   const lastTap = lastZ + ONE_BAND.tap;
   const GY = lastZ + ONE_BAND.h + 44;
   const route = (id: string) => state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0, words: "" };
-  // The routes Rails never sees, which stay dotted under a gap.
+  // The routes Rails cannot see, which stay dotted under a gap.
   const blindTable = liquityNotCounted(cfg);
   const alwaysBlind = (kind: LiquityRouteKind) => blindTable[kind]?.when === "always";
   // A route's count: a pip under its line, as a Tube stop's tick, named in

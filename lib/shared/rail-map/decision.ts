@@ -60,7 +60,7 @@ export function railGapLine(gap: RailGap): string {
  *  lines drawn solid and muted, none counted (Miles, 13 Dec 2026). */
 export function railGapKeyLine(gap: RailGap): string {
   if (gap === "too_heavy") return "Not counted on this map: too many transactions for one page";
-  if (gap === "unserved") return "Not counted on this map: Rails does not serve its history yet";
+  if (gap === "unserved") return "Not counted on this map: Rails does not serve this map’s history yet";
   if (gap === "ownership") return "Not counted on this map: a Trove left this address with no record of how it arrived";
   return "Not counted on this map yet: the history is still being read";
 }
