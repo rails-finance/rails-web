@@ -106,7 +106,9 @@ export function AaveV3OneMap({
     [marked, bright, view],
   );
   const cardLine = (b: RailOneBand) => {
-    // Under a gap the dotted line says it (decision 0075 point 6).
+    // Under a gap the card says nothing and its words for a screen reader
+    // say ", not counted" (`idleWords`); the key's row names the gap. On the
+    // protocol map no band is an address's unused one.
     if (!b.used) return one.gap || one.anyone ? "" : "not used";
     const atokens = one.reserves
       .filter((r) => r.market === b.key)

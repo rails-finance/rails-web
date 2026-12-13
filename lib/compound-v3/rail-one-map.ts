@@ -912,6 +912,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     // bands, Rewards and the arrow to other addresses.
     size: { w: REW_X + 110 + DX, h: Math.max(BOTTOM, FOOT + 24, wEnd + 30) + 24 },
     zones,
+    ...(state.gap ? { gap: true as const } : {}),
     bands,
     hub,
     stations,

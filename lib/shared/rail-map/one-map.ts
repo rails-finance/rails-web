@@ -26,12 +26,14 @@ export const RAIL_ONE_STATION = { r: 5, ring: 2, link: 8, edge: 7 } as const;
  *  (`caution`, `critical`), a third party (`party`). */
 export type RailOneLook = "own" | "lane" | "idle" | "caution" | "critical" | "party";
 
-/** A route drawn dotted: one Rails does not count or cannot see (decision
- *  0075 point 6). An answer with a gap (too heavy for one page, not served
- *  yet) dots nothing: its lines stand in the unused ink and the map's note
+/** A route drawn dotted: one Rails cannot see (decision 0075 point 6). An
+ *  answer with a gap (too heavy for one page, not served yet) dots only the
+ *  routes on the family's always-blind table (`alwaysBlind`, a rule with
+ *  `when: "always"`): Rails could not see them with the whole history
+ *  either. The gap's other lines stand in the unused ink and the map's note
  *  and key say none is counted (Miles, 13 Dec 2026). */
-export const railOneDotted = (state: string, gap: unknown): { dotted?: true } =>
-  state === "not-counted" && !gap ? { dotted: true } : {};
+export const railOneDotted = (state: string, gap: unknown, alwaysBlind = false): { dotted?: true } =>
+  state === "not-counted" && (!gap || alwaysBlind) ? { dotted: true } : {};
 
 /** A head's direction at a line's last point. */
 export type RailOneHead = "left" | "right" | "down" | "up";
@@ -402,6 +404,9 @@ export interface RailOneIcon {
 
 export interface RailOneMapView {
   size: { w: number; h: number };
+  /** The answer has a gap (`railGapLine`): no route is counted, so every
+   *  route's words for a screen reader say ", not counted". */
+  gap?: true;
   /** The bands' boxes, `dim` where not used. */
   zones: RailZone[];
   bands: RailOneBand[];

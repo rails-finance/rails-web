@@ -1620,6 +1620,7 @@ export function aaveOneMapView(
       h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, WALL_TOP + WALL_H) + 24,
     },
     zones,
+    ...(state.gap ? { gap: true as const } : {}),
     bands,
     wall,
     hub,

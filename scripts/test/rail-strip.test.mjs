@@ -139,7 +139,45 @@ test("strip: the still's view keeps what its crop can show and what the position
     assert.ok(t.at[1] - 9 >= y0 && t.at[1] + 9 <= y1, t.text);
   // A part the position lights stays wherever it is.
   const far = one.stations.find((s) => !(s.stops ?? [s.at]).some(inside) && !still.stations.includes(s));
-  if (far) assert.ok(S.railStripCull(one, [far.select]).stations.includes(far));
+  assert.ok(far, "a station outside the crop");
+  assert.ok(S.railStripCull(one, [far.select]).stations.includes(far));
+});
+
+test("strip: a word the crop's top, foot, left or right edge would cut is dropped; an upright word measures along its line", () => {
+  // The crop's rows (the tighter of wide and phone) and each framing's
+  // columns at its edge width.
+  const rows = ["wide", "phone"].map((on) => {
+    const c = S.railStripJunction(one, on);
+    const half = S.RAIL_STRIP[on].h / 2 / c.z;
+    return [c.at[1] - half, c.at[1] + half];
+  });
+  const [y0, y1] = [Math.max(...rows.map((r) => r[0])), Math.min(...rows.map((r) => r[1]))];
+  const cols = ["wide", "phone"].map((on) => {
+    const c = S.railStripJunction(one, on);
+    const w = S.RAIL_STRIP_EDGE_W[on] / c.z;
+    const left = c.at[0] - (0.5 - (c.shift ?? 0)) * w;
+    return [left, left + w];
+  });
+  const [wide, phone] = cols;
+  const y = (y0 + y1) / 2;
+  const hx = one.hub.at[0];
+  const word = (text, at, anchor, along) => ({ text, at, anchor, group: null, ...(along ? { along } : {}) });
+  const texts = [
+    word("Inside", [hx, y], "start"),
+    // Across the phone's right edge.
+    word("Across the edge", [phone[1] - 20, y], "start"),
+    // Wholly past the phone's right edge, inside the wide strip.
+    word("Past", [phone[1] + 20, y], "start"),
+    // Across the wide strip's left edge.
+    word("Left edge", [wide[0] + 10, y], "end"),
+    // Upright, its middle in the rows, its run across the top.
+    word("Gas deposit", [hx + 40, y0 + 20], "middle", "up"),
+    // Upright and short enough to stand whole.
+    word("Gas", [hx + 40, y], "middle", "up"),
+  ];
+  assert.ok(phone[1] + 20 + 4 * 9 < wide[1], "the past word inside the wide strip");
+  const kept = S.railStripCull({ ...one, texts }, []).texts.map((t) => t.text);
+  assert.deepEqual(kept, ["Inside", "Past", "Gas"]);
 });
 
 test("strip: the cull keeps the position's branch band wherever it sits", () => {
