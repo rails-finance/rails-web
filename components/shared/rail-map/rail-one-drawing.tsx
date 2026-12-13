@@ -541,6 +541,7 @@ export function Drawing({
   transform,
   label,
   sel,
+  inert = [],
 }: {
   view: RailOneMapView;
   drawing: React.RefObject<SVGGElement | null>;
@@ -551,6 +552,8 @@ export function Drawing({
   label: string;
   /** The chosen part: its pip draws ringed. */
   sel: string | null;
+  /** Lines that open nothing: drawn with no press area. */
+  inert?: readonly string[];
 }) {
   // A part with no label to press is reached by Tab once, through its
   // first shape: a line's hit path, a router's ring, a settings mark,
@@ -670,7 +673,7 @@ export function Drawing({
               })()}
               <Chevrons marks={l.chevrons} pair={false} />
               {l.head && <Head points={l.points} ink={ink} size={HEAD.flow} />}
-              {hit(l.points, l.select)}
+              {!inert.includes(l.select) && hit(l.points, l.select)}
             </g>
           );
         })}

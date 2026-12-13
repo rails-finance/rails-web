@@ -145,6 +145,9 @@ export interface RailOneMapProps {
   lights?: (sel: string, part: string) => boolean;
   /** A selection's sheet. */
   chosen: (sel: string) => ReactNode;
+  /** Lines that open nothing: no press area, so the cursor stays the
+   *  map's (the pointer means "this opens", Miles 13 Dec 2026). */
+  inert?: readonly string[];
   /** The key's sheet (`RailOneKey`). */
   keyBody: ReactNode;
   /** A band's card's line: "6 transactions", "not used". */
@@ -184,6 +187,7 @@ export function RailOneMap({
   holder,
   lights,
   chosen,
+  inert,
   keyBody,
   cardLine,
   closeHref,
@@ -642,6 +646,7 @@ export function RailOneMap({
         [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
         [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }
         ${RIM_CSS}
+        [data-one-map] [data-one-hit][data-one-select] { cursor: pointer; }
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
         @keyframes one-hint { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
@@ -670,6 +675,7 @@ export function RailOneMap({
           transform={xfAttr(first.xf)}
           label={label}
           sel={sel}
+          inert={inert}
         />
         <Labels
           view={view}

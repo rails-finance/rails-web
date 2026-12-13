@@ -92,6 +92,9 @@ export function LiquityOneMap({
       view={view}
       {...(address ? { holder: { address, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol } } : {})}
       lights={lights}
+      // The gas deposit's way to the liquidator: its words on the map, no
+      // sheet behind it.
+      inert={["lane:gas-comp"]}
       chosen={(sel) => <Chosen sel={sel} model={model} view={view} />}
       keyBody={<LiquityOneKey gap={model.gap ?? null} />}
       cardLine={cardLine}
