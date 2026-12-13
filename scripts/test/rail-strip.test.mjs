@@ -115,8 +115,28 @@ test("strip: the still's view keeps what its crop can show and what the position
   const inside = ([x, y]) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
   for (const s of one.stations) {
     const pts = s.stops ?? [s.at];
-    if (pts.some(inside)) assert.ok(still.stations.includes(s), s.select);
+    if (pts.some(inside))
+      assert.ok(
+        still.stations.some((x) => x.select === s.select),
+        s.select,
+      );
   }
+  // A word the strip's top or foot would cut is left to the full map: a
+  // station keeps its press and its name for a screen reader (Miles, 13 Dec
+  // 2026).
+  const rows = ["wide", "phone"].map((on) => {
+    const c = S.railStripJunction(one, on);
+    const half = S.RAIL_STRIP[on].h / 2 / c.z;
+    return [c.at[1] - half, c.at[1] + half];
+  });
+  const [y0, y1] = [Math.max(...rows.map((r) => r[0])), Math.min(...rows.map((r) => r[1]))];
+  for (const s of still.stations.filter((x) => x.label && !x.name)) {
+    const y = (s.labelAt ?? s.at)[1];
+    assert.ok(y - 9 >= y0 && y + 9 <= y1, s.select);
+  }
+  for (const s of still.stations.filter((x) => x.label === "")) assert.ok(s.title, s.select);
+  for (const t of still.texts.filter((x) => x.along !== "axis"))
+    assert.ok(t.at[1] - 9 >= y0 && t.at[1] + 9 <= y1, t.text);
   // A part the position lights stays wherever it is.
   const far = one.stations.find((s) => !(s.stops ?? [s.at]).some(inside) && !still.stations.includes(s));
   if (far) assert.ok(S.railStripCull(one, [far.select]).stations.includes(far));

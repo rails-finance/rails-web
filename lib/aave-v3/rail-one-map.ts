@@ -10,7 +10,8 @@
 // muted until used: a repay with aTokens as a blue and green U between
 // Supply and Debt, E-Mode, and a credit delegate as a spur hanging from
 // Debt left of the protocol bar; under a gap nothing is known unused, so
-// the U and the spurs are dotted and E-Mode has no mark. Once per market:
+// every line stands muted (dotted only what Rails cannot see) and E-Mode has
+// no mark. Once per market:
 // the Liquidators' line into the station on Supply's row, its △ per act;
 // the interest paid out of Debt to a split, on to Suppliers and the reserve
 // factor to the Treasury, and the interest earned in from Borrowers;
@@ -41,6 +42,7 @@ import type {
   RailOneTrack,
 } from "../shared/rail-map/one-map";
 import {
+  railOneDotted,
   railOneFan,
   railOneFinish,
   railOneShift,
@@ -946,9 +948,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ],
         strands: railStrands([side]),
         pill: [PIP_X, at],
-        // Under a gap no route is counted: dotted (decision 0075 point 6),
-        // where solid would say not used.
-        ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
+        ...railOneDotted(rt.state, state.gap),
       });
       const shown = aaveIconsShown(carried.length);
       if (carried.length > shown)
@@ -1048,8 +1048,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         look: "idle",
         points: [[cx - AT_RUN, sy], ...arc, [cx - AT_RUN, dy]],
         strands: railStrands(["collateral"]),
-        // Under a gap nothing is known unused: dotted (decision 0075 point 6).
-        ...(state.gap ? { dotted: true as const } : {}),
       });
     }
     pairs.forEach((r, i) => {
@@ -1398,7 +1396,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       select: "route:transfers",
       group: null,
       look: tr.state === "used" ? "own" : "idle",
-      ...(tr.state === "not-counted" ? { dotted: true as const } : {}),
+      ...railOneDotted(tr.state, state.gap),
       holderInk: true,
       // Other addresses are anyone: the line fades out (Miles, 12 Dec 2026).
       fades: true,
@@ -1476,7 +1474,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         [SPUR_X, mk.dy],
       ],
       fades: true,
-      ...(state.gap ? { dotted: true as const } : {}),
     });
     texts.push({
       text: "Delegate",

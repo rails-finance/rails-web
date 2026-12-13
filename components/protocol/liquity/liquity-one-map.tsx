@@ -27,12 +27,12 @@ import {
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
-import { railListWords, railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import { railGapKeyLine, railListWords, railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { liquityOneLights, liquityRouteLights as routeLights } from "@/lib/liquity-v2/rail-one-lights";
-import type { RailModel, RailView } from "@/lib/shared/rail-map/types";
+import type { RailGap, RailModel, RailView } from "@/lib/shared/rail-map/types";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import {
   liquityOneMapState,
@@ -93,7 +93,7 @@ export function LiquityOneMap({
       {...(address ? { holder: { address, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol } } : {})}
       lights={lights}
       chosen={(sel) => <Chosen sel={sel} model={model} view={view} />}
-      keyBody={<LiquityOneKey />}
+      keyBody={<LiquityOneKey gap={model.gap ?? null} />}
       cardLine={cardLine}
       closeHref={closeHref}
       focus={focus}
@@ -350,7 +350,7 @@ const sw2 = railOneStrandSwatch;
 const one = railOneLineSwatch;
 const SIDE_INK = RAIL_ONE_SIDE_INK;
 
-function LiquityOneKey() {
+function LiquityOneKey({ gap }: { gap: RailGap | null }) {
   const rows: [ReactNode, string][] = [
     [sw2(SIDE_INK.collateral), "Collateral, or the deposit"],
     [sw2(SIDE_INK.debt), "Debt"],
@@ -361,7 +361,8 @@ function LiquityOneKey() {
     [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated a Trove"],
     [railOneRateSwatch(), "The rate: this address’s changes, then a delegate’s in pink"],
     [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
-    [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],
+    // Under a gap the muted lines say none is counted (Miles, 13 Dec 2026).
+    [sw2("var(--rail-idle)", "var(--rail-idle)"), gap ? railGapKeyLine(gap) : "Not used by this address"],
   ];
   return <RailOneKey rows={rows} note="On every branch, if the Stability Pool is empty, other Troves take the debt." />;
 }

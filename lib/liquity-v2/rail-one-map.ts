@@ -11,7 +11,7 @@
 // Settled with Miles on 7 Dec 2026 (rails-ops briefs/map-one-level.md);
 // decision 0075 for the line patterns. Pure, and imports nothing through `@/`.
 
-import type { Pt, RailModel, RailRouteState, RailStrandSide, RailZone } from "../shared/rail-map/types";
+import type { Pt, RailGap, RailModel, RailRouteState, RailStrandSide, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
 import type {
   RailOneBand,
@@ -25,6 +25,7 @@ import type {
   RailOneTrack,
 } from "../shared/rail-map/one-map";
 import {
+  railOneDotted,
   railOneFan,
   railOneFinish,
   railOneShift,
@@ -58,6 +59,9 @@ export interface LiquityOneMapState {
   used: Record<string, boolean>;
   /** Each route's state, its count and its words. */
   routes: Record<string, { state: RailRouteState; n: number; words: string }>;
+  /** The answer counts no route (too heavy, not served yet): nothing
+   *  dotted, the key saying so. */
+  gap: RailGap | null;
   /** Another address's acts on the branch's Troves: "redeemed:<key>",
    *  "liquidated:<key>". */
   hits: Record<string, number>;
@@ -79,7 +83,8 @@ export interface LiquityUnservedParty {
 /** The one map's state from the address's model and the fixture's parties. */
 export function liquityOneMapState(
   cfg: LiquityRailConfig,
-  model: Pick<RailModel, "routes" | "lanes" | "signals" | "stationMarks" | "footpaths" | "partial">,
+  model: Pick<RailModel, "routes" | "lanes" | "signals" | "stationMarks" | "footpaths" | "partial"> &
+    Partial<Pick<RailModel, "gap">>,
   unserved: readonly LiquityUnservedParty[] = [],
 ): LiquityOneMapState {
   const routes: LiquityOneMapState["routes"] = {};
@@ -137,7 +142,7 @@ export function liquityOneMapState(
       (rates[k] ? rates[k].own + rates[k].byDelegate : 0) > 0 ||
       parties.some((p) => p.branch === k && p.counted);
   }
-  return { used, routes, hits, rates, parties };
+  return { used, routes, hits, rates, parties, gap: model.gap ?? null };
 }
 
 // ── The drawing ─────────────────────────────────────────────────────────────
@@ -483,7 +488,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           ? { strandNames: strandNames.map((n, i) => (i > 0 ? { ...n, at: [NAME_C, y] as Pt } : n)) }
           : {}),
         pill: pip,
-        ...(r.state === "not-counted" ? { dotted: true as const } : {}),
+        ...railOneDotted(r.state, state.gap),
       });
       if (r.state === "used") counts.push(own(`route:${id}`, pip, r, g));
     };
@@ -739,7 +744,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     select: "route:stake-vote",
     group: null,
     look: stake.state === "used" ? "own" : "idle",
-    ...(stake.state === "not-counted" ? { dotted: true as const } : {}),
+    ...railOneDotted(stake.state, state.gap),
     // From the address's row (drawn below), along the foot.
     points: [
       [BAND_X, GY],
@@ -840,7 +845,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       select: `route:${id}`,
       group: null,
       look: r.state === "used" ? "own" : "idle",
-      ...(r.state === "not-counted" ? { dotted: true as const } : {}),
+      ...railOneDotted(r.state, state.gap),
       ...(id === "other-addresses" ? { holderInk: true as const } : {}),
       leaves: true,
       points,

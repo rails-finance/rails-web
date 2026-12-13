@@ -350,11 +350,13 @@ test("rewards: a dotted strand per band to the Rewards station at the foot, unco
   assert.ok(!one.view.counts.some((c) => c.select === "route:rewards"));
 });
 
-test("a gap: every strand dotted, no band says its markets were not used, no absorb", () => {
+test("a gap: no strand dotted, no band says its markets were not used, no absorb", () => {
   assert.ok(heavy.state.gap);
+  // Dotted is only what Rails cannot see; a gap's lines stand in the
+  // unused ink and the key says none is counted (Miles, 13 Dec 2026).
   const strands = heavy.view.tracks.filter((t) => /^(supply|borrow|collateral)[^:]*:/.test(t.route));
   assert.ok(strands.length > 0);
-  for (const t of strands) assert.equal(t.dotted, true, t.route);
+  for (const t of strands) assert.equal(t.dotted, undefined, t.route);
   assert.equal(heavy.view.counts.length, 0);
   assert.deepEqual(heavy.state.absorbs, []);
 });

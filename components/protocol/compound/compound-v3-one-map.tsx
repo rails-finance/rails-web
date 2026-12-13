@@ -23,7 +23,7 @@ import {
 import type { RailFamily } from "@/lib/shared/rail-map/family";
 import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailGap, RailModel, RailRoute, RailView } from "@/lib/shared/rail-map/types";
-import { railGapLine } from "@/lib/shared/rail-map/decision";
+import { railGapKeyLine, railGapLine } from "@/lib/shared/rail-map/decision";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { compoundRailFamily, compoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
 import type { CompoundRailMarketGroup } from "@/lib/compound-v3/rail-map-layout";
@@ -434,10 +434,9 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
       />,
       "A manager may act for this address; Rails does not store the grants yet",
     ],
-    // Under a gap no Comet is known unused: the dotted row says it.
-    ...(one.gap
-      ? []
-      : ([[railOneStrandSwatch("var(--rail-idle)"), "Not used by this address"]] as [ReactNode, string][])),
+    // Under a gap no Comet is known unused: the muted lines say none is
+    // counted (Miles, 13 Dec 2026).
+    [railOneStrandSwatch("var(--rail-idle)"), one.gap ? railGapKeyLine(one.gap) : "Not used by this address"],
   ];
   return (
     <RailOneKey

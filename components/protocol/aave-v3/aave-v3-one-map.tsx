@@ -25,7 +25,7 @@ import type { RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
 import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
-import { railGapLine } from "@/lib/shared/rail-map/decision";
+import { railGapKeyLine, railGapLine } from "@/lib/shared/rail-map/decision";
 import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
 import {
@@ -676,10 +676,9 @@ function AaveOneKey({ one }: { one: AaveOneMapState }) {
     [railOneLineSwatch("var(--one-lane)", 5), "How a reserve works"],
     [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated this address"],
     [railOneLineSwatch("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
-    // Under a gap no reserve is known unused: the dotted row says it.
-    ...(one.gap
-      ? []
-      : ([[railOneStrandSwatch("var(--rail-idle)"), "Not used by this address"]] as [ReactNode, string][])),
+    // Under a gap no reserve is known unused: the muted lines say none is
+    // counted (Miles, 13 Dec 2026).
+    [railOneStrandSwatch("var(--rail-idle)"), one.gap ? railGapKeyLine(one.gap) : "Not used by this address"],
   ];
   return (
     <RailOneKey

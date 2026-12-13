@@ -34,6 +34,7 @@ import type {
   RailOneTrack,
 } from "../shared/rail-map/one-map";
 import {
+  railOneDotted,
   railOneFan,
   railOneFinish,
   railOneShift,
@@ -563,8 +564,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         ],
         ...(side ? { strands: railStrands([side]) } : { holderInk: true as const }),
         pill: [PIP_X, at],
-        // Under a gap no route is counted: dotted (decision 0075 point 6).
-        ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
+        ...railOneDotted(rt.state, state.gap),
       });
       if (rt.state === "used") counts.push(own(`route:${id}`, [PIP_X, at], rt, g));
     }
@@ -860,7 +860,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       select: "route:withdrawn-to",
       group: null,
       look: wt.state === "used" ? "own" : "idle",
-      ...(wt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
+      ...railOneDotted(wt.state, state.gap),
       holderInk: true,
       leaves: true,
       points: [

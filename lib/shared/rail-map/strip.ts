@@ -166,6 +166,11 @@ const STRIP_MAX_W = 1600;
  *  that runs in. */
 const CULL_MARGIN = 160;
 
+/** A line of words' height, and a character's run along an upright line,
+ *  in map units at the strip's zooms. */
+const STRIP_WORD_H = 18;
+const STRIP_CHAR_W = 9;
+
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
 /** The map's box the junction framing can show on a phone and wide, at
@@ -235,18 +240,36 @@ export function railStripCull(
       const sel = (x as { select?: unknown }).select;
       return (typeof sel === "string" && kept.has(sel)) || meets(extentOf(x), box);
     });
+  // The crop's rows, wide and on a phone, the tighter of the two: a word
+  // the strip's top or foot would cut is left to the full map.
+  const rows = (["wide", "phone"] as const).map((on) => {
+    const c = railStripJunction(view, on);
+    const half = RAIL_STRIP[on].h / 2 / c.z;
+    return [c.at[1] - half, c.at[1] + half];
+  });
+  const y0 = Math.max(...rows.map((r) => r[0]));
+  const y1 = Math.min(...rows.map((r) => r[1]));
+  const whole = (top: number, foot: number) => top >= y0 && foot <= y1;
   return {
     ...view,
     zones: view.zones.filter((z) => ours.has(z.id.replace(/^band:/, "")) || meets(extentOf(z), box)),
     bands: view.bands.filter((b) => ours.has(b.key) || meets(extentOf(b), box)),
-    stations: pick(view.stations),
+    stations: pick(view.stations).map((st) => {
+      if (!st.label || st.name) return st;
+      const y = (st.labelAt ?? st.at)[1];
+      return whole(y - STRIP_WORD_H / 2, y + STRIP_WORD_H / 2) ? st : { ...st, label: "", title: st.title ?? st.label };
+    }),
     tracks: pick(view.tracks),
     lanes: pick(view.lanes),
     parties: pick(view.parties),
     rates: pick(view.rates),
     counts: pick(view.counts),
     ...(view.icons ? { icons: pick(view.icons) } : {}),
-    texts: pick(view.texts),
+    texts: pick(view.texts).filter((t) =>
+      t.along === "axis"
+        ? whole(t.at[1], t.at[1] + t.text.length * STRIP_CHAR_W)
+        : whole(t.at[1] - STRIP_WORD_H / 2, t.at[1] + STRIP_WORD_H / 2),
+    ),
     ...(view.triggers ? { triggers: pick(view.triggers) } : {}),
   };
 }

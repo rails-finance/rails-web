@@ -2,9 +2,9 @@
 // a view draws from it. Three route states: used, coloured with its count;
 // not touched, a solid muted neutral (an rb step); not counted, a route Rails
 // cannot see (the family's not-counted table) or any route while the answer
-// is not served, drawn in dots of the same neutral with no count (Miles,
-// 3 Dec 2026), so the map never says the address left it
-// unused. One transaction's map (`?tx=`) draws "faded" where the whole
+// is not served, with no count. The one maps dot only the routes Rails
+// cannot see; an answer with a gap draws its lines muted and its key says
+// none is counted (Miles, 13 Dec 2026; `railOneDotted`). One transaction's map (`?tx=`) draws "faded" where the whole
 // map draws "not touched". The order of checks is fixed: gap, used, the
 // table, the family's extra blind rule, then faded or untouched. Pure, and
 // imports nothing through `@/`.
@@ -54,6 +54,15 @@ export function railGapLine(gap: RailGap): string {
   return gap === "too_heavy"
     ? "This address has too many transactions for one page, so the map counts none of its routes."
     : "The history of this address is still being read, so the map counts none of its routes yet.";
+}
+
+/** The key's row for an answer with a gap, beside the unused ink: its
+ *  lines drawn solid and muted, none counted (Miles, 13 Dec 2026). */
+export function railGapKeyLine(gap: RailGap): string {
+  if (gap === "too_heavy") return "Not counted on this map: too many transactions for one page";
+  if (gap === "unserved") return "Not counted on this map: Rails does not serve this history yet";
+  if (gap === "ownership") return "Not counted on this map: a Trove arrived with no record of how";
+  return "Not counted on this map yet: the history is still being read";
 }
 
 /** The lines a route the selected transaction did not use says. */

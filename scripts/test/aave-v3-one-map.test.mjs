@@ -614,14 +614,18 @@ test("a gap: every route not counted, no band says its reserves were not used", 
   // band's own lines and the trunks as they are. In the sample none is.
   const strands = (v) => v.tracks.filter((t) => /^(supply|borrow|atoken):/.test(t.route) || t.route === "transfers");
   assert.ok(strands(g.view).length >= 6);
-  for (const t of strands(g.view)) assert.equal(t.dotted, true, t.route);
+  // Dotted is only what Rails cannot see: a gap's lines stand in the
+  // unused ink, the key saying none is counted (Miles, 13 Dec 2026).
+  for (const t of strands(g.view)) assert.equal(t.dotted, undefined, t.route);
   for (const t of strands(aave.view)) assert.equal(t.dotted, undefined, t.route);
   assert.ok(g.view.lanes.every((l) => !l.dotted));
-  // Nothing is known unused: each market's delegate spur dotted, and no
-  // E-Mode mark, its setting unknown (ui-jobs 998 review).
+  // Each market's delegate spur muted, and no E-Mode mark, its setting
+  // unknown (ui-jobs 998 review).
   const spurs = g.view.tracks.filter((t) => t.route.startsWith("delegate:"));
   assert.equal(spurs.length, g.view.zones.length);
-  for (const t of spurs) assert.equal(t.dotted, true, t.route);
+  for (const t of spurs) assert.deepEqual([t.look, t.dotted], ["idle", undefined], t.route);
+  // Rewards, which Rails does not count, stays dotted.
+  assert.equal(g.view.tracks.find((t) => t.route === "rewards").dotted, true);
   assert.ok(!g.view.texts.some((t) => t.mark));
   assert.ok(aave.view.texts.some((t) => t.mark?.off));
   // The normal case: a market never used says so to a screen reader.
