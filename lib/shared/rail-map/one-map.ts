@@ -57,6 +57,8 @@ export interface RailOneTrack extends RailTrack {
   /** Its first point is another wallet off the map: its first stretch
    *  breaks into dashes there (Aave's credit delegate, ui-jobs 998). */
   fades?: true;
+  /** Opens nothing: no press (a one-market map's stub, ui-jobs 1027). */
+  inert?: true;
 }
 
 export interface RailOneLane extends RailLane {
@@ -280,6 +282,9 @@ export interface RailOneText {
    *  heading, ui-jobs 998): its glyph, its words, and its name. */
   /** `off`: the setting not on, its mark in an unused line's ink. */
   mark?: { glyph: "bolt"; text: string; select: string; label: string; off?: true };
+  /** A link after it (a one-market map's stub to the address's position
+   *  in that market, ui-jobs 1027); words only on a still. */
+  link?: { href: string; text: string };
 }
 
 /** A count on the map: a route's transactions, another address's act (△,
@@ -407,7 +412,9 @@ export interface RailOneMapView {
    *  (`annex`) for the routes out Rails does not count; its name left of
    *  the row's top circle (`label`); drawn and pressed as one station,
    *  centred on `at`. */
-  hub: { at: Pt; circles: { at: Pt; idle?: true }[]; stem: Pt; annex?: Pt; label: Pt };
+  /** `name`: in place of "This address", on a map drawn for no address
+   *  (Aave's protocol map, ui-jobs 1027). */
+  hub: { at: Pt; circles: { at: Pt; idle?: true }[]; stem: Pt; annex?: Pt; label: Pt; name?: string };
   /** The protocol's bar, upright where the address's lines enter the
    *  protocol: the card's sidebar in the protocol's hue, its mark at the
    *  top and the chain's at the foot (Aave, Miles 12 Dec 2026). */

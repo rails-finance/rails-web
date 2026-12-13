@@ -581,6 +581,9 @@ const DELEGATE_NAME_MAX = 14;
 /** A repay with aTokens' level run along Supply and Debt before its turn. */
 const AT_RUN = 40;
 const TOP = 48;
+/** A one-market map's stubs: a row each, and how far past the bar each runs. */
+const STUB_STEP = 36;
+const STUB_LEN = 120;
 /** The address's row: its x, and the routes out's turns. */
 const RX = 228;
 const LANE = 14;
@@ -630,7 +633,12 @@ export function aaveOneInterestIn(
   );
 }
 
-export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
+export function aaveOneMapView(
+  state: AaveOneMapState,
+  /** `stubs`: the other markets of a one-market map; `anyone`: drawn for
+   *  no address, the protocol's map (ui-jobs 1027). */
+  opts: { stubs?: readonly AaveOneStub[]; anyone?: true } = {},
+): RailOneMapView {
   const dep = state.deployment;
   const B = AAVE_ONE_BAND;
   const route = (id: string): AaveOneRoute =>
@@ -745,6 +753,12 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     });
     y = Z + h + B.gap;
   }
+
+  // The other markets on a one-market map (ui-jobs 1027): a stub each under
+  // the market, from the address's row out past the protocol's bar, its
+  // name over it and, where the address has a position there, its link.
+  const stubRows = (opts.stubs ?? []).map((st, i) => ({ ...st, y: y + STUB_STEP / 2 + i * STUB_STEP }));
+  if (stubRows.length > 0) y += stubRows.length * STUB_STEP + STUB_STEP / 2;
 
   // The station's column: right of the most icons a line carries, its name
   // and the most symbols after a name.
@@ -1329,6 +1343,29 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     );
   }
 
+  for (const st of stubRows) {
+    tracks.push({
+      route: `stub:${st.key}`,
+      select: `stub:${st.key}`,
+      group: null,
+      look: "idle",
+      points: [
+        [BAND_X, st.y],
+        [BAND_X + STUB_LEN, st.y],
+      ],
+      fades: true,
+      inert: true,
+    });
+    texts.push({
+      text: st.name.toUpperCase(),
+      at: [BAND_X + B.indent, st.y - 12],
+      anchor: "start",
+      group: null,
+      kind: "caps",
+      ...(st.href ? { link: { href: st.href, text: st.linkText } } : {}),
+    });
+  }
+
   // ── Rewards at the foot ──
   const rw = route("rewards");
   tracks.push({
@@ -1336,7 +1373,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     select: "route:rewards",
     group: null,
     look: rw.state === "used" ? "own" : "idle",
-    ...(rw.state !== "used" ? { dotted: true as const } : {}),
+    // Drawn for no address, nothing is uncounted.
+    ...(rw.state !== "used" && !opts.anyone ? { dotted: true as const } : {}),
     points: [
       [BAND_X, FOOT],
       [REWARD_X, FOOT],
@@ -1356,7 +1394,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
 
   // ── The address ──
   const fan = tracks
-    .filter((t) => t.route === "rewards" || /^(supply|borrow):/.test(t.route))
+    .filter((t) => t.route === "rewards" || /^(supply|borrow|stub):/.test(t.route))
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
   const half = Math.ceil(fan.length / 2);
   /** The protocol's bar (Miles, 12 Dec 2026): the card's sidebar stood
@@ -1375,9 +1413,17 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const b = bends.get(t.route);
     if (b) t.points.push([b[0] + DX, b[1]]);
   }
+  // A stub fades at its far end: its dashes start there.
+  for (const t of fan) if (t.route.startsWith("stub:")) t.points.reverse();
   const HX = RX - NODE_STEP;
   const HY = RY;
-  const hub = { at: [RX, RY] as Pt, circles, stem: [HX, HY] as Pt, label: circles[0]?.at ?? ([RX, RY] as Pt) };
+  const hub = {
+    at: [RX, RY] as Pt,
+    circles,
+    stem: [HX, HY] as Pt,
+    label: circles[0]?.at ?? ([RX, RY] as Pt),
+    ...(opts.anyone ? { name: "Any address" } : {}),
+  };
   const WALL_TOP = (first?.Z ?? TOP) - 8;
   const wall = {
     box: { x: WALL_X, y: WALL_TOP, w: WALL_W, h: FOOT + 32 - WALL_TOP },
@@ -1545,4 +1591,45 @@ export function aaveOneFocus(state: AaveOneMapState, key: string | null | undefi
   if (r) return r.market;
   const o = /^other-(.+)$/.exec(key)?.[1];
   return o && state.deployment.markets.some((m) => m.key === o) ? o : null;
+}
+
+/** Another market on a one-market map (ui-jobs 1027): its stub's name, and
+ *  the address's position there where it has one. */
+export interface AaveOneStub {
+  key: string;
+  name: string;
+  href: string | null;
+  linkText: string;
+}
+
+/** The state cut to one market: its reserves, their routes' marks, its
+ *  liquidations, E-Mode and bad debt. The routes stay keyed as they were. */
+export function aaveOneMarketState(state: AaveOneMapState, market: string): AaveOneMapState {
+  const reserves = state.reserves.filter((r) => r.market === market);
+  const keys = new Set(reserves.map((r) => r.key));
+  return {
+    ...state,
+    deployment: { ...state.deployment, markets: state.deployment.markets.filter((m) => m.key === market) },
+    reserves,
+    liquidations: state.liquidations.filter(
+      (l) => (l.seized && keys.has(l.seized)) || (l.repaid && keys.has(l.repaid)),
+    ),
+    badDebt: state.badDebt.filter((k) => keys.has(k)),
+    emode: Object.fromEntries(Object.entries(state.emode).filter(([k]) => k === market)),
+  };
+}
+
+/** The stubs beside `market`: every other market the map holds reserves
+ *  in, linked where the address used any of its reserves. */
+export function aaveOneStubs(
+  state: AaveOneMapState,
+  market: string,
+  positionHref: (market: string) => string,
+): AaveOneStub[] {
+  return state.deployment.markets
+    .filter((m) => m.key !== market && state.reserves.some((r) => r.market === m.key))
+    .map((m) => {
+      const used = state.reserves.some((r) => r.market === m.key && state.used[r.key]);
+      return { key: m.key, name: m.name, href: used ? positionHref(m.key) : null, linkText: "View position" };
+    });
 }

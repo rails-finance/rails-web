@@ -1047,3 +1047,51 @@ test("?tx=: a supply or borrow lights its market's line, and every mark names a 
     for (const m of marked) assert.ok(drawn.has(m), `${m} drawn`);
   }
 });
+
+// ── One market, the others as stubs; the map for no address (ui-jobs 1027) ──
+
+test("a one-market map draws its market alone and the others as stubs, linked where used", () => {
+  const href = (m) => `/p/${m}`;
+  for (const market of ["core", "prime"]) {
+    const one = O.aaveOneMarketState(aave.state, market);
+    assert.deepEqual(
+      one.deployment.markets.map((m) => m.key),
+      [market],
+    );
+    assert.ok(one.reserves.every((r) => r.market === market));
+    const stubs = O.aaveOneStubs(aave.state, market, href);
+    assert.ok(stubs.every((s) => s.key !== market));
+    for (const s of stubs) {
+      const used = aave.state.reserves.some((r) => r.market === s.key && aave.state.used[r.key]);
+      assert.equal(s.href, used ? href(s.key) : null, s.key);
+    }
+    const view = O.aaveOneMapView(one, { stubs });
+    assert.deepEqual(
+      view.bands.map((b) => b.key),
+      [market],
+    );
+    const drawn = view.tracks.filter((t) => t.route.startsWith("stub:"));
+    assert.deepEqual(
+      drawn.map((t) => t.route),
+      stubs.map((s) => `stub:${s.key}`),
+    );
+    // A stub opens nothing; it fades at its far end, past the bar.
+    for (const t of drawn) {
+      assert.equal(t.inert, true);
+      assert.equal(t.fades, true);
+      assert.ok(t.points[0][0] > view.wall.box.x + view.wall.box.w);
+    }
+    const linked = view.texts.filter((t) => t.link).map((t) => t.link.href);
+    assert.deepEqual(
+      linked,
+      stubs.filter((s) => s.href).map((s) => s.href),
+    );
+  }
+});
+
+test("the map drawn for no address names its hub and dots nothing", () => {
+  const view = O.aaveOneMapView(aave.state, { anyone: true });
+  assert.equal(view.hub.name, "Any address");
+  assert.equal(O.aaveOneMapView(aave.state).hub.name, undefined);
+  assert.ok(view.tracks.every((t) => !t.dotted));
+});

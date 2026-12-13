@@ -86,7 +86,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // The map strip (ui-jobs 987) reads apart from the page and streams in
   // when it answers: the address's map, or on a preview or in local dev
   // `?fixture=<name>`'s.
-  const mapStrip = loadAaveAccountStrip(wallet, one(sp.fixture) ?? null);
+  const mapStrip = loadAaveAccountStrip(wallet, one(sp.fixture) ?? null, market);
 
   return (
     <PositionReadProvider

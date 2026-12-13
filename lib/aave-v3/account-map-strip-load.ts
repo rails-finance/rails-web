@@ -6,15 +6,26 @@
 
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
 import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
-import { aaveOneState, aaveOneWithFixture, type AaveOneMapPageState } from "@/lib/aave-v3/rail-map-page";
-import { aaveOneMapView } from "@/lib/aave-v3/rail-one-map";
-import { railStripCull, railStripGroupParts, railStripView } from "@/lib/shared/rail-map/strip";
+import {
+  aaveOneState,
+  aaveOneWithFixture,
+  aaveV3PositionHref,
+  type AaveOneMapPageState,
+} from "@/lib/aave-v3/rail-map-page";
+import {
+  aaveOneMapView,
+  aaveOneMarketState,
+  aaveOneStubs,
+  type AaveOneMapState,
+  type AaveOneStub,
+} from "@/lib/aave-v3/rail-one-map";
+import { railStripView } from "@/lib/shared/rail-map/strip";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 
-/** What an account's strip draws from: the still's view of the market map,
- *  cut to what the crop can show with every part of a reserve the address
- *  used kept (the reserves held now light once the position reads), those
- *  reserves, the deployment's names, and the fixture the full map's link
+/** What an account's strip draws from: the still's view of the market's
+ *  map, that market alone with the others as stubs (ui-jobs 1027), the
+ *  reserves the address used (those held now light once the position
+ *  reads), the deployment's names, and the fixture the full map's link
  *  carries. No sheets' models: the layer reads them on open. */
 export interface AaveAccountStrip {
   still: RailOneMapView;
@@ -34,17 +45,33 @@ async function readStripRail(wallet: string, fixtureName: string | null) {
 }
 
 /** What the strip's layer draws (app/api/aave-v3/map-layer): the one map's
- *  full state, its sheets' models included, as the map page reads it. */
-export type AaveAccountLayer = Extract<AaveOneMapPageState, { kind: "ok" }>;
+ *  state cut to the market, its sheets' models included, and the other
+ *  markets' stubs. */
+export type AaveAccountLayer = Extract<AaveOneMapPageState, { kind: "ok" }> & { stubs: AaveOneStub[] };
+
+/** The one market's state and its stubs, their links carrying a fixture. */
+function oneMarket(
+  wallet: string,
+  one: AaveOneMapState,
+  market: string,
+  fixture: string | null,
+): { one: AaveOneMapState; stubs: AaveOneStub[] } {
+  const href = (m: string) => {
+    const h = aaveV3PositionHref(wallet, m);
+    return fixture ? `${h}${h.includes("?") ? "&" : "?"}fixture=${encodeURIComponent(fixture)}` : h;
+  };
+  return { one: aaveOneMarketState(one, market), stubs: aaveOneStubs(one, market, href) };
+}
 
 export async function loadAaveAccountLayer(
   wallet: string,
   fixtureName: string | null,
+  market: string,
 ): Promise<AaveAccountLayer | null> {
   try {
     const { read, fixture } = await readStripRail(wallet, fixtureName);
     const state = aaveOneWithFixture(aaveOneState(wallet, read), fixture);
-    return state.kind === "ok" ? state : null;
+    return state.kind === "ok" ? { ...state, ...oneMarket(wallet, state.one, market, fixture) } : null;
   } catch (err) {
     console.error("aave v3 account map layer read failed:", err);
     return null;
@@ -54,6 +81,7 @@ export async function loadAaveAccountLayer(
 export async function loadAaveAccountStrip(
   wallet: string,
   fixtureName: string | null,
+  market: string,
 ): Promise<AaveAccountStrip | null> {
   try {
     const { read, fixture } = await readStripRail(wallet, fixtureName);
@@ -63,12 +91,9 @@ export async function loadAaveAccountStrip(
     const used = one.reserves
       .filter((r) => one.used[r.key])
       .map((r) => ({ key: r.key, market: r.market, address: r.address, symbol: r.symbol }));
-    const view = railStripView(aaveOneMapView(one));
-    // The bands the strip may count and brighten: each market's, one band
-    // with its station.
-    const keys = one.deployment.markets.map((m) => m.key);
+    const cut = oneMarket(wallet, one, market, fixture);
     return {
-      still: railStripCull(view, railStripGroupParts(view, [...new Set(used.map((r) => r.market))]), keys),
+      still: railStripView(aaveOneMapView(cut.one, { stubs: cut.stubs })),
       used,
       deployment: { id: one.deployment.id, name: one.deployment.name },
       fixture,

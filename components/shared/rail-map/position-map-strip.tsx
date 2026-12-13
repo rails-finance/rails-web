@@ -28,6 +28,7 @@ import {
   railStripView,
   railStripWideAt,
   railStripJunction,
+  railStripWhole,
   RAIL_STRIP_FRAME,
   type RailStripFocus,
 } from "@/lib/shared/rail-map/strip";
@@ -117,6 +118,8 @@ export function PositionMapStrip({
   maxBands = 1,
   anatomy,
   layer,
+  fit = "crop",
+  mapLink,
 }: {
   /** The family's one map. */
   view: RailOneMapView;
@@ -138,6 +141,14 @@ export function PositionMapStrip({
   /** The full map over the page: drawn while `?map` holds it open, with
    *  its close; `preload` fetches its code ahead of a likely press. */
   layer?: { render: (close: () => void) => ReactNode; preload: () => void };
+  /** `"whole"`: the view drawn whole on a wide screen, sized to the
+   *  strip's width (a map of the position alone, Aave's one market,
+   *  ui-jobs 1027), a phone's thumbnail as before; `"crop"`: the family's
+   *  map cut to the position's group. */
+  fit?: "crop" | "whole";
+  /** A link under the map's bottom right, outside the strip's own link:
+   *  the protocol's map with no address on it. */
+  mapLink?: { href: string; text: string };
 }) {
   const link = useRef<HTMLAnchorElement>(null);
   const pill = useRef<HTMLButtonElement>(null);
@@ -157,7 +168,9 @@ export function PositionMapStrip({
   const onBand = RAIL_STRIP_FRAME === "band";
   const wide = onBand ? railStripWideAt(view, shown, width) : railStripJunction(view, "wide");
   const phone = onBand ? railStripPhone(view, focus.station, shown) : railStripJunction(view, "phone");
-  const W = RAIL_STRIP.wide.h;
+  const whole = fit === "whole" ? railStripWhole(view.size, width) : null;
+  const W = whole ? whole.h : RAIL_STRIP.wide.h;
+  // A phone keeps the thumbnail: the whole map at its width is too small to read.
   const P = RAIL_STRIP.phone.h;
   const preload = layer?.preload;
   const { collapsed, set: setCollapsed, sectionAttrs } = useSectionCollapse(COLLAPSE_KEY);
@@ -206,10 +219,17 @@ export function PositionMapStrip({
               >
                 <RailOneStill
                   view={still}
-                  crops={{
-                    phone: { ...phone, place: railStripPlace(view.size, phone, P), h: P },
-                    wide: { ...wide, place: railStripPlace(view.size, wide, W), h: W },
-                  }}
+                  crops={
+                    whole
+                      ? {
+                          phone: { ...phone, place: railStripPlace(view.size, phone, P), h: P },
+                          wide: { ...whole.crop, place: railStripPlace(view.size, whole.crop, W), h: W },
+                        }
+                      : {
+                          phone: { ...phone, place: railStripPlace(view.size, phone, P), h: P },
+                          wide: { ...wide, place: railStripPlace(view.size, wide, W), h: W },
+                        }
+                  }
                   marked={marked}
                   lights={lights}
                   holder={holder}
@@ -225,6 +245,15 @@ export function PositionMapStrip({
                   </span>
                 )}
               </a>
+              {mapLink && (
+                <a
+                  href={mapLink.href}
+                  className="absolute bottom-2.5 right-3 z-10 rounded-full bg-[var(--surface-overlay)] px-3 py-1 text-sm font-semibold text-foreground shadow-sm hover:underline focus-visible:outline-2 focus-visible:outline-[var(--rail-loop)]"
+                  data-position-map-protocol-link=""
+                >
+                  {mapLink.text} →
+                </a>
+              )}
             </div>
           </div>
         </section>

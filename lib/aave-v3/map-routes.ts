@@ -2,6 +2,7 @@
 // Ethereum, `/ethereum/aave-v3/map/<address>`, a static segment beside the
 // wallet page's `[wallet]`, as Liquity V2's `/ethereum/liquity-v2/map/<address>`.
 
+/** Bare, the protocol's map drawn for no address (ui-jobs 1027). */
 export const AAVE_V3_MAP_PATH = "/ethereum/aave-v3/map";
 
 /** The map page of an address, lower-cased. */

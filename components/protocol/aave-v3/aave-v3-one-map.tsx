@@ -40,6 +40,7 @@ import {
   aaveOneFocus,
   aaveOneInterestIn,
   aaveOneMapView,
+  type AaveOneStub,
   aaveOneSideReserves,
   railAnd,
   type AaveOneMapState,
@@ -60,6 +61,7 @@ export function AaveV3OneMap({
   model,
   parts,
   reserves,
+  stubs,
   address,
   closeHref,
   focus = null,
@@ -72,6 +74,8 @@ export function AaveV3OneMap({
 }: AaveOneModelsProps & {
   one: AaveOneMapState;
   reserves: readonly AaveRailReserve[];
+  /** One market drawn, the others as stubs (ui-jobs 1027). */
+  stubs?: readonly AaveOneStub[];
   address?: string;
   /** Where Close leads on a phone: the address's positions. */
   closeHref: string;
@@ -86,7 +90,10 @@ export function AaveV3OneMap({
   /** Drawn as a layer over a position page (ui-jobs 987): its Close. */
   onClose?: () => void;
 }) {
-  const view = useMemo(() => aaveOneMapView(one), [one]);
+  const view = useMemo(
+    () => aaveOneMapView(one, { stubs, ...(address ? {} : { anyone: true as const }) }),
+    [one, stubs, address],
+  );
   const lights = useMemo(() => aaveOneLights(view), [view]);
   // A band is a market; a reserve's key, from a link made before, its
   // market's.

@@ -306,7 +306,7 @@ export function RailOneStill({
       <style>{STILL_CSS}</style>
       <div className="relative shrink-0" data-one-still-box="">
         <Drawing view={view} drawing={none} part={part} press={press} transform="" label={label} sel={null} />
-        <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} />
+        <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} still />
       </div>
     </div>
   );
@@ -734,7 +734,7 @@ export function Drawing({
               )}
               <Chevrons marks={t.chevrons} pair={!!t.strands} />
               {(t.head || t.leaves) && <Head points={t.points} ink={headInk} />}
-              {hit(t.points, t.select)}
+              {!t.inert && hit(t.points, t.select)}
             </g>
           );
         })}
@@ -893,6 +893,7 @@ export function Labels({
   press,
   transform,
   bright,
+  still = false,
 }: {
   view: RailOneMapView;
   holder?: RailOneHolder;
@@ -903,6 +904,8 @@ export function Labels({
   transform: string;
   /** Bands whose heads stay in their own ink while something is lit. */
   bright?: readonly string[];
+  /** Drawn in a still, itself inside a link: a text's link is words only. */
+  still?: boolean;
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
   // The routes Rails does not count, dotted: their names say so to a
@@ -985,7 +988,7 @@ export function Labels({
               <Facehash address={holder.address} size={20} />
             </span>
           )}
-          This address
+          {view.hub.name ?? "This address"}
         </span>
         {holder && (
           <>
@@ -1309,7 +1312,7 @@ export function Labels({
             ...halo,
           }}
           className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}${
-            t.after || t.mark ? " flex items-center gap-2" : ""
+            t.after || t.mark || t.link ? " flex items-center gap-2" : ""
           }${t.select ? " pointer-events-auto cursor-pointer" : ""}`}
           {...(t.select
             ? { ...part(t.select), "data-one-select": t.select, ...(t.kind === "caps" ? {} : { "data-one-text": "" }) }
@@ -1332,6 +1335,21 @@ export function Labels({
               {t.mark.text}
             </span>
           )}
+          {t.link &&
+            (still ? (
+              <span className="font-semibold tracking-normal text-foreground" style={{ fontSize: fs(11, 9, 13) }}>
+                {t.link.text} →
+              </span>
+            ) : (
+              <a
+                href={t.link.href}
+                className="pointer-events-auto font-semibold tracking-normal text-foreground underline-offset-2 hover:underline"
+                style={{ fontSize: fs(11, 9, 13) }}
+                data-one-link=""
+              >
+                {t.link.text} →
+              </a>
+            ))}
         </div>
       ))}
 

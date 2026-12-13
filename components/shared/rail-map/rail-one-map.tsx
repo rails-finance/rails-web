@@ -414,6 +414,8 @@ export function RailOneMap({
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // A link on the map (a stub's, ui-jobs 1027) is followed, not dragged.
+    if ((e.target as Element).closest("a[href]")) return;
     if (anim.current) cancelAnimationFrame(anim.current);
     const stopped = stopCoast();
     const p = local(e);

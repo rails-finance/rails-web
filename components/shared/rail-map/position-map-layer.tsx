@@ -143,11 +143,14 @@ export function RailMapLayer({
   }, [onClose]);
 
   // A timeline link to this position page: the filter applied in place,
-  // over the layer's history entry. Any other link navigates.
+  // over the layer's history entry. Any other link navigates, as does a
+  // map's link to another position (`data-one-link`, ui-jobs 1027), though
+  // it shares the page's path (Aave's markets differ by `?market=`).
   const onClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = (e.target as Element).closest?.("a[href]");
-    if (!a || !box.current?.contains(a) || a.getAttribute("target") === "_blank") return;
+    if (!a || !box.current?.contains(a) || a.getAttribute("target") === "_blank" || a.hasAttribute("data-one-link"))
+      return;
     const to = railLayerInPlace(a.getAttribute("href") ?? "", window.location);
     if (!to) return;
     e.preventDefault();

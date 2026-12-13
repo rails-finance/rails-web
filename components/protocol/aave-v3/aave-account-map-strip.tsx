@@ -14,7 +14,7 @@ import { useMemo } from "react";
 import { PositionMapStrip, PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
 import { RailMapLayer, RailMapLayerWaiting } from "@/components/shared/rail-map/position-map-layer";
 import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
-import { AAVE_MAP_LIT_PARAM, aaveV3MapHref } from "@/lib/aave-v3/map-routes";
+import { AAVE_MAP_LIT_PARAM, AAVE_V3_MAP_PATH, aaveV3MapHref } from "@/lib/aave-v3/map-routes";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 
 /** The band the strip crops to: the market's, one band for the account
@@ -104,6 +104,11 @@ function Drawn({
       label={`${dep.name} rail map`}
       linkLabel={`Open the ${dep.name} map with this account’s reserves lit`}
       maxBands={1}
+      fit="whole"
+      mapLink={{
+        href: `${AAVE_V3_MAP_PATH}${strip.fixture ? `?fixture=${strip.fixture}` : ""}`,
+        text: "View protocol map",
+      }}
       anatomy="O13.22"
       layer={{
         preload: () => void loadLayer(),

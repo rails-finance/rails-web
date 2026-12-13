@@ -154,6 +154,9 @@ export function aaveFamilyOneState(
   };
 }
 
+/** An Aave V3 address's position page in a market. */
+export const aaveV3PositionHref = AAVE_V3_PAGE.positionHref;
+
 export const aaveOneState = (address: string, read: AaveRailRead | null, tx?: string | string[] | null) =>
   aaveFamilyOneState(address, read, tx, AAVE_V3_PAGE);
 

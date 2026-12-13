@@ -1,7 +1,7 @@
 "use client";
 
 // An Aave V3 account's map layer (ui-jobs 987): the market's one map over
-// the position page, centred on the first reserve the strip crops to with
+// the position page, that market alone (ui-jobs 1027), with
 // every reserve it lights lit, as the map page draws it with
 // `?focus=&lit=`. Loaded only when the strip is pressed or about to be
 // (aave-account-map-strip.tsx). The sheets' models are not in the page's
@@ -24,7 +24,8 @@ export default function AaveAccountMapLayer({
 }: {
   wallet: string;
   fixture: string | null;
-  /** The strip's bands: the first is centred. */
+  /** The strip's band, the position's market: the layer draws it alone,
+   *  the other markets as stubs (ui-jobs 1027). */
   groups: readonly string[];
   /** Whether the strip lights them. */
   lit: boolean;
@@ -33,7 +34,7 @@ export default function AaveAccountMapLayer({
 }) {
   const [state, setState] = useState<AaveAccountLayer | "failed" | null>(null);
   useEffect(() => {
-    const q = new URLSearchParams({ wallet });
+    const q = new URLSearchParams({ wallet, market: groups[0] ?? "core" });
     if (fixture) q.set("fixture", fixture);
     const ctl = new AbortController();
     fetch(`/api/aave-v3/map-layer?${q}`, { signal: ctl.signal })
@@ -46,7 +47,7 @@ export default function AaveAccountMapLayer({
         }
       });
     return () => ctl.abort();
-  }, [wallet, fixture]);
+  }, [wallet, fixture, groups]);
 
   if (state == null || state === "failed") return <RailMapLayerWaiting onClose={onClose} failed={state === "failed"} />;
   return (
@@ -55,6 +56,7 @@ export default function AaveAccountMapLayer({
       model={state.model}
       parts={state.parts}
       reserves={state.reserves}
+      stubs={state.stubs}
       address={wallet}
       closeHref={closeHref}
       focus={aaveOneFocus(state.one, groups[0] ?? null)}

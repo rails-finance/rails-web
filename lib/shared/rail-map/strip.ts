@@ -118,6 +118,19 @@ export function railStripPhone(
   return { at, z: RAIL_STRIP.phone.z };
 }
 
+/** The whole view at a strip `width` px across (ui-jobs 1027): the zoom
+ *  that fits the map's width less `pad` each side, up to `zFill`, and the
+ *  height that holds it. A strip not yet measured takes `guess`. */
+export function railStripWhole(
+  size: { w: number; h: number },
+  width: number | null,
+  guess = 760,
+): { crop: RailStripCrop; h: number } {
+  const { pad, zFill } = RAIL_STRIP.wide;
+  const z = Math.min(zFill, ((width ?? guess) - 2 * pad) / size.w);
+  return { crop: { at: [size.w / 2, size.h / 2], z }, h: Math.ceil(size.h * z + 2 * pad) };
+}
+
 /** How the drawing sits in the strip: a box `w` wide, centred in the strip
  *  so its middle is the crop's point at any strip width, and the drawing's
  *  offset inside it. The box spans the whole map either side of the point,
