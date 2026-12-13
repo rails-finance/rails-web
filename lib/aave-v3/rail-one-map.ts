@@ -130,6 +130,8 @@ export interface AaveOneMapState {
   used: Record<string, boolean>;
   /** "supply:<key>", "borrow:<key>", "atoken:<key>", "transfers", "rewards". */
   routes: Record<string, AaveOneRoute>;
+  /** Drawn for no address: the protocol map (ui-jobs 1027). */
+  anyone?: true;
   liquidations: AaveOneLiquidation[];
   /** Each reserve's collateral now and its switches. */
   collateral: Record<string, { on: boolean; n: number }>;
@@ -936,7 +938,7 @@ export function aaveOneMapView(
       head: [BAND_X + 10, Z + 10],
       bare: true,
       icons: (mUsed ? [...new Set([...mk.supply, ...mk.debt])] : mk.reserves).slice(0, 4).map((r) => r.symbol),
-      ...(mUsed ? {} : { idleWords: state.gap ? ", not counted" : ", not used by this address" }),
+      ...(mUsed ? {} : { idleWords: state.gap ? ", not counted" : opts.anyone ? "" : ", not used by this address" }),
     });
     const stops: Pt[] = [];
 
@@ -1369,26 +1371,26 @@ export function aaveOneMapView(
   }
 
   // ── Rewards at the foot ──
+  // Rails does not count reward claims (`AAVE_NOT_COUNTED.rewards`): dotted
+  // for an address. A position's map draws it as its stubs are drawn, with
+  // no controller; the protocol map runs it to the controller (Miles, 13
+  // Dec 2026).
   const rw = route("rewards");
-  // A position's map (one market) leaves it out unless the address claimed
-  // (Miles, 13 Dec 2026); the protocol map keeps it.
-  const rewards = !opts.stubs || rw.state === "used";
-  if (rewards)
-    tracks.push({
-      route: "rewards",
-      select: "route:rewards",
-      group: null,
-      look: rw.state === "used" ? "own" : "idle",
-      // Drawn for no address, nothing is uncounted.
-      ...(rw.state !== "used" && !opts.anyone ? { dotted: true as const } : {}),
-      points: [
-        [BAND_X, FOOT],
-        [REWARD_X, FOOT],
-      ],
-      name: { text: "Rewards", at: [BAND_X + 8, FOOT] },
-      pill: [PIP_X, FOOT],
-    });
-  if (rewards)
+  const stub = opts.stubs != null;
+  tracks.push({
+    route: "rewards",
+    select: "route:rewards",
+    group: null,
+    look: rw.state === "used" ? "own" : "idle",
+    ...(rw.state !== "used" && !opts.anyone ? { dotted: true as const } : {}),
+    points: [
+      [BAND_X, FOOT],
+      [stub ? BAND_X + STUB_LEN : REWARD_X, FOOT],
+    ],
+    name: { text: "Rewards", at: [BAND_X + 8, FOOT] },
+    ...(stub ? {} : { pill: [PIP_X, FOOT] as Pt }),
+  });
+  if (!stub)
     stations.push({
       id: "incentives",
       select: "station:incentives",
@@ -1440,7 +1442,7 @@ export function aaveOneMapView(
   // A stub fades at its far end: its dashes start there.
   for (const t of fan) if (t.route.startsWith("stub:")) t.points.reverse();
   const WALL_TOP = (first?.Z ?? TOP) - 8;
-  const WALL_H = (rewards ? FOOT : BOTTOM) + 32 - WALL_TOP;
+  const WALL_H = FOOT + 32 - WALL_TOP;
   // The address's bar (Miles, 13 Dec 2026): the protocol's bar's twin,
   // left of the turns, its lines leaving its right edge.
   const BAR_X = RX - WALL_W;
@@ -1465,15 +1467,11 @@ export function aaveOneMapView(
             const foot = mk.Z + mk.h + 4;
             return { y: top, h: foot - top, ...(i === markets.length - 1 ? { chain: true as const } : {}) };
           }),
-          ...(rewards
-            ? [
-                {
-                  y: (last ? last.Z + last.h : BOTTOM) + 20,
-                  h: WALL_TOP + WALL_H - ((last ? last.Z + last.h : BOTTOM) + 20),
-                  bare: true as const,
-                },
-              ]
-            : []),
+          {
+            y: (last ? last.Z + last.h : BOTTOM) + 20,
+            h: WALL_TOP + WALL_H - ((last ? last.Z + last.h : BOTTOM) + 20),
+            bare: true as const,
+          },
         ]
       : undefined;
   const wall = {
@@ -1619,7 +1617,7 @@ export function aaveOneMapView(
     // node).
     size: {
       w: Math.max(TRE_X + 90, LIQ_X + 8) + DX,
-      h: Math.max(BOTTOM, rewards ? FOOT + 24 : 0, TRE_Y + 30, WALL_TOP + WALL_H) + 24,
+      h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, WALL_TOP + WALL_H) + 24,
     },
     zones,
     bands,

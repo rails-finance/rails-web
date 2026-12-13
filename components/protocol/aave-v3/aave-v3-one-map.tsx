@@ -91,8 +91,8 @@ export function AaveV3OneMap({
   onClose?: () => void;
 }) {
   const view = useMemo(
-    () => aaveOneMapView(one, { stubs, ...(address ? {} : { anyone: true as const }) }),
-    [one, stubs, address],
+    () => aaveOneMapView(one, { stubs, ...(one.anyone ? { anyone: true as const } : {}) }),
+    [one, stubs],
   );
   const lights = useMemo(() => aaveOneLights(view), [view]);
   // A band is a market; a reserve's key, from a link made before, its
@@ -107,7 +107,7 @@ export function AaveV3OneMap({
   );
   const cardLine = (b: RailOneBand) => {
     // Under a gap the dotted line says it (decision 0075 point 6).
-    if (!b.used) return one.gap ? "" : "not used";
+    if (!b.used) return one.gap || one.anyone ? "" : "not used";
     const atokens = one.reserves
       .filter((r) => r.market === b.key)
       .reduce((t, r) => t + (one.routes[`atoken:${r.key}`]?.n ?? 0), 0);
@@ -217,6 +217,9 @@ export function Chosen({
 }) {
   const dep = DEPLOYMENTS[one.deployment.id] ?? AAVE_V3_RAIL;
   const family = aaveRailFamily(reserves, dep) as unknown as RailFamily;
+  /** The protocol map (ui-jobs 1027): drawn for no address, every sheet
+   *  says what the part does, none an address's part in it. */
+  const anyone = one.anyone === true;
   const [kind, ...rest] = sel.split(":");
   const id = rest.join(":");
   const reserve = (k: string | null | undefined) => one.reserves.find((r) => r.key === k);
@@ -254,8 +257,15 @@ export function Chosen({
   /** The reserves of market `k` the address never used. */
   const unusedIn = (k: string) => one.reserves.filter((r) => r.market === k && !one.used[r.key]).map((r) => r.symbol);
   const idleSheet = (k: string) => (
-    <BandSheet title={`${unusedIn(k).length} ${market(k)} reserves`} names={unusedIn(k)} gap={one.gap} />
+    <BandSheet
+      title={`${unusedIn(k).length} ${market(k)} reserves`}
+      names={unusedIn(k)}
+      gap={one.gap}
+      anyone={anyone}
+    />
   );
+  /** On the protocol map a band is never the address's unused one. */
+  const idle = (b: RailOneBand | undefined) => b != null && !b.used && !anyone;
 
   if (kind === "route") {
     const [rk, key] = rest;
@@ -270,9 +280,13 @@ export function Chosen({
           {/* Under a gap nothing is known unused: the gap's line first. */}
           {one.gap && <p className="mb-3 text-base text-foreground">{railGapLine(one.gap)}</p>}
           <p className="mb-3 text-base text-foreground" data-one-statement="">
-            {rk === "atoken"
-              ? `Repays a debt with this address’s ${dep.aToken}s of the same asset: the Pool burns them.${one.gap ? "" : ` This address has not done it in ${market(key)}.`}`
-              : `Another address borrows on this address’s credit, up to the allowance this address sets for each asset, and the debt is this address’s.${one.gap ? "" : ` No delegate has borrowed in ${market(key)}.`}`}
+            {anyone
+              ? rk === "atoken"
+                ? `Repays a debt with ${dep.aToken}s of the same asset: the Pool burns them.`
+                : "Another address borrows on an address’s credit, up to the allowance the address sets for each asset, and the debt is the address’s."
+              : rk === "atoken"
+                ? `Repays a debt with this address’s ${dep.aToken}s of the same asset: the Pool burns them.${one.gap ? "" : ` This address has not done it in ${market(key)}.`}`
+                : `Another address borrows on this address’s credit, up to the allowance this address sets for each asset, and the debt is this address’s.${one.gap ? "" : ` No delegate has borrowed in ${market(key)}.`}`}
           </p>
         </>
       );
@@ -295,6 +309,28 @@ export function Chosen({
     if ((rk === "supply" || rk === "borrow") && isMarket(key)) {
       // A market's line: each reserve it carries, its moves, its timeline.
       const carried = aaveOneSideReserves(one, key, rk);
+      if (anyone)
+        return (
+          <>
+            <RouteSheet
+              title={`${rk === "supply" ? "Supply" : "Debt"} · ${market(key)}`}
+              r={{ state: "untouched", marks: [], sections: [], notes: [], places: [] }}
+              words={
+                rk === "supply"
+                  ? `an address supplies a reserve to the Pool and holds its ${dep.aToken}s, which grow with the interest borrowers pay`
+                  : "an address borrows a reserve against its collateral and pays interest on it"
+              }
+              timeline={null}
+              sides={[rk === "supply" ? "collateral" : "debt"]}
+            />
+            <p className="text-sm leading-6 text-foreground">
+              {one.reserves
+                .filter((r) => r.market === key)
+                .map((r) => r.symbol)
+                .join(" · ")}
+            </p>
+          </>
+        );
       if (!bandOf(key)?.used) return idleSheet(key);
       const o = one.routes[id];
       const routes = carried.map((r) => parts.own.routes[`${rk}:${r.key}`]).filter((x) => x != null);
@@ -363,6 +399,23 @@ export function Chosen({
     if (!r || !o) return null;
     // A reserve on Supply through a repay with aTokens alone.
     const spentOnly = rk === "supply" && o.n === 0 && one.routes[`atoken:${key}`]?.state === "used";
+    if (anyone)
+      return (
+        <RouteSheet
+          symbol={reserve(key)?.symbol}
+          title={`${r.name}${key ? ` · ${named(key)}` : ""}`}
+          r={{
+            state: "untouched",
+            marks: [],
+            sections: [],
+            notes: model.stations[id]?.blurb ? [model.stations[id].blurb] : [],
+            places: [],
+          }}
+          words=""
+          timeline={null}
+          sides={rk === "supply" ? ["collateral"] : rk === "borrow" ? ["debt"] : []}
+        />
+      );
     return (
       <RouteSheet
         symbol={reserve(key)?.symbol}
@@ -444,7 +497,7 @@ export function Chosen({
           <RailOneSheetHead title={`E-Mode · ${market(never)}`} />
           {one.gap && <p className="mb-3 text-base text-foreground">{railGapLine(one.gap)}</p>}
           <p className="mb-3 text-base text-foreground" data-one-statement="">
-            {`E-Mode raises how much an address can borrow against assets that move together, such as stablecoins or ETH and its staked forms, within one category.${one.gap ? "" : ` This address has not switched it on in ${market(never)}.`}`}
+            {`E-Mode raises how much an address can borrow against assets that move together, such as stablecoins or ETH and its staked forms, within one category.${one.gap || anyone ? "" : ` This address has not switched it on in ${market(never)}.`}`}
           </p>
         </>
       );
@@ -483,9 +536,12 @@ export function Chosen({
     const [sid, key = null] = rest;
     const s = model.stations[key ? `${sid}:${key}` : sid];
     const band = bandOf(key);
-    if (band && !band.used && key) return idleSheet(band.key);
+    if (idle(band) && key) return idleSheet(band!.key);
     const tiles: { label: string; value: string }[] = [];
-    if (key && (sid === "supply" || sid === "debt") && isMarket(key))
+    if (anyone) {
+      // No counts for no address; a reserve's terms stay.
+      if (key && (sid === "supply" || sid === "debt") && !isMarket(key)) tiles.push(...terms(key, "reserve"));
+    } else if (key && (sid === "supply" || sid === "debt") && isMarket(key))
       // A market's Supply or Debt: each reserve the line carries, its moves.
       tiles.push(
         ...aaveOneSideReserves(one, key, sid === "supply" ? "supply" : "borrow").map((r) => ({
@@ -506,7 +562,7 @@ export function Chosen({
         });
       tiles.push(...terms(key, "reserve"));
     }
-    if (key && sid === "market") {
+    if (key && sid === "market" && !anyone) {
       const used = one.reserves.filter((r) => r.market === key && one.used[r.key]).length;
       const n = one.liquidations
         .filter((l) => [l.seized, l.repaid].some((x) => reserve(x)?.market === key))
@@ -527,29 +583,41 @@ export function Chosen({
                 ? `${{ supply: "Supply", debt: "Debt", suppliers: "Suppliers", borrowers: "Borrowers" }[sid] ?? sid} · ${named(key)}`
                 : (s?.name ?? sid);
     const blurb =
-      sid === "market"
-        ? `In ${market(key)}, this address has one account across every reserve: its collateral backs all of its debt, under one health factor. Below 1, anyone may liquidate the account.`
-        : sid === "liquidators"
-          ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt in one asset and takes collateral of the same value, plus that collateral’s liquidation bonus."
-          : sid === "cover"
-            ? aaveOneCoverWords(one)
-            : sid === "incentives"
-              ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
-              : sid === "suppliers" && key
-                ? interestIn(key, "paid").length
-                  ? `The addresses supplying ${railAnd(interestIn(key, "paid").map((r) => r.symbol))} in ${market(key)}. They share the interest this address pays on those assets, less the reserve factor.`
-                  : `This address has no debt in ${market(key)}, so it pays no interest to its suppliers.`
-                : sid === "borrowers" && key
-                  ? interestIn(key, "earned").length
-                    ? `The addresses borrowing ${railAnd(interestIn(key, "earned").map((r) => r.symbol))} in ${market(key)}. Their interest, less the reserve factor, is shared among those assets’ suppliers, this address among them.`
-                    : `This address supplies nothing in ${market(key)}, so it earns no interest there.`
-                  : (s?.blurb ?? "");
+      anyone && sid === "market"
+        ? `In ${market(key)}, each address has one account across every reserve: its collateral backs all of its debt, under one health factor. Below 1, anyone may liquidate the account.`
+        : anyone && sid === "suppliers" && key
+          ? `The addresses supplying ${market(key)}’s reserves. They share the interest borrowers pay on those assets, less the reserve factor.`
+          : anyone && sid === "borrowers" && key
+            ? `The addresses borrowing ${market(key)}’s reserves. Their interest, less the reserve factor, is shared among those assets’ suppliers.`
+            : anyone && (sid === "supply" || sid === "debt") && key
+              ? isMarket(key)
+                ? sid === "supply"
+                  ? `An address supplies a reserve to the Pool and holds its ${dep.aToken}s, which grow with the interest borrowers pay.`
+                  : "An address borrows a reserve against its collateral and pays interest on it."
+                : (s?.blurb ?? "")
+              : sid === "market"
+                ? `In ${market(key)}, this address has one account across every reserve: its collateral backs all of its debt, under one health factor. Below 1, anyone may liquidate the account.`
+                : sid === "liquidators"
+                  ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt in one asset and takes collateral of the same value, plus that collateral’s liquidation bonus."
+                  : sid === "cover"
+                    ? aaveOneCoverWords(one)
+                    : sid === "incentives"
+                      ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
+                      : sid === "suppliers" && key
+                        ? interestIn(key, "paid").length
+                          ? `The addresses supplying ${railAnd(interestIn(key, "paid").map((r) => r.symbol))} in ${market(key)}. They share the interest this address pays on those assets, less the reserve factor.`
+                          : `This address has no debt in ${market(key)}, so it pays no interest to its suppliers.`
+                        : sid === "borrowers" && key
+                          ? interestIn(key, "earned").length
+                            ? `The addresses borrowing ${railAnd(interestIn(key, "earned").map((r) => r.symbol))} in ${market(key)}. Their interest, less the reserve factor, is shared among those assets’ suppliers, this address among them.`
+                            : `This address supplies nothing in ${market(key)}, so it earns no interest there.`
+                          : (s?.blurb ?? "");
     return (
       <>
         <RailOneSheetHead symbol={reserve(key)?.symbol} title={title} />
         {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
         {blurb && <p className="mt-3 text-sm leading-6 text-rb-500">{blurb}</p>}
-        {sid === "market" && key && unusedIn(key).length > 0 && (
+        {sid === "market" && key && !anyone && unusedIn(key).length > 0 && (
           <p className="mt-2 text-sm leading-6 text-rb-500" data-one-unused="">
             {`Not used by this address: ${unusedIn(key).join(" · ")}.`}
           </p>
@@ -561,26 +629,40 @@ export function Chosen({
     const [lid, key = null] = rest;
     if (kind === "lane") {
       const band = bandOf(key);
-      if (band && !band.used && key) return idleSheet(band.key);
+      if (idle(band) && key) return idleSheet(band!.key);
       const l =
         model.lanes[`${lid === "seized" || lid === "repaid" ? "seized" : lid === "cover" ? "umbrella" : lid}:${key}`];
       // A market's line, drawn once for all its reserves: what it carries.
       const marketNote =
-        key && !reserve(key)
+        key && !reserve(key) && anyone
           ? lid === "interest-paid"
-            ? "This address pays interest in each asset it borrowed."
+            ? "A borrower pays interest in each asset it borrowed."
             : lid === "interest-earned"
-              ? `This address earns interest in each asset it supplied, as its ${dep.aToken} balance grows. Each asset’s borrowers pay it; the Treasury takes the reserve factor from their payment, and its suppliers share the rest.`
+              ? `A supplier earns interest in each asset it supplied, as its ${dep.aToken} balance grows. Each asset’s borrowers pay it; the Treasury takes the reserve factor from their payment, and its suppliers share the rest.`
               : lid === "reserve-factor"
                 ? "Each reserve’s reserve factor is the part of its borrowers’ interest that goes to the Treasury."
                 : lid === "liquidated"
-                  ? `No other address has liquidated this address in ${market(key)}.`
+                  ? `In ${market(key)}, another address may liquidate an account whose health factor falls below 1.`
                   : lid === "cover"
                     ? `${dep.cover} covers bad debt on ${railAnd(
                         one.reserves.filter((r) => r.market === key && r.covered).map((r) => r.symbol),
                       )} in ${market(key)}. Bad debt is what a liquidation leaves once an account has no collateral left.`
                     : null
-          : null;
+          : key && !reserve(key)
+            ? lid === "interest-paid"
+              ? "This address pays interest in each asset it borrowed."
+              : lid === "interest-earned"
+                ? `This address earns interest in each asset it supplied, as its ${dep.aToken} balance grows. Each asset’s borrowers pay it; the Treasury takes the reserve factor from their payment, and its suppliers share the rest.`
+                : lid === "reserve-factor"
+                  ? "Each reserve’s reserve factor is the part of its borrowers’ interest that goes to the Treasury."
+                  : lid === "liquidated"
+                    ? `No other address has liquidated this address in ${market(key)}.`
+                    : lid === "cover"
+                      ? `${dep.cover} covers bad debt on ${railAnd(
+                          one.reserves.filter((r) => r.market === key && r.covered).map((r) => r.symbol),
+                        )} in ${market(key)}. Bad debt is what a liquidation leaves once an account has no collateral left.`
+                      : null
+            : null;
       const words = view.lanes.find((x) => x.select === sel)?.label || lid.replace(/-/g, " ");
       // The interest's lines: a tile per asset it moves in; on the paid,
       // what reaches the suppliers and what the Treasury takes; on the
@@ -633,12 +715,21 @@ export function Chosen({
           {l && !marketNote && (
             <div className="space-y-2 text-sm leading-6">
               <p className="text-foreground">{l.note}</p>
-              <p className="text-rb-500">{l.part}</p>
+              {l.part && <p className="text-rb-500">{l.part}</p>}
             </div>
           )}
         </>
       );
     }
+    if (anyone)
+      return (
+        <>
+          <RailOneSheetHead title="Any address" />
+          <p className="text-sm leading-6 text-foreground">
+            {`An address supplies, borrows and repays through ${dep.house}’s lines, with one account in each market. A position’s map draws one address’s lines in its market.`}
+          </p>
+        </>
+      );
     return (
       <>
         <RailOneSheetHead title="This address" />
@@ -661,13 +752,25 @@ export function Chosen({
 }
 
 /** A market the address never used: its reserves. */
-function BandSheet({ title, names, gap }: { title: string; names: string[]; gap: RailGap | null }) {
+function BandSheet({
+  title,
+  names,
+  gap,
+  anyone = false,
+}: {
+  title: string;
+  names: string[];
+  gap: RailGap | null;
+  anyone?: boolean;
+}) {
   return (
     <>
       <RailOneSheetHead title={title} />
-      <p className="text-sm leading-6 text-rb-500">
-        {gap ? railGapLine(gap) : "This address has not used these reserves."}
-      </p>
+      {!anyone && (
+        <p className="text-sm leading-6 text-rb-500">
+          {gap ? railGapLine(gap) : "This address has not used these reserves."}
+        </p>
+      )}
       {names.length > 0 && <p className="mt-2 text-sm leading-6 text-foreground">{names.join(" · ")}</p>}
     </>
   );
@@ -676,6 +779,17 @@ function BandSheet({ title, names, gap }: { title: string; names: string[]; gap:
 /** The key: what each line says. */
 function AaveOneKey({ one }: { one: AaveOneMapState }) {
   const SIDE = RAIL_ONE_SIDE_INK;
+  // The protocol map draws every line unused, nothing counted or liquidated.
+  if (one.anyone)
+    return (
+      <RailOneKey
+        rows={[
+          [railOneStrandSwatch("var(--rail-idle)"), "A line an address can use: Supply, Debt and the rest"],
+          [railOneLineSwatch("var(--one-lane)", 5), "How a reserve works"],
+        ]}
+        note="On every reserve, borrowers’ interest goes to its suppliers, less the reserve factor."
+      />
+    );
   const rows: [ReactNode, string][] = [
     [railOneStrandSwatch(SIDE.collateral), "Supply"],
     [railOneStrandSwatch(SIDE.debt), "Debt"],

@@ -3,7 +3,13 @@
 // builds the model the page builds. `tx` is the page's `?tx=`. SparkLend's
 // map page builds its state through `aaveFamilyMapState` on its deployment.
 
-import { aaveShort, buildAaveRailModel, aaveRailAnswerReserves, type AaveRailContext } from "@/lib/aave-v3/rail-map";
+import {
+  aaveShort,
+  buildAaveRailModel,
+  aaveRailAnswer,
+  aaveRailAnswerReserves,
+  type AaveRailContext,
+} from "@/lib/aave-v3/rail-map";
 import { aaveRailReserves } from "@/lib/aave-v3/rail-map-family";
 import type { AaveRailRead } from "@/lib/aave-v3/rail-map-load";
 import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
@@ -60,7 +66,7 @@ const delegatesOf = (read: AaveRailRead): Record<string, string[]> => {
 
 /** The model's context for an address: the map's reserves, from the
  *  markets page's roster and the answer; its tokens; its position links. */
-function railContext(address: string, read: AaveRailRead, page: AaveFamilyPage): AaveRailContext {
+function railContext(address: string, read: AaveRailRead, page: AaveFamilyPage, anyone = false): AaveRailContext {
   const dep = page.deployment;
   const reserves = aaveRailReserves(
     read.roster,
@@ -79,6 +85,7 @@ function railContext(address: string, read: AaveRailRead, page: AaveFamilyPage):
     emodeLabels: read.roster?.emode,
     positionHref: (market) => page.positionHref(address, market),
     deployment: dep,
+    ...(anyone ? { anyone } : {}),
   };
 }
 
@@ -119,9 +126,10 @@ export function aaveFamilyOneState(
   read: AaveRailRead | null,
   tx: string | string[] | null | undefined,
   page: AaveFamilyPage,
+  anyone = false,
 ): AaveOneMapPageState {
   if (read == null) return { kind: "unread" };
-  const ctx = railContext(address, read, page);
+  const ctx = railContext(address, read, page, anyone);
   const a = read.answer;
   const whole = buildAaveRailModel(a, ctx);
   const parts = {
@@ -129,7 +137,7 @@ export function aaveFamilyOneState(
     atoken: buildAaveRailModel(aaveOneAnswerOf(a, "atoken"), ctx),
     liquidation: buildAaveRailModel(aaveOneAnswerOf(a, "liquidation"), ctx),
   };
-  const one = aaveOneMapState(
+  const drawn = aaveOneMapState(
     ctx.deployment ?? AAVE_V3_RAIL,
     ctx.reserves,
     a,
@@ -138,6 +146,7 @@ export function aaveFamilyOneState(
     ctx.positionHref,
     read.roster != null,
   );
+  const one = anyone ? { ...drawn, anyone: true as const } : drawn;
   // `?tx=`: the transaction's routes and acts lit, its band centred.
   const hash = railTxFromParam(tx);
   const picked = hash ? buildAaveRailModel(a, ctx, { tx: hash }) : null;
@@ -159,6 +168,17 @@ export const aaveV3PositionHref = AAVE_V3_PAGE.positionHref;
 
 export const aaveOneState = (address: string, read: AaveRailRead | null, tx?: string | string[] | null) =>
   aaveFamilyOneState(address, read, tx, AAVE_V3_PAGE);
+
+/** Aave V3's protocol map (ui-jobs 1027): the markets' roster drawn for no
+ *  address, every line unused and no sheet speaking of an address. */
+export const aaveProtocolMapState = (roster: AaveRailRead["roster"]) =>
+  aaveFamilyOneState(
+    "",
+    { answer: aaveRailAnswer({ status: "ok", rows: [] }), tokens: {}, roster },
+    null,
+    AAVE_V3_PAGE,
+    true,
+  );
 
 /** The transactions of the line `box` names on a one map
  *  (`aaveOneBoxFilter`); null where the map was not read. */

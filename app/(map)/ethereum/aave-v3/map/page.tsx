@@ -8,9 +8,8 @@
 import type { Metadata } from "next";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { AAVE_V3_MAP_PATH } from "@/lib/aave-v3/map-routes";
-import { aaveRailAnswer } from "@/lib/aave-v3/rail-map";
 import { loadAaveRailRoster } from "@/lib/aave-v3/rail-map-markets";
-import { aaveOneState } from "@/lib/aave-v3/rail-map-page";
+import { aaveProtocolMapState, type AaveOneMapPageState } from "@/lib/aave-v3/rail-map-page";
 import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -24,7 +23,7 @@ interface Props {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = listingMetadata({
-  title: "Aave V3 protocol map",
+  title: "Aave V3 protocol map on Ethereum",
   canonicalPath: AAVE_V3_MAP_PATH,
   description:
     "A Rails map of Aave V3 on Ethereum: each market’s supply and debt, the interest between borrowers and suppliers, liquidations, the Treasury and rewards.",
@@ -36,7 +35,8 @@ export default async function AaveProtocolMapPage({ searchParams }: Props) {
   const fixtureFile = aaveV3FixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readAaveV3Fixture(fixtureFile) : null;
   const roster = fixture ? fixture.roster : await loadAaveRailRoster();
-  const state = aaveOneState("", { answer: aaveRailAnswer({ status: "ok", rows: [] }), tokens: {}, roster });
+  // No roster read: no market to draw.
+  const state: AaveOneMapPageState = roster == null ? { kind: "unread" } : aaveProtocolMapState(roster);
   // The map draws the reserves it lists.
   const keys = state.kind === "ok" ? state.reserves.map((r) => assetKey(MAINNET_CHAIN_ID, r.address)) : [];
   return (

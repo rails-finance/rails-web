@@ -1090,12 +1090,13 @@ test("a one-market map draws its market alone and the markets used elsewhere as 
       assert.equal(t.fades, true);
       assert.ok(t.points[0][0] > view.wall.box.x + view.wall.box.w);
     }
-    // The Rewards controller only where the address claimed; one bar.
-    const rw = aave.state.routes.rewards?.state === "used";
-    assert.equal(
-      view.tracks.some((t) => t.route === "rewards"),
-      rw,
-    );
+    // Rewards, with no claim counted, a dotted stub with no controller;
+    // one bar.
+    assert.notEqual(aave.state.routes.rewards?.state, "used");
+    const rw = view.tracks.find((t) => t.route === "rewards");
+    assert.equal(rw?.dotted, true);
+    assert.equal(rw.points.at(-1)[0] - rw.points[0][0] > 0, true);
+    assert.ok(!view.stations.some((x) => x.id === "incentives"));
     assert.equal(view.wall.segments, undefined);
     assert.ok(view.hub.bar);
     const linked = view.texts.filter((t) => t.link).map((t) => t.link.href);
@@ -1116,4 +1117,23 @@ test("the map drawn for no address names its hub and dots nothing", () => {
   assert.equal(view.wall.segments.length, view.bands.length + 1);
   assert.ok(view.tracks.some((t) => t.route === "rewards"));
   assert.equal(view.hub.bar.h, view.wall.box.h);
+  assert.ok(view.stations.some((x) => x.id === "incentives"));
+});
+
+test("the models drawn for no address word no address's part", () => {
+  const ctx = {
+    reserves: aave.state.reserves.map((r) => ({ ...r })),
+    tokens: {},
+    positionHref: () => "",
+    deployment: aave.dep,
+    anyone: true,
+  };
+  const m = A.buildAaveRailModel(A.aaveRailAnswer({ status: "ok", rows: [] }), ctx);
+  const words = [
+    ...Object.values(m.lanes).map((l) => l.part),
+    ...Object.values(m.routes).flatMap((r) => [r.status, ...r.notes]),
+    ...Object.values(m.stations).map((x) => x.blurb),
+  ];
+  assert.ok(words.length > 0);
+  for (const w of words) assert.doesNotMatch(w, /this address/i, w);
 });

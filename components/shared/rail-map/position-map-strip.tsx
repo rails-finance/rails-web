@@ -146,7 +146,7 @@ export function PositionMapStrip({
    *  ui-jobs 1027), a phone's thumbnail as before; `"crop"`: the family's
    *  map cut to the position's group. */
   fit?: "crop" | "whole";
-  /** A link under the map's bottom right, outside the strip's own link:
+  /** A link under the map's bottom right, outside the strip's link:
    *  the protocol's map with no address on it. */
   mapLink?: { href: string; text: string };
 }) {

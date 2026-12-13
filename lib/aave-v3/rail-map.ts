@@ -501,6 +501,9 @@ export interface AaveRailContext {
   emodeLabels?: Partial<Record<AaveRailMarket, Record<string, string>>>;
   /** The deployment drawn; Aave V3's where unset. */
   deployment?: AaveRailDeployment;
+  /** Drawn for no address (the protocol map, ui-jobs 1027): no line words
+   *  an address's part. */
+  anyone?: boolean;
 }
 
 /** An address short: "0x51d6…b4c5". */
@@ -720,14 +723,16 @@ export function buildAaveRailModel(
       );
   }
 
+  // Drawn for no address: no route speaks of one.
+  if (ctx.anyone) for (const rt of Object.values(routes)) Object.assign(rt, { notes: [], status: "" });
   const footpathTxs = new Set(a.footpaths.flatMap((f) => f.txs));
   return {
     total: all.filter((r) => r.routes.length > 0 || r.footpath != null || footpathTxs.has(r.hash)).length,
     partial,
     gap,
     routes,
-    lanes: laneModels(reserves, routes, signals, states.whole, gap, partial, one, dep),
-    stations: stationModels(reserves, dep),
+    lanes: laneModels(reserves, routes, signals, states.whole, gap, partial, one, dep, ctx.anyone ?? false),
+    stations: stationModels(reserves, dep, ctx.anyone ?? false),
     signals: [...signals].sort(),
     holder: [],
     tx: picked ? { hash: picked.hash, time: picked.time, zap: false, eventHref: null } : null,
@@ -1084,6 +1089,7 @@ function laneModels(
   partial: { read: number } | null,
   one: boolean,
   dep: AaveRailDeployment,
+  anyone: boolean,
 ): Record<string, RailLaneModel> {
   const out: Record<string, Omit<RailLaneModel, "faded">> = {};
   const n = (id: string) => routes[id]?.txs.length ?? 0;
@@ -1167,6 +1173,7 @@ function laneModels(
     if (blind) l.part = RAIL_NOT_COUNTED_LINE;
   }
   if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
+  if (anyone) for (const l of Object.values(out)) l.part = "";
   return Object.fromEntries(
     Object.entries(out).map(([k, l]) => [k, { ...l, faded: one ? l.touched === false : false }]),
   );
@@ -1175,6 +1182,7 @@ function laneModels(
 function stationModels(
   reserves: readonly AaveRailReserve[],
   dep: AaveRailDeployment,
+  anyone = false,
 ): Record<string, RailStationModel> {
   const s: Record<string, RailStationModel> = {};
   const add = (key: string, id: string, name: string, blurb: string) => {
@@ -1188,7 +1196,12 @@ function stationModels(
   );
   add("transfers", "transfers", "Other addresses", `${dep.aToken}s sent to and received from other addresses.`);
   add("rewards", "rewards", "Rewards", "Incentives paid on supplies and borrows, claimed from the rewards controller.");
-  add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other accounts.");
+  add(
+    "as-liquidator",
+    "as-liquidator",
+    "As liquidator",
+    anyone ? "An address liquidating other accounts." : "This address liquidating other accounts.",
+  );
   if (aaveOutsideDrawn(dep, "flash-loans"))
     add("flash-loans", "flash-loans", "Flash loans", "Loans taken and repaid in one transaction.");
   for (const r of reserves) {

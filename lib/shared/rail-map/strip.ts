@@ -127,7 +127,8 @@ export function railStripWhole(
   guess = 760,
 ): { crop: RailStripCrop; h: number } {
   const { pad, zFill } = RAIL_STRIP.wide;
-  const z = Math.min(zFill, ((width ?? guess) - 2 * pad) / size.w);
+  // A strip narrower than its padding draws nothing, never a negative height.
+  const z = Math.max(0, Math.min(zFill, ((width ?? guess) - 2 * pad) / size.w));
   return { crop: { at: [size.w / 2, size.h / 2], z }, h: Math.ceil(size.h * z + 2 * pad) };
 }
 

@@ -736,7 +736,7 @@ export function Drawing({
         {/* The address, under its routes: the stem to its circle for the
             routes out in a station's connector style, and the dotted link
             to the small station beside it. */}
-        <g {...part("holder")} data-one-hub="">
+        <g {...part("holder")} data-one-hub-annex="">
           {view.hub.annex && (
             <path
               d={railPathD([view.hub.stem, view.hub.annex])}
@@ -863,7 +863,7 @@ export function Drawing({
         {view.hub.bar ? (
           <HolderBar bar={view.hub.bar} holder={holder} part={part} />
         ) : (
-          <g {...part("holder")}>
+          <g {...part("holder")} data-one-hub="">
             {(() => {
               // The row, its stem and the stem's circle one beaded shape
               // (ui-jobs 1000): the circles touching, a connector's neck
@@ -963,7 +963,7 @@ export function Labels({
   transform: string;
   /** Bands whose heads stay in their own ink while something is lit. */
   bright?: readonly string[];
-  /** Drawn in a still, itself inside a link: a text's link is words only. */
+  /** Drawn in a still, which sits inside a link: a text's link is words only. */
   still?: boolean;
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
