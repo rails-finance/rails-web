@@ -1,4 +1,3 @@
-import { troveHolder } from "@/lib/liquity/trove-holder";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
@@ -8,15 +7,14 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
-import { loadLiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip-load";
 import TroveView from "./trove-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
-   *  (ui-jobs 947). `?fixture=<name>`: the map strip reads the Liquity V2
-   *  map's fixture, on a preview or in local dev (ui-jobs 987). */
+   *  (ui-jobs 947). `?fixture=<name>` was the map strip's fixture (ui-jobs
+   *  987); the strip is off this page until ui-jobs 1028, so it reads nothing. */
   searchParams?: Promise<{ box?: string | string[]; by?: string | string[]; fixture?: string | string[] }>;
 }
 
@@ -68,16 +66,6 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // 200. The body comes from `not-found.tsx` alongside this file.
   if (tail.missing) notFound();
 
-  // The map strip (ui-jobs 987) reads apart from the page and streams in
-  // when it answers: the holder's map (a closed Trove's last owner, as the
-  // page names it), or the fixture's.
-  const fixture = Array.isArray(query?.fixture) ? query.fixture[0] : (query?.fixture ?? null);
-  const mapStrip = loadLiquityTroveStrip(
-    troveHolder(tail.trove).address,
-    collateralType.toLowerCase(),
-    troveId,
-    fixture,
-  );
   const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
     <PositionReadProvider
@@ -100,7 +88,6 @@ export default async function TrovePage({ params, searchParams }: Props) {
         routeTxs={routeTxs}
         routeName={liquityRouteName(box)}
         routeOnWords={liquityBoxOnWords(box) ?? null}
-        mapStrip={mapStrip}
       />
     </PositionReadProvider>
   );
