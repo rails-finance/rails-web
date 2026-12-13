@@ -1,0 +1,51 @@
+// The Trove page's fixture switch, a dev aid (ui-jobs 1028): `?fixture=<name>`
+// reads scripts/fixtures/liquity-v2-trove-page/<name>.json in place of the
+// tail's three backend reads, on a Vercel preview and in local dev only
+// (`railFixturesAllowed`); any other deployment, or a name not listed, reads
+// the backend. A file holds the raw answers `loadTroveTail` reads (`troves`,
+// `timeline`, `prices`) and the Trove they were read for.
+
+import path from "node:path";
+import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
+import type { TroveTail } from "./trove-page-data";
+
+const NAMES = new Set(["sample"]);
+
+/** The fixture file `name` names, or null. */
+export function troveFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {
+  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  return path.join(cwd, "scripts/fixtures/liquity-v2-trove-page", `${name}.json`);
+}
+
+/** The fixture's tail where it was read for this Trove; null otherwise, or
+ *  where the file cannot be read. */
+export async function readTroveFixture(
+  file: string,
+  collateralType: string,
+  troveId: string,
+): Promise<TroveTail | null> {
+  try {
+    const { readFile } = await import("node:fs/promises");
+    const json = JSON.parse(await readFile(file, "utf8")) as {
+      collateralType?: string;
+      troveId?: string;
+      troves?: { data?: TroveTail["trove"][] };
+      timeline?: { events?: TroveTail["events"]; totalEvents?: number; pagination?: { hasMore?: boolean } };
+      prices?: { success?: boolean; data?: TroveTail["prices"] };
+    };
+    if (json.collateralType !== collateralType || json.troveId !== troveId) return null;
+    const trove = json.troves?.data?.[0] ?? null;
+    if (!trove || !json.timeline) return null;
+    return {
+      trove,
+      events: json.timeline.events ?? [],
+      totalEvents: typeof json.timeline.totalEvents === "number" ? json.timeline.totalEvents : null,
+      hasMore: json.timeline.pagination?.hasMore === true,
+      prices: json.prices?.success ? (json.prices.data ?? null) : null,
+      missing: false,
+    };
+  } catch (err) {
+    console.error("trove page fixture unreadable:", err);
+    return null;
+  }
+}

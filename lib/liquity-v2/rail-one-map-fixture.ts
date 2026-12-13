@@ -10,7 +10,7 @@ import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fix
 import { liquityRailAnswer, type LiquityRailAnswer } from "./rail-map";
 import type { LiquityUnservedParty } from "./rail-one-map";
 
-const NAMES = new Set(["sample", "rate-now", "one-map"]);
+const NAMES = new Set(["sample", "rate-now", "one-map", "trove-page"]);
 
 /** The fixture file `name` names, or null. */
 export function liquityOneFixturePath(

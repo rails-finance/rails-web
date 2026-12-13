@@ -9,12 +9,13 @@ import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import TroveView from "./trove-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
+import { readTroveFixture, troveFixturePath } from "@/lib/liquity/trove-page-fixture";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
-   *  (ui-jobs 947). `?fixture=<name>` was the map strip's fixture (ui-jobs
-   *  987); the strip is off this page until ui-jobs 1028, so it reads nothing. */
+   *  (ui-jobs 947). `?fixture=<name>`: on a preview or in local dev, the
+   *  Trove's tail from scripts/fixtures/liquity-v2-trove-page (ui-jobs 1028). */
   searchParams?: Promise<{ box?: string | string[]; by?: string | string[]; fixture?: string | string[] }>;
 }
 
@@ -52,8 +53,11 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   // The index head beside the tail: the block the card states (ui-jobs 512);
   // a map route's transactions where the query names one.
+  const fixtureName = Array.isArray(query?.fixture) ? query.fixture[0] : query?.fixture;
+  const fixtureFile = troveFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readTroveFixture(fixtureFile, collateralType, troveId) : null;
   const [tail, read, routeTxs] = await Promise.all([
-    loadTroveTail(collateralType, troveId),
+    fixture ?? loadTroveTail(collateralType, troveId),
     indexReadAt(MAINNET_CHAIN_ID),
     loadLiquityRouteTxs(query, null, troveId),
   ]);
