@@ -131,7 +131,8 @@ export interface TroveFirstViewProps {
   totalEvents: number | null;
   /** The block the page is read at, where the read names one. */
   readBlock: number | null;
-  /** The map slot: the Trove's map, or its stand-in. */
+  /** The map's row (`FirstViewMapRow`): the Trove's map and its side
+   *  panel; null draws the row with no map. */
   map: ReactNode;
   /** The full map's address. */
   mapHref: string | null;
@@ -260,7 +261,7 @@ export function TroveFirstView({
               />
               <Figure
                 label="Interest rate"
-                value={pct(rate)}
+                value={open ? pct(rate) : "—"}
                 tip="The yearly rate the owner set. When BOLD is redeemed, the Troves with the lowest rates pay first."
               />
               <Figure
@@ -313,34 +314,7 @@ export function TroveFirstView({
         </p>
 
         {/* The map, with what is pressed on it at the right. */}
-        <div className="grid grid-cols-1 gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="relative min-w-0" data-first-view-map="">
-            {map}
-            {mapHref && (
-              <Link
-                href={mapHref}
-                aria-label="Open the full Liquity V2 map"
-                title="Open the full map"
-                className="absolute -bottom-5 right-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring"
-              >
-                <Maximize className="size-5" aria-hidden />
-              </Link>
-            )}
-          </div>
-          <div data-first-view-map-panel="">
-            <h2 className="text-xl font-light text-rb-400">
-              <Tipped
-                tip="A map of where this Trove's money moved: from the owner's wallet into Liquity V2 and back."
-                label="Position map"
-              >
-                Position map
-              </Tipped>
-            </h2>
-            <p className="mt-3 text-[15px] leading-7 text-rb-500">
-              Click on a line to select. A summary of its activity will appear here.
-            </p>
-          </div>
-        </div>
+        {map ?? <FirstViewMapRow drawing={null} chosen={null} mapHref={mapHref} />}
 
         {/* The latest events. */}
         <section data-first-view-activity="">
@@ -371,5 +345,69 @@ export function TroveFirstView({
         </section>
       </div>
     </PlainSectionsContext.Provider>
+  );
+}
+
+/** The first view's map row: the drawing at the left with the round button
+ *  to the full map at its corner, and at the right the side panel, which
+ *  says what is pressed on the map (`chosen`) or how to press. */
+export function FirstViewMapRow({
+  drawing,
+  chosen,
+  mapHref,
+  onClear,
+}: {
+  drawing: ReactNode;
+  chosen: ReactNode;
+  mapHref: string | null;
+  onClear?: () => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="relative min-w-0" data-first-view-map="">
+        {drawing}
+        {mapHref && (
+          <Link
+            href={mapHref}
+            aria-label="Open the full Liquity V2 map"
+            title="Open the full map"
+            className="absolute -bottom-5 right-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring"
+          >
+            <Maximize className="size-5" aria-hidden />
+          </Link>
+        )}
+      </div>
+      <div data-first-view-map-panel="" aria-live="polite">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-light text-rb-400">
+            <Tipped
+              tip="A map of where this Trove's money moved: from the owner's wallet into Liquity V2 and back."
+              label="Position map"
+            >
+              Position map
+            </Tipped>
+          </h2>
+          {onClear && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="rounded-sm text-sm text-rb-500 hover:text-foreground focus-ring"
+              data-first-view-map-clear=""
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        {chosen ? (
+          <div className="mt-4" data-first-view-chosen="">
+            {chosen}
+          </div>
+        ) : (
+          <p className="mt-3 text-[15px] leading-7 text-rb-500">
+            Click on a line to select. A summary of its activity will appear here.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }

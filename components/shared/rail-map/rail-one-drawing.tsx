@@ -266,6 +266,7 @@ export function RailOneStill({
   holder,
   label,
   bright,
+  pick,
 }: {
   view: RailOneMapView;
   crops: { phone: RailOneStillCrop; wide: RailOneStillCrop };
@@ -275,11 +276,30 @@ export function RailOneStill({
   label: string;
   /** The position's bands: their heads stay in their own ink. */
   bright?: readonly string[];
+  /** A still whose parts press (the Trove page's first view, ui-jobs
+   *  1028): a press chooses a part, which is lit in place of `marked`, and
+   *  the page says what it is beside the map. Unset, the still is a picture. */
+  pick?: { sel: string | null; choose: (sel: string | null) => void; inert?: readonly string[] };
 }) {
   const none = useRef(null);
-  const lit = (s: string) => marked.some((m) => m === s || (lights?.(m, s) ?? false));
+  const sel = pick?.sel ?? null;
+  const lit = (s: string) =>
+    sel != null ? s === sel || (lights?.(sel, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
   const part: PartFn = (s) => ({ "data-one-part": s, ...(lit(s) ? { "data-on": "" } : {}) });
-  const press: PressFn = (s) => ({ "data-one-select": s });
+  const press: PressFn = pick
+    ? (s) => ({
+        "data-one-select": s,
+        role: "button" as const,
+        tabIndex: 0,
+        "aria-pressed": s === sel,
+        onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            pick.choose(s === sel ? null : s);
+          }
+        },
+      })
+    : (s) => ({ "data-one-select": s });
   const far = Math.max(crops.phone.z, crops.wide.z) < NEAR_Z;
   return (
     <div
@@ -299,11 +319,24 @@ export function RailOneStill({
       data-one-map=""
       data-one-still=""
       {...(far ? { "data-one-far": "" } : {})}
-      {...(marked.length > 0 ? { "data-selecting": "" } : {})}
-      aria-hidden="true"
-      inert
+      {...(marked.length > 0 || sel != null ? { "data-selecting": "" } : {})}
+      {...(pick
+        ? {
+            role: "group",
+            "aria-label": label,
+            onClick: (e: React.MouseEvent) => {
+              const el = (e.target as Element).closest("[data-one-select]");
+              const s = el?.getAttribute("data-one-select") ?? null;
+              if (s && pick.inert?.includes(s)) return;
+              pick.choose(s == null || s === sel ? null : s);
+            },
+          }
+        : { "aria-hidden": "true" as const, inert: true })}
     >
       <style>{STILL_CSS}</style>
+      {pick && (
+        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }`}</style>
+      )}
       <div className="relative shrink-0" data-one-still-box="">
         <Drawing
           view={view}
@@ -312,8 +345,9 @@ export function RailOneStill({
           press={press}
           transform=""
           label={label}
-          sel={null}
+          sel={sel}
           holder={holder}
+          inert={pick?.inert}
         />
         <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} still />
       </div>

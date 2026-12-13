@@ -31,7 +31,7 @@ test("the Trove page loads its map in the first view only, from the holder", () 
     new URL("../../app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/page.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(page, /detail \|\| !tail\.trove \? undefined : loadLiquityTroveStrip\(holder/);
+  assert.match(page, /detail \|\| !tail\.trove \? undefined : loadLiquityTroveOne\(holder/);
   assert.match(page, /const holder = troveHolder\(tail\.trove\)\.address;/);
   assert.doesNotMatch(page, /owner \?\? tail\.trove\?\.lastOwner/);
 });

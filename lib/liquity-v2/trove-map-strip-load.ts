@@ -15,6 +15,7 @@ import {
   liquityTroveMapHref,
   liquityTroveMarked,
   type LiquityTroveLayer,
+  type LiquityTroveOne,
   type LiquityTroveStrip,
 } from "@/lib/liquity-v2/trove-map-strip";
 
@@ -81,6 +82,32 @@ export async function loadLiquityTroveLayer(
     return t ? { model: t.model, unserved: t.unserved, branch: t.branch, marked: t.marked } : null;
   } catch (err) {
     console.error("liquity v2 trove map layer read failed:", err);
+    return null;
+  }
+}
+
+/** What the Trove page's first view draws (ui-jobs 1028): the Trove's own
+ *  map, its branch alone, from the holder's rail model with the Trove's
+ *  parts lit, and the full map's link. */
+export async function loadLiquityTroveOne(
+  owner: string | null,
+  branch: string,
+  troveId: string,
+  fixtureName: string | null,
+): Promise<LiquityTroveOne | null> {
+  try {
+    const t = await readTrove(owner, branch, troveId, fixtureName);
+    if (!t) return null;
+    return {
+      model: t.model,
+      unserved: t.unserved,
+      branch: t.branch,
+      marked: t.marked,
+      owner: t.address,
+      href: liquityTroveMapHref(t.address, t.branch, troveId, t.fixture),
+    };
+  } catch (err) {
+    console.error("liquity v2 trove one map read failed:", err);
     return null;
   }
 }

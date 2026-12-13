@@ -10,7 +10,7 @@ import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/
 import TroveView from "./trove-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
-import { loadLiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip-load";
+import { loadLiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip-load";
 import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
 import { troveHolder } from "@/lib/liquity/trove-holder";
 
@@ -93,8 +93,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
   const detail = (Array.isArray(query?.view) ? query.view[0] : query?.view) === "detail";
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
-  const mapStrip =
-    detail || !tail.trove ? undefined : loadLiquityTroveStrip(holder, collateralType, troveId, mapFixture);
+  const mapOne = detail || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
   const mapHref = holder ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
   const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
@@ -125,7 +124,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
         detail={detail}
         mapHref={mapHref}
         detailHref={detailHref}
-        mapStrip={mapStrip}
+        mapOne={mapOne}
         readBlock={read?.block ?? (fixture ? fixtureReadOf(fixture)?.block : null) ?? null}
       />
     </PositionReadProvider>

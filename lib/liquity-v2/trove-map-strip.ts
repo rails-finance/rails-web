@@ -86,6 +86,13 @@ export interface LiquityTroveLayer {
   marked: string[];
 }
 
+/** The Trove page's first view's map (ui-jobs 1028): the layer's read,
+ *  with the holder and the full map's link. */
+export interface LiquityTroveOne extends LiquityTroveLayer {
+  owner: string;
+  href: string;
+}
+
 /** The full map of `owner` centred on the branch with the Trove lit. */
 export function liquityTroveMapHref(owner: string, branch: string, troveId: string, fixture: string | null): string {
   const q = new URLSearchParams({ focus: branch, trove: troveId });

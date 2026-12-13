@@ -74,7 +74,8 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { Provenance } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { LiquityTroveMapStrip } from "@/components/protocol/liquity/liquity-trove-map-strip";
-import type { LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
+import type { LiquityTroveOne, LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
+import { LiquityTroveOneMap } from "@/components/protocol/liquity/liquity-trove-one-map";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
@@ -108,6 +109,8 @@ export interface TroveViewProps {
   routeOnWords?: string | null;
   /** The map strip's read (ui-jobs 987), streamed from the server. */
   mapStrip?: Promise<LiquityTroveStrip | null>;
+  /** The first view's map: the Trove's own, its branch alone (ui-jobs 1028). */
+  mapOne?: Promise<LiquityTroveOne | null>;
   /** The full page (`?view=detail`) in place of the first view (ui-jobs 1028). */
   detail?: boolean;
   /** The block the page is read at, for the first view's heading. */
@@ -134,6 +137,7 @@ export default function TroveView({
   routeName = null,
   routeOnWords = null,
   mapStrip,
+  mapOne,
   detail = false,
   readBlock = null,
   mapHref = null,
@@ -682,7 +686,7 @@ export default function TroveView({
               liveState={liveState}
               prices={prices}
               priceAssets={stripAssets}
-              priceReason={boldPriceReason(boldPrice)}
+              priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
               menu={
                 <DetailMenu
                   menu={{
@@ -719,7 +723,7 @@ export default function TroveView({
               flowTimeline={flowTimeline}
               totalEvents={totalEvents}
               readBlock={readBlock}
-              map={strip}
+              map={mapOne ? <LiquityTroveOneMap data={mapOne} /> : null}
               mapHref={mapHref}
               detailHref={detailHref}
               activity={(heading) => (
