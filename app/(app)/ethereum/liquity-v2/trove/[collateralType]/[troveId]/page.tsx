@@ -9,14 +9,22 @@ import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import TroveView from "./trove-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
-import { readTroveFixture, troveFixturePath } from "@/lib/liquity/trove-page-fixture";
+import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
+import { loadLiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip-load";
+import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
+import { troveHolder } from "@/lib/liquity/trove-holder";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
    *  (ui-jobs 947). `?fixture=<name>`: on a preview or in local dev, the
    *  Trove's tail from scripts/fixtures/liquity-v2-trove-page (ui-jobs 1028). */
-  searchParams?: Promise<{ box?: string | string[]; by?: string | string[]; fixture?: string | string[] }>;
+  searchParams?: Promise<{
+    box?: string | string[];
+    by?: string | string[];
+    fixture?: string | string[];
+    view?: string | string[];
+  }>;
 }
 
 // A trove's settled facts change only when the trove transacts, but its
@@ -47,6 +55,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
+/** A fixture's read: its newest event's block, so the heading names a block
+ *  in dev where the index head is not read. */
+function fixtureReadOf(t: { events: { blockNumber: number; timestamp: number }[] | null }) {
+  const last = (t.events ?? []).reduce<{ blockNumber: number; timestamp: number } | null>(
+    (a, e) => (a == null || e.blockNumber > a.blockNumber ? e : a),
+    null,
+  );
+  return last ? { block: last.blockNumber, at: last.timestamp } : null;
+}
+
 export default async function TrovePage({ params, searchParams }: Props) {
   const { collateralType, troveId } = await params;
   const query = await searchParams;
@@ -70,6 +88,18 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // 200. The body comes from `not-found.tsx` alongside this file.
   if (tail.missing) notFound();
 
+  // The first view (ui-jobs 1028) unless `?view=detail` asks for the full
+  // page; the first view draws the Trove's map, streamed.
+  const detail = (Array.isArray(query?.view) ? query.view[0] : query?.view) === "detail";
+  const holder = troveHolder(tail.trove).address;
+  const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
+  const mapStrip =
+    detail || !tail.trove ? undefined : loadLiquityTroveStrip(holder, collateralType, troveId, mapFixture);
+  const mapHref = holder ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
+  const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
+    ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
+    view: "detail",
+  })}`;
   const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
     <PositionReadProvider
@@ -92,6 +122,11 @@ export default async function TrovePage({ params, searchParams }: Props) {
         routeTxs={routeTxs}
         routeName={liquityRouteName(box)}
         routeOnWords={liquityBoxOnWords(box) ?? null}
+        detail={detail}
+        mapHref={mapHref}
+        detailHref={detailHref}
+        mapStrip={mapStrip}
+        readBlock={read?.block ?? (fixture ? fixtureReadOf(fixture)?.block : null) ?? null}
       />
     </PositionReadProvider>
   );

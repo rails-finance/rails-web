@@ -26,6 +26,12 @@ import { troveChangedHands } from "@/lib/liquity/event-page";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
+import { FIRST_VIEW_EVENTS, TroveFirstView } from "@/components/trove/TroveFirstView";
+import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
+import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
+import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
+import { CollSurplusCtx } from "@/components/protocol/liquity-family/coll-surplus-context";
+import { LiquityTroveMetaContext } from "@/components/protocol/liquity/event-prose-render";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import { RAIL_BOX_PARAM, RAIL_BY_PARAM } from "@/lib/liquity-v2/rail-map";
 import { IndexNotice } from "@/components/shared/index-notice";
@@ -97,6 +103,14 @@ export interface TroveViewProps {
   routeOnWords?: string | null;
   /** The map strip's read (ui-jobs 987), streamed from the server. */
   mapStrip?: Promise<LiquityTroveStrip | null>;
+  /** The full page (`?view=detail`) in place of the first view (ui-jobs 1028). */
+  detail?: boolean;
+  /** The block the page is read at, for the first view's heading. */
+  readBlock?: number | null;
+  /** The full map's address, for the first view's full-screen button. */
+  mapHref?: string | null;
+  /** The full page's address, for the first view's "every event" button. */
+  detailHref?: string;
 }
 
 /** The whole-history read's page cap: 11 pages of 1,000 rows, above the
@@ -115,6 +129,10 @@ export default function TroveView({
   routeName = null,
   routeOnWords = null,
   mapStrip,
+  detail = false,
+  readBlock = null,
+  mapHref = null,
+  detailHref = "",
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
   // The page keys this component on the trove, so a client-side navigation to a
@@ -521,6 +539,14 @@ export default function TroveView({
   });
   // The boundary card for a `limit`-cut list: the count the route reported,
   // the oldest served row's block and its own before-state.
+  // The first view's rows (ui-jobs 1028): the newest few of the history,
+  // numbered over the whole of it, as the home page's live example.
+  const firstRows = useMemo(() => liquityEvents.slice(-FIRST_VIEW_EVENTS), [liquityEvents]);
+  const firstTl = useTimelineEvents(firstRows, {
+    protocolKey: "liquity-v2-troves",
+    olderCount: (totalEvents ?? liquityEvents.length) - firstRows.length,
+    size: sizeDims,
+  });
   const boundary = useMemo(() => {
     const oldest = tl.sortedEvents[0];
     if (olderCount === 0 || totalEvents == null || !oldest) return null;
@@ -619,6 +645,85 @@ export default function TroveView({
         })
       : undefined;
 
+  const topRow = (
+    <DetailTopRow
+      session="liquity-v2"
+      wallet={effectiveOwner}
+      owner={{
+        wallet: effectiveOwner,
+        pending: loading,
+        ensName: troveData?.ownerEns ?? null,
+        trail: liquityV2Trail(effectiveOwner),
+        prefix:
+          effectiveOwner && effectiveOwner !== troveData?.owner && changedHands ? <LastHolderPrefix /> : undefined,
+      }}
+      assets={stripAssets}
+      priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
+      closed={troveData.status !== "open"}
+      closing={closing}
+      tools={false}
+      {...(detail ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+
+  if (!detail) {
+    return (
+      <>
+        <div className="py-8">
+          {topRow}
+          <div className="mt-8">
+            <TroveFirstView
+              trove={troveData}
+              liveState={liveState}
+              prices={prices}
+              priceAssets={stripAssets}
+              flowTimeline={flowTimeline}
+              totalEvents={totalEvents}
+              readBlock={readBlock}
+              now={flowsNow ?? renderedAt}
+              map={strip}
+              mapHref={mapHref}
+              detailHref={detailHref}
+              activity={(heading) => (
+                <CollSurplusCtx.Provider value={surplusState}>
+                  <LiquityTroveMetaContext.Provider value={troveMeta}>
+                    <ChainTruthTimeline
+                      still
+                      persistKeyPrefix="liquity-v2"
+                      closed={troveData.status !== "open"}
+                      liveWindow={undefined}
+                      tl={firstTl}
+                      boundary={null}
+                      loadOlder={undefined}
+                      runs={LIQUITY_TIMELINE_RUNS}
+                      emptyLabel={troveWords("history_empty")}
+                      toolbarLeading={heading}
+                      renderCard={(event, meta) =>
+                        isLiquityEvent(event) ? (
+                          <LiquityEventCard
+                            event={event}
+                            isLast={meta.isLast}
+                            previousEvent={(() => {
+                              const i = liquityEvents.findIndex((e) => e.id === event.id);
+                              return i > 0 ? liquityEvents[i - 1] : undefined;
+                            })()}
+                            eventNumber={meta.eventNumber}
+                            currentPrice={collateralPrice}
+                          />
+                        ) : null
+                      }
+                    />
+                  </LiquityTroveMetaContext.Provider>
+                </CollSurplusCtx.Provider>
+              )}
+            />
+          </div>
+        </div>
+        <ProvInspectorLayer />
+      </>
+    );
+  }
+
   return (
     <>
       <TroveBody
@@ -637,27 +742,7 @@ export default function TroveView({
             />
           ) : undefined
         }
-        topRow={
-          <DetailTopRow
-            session="liquity-v2"
-            wallet={effectiveOwner}
-            owner={{
-              wallet: effectiveOwner,
-              pending: loading,
-              ensName: troveData?.ownerEns ?? null,
-              trail: liquityV2Trail(effectiveOwner),
-              prefix:
-                effectiveOwner && effectiveOwner !== troveData?.owner && changedHands ? (
-                  <LastHolderPrefix />
-                ) : undefined,
-            }}
-            assets={stripAssets}
-            priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
-            closed={troveData.status !== "open"}
-            closing={closing}
-            tools={false}
-          />
-        }
+        topRow={topRow}
         trove={troveData}
         liveState={liveState}
         prices={prices}

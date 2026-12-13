@@ -11,6 +11,15 @@ import type { TroveTail } from "./trove-page-data";
 
 const NAMES = new Set(["sample"]);
 
+/** The rail-map fixture beside each Trove fixture: its owner's answer
+ *  (scripts/fixtures/liquity-v2-rail-map/<name>.json). */
+const MAP_FIXTURES: Record<string, string> = { sample: "trove-page" };
+
+/** The map fixture the Trove fixture `name` pairs with, or null. */
+export function troveMapFixture(name: string | null | undefined): string | null {
+  return name ? (MAP_FIXTURES[name] ?? null) : null;
+}
+
 /** The fixture file `name` names, or null. */
 export function troveFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {
   if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
