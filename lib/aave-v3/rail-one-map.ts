@@ -757,7 +757,7 @@ export function aaveOneMapView(
 
   // The other markets on a one-market map (ui-jobs 1027): a stub each under
   // the market, from the address's row out past the protocol's bar, its
-  // name over it and, where the address has a position there, its link.
+  // name over it and its link to the address's position there.
   const stubRows = (opts.stubs ?? []).map((st, i) => ({ ...st, y: y + STUB_STEP / 2 + i * STUB_STEP }));
   if (stubRows.length > 0) y += stubRows.length * STUB_STEP + STUB_STEP / 2;
 
@@ -1369,29 +1369,34 @@ export function aaveOneMapView(
 
   // ── Rewards at the foot ──
   const rw = route("rewards");
-  tracks.push({
-    route: "rewards",
-    select: "route:rewards",
-    group: null,
-    look: rw.state === "used" ? "own" : "idle",
-    // Drawn for no address, nothing is uncounted.
-    ...(rw.state !== "used" && !opts.anyone ? { dotted: true as const } : {}),
-    points: [
-      [BAND_X, FOOT],
-      [REWARD_X, FOOT],
-    ],
-    name: { text: "Rewards", at: [BAND_X + 8, FOOT] },
-    pill: [PIP_X, FOOT],
-  });
-  stations.push({
-    id: "incentives",
-    select: "station:incentives",
-    group: null,
-    at: [REWARD_X, FOOT],
-    shape: "pill",
-    label: "Rewards controller",
-    name: { side: "right", at: [REWARD_X, FOOT] },
-  });
+  // A position's map (one market) leaves it out unless the address claimed
+  // (Miles, 13 Dec 2026); the protocol map keeps it.
+  const rewards = !opts.stubs || rw.state === "used";
+  if (rewards)
+    tracks.push({
+      route: "rewards",
+      select: "route:rewards",
+      group: null,
+      look: rw.state === "used" ? "own" : "idle",
+      // Drawn for no address, nothing is uncounted.
+      ...(rw.state !== "used" && !opts.anyone ? { dotted: true as const } : {}),
+      points: [
+        [BAND_X, FOOT],
+        [REWARD_X, FOOT],
+      ],
+      name: { text: "Rewards", at: [BAND_X + 8, FOOT] },
+      pill: [PIP_X, FOOT],
+    });
+  if (rewards)
+    stations.push({
+      id: "incentives",
+      select: "station:incentives",
+      group: null,
+      at: [REWARD_X, FOOT],
+      shape: "pill",
+      label: "Rewards controller",
+      name: { side: "right", at: [REWARD_X, FOOT] },
+    });
 
   // ── The address ──
   const fan = tracks
@@ -1417,7 +1422,7 @@ export function aaveOneMapView(
   // A stub fades at its far end: its dashes start there.
   for (const t of fan) if (t.route.startsWith("stub:")) t.points.reverse();
   const WALL_TOP = (first?.Z ?? TOP) - 8;
-  const WALL_H = FOOT + 32 - WALL_TOP;
+  const WALL_H = (rewards ? FOOT : BOTTOM) + 32 - WALL_TOP;
   // The address's bar (Miles, 13 Dec 2026): the protocol's bar's twin,
   // left of the turns, its lines leaving its right edge.
   const BAR_X = RX - WALL_W;
@@ -1430,10 +1435,34 @@ export function aaveOneMapView(
     bar: { x: BAR_X, y: WALL_TOP, w: WALL_W, h: WALL_H },
     ...(opts.anyone ? { name: "Any address" } : {}),
   };
+  // With several markets, the protocol's bar a segment each, matching the
+  // markets' boxes, the Rewards controller's line through one of its own at
+  // the foot, the chain's mark at the last market's (Miles, 13 Dec 2026).
+  // The address's bar stays whole.
+  const segments =
+    markets.length > 1
+      ? [
+          ...markets.map((mk, i) => {
+            const top = i === 0 ? WALL_TOP : mk.Z - 4;
+            const foot = mk.Z + mk.h + 4;
+            return { y: top, h: foot - top, ...(i === markets.length - 1 ? { chain: true as const } : {}) };
+          }),
+          ...(rewards
+            ? [
+                {
+                  y: (last ? last.Z + last.h : BOTTOM) + 20,
+                  h: WALL_TOP + WALL_H - ((last ? last.Z + last.h : BOTTOM) + 20),
+                  bare: true as const,
+                },
+              ]
+            : []),
+        ]
+      : undefined;
   const wall = {
     box: { x: WALL_X, y: WALL_TOP, w: WALL_W, h: WALL_H },
     protocol: dep.id,
     chainId: dep.chainId ?? 1,
+    ...(segments ? { segments } : {}),
   };
   const tr = route("transfers");
   if (state.routes.transfers) {
@@ -1572,7 +1601,7 @@ export function aaveOneMapView(
     // node).
     size: {
       w: Math.max(TRE_X + 90, LIQ_X + 8) + DX,
-      h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, WALL_TOP + WALL_H) + 24,
+      h: Math.max(BOTTOM, rewards ? FOOT + 24 : 0, TRE_Y + 30, WALL_TOP + WALL_H) + 24,
     },
     zones,
     bands,
@@ -1626,17 +1655,15 @@ export function aaveOneMarketState(state: AaveOneMapState, market: string): Aave
   };
 }
 
-/** The stubs beside `market`: every other market the map holds reserves
- *  in, linked where the address used any of its reserves. */
+/** The stubs beside `market`: every other market where the address used
+ *  a reserve, each linked to its position there (the unused left off,
+ *  Miles 13 Dec 2026). */
 export function aaveOneStubs(
   state: AaveOneMapState,
   market: string,
   positionHref: (market: string) => string,
 ): AaveOneStub[] {
   return state.deployment.markets
-    .filter((m) => m.key !== market && state.reserves.some((r) => r.market === m.key))
-    .map((m) => {
-      const used = state.reserves.some((r) => r.market === m.key && state.used[r.key]);
-      return { key: m.key, name: m.name, href: used ? positionHref(m.key) : null, linkText: "View position" };
-    });
+    .filter((m) => m.key !== market && state.reserves.some((r) => r.market === m.key && state.used[r.key]))
+    .map((m) => ({ key: m.key, name: m.name, href: positionHref(m.key), linkText: "View position" }));
 }

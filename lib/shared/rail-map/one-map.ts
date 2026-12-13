@@ -429,7 +429,15 @@ export interface RailOneMapView {
   /** The protocol's bar, upright where the address's lines enter the
    *  protocol: the card's sidebar in the protocol's hue, its mark at the
    *  top and the chain's at the foot (Aave, Miles 12 Dec 2026). */
-  wall?: { box: { x: number; y: number; w: number; h: number }; protocol: string; chainId: number };
+  wall?: {
+    box: { x: number; y: number; w: number; h: number };
+    protocol: string;
+    chainId: number;
+    /** The bar cut into segments, one per market, the protocol's mark at
+     *  each top; `chain`: the chain's mark at its foot; `bare`: neither
+     *  (Aave's protocol map, Miles 13 Dec 2026). */
+    segments?: { y: number; h: number; chain?: true; bare?: true }[];
+  };
   stations: RailOneStation[];
   tracks: RailOneTrack[];
   /** The flows; a trunk carries `bridges` where a flow crosses it. */

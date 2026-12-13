@@ -1052,7 +1052,7 @@ test("?tx=: a supply or borrow lights its market's line, and every mark names a 
 
 // ── One market, the others as stubs; the map for no address (ui-jobs 1027) ──
 
-test("a one-market map draws its market alone and the others as stubs, linked where used", () => {
+test("a one-market map draws its market alone and the markets used elsewhere as linked stubs", () => {
   const href = (m) => `/p/${m}`;
   for (const market of ["core", "prime"]) {
     const one = O.aaveOneMarketState(aave.state, market);
@@ -1063,10 +1063,16 @@ test("a one-market map draws its market alone and the others as stubs, linked wh
     assert.ok(one.reserves.every((r) => r.market === market));
     const stubs = O.aaveOneStubs(aave.state, market, href);
     assert.ok(stubs.every((s) => s.key !== market));
-    for (const s of stubs) {
-      const used = aave.state.reserves.some((r) => r.market === s.key && aave.state.used[r.key]);
-      assert.equal(s.href, used ? href(s.key) : null, s.key);
-    }
+    // Only the markets the address used, each linked to its position.
+    assert.deepEqual(
+      stubs.map((s) => s.key),
+      aave.state.deployment.markets
+        .filter(
+          (m) => m.key !== market && aave.state.reserves.some((r) => r.market === m.key && aave.state.used[r.key]),
+        )
+        .map((m) => m.key),
+    );
+    for (const s of stubs) assert.equal(s.href, href(s.key), s.key);
     const view = O.aaveOneMapView(one, { stubs });
     assert.deepEqual(
       view.bands.map((b) => b.key),
@@ -1083,6 +1089,14 @@ test("a one-market map draws its market alone and the others as stubs, linked wh
       assert.equal(t.fades, true);
       assert.ok(t.points[0][0] > view.wall.box.x + view.wall.box.w);
     }
+    // The Rewards controller only where the address claimed; one bar.
+    const rw = aave.state.routes.rewards?.state === "used";
+    assert.equal(
+      view.tracks.some((t) => t.route === "rewards"),
+      rw,
+    );
+    assert.equal(view.wall.segments, undefined);
+    assert.ok(view.hub.bar);
     const linked = view.texts.filter((t) => t.link).map((t) => t.link.href);
     assert.deepEqual(
       linked,
@@ -1096,4 +1110,9 @@ test("the map drawn for no address names its hub and dots nothing", () => {
   assert.equal(view.hub.name, "Any address");
   assert.equal(O.aaveOneMapView(aave.state).hub.name, undefined);
   assert.ok(view.tracks.every((t) => !t.dotted));
+  // The protocol's bar a segment per market and one for Rewards at the
+  // foot; the address's bar whole.
+  assert.equal(view.wall.segments.length, view.bands.length + 1);
+  assert.ok(view.tracks.some((t) => t.route === "rewards"));
+  assert.equal(view.hub.bar.h, view.wall.box.h);
 });

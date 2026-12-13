@@ -345,13 +345,21 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
       }}
       data-one-wall=""
     >
-      <rect x={x} y={y} width={w} height={h} rx={w / 2} style={{ fill: BRAND_ZONE }} />
-      <svg x={x + (w - g) / 2} y={y + 12} width={g} height={g} overflow="visible">
-        <ProtocolIcon id={wall.protocol} className="size-4" />
-      </svg>
-      <svg x={x + (w - g) / 2} y={y + h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
-        <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
-      </svg>
+      {(wall.segments ?? [{ y, h, chain: true as const }]).map((s) => (
+        <g key={s.y} {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
+          <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE }} />
+          {!s.bare && (
+            <svg x={x + (w - g) / 2} y={s.y + 12} width={g} height={g} overflow="visible">
+              <ProtocolIcon id={wall.protocol} className="size-4" />
+            </svg>
+          )}
+          {s.chain && (
+            <svg x={x + (w - g) / 2} y={s.y + s.h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
+              <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
+            </svg>
+          )}
+        </g>
+      ))}
     </g>
   );
 }
