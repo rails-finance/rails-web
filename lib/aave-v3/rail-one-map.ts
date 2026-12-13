@@ -43,7 +43,6 @@ import type {
 } from "../shared/rail-map/one-map";
 import {
   railOneDotted,
-  railOneFan,
   railOneFinish,
   railOneShift,
   RAIL_ONE_COMPACT,
@@ -584,11 +583,13 @@ const TOP = 48;
 /** A one-market map's stubs: a row each, and how far past the bar each runs. */
 const STUB_STEP = 36;
 const STUB_LEN = 120;
-/** The address's bar's right edge, where its lines leave, and the routes
- *  out's turns. Left of the bar, room for Other addresses' spur. */
+/** The address's bar's right edge, where its lines leave; left of it,
+ *  room for Other addresses' spur. The protocol's bar `GAP_X` past it; a
+ *  market's Supply and Debt leaving `PAIR` apart, parting `PART_X` out. */
 const RX = 168;
-const LANE = 14;
-const CH = 10;
+const GAP_X = 104;
+const PAIR = 14;
+const PART_X = 18;
 const REWARD_X = BAND_X + 150;
 /** An interchange's two nodes, as the address's stem is spaced. */
 const NODE_STEP =
@@ -1402,19 +1403,36 @@ export function aaveOneMapView(
   const fan = tracks
     .filter((t) => t.route === "rewards" || /^(supply|borrow|stub):/.test(t.route))
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
-  const half = Math.ceil(fan.length / 2);
   /** The protocol's bar (Miles, 12 Dec 2026): the card's sidebar stood
-   *  upright between the address's turns and the markets, its lines
+   *  upright between the address's bar and the markets, its lines
    *  entering the protocol through it; Other addresses stay outside it. */
   const WALL_W = 40;
-  // As far left of its left edge as the markets start right of its right
-  // edge: the nearest turn up or down 24 px from it (Miles, 12 Dec 2026).
-  const mid = Math.floor((fan.length - 1) / 2);
-  const turnsMost = Math.max(0, ...fan.map((_, i) => (i < mid ? i : fan.length - 1 - i)));
-  const WALL_X = RX + 20 + LANE * turnsMost + 24;
+  const WALL_X = RX + GAP_X;
   const DX = WALL_X + WALL_W + 24 - BAND_X;
   railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, icons }, DX);
-  const { circles, ry: RY } = railOneFan(fan, RX, () => false, FOOT / 2, LANE, CH);
+  // Each line leaves the address's bar level with its row (Miles, 13 Dec
+  // 2026); a market's Supply and Debt leave as a pair, `PAIR` apart about
+  // the middle of their rows, and part at 45° to them, level again before
+  // a delegate's spur.
+  for (const t of fan) {
+    const [far, y] = t.points[t.points.length - 1];
+    const mk = /^(supply|borrow):/.test(t.route) ? markets.find((x) => x.key === t.group) : undefined;
+    const ly = mk ? (mk.sy + mk.dy) / 2 + ((y < (mk.sy + mk.dy) / 2 ? -1 : 1) * PAIR) / 2 : y;
+    t.points =
+      ly === y
+        ? [
+            [RX, y],
+            [far, y],
+          ]
+        : [
+            [RX, ly],
+            [RX + PART_X, ly],
+            [RX + PART_X + Math.abs(y - ly), y],
+            [far, y],
+          ];
+  }
+  const circles = fan.map((t) => ({ at: t.points[0], ...(t.look === "idle" ? { idle: true as const } : {}) }));
+  const RY = first ? (first.sy + first.dy) / 2 : FOOT / 2;
   for (const t of fan) {
     const b = bends.get(t.route);
     if (b) t.points.push([b[0] + DX, b[1]]);
