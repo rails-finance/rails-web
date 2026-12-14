@@ -174,6 +174,15 @@ const stationD = (pts: readonly (readonly [number, number])[]) =>
     ? railPathD(pts as [number, number][])
     : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
 
+/** A wheel's centre, the middle of its stops, and the distance from there
+ *  to the farthest: the hub's radius. */
+const wheelOf = (pts: readonly (readonly [number, number])[]) => {
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const at: [number, number] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  return { at, half: Math.max(...pts.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1]))) };
+};
+
 /** A count standing on an asset's icon, or over a row of them bunched. */
 const iconed = (view: RailOneMapView, c: RailOneCount) =>
   (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
@@ -844,6 +853,34 @@ export function Drawing({
           const pts = s.stops ?? [s.at];
           const { r, ring, link } = RAIL_ONE_STATION;
           const d = stationD(pts);
+          if (s.wheel) {
+            const w = wheelOf(pts);
+            // The border and the tyre a station's ring and white at any
+            // size; the hub a ring of ink round the canvas.
+            const rim = (k: number) => ({ r: `calc(${w.half}px + ${k}px * ${KM})` }) as React.CSSProperties;
+            return (
+              <g key={s.id} {...part(s.select)} data-one-stops={pts.length} data-one-wheel="">
+                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(r + ring / 2)} aria-hidden="true" />
+                <circle
+                  cx={w.at[0]}
+                  cy={w.at[1]}
+                  fill={fill}
+                  style={rim(r - ring / 2)}
+                  aria-hidden="true"
+                  data-one-stop=""
+                />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(0)} aria-hidden="true" />
+                {/* The hub's middle, the canvas inside a ring of ink. */}
+                <circle
+                  cx={w.at[0]}
+                  cy={w.at[1]}
+                  fill="var(--background)"
+                  style={{ r: `max(0px, calc(${w.half}px - ${ring}px * ${KM}))` } as React.CSSProperties}
+                  aria-hidden="true"
+                />
+              </g>
+            );
+          }
           return (
             <g key={s.id} {...part(s.select)} data-one-stops={pts.length}>
               {/* One shape, as the Tube draws an interchange: every circle and
@@ -877,19 +914,36 @@ export function Drawing({
         {[...view.stations]
           .filter((s) => s.shape !== "arrow")
           .sort((a, b) => Number((a.stops?.length ?? 1) === 1) - Number((b.stops?.length ?? 1) === 1))
-          .map((s) => (
-            <path
-              key={`hit:${s.id}`}
-              d={stationD(s.stops ?? [s.at])}
-              fill="none"
-              stroke="transparent"
-              strokeLinecap="round"
-              style={{ strokeWidth: "calc(32px / var(--one-z))" }}
-              {...part(s.select)}
-              data-one-hit=""
-              {...tab(s.select, s.label || s.title)}
-            />
-          ))}
+          .map((s) =>
+            s.wheel ? (
+              <circle
+                key={`hit:${s.id}`}
+                cx={wheelOf(s.stops ?? [s.at]).at[0]}
+                cy={wheelOf(s.stops ?? [s.at]).at[1]}
+                fill="transparent"
+                style={
+                  {
+                    r: `max(calc(${wheelOf(s.stops ?? [s.at]).half}px + ${RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2}px * ${KM}), calc(16px / var(--one-z)))`,
+                  } as React.CSSProperties
+                }
+                {...part(s.select)}
+                data-one-hit=""
+                {...tab(s.select, s.label || s.title)}
+              />
+            ) : (
+              <path
+                key={`hit:${s.id}`}
+                d={stationD(s.stops ?? [s.at])}
+                fill="none"
+                stroke="transparent"
+                strokeLinecap="round"
+                style={{ strokeWidth: "calc(32px / var(--one-z))" }}
+                {...part(s.select)}
+                data-one-hit=""
+                {...tab(s.select, s.label || s.title)}
+              />
+            ),
+          )}
 
         {/* The address's circles, over the routes leaving them: every ring
             first, then every white, so touching rings merge as Glasgow

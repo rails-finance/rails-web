@@ -272,10 +272,11 @@ export function TroveFirstView({
               />
             </div>
           </div>
-          {/* The card's foot row: the read's block and the price strip at the
-              left, the activity counters at the right. */}
+          {/* The card's foot row, on a raised lozenge (Miles, 14 Dec 2026): the
+              read's block and the price strip at the left, the activity
+              counters at the right. */}
           <div
-            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-rb-500"
+            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
             data-first-view-foot=""
           >
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -366,9 +367,15 @@ export function FirstViewMapRow({
           )}
         </div>
       </div>
-      <div className="mt-8 lg:col-start-2 lg:row-start-2 lg:mt-0" data-first-view-map-panel="" aria-live="polite">
+      <div
+        className="mt-8 flex flex-col lg:col-start-2 lg:row-start-2 lg:mt-0"
+        data-first-view-map-panel=""
+        aria-live="polite"
+      >
         {chosen ? (
-          <div data-first-view-chosen="">{chosen}</div>
+          <div className="flex-1" data-first-view-chosen="">
+            {chosen}
+          </div>
         ) : (
           // No map: the page holds no read of the Trove (`mapOne` unset).
           <p className="text-[15px] leading-7 text-rb-500">This Trove’s activity could not be read.</p>

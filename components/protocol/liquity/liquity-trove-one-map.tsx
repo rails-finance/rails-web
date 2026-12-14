@@ -21,13 +21,14 @@ import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-m
 import { liquityOneMapState, liquityOneMapView, liquityTroveFrame } from "@/lib/liquity-v2/rail-one-map";
 import { liquityOneLights } from "@/lib/liquity-v2/rail-one-lights";
 import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
-import { anyoneSheet, LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
+import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { formatDate, formatDateShortYear } from "@/lib/date";
 import { SmallSpineScale, SPINE_SMALL_GRID } from "@/components/shared/activity-timeline";
 import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
-import { liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
+import { liquityLineName, liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
+import { ArrowDown } from "lucide-react";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { FirstViewMapRow } from "@/components/trove/TroveFirstView";
 
@@ -42,9 +43,8 @@ const STRETCH_MAX = 1.6;
 const BESIDE = "(min-width: 64rem)";
 
 /** One of the Trove's events for the side panel: its lines on the map
- *  (`liquityEventLines`, none where it is not mapped), its label, amounts
- *  and date as the timeline draws them, and where a press opens it. Newest
- *  first. */
+ *  (`liquityEventLines`, none where it is not mapped), and its label,
+ *  amounts and date as the timeline draws them. Newest first. */
 export interface TroveLineEvent {
   id: string;
   lines: readonly string[];
@@ -53,7 +53,6 @@ export interface TroveLineEvent {
   spine: SpineColumnProps;
   /** As the timeline's events carry it (`lib/date`'s formatters read it). */
   timestamp: number;
-  href: string;
 }
 
 /** The panel's rows beside the map: as many as the map's height holds,
@@ -64,10 +63,10 @@ const ROWS_MIN = 3;
 const ROWS_STACKED = 5;
 const NODE_H = 24;
 const ROW_PAD = 16;
-/** Beside the map, the footer link's height under the list, and a pressed
- *  line's words over the list. */
-const FOOT_H = 44;
-const WORDS_H = 64;
+/** Beside the map, the list's heading over it and the round button under
+ *  it. */
+const HEAD_H = 40;
+const FOOT_H = 64;
 
 export function LiquityTroveOneMap({
   data,
@@ -107,7 +106,7 @@ function Drawn({
   const all = line ? events.filter((e) => e.lines.includes(line)) : events;
   const rows = useMemo(() => {
     if (mapH == null) return all.slice(0, ROWS_STACKED);
-    let room = mapH - FOOT_H - (line ? WORDS_H : 0);
+    let room = mapH - HEAD_H - FOOT_H;
     let n = 0;
     for (const e of all) {
       room -= spineNodes(e.spine) * NODE_H + ROW_PAD;
@@ -116,6 +115,11 @@ function Drawn({
     }
     return all.slice(0, n);
   }, [all, mapH, line]);
+  // The list's heading names the chosen line; the button under it opens
+  // the full timeline filtered to it, or the whole of it.
+  const lineName = line ? liquityLineName(line) : null;
+  const heading = line ? (lineName ? `${lineName} events` : "Events on this line") : "Trove events";
+  const toFull = lineName ? `${lineName} events in the full activity timeline` : "The full activity timeline";
   // The lines the listed events moved on are lit.
   const lit = useMemo(() => [...new Set(rows.flatMap((e) => e.lines))], [rows]);
   // The round button opens the expanded view over the page (`?map`, the
@@ -128,12 +132,10 @@ function Drawn({
         mapHref={one.href}
         expand={{ ref: button, onExpand: show }}
         chosen={
-          <div data-first-view-lines="">
-            {line && (
-              <p className="mb-3 text-[15px] leading-6 text-foreground" data-first-view-line-words="">
-                {troveLineWords(line, one, seg.framed)}
-              </p>
-            )}
+          <div className="flex h-full flex-col" data-first-view-lines="">
+            <h3 className="mb-3 text-base font-semibold text-rb-400" data-first-view-lines-heading="">
+              {heading}
+            </h3>
             {rows.length === 0 ? (
               <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
                 {line ? "No activity on this line for this Trove." : "No activity read for this Trove."}
@@ -142,8 +144,15 @@ function Drawn({
               <MiniTimeline rows={rows} />
             )}
             {line === "holder" && one.others && <OtherProtocols others={one.others} />}
-            <Link href={detailHref} className={`mt-4 inline-block text-sm ${INLINE_LINK}`} data-first-view-detail="">
-              All activity and lifetime flows →
+            {/* The full timeline, filtered to the chosen line (`?line=`). */}
+            <Link
+              href={line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref}
+              aria-label={toFull}
+              title={toFull}
+              className="mt-auto flex size-12 shrink-0 items-center justify-center self-end rounded-full bg-black text-white ring-1 ring-rb-700 focus-ring"
+              data-first-view-detail=""
+            >
+              <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
             </Link>
           </div>
         }
@@ -298,31 +307,13 @@ function TroveExpanded({ one, onClose }: { one: LiquityTroveOne; onClose: () => 
   );
 }
 
-/** What a pressed part of the Trove's segment does, in one plain line over
- *  its events (ui-jobs 1028): the protocol map's words for it. */
-function troveLineWords(sel: string, one: LiquityTroveOne, view: RailOneMapView): string {
-  if (sel === "holder") return "The address that owns this Trove. Its other positions are listed under its events.";
-  if (sel.startsWith("mark:rate:"))
-    return "The Trove’s interest rate: its owner sets it, or the batch manager it joined.";
-  const branch = LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === one.branch)?.symbol ?? one.branch;
-  if (sel.endsWith(":collateral"))
-    return `The ${branch} the Trove holds as collateral: its owner adds it and withdraws it.`;
-  if (sel.endsWith(":debt"))
-    return "The BOLD the Trove owes: its owner borrows and repays it, and interest adds to it.";
-  // A hit on a lane says what its lane does.
-  const part = sel.startsWith("hit:") ? `lane:${sel.slice(4)}` : sel;
-  const [kind, ...rest] = part.split(":");
-  return anyoneSheet(kind, rest, one.model, view, part)?.lines[0] ?? "";
-}
-
 /** The side panel's events as a small timeline (Miles, 14 Dec 2026): each
  *  row's nodes are the timeline card's spine column (`SpineColumn`, bare,
  *  at the small scale),
- *  on a line down the rows, then the label and the date. A row opens the
- *  event in the full timeline. */
+ *  on a line down the rows, then the label and the date. */
 function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
   return (
-    // The whole row is the link, so the chips drop their filter press.
+    // The chips draw no filter press: the list filters nothing.
     <SpineRowContext.Provider value={MINI_ROW}>
       <SmallSpineScale>
         <ol
@@ -337,23 +328,15 @@ function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
             aria-hidden="true"
           />
           {rows.map((e) => (
-            <li key={e.id}>
-              <Link
-                href={e.href}
-                className="group flex items-center gap-3 rounded-sm focus-ring"
-                data-first-view-line-event={e.lines.join(" ")}
-              >
-                <span className="w-[12rem] shrink-0 py-2">
-                  {/* The receipt stays on the card: a Prov is a button, and the row a link. */}
-                  <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm text-rb-400 group-hover:text-foreground">
-                  {e.label}
-                </span>
-                <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
-                  {formatDateShortYear(e.timestamp)}
-                </span>
-              </Link>
+            <li key={e.id} className="flex items-center gap-3" data-first-view-line-event={e.lines.join(" ")}>
+              <span className="w-[12rem] shrink-0 py-2">
+                {/* The receipts stay on the timeline's cards. */}
+                <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm text-rb-400">{e.label}</span>
+              <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
+                {formatDateShortYear(e.timestamp)}
+              </span>
             </li>
           ))}
         </ol>

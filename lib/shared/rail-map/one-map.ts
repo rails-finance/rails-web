@@ -252,6 +252,10 @@ export interface RailOneStation extends RailStation {
   stops?: Pt[];
   /** Its name for a screen reader where it draws no label. */
   title?: string;
+  /** Drawn as a wheel over its stops (Miles, 14 Dec 2026): one circle
+   *  round them all, its border and tyre a station's at any size, the hub
+   *  inked. Lines run in to it from any side. */
+  wheel?: true;
   /** Where its name sits outside it, as on the Tube map: the side of the
    *  circle (or connector point) `at` it hangs from, clear of the circle at
    *  any zoom, and how it lines up there (`middle` by default). */

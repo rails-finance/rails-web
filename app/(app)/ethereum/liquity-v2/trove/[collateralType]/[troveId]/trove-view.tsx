@@ -28,8 +28,8 @@ import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
 import { TroveFirstView } from "@/components/trove/TroveFirstView";
 import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove-one-map";
-import { liquityEventLines } from "@/lib/liquity-v2/trove-event-lines";
-import { liquitySpine } from "@/components/protocol/liquity/liquity-spine";
+import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/liquity-v2/trove-event-lines";
+import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
 import { DetailMenu } from "@/components/shared/position-card";
 import { TroveIdTools, TroveLinkRow } from "@/components/protocol/liquity-family/trove-menu-rows";
@@ -112,6 +112,9 @@ export interface TroveViewProps {
   mapOne?: Promise<LiquityTroveOne | null>;
   /** The full page (`?view=detail`) in place of the first view (ui-jobs 1028). */
   detail?: boolean;
+  /** `?line=`: the full timeline filtered to one line of the Trove's map
+   *  (ui-jobs 1028); null for none. */
+  line?: string | null;
   /** The block the page is read at, for the first view's heading. */
   readBlock?: number | null;
   /** The full map's address, for the first view's full-screen button. */
@@ -138,6 +141,7 @@ export default function TroveView({
   mapStrip,
   mapOne,
   detail = false,
+  line = null,
   readBlock = null,
   mapHref = null,
   detailHref = "",
@@ -536,7 +540,19 @@ export default function TroveView({
   const sizeDims = useMemo(() => liquityV2TroveSizeDims(collateralType), [collateralType]);
   // A Liquity V2 map route's filter (ui-jobs 947): the other rows hide
   // after numbering, as Polaris's `?box=` does.
-  const route = useRailRouteFilter(timelineEvents, routeTxs, [RAIL_BOX_PARAM, RAIL_BY_PARAM]);
+  // `?line=` filters the full timeline to a line of the Trove's map, as the
+  // first view's list was (ui-jobs 1028), where no map route does.
+  const lineName = line ? liquityLineName(line) : null;
+  const lineTxs = useMemo(
+    () =>
+      line && lineName ? liquityEvents.filter((e) => troveEventLines(e).includes(line)).map((e) => e.txHash) : null,
+    [liquityEvents, line, lineName],
+  );
+  const route = useRailRouteFilter(timelineEvents, routeTxs?.length ? routeTxs : lineTxs, [
+    RAIL_BOX_PARAM,
+    RAIL_BY_PARAM,
+    "line",
+  ]);
   const tl = useTimelineEvents(timelineEvents, {
     storageKey: `liquity-v2-${troveKey}`,
     protocolKey: "liquity-v2-troves",
@@ -549,35 +565,23 @@ export default function TroveView({
   // the oldest served row's block and its own before-state.
   // The first view's side panel (ui-jobs 1028): the history newest first,
   // each event on its lines of the Trove's map, labelled and drawn on the
-  // spine as the timeline's rows are, opening in the full timeline.
+  // spine as the timeline's rows are.
   const lineEvents = useMemo<TroveLineEvent[]>(
     () =>
       liquityEvents
         .slice()
         .reverse()
         .map((e) => {
-          const ctx = e.context.data;
           const coords = { txHash: e.txHash, blockNumber: e.blockNumber };
-          const legs = liquityHeadSpec(ctx, coords)
-            .deltas.filter((d) => !d.address)
-            .map((d) => ({
-              side: d.symbol === ctx.collateralType ? ("collateral" as const) : ("debt" as const),
-              value: d.value,
-              symbol: d.symbol,
-            }));
           return {
             id: e.id,
-            lines: liquityEventLines(ctx.operation, ctx.collateralType, {
-              collateral: legs.some((l) => l.side === "collateral"),
-              debt: legs.some((l) => l.side === "debt"),
-            }),
-            label: liquityHeadSpec(ctx, coords, null, "row").label,
+            lines: troveEventLines(e),
+            label: liquityHeadSpec(e.context.data, coords, null, "row").label,
             spine: liquitySpine(e, false),
             timestamp: e.timestamp,
-            href: `${detailHref}&at=${encodeURIComponent(e.id)}`,
           };
         }),
-    [liquityEvents, detailHref],
+    [liquityEvents],
   );
   const boundary = useMemo(() => {
     const oldest = tl.sortedEvents[0];
@@ -770,7 +774,9 @@ export default function TroveView({
               shown={route.shown}
               total={route.total}
               route={routeName}
-              onWords={routeOnWords ?? undefined}
+              onWords={
+                routeOnWords ?? (!routeTxs?.length && line ? (liquityLineOnWords(line) ?? undefined) : undefined)
+              }
               mapName={LIQUITY_V2_MAP_TITLE}
               anatomy="L13·liquity-v2"
               onLoadOlder={loadOlder?.state === "idle" ? loadOlder.load : undefined}
@@ -823,4 +829,17 @@ export default function TroveView({
       <ProvInspectorLayer />
     </>
   );
+}
+
+/** The lines of the Trove's map an event moved on: the owner's moves on
+ *  the sides they moved (the head's amounts, the gas escrow left out). */
+function troveEventLines(e: LiquitySpineEvent): string[] {
+  const ctx = e.context.data;
+  const sides = liquityHeadSpec(ctx, { txHash: e.txHash, blockNumber: e.blockNumber })
+    .deltas.filter((d) => !d.address)
+    .map((d) => (d.symbol === ctx.collateralType ? "collateral" : "debt"));
+  return liquityEventLines(ctx.operation, ctx.collateralType, {
+    collateral: sides.includes("collateral"),
+    debt: sides.includes("debt"),
+  });
 }

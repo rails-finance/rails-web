@@ -18,12 +18,15 @@ interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
    *  (ui-jobs 947). `?fixture=<name>`: on a preview or in local dev, the
-   *  Trove's tail from scripts/fixtures/liquity-v2-trove-page (ui-jobs 1028). */
+   *  Trove's tail from scripts/fixtures/liquity-v2-trove-page (ui-jobs 1028).
+   *  `?line=<select>`: the full timeline filtered to one line of the Trove's
+   *  map, as the first view's list was (ui-jobs 1028). */
   searchParams?: Promise<{
     box?: string | string[];
     by?: string | string[];
     fixture?: string | string[];
     view?: string | string[];
+    line?: string | string[];
   }>;
 }
 
@@ -99,6 +102,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
     view: "detail",
   })}`;
+  const line = detail ? ((Array.isArray(query?.line) ? query.line[0] : query?.line) ?? null) : null;
   const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
     <PositionReadProvider
@@ -110,7 +114,9 @@ export default async function TrovePage({ params, searchParams }: Props) {
         // Keyed on the trove so a client-side navigation to another position
         // remounts with the new server tail as its initial state, rather than
         // holding the previous trove's numbers in state under new props.
-        key={`${collateralType}:${troveId}`}
+        // A line's filter (`?line=`) remounts it too: the filter is read
+        // once, as a map route's is.
+        key={`${collateralType}:${troveId}:${line ?? ""}`}
         collateralType={collateralType}
         troveId={troveId}
         initialTrove={tail.trove}
@@ -122,6 +128,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
         routeName={liquityRouteName(box)}
         routeOnWords={liquityBoxOnWords(box) ?? null}
         detail={detail}
+        line={line}
         mapHref={mapHref}
         detailHref={detailHref}
         mapOne={mapOne}

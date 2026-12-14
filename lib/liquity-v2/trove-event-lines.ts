@@ -55,6 +55,27 @@ export function liquityEventLines(
   return (sides.length ? sides : (["collateral", "debt"] as const)).map((s) => liquityTroveSide(k, s));
 }
 
+/** A line's name for the Trove page's list heading ("Collateral events")
+ *  and the full timeline's notice when it filters to the line; null for a
+ *  part no event lands on. */
+export function liquityLineName(sel: string): string | null {
+  if (sel.endsWith(":collateral")) return "Collateral";
+  if (sel.endsWith(":debt")) return "Debt";
+  if (sel.startsWith("mark:rate:")) return "Interest rate";
+  if (sel.startsWith("lane:interest:")) return "Interest";
+  if (sel.startsWith("lane:from-redemptions:")) return "Redemption";
+  if (sel.startsWith("lane:liquidations:")) return "Liquidation";
+  if (sel === "holder") return "Transfer";
+  return null;
+}
+
+/** The full timeline's notice words while `?line=` filters it to a line
+ *  ("on this Trove’s collateral line"); null for a part no event lands on. */
+export function liquityLineOnWords(sel: string): string | null {
+  const name = liquityLineName(sel);
+  return name ? `on this Trove’s ${name.toLowerCase()} line` : null;
+}
+
 /** Every operation the table maps, for its test. */
 export const LIQUITY_EVENT_LINE_OPS: readonly string[] = Object.keys(LINES);
 
@@ -81,6 +102,8 @@ export function liquityTroveSegment(view: RailOneMapView, k: string): RailOneMap
       return select ? { ...i, select, line: select } : i;
     }),
     counts: [],
+    // The Trove's interchange as a wheel (Miles, 14 Dec 2026).
+    stations: view.stations.map((st) => (st.select === `station:troves:${k}` ? { ...st, wheel: true as const } : st)),
     rates: view.rates.map((r) => ({
       ...r,
       own: 0,
