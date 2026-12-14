@@ -330,6 +330,9 @@ export interface RailOneBand {
   party?: { select: string; label: string };
   /** No head: its lines' icons name its asset (ui-jobs 998). */
   bare?: true;
+  /** Its head is its title alone, no icon: where the lines carry the
+   *  assets' icons (Liquity V2's bars map, Miles 14 Dec 2026). */
+  plain?: true;
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the

@@ -423,6 +423,9 @@ export function liquityOneMapView(
       used,
       box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h },
       head: [BAND_X + 10, Z + 10],
+      // On the bars' map the lines carry the assets' icons: the head is
+      // the branch's name alone (Miles, 14 Dec 2026).
+      ...(opts.bar ? { title: `${b.symbol} branch`, plain: true as const } : {}),
       ...(!used && state.gap ? { idleWords: ", not counted" } : {}),
     });
     zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h }, ...(used ? {} : { dim: true }) });

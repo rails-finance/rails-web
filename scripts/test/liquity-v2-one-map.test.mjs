@@ -1017,6 +1017,9 @@ test("the protocol map (ui-jobs 1028): drawn for no address, every branch and li
   for (const b of v.bands) {
     assert.equal(b.used, false, b.key);
     assert.equal(b.idleWords, undefined, `${b.key} says nothing of an address`);
+    // The lines carry the assets' icons: the head is the branch's name alone.
+    assert.equal(b.plain, true, b.key);
+    assert.equal(b.title, `${b.symbol} branch`);
   }
   assert.equal(v.hub.name, "Any address");
   assert.ok(v.hub.bar && v.wall, "both bars");

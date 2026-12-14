@@ -1104,7 +1104,7 @@ export function Labels({
         )}
       </div>
 
-      {/* Band heads: the asset's icon and symbol. */}
+      {/* Band heads: the asset's icon and symbol, or a plain band's title. */}
       {view.bands.map((b) => (
         <div
           key={b.key}
@@ -1113,7 +1113,7 @@ export function Labels({
           data-one-band={b.key}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >
-          {b.icons ? (
+          {b.plain ? null : b.icons ? (
             // A band of several assets: their icons overlapped.
             <span className={`inline-flex shrink-0 ${b.used ? "" : "opacity-50 grayscale"}`} aria-hidden="true">
               {b.icons.map((s, i) => (
@@ -1139,7 +1139,7 @@ export function Labels({
                   // Ending inside the band: from the title's start (the
                   // head's left, its icons and their gap) to the band's
                   // right edge less its inset.
-                  maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
+                  maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${b.plain ? 0 : 20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
                 }}
                 data-one-band-names={b.key}
               >
