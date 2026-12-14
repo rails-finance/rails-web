@@ -24,9 +24,9 @@ import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
 import { anyoneSheet, LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { formatDate, formatDateShortYear } from "@/lib/date";
-import { formatCompact } from "@/lib/shared/format-compact";
-import { TokenChipIcon } from "@/components/shared/token-chip-icon";
-import { liquityTroveSegment, type LiquityTroveSide } from "@/lib/liquity-v2/trove-event-lines";
+import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
+import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
+import { liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { FirstViewMapRow } from "@/components/trove/TroveFirstView";
 
@@ -48,21 +48,21 @@ export interface TroveLineEvent {
   id: string;
   lines: readonly string[];
   label: string;
-  /** Each side it moved, signed as the Trove's balance moved. */
-  legs: readonly { side: LiquityTroveSide; value: number; symbol: string }[];
-  /** The rate after a rate's change, in percent; null on other events. */
-  rate: number | null;
+  /** Its spine column, as the timeline's card draws it (`liquitySpine`). */
+  spine: SpineColumnProps;
   /** As the timeline's events carry it (`lib/date`'s formatters read it). */
   timestamp: number;
   href: string;
 }
 
 /** The panel's rows beside the map: as many as the map's height holds,
- *  never fewer than this; stacked, `ROWS_STACKED`. A row is `LEG_H` tall
- *  for each side it moved. */
+ *  never fewer than this; stacked, `ROWS_STACKED`. A row is `NODE_H` tall
+ *  for each node on its spine, and `ROW_PAD` between rows, where the line
+ *  shows. */
 const ROWS_MIN = 3;
 const ROWS_STACKED = 5;
-const LEG_H = 30;
+const NODE_H = 33;
+const ROW_PAD = 16;
 /** Beside the map, the footer link's height under the list, and a pressed
  *  line's words over the list. */
 const FOOT_H = 44;
@@ -109,7 +109,7 @@ function Drawn({
     let room = mapH - FOOT_H - (line ? WORDS_H : 0);
     let n = 0;
     for (const e of all) {
-      room -= Math.max(1, e.legs.length) * LEG_H;
+      room -= spineNodes(e.spine) * NODE_H + ROW_PAD;
       if (room < 0 && n >= ROWS_MIN) break;
       n++;
     }
@@ -315,58 +315,30 @@ function troveLineWords(sel: string, one: LiquityTroveOne, view: RailOneMapView)
   return anyoneSheet(kind, rest, one.model, view, part)?.lines[0] ?? "";
 }
 
-/** The side panel's events as a small timeline (Miles, 14 Dec 2026): a
- *  spine down the rows, each side an event moved a node on it, its asset's
- *  icon, the amount left of it where the asset left Liquity for the wallet
- *  and right where it went in; a rate's change its symbol and the rate
- *  after. The label, then the date. A row opens the event in the full
- *  timeline. */
+/** The side panel's events as a small timeline (Miles, 14 Dec 2026): each
+ *  row's nodes are the timeline card's spine column (`SpineColumn`, bare),
+ *  on a line down the rows, then the label and the date. A row opens the
+ *  event in the full timeline. */
 function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
   return (
-    <ol className="relative" data-first-view-mini-timeline="" data-prov-exempt="the timeline rows' amounts, compact">
-      <span className="absolute bottom-[15px] left-[5.125rem] top-[15px] w-px bg-rb-500/60" aria-hidden="true" />
-      {rows.map((e) => {
-        const nodes: { key: string; left?: string; node: ReactNode; right?: ReactNode }[] = e.legs.length
-          ? e.legs.map((l) => {
-              // Into Liquity: collateral added, debt repaid.
-              const inward = l.side === "collateral" ? l.value > 0 : l.value < 0;
-              const amount = shortAmount(Math.abs(l.value));
-              return {
-                key: l.side,
-                node: <TokenChipIcon symbol={l.symbol} size={22} filterable={false} />,
-                ...(inward ? { right: amount } : { left: amount }),
-              };
-            })
-          : [
-              e.rate != null
-                ? {
-                    key: "rate",
-                    node: (
-                      <span className="flex size-[22px] items-center justify-center rounded-full bg-rb-200 text-xs font-bold text-background">
-                        %
-                      </span>
-                    ),
-                    right: (
-                      <span className="rounded-full bg-rb-800 px-2 py-0.5 text-xs font-bold">{`${e.rate.toFixed(2)}%`}</span>
-                    ),
-                  }
-                : { key: "dot", node: <span className="block size-2.5 rounded-full bg-rb-500" /> },
-            ];
-        return (
+    // The whole row is the link, so the chips drop their filter press.
+    <SpineRowContext.Provider value={MINI_ROW}>
+      <ol className="relative" data-first-view-mini-timeline="" data-prov-exempt="the timeline rows' spine amounts">
+        <span
+          className="absolute bottom-6 left-[6rem] top-6 w-px"
+          style={{ backgroundColor: SPINE_COLORS.default }}
+          aria-hidden="true"
+        />
+        {rows.map((e) => (
           <li key={e.id}>
             <Link
               href={e.href}
               className="group flex items-center gap-3 rounded-sm focus-ring"
               data-first-view-line-event={e.lines.join(" ")}
             >
-              <span className="w-[10rem] shrink-0">
-                {nodes.map((n) => (
-                  <span key={n.key} className="grid h-[30px] grid-cols-[4rem_1.5rem_1fr] items-center gap-x-1.5">
-                    <span className="text-right text-[15px] font-bold tabular-nums text-foreground">{n.left}</span>
-                    <span className="relative flex justify-center rounded-full bg-background">{n.node}</span>
-                    <span className="text-[15px] font-bold tabular-nums text-foreground">{n.right}</span>
-                  </span>
-                ))}
+              <span className="w-[12rem] shrink-0 py-2">
+                {/* The receipt stays on the card: a Prov is a button, and the row a link. */}
+                <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm text-rb-400 group-hover:text-foreground">{e.label}</span>
               <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
@@ -374,17 +346,20 @@ function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
               </span>
             </Link>
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+    </SpineRowContext.Provider>
   );
 }
 
-/** An amount as the timeline's spine states it: "300K", "13.7K", "521",
- *  "3.5". */
-function shortAmount(n: number): string {
-  if (n >= 1000) return formatCompact(n).replace(/\.0(?=[KMB])/, "");
-  return n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0 });
+const MINI_ROW: SpineRowSlot = { target: true, byOwner: true };
+
+/** How many nodes an event's spine stacks: its warning legs, its token rows
+ *  and an opening's rate below them, else one. */
+function spineNodes(spine: SpineColumnProps): number {
+  if (spine.icon === "warning") return Math.max(1, spine.warningLegs?.length ?? 0);
+  if (spine.icon || !spine.tokens?.length) return 1;
+  return spine.tokens.length + (spine.rateSpan ? 1 : 0);
 }
 
 /** The wallet bar's sheet on the Trove page (Miles, 14 Dec 2026): the
