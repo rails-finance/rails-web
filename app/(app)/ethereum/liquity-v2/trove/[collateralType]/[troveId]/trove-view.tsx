@@ -28,7 +28,7 @@ import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
 import { TroveFirstView } from "@/components/trove/TroveFirstView";
 import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove-one-map";
-import { liquityEventLine } from "@/lib/liquity-v2/trove-event-lines";
+import { liquityEventLines } from "@/lib/liquity-v2/trove-event-lines";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
 import { DetailMenu } from "@/components/shared/position-card";
 import { TroveMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
@@ -547,20 +547,38 @@ export default function TroveView({
   // The boundary card for a `limit`-cut list: the count the route reported,
   // the oldest served row's block and its own before-state.
   // The first view's side panel (ui-jobs 1028): the history newest first,
-  // each event on its line of the Trove's map, labelled and dated as the
-  // timeline's rows are, opening in the full timeline.
+  // each event on its lines of the Trove's map, labelled as the timeline's
+  // rows are, its amounts the head's (the gas escrow left out), opening in
+  // the full timeline.
   const lineEvents = useMemo<TroveLineEvent[]>(
     () =>
       liquityEvents
         .slice()
         .reverse()
-        .map((e) => ({
-          id: e.id,
-          line: liquityEventLine(e.context.data.operation, e.context.data.collateralType),
-          label: liquityHeadSpec(e.context.data, { txHash: e.txHash, blockNumber: e.blockNumber }, null, "row").label,
-          timestamp: e.timestamp,
-          href: `${detailHref}&at=${encodeURIComponent(e.id)}`,
-        })),
+        .map((e) => {
+          const ctx = e.context.data;
+          const coords = { txHash: e.txHash, blockNumber: e.blockNumber };
+          const legs = liquityHeadSpec(ctx, coords)
+            .deltas.filter((d) => !d.address)
+            .map((d) => ({
+              side: d.symbol === ctx.collateralType ? ("collateral" as const) : ("debt" as const),
+              value: d.value,
+              symbol: d.symbol,
+            }));
+          const rated = liquityEventLines(ctx.operation, ctx.collateralType)[0]?.startsWith("mark:rate:");
+          return {
+            id: e.id,
+            lines: liquityEventLines(ctx.operation, ctx.collateralType, {
+              collateral: legs.some((l) => l.side === "collateral"),
+              debt: legs.some((l) => l.side === "debt"),
+            }),
+            label: liquityHeadSpec(ctx, coords, null, "row").label,
+            legs,
+            rate: rated && ctx.stateAfter ? ctx.stateAfter.annualInterestRate : null,
+            timestamp: e.timestamp,
+            href: `${detailHref}&at=${encodeURIComponent(e.id)}`,
+          };
+        }),
     [liquityEvents, detailHref],
   );
   const boundary = useMemo(() => {

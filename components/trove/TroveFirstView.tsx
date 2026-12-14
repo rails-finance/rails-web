@@ -307,9 +307,10 @@ export function TroveFirstView({
   );
 }
 
-/** The first view's map row: the drawing at the left with the round button
- *  to the full map (or the expanded view) at its corner, and at the right the side panel, which
- *  says what is pressed on the map (`chosen`) or how to press. */
+/** The first view's map row: the drawing at the left under its heading,
+ *  the round button to the full map (or the expanded view) at its corner,
+ *  and at the right the side panel, the Trove's activity (`chosen`) or how
+ *  to press. */
 export function FirstViewMapRow({
   drawing,
   chosen,
@@ -327,33 +328,14 @@ export function FirstViewMapRow({
 }) {
   return (
     <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div className="relative min-w-0" data-first-view-map="">
-        {drawing}
-        {mapHref && (
-          <Link
-            ref={expand?.ref}
-            href={mapHref}
-            onClick={(e) => {
-              if (!expand || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-              e.preventDefault();
-              expand.onExpand();
-            }}
-            aria-label="Open the full Liquity V2 map"
-            title="Open the full map"
-            className="absolute -bottom-5 right-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring"
-          >
-            <Maximize className="size-5" aria-hidden />
-          </Link>
-        )}
-      </div>
-      <div data-first-view-map-panel="" aria-live="polite">
-        <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-xl font-light text-rb-400">
             <Tipped
-              tip="A map of where this Trove's money moved: from the owner's wallet into Liquity V2 and back."
-              label="Position map"
+              tip="A map of this Trove's activity: from the owner's wallet into Liquity V2 and back."
+              label="Activity map"
             >
-              Position map
+              Activity map
             </Tipped>
           </h2>
           {onClear && (
@@ -367,12 +349,31 @@ export function FirstViewMapRow({
             </button>
           )}
         </div>
+        <div className="relative" data-first-view-map="">
+          {drawing}
+          {mapHref && (
+            <Link
+              ref={expand?.ref}
+              href={mapHref}
+              onClick={(e) => {
+                if (!expand || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                expand.onExpand();
+              }}
+              aria-label="Open the full Liquity V2 map"
+              title="Open the full map"
+              className="absolute -bottom-5 right-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring"
+            >
+              <Maximize className="size-5" aria-hidden />
+            </Link>
+          )}
+        </div>
+      </div>
+      <div data-first-view-map-panel="" aria-live="polite">
         {chosen ? (
-          <div className="mt-4" data-first-view-chosen="">
-            {chosen}
-          </div>
+          <div data-first-view-chosen="">{chosen}</div>
         ) : (
-          <p className="mt-3 text-[15px] leading-7 text-rb-500">
+          <p className="text-[15px] leading-7 text-rb-500">
             Click on a line to select. A summary of its activity will appear here.
           </p>
         )}

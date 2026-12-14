@@ -4,13 +4,14 @@
 // V2's one map cut to the Trove's branch and then to a fixed frame round the
 // Trove (`liquityTroveFrame`), filling the slot's width. Beside the panel
 // (from lg) the map keeps its full-width height and a narrower slot spreads
-// its rows apart (`railOneStretch`); stacked, it scales whole. A press
-// on a line chooses it; the side panel beside the map says what it is, in
-// the full map's words (`Chosen`). The round button opens the Trove's
-// expanded view over the page: this segment beside its whole branch.
+// its rows apart (`railOneStretch`); stacked, it scales whole. The side panel
+// is the Trove's activity as a small timeline: all of it while the Trove's
+// interchange is chosen (the default), a pressed line's alone otherwise
+// (Miles, 14 Dec 2026). The round button opens the Trove's expanded view
+// over the page: this segment beside its whole branch.
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
 import { PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
@@ -22,7 +23,10 @@ import { liquityOneLights } from "@/lib/liquity-v2/rail-one-lights";
 import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
 import { anyoneSheet, LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
-import { formatDate } from "@/lib/date";
+import { formatDate, formatDateShortYear } from "@/lib/date";
+import { formatCompact } from "@/lib/shared/format-compact";
+import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { liquityTroveSegment, type LiquityTroveSide } from "@/lib/liquity-v2/trove-event-lines";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { FirstViewMapRow } from "@/components/trove/TroveFirstView";
 
@@ -36,23 +40,34 @@ const STRETCH_MAX = 1.6;
 /** Tailwind's lg, where the panel moves beside the map. */
 const BESIDE = "(min-width: 64rem)";
 
-/** One of the Trove's events for the side panel: its line on the map
- *  (`liquityEventLine`, null where none is mapped), its label and date as
- *  the timeline draws them, and where a press opens it. Newest first. */
+/** One of the Trove's events for the side panel: its lines on the map
+ *  (`liquityEventLines`, none where it is not mapped), its label, amounts
+ *  and date as the timeline draws them, and where a press opens it. Newest
+ *  first. */
 export interface TroveLineEvent {
   id: string;
-  line: string | null;
+  lines: readonly string[];
   label: string;
-  /** Milliseconds, as the timeline's events carry it. */
+  /** Each side it moved, signed as the Trove's balance moved. */
+  legs: readonly { side: LiquityTroveSide; value: number; symbol: string }[];
+  /** The rate after a rate's change, in percent; null on other events. */
+  rate: number | null;
+  /** As the timeline's events carry it (`lib/date`'s formatters read it). */
   timestamp: number;
   href: string;
 }
 
 /** The panel's rows beside the map: as many as the map's height holds,
- *  never fewer than this; stacked, `ROWS_STACKED`. */
+ *  never fewer than this; stacked, `ROWS_STACKED`. A row is `LEG_H` tall
+ *  for each side it moved. */
 const ROWS_MIN = 3;
 const ROWS_STACKED = 5;
-const ROW_H = 32;
+const LEG_H = 30;
+/** Beside the map, the heading's height over it, the footer link's under
+ *  the list, and a pressed line's words over the list. */
+const HEAD_H = 40;
+const FOOT_H = 44;
+const WORDS_H = 64;
 
 export function LiquityTroveOneMap({
   data,
@@ -80,16 +95,29 @@ function Drawn({
   events: readonly TroveLineEvent[];
   detailHref: string;
 }) {
+  // Null: the Trove's interchange, chosen by default (a press on it comes
+  // back here), its whole activity listed. A pressed line lists its own.
   const [sel, setSel] = useState<string | null>(null);
+  const station = `station:troves:${one.branch}`;
+  const line = sel;
   const seg = useTroveSegment(one);
   // The map's height beside the panel (null stacked): the panel lists as
   // many rows as it holds.
   const [mapH, setMapH] = useState<number | null>(null);
-  const chrome = 36 + 16 + 44 + (sel ? 56 : 0);
-  const n = mapH == null ? ROWS_STACKED : Math.max(ROWS_MIN, Math.floor((mapH - chrome) / ROW_H));
-  const rows = (sel ? events.filter((e) => e.line === sel) : events).slice(0, n);
-  // Nothing pressed: the lines the listed events moved on are lit.
-  const lit = useMemo(() => [...new Set(events.slice(0, n).flatMap((e) => (e.line ? [e.line] : [])))], [events, n]);
+  const all = line ? events.filter((e) => e.lines.includes(line)) : events;
+  const rows = useMemo(() => {
+    if (mapH == null) return all.slice(0, ROWS_STACKED);
+    let room = mapH + HEAD_H - FOOT_H - (line ? WORDS_H : 0);
+    let n = 0;
+    for (const e of all) {
+      room -= Math.max(1, e.legs.length) * LEG_H;
+      if (room < 0 && n >= ROWS_MIN) break;
+      n++;
+    }
+    return all.slice(0, n);
+  }, [all, mapH, line]);
+  // The lines the listed events moved on are lit.
+  const lit = useMemo(() => [...new Set(rows.flatMap((e) => e.lines))], [rows]);
   // The round button opens the expanded view over the page (`?map`, the
   // position map layer's history and focus rules); focus returns to it.
   const button = useRef<HTMLAnchorElement>(null);
@@ -101,40 +129,34 @@ function Drawn({
         expand={{ ref: button, onExpand: show }}
         chosen={
           <div data-first-view-lines="">
-            {sel && (
+            {line && (
               <p className="mb-3 text-[15px] leading-6 text-foreground" data-first-view-line-words="">
-                {troveLineWords(sel, one, seg.framed)}
+                {troveLineWords(line, one, seg.framed)}
               </p>
             )}
             {rows.length === 0 ? (
               <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
-                {sel ? "No activity on this line for this Trove." : "No activity read for this Trove."}
+                {line ? "No activity on this line for this Trove." : "No activity read for this Trove."}
               </p>
             ) : (
-              <ul className="divide-y divide-dotted divide-[var(--rail-idle)]">
-                {rows.map((e) => (
-                  <li key={e.id}>
-                    <Link
-                      href={e.href}
-                      className="flex items-baseline gap-3 py-1 text-sm leading-6 hover:text-foreground focus-ring"
-                      data-first-view-line-event={e.line ?? ""}
-                    >
-                      <span className="w-24 shrink-0 tabular-nums text-rb-500">{formatDate(e.timestamp)}</span>
-                      <span className="min-w-0 truncate text-foreground">{e.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <MiniTimeline rows={rows} />
             )}
-            {sel === "holder" && one.others && <OtherProtocols others={one.others} />}
+            {line === "holder" && one.others && <OtherProtocols others={one.others} />}
             <Link href={detailHref} className={`mt-4 inline-block text-sm ${INLINE_LINK}`} data-first-view-detail="">
               All activity and lifetime flows →
             </Link>
           </div>
         }
-        onClear={sel ? () => setSel(null) : undefined}
+        onClear={line ? () => setSel(null) : undefined}
         drawing={
-          <TroveSegment one={one} seg={seg} stretch marked={lit} onHeight={setMapH} pick={{ sel, choose: setSel }} />
+          <TroveSegment
+            one={one}
+            seg={seg}
+            stretch
+            marked={lit}
+            onHeight={setMapH}
+            pick={{ sel, choose: (s) => setSel(s === station ? null : s) }}
+          />
         }
       />
       {open && (
@@ -161,7 +183,7 @@ function useTroveSegment(one: LiquityTroveOne) {
       liquityOneMapView(cfg, liquityOneMapState(cfg, one.model, one.unserved), { bar: true, trove: true }),
       one.branch,
     );
-    return { framed: view, frame: box };
+    return { framed: liquityTroveSegment(view, one.branch), frame: box };
   }, [cfg, one.model, one.unserved, one.branch]);
 }
 
@@ -298,10 +320,87 @@ function troveLineWords(sel: string, one: LiquityTroveOne, view: RailOneMapView)
   if (sel === "holder") return "The address that owns this Trove. Its other positions are listed under its events.";
   if (sel.startsWith("mark:rate:"))
     return "The Trove’s interest rate: its owner sets it, or the batch manager it joined.";
+  const branch = LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === one.branch)?.symbol ?? one.branch;
+  if (sel.endsWith(":collateral"))
+    return `The ${branch} the Trove holds as collateral: its owner adds it and withdraws it.`;
+  if (sel.endsWith(":debt"))
+    return "The BOLD the Trove owes: its owner borrows and repays it, and interest adds to it.";
   // A hit on a lane says what its lane does.
   const part = sel.startsWith("hit:") ? `lane:${sel.slice(4)}` : sel;
   const [kind, ...rest] = part.split(":");
   return anyoneSheet(kind, rest, one.model, view, part)?.lines[0] ?? "";
+}
+
+/** The side panel's events as a small timeline (Miles, 14 Dec 2026): a
+ *  spine down the rows, each side an event moved a node on it, its asset's
+ *  icon, the amount left of it where the asset left Liquity for the wallet
+ *  and right where it went in; a rate's change its symbol and the rate
+ *  after. The label, then the date. A row opens the event in the full
+ *  timeline. */
+function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
+  return (
+    <ol className="relative" data-first-view-mini-timeline="" data-prov-exempt="the timeline rows' amounts, compact">
+      <span className="absolute bottom-[15px] left-[5.125rem] top-[15px] w-px bg-rb-500/60" aria-hidden="true" />
+      {rows.map((e) => {
+        const nodes: { key: string; left?: string; node: ReactNode; right?: ReactNode }[] = e.legs.length
+          ? e.legs.map((l) => {
+              // Into Liquity: collateral added, debt repaid.
+              const inward = l.side === "collateral" ? l.value > 0 : l.value < 0;
+              const amount = shortAmount(Math.abs(l.value));
+              return {
+                key: l.side,
+                node: <TokenChipIcon symbol={l.symbol} size={22} filterable={false} />,
+                ...(inward ? { right: amount } : { left: amount }),
+              };
+            })
+          : [
+              e.rate != null
+                ? {
+                    key: "rate",
+                    node: (
+                      <span className="flex size-[22px] items-center justify-center rounded-full bg-rb-200 text-xs font-bold text-background">
+                        %
+                      </span>
+                    ),
+                    right: (
+                      <span className="rounded-full bg-rb-800 px-2 py-0.5 text-xs font-bold">{`${e.rate.toFixed(2)}%`}</span>
+                    ),
+                  }
+                : { key: "dot", node: <span className="block size-2.5 rounded-full bg-rb-500" /> },
+            ];
+        return (
+          <li key={e.id}>
+            <Link
+              href={e.href}
+              className="group flex items-center gap-3 rounded-sm focus-ring"
+              data-first-view-line-event={e.lines.join(" ")}
+            >
+              <span className="w-[10rem] shrink-0">
+                {nodes.map((n) => (
+                  <span key={n.key} className="grid h-[30px] grid-cols-[4rem_1.5rem_1fr] items-center gap-x-1.5">
+                    <span className="text-right text-[15px] font-bold tabular-nums text-foreground">{n.left}</span>
+                    <span className="relative flex justify-center rounded-full bg-background">{n.node}</span>
+                    <span className="text-[15px] font-bold tabular-nums text-foreground">{n.right}</span>
+                  </span>
+                ))}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm text-rb-400 group-hover:text-foreground">{e.label}</span>
+              <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
+                {formatDateShortYear(e.timestamp)}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** An amount as the timeline's spine states it: "300K", "13.7K", "521",
+ *  "3.5". */
+function shortAmount(n: number): string {
+  if (n >= 1000) return formatCompact(n).replace(/\.0(?=[KMB])/, "");
+  return n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0 });
 }
 
 /** The wallet bar's sheet on the Trove page (Miles, 14 Dec 2026): the

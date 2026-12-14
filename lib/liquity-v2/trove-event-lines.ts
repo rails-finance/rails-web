@@ -1,18 +1,29 @@
-// Which line of the Trove's map each timeline event moved on (ui-jobs 1028):
+// Which lines of the Trove's map each timeline event moved on (ui-jobs 1028):
 // the Trove page's side panel lists a line's events when the line is
 // pressed, and lights the lines its listed events moved on. Keyed by the
 // TroveOperation's name; the value is the part's select on the Trove's
-// segment of the one map (lib/liquity-v2/rail-one-map.ts). An operation not
-// listed is unmapped: its event joins the unfiltered list and lights nothing.
+// segment of the one map (lib/liquity-v2/rail-one-map.ts), as
+// `liquityTroveSegment` gives it: Collateral and Debt each a select of its
+// own. An operation not listed is unmapped: its event joins the unfiltered
+// list and lights nothing.
 
-/** An operation's line, for branch `k`. */
-const LINES: Record<string, (k: string) => string> = {
-  // The owner's own moves on Collateral and Debt.
-  openTrove: (k) => `route:borrow:${k}`,
-  openTroveAndJoinBatch: (k) => `route:borrow:${k}`,
-  adjustTrove: (k) => `route:borrow:${k}`,
-  adjustZombieTrove: (k) => `route:borrow:${k}`,
-  closeTrove: (k) => `route:borrow:${k}`,
+import type { RailOneMapView } from "../shared/rail-map/one-map";
+
+export type LiquityTroveSide = "collateral" | "debt";
+
+/** The select of the Trove's Collateral or Debt line in branch `k`. */
+export function liquityTroveSide(k: string, side: LiquityTroveSide): string {
+  return `route:borrow:${k}:${side}`;
+}
+
+/** An operation's lines, for branch `k`; "borrow" for the owner's moves on
+ *  Collateral and Debt, each side it moved. */
+const LINES: Record<string, "borrow" | ((k: string) => string)> = {
+  openTrove: "borrow",
+  openTroveAndJoinBatch: "borrow",
+  adjustTrove: "borrow",
+  adjustZombieTrove: "borrow",
+  closeTrove: "borrow",
   // The rate, its own or a batch manager's.
   adjustTroveInterestRate: (k) => `mark:rate:${k}`,
   setInterestBatchManager: (k) => `mark:rate:${k}`,
@@ -28,12 +39,53 @@ const LINES: Record<string, (k: string) => string> = {
   transferTrove: () => "holder",
 };
 
-/** The line `operation` moved on in branch `branch` (lower-cased), or null
- *  where none is mapped. */
-export function liquityEventLine(operation: string | null | undefined, branch: string): string | null {
+/** The lines `operation` moved on in branch `branch`: for the owner's
+ *  moves, Collateral and Debt as `moved` says (both where it names neither);
+ *  none where the operation is not mapped. */
+export function liquityEventLines(
+  operation: string | null | undefined,
+  branch: string,
+  moved: Partial<Record<LiquityTroveSide, boolean>> = {},
+): string[] {
+  const k = branch.toLowerCase();
   const f = operation ? LINES[operation] : undefined;
-  return f ? f(branch.toLowerCase()) : null;
+  if (!f) return [];
+  if (f !== "borrow") return [f(k)];
+  const sides = (["collateral", "debt"] as const).filter((s) => moved[s]);
+  return (sides.length ? sides : (["collateral", "debt"] as const)).map((s) => liquityTroveSide(k, s));
 }
 
 /** Every operation the table maps, for its test. */
 export const LIQUITY_EVENT_LINE_OPS: readonly string[] = Object.keys(LINES);
+
+/** The Trove's segment as the Trove page draws it (Miles, 14 Dec 2026):
+ *  Collateral and Debt each its own press (`liquityTroveSide`), their icons
+ *  with them, and no transaction counts, which the side panel's list
+ *  carries. */
+export function liquityTroveSegment(view: RailOneMapView, k: string): RailOneMapView {
+  const borrow = `route:borrow:${k}`;
+  // Each side's select, by the row its line starts on.
+  const rows = new Map<number, string>();
+  const tracks = view.tracks.map((t) => {
+    const side = t.select === borrow ? t.strands?.[0]?.side : undefined;
+    if (side !== "collateral" && side !== "debt") return t;
+    const select = liquityTroveSide(k, side);
+    rows.set(t.points[0][1], select);
+    return { ...t, select };
+  });
+  return {
+    ...view,
+    tracks,
+    icons: view.icons?.map((i) => {
+      const select = i.select === borrow ? rows.get(i.at[1]) : undefined;
+      return select ? { ...i, select, line: select } : i;
+    }),
+    counts: [],
+    rates: view.rates.map((r) => ({
+      ...r,
+      own: 0,
+      delegates: r.delegates.map((d) => (d.n != null ? { ...d, n: 0 } : d)),
+      label: "Interest rate",
+    })),
+  };
+}

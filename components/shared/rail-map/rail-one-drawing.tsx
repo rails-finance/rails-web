@@ -1109,7 +1109,11 @@ export function Labels({
         <div
           key={b.key}
           style={{ ...place([b.head[0], b.head[1] + 12], "start"), fontSize: fs(13, 11, 16) }}
-          className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${b.used ? "text-foreground" : "text-[var(--rail-idle-text)]"}`}
+          className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${
+            // A plain band's title in the page's ground, muted on its zone
+            // (Miles, 14 Dec 2026).
+            b.used ? (b.plain ? "text-background" : "text-foreground") : "text-[var(--rail-idle-text)]"
+          }`}
           data-one-band={b.key}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >

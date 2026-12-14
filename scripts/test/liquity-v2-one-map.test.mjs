@@ -1066,7 +1066,7 @@ test("a Trove's expanded view (ui-jobs 1028): its branch drawn, the other branch
   assert.equal(plain.tracks.filter((t) => t.route.startsWith("stub:")).length, 0);
 });
 
-test("each Trove event's line (ui-jobs 1028): every event in both Trove fixtures lands on one part of its Trove's segment; every operation is mapped", () => {
+test("each Trove event's lines (ui-jobs 1028): every event in both Trove fixtures lands on parts of its Trove's segment, Collateral and Debt each their own; every operation is mapped; the segment draws no counts", () => {
   for (const [trove, map] of [
     ["sample", "trove-page"],
     ["sample2", "trove-page-2"],
@@ -1078,10 +1078,20 @@ test("each Trove event's line (ui-jobs 1028): every event in both Trove fixtures
     const j = read(map);
     const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
     const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === k) };
-    const { view: v } = O.liquityTroveFrame(
+    const { view: framed } = O.liquityTroveFrame(
       O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), { bar: true, trove: true }),
       k,
     );
+    const v = EL.liquityTroveSegment(framed, k);
+    assert.deepEqual(v.counts, []);
+    assert.ok(v.rates.every((r) => r.own === 0));
+    // Collateral and Debt each their own press, each icon on its line.
+    for (const side of ["collateral", "debt"]) {
+      const sel = EL.liquityTroveSide(k, side);
+      assert.equal(v.tracks.filter((x) => x.select === sel).length, 1, sel);
+      assert.equal(v.icons.filter((x) => x.select === sel && x.line === sel).length, 1, sel);
+    }
+    assert.equal(v.tracks.filter((x) => x.select === `route:borrow:${k}`).length, 0);
     const parts = new Set([
       "holder",
       ...v.tracks.map((x) => x.select),
@@ -1089,9 +1099,9 @@ test("each Trove event's line (ui-jobs 1028): every event in both Trove fixtures
       ...v.lanes.map((x) => x.select),
     ]);
     for (const e of t.timeline.events) {
-      const line = EL.liquityEventLine(e.context.data.operation, k);
-      assert.ok(line, `${trove}: ${e.context.data.operation} mapped`);
-      assert.ok(parts.has(line), `${trove}: ${line} on the segment`);
+      const lines = EL.liquityEventLines(e.context.data.operation, k);
+      assert.ok(lines.length, `${trove}: ${e.context.data.operation} mapped`);
+      for (const line of lines) assert.ok(parts.has(line), `${trove}: ${line} on the segment`);
     }
   }
   for (const op of [
@@ -1111,5 +1121,11 @@ test("each Trove event's line (ui-jobs 1028): every event in both Trove fixtures
     "adjustUnredeemableZombieTrove",
   ])
     assert.ok(EL.LIQUITY_EVENT_LINE_OPS.includes(op), op);
-  assert.equal(EL.liquityEventLine("somethingNew", "weth"), null);
+  assert.deepEqual(EL.liquityEventLines("somethingNew", "weth"), []);
+  // An adjust lands on the sides it moved; one that names neither, on both.
+  assert.deepEqual(EL.liquityEventLines("adjustTrove", "WETH", { debt: true }), ["route:borrow:weth:debt"]);
+  assert.deepEqual(EL.liquityEventLines("adjustTrove", "weth"), [
+    "route:borrow:weth:collateral",
+    "route:borrow:weth:debt",
+  ]);
 });
