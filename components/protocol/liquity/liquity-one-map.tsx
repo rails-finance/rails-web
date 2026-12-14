@@ -64,7 +64,6 @@ export function LiquityOneMap({
   anyone = false,
   branches,
   stubs,
-  place,
 }: {
   model: RailModel;
   /** The address the map is drawn for. */
@@ -96,8 +95,6 @@ export function LiquityOneMap({
   branches?: readonly string[];
   /** The other branches as stubs, on a Trove's expanded view. */
   stubs?: readonly LiquityOneStub[];
-  /** Where the map sits on the screen (`RailOneMap`'s `place`). */
-  place?: string;
 }) {
   const key = branches?.join(",") ?? "";
   const cfg = useMemo(
@@ -149,7 +146,6 @@ export function LiquityOneMap({
       onClose={onClose}
       bright={bright}
       anatomy="O13.19"
-      place={place}
     />
   );
 }

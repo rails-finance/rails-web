@@ -161,7 +161,7 @@ function Drawn({
       />
       {open && (
         <RailMapLayer label={`${LIQUITY_V2_RAIL.words.mapLabel}: this Trove`} onClose={hide}>
-          <TroveExpanded one={one} seg={seg} onClose={hide} />
+          <TroveExpanded one={one} onClose={hide} />
         </RailMapLayer>
       )}
     </>
@@ -265,12 +265,10 @@ function TroveSegment({
   );
 }
 
-/** The Trove's expanded view (ui-jobs 1028, Miles 14 Dec 2026): the Trove's
- *  segment as on the page, and beside it (stacked on top below md) the
- *  whole of the Trove's branch, its sheets and Key. */
-function TroveExpanded({ one, seg, onClose }: { one: LiquityTroveOne; seg: TroveSegmentCut; onClose: () => void }) {
-  const branch = LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === one.branch);
-  const name = branch ? `${branch.symbol} branch` : one.branch;
+/** The Trove's expanded view (ui-jobs 1028, Miles 14 Dec 2026): the whole
+ *  of the Trove's branch over the page, its sheets saying what each line
+ *  does, and Key; the activity stays on the page. */
+function TroveExpanded({ one, onClose }: { one: LiquityTroveOne; onClose: () => void }) {
   // Liquity's other branches, each a stub opening the address's map there.
   const stubs = useMemo(
     () =>
@@ -286,31 +284,18 @@ function TroveExpanded({ one, seg, onClose }: { one: LiquityTroveOne; seg: Trove
     [one.branch, one.href],
   );
   return (
-    <>
-      <aside
-        className="fixed inset-x-0 top-0 z-[var(--z-modal)] h-[220px] overflow-hidden border-b border-rb-200 bg-background px-4 pt-3 md:bottom-0 md:right-auto md:h-auto md:w-[400px] md:border-b-0 md:border-r md:pt-4 dark:border-rb-800"
-        data-trove-expanded-segment=""
-      >
-        <p className="text-sm font-semibold text-foreground">This Trove</p>
-        <p className="mb-2 hidden text-sm leading-6 text-rb-500 md:block">
-          {`Its lines in Liquity V2, as on the Trove page. Beside it, the whole ${name}: press a part for what it does.`}
-        </p>
-        <TroveSegment one={one} seg={seg} />
-      </aside>
-      <LiquityOneMap
-        model={one.model}
-        address={one.owner}
-        unserved={one.unserved}
-        branches={[one.branch]}
-        stubs={stubs}
-        closeHref={one.href}
-        focus={one.branch}
-        marked={one.marked}
-        bright={[one.branch]}
-        onClose={onClose}
-        place="inset-x-0 bottom-0 top-[220px] md:inset-y-0 md:left-[400px] md:right-0"
-      />
-    </>
+    <LiquityOneMap
+      model={one.model}
+      address={one.owner}
+      unserved={one.unserved}
+      branches={[one.branch]}
+      stubs={stubs}
+      closeHref={one.href}
+      focus={one.branch}
+      marked={one.marked}
+      bright={[one.branch]}
+      onClose={onClose}
+    />
   );
 }
 
