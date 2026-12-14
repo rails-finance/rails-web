@@ -1179,7 +1179,15 @@ export function liquityTroveFrame(view: RailOneMapView, branch: string): { view:
         Math.min(a[1], b[1]) <= box.y + box.h
       );
     });
-  const tracks = view.tracks.filter((t) => t.route.startsWith(`borrow:${branch}:`));
+  // Each line from under the middle of the address's bar, which the
+  // frame draws narrower (`BAR_PX`).
+  const tracks = view.tracks
+    .filter((t) => t.route.startsWith(`borrow:${branch}:`))
+    .map((t) =>
+      t.points[0][0] === bar.x + bar.w
+        ? { ...t, points: [[bar.x + bar.w / 2, t.points[0][1]] as Pt, ...t.points.slice(1)] }
+        : t,
+    );
   const ys = new Set(tracks.map((t) => t.points[0][1]));
   const kept = new Set(tracks.map((t) => t.select));
   const bars = { y: box.y + FRAME.inset, h: box.h - 2 * FRAME.inset };
@@ -1191,9 +1199,11 @@ export function liquityTroveFrame(view: RailOneMapView, branch: string): { view:
         ...view.hub,
         circles: view.hub.circles.filter((c) => ys.has(c.at[1])),
         label: [view.hub.at[0], bars.y + 8],
-        bar: { ...bar, ...bars },
+        bar: { ...bar, ...bars, px: BAR_PX },
       },
-      ...(view.wall ? { wall: { ...view.wall, box: { ...view.wall.box, ...bars }, segments: undefined } } : {}),
+      ...(view.wall
+        ? { wall: { ...view.wall, box: { ...view.wall.box, ...bars }, segments: undefined, px: BAR_PX } }
+        : {}),
       tracks,
       stations: view.stations.filter((s) => (s.stops ?? [s.at]).some(inside)),
       lanes: view.lanes.filter((l) => crosses(l.points)),
@@ -1212,6 +1222,8 @@ export function liquityTroveFrame(view: RailOneMapView, branch: string): { view:
  *  surplus leave before the Stability Pool); the bars inset top and foot.
  *  The address's bar is its left edge (Miles, 14 Dec 2026). */
 const FRAME = { left: 0, top: 20, right: 100, below: 70, inset: 12 } as const;
+/** The bars' width on screen in the frame (Miles, 14 Dec 2026). */
+const BAR_PX = 40;
 
 /** Another branch on a Trove's expanded view (ui-jobs 1028): its stub's
  *  name, and the address's map there. */

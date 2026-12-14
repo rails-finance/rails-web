@@ -183,8 +183,12 @@ const wheelOf = (pts: readonly (readonly [number, number])[]) => {
   return { at, half: Math.max(...pts.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1]))) };
 };
 
-/** A wheel's tyre, as wide as a station's white. */
+/** A wheel's size: its hole reaching the farthest stop, then a border,
+ *  a station's white and a border round it. */
 const TYRE = RAIL_ONE_STATION.r;
+/** How far the tyre reaches into the hole, the wheel no bigger (Miles,
+ *  14 Dec 2026). */
+const CHUNK = 2.5;
 /** A wheel's radius `k` (scaled as a station is) out from its hole, which
  *  reaches the farthest stop and is never under a station's radius. */
 const wheelR = (half: number, k: number) => `calc(max(${half}px, ${RAIL_ONE_STATION.r}px * ${KM}) + ${k}px * ${KM})`;
@@ -377,10 +381,23 @@ const BRAND_ZONE =
   "calc((var(--brand-zone-c) + var(--brand-zone-blue-c) * var(--brand-blue)) * var(--brand-strength, 1)) " +
   "var(--brand-hue, 0))";
 
+/** A bar's width: `w` in the drawing's units, or no more than `px` on
+ *  screen. */
+const barW = (w: number, px?: number) => (px ? `min(${w}px, calc(${px}px / var(--one-z)))` : `${w}px`);
+
 function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
   const hue = protocolBrand(wall.protocol)?.hue;
   const { x, y, w, h } = wall.box;
   const g = 16;
+  const W = barW(w, wall.px);
+  // Narrowed, it moves left by what the address's bar gives up; each mark
+  // stays centred, the protocol's top on the end of the bar's top curve
+  // and the chain's foot on the start of its bottom one.
+  const rect = wall.px
+    ? ({ x: `calc(${x - w}px + ${W})`, width: W, rx: `calc(${W} / 2)` } as React.CSSProperties)
+    : undefined;
+  const shift = (dy: string) =>
+    wall.px ? ({ transform: `translate(calc((${W} - ${w}px) * 1.5), ${dy})` } as React.CSSProperties) : undefined;
   // All SVG: a foreignObject's HTML is placed wrongly under a transform in
   // WebKit.
   return (
@@ -397,16 +414,20 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
     >
       {(wall.segments ?? [{ y, h, chain: true as const }]).map((s) => (
         <g key={s.y} {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
-          <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE }} />
+          <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE, ...rect }} />
           {!s.bare && (
-            <svg x={x + (w - g) / 2} y={s.y + 12} width={g} height={g} overflow="visible">
-              <ProtocolIcon id={wall.protocol} className="size-4" />
-            </svg>
+            <g style={shift(`calc(${W} / 2 - 12px)`)}>
+              <svg x={x + (w - g) / 2} y={s.y + 12} width={g} height={g} overflow="visible">
+                <ProtocolIcon id={wall.protocol} className="size-4" />
+              </svg>
+            </g>
           )}
           {s.chain && (
-            <svg x={x + (w - g) / 2} y={s.y + s.h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
-              <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
-            </svg>
+            <g style={shift(`calc(12px - ${W} / 2)`)}>
+              <svg x={x + (w - g) / 2} y={s.y + s.h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
+                <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
+              </svg>
+            </g>
           )}
         </g>
       ))}
@@ -419,7 +440,7 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
  *  sits; grey with no face on a map for no address. Pressed as the
  *  address. */
 function HolderBar({
-  bar: { x, y, w, h },
+  bar: { x, y, w, h, px },
   holder,
   part,
 }: {
@@ -429,6 +450,13 @@ function HolderBar({
 }) {
   const f = holder ? facehashHsl(holder.address) : null;
   const g = 20;
+  // Narrowed (`px`), from its left edge; the face keeps its size, centred,
+  // its top on the end of the bar's top curve.
+  const W = barW(w, px);
+  const rect = px ? ({ width: W, rx: `calc(${W} / 2)` } as React.CSSProperties) : {};
+  const face = px
+    ? ({ transform: `translate(calc((${W} - ${w}px) / 2), calc(${W} / 2 - 10px))` } as React.CSSProperties)
+    : undefined;
   return (
     <g {...part("holder")} data-one-hub="" data-one-holder-bar="">
       <rect
@@ -437,14 +465,26 @@ function HolderBar({
         width={w}
         height={h}
         rx={w / 2}
-        style={{ fill: f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)" }}
+        style={{ fill: f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)", ...rect }}
       />
       {holder && (
-        <svg x={x + (w - g) / 2} y={y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
-          <Facehash address={holder.address} size={g} />
-        </svg>
+        <g style={face}>
+          <svg x={x + (w - g) / 2} y={y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
+            <Facehash address={holder.address} size={g} />
+          </svg>
+        </g>
       )}
-      <rect x={x} y={y} width={w} height={h} rx={w / 2} fill="transparent" data-one-hit="" data-one-select="holder" />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={w / 2}
+        style={rect}
+        fill="transparent"
+        data-one-hit=""
+        data-one-select="holder"
+      />
     </g>
   );
 }
@@ -876,8 +916,8 @@ export function Drawing({
                   aria-hidden="true"
                   data-one-stop=""
                 />
-                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(ring)} aria-hidden="true" />
-                <circle cx={w.at[0]} cy={w.at[1]} fill={groundAt(w.at)} style={rim(0)} aria-hidden="true" />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(ring - CHUNK)} aria-hidden="true" />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={groundAt(w.at)} style={rim(-CHUNK)} aria-hidden="true" />
               </g>
             );
           }

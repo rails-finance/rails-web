@@ -436,7 +436,9 @@ export interface RailOneMapView {
     annex?: Pt;
     label: Pt;
     name?: string;
-    bar?: { x: number; y: number; w: number; h: number };
+    /** `px`: drawn no wider than this on screen at any zoom, its left
+     *  edge kept (the Trove page's first view, Miles 14 Dec 2026). */
+    bar?: { x: number; y: number; w: number; h: number; px?: number };
   };
   /** The protocol's bar, upright where the address's lines enter the
    *  protocol: the card's sidebar in the protocol's hue, its mark at the
@@ -449,6 +451,9 @@ export interface RailOneMapView {
      *  each top; `chain`: the chain's mark at its foot; `bare`: neither
      *  (Aave's protocol map, Miles 13 Dec 2026). */
     segments?: { y: number; h: number; chain?: true; bare?: true }[];
+    /** Drawn no wider than this on screen at any zoom, moved left by what
+     *  the address's bar gives up, so the gap between them holds. */
+    px?: number;
   };
   stations: RailOneStation[];
   tracks: RailOneTrack[];
