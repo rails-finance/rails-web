@@ -2752,3 +2752,10 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
     padding-bottom: 9rem;
   }
 }
+
+/* The Trove page's mini timeline (MiniTimeline): its spine's sides cut to
+   the amounts they hold, an amount on the left and a chip on the right, so
+   its labels keep their room at 390px. */
+[data-first-view-mini-timeline] .spine-grid {
+  grid-template-columns: 3rem var(--spine-arrow, 18px) var(--spine-glyph, 32px) var(--spine-arrow, 18px) 4rem;
+}

@@ -315,7 +315,9 @@ function TroveExpanded({ one, onClose }: { one: LiquityTroveOne; onClose: () => 
 /** The side panel's events as a small timeline (Miles, 14 Dec 2026): each
  *  row's nodes are the timeline card's spine column (`SpineColumn`, bare,
  *  at the small scale),
- *  on a line down the rows, then the label and the date. */
+ *  on a line down the rows, then the label and the date. Its sides are
+ *  cut to the amounts they hold (`[data-first-view-mini-timeline]`,
+ *  app/globals.css), so the label has the room. */
 function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
   return (
     // The chips draw no filter press: the list filters nothing.
@@ -328,13 +330,13 @@ function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
           data-prov-exempt="the timeline rows' spine amounts"
         >
           <span
-            className="absolute bottom-6 left-[6rem] top-6 w-px"
+            className="absolute bottom-6 left-[calc(3rem+23px)] top-6 w-px"
             style={{ backgroundColor: SPINE_COLORS.default }}
             aria-hidden="true"
           />
           {rows.map((e) => (
             <li key={e.id} className="flex items-center gap-3" data-first-view-line-event={e.lines.join(" ")}>
-              <span className="w-[12rem] shrink-0 py-2">
+              <span className="shrink-0 py-2">
                 {/* The receipts stay on the timeline's cards. */}
                 <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
               </span>
