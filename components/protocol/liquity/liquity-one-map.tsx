@@ -372,7 +372,7 @@ export function Chosen({
     const title =
       kind === "holder"
         ? "This address"
-        : `${(view.lanes.find((l) => l.select === sel)?.label || lid).replace(/^./, (c) => c.toUpperCase())}${branch ? ` · ${branchOf(branch)?.name ?? branch}` : ""}`;
+        : `${(view.lanes.find((l) => l.select === sel)?.label || LANE_TITLE[lid] || lid).replace(/^./, (c) => c.toUpperCase())}${branch ? ` · ${branchOf(branch)?.name ?? branch}` : ""}`;
     return (
       <>
         <RailOneSheetHead symbol={symbolOf(branch)} title={title} />
@@ -394,6 +394,14 @@ export function Chosen({
   }
   return null;
 }
+
+/** A sheet's title for a lane the map draws with no label of its own. */
+const LANE_TITLE: Record<string, string> = {
+  "from-redemptions": "Redeemed collateral",
+  "lowest-rate": "Redemptions",
+  "gov-interest": "Interest to the PIL initiatives",
+  "gas-deposit": "Gas deposit",
+};
 
 /** What a route does, for any address: the protocol map's route sheets
  *  (ui-jobs 1028). `sym` is the branch's collateral, `branch` its name. */
@@ -442,7 +450,7 @@ function anyoneSheet(
     const [lid, branch = null] = rest;
     const l = model.lanes[branch ? `${lid}:${branch}` : lid];
     if (!l) return null;
-    const label = view.lanes.find((x) => x.select === sel)?.label || lid;
+    const label = view.lanes.find((x) => x.select === sel)?.label || LANE_TITLE[lid] || lid;
     return {
       title: `${label.replace(/^./, (c) => c.toUpperCase())}${branch ? ` · ${branchName(branch)}` : ""}`,
       branch,
