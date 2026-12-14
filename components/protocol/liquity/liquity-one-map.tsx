@@ -27,7 +27,13 @@ import {
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
-import { railGapKeyLine, railListWords, railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import {
+  railGapKeyLine,
+  railListWords,
+  railMarkReadLine,
+  railRouteMarkWords,
+  railTxWords,
+} from "@/lib/shared/rail-map/decision";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
@@ -79,7 +85,10 @@ export function LiquityOneMap({
   bright?: readonly string[];
 }) {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
-  const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
+  const view = useMemo(
+    () => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved), { bar: true }),
+    [cfg, model, unserved],
+  );
   // Each selection's lit set, read once.
   const lights = useMemo(() => liquityOneLights(view), [view]);
   const cardLine = (b: RailOneBand) => {
@@ -139,7 +148,9 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
   if (kind === "route") {
     const r = model.routes[id];
     if (!r) return null;
-    const t = view.tracks.find((x) => x.route === id);
+    // Borrow's Collateral and Debt are two lines on the bars' map: their
+    // strands together.
+    const strands = view.tracks.filter((x) => x.select === sel).flatMap((x) => x.strands ?? []);
     const words = r.state === "used" ? railRouteMarkWords(r.marks, r.place).join(", ") : r.status;
     return (
       <>
@@ -147,9 +158,9 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
           symbol={symbolOf(r.market)}
           title={popupTitle(family, EMPTY_VIEW, { kind: "route", id }, model, r.market)}
         >
-          {t?.strands && (
+          {strands.length > 0 && (
             <div className="mt-2 flex gap-1" aria-hidden="true">
-              {t.strands.map((s) => (
+              {strands.map((s) => (
                 <span key={s.side} className="h-1 w-8 rounded-full" style={{ background: RAIL_ONE_SIDE_INK[s.side] }} />
               ))}
             </div>
@@ -295,7 +306,7 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
     const [sid, branch = null] = rest;
     const s = model.stations[branch ? `${sid}:${branch}` : sid];
     const routes = Object.values(model.routes).filter((r) => {
-      const t = view.tracks.find((x) => x.route === r.id);
+      const t = view.tracks.find((x) => x.select === `route:${r.id}`);
       return t && (t.select === sel || routeLights(t.select, sel));
     });
     const tiles: { label: string; value: string }[] = routes.map((r) => ({
@@ -344,10 +355,27 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
             states={[]}
           />
         </div>
+        {kind === "holder" && view.hub.bar && <OutsideLiquity model={model} />}
       </>
     );
   }
   return null;
+}
+
+/** On the bars' map the routes out of Liquity are not drawn (Miles, 14 Dec
+ *  2026, ui-jobs 1028): the address's sheet names them. */
+function OutsideLiquity({ model }: { model: RailModel }) {
+  const other = model.routes["other-addresses"];
+  const n = other?.state === "used" ? other.txs.length : 0;
+  return (
+    <div className="mt-4" data-one-outside="">
+      <h3 className="text-sm font-bold text-foreground">Outside Liquity</h3>
+      <ul className="mt-1 space-y-1 text-sm leading-6 text-rb-500">
+        <li>Other addresses: {n > 0 ? railTxWords(n) : "none"}</li>
+        <li>Liquidity pools and DEX swaps: not counted yet</li>
+      </ul>
+    </div>
+  );
 }
 
 /** The key: what each line says, and the note every branch repeats, once. */

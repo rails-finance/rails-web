@@ -34,7 +34,7 @@ function Drawn({ one }: { one: LiquityTroveOne }) {
     [one.branch],
   );
   const view = useMemo(
-    () => liquityOneMapView(cfg, liquityOneMapState(cfg, one.model, one.unserved), { bar: true }),
+    () => liquityOneMapView(cfg, liquityOneMapState(cfg, one.model, one.unserved), { bar: true, trove: true }),
     [cfg, one.model, one.unserved],
   );
   const lights = useMemo(() => liquityOneLights(view), [view]);

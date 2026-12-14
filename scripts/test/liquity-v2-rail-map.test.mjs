@@ -605,9 +605,14 @@ test("the map page: the server draws the first view, the drawing and the labels 
 test("the map page: the parts with no label of their own are reached by Tab; the sheet is named by its title", () => {
   const html = RAW.page;
   assert.match(html, /data-one-select="holder" role="button" tabindex="0"/);
-  // A route's name and a flow's caption open their part.
-  const borrowName = tagWith(html, 'data-one-name="borrow:weth"');
-  for (const a of [/data-one-select="route:borrow:weth"/, /role="button"/, /tabindex="0"/]) assert.match(borrowName, a);
+  // A route's name and a flow's caption open their part; on the bars' map
+  // (ui-jobs 1028) Borrow's Collateral and Debt are lines of their own,
+  // each name opening Borrow.
+  for (const side of ["collateral", "debt"]) {
+    const borrowName = tagWith(html, `data-one-name="borrow:weth:${side}"`);
+    for (const a of [/data-one-select="route:borrow:weth"/, /role="button"/, /tabindex="0"/])
+      assert.match(borrowName, a);
+  }
   // One hit path per unlabelled part, named, the rest not focusable.
   const tabbed = [...html.matchAll(/<path [^>]*data-one-hit=""[^>]*>/g)]
     .map((m) => m[0])
@@ -633,25 +638,33 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     html,
     /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
-  // A stop on both strands: a tick in each strand's ink.
-  assert.match(html, /data-one-select="route:borrow:weth" data-one-pip-pair="" data-one-pip=""/);
+  // On the bars' map (ui-jobs 1028) the count stands on Collateral's icon,
+  // as a count over an Aave line's icons does: no tick.
+  assert.match(html, /data-one-icon-stop="route:borrow:weth"/);
+  assert.doesNotMatch(html, /<g [^>]*data-one-select="route:borrow:weth"[^>]*data-one-pip=/);
   // The address's name: its facehash and "This address", then the
   // address shortened, then the protocol's icon and name, muted.
   assert.match(
     html,
     /aria-label="This address, 0xaf87…a30e" data-one-holder=""><span[^>]*><span[^>]*data-one-icon=""><svg[^]*?<\/span>This address<\/span><span class="[^"]*text-rb-500"[^>]*>0xaf87…a30e<\/span><span class="[^"]*text-rb-500"[^>]*data-one-protocol=""><svg viewBox="0 0 40 40"[^]*?<\/svg>Liquity V2<\/span>/,
   );
-  // Borrow's and Earn's names split by strand on the map, each word by
-  // its strand in its ink: one over the line, one under it past the pip;
-  // the press keeps the route's name. A strand route's names show only
-  // from the near zoom.
-  // Its press is named by the words it shows.
-  for (const a of [/color:var\(--one-coll\)/, /aria-label="Borrow: Collateral and Debt"/, /data-one-near=""/])
-    assert.match(borrowName, a);
-  assert.match(html, /data-one-name="borrow:weth"[^>]*>Collateral</);
-  const debt = tagWith(html, 'data-one-name="borrow:weth:under"');
-  for (const a of [/color:var\(--one-debt\)/, /aria-hidden="true"/, /data-one-near=""/]) assert.match(debt, a);
-  assert.match(html, /data-one-name="borrow:weth:under"[^>]*>Debt</);
+  // Borrow's Collateral and Debt each a line with its name in its ink
+  // (ui-jobs 1028); Earn's names split by strand, one over the line, one
+  // under it past the pip; the press keeps the route's name. A strand
+  // route's names show only from the near zoom.
+  for (const [side, word, ink] of [
+    ["collateral", "Collateral", "coll"],
+    ["debt", "Debt", "debt"],
+  ]) {
+    const name = tagWith(html, `data-one-name="borrow:weth:${side}"`);
+    for (const a of [
+      new RegExp(`color:var\\(--one-${ink}\\)`),
+      new RegExp(`aria-label="Borrow: ${word}"`),
+      /data-one-near=""/,
+    ])
+      assert.match(name, a);
+    assert.match(html, new RegExp(`data-one-name="borrow:weth:${side}"[^>]*>${word}<`));
+  }
   // Earn unused on this branch: its words in its line's grey, as dark as
   // reads at 3:1; so is Surplus claim's.
   const earnName = tagWith(html, 'data-one-name="earn:weth"');

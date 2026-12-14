@@ -891,33 +891,48 @@ test("byte-identical: the view model of each fixture equals the one drawn before
   }
 });
 
-test("the Trove page's one-branch map draws the address as a bar (ui-jobs 1028): every route leaves its right edge level with its row, the routes out its left edge below them", () => {
+test("the bars' map (ui-jobs 1028): every route leaves the address's bar level with its row and passes under the protocol's; Borrow is two lines, Collateral over Debt, each its asset's icon; no routes out", () => {
   const j = read("trove-page");
   const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
   const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
-  const v = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), { bar: true });
+  const v = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), { bar: true, trove: true });
   const bar = v.hub.bar;
-  assert.ok(bar, "the hub carries a bar");
+  assert.ok(bar && v.wall, "both bars");
   assert.equal(v.hub.annex, undefined, "no small station");
   const right = bar.x + bar.w;
+  assert.ok(v.wall.box.x > right, "the protocol's bar right of the address's");
   const fan = v.tracks.filter(
     (t) => t.route === "redeem" || t.route === "stake-vote" || /^(borrow|earn|surplus):/.test(t.route),
   );
-  assert.equal(fan.length, 5);
+  assert.deepEqual(fan.map((t) => t.route).sort(), [
+    "borrow:weth:collateral",
+    "borrow:weth:debt",
+    "earn:weth",
+    "redeem",
+    "stake-vote",
+    "surplus:weth",
+  ]);
   for (const t of fan) {
     const end = t.route.startsWith("surplus:") ? t.points.at(-1) : t.points[0];
     assert.equal(end[0], right, `${t.route} leaves the bar's right edge`);
+    assert.ok(end[1] > bar.y && end[1] < bar.y + bar.h, `${t.route} on the bar`);
+    assert.ok(end[1] > v.wall.box.y && end[1] < v.wall.box.y + v.wall.box.h, `${t.route} under the protocol's bar`);
+  }
+  const [col, debt] = ["collateral", "debt"].map((s) => v.tracks.find((t) => t.route === `borrow:weth:${s}`));
+  assert.ok(col.points[0][1] < debt.points[0][1], "Collateral over Debt");
+  assert.deepEqual(col.points.at(-1), debt.points.at(-1), "both into the Trove's node");
+  assert.equal(col.select, "route:borrow:weth");
+  assert.equal(debt.select, "route:borrow:weth");
+  assert.deepEqual(
+    v.icons.map((i) => i.symbol),
+    ["WETH", "BOLD"],
+  );
+  for (const id of ["other-addresses", "pools", "dex-swaps"])
     assert.equal(
-      t.points.every((p) => p[1] === end[1]),
-      true,
-      `${t.route} level with its row`,
+      v.tracks.find((t) => t.route === id),
+      undefined,
+      `no ${id} line`,
     );
-  }
-  const low = Math.max(...fan.map((t) => t.points[0][1]));
-  for (const id of ["other-addresses", "pools", "dex-swaps"]) {
-    const t = v.tracks.find((x) => x.route === id);
-    assert.equal(t.points.at(-1)[0], bar.x, `${id} meets the bar's left edge`);
-    assert.ok(t.points[0][1] > low && t.points[0][1] < bar.y + bar.h, `${id} below every route, on the bar`);
-  }
-  assert.ok(v.size.h >= bar.y + bar.h, "the frame holds the bar");
+  assert.equal(v.stations.find((s) => s.id === "troves:weth").label, "Trove");
+  assert.ok(v.size.h >= bar.y + bar.h, "the frame holds the bars");
 });
