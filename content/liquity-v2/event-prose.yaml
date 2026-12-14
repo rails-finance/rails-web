@@ -958,7 +958,7 @@ trove_words:
   nft_word: |-
     NFT
   nft_open_title: |-
-    View NFT on OpenSea
+    View the NFT on Etherscan
   counts_both: |-
     Redeemed against {redemptions} {time_word} across {owner_txs} {tx_word}
   counts_owner: |-

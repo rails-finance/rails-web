@@ -12,6 +12,7 @@ import { Icon } from "@/components/icons/icon";
 import { shortPositionId } from "@/lib/shared/position-name";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { positionLink } from "@/lib/shared/position-link";
+import { nftSiteName } from "@/lib/utils/nft-utils";
 
 function useCopied(): [string | null, (key: string, value: string) => void] {
   const [copied, setCopied] = useState<string | null>(null);
@@ -30,7 +31,8 @@ export function TroveMenuRows({
   pagePath,
 }: {
   troveId: string;
-  /** The Trove NFT's marketplace page, when the family knows its contract. */
+  /** The Trove NFT's page: Etherscan's for Liquity V2, a fork's
+   *  marketplace page; null where the family does not know its contract. */
   nftUrl: string | null;
   /** The Trove page's path, copied as a full link. */
   pagePath: string;
@@ -48,7 +50,7 @@ export function TroveMenuRows({
         <ToolsMenuItem
           icon={<ImageIcon size={16} />}
           title="Trove NFT"
-          subtitle="Open it on OpenSea"
+          subtitle={`Open it on ${nftSiteName(nftUrl)}`}
           onClick={() => window.open(nftUrl, "_blank", "noopener")}
         />
       )}

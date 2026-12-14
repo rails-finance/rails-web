@@ -198,8 +198,7 @@ export function resolveBranch(collateralType: string | undefined | null): Basedo
 /** Short, copy-friendly form of a trove id (long uint256) or address. */
 export const shortId = (id: string): string => (id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id);
 
-/** OpenSea link for a Trove NFT — same host/path pattern as
- *  `getTroveNftUrl` in `lib/utils/nft-utils.ts` (V2's mainnet troves), built
+/** OpenSea link for a Trove NFT, built
  *  from this branch's own `troveNft` address and the Base chain slug already
  *  registered in `lib/shared/chains.ts` (`"base"`), so the chain segment
  *  isn't a second hardcoded string. Null when the branch can't be resolved. */

@@ -18,7 +18,7 @@ import { liveFromTroveState, viewFromTroveSummary } from "@/lib/liquity/trove-ca
 import { collateralPriceInfo } from "@/lib/liquity/trove-page-words";
 import { trovePeakCollProv, trovePeakDebtProv } from "@/lib/liquity/trove-provenance";
 import { pct } from "@/components/shared/ratio-bar";
-import { getTroveNftUrl } from "@/lib/utils/nft-utils";
+import { getTroveNftExplorerUrl } from "@/lib/utils/nft-utils";
 import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { HighlightableValue } from "@/components/shared/highlightable-value";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -170,7 +170,7 @@ function buildLiquidatedItems(trove: TroveSummary, surplus: LiquityTroveSurplus 
     </span>,
   );
 
-  const nftUrl = getTroveNftUrl(trove.collateralType, trove.id);
+  const nftUrl = getTroveNftExplorerUrl(trove.collateralType, trove.id);
   if (nftUrl && trove.lastOwner) {
     const truncatedOwner = trove.ownerEns || `${trove.lastOwner.substring(0, 6)}...${trove.lastOwner.substring(38)}`;
     add(
@@ -690,7 +690,7 @@ function buildOpenItems({
   // Liquidation reserve moved to the economics panel's footnote — it's a
   // closing-accounting figure, not a headline-stat elaboration.
 
-  const nftUrl = getTroveNftUrl(trove.collateralType, trove.id);
+  const nftUrl = getTroveNftExplorerUrl(trove.collateralType, trove.id);
   if (nftUrl && trove.owner) {
     const truncatedOwner = trove.ownerEns || `${trove.owner.substring(0, 6)}...${trove.owner.substring(38)}`;
     add(
