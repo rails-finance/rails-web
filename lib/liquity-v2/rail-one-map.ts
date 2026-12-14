@@ -1102,3 +1102,72 @@ function liquityBars(
     },
   };
 }
+
+/** The Trove page's map in a fixed frame (Miles, 14 Dec 2026, ui-jobs
+ *  1028): the bars' map of one branch cut to the address's and Liquity's
+ *  bars, Collateral and Debt into the Trove, and the Trove's own lines
+ *  (interest, liquidations, surplus, the gas deposit, the redemption tap)
+ *  run off the frame's edges. The address's other routes are left to the
+ *  full map. `box` is the frame in the drawing's units; the parts wholly
+ *  outside it are dropped, so none is reached by Tab unseen. */
+export function liquityTroveFrame(view: RailOneMapView, branch: string): { view: RailOneMapView; box: Box } {
+  const bar = view.hub.bar;
+  const band = view.bands.find((b) => b.key === branch);
+  const troves = view.stations.find((s) => s.id === `troves:${branch}`);
+  if (!bar || !band || !troves) return { view, box: { x: 0, y: 0, w: view.size.w, h: view.size.h } };
+  const T = troves.at[1];
+  const east = Math.max(...(troves.stops ?? [troves.at]).map((p) => p[0]));
+  const box: Box = {
+    x: bar.x - FRAME.left,
+    y: band.box.y - FRAME.top,
+    w: east + FRAME.right - (bar.x - FRAME.left),
+    h: T + FRAME.below - (band.box.y - FRAME.top),
+  };
+  const inX = (x: number) => x >= box.x && x <= box.x + box.w;
+  const inY = (y: number) => y >= box.y && y <= box.y + box.h;
+  const inside = (p: Pt) => inX(p[0]) && inY(p[1]);
+  // A line is kept where any stretch of it crosses the frame.
+  const crosses = (pts: readonly Pt[]) =>
+    pts.some(inside) ||
+    pts.slice(1).some((b, i) => {
+      const a = pts[i];
+      return (
+        Math.max(a[0], b[0]) >= box.x &&
+        Math.min(a[0], b[0]) <= box.x + box.w &&
+        Math.max(a[1], b[1]) >= box.y &&
+        Math.min(a[1], b[1]) <= box.y + box.h
+      );
+    });
+  const tracks = view.tracks.filter((t) => t.route.startsWith(`borrow:${branch}:`));
+  const ys = new Set(tracks.map((t) => t.points[0][1]));
+  const kept = new Set(tracks.map((t) => t.select));
+  const bars = { y: box.y + FRAME.inset, h: box.h - 2 * FRAME.inset };
+  return {
+    box,
+    view: {
+      ...view,
+      hub: {
+        ...view.hub,
+        circles: view.hub.circles.filter((c) => ys.has(c.at[1])),
+        label: [view.hub.at[0], bars.y + 8],
+        bar: { ...bar, ...bars },
+      },
+      ...(view.wall ? { wall: { ...view.wall, box: { ...view.wall.box, ...bars }, segments: undefined } } : {}),
+      tracks,
+      stations: view.stations.filter((s) => (s.stops ?? [s.at]).some(inside)),
+      lanes: view.lanes.filter((l) => crosses(l.points)),
+      counts: view.counts.filter((c) => inside(c.at) && (!c.select.startsWith("route:") || kept.has(c.select))),
+      icons: (view.icons ?? []).filter((i) => inside(i.at)),
+      texts: view.texts.filter((t) => inside(t.at)),
+      rates: view.rates.filter((r) => inside(r.at)),
+      parties: view.parties.filter((p) => inside(p.at)),
+    },
+  };
+}
+
+/** The frame's margins round the Trove (ui-jobs 1028): left of the
+ *  address's bar, over the branch's box, right of the Trove's east node
+ *  (interest leaves before its router), under its row (liquidations and
+ *  surplus leave before the Stability Pool); the bars inset top and foot. */
+const FRAME = { left: 24, top: 20, right: 100, below: 70, inset: 12 } as const;
+type Box = { x: number; y: number; w: number; h: number };

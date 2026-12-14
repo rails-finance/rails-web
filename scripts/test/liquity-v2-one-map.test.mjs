@@ -936,3 +936,39 @@ test("the bars' map (ui-jobs 1028): every route leaves the address's bar level w
   assert.equal(v.stations.find((s) => s.id === "troves:weth").label, "Trove");
   assert.ok(v.size.h >= bar.y + bar.h, "the frame holds the bars");
 });
+
+test("the Trove page's frame (ui-jobs 1028): the bars, Collateral and Debt into the Trove, the Trove's lines leaving the frame; the address's other routes left to the full map", () => {
+  const j = read("trove-page");
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+  const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
+  const whole = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), {
+    bar: true,
+    trove: true,
+  });
+  const { view: v, box } = O.liquityTroveFrame(whole, "weth");
+  assert.deepEqual(v.tracks.map((t) => t.route).sort(), ["borrow:weth:collateral", "borrow:weth:debt"]);
+  assert.equal(v.hub.circles.length, 2);
+  const inBox = ([x, y]) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+  for (const b of [v.hub.bar, v.wall.box]) {
+    assert.ok(b.y > box.y && b.y + b.h < box.y + box.h, "the bars inside the frame, top and foot");
+    assert.ok(b.x > box.x && b.x + b.w < box.x + box.w);
+  }
+  assert.ok(v.stations.some((s) => s.id === "troves:weth"));
+  for (const gone of ["stability-pool:weth", "coll-surplus:weth", "staking", "initiatives", "redemptions"])
+    assert.equal(
+      v.stations.find((s) => s.id === gone),
+      undefined,
+      `${gone} left to the full map`,
+    );
+  // Each of the Trove's lines runs past the frame's edge: a stub.
+  for (const id of ["liquidations:weth", "surplus:weth"]) {
+    const l = v.lanes.find((x) => x.id === id);
+    assert.ok(l, id);
+    assert.ok(
+      l.points.some((p) => !inBox(p)),
+      `${id} leaves the frame`,
+    );
+  }
+  for (const s of v.stations) assert.ok((s.stops ?? [s.at]).some(inBox), `${s.id} in the frame`);
+  assert.ok(box.w / box.h > 2, "wider than twice its height");
+});
