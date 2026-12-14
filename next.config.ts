@@ -228,10 +228,12 @@ const nextConfig: NextConfig = {
           "/arbitrum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-arbitrum-rail-map/**"],
           // The Liquity V2 map's `?fixture=`, a dev aid (ui-jobs 997).
           "/ethereum/liquity-v2/map/[address]": ["./scripts/fixtures/liquity-v2-rail-map/**"],
-          // The Trove page's `?fixture=`: its tail and its owner's map (ui-jobs 1028).
+          // The Trove page's `?fixture=`: its tail, its owner's map and the
+          // owner's other positions (ui-jobs 1028).
           "/ethereum/liquity-v2/trove/[collateralType]/[troveId]": [
             "./scripts/fixtures/liquity-v2-trove-page/**",
             "./scripts/fixtures/liquity-v2-rail-map/**",
+            "./scripts/fixtures/wallet-positions/**",
           ],
         },
       }),

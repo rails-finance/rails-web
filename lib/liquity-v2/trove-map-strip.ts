@@ -91,6 +91,9 @@ export interface LiquityTroveLayer {
 export interface LiquityTroveOne extends LiquityTroveLayer {
   owner: string;
   href: string;
+  /** The owner's positions in other protocols, for the wallet bar's sheet;
+   *  null where they were not read. */
+  others: { name: string; href: string | null; open: number; total: number }[] | null;
 }
 
 /** The full map of `owner` centred on the branch with the Trove lit. */

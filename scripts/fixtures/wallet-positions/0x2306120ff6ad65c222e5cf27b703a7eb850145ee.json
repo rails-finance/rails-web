@@ -1,0 +1,69 @@
+{
+  "address": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+  "rows": [
+    {
+      "chain": "ethereum",
+      "family": "liquity-v2",
+      "positionId": "WETH:57228966341512061908985274207211512111162420314779418851212324383508694715833",
+      "owner": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+      "market": "WETH",
+      "status": "open",
+      "collateral": { "amount": "133.1265", "symbol": "WETH" },
+      "debt": { "amount": "97028.0940971109780908", "symbol": "BOLD" },
+      "collateralUsd": 195790.68455713202,
+      "debtUsd": 97028.09409711098,
+      "usdSource": "Liquity V2 price feed at the Trove's last event; debt in BOLD",
+      "peakCollateral": "193.6265",
+      "peakDebt": "190105.5492571777442138",
+      "openedAt": 1755945299,
+      "closedAt": null,
+      "lastActivityAt": 1797158903,
+      "txCount": 89,
+      "liquidationCount": 0,
+      "readBlock": 26620839,
+      "readAt": "2026-12-13T10:48:23.000Z",
+      "href": "/ethereum/liquity-v2/trove/WETH/57228966341512061908985274207211512111162420314779418851212324383508694715833",
+      "card": {
+        "id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "debt": {
+          "peak": 190105.55,
+          "current": 97028.09,
+          "peakRaw": "190105549257177744213840",
+          "currentRaw": "97028094097110978090839"
+        },
+        "batch": { "manager": null, "isMember": false, "interestRate": 0, "managementFee": 0 },
+        "owner": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+        "status": "open",
+        "metrics": { "interestRate": 5.2, "collateralRatio": 201.78762283135654 },
+        "activity": {
+          "createdAt": 1755945299,
+          "lifetimeDays": 477,
+          "lastActivityAt": 1797158903,
+          "redemptionCount": 0,
+          "transactionCount": "89"
+        },
+        "isZombie": false,
+        "ownerEns": null,
+        "assetType": "BOLD",
+        "lastOwner": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+        "collateral": {
+          "amount": 133.13,
+          "symbol": "WETH",
+          "valueUsd": 195790.68455713202,
+          "amountRaw": "133126500000000000000",
+          "peakAmount": 193.63,
+          "peakAmountRaw": "193626500000000000000"
+        },
+        "protocolId": "liquity-v2",
+        "collateralType": "WETH"
+      },
+      "writtenAt": "2026-12-13T10:48:38.840Z"
+    }
+  ],
+  "total": 1,
+  "open": 1,
+  "closed": 0,
+  "limit": 200,
+  "offset": 0,
+  "scope": { "chains": ["ethereum", "base", "arbitrum"], "families": "default" }
+}

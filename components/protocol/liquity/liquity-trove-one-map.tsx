@@ -7,7 +7,9 @@
 // the full map's words (`Chosen`). The deeper mechanics stay on the full
 // map, which the round button opens.
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
 import { PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
 import { RAIL_STRIP, railStripPlace } from "@/lib/shared/rail-map/strip";
@@ -72,7 +74,14 @@ function Drawn({ one }: { one: LiquityTroveOne }) {
   return (
     <FirstViewMapRow
       mapHref={one.href}
-      chosen={sel ? <Chosen sel={sel} model={one.model} view={view} /> : null}
+      chosen={
+        sel ? (
+          <>
+            <Chosen sel={sel} model={one.model} view={view} />
+            {sel === "holder" && one.others && <OtherProtocols others={one.others} />}
+          </>
+        ) : null
+      }
       onClear={sel ? () => setSel(null) : undefined}
       drawing={
         <div ref={box} data-first-view-one-map={one.branch}>
@@ -92,5 +101,34 @@ function Drawn({ one }: { one: LiquityTroveOne }) {
         </div>
       }
     />
+  );
+}
+
+/** The wallet bar's sheet on the Trove page (Miles, 14 Dec 2026): the
+ *  owner's positions in the other protocols Rails tracks, each opening the
+ *  wallet's positions there. */
+function OtherProtocols({ others }: { others: NonNullable<LiquityTroveOne["others"]> }) {
+  return (
+    <div className="mt-4" data-one-other-protocols="">
+      <h3 className="text-sm font-bold text-foreground">Other protocols</h3>
+      {others.length === 0 ? (
+        <p className="mt-1 text-sm leading-6 text-rb-500">No other positions Rails tracks.</p>
+      ) : (
+        <ul className="mt-1 space-y-1 text-sm leading-6">
+          {others.map((o) => (
+            <li key={o.name}>
+              {o.href ? (
+                <Link href={o.href} className={INLINE_LINK}>
+                  {o.name}
+                </Link>
+              ) : (
+                o.name
+              )}
+              <span className="text-rb-500"> · {o.open > 0 ? `${o.open} open` : `${o.total} closed`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

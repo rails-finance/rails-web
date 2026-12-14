@@ -6,6 +6,7 @@
 // Never rejects: a failed read is no strip.
 
 import { loadLiquityRail } from "@/lib/liquity-v2/rail-map-load";
+import { loadTroveWalletOthers } from "@/lib/liquity-v2/trove-wallet-others";
 import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
 import { liquityMapState } from "@/lib/liquity-v2/rail-map-page";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
@@ -98,7 +99,9 @@ export async function loadLiquityTroveOne(
   try {
     const t = await readTrove(owner, branch, troveId, fixtureName);
     if (!t) return null;
+    const others = await loadTroveWalletOthers(t.address, t.fixture != null);
     return {
+      others,
       model: t.model,
       unserved: t.unserved,
       branch: t.branch,
