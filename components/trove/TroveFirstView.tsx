@@ -316,7 +316,6 @@ export function FirstViewMapRow({
   chosen,
   mapHref,
   expand,
-  onClear,
 }: {
   drawing: ReactNode;
   chosen: ReactNode;
@@ -324,14 +323,13 @@ export function FirstViewMapRow({
   /** The round button opens the expanded view over the page in place of
    *  following `mapHref` (ui-jobs 1028); a modified click still follows it. */
   expand?: { ref: RefObject<HTMLAnchorElement | null>; onExpand: () => void };
-  onClear?: () => void;
 }) {
   return (
     // The heading in the first row over the map; the panel beside the map
     // from its top (Miles, 14 Dec 2026), under it when stacked.
     <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3">
           <h2 className="text-xl font-light text-rb-400">
             <Tipped
               tip="A map of this Trove's activity: from the owner's wallet into Liquity V2 and back."
@@ -340,16 +338,6 @@ export function FirstViewMapRow({
               Activity map
             </Tipped>
           </h2>
-          {onClear && (
-            <button
-              type="button"
-              onClick={onClear}
-              className="rounded-sm text-sm text-rb-500 hover:text-foreground focus-ring"
-              data-first-view-map-clear=""
-            >
-              Clear
-            </button>
-          )}
         </div>
       </div>
       <div className="min-w-0 lg:col-start-1 lg:row-start-2">

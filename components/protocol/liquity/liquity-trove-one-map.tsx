@@ -147,7 +147,6 @@ function Drawn({
             </Link>
           </div>
         }
-        onClear={line ? () => setSel(null) : undefined}
         drawing={
           <TroveSegment
             one={one}

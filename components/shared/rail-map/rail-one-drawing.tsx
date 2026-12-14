@@ -111,8 +111,9 @@ export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` }
  *  goes to the canvas; a band's icon to a flat shape of the same neutral. */
 export const OFF = [
   // The still's only: its style sits on the wallet page under the full map,
-  // which keeps every line's colour (Miles, 12 Dec 2026).
-  "[data-one-still][data-selecting] [data-one-part]:not([data-on])",
+  // which keeps every line's colour (Miles, 12 Dec 2026). The holder's bar
+  // keeps its Facehash colours whatever is chosen (Miles, 14 Dec 2026).
+  "[data-one-still][data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar])",
   "[data-one-still][data-selecting] [data-one-dim]",
 ];
 export const offAll = (tail: string) =>
