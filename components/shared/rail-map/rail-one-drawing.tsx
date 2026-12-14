@@ -861,7 +861,7 @@ export function Drawing({
           const d = stationD(pts);
           if (s.wheel) {
             const w = wheelOf(pts);
-            // A hoop: the canvas through its middle, an inner and an outer
+            // A hoop: its band's ground (or the canvas) through its middle, an inner and an outer
             // border of ink, the white tyre between; the borders and the
             // tyre a fixed width at any size (Miles, 14 Dec 2026).
             const rim = (k: number) => ({ r: wheelR(w.half, k) }) as React.CSSProperties;
@@ -877,7 +877,7 @@ export function Drawing({
                   data-one-stop=""
                 />
                 <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(ring)} aria-hidden="true" />
-                <circle cx={w.at[0]} cy={w.at[1]} fill="var(--background)" style={rim(0)} aria-hidden="true" />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={groundAt(w.at)} style={rim(0)} aria-hidden="true" />
               </g>
             );
           }
