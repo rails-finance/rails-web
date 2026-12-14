@@ -911,7 +911,7 @@ export function DetailMenu({
   const variant = crumb ? "crumb" : "card";
   const exports = featureOn(menu.exports);
   const shareProps = share
-    ? { glyph: <Share className="h-4 w-4" aria-hidden="true" />, label: "Share", heading: "Share" }
+    ? { glyph: <Share className="size-5" aria-hidden="true" />, label: "Share", heading: "Share" }
     : { label: crumb?.label };
   return exports ? (
     <ExportMenu

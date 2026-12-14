@@ -216,10 +216,7 @@ export function TroveFirstView({
             </Tipped>
           </h1>
           {idTools}
-          <div
-            className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700"
-            data-first-view-menu=""
-          >
+          <div className="ml-auto flex shrink-0" data-first-view-menu="">
             {menu}
           </div>
         </div>

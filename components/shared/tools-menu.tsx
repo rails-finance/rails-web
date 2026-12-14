@@ -293,7 +293,11 @@ export function ToolsMenu({
                 ? // The listing's ⋮ as a neutral pill button, beside the sort
                   // (ui-jobs 735).
                   `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
-                : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
+                : glyph
+                  ? // The glyph alone in a dark circle (the Trove page's
+                    // share, Miles 14 Dec 2026).
+                    `relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-rb-700 text-white transition-colors focus-ring ${open ? "bg-rb-900" : "bg-black hover:bg-rb-900"}`
+                  : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
           }
         >
           {crumb && trigger ? (
