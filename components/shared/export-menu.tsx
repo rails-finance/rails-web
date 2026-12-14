@@ -24,11 +24,12 @@
 // CSV" opens <QueuedExportWindow>, which asks rails-server to build the file
 // and hands the reader a link to collect it within 24 hours.
 
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { Copy, FileText, Download } from "lucide-react";
 import { eventsToCsv } from "@/lib/shared/events-to-csv";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
+import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
 import { shouldQueueExport, type QueuedExportRequest } from "@/lib/shared/queued-export";
 import dynamic from "next/dynamic";
 
@@ -115,6 +116,9 @@ export function ExportMenu({
   const [csvError, setCsvError] = useState<string | null>(null);
   const [queuedOpen, setQueuedOpen] = useState(false);
   const queue = shouldQueueExport(queued, fetchAllEvents != null);
+  // The heading's Tools menu: the address's copy and save first on a touch
+  // screen (`MenuWalletTools`).
+  const walletRows = useWalletMenuRows(useContext(MenuWalletTools));
 
   const copyMarkdown = async (close: () => void) => {
     try {
@@ -191,7 +195,7 @@ export function ExportMenu({
         ariaLabel={ariaLabel}
         copied={copied}
         variant={variant}
-        leading={leading}
+        leading={withWalletRows(walletRows, leading)}
         noun={noun}
         trigger={trigger}
         label={label}

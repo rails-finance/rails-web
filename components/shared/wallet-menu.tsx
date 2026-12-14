@@ -28,8 +28,8 @@ import { HEAD_TOOL, HOVER_TOOLS, OVERLAY_HEADING, TOUCH_ONLY, WALLET_HEADING_NAM
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** True where the page's own menu carries the address's copy and save on a
- *  touch screen (the Trove page's Share, Miles 14 Dec 2026): the heading
- *  then draws no ⋯ of its own. */
+ *  touch screen (the Trove page's Share, and every page's card ⋮ or Tools
+ *  menu, Miles 14 Dec 2026): the heading then draws no ⋯ of its own. */
 export const WalletToolsInShare = createContext(false);
 
 /** The address's copy and save as menu rows, for a touch screen's menu
@@ -69,6 +69,42 @@ export function WalletToolRows({ wallet, bookmark = true }: { wallet: string; bo
           subtitle={fav ? "Press to remove it from your saved wallets" : "Keep it in your saved wallets"}
           onClick={() => setFav(toggleBookmark(wallet, name))}
         />
+      )}
+    </>
+  );
+}
+
+/** The heading's wallet, handed to the page's ⋮ or Tools menu, which then
+ *  carries its copy and save on a touch screen (Miles, "one menu", 14 Dec
+ *  2026). */
+export interface MenuWallet {
+  wallet: string;
+  bookmark: boolean;
+}
+export const MenuWalletTools = createContext<MenuWallet | null>(null);
+
+/** The address's rows at the head of a page's menu on a touch screen;
+ *  nothing elsewhere. */
+export function useWalletMenuRows(w: MenuWallet | null): ReactNode {
+  const touch = useMediaQuery("(hover: none)");
+  if (!touch || !w) return null;
+  return <WalletToolRows wallet={w.wallet} bookmark={w.bookmark} />;
+}
+
+/** `leading` with the address's rows before it, a divider between. */
+export function withWalletRows(
+  rows: ReactNode,
+  leading: ((close: () => void) => ReactNode) | undefined,
+): ((close: () => void) => ReactNode) | undefined {
+  if (!rows) return leading;
+  return (close) => (
+    <>
+      {rows}
+      {leading && (
+        <>
+          <div className="mx-3 my-1 border-t border-rb-300 dark:border-rb-700" />
+          {leading(close)}
+        </>
       )}
     </>
   );

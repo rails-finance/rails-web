@@ -82,6 +82,9 @@ interface StripStore {
   trails: string[];
   /** The detail cards' menus, by the card's id. */
   menus: Map<string, CardMenuRender>;
+  /** The wallet heading's address, which the card's ⋮ carries copy and save
+   *  for on a touch screen. */
+  wallet: { wallet: string; bookmark: boolean } | null;
   /** What the server's render and the hydrating one learn as they render,
    *  read as the trail hooks' server snapshot so the first paint agrees
    *  with the client's (ui-jobs 856): a heading that will draw the trail,
@@ -97,6 +100,7 @@ function createStore(): StripStore {
     names: [],
     trails: [],
     menus: new Map(),
+    wallet: null,
     seed: { trail: false, name: null },
     listeners: new Set(),
   };
@@ -221,6 +225,31 @@ export function usePublishPositionCardMenu(id: string, render: CardMenuRender | 
       if (store.menus.delete(id)) notify(store);
     };
   }, [store, id]);
+}
+
+/** The wallet heading's half of its address: published while it is read. */
+export function usePublishHeadingWallet(wallet: string | null | undefined, bookmark: boolean) {
+  const store = useContext(PositionCardStripContext);
+  useLayoutEffect(() => {
+    if (!store || !wallet) return;
+    store.wallet = { wallet, bookmark };
+    notify(store);
+    return () => {
+      store.wallet = null;
+      notify(store);
+    };
+  }, [store, wallet, bookmark]);
+}
+
+/** The card menu's half: the heading's address, or null. */
+export function useHeadingWallet(): { wallet: string; bookmark: boolean } | null {
+  const store = useContext(PositionCardStripContext);
+  const subscribe = useSubscribe(store);
+  return useSyncExternalStore(
+    subscribe,
+    () => store?.wallet ?? null,
+    () => null,
+  );
 }
 
 /** The wallet heading's half: the menu of the card the trail names. */

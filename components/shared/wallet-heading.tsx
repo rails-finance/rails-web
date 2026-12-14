@@ -26,11 +26,11 @@
 import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
-import { WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
+import { MenuWalletTools, WalletMenu, WalletToolsInShare, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import { WalletPositionsMenu, type TrailInput } from "@/components/shared/wallet-positions-menu";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -43,6 +43,7 @@ import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared
 import { managerProv } from "@/lib/shared/manager-provenance";
 import {
   usePositionCardMenu,
+  usePublishHeadingWallet,
   usePositionCardName,
   useRegisterPositionTrail,
 } from "@/components/shared/position-card-strip";
@@ -370,19 +371,30 @@ export function PositionWalletHeading({
   // The detail card's name, as the trail's last crumb.
   const card = usePositionCardName();
   const cardMenu = usePositionCardMenu();
+  // On a touch screen the card's ⋮ or the page's Tools menu carries the
+  // address's copy and save, and the heading draws no ⋯ (Miles, "one menu",
+  // 14 Dec 2026); a page with neither keeps it.
+  usePublishHeadingWallet(owner.wallet, bookmark);
+  const inShare = useContext(WalletToolsInShare);
+  const menuWallet = useMemo(
+    () => (owner.wallet ? { wallet: owner.wallet, bookmark } : null),
+    [owner.wallet, bookmark],
+  );
   const position = card && owner.wallet ? positionCrumb(card.name, owner.wallet, card.chainName) : null;
   // The trail names the position on a position page: the card leaves it out.
   useRegisterPositionTrail(page === "position" && !!owner.wallet);
   const pill = owner.wallet ? (
     plain ? (
-      <WalletMenu
-        wallet={owner.wallet}
-        ensName={owner.ensName ?? null}
-        searchedName={owner.searchedName}
-        bookmark={bookmark}
-        heading
-        items={owner.menuItems}
-      />
+      <WalletToolsInShare.Provider value={inShare || !!cardMenu || !!tools}>
+        <WalletMenu
+          wallet={owner.wallet}
+          ensName={owner.ensName ?? null}
+          searchedName={owner.searchedName}
+          bookmark={bookmark}
+          heading
+          items={owner.menuItems}
+        />
+      </WalletToolsInShare.Provider>
     ) : (
       <WalletPill
         wallet={owner.wallet}
@@ -443,7 +455,15 @@ export function PositionWalletHeading({
           </div>
         )
       }
-      end={<>{tools && <span className="ml-auto flex min-h-7 shrink-0 items-center">{tools}</span>}</>}
+      end={
+        <>
+          {tools && (
+            <span className="ml-auto flex min-h-7 shrink-0 items-center">
+              <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
+            </span>
+          )}
+        </>
+      }
     />
   );
 }

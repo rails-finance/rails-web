@@ -49,12 +49,14 @@ import Link from "next/link";
 import { Share } from "lucide-react";
 import {
   PositionCardStripSlot,
+  useHeadingWallet,
   usePositionTrailDrawn,
   usePositionTrailNamed,
   usePublishPositionCardMenu,
   usePublishPositionCardName,
   type CardMenuCrumb,
 } from "@/components/shared/position-card-strip";
+import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
 import { PositionReadStamp } from "@/components/shared/position-read";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
@@ -902,30 +904,36 @@ export function DetailMenu({
 }) {
   useSavedEndedRefresh(ended);
   useSavedNameRefresh(name);
+  // On a touch screen the heading's address first, its ⋯ gone (Miles, "one
+  // menu", 14 Dec 2026); the Trove's Share carries its own.
+  const walletRows = useWalletMenuRows(useHeadingWallet());
   // "Save position" after the family's identity rows, before the exports
   // (ui-jobs 530).
-  const leading = (close: () => void) => (
+  const leading = withWalletRows(share ? null : walletRows, (close: () => void) => (
     <>
       {crumb?.top}
       {menu.leading?.(close)}
       {!share && <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />}
     </>
-  );
+  ))!;
   const variant = crumb ? "crumb" : "card";
   const exports = featureOn(menu.exports);
   const shareProps = share
     ? { glyph: <Share className="size-5" aria-hidden="true" />, label: "Share", heading: "Share" }
     : { label: crumb?.label };
+  // The rows are in `leading`: an outer `MenuWalletTools` adds none.
   return exports ? (
-    <ExportMenu
-      leading={leading}
-      {...exports}
-      noun={menu.noun}
-      variant={variant}
-      trigger={crumb?.trigger}
-      float={float}
-      {...shareProps}
-    />
+    <MenuWalletTools.Provider value={null}>
+      <ExportMenu
+        leading={leading}
+        {...exports}
+        noun={menu.noun}
+        variant={variant}
+        trigger={crumb?.trigger}
+        float={float}
+        {...shareProps}
+      />
+    </MenuWalletTools.Provider>
   ) : (
     <ToolsMenu
       variant={variant}
