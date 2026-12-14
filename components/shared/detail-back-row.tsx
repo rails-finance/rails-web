@@ -8,14 +8,13 @@
 // branches) instead of re-rolling the row.
 
 import { LifecycleLine } from "@/components/shared/lifecycle-line";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { ArrowLeft } from "lucide-react";
 import { NAV_BUTTON, PROFILE_CLEARANCE } from "@/lib/shared/ui-grammar";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { listingHrefForWallet, protocolForSession } from "@/lib/shared/protocols";
-import { walletProtocol } from "@/lib/wallet/wallet-filters";
 import { RecencyStamp } from "@/components/shared/recency-stamp";
 import { LatestPrices, type LatestPriceAsset, type PricesAt } from "@/components/shared/latest-prices";
 import { usePublishTodayPrices } from "@/components/shared/price-basis";
@@ -124,7 +123,7 @@ export function closingPricesAt<E extends { blockNumber: number; timestamp: numb
  *  coverage matrix's `oracleUsd: { why }` cell reads the same string. A view
  *  that has simply not been wired passes neither and keeps the generic line.
  *
- *  `owner` draws the wallet heading under Back: the wallet the page belongs
+ *  `owner` draws the wallet heading: the wallet the page belongs
  *  to, with Tools at its right. The card then leaves the wallet out of its
  *  header. Without `owner`, the strip and Tools share Back's row.
  *
@@ -132,17 +131,8 @@ export function closingPricesAt<E extends { blockNumber: number; timestamp: numb
  *  draws no prices, no recency stamp and no Tools (ui-jobs 236's design
  *  round, 6 Nov 2026); the event's ⋮ beside its h1 carries the actions.
  *
- *  The heading's trail (H13.4; Miles, 25 Nov 2026) replaces Back on a
- *  position page with an owner whose protocol the wallet view reads
- *  (`walletProtocol`), where Back would land on the wallet's positions in
- *  the protocol: no `fallbackHref` (the listing searched by the wallet), or
- *  one naming the wallet (the family's wallet page). The trail's protocol
- *  crumb opens the wallet view narrowed to the protocol, and the heading
- *  takes Back's row. Back returns where the summary has no row for the page
- *  (`onCrumb`). It stays on an event page, whose parent is the position, and
- *  where `fallbackHref` is a listing the trail does not hold. A wallet page
- *  (`walletPage`) is the protocol crumb and draws Back only where the trail
- *  finds none. */
+ *  Under the heading no Back (Miles, 14 Dec 2026): the trail's crumbs
+ *  and the address's link to the wallet dashboard lead out of the page. */
 /** A position page's open or closed state. The position is closed: today's
  *  prices say nothing about it, so the dropdown shows `closing` in their
  *  place, or is left out when the family has no price at the closing block.
@@ -250,25 +240,6 @@ export function DetailTopRow({
   );
   const inCard = claimed || card;
   const page = eventPage ? "event" : walletPage ? "wallet" : "position";
-  // The trail's protocol crumb goes where Back's fallback would: Back
-  // goes. Where that rests on the summary read, Back stays out until the
-  // read settles and lands in the row held under the heading (HeadingRow).
-  // Keyed by the owner: a new wallet's trail starts pending (ui-jobs 856).
-  const ownerWallet = owner?.wallet?.toLowerCase();
-  const [told, setTold] = useState<{ wallet: string | undefined; crumb: "found" | "none" } | null>(null);
-  const crumb = told && told.wallet === ownerWallet ? told.crumb : "pending";
-  const trailed =
-    owner != null &&
-    page === "position" &&
-    entry != null &&
-    walletProtocol(entry.slug) != null &&
-    !entry.unlaunched &&
-    (fallbackHref == null || (ownerWallet != null && fallbackHref.toLowerCase().includes(ownerWallet)));
-  const unowned = owner != null && !owner.wallet && !owner.pending;
-  // A wallet page whose trail draws its protocol crumb has no Back; where
-  // the summary holds no row for it (Pendle, Uniswap and the other families
-  // without one) Back stays, as on a position page (ui-jobs 856).
-  const back = page === "wallet" ? unowned || crumb === "none" : !trailed || unowned || crumb === "none";
   const heading = owner && (
     // In the row's scope: a holder can carry a receipt (Polaris).
     <ProvReceiptsScope registry={registry}>
@@ -276,7 +247,6 @@ export function DetailTopRow({
         owner={owner}
         session={session}
         page={page}
-        onCrumb={(found) => setTold({ wallet: ownerWallet, crumb: found ? "found" : "none" })}
         // The heading is the column's first row, clear of the profile
         // control (H20) at the top right from md.
         className={PROFILE_CLEARANCE}
@@ -284,17 +254,10 @@ export function DetailTopRow({
       />
       {/* A closing or closed explorer's state under the heading (H24.1; ui-jobs 621). */}
       {lifecycleId && <LifecycleLine id={lifecycleId} className="mt-2" />}
-      {/* The row under the heading (H7), held on every page: Back where the
-          page keeps it, and with no card to hold them the price and the
-          chain's recency, price first (ui-jobs 272). */}
+      {/* The row under the heading (H7), held on every page; Back left it
+          (Miles, 14 Dec 2026). With no card to hold them, the price and
+          the chain's recency, price first (ui-jobs 272). */}
       <HeadingRow
-        start={
-          back && (
-            <span className="flex" data-back-row="">
-              <DetailBackButton session={session} wallet={wallet} fallbackHref={fallbackHref} compact />
-            </span>
-          )
-        }
         // On a phone the trail's recency stands at the row's left.
         endFirstOnPhone={trailing}
         end={

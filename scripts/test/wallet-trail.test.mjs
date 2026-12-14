@@ -200,13 +200,15 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
     const empty = await trailText(page, "polaris-empty");
     assert.deepEqual(empty.crumbs, ["Polaris", "Polaris map"]);
 
-    // A failed summary read: no trail, and Back, as on any family.
+    // A failed summary read: no trail, and no Back, as on any family (Miles,
+    // 14 Dec 2026): the address opens the wallet dashboard.
     await page.evaluate(() => window.probe.render("polaris-failed"));
-    await page.waitForSelector("[data-back-row] button");
+    await page.waitForSelector("[data-position-wallet-row]");
+    await page.waitForFunction(() => !document.querySelector("[data-wallet-positions-pending]"));
     await page.waitForTimeout(100);
     assert.equal(await page.locator("[data-wallet-trail]").count(), 0, "no trail");
-    assert.equal(await page.locator("[data-wallet-positions-pending]").count(), 0, "settled");
-    assert.equal(await page.locator("[data-back-row] button").count(), 1, "Back");
+    assert.equal(await page.locator("[data-back-row] button").count(), 0, "no Back");
+    assert.equal(await page.locator("[data-wallet-dashboard-link]").count(), 1, "the address links the dashboard");
     await page.evaluate(() => window.probe.render(null));
   } finally {
     await browser.close();

@@ -127,7 +127,7 @@ function positionSubject(): string {
  *  a saved row shows it. */
 export function SavePositionRow({
   identityText,
-  name: familyName,
+  name,
   ended,
   noun = "position",
 }: {
@@ -137,11 +137,7 @@ export function SavePositionRow({
   /** The family's unit ("Save position", Compound V3's "Save account"); lower case. */
   noun?: string;
 }) {
-  const pathname = usePathname();
-  // Read as the menu opens (the row mounts with it).
-  const [key, setKey] = useState<string | null>(null);
-  useEffect(() => setKey(currentPageKey()), [pathname]);
-  const saved = useSavedLink("position", key);
+  const { key, saved, toggle } = useSavePosition(identityText, name, ended);
   if (!key) return null;
   return (
     <ToolsMenuItem
@@ -149,18 +145,63 @@ export function SavePositionRow({
       title={saved ? "Remove from saved" : `Save ${noun}`}
       subtitle={saved ? savedName(saved) : `Keep it in your saved ${noun}s`}
       item="save-position"
-      onClick={() => {
-        const place = placeOf(window.location.pathname);
-        const name = familyName ?? [identityText(), positionSubject()].filter(Boolean).join(" · ");
-        toggleSavedLink({
-          kind: "position",
-          key,
-          name: name || `${place.protocol?.name ?? "Saved"} position`,
-          ...place,
-          ...(ended ? { ended } : {}),
-        });
-      }}
+      onClick={toggle}
     />
+  );
+}
+
+/** The page's saved-position entry and its toggle, for the row above and
+ *  the button below. */
+function useSavePosition(identityText: () => string, familyName?: string, ended?: SavedLink["ended"]) {
+  const pathname = usePathname();
+  // Read as the control mounts.
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => setKey(currentPageKey()), [pathname]);
+  const saved = useSavedLink("position", key);
+  const toggle = () => {
+    if (!key) return;
+    const place = placeOf(window.location.pathname);
+    const name = familyName ?? [identityText(), positionSubject()].filter(Boolean).join(" · ");
+    toggleSavedLink({
+      kind: "position",
+      key,
+      name: name || `${place.protocol?.name ?? "Saved"} position`,
+      ...place,
+      ...(ended ? { ended } : {}),
+    });
+  };
+  return { key, saved, toggle };
+}
+
+/** The same save as an icon beside a position's ID (the Trove page's first
+ *  view, Miles 14 Dec 2026): the bookmark, filled while the page is saved. */
+export function SavePositionButton({
+  identityText,
+  name,
+  ended,
+  noun = "position",
+  className = "",
+}: {
+  identityText: () => string;
+  name?: string;
+  ended?: SavedLink["ended"];
+  noun?: string;
+  className?: string;
+}) {
+  const { saved, toggle } = useSavePosition(identityText, name, ended);
+  const label = saved ? `Saved: press to remove this ${noun}` : `Save this ${noun}`;
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={!!saved}
+      aria-label={label}
+      title={label}
+      className={className}
+      data-save-position=""
+    >
+      <Bookmark className="size-4" fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+    </button>
   );
 }
 

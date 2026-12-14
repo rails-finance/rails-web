@@ -46,6 +46,7 @@
 
 import { useContext, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { Share } from "lucide-react";
 import {
   PositionCardStripSlot,
   usePositionTrailDrawn,
@@ -882,6 +883,7 @@ export function DetailMenu({
   name,
   ended,
   crumb,
+  share = false,
 }: {
   menu: PositionCardMenu;
   identityText: () => string;
@@ -890,6 +892,10 @@ export function DetailMenu({
   /** Opened from the wallet heading's position crumb (H13.4) in place of
    *  the ⋮: its trigger, its name and the rows before the card's. */
   crumb?: CardMenuCrumb;
+  /** The Trove page's first view (Miles, 14 Dec 2026): the share glyph in
+   *  place of the ⋮, and no "Save position" row, its bookmark standing
+   *  beside the position's ID. */
+  share?: boolean;
 }) {
   useSavedEndedRefresh(ended);
   useSavedNameRefresh(name);
@@ -899,11 +905,14 @@ export function DetailMenu({
     <>
       {crumb?.top}
       {menu.leading?.(close)}
-      <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />
+      {!share && <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />}
     </>
   );
   const variant = crumb ? "crumb" : "card";
   const exports = featureOn(menu.exports);
+  const shareProps = share
+    ? { glyph: <Share className="h-4 w-4" aria-hidden="true" />, label: "Share", heading: "Share" }
+    : { label: crumb?.label };
   return exports ? (
     <ExportMenu
       leading={leading}
@@ -911,10 +920,10 @@ export function DetailMenu({
       noun={menu.noun}
       variant={variant}
       trigger={crumb?.trigger}
-      label={crumb?.label}
+      {...shareProps}
     />
   ) : (
-    <ToolsMenu variant={variant} leading={leading} noun={menu.noun} trigger={crumb?.trigger} label={crumb?.label} />
+    <ToolsMenu variant={variant} leading={leading} noun={menu.noun} trigger={crumb?.trigger} {...shareProps} />
   );
 }
 

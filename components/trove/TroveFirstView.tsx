@@ -121,8 +121,10 @@ export interface TroveFirstViewProps {
   priceAssets: LatestPriceAsset[];
   /** Why an asset has no price, for the strip. */
   priceReason?: string;
-  /** The position's ⋮ menu, at the heading row's right. */
+  /** The position's share menu, at the heading row's right. */
   menu: ReactNode;
+  /** Beside the Trove's ID: copy, save and the NFT (`TroveIdTools`). */
+  idTools: ReactNode;
   flowTimeline: FlowTimeline | null;
   /** The block the page is read at, where the read names one. */
   readBlock: number | null;
@@ -140,6 +142,7 @@ export function TroveFirstView({
   priceAssets,
   priceReason,
   menu,
+  idTools,
   flowTimeline,
   readBlock,
   map,
@@ -176,8 +179,9 @@ export function TroveFirstView({
   return (
     <PlainSectionsContext.Provider value={true}>
       <div className="space-y-12 pb-16" data-trove-first-view="">
-        {/* The heading: chain, protocol, branch and Trove; the position's ⋮ at the right. */}
-        <div className="flex flex-wrap items-center justify-between gap-4" data-first-view-heading="">
+        {/* The heading: chain, protocol, branch and Trove, the ID's tools
+            beside it, and the share menu at the right. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-4" data-first-view-heading="">
           <h1 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-light text-rb-400">
             <Tipped tip="This Trove is on Ethereum mainnet." label="Ethereum">
               <ChainGlyph id={MAINNET_CHAIN_ID} className="size-6" />
@@ -211,8 +215,9 @@ export function TroveFirstView({
               <span className="font-mono text-xl">{shortId}</span>
             </Tipped>
           </h1>
+          {idTools}
           <div
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700"
+            className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700"
             data-first-view-menu=""
           >
             {menu}

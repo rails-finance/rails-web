@@ -1,15 +1,14 @@
 "use client";
 
-// The owner's address on a position page, as the trigger of a menu (ui-jobs
-// 271): Copy the address, Bookmark it (the row reads as set or not), Wallet
-// dashboard (its wallet view, rails-ops decision 0051; the positions menu's
-// name for it). The wallet view's heading draws the same menu without Wallet
-// dashboard (ui-jobs 430). A dropdown on desktop, a sheet below sm. The copy and bookmark
-// icons that sat beside the address on the wallet row are these rows now; a
-// bookmarked address shows a small filled Bookmark between its label and the
-// chevron.
+// The owner's address on a position page (ui-jobs 271). As the page's h1
+// (`heading`, Miles 14 Dec 2026) it opens the wallet dashboard (its wallet
+// view, rails-ops decision 0051), with Copy and Save as icons beside it and
+// an explorer's own pages (H13.6) after them; on the wallet view the address
+// is plain text with the two icons. Elsewhere it is the trigger of a menu
+// holding the same rows: a dropdown on desktop, a sheet below sm.
 
 import { CANVAS_HOVER, CANVAS_HOVER_ON } from "@/components/nav/chrome-hover";
+import Link from "next/link";
 import { Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, Check, ChevronDown, Copy, Search, Wallet } from "lucide-react";
@@ -24,7 +23,9 @@ import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
 import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
-import { OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
+
+const HEAD_TOOL = `${CTRL_GHOST} ${CTRL_OFF} relative size-8 shrink-0 rounded-md focus-ring`;
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -118,18 +119,28 @@ export function WalletMenu({
     };
   }, [open, isPhone]);
 
+  const copyAddress = () => {
+    void navigator.clipboard.writeText(wallet).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  const labelEl = (
+    <span
+      data-wallet-label={name ? "name" : "address"}
+      className={name ? `min-w-0 truncate ${heading ? "max-w-[24ch]" : "max-w-[15ch]"}` : "min-w-0 truncate font-mono"}
+    >
+      {label}
+    </span>
+  );
+
   const rows = (
     <>
       <ToolsMenuItem
         icon={copied ? <Check size={16} /> : <Copy size={16} />}
         title={copied ? "Copied" : "Copy the address"}
         subtitle={short(wallet)}
-        onClick={() => {
-          void navigator.clipboard.writeText(wallet).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          });
-        }}
+        onClick={copyAddress}
       />
       {bookmark && (
         <ToolsMenuItem
@@ -169,6 +180,81 @@ export function WalletMenu({
       ))}
     </>
   );
+
+  if (heading) {
+    const copyLabel = copied ? "Copied" : "Copy the address";
+    const saveLabel = fav ? "Saved: press to remove it from your saved wallets" : "Save wallet";
+    return (
+      <div className="relative flex min-w-0 items-center gap-x-2.5" data-wallet-menu="" data-anatomy="C7">
+        <h1 className={`${WALLET_HEADING_NAME} flex min-w-0`}>
+          {view ? (
+            <Link
+              href={href}
+              prefetch={false}
+              onClick={(e) => {
+                // Inside a value the armed inspector can pick (Polaris wraps
+                // its holder in a receipt), the press belongs to the trace
+                // (decision 0062 point 4).
+                if (e.currentTarget.closest(PICKABLE_SELECTOR)) e.preventDefault();
+              }}
+              title={name ? `${name} · ${wallet}` : wallet}
+              aria-label={`${name ? `${name} · ` : ""}${wallet}: the wallet dashboard`}
+              className={`-mx-1.5 flex h-7 min-w-0 max-w-[calc(100%+0.75rem)] items-center rounded-lg px-1.5 transition-colors focus-ring ${CANVAS_HOVER}`}
+              data-wallet-dashboard-link=""
+            >
+              {labelEl}
+            </Link>
+          ) : (
+            <span className="flex h-7 min-w-0 items-center" title={name ? `${name} · ${wallet}` : wallet}>
+              {labelEl}
+            </span>
+          )}
+        </h1>
+        <span className="flex shrink-0 items-center gap-0.5" data-wallet-tools="">
+          <button type="button" onClick={copyAddress} aria-label={copyLabel} title={copyLabel} className={HEAD_TOOL}>
+            {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+          </button>
+          {bookmark && (
+            <button
+              type="button"
+              onClick={() => setFav(toggleBookmark(wallet, name))}
+              aria-pressed={fav}
+              aria-label={saveLabel}
+              title={saveLabel}
+              className={HEAD_TOOL}
+              data-wallet-save=""
+              {...(fav ? { "data-wallet-bookmarked": "" } : {})}
+            >
+              <Bookmark className="size-4" fill={fav ? "currentColor" : "none"} aria-hidden="true" />
+            </button>
+          )}
+          {items?.map((it) => (
+            <Link
+              key={it.key}
+              href={it.href}
+              prefetch={false}
+              aria-label={`${it.title}: ${it.subtitle}`}
+              title={it.title}
+              className={HEAD_TOOL}
+              data-wallet-menu-item={it.key}
+              data-anatomy="H13.6"
+            >
+              {it.icon}
+            </Link>
+          ))}
+        </span>
+        {searchedTag ? (
+          // Nothing until the check settles; the tag fills only its own
+          // slot (ui-jobs 904).
+          <Suspense fallback={null}>
+            <SearchedNameTagFrom check={searchedTag} reverse={name} />
+          </Suspense>
+        ) : (
+          searched && <SearchedNameTag name={searched} />
+        )}
+      </div>
+    );
+  }
 
   const trigger = (
     <button

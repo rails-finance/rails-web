@@ -140,6 +140,7 @@ export function ToolsMenu({
   trigger,
   current = false,
   hooks,
+  glyph,
   children,
 }: {
   /** `tools`: the spanner trigger of a page row. `card`: the position card's
@@ -155,6 +156,10 @@ export function ToolsMenu({
   trigger?: (open: boolean) => ReactNode;
   /** The `crumb` menu's trigger is the current page (`aria-current`). */
   current?: boolean;
+  /** The `card` menu's glyph in place of the ⋮ (the Trove page's share,
+   *  Miles 14 Dec 2026); `label` then names the menu and `heading` heads its
+   *  sheet. */
+  glyph?: ReactNode;
   /** The `crumb` menu's wrapper hooks, in place of the card menu's: the
    *  trail's positions and protocol menus (H13.2, H13.5). */
   hooks?: Record<string, string>;
@@ -246,7 +251,8 @@ export function ToolsMenu({
   if (!leading && !children) return null;
 
   if (card) {
-    const name = eventMenu || (crumb && label) ? (label ?? "") : `${noun[0].toUpperCase()}${noun.slice(1)} menu`;
+    const name =
+      eventMenu || ((crumb || glyph) && label) ? (label ?? "") : `${noun[0].toUpperCase()}${noun.slice(1)} menu`;
     const wrapperData =
       variant === "panel"
         ? { "data-panel-menu": "" }
@@ -295,7 +301,7 @@ export function ToolsMenu({
           ) : copied ? (
             <Check className="h-4 w-4" aria-hidden="true" />
           ) : (
-            <EllipsisVertical className="h-4 w-4" aria-hidden="true" />
+            (glyph ?? <EllipsisVertical className="h-4 w-4" aria-hidden="true" />)
           )}
         </button>
         {open &&
@@ -305,7 +311,7 @@ export function ToolsMenu({
               onClose={closeToTrigger}
               header={
                 <div className={`${OVERLAY_HEADING} px-1 pb-2`}>
-                  {eventMenu || (crumb && heading) ? heading : "Position"}
+                  {eventMenu || ((crumb || glyph) && heading) ? heading : "Position"}
                 </div>
               }
             >
