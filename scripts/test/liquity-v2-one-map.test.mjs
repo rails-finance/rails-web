@@ -1006,3 +1006,26 @@ test("the Trove frame spread taller (railOneStretch, Miles 14 Dec 2026): places 
     else if (a.angle % 90 !== 0) assert.notEqual(b.angle, a.angle);
   }
 });
+
+test("the protocol map (ui-jobs 1028): drawn for no address, every branch and line unused, the bar 'Any address', nothing counted", () => {
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer({ status: "ok", rows: [] }), CTX);
+  const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m, []), { bar: true, anyone: true });
+  assert.deepEqual(
+    v.bands.map((b) => b.key),
+    cfg.branches.map((b) => b.key),
+  );
+  for (const b of v.bands) {
+    assert.equal(b.used, false, b.key);
+    assert.equal(b.idleWords, undefined, `${b.key} says nothing of an address`);
+  }
+  assert.equal(v.hub.name, "Any address");
+  assert.ok(v.hub.bar && v.wall, "both bars");
+  assert.equal(v.counts.filter((c) => c.n > 0).length, 0, "no count");
+  for (const t of v.tracks) assert.notEqual(t.look, "own", `${t.route} unused`);
+  // Every route the address map draws is on it.
+  const withRows = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, oneModel, []), { bar: true });
+  assert.deepEqual(
+    [...new Set(v.tracks.map((t) => t.route))].sort(),
+    [...new Set(withRows.tracks.map((t) => t.route))].sort(),
+  );
+});

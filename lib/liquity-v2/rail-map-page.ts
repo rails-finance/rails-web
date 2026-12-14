@@ -5,12 +5,13 @@
 import {
   LIQUITY_V2_RAIL_CONFIG,
   buildLiquityRailModel,
+  liquityRailAnswer,
   liquityRouteTimelineHref,
   type LiquityRailAnswer,
   type LiquityRailContext,
 } from "@/lib/liquity-v2/rail-map";
 import { RAIL_TX_HASH, railEmbedGroup, railTxFromParam } from "@/lib/shared/rail-map/tx";
-import type { RailTx } from "@/lib/shared/rail-map/types";
+import type { RailModel, RailTx } from "@/lib/shared/rail-map/types";
 import { liquityV2DepositHref, LIQUITY_V2_BASE_PATH, normalizeSpBranch } from "@/lib/liquity-v2/sp-routes";
 import type { LiquityMapViewState } from "@/app/(map)/ethereum/liquity-v2/map/[address]/map-view";
 
@@ -22,6 +23,12 @@ export function liquityRailContext(address: string): LiquityRailContext {
     depositHref: (symbol) => liquityV2DepositHref(normalizeSpBranch(symbol) ?? "WETH", address),
     timelineHref: (routeId, place) => liquityRouteTimelineHref(place.href, routeId, address),
   };
+}
+
+/** The protocol map's model (ui-jobs 1028): an answer with no rows, so
+ *  every line is drawn unused, for no address. */
+export function liquityProtocolMapModel(): RailModel {
+  return buildLiquityRailModel(liquityRailAnswer({ status: "ok", rows: [] }), liquityRailContext(""));
 }
 
 export function liquityMapState(

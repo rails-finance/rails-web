@@ -256,8 +256,9 @@ export function liquityOneMapView(
   /** `bar`: the address and the protocol as bars, Borrow's Collateral and
    *  Debt as lines of their own carrying their assets' icons (Miles, 14 Dec
    *  2026, ui-jobs 1028). `trove`: the map of one Trove, its station
-   *  "Trove". */
-  opts: { bar?: boolean; trove?: boolean } = {},
+   *  "Trove". `anyone`: the protocol map, drawn for no address, its bar
+   *  "Any address" (ui-jobs 1028). */
+  opts: { bar?: boolean; trove?: boolean; anyone?: boolean } = {},
 ): RailOneMapView {
   const n = cfg.branches.length;
   const Zs = cfg.branches.map((_, i) => TOP + i * (ONE_BAND.h + ONE_BAND.gap));
@@ -885,8 +886,10 @@ export function liquityOneMapView(
   const RX = BAND_X + DX - ROW_DX;
   let hub: RailOneMapView["hub"];
   let wall: RailOneMapView["wall"];
-  if (opts.bar) ({ hub, wall } = liquityBars(fan, RX, Zs, GY));
-  else {
+  if (opts.bar) {
+    ({ hub, wall } = liquityBars(fan, RX, Zs, GY));
+    if (opts.anyone) hub = { ...hub, name: "Any address" };
+  } else {
     const RX = BAND_X + DX - ROW_DX;
     const { circles, ry: RY } = railOneFan(fan, RX, (t) => t.route.startsWith("surplus:"), GY / 2, LANE, CH);
 
