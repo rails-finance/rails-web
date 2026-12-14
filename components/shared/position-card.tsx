@@ -884,6 +884,7 @@ export function DetailMenu({
   ended,
   crumb,
   share = false,
+  float = false,
 }: {
   menu: PositionCardMenu;
   identityText: () => string;
@@ -896,6 +897,8 @@ export function DetailMenu({
    *  place of the ⋮, and no "Save position" row, its bookmark standing
    *  beside the position's ID. */
   share?: boolean;
+  /** The Share's floating copy at the window's foot (`FloatingShare`). */
+  float?: boolean;
 }) {
   useSavedEndedRefresh(ended);
   useSavedNameRefresh(name);
@@ -920,10 +923,18 @@ export function DetailMenu({
       noun={menu.noun}
       variant={variant}
       trigger={crumb?.trigger}
+      float={float}
       {...shareProps}
     />
   ) : (
-    <ToolsMenu variant={variant} leading={leading} noun={menu.noun} trigger={crumb?.trigger} {...shareProps} />
+    <ToolsMenu
+      variant={variant}
+      leading={leading}
+      noun={menu.noun}
+      trigger={crumb?.trigger}
+      float={float}
+      {...shareProps}
+    />
   );
 }
 

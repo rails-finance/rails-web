@@ -9,9 +9,9 @@
 
 import { CANVAS_HOVER, CANVAS_HOVER_ON } from "@/components/nav/chrome-hover";
 import Link from "next/link";
-import { Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, use, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, Check, ChevronDown, Copy, Search, Wallet } from "lucide-react";
+import { Bookmark, Check, ChevronDown, Copy, Ellipsis, Search, Wallet } from "lucide-react";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { Facehash } from "@/components/shared/facehash";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
@@ -23,9 +23,56 @@ import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
 import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
-import { HEAD_TOOL, HOVER_TOOLS, OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
+import { HEAD_TOOL, HOVER_TOOLS, OVERLAY_HEADING, TOUCH_ONLY, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+/** True where the page's own menu carries the address's copy and save on a
+ *  touch screen (the Trove page's Share, Miles 14 Dec 2026): the heading
+ *  then draws no ⋯ of its own. */
+export const WalletToolsInShare = createContext(false);
+
+/** The address's copy and save as menu rows, for a touch screen's menu
+ *  (Miles, 14 Dec 2026). */
+export function WalletToolRows({ wallet, bookmark = true }: { wallet: string; bookmark?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const [fav, setFav] = useState(false);
+  const name = useEnsName(wallet);
+  useEffect(() => {
+    if (!bookmark) return;
+    const sync = () => setFav(isBookmarked(wallet));
+    sync();
+    window.addEventListener(SESSIONS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SESSIONS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [wallet, bookmark]);
+  return (
+    <>
+      <ToolsMenuItem
+        icon={copied ? <Check size={16} /> : <Copy size={16} />}
+        title={copied ? "Copied" : "Copy the address"}
+        subtitle={short(wallet)}
+        onClick={() =>
+          void navigator.clipboard.writeText(wallet).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          })
+        }
+      />
+      {bookmark && (
+        <ToolsMenuItem
+          icon={<Bookmark size={16} fill={fav ? "currentColor" : "none"} />}
+          title={fav ? "Saved" : "Save wallet"}
+          subtitle={fav ? "Press to remove it from your saved wallets" : "Keep it in your saved wallets"}
+          onClick={() => setFav(toggleBookmark(wallet, name))}
+        />
+      )}
+    </>
+  );
+}
 
 /** An explorer's row in the menu (H13.6): a page for this wallet. */
 export interface WalletMenuItem {
@@ -66,6 +113,7 @@ export function WalletMenu({
   items?: WalletMenuItem[];
 }) {
   const router = useRouter();
+  const inShare = useContext(WalletToolsInShare);
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fav, setFav] = useState(false);
@@ -179,11 +227,30 @@ export function WalletMenu({
     </>
   );
 
+  const sheetOrPanel = isPhone ? (
+    <MobileSheet
+      label="Address menu"
+      onClose={close}
+      header={<div className={`${OVERLAY_HEADING} px-1 pb-2`}>Address</div>}
+    >
+      <div role="menu" className="-mx-4 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:w-[calc(100%-0.5rem)]">
+        {rows}
+      </div>
+    </MobileSheet>
+  ) : (
+    <div
+      className={`overlay-panel absolute top-full z-[var(--z-dropdown)] mt-2 min-w-[240px] overflow-hidden py-1 ${heading ? "right-0" : "left-0"}`}
+      role="menu"
+    >
+      {rows}
+    </div>
+  );
+
   if (heading) {
     const copyLabel = copied ? "Copied" : "Copy the address";
     const saveLabel = fav ? "Saved: press to remove it from your saved wallets" : "Save wallet";
     return (
-      <div className="relative flex min-w-0 items-center gap-x-2.5" data-wallet-menu="" data-anatomy="C7">
+      <div ref={ref} className="relative flex min-w-0 items-center gap-x-2.5" data-wallet-menu="" data-anatomy="C7">
         <h1 className={`${WALLET_HEADING_NAME} flex min-w-0`}>
           {view ? (
             <Link
@@ -241,6 +308,23 @@ export function WalletMenu({
             </Link>
           ))}
         </span>
+        {/* On a touch screen the tools are a menu: the page's Share where it
+            carries them, else this ⋯ (Miles, 14 Dec 2026). */}
+        {!inShare && (
+          <span className={TOUCH_ONLY} data-wallet-touch-menu="">
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-haspopup="menu"
+              aria-label="Address menu"
+              title="Address menu"
+              className={HEAD_TOOL}
+            >
+              <Ellipsis className="size-4" aria-hidden="true" />
+            </button>
+          </span>
+        )}
         {searchedTag ? (
           // Nothing until the check settles; the tag fills only its own
           // slot (ui-jobs 904).
@@ -250,6 +334,7 @@ export function WalletMenu({
         ) : (
           searched && <SearchedNameTag name={searched} />
         )}
+        {open && sheetOrPanel}
       </div>
     );
   }
@@ -331,25 +416,7 @@ export function WalletMenu({
       ) : (
         trigger
       )}
-      {open &&
-        (isPhone ? (
-          <MobileSheet
-            label="Address menu"
-            onClose={close}
-            header={<div className={`${OVERLAY_HEADING} px-1 pb-2`}>Address</div>}
-          >
-            <div role="menu" className="-mx-4 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:w-[calc(100%-0.5rem)]">
-              {rows}
-            </div>
-          </MobileSheet>
-        ) : (
-          <div
-            className="overlay-panel absolute left-0 top-full z-[var(--z-dropdown)] mt-2 min-w-[240px] overflow-hidden py-1"
-            role="menu"
-          >
-            {rows}
-          </div>
-        ))}
+      {open && sheetOrPanel}
     </div>
   );
 }

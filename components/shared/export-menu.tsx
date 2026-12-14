@@ -84,6 +84,8 @@ export type ExportMenuProps = {
   /** The card menu's glyph and its sheet's heading (`ToolsMenu` glyph). */
   glyph?: ReactNode;
   heading?: string;
+  /** Always a sheet (`ToolsMenu` float). */
+  float?: boolean;
   /** The card menu's rows above the shapes (`ToolsMenu` leading). */
   leading?: (close: () => void) => ReactNode;
   /** The family's unit in the rows and the menu's name ("Copy position",
@@ -106,6 +108,7 @@ export function ExportMenu({
   label,
   glyph,
   heading,
+  float,
 }: ExportMenuProps) {
   const [copied, setCopied] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -194,6 +197,7 @@ export function ExportMenu({
         label={label}
         glyph={glyph}
         heading={heading}
+        float={float}
       >
         {(close) => (
           <>

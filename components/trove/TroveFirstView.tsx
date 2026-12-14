@@ -9,8 +9,9 @@
 // full page (`?view=detail`) keeps the deeper parts until the layout settles.
 
 import { HOVER_ROW } from "@/lib/shared/ui-grammar";
+import { FloatingShare } from "@/components/shared/floating-share";
 import Link from "next/link";
-import { useMemo, type ReactNode, type RefObject } from "react";
+import { useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { Box, Maximize } from "lucide-react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
@@ -124,8 +125,11 @@ export interface TroveFirstViewProps {
   priceReason?: string;
   /** The position's share menu, at the heading row's right. */
   menu: ReactNode;
-  /** Beside the Trove's ID: copy, save and the NFT (`TroveIdTools`). */
+  /** Beside the Trove's ID, on hover: copy and save (`TroveIdTools`). */
   idTools: ReactNode;
+  /** The menu again, floating at the window's foot on a touch screen once
+   *  the heading's has scrolled away (`FloatingShare`). */
+  floatMenu?: ReactNode;
   flowTimeline: FlowTimeline | null;
   /** The block the page is read at, where the read names one. */
   readBlock: number | null;
@@ -144,11 +148,13 @@ export function TroveFirstView({
   priceReason,
   menu,
   idTools,
+  floatMenu,
   flowTimeline,
   readBlock,
   map,
   mapHref,
 }: TroveFirstViewProps) {
+  const menuSlot = useRef<HTMLDivElement>(null);
   const branch = LIQUITY_V2_BRANCHES[trove.collateralType.toLowerCase()];
   const collSymbol = branch?.symbol ?? trove.collateralType;
   const debtSymbol = trove.assetType || "BOLD";
@@ -220,9 +226,10 @@ export function TroveFirstView({
             </h1>
             {idTools}
           </div>
-          <div className="ml-auto flex shrink-0" data-first-view-menu="">
+          <div ref={menuSlot} className="ml-auto flex shrink-0" data-first-view-menu="">
             {menu}
           </div>
+          {floatMenu && <FloatingShare anchor={menuSlot}>{floatMenu}</FloatingShare>}
         </div>
 
         {/* The headline: the bars and the four figures, then the card's foot row. */}
@@ -361,7 +368,9 @@ export function FirstViewMapRow({
               }}
               aria-label="Open the full Liquity V2 map"
               title="Open the full map"
-              className="absolute -bottom-5 right-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring"
+              // Stacked, centred in its own row under the map (Miles, 14 Dec
+              // 2026); beside the list, on the map's foot at its right.
+              className="mx-auto mt-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring lg:absolute lg:-bottom-5 lg:right-4 lg:mt-0"
             >
               <Maximize className="size-5" aria-hidden />
             </Link>

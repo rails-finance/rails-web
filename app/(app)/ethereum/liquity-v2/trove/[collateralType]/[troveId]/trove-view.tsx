@@ -32,7 +32,8 @@ import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/li
 import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
 import { DetailMenu } from "@/components/shared/position-card";
-import { TroveIdTools, TroveLinkRow } from "@/components/protocol/liquity-family/trove-menu-rows";
+import { TroveIdTools, TroveShareRows } from "@/components/protocol/liquity-family/trove-menu-rows";
+import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { getTroveNftExplorerUrl } from "@/lib/utils/nft-utils";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -714,8 +715,40 @@ export default function TroveView({
       noun: POSITION_NOUN["liquity-v2"],
       id: troveId,
     }).text;
+    // The Share, in the heading and floating at the window's foot on a
+    // touch screen once the heading's has scrolled away.
+    const share = (float: boolean) => (
+      <DetailMenu
+        share
+        float={float}
+        menu={{
+          leading: () => (
+            <TroveShareRows
+              wallet={effectiveOwner ?? null}
+              troveId={troveId}
+              nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
+              pagePath={trovePath}
+              identityText={identityText}
+              name={troveName}
+            />
+          ),
+          exports: troveExports({
+            trove: troveData,
+            liveState,
+            prices,
+            debtInFront,
+            trovesAhead,
+            events: tl.sortedEvents,
+            csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
+          }),
+        }}
+        identityText={identityText}
+        name={troveName}
+      />
+    );
     return (
-      <>
+      // On a touch screen the Share carries the address's copy and save.
+      <WalletToolsInShare.Provider value={true}>
         <div className="py-8">
           {topRow}
           <div className="mt-8">
@@ -725,33 +758,9 @@ export default function TroveView({
               prices={prices}
               priceAssets={stripAssets}
               priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
-              menu={
-                <DetailMenu
-                  share
-                  menu={{
-                    leading: () => <TroveLinkRow pagePath={trovePath} />,
-                    exports: troveExports({
-                      trove: troveData,
-                      liveState,
-                      prices,
-                      debtInFront,
-                      trovesAhead,
-                      events: tl.sortedEvents,
-                      csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
-                    }),
-                  }}
-                  identityText={identityText}
-                  name={troveName}
-                />
-              }
-              idTools={
-                <TroveIdTools
-                  troveId={troveId}
-                  nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
-                  identityText={identityText}
-                  name={troveName}
-                />
-              }
+              menu={share(false)}
+              floatMenu={share(true)}
+              idTools={<TroveIdTools troveId={troveId} identityText={identityText} name={troveName} />}
               flowTimeline={flowTimeline}
               readBlock={readBlock}
               map={mapOne ? <LiquityTroveOneMap data={mapOne} events={lineEvents} detailHref={detailHref} /> : null}
@@ -760,7 +769,7 @@ export default function TroveView({
           </div>
         </div>
         <ProvInspectorLayer />
-      </>
+      </WalletToolsInShare.Provider>
     );
   }
 

@@ -2744,3 +2744,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
     transition: none;
   }
 }
+
+/* A page whose Share floats over the feedback button on a touch screen
+   (FloatingShare): the footer's foot clears both. */
+@media (hover: none) {
+  body:has([data-floating-share]) [data-footer-foot] {
+    padding-bottom: 9rem;
+  }
+}

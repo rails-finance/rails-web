@@ -141,6 +141,7 @@ export function ToolsMenu({
   current = false,
   hooks,
   glyph,
+  float = false,
   children,
 }: {
   /** `tools`: the spanner trigger of a page row. `card`: the position card's
@@ -160,6 +161,9 @@ export function ToolsMenu({
    *  Miles 14 Dec 2026); `label` then names the menu and `heading` heads its
    *  sheet. */
   glyph?: ReactNode;
+  /** The floating copy at the window's foot (the Trove page's Share on a
+   *  touch screen): always a sheet. */
+  float?: boolean;
   /** The `crumb` menu's wrapper hooks, in place of the card menu's: the
    *  trail's positions and protocol menus (H13.2, H13.5). */
   hooks?: Record<string, string>;
@@ -194,7 +198,7 @@ export function ToolsMenu({
   const crumb = variant === "crumb";
   const card = variant === "card" || eventMenu || crumb;
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const sheet = card && isPhone;
+  const sheet = card && (isPhone || float);
   const close = () => setOpen(false);
   // Escape and the sheet's close hand focus back to the trigger.
   const closeToTrigger = () => {

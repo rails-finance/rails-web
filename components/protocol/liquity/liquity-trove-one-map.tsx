@@ -145,16 +145,20 @@ function Drawn({
               <MiniTimeline rows={rows} />
             )}
             {line === "holder" && one.others && <OtherProtocols others={one.others} />}
-            {/* The full timeline, filtered to the chosen line (`?line=`). */}
-            <Link
-              href={line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref}
-              aria-label={toFull}
-              title={toFull}
-              className="mt-auto flex size-12 shrink-0 items-center justify-center self-end rounded-full bg-black text-white ring-1 ring-rb-700 focus-ring"
-              data-first-view-detail=""
-            >
-              <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
-            </Link>
+            {/* The full timeline, filtered to the chosen line (`?line=`),
+                where the list holds any of it; stacked, centred under the
+                list (Miles, 14 Dec 2026). */}
+            {rows.length > 0 && (
+              <Link
+                href={line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref}
+                aria-label={toFull}
+                title={toFull}
+                className="mt-4 flex size-12 shrink-0 items-center justify-center self-center lg:mt-auto rounded-full bg-black text-white ring-1 ring-rb-700 focus-ring lg:self-end"
+                data-first-view-detail=""
+              >
+                <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
+              </Link>
+            )}
           </div>
         }
         drawing={

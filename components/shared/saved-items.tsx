@@ -152,7 +152,7 @@ export function SavePositionRow({
 
 /** The page's saved-position entry and its toggle, for the row above and
  *  the button below. */
-function useSavePosition(identityText: () => string, familyName?: string, ended?: SavedLink["ended"]) {
+export function useSavePosition(identityText: () => string, familyName?: string, ended?: SavedLink["ended"]) {
   const pathname = usePathname();
   // Read as the control mounts.
   const [key, setKey] = useState<string | null>(null);

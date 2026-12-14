@@ -71,10 +71,13 @@ export const CTRL_GHOST = "inline-flex items-center justify-center transition-co
 /** A heading's tools (copy, save, links), each in a dark circle (Miles,
  *  14 Dec 2026): on a screen that can hover they wait unseen, keeping their
  *  room, and grow in one after another while the heading row (`HOVER_ROW`)
- *  is hovered or holds focus; on a touch screen they always show. The
- *  motion is `[data-head-tools]` in app/globals.css. */
+ *  is hovered or holds focus; on a touch screen they are in a menu
+ *  (`TOUCH_ONLY`). The motion is `[data-head-tools]` in app/globals.css. */
 export const HOVER_ROW = "group/head";
-export const HOVER_TOOLS = "flex shrink-0 items-center gap-1.5";
+export const HOVER_TOOLS = "flex shrink-0 items-center gap-1.5 [@media(hover:none)]:hidden";
+/** On a touch screen the heading's tools live in a menu (the Trove page's
+ *  Share, elsewhere a ⋯ beside the address): shown there only. */
+export const TOUCH_ONLY = "hidden [@media(hover:none)]:flex";
 export const HEAD_TOOL =
   "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring";
 
