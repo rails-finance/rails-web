@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Check, Copy, Image as ImageIcon, Link2 } from "lucide-react";
 import { SavePositionButton } from "@/components/shared/saved-items";
-import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, HOVER_TOOLS } from "@/lib/shared/ui-grammar";
 import { Icon } from "@/components/icons/icon";
 import { shortPositionId } from "@/lib/shared/position-name";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -96,7 +96,7 @@ export function TroveIdTools({
   const [copied, copy] = useCopied();
   const copyLabel = copied === "id" ? "Copied" : "Copy the Trove ID";
   return (
-    <span className="flex items-center gap-0.5" data-first-view-id-tools="">
+    <span className={`flex items-center gap-0.5 ${HOVER_TOOLS}`} data-first-view-id-tools="">
       <button
         type="button"
         onClick={() => copy("id", troveId)}

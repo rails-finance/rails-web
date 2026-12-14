@@ -8,6 +8,7 @@
 // side panel listing its events by line. Every value and heading explains itself in a tip. The
 // full page (`?view=detail`) keeps the deeper parts until the layout settles.
 
+import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import Link from "next/link";
 import { useMemo, type ReactNode, type RefObject } from "react";
 import { Box, Maximize } from "lucide-react";
@@ -182,40 +183,43 @@ export function TroveFirstView({
         {/* The heading: chain, protocol, branch and Trove, the ID's tools
             beside it, and the share menu at the right. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4" data-first-view-heading="">
-          <h1 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-light text-rb-400">
-            <Tipped tip="This Trove is on Ethereum mainnet." label="Ethereum">
-              <ChainGlyph id={MAINNET_CHAIN_ID} className="size-6" />
-            </Tipped>
-            <Tipped
-              tip="Liquity V2 lends BOLD, its stablecoin, against ETH collateral. Each loan is a Trove with an interest rate its owner sets."
-              label="Liquity V2"
-              className="flex items-center gap-2"
-            >
-              <span className="flex items-center gap-2">
-                <ProtocolIcon id="liquity" className="size-6" />
-                Liquity V2
+          {/* The ID and its tools one hover row (`HOVER_ROW`). */}
+          <div className={`${HOVER_ROW} flex min-w-0 flex-wrap items-center gap-x-3 gap-y-4`}>
+            <h1 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-light text-rb-400">
+              <Tipped tip="This Trove is on Ethereum mainnet." label="Ethereum">
+                <ChainGlyph id={MAINNET_CHAIN_ID} className="size-6" />
+              </Tipped>
+              <Tipped
+                tip="Liquity V2 lends BOLD, its stablecoin, against ETH collateral. Each loan is a Trove with an interest rate its owner sets."
+                label="Liquity V2"
+                className="flex items-center gap-2"
+              >
+                <span className="flex items-center gap-2">
+                  <ProtocolIcon id="liquity" className="size-6" />
+                  Liquity V2
+                </span>
+              </Tipped>
+              <span aria-hidden className="text-rb-600">
+                ›
               </span>
-            </Tipped>
-            <span aria-hidden className="text-rb-600">
-              ›
-            </span>
-            <Tipped
-              tip={`${open ? "Open" : "Closed"}. Liquity V2 keeps each collateral in its own branch; this Trove is on the ${collSymbol} branch.`}
-              label={`${collSymbol} branch`}
-            >
-              <span className="flex items-center gap-2">
-                <span className={`size-2.5 rounded-full ${open ? "bg-green-500" : "bg-rb-600"}`} aria-hidden />
-                {collSymbol}
-              </span>
-            </Tipped>
-            <Tipped
-              tip={`The Trove's ID, ${trove.id}. The Trove is an NFT: whoever holds it owns the Trove.`}
-              label="Trove ID"
-            >
-              <span className="font-mono text-xl">{shortId}</span>
-            </Tipped>
-          </h1>
-          {idTools}
+              <Tipped
+                tip={`${open ? "Open" : "Closed"}. Liquity V2 keeps each collateral in its own branch; this Trove is on the ${collSymbol} branch.`}
+                label={`${collSymbol} branch`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className={`size-2.5 rounded-full ${open ? "bg-green-500" : "bg-rb-600"}`} aria-hidden />
+                  {collSymbol}
+                </span>
+              </Tipped>
+              <Tipped
+                tip={`The Trove's ID, ${trove.id}. The Trove is an NFT: whoever holds it owns the Trove.`}
+                label="Trove ID"
+              >
+                <span className="font-mono text-xl">{shortId}</span>
+              </Tipped>
+            </h1>
+            {idTools}
+          </div>
           <div className="ml-auto flex shrink-0" data-first-view-menu="">
             {menu}
           </div>

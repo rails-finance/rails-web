@@ -23,6 +23,7 @@
 // inspector is reachable on a view that never resolves; the wallet joins it
 // when the page knows it (an id-keyed page learns its owner from the read).
 
+import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
@@ -94,7 +95,9 @@ export function WalletHeading({
           facehash beside the name block, the 21px gap putting the block on
           the cards' content edge: the 40px bar, the card's 1px border and
           its 20px padding. */}
-      <div className="grid min-w-0 flex-auto basis-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:basis-auto md:flex md:gap-[21px]">
+      <div
+        className={`${HOVER_ROW} grid min-w-0 flex-auto basis-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:basis-auto md:flex md:items-start md:gap-[21px]`}
+      >
         {address && dashboard ? (
           <Link
             href={dashboard}
@@ -114,8 +117,10 @@ export function WalletHeading({
             aria-hidden
           />
         )}
-        <div className="contents md:flex md:min-w-0 md:flex-col md:gap-0.5">
-          <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-rb-500">
+        {/* From md the name line as tall as the facehash, centred on it
+            (Miles, 14 Dec 2026), the lines under both. */}
+        <div className="contents md:flex md:min-w-0 md:flex-col">
+          <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-rb-500 md:min-h-10">
             {title}
           </div>
           {lines && <div className="col-span-2 flex min-w-0 flex-col gap-0.5">{lines}</div>}
