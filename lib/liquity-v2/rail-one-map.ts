@@ -245,7 +245,11 @@ const SIDES: Record<string, RailStrandSide[]> = {
   surplus: ["collateral"],
 };
 
-export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapState): RailOneMapView {
+export function liquityOneMapView(
+  cfg: LiquityRailConfig,
+  state: LiquityOneMapState,
+  opts: { bar?: boolean } = {},
+): RailOneMapView {
   const n = cfg.branches.length;
   const Zs = cfg.branches.map((_, i) => TOP + i * (ONE_BAND.h + ONE_BAND.gap));
   const lastZ = Zs[n - 1] ?? TOP;
@@ -812,61 +816,66 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     .filter((t) => t.route === "redeem" || t.route === "stake-vote" || /^(borrow|earn|surplus):/.test(t.route))
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
   const RX = BAND_X + DX - ROW_DX;
-  const { circles, ry: RY } = railOneFan(fan, RX, (t) => t.route.startsWith("surplus:"), GY / 2, LANE, CH);
+  let hub: RailOneMapView["hub"];
+  if (opts.bar) hub = liquityBarHub(fan, RX, GY, tracks, stations, counts, texts, route, state.gap, alwaysBlind, own);
+  else {
+    const RX = BAND_X + DX - ROW_DX;
+    const { circles, ry: RY } = railOneFan(fan, RX, (t) => t.route.startsWith("surplus:"), GY / 2, LANE, CH);
 
-  // The routes out on a circle stemmed off the row's left at its middle;
-  // the two Rails does not count on a small station of their own, joined
-  // to it by a dotted link as St Enoch is to Glasgow Central.
-  // The stem's circle one inner circle's width off the row's, as an
-  // interchange's two are (ui-jobs 1000).
-  const SX = RX - NODE_STEP;
-  const SY = RY;
-  const EX = SX - 40;
-  const hub = {
-    at: [RX, RY] as Pt,
-    circles,
-    stem: [SX, SY] as Pt,
-    annex: [EX, SY] as Pt,
-    label: circles[0]?.at ?? ([RX, RY] as Pt),
-  };
+    // The routes out on a circle stemmed off the row's left at its middle;
+    // the two Rails does not count on a small station of their own, joined
+    // to it by a dotted link as St Enoch is to Glasgow Central.
+    // The stem's circle one inner circle's width off the row's, as an
+    // interchange's two are (ui-jobs 1000).
+    const SX = RX - NODE_STEP;
+    const SY = RY;
+    const EX = SX - 40;
+    hub = {
+      at: [RX, RY] as Pt,
+      circles,
+      stem: [SX, SY] as Pt,
+      annex: [EX, SY] as Pt,
+      label: circles[0]?.at ?? ([RX, RY] as Pt),
+    };
 
-  // The routes out leave down, each ending in an arrow with its name left
-  // of it, the leftmost ending highest: Other addresses from the stem
-  // circle, Liquidity pools and DEX swaps from the small station; each pip
-  // on its upright run, its number on the side clear of the others.
-  texts.push({ text: "OUTSIDE LIQUITY", at: [EX - 10, SY - 16], anchor: "end", group: null, kind: "caps" });
-  (
-    [
-      ["other-addresses", "Other addresses", SX, SY + 178, [SX, SY + 84], "right"],
-      ["pools", "Liquidity pools", EX, SY + 134, [EX, SY + 114], "left"],
-      ["dex-swaps", "DEX swaps", EX - 24, SY + 90, [EX - 24, SY + 50], "left"],
-    ] as const
-  ).forEach(([id, name, x, end, pip, side]) => {
-    const r = route(id);
-    const from: Pt = id === "other-addresses" ? [SX, SY] : [EX, SY];
-    const points: Pt[] = x === from[0] ? [from, [x, end]] : [from, [x + CH, SY], [x, SY + CH], [x, end]];
-    tracks.push({
-      route: id,
-      select: `route:${id}`,
-      group: null,
-      look: r.state === "used" ? "own" : "idle",
-      ...railOneDotted(r.state, state.gap, alwaysBlind(id)),
-      ...(id === "other-addresses" ? { holderInk: true as const } : {}),
-      leaves: true,
-      points,
+    // The routes out leave down, each ending in an arrow with its name left
+    // of it, the leftmost ending highest: Other addresses from the stem
+    // circle, Liquidity pools and DEX swaps from the small station; each pip
+    // on its upright run, its number on the side clear of the others.
+    texts.push({ text: "OUTSIDE LIQUITY", at: [EX - 10, SY - 16], anchor: "end", group: null, kind: "caps" });
+    (
+      [
+        ["other-addresses", "Other addresses", SX, SY + 178, [SX, SY + 84], "right"],
+        ["pools", "Liquidity pools", EX, SY + 134, [EX, SY + 114], "left"],
+        ["dex-swaps", "DEX swaps", EX - 24, SY + 90, [EX - 24, SY + 50], "left"],
+      ] as const
+    ).forEach(([id, name, x, end, pip, side]) => {
+      const r = route(id);
+      const from: Pt = id === "other-addresses" ? [SX, SY] : [EX, SY];
+      const points: Pt[] = x === from[0] ? [from, [x, end]] : [from, [x + CH, SY], [x, SY + CH], [x, end]];
+      tracks.push({
+        route: id,
+        select: `route:${id}`,
+        group: null,
+        look: r.state === "used" ? "own" : "idle",
+        ...railOneDotted(r.state, state.gap, alwaysBlind(id)),
+        ...(id === "other-addresses" ? { holderInk: true as const } : {}),
+        leaves: true,
+        points,
+      });
+      stations.push({
+        id,
+        select: `route:${id}`,
+        group: null,
+        at: [x, end],
+        shape: "arrow",
+        label: name,
+        labelAt: [x - 10, end - 4],
+        anchor: "end",
+      });
+      if (r.state === "used") counts.push({ ...own(`route:${id}`, [pip[0], pip[1]], r, null), side });
     });
-    stations.push({
-      id,
-      select: `route:${id}`,
-      group: null,
-      at: [x, end],
-      shape: "arrow",
-      label: name,
-      labelAt: [x - 10, end - 4],
-      anchor: "end",
-    });
-    if (r.state === "used") counts.push({ ...own(`route:${id}`, [pip[0], pip[1]], r, null), side });
-  });
+  }
 
   // The ways as chevrons cut into the lines (ui-jobs 1000): a one-way
   // flow's in place of its arrowhead. A route moves value both ways, and
@@ -957,7 +966,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   lanes.sort((a, b) => layer(a) - layer(b));
 
   return {
-    size: { w: FRAME_X + 305 + DX, h: GY + 50 },
+    size: { w: FRAME_X + 305 + DX, h: Math.max(GY + 50, hub.bar ? hub.bar.y + hub.bar.h + 24 : 0) },
     zones,
     ...(state.gap ? { gap: true as const } : {}),
     bands,
@@ -969,5 +978,91 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     rates: rateGroups,
     counts,
     texts,
+  };
+}
+
+/** The address as a bar (Miles, 14 Dec 2026, ui-jobs 1028): Aave's 1027
+ *  wallet bar on the Trove page's one-branch map. Each route leaves the
+ *  bar's right edge level with its row, so Borrow's Collateral and Debt
+ *  leave as a pair; the routes out leave its left edge below them all. The
+ *  full map keeps the row of circles. In place on `fan`, `tracks`,
+ *  `stations`, `counts` and `texts`. */
+function liquityBarHub(
+  fan: RailOneTrack[],
+  RX: number,
+  GY: number,
+  tracks: RailOneTrack[],
+  stations: RailOneStation[],
+  counts: RailOneCount[],
+  texts: RailOneText[],
+  route: (id: string) => { state: RailRouteState; n: number; words: string },
+  gap: RailGap | null,
+  alwaysBlind: (kind: LiquityRouteKind) => boolean,
+  own: (
+    select: string,
+    at: Pt,
+    r: { state: RailRouteState; n: number; words: string },
+    group: string | null,
+  ) => RailOneCount,
+): RailOneMapView["hub"] {
+  const W = 40;
+  const BAR_X = RX - W;
+  for (const t of fan) {
+    const away = t.route.startsWith("surplus:");
+    const k = away ? t.points.length - 1 : 0;
+    t.points[k] = [RX, t.points[k][1]];
+  }
+  const ys = fan.map((t) => t.points[0][1]);
+  const top = (ys.length ? Math.min(...ys) : 0) - 28;
+  const low = ys.length ? Math.max(...ys) : GY;
+  const circles = fan.map((t) => ({
+    at: [RX, t.points[0][1]] as Pt,
+    ...(t.look === "idle" ? { idle: true as const } : {}),
+  }));
+  // Below the lowest route, so no spur meets a route across the bar.
+  const SX = BAR_X - 96;
+  const out = [
+    ["other-addresses", "Other addresses"],
+    ["pools", "Liquidity pools"],
+    ["dex-swaps", "DEX swaps"],
+  ] as const;
+  const spurY = (i: number) => low + 64 + i * 36;
+  out.forEach(([id, name], i) => {
+    const sy = spurY(i);
+    const r = route(id);
+    const anyone = id === "other-addresses";
+    tracks.push({
+      route: id,
+      select: `route:${id}`,
+      group: null,
+      look: r.state === "used" ? "own" : "idle",
+      ...railOneDotted(r.state, gap, alwaysBlind(id)),
+      ...(anyone ? { holderInk: true as const, fades: true as const } : {}),
+      points: [
+        [SX, sy],
+        [BAR_X, sy],
+      ],
+    });
+    stations.push({
+      id,
+      select: `route:${id}`,
+      group: null,
+      at: [SX, sy],
+      shape: "arrow",
+      label: name,
+      labelAt: [BAR_X - 8, sy - 10],
+      anchor: "end",
+    });
+    if (r.state === "used") counts.push(own(`route:${id}`, [BAR_X - 24, sy], r, null));
+  });
+  texts.push({ text: "OUTSIDE LIQUITY", at: [BAR_X - 8, spurY(0) - 34], anchor: "end", group: null, kind: "caps" });
+  const foot = spurY(out.length - 1) + 24;
+  const RY = (top + foot) / 2;
+  return {
+    at: [RX, RY],
+    circles,
+    stem: [RX, RY],
+    label: [RX, top + 8],
+    bar: { x: BAR_X, y: top, w: W, h: foot - top },
   };
 }
