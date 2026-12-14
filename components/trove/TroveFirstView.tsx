@@ -373,9 +373,8 @@ export function FirstViewMapRow({
         {chosen ? (
           <div data-first-view-chosen="">{chosen}</div>
         ) : (
-          <p className="text-[15px] leading-7 text-rb-500">
-            Click on a line to select. A summary of its activity will appear here.
-          </p>
+          // No map: the page holds no read of the Trove (`mapOne` unset).
+          <p className="text-[15px] leading-7 text-rb-500">This Trove’s activity could not be read.</p>
         )}
       </div>
     </div>
