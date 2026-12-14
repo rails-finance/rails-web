@@ -50,7 +50,7 @@ A position has a page under its protocol. The shape depends on the protocol's fa
 | Euler V2 holdings, for example on Arbitrum | `/<chain>/euler-v2/position/<account>/<vault>` | `/arbitrum/euler-v2/position/<account>/<vault>` |
 | Vault products, for example Morpho, Aave V3 and Yearn | `/<chain>/<protocol>/vaults/<vault>` | `/ethereum/morpho/vaults/<vault-address>` |
 
-Several explorers fit no row, for example Uniswap V4, Aerodrome, Compound V3, Aave V4, Balancer and Alchemix. Reach their positions from the front door or the wallet page.
+Several explorers have shapes of their own, for example Compound V3, Aave V4 and Alchemix, and some liquidity explorers go by wallet, such as Uniswap V4, Aerodrome and Balancer V3. Reach their positions from the front door or the wallet page.
 
 A page that returns 404 can mean the position is outside the explorer's coverage or the path shape is wrong. Check the protocol's front door and its coverage page before drawing a conclusion.
 
@@ -81,4 +81,4 @@ Follow the steps below when you quote a figure.
 
 ## Cite the page
 
-End every answer with the URL of each page you read, in full, for example `https://rails.finance/ethereum/liquity-v2/trove/WETH/<id>`. A person can open the page and check every figure against its receipt.
+End every answer with the URL of each page you read, in full, for example `https://rails.finance/ethereum/liquity-v2/trove/WETH/<id>`. A person can open the page and check a figure against its receipt.
