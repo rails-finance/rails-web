@@ -180,6 +180,10 @@ export interface RailOneMapProps {
   /** Bands whose heads keep their own ink while something is lit: the
    *  position's, where the map opens with one lit (ui-jobs 987). */
   bright?: readonly string[];
+  /** Where the map sits on the screen, its classes; unset, the whole
+   *  screen. A Trove's expanded view (ui-jobs 1028) leaves room for the
+   *  Trove's segment beside it. */
+  place?: string;
 }
 
 export function RailOneMap({
@@ -200,6 +204,7 @@ export function RailOneMap({
   anatomy,
   onClose,
   bright,
+  place = "inset-0",
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -620,7 +625,7 @@ export function RailOneMap({
   return (
     <div
       ref={root}
-      className={`${RAIL_MAP_VARS} ${ONE_VARS} fixed inset-0 z-[var(--z-modal)] overflow-hidden bg-background`}
+      className={`${RAIL_MAP_VARS} ${ONE_VARS} fixed ${place} z-[var(--z-modal)] overflow-hidden bg-background`}
       style={{
         ["--one-z" as string]: String(first.xf.z),
         ["--one-k" as string]: String(1 / Math.sqrt(first.xf.z)),

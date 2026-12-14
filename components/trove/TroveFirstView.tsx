@@ -9,7 +9,7 @@
 // full page (`?view=detail`) keeps the deeper parts until the layout settles.
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode, type RefObject } from "react";
 import { ArrowDown, Box, Maximize } from "lucide-react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
@@ -349,17 +349,21 @@ export function TroveFirstView({
 }
 
 /** The first view's map row: the drawing at the left with the round button
- *  to the full map at its corner, and at the right the side panel, which
+ *  to the full map (or the expanded view) at its corner, and at the right the side panel, which
  *  says what is pressed on the map (`chosen`) or how to press. */
 export function FirstViewMapRow({
   drawing,
   chosen,
   mapHref,
+  expand,
   onClear,
 }: {
   drawing: ReactNode;
   chosen: ReactNode;
   mapHref: string | null;
+  /** The round button opens the expanded view over the page in place of
+   *  following `mapHref` (ui-jobs 1028); a modified click still follows it. */
+  expand?: { ref: RefObject<HTMLAnchorElement | null>; onExpand: () => void };
   onClear?: () => void;
 }) {
   return (
@@ -368,7 +372,13 @@ export function FirstViewMapRow({
         {drawing}
         {mapHref && (
           <Link
+            ref={expand?.ref}
             href={mapHref}
+            onClick={(e) => {
+              if (!expand || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              expand.onExpand();
+            }}
             aria-label="Open the full Liquity V2 map"
             title="Open the full map"
             className="absolute -bottom-5 right-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring"

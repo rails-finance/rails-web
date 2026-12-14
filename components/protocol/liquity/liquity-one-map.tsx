@@ -61,6 +61,8 @@ export function LiquityOneMap({
   onClose,
   bright,
   anyone = false,
+  branches,
+  place,
 }: {
   model: RailModel;
   /** The address the map is drawn for. */
@@ -87,8 +89,23 @@ export function LiquityOneMap({
   /** The protocol map (ui-jobs 1028): drawn for no address, every sheet
    *  says what the part does, none an address's part in it. */
   anyone?: boolean;
+  /** The branches drawn, by key; unset, every branch. A Trove's expanded
+   *  view draws its own (ui-jobs 1028). */
+  branches?: readonly string[];
+  /** Where the map sits on the screen (`RailOneMap`'s `place`). */
+  place?: string;
 }) {
-  const cfg = LIQUITY_V2_RAIL_CONFIG;
+  const key = branches?.join(",") ?? "";
+  const cfg = useMemo(
+    () =>
+      key
+        ? {
+            ...LIQUITY_V2_RAIL_CONFIG,
+            branches: LIQUITY_V2_RAIL_CONFIG.branches.filter((b) => key.split(",").includes(b.key)),
+          }
+        : LIQUITY_V2_RAIL_CONFIG,
+    [key],
+  );
   const view = useMemo(
     () => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved), { bar: true, anyone }),
     [cfg, model, unserved, anyone],
@@ -123,6 +140,7 @@ export function LiquityOneMap({
       onClose={onClose}
       bright={bright}
       anatomy="O13.19"
+      place={place}
     />
   );
 }
