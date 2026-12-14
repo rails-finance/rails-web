@@ -802,7 +802,7 @@ export function RailOneMap({
           style={{ background: "var(--one-float)" }}
           data-one-sheet-empty=""
         >
-          <p className="text-[15px] leading-7 text-rb-500">Click a line or a station to see what it does.</p>
+          <p className="text-[15px] leading-7 text-rb-500">Press a line or a station to see what it does.</p>
         </div>
       )}
       {open && (
