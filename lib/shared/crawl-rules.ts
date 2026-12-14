@@ -133,6 +133,14 @@ export const PREVIEW_AGENTS = [
 
 export const PREVIEW_CLOSED_PATHS: string[] = ["/api/", "/wallet/", "/export/", "/*_rsc=", "/*.rsc"];
 
+/** The user-triggered fetchers (ui-jobs 1030; Miles, 14 Dec 2026: "yes, open 1030"). Each
+ *  fetches one page on a person's request and feeds no index, so their group opens the
+ *  wallet and position pages and closes the api, exports and router payloads. Their
+ *  vendors' search crawlers and training crawlers keep CLOSED_PATHS. */
+export const USER_FETCH_AGENTS = ["Claude-User", "ChatGPT-User", "Perplexity-User"];
+
+export const USER_FETCH_CLOSED_PATHS: string[] = ["/api/", "/export/", "/*_rsc=", "/*.rsc"];
+
 /** The open pages Vercel's cache serves (next.config.ts `headers()`), as Next route
  *  sources. crawl-rules.test.mjs fails when a page keyed by a wallet or a position
  *  matches one. */
