@@ -23,6 +23,7 @@ const Q = await import("../../lib/liquity-v2/rail-map.ts");
 const O = await import("../../lib/liquity-v2/rail-one-map.ts");
 const L = await import("../../lib/shared/rail-map/layout.ts");
 const M = await import("../../lib/shared/rail-map/one-map.ts");
+const ST = await import("../../lib/shared/rail-map/one-stretch.ts");
 
 const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}` };
 const read = (name) =>
@@ -971,4 +972,37 @@ test("the Trove page's frame (ui-jobs 1028): the bars, Collateral and Debt into 
   }
   for (const s of v.stations) assert.ok((s.stops ?? [s.at]).some(inBox), `${s.id} in the frame`);
   assert.ok(box.w / box.h > 2, "wider than twice its height");
+});
+
+test("the Trove frame spread taller (railOneStretch, Miles 14 Dec 2026): places move from the frame's top, sizes and x stay; 1 leaves the view", () => {
+  const j = read("trove-page");
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+  const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
+  const whole = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), {
+    bar: true,
+    trove: true,
+  });
+  const { view: v, box } = O.liquityTroveFrame(whole, "weth");
+  assert.equal(ST.railOneStretch(v, box.y, 1), v);
+  const k = 1.25;
+  const s = ST.railOneStretch(v, box.y, k);
+  const y = (n) => box.y + (n - box.y) * k;
+  assert.equal(s.hub.bar.y, y(v.hub.bar.y));
+  assert.equal(s.hub.bar.h, v.hub.bar.h * k);
+  assert.equal(s.hub.bar.w, v.hub.bar.w);
+  assert.equal(s.wall.box.h, v.wall.box.h * k);
+  for (const [a, b] of v.tracks.map((t, i) => [t, s.tracks[i]]))
+    assert.deepEqual(
+      b.points,
+      a.points.map(([px, py]) => [px, y(py)]),
+    );
+  const t0 = v.stations.find((x) => x.id === "troves:weth");
+  const t1 = s.stations.find((x) => x.id === "troves:weth");
+  assert.deepEqual(t1.at, [t0.at[0], y(t0.at[1])]);
+  for (const [a, b] of v.icons.map((c, i) => [c, s.icons[i]])) assert.equal(b.at[1], y(a.at[1]));
+  // A level chevron keeps its angle; a slanted one turns steeper.
+  for (const [a, b] of v.lanes.flatMap((l, i) => (l.chevrons ?? []).map((c, n) => [c, s.lanes[i].chevrons[n]]))) {
+    if (a.angle % 180 === 0) assert.equal(b.angle, a.angle);
+    else if (a.angle % 90 !== 0) assert.notEqual(b.angle, a.angle);
+  }
 });
