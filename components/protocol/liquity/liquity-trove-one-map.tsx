@@ -120,8 +120,9 @@ function Drawn({
   const lineName = line ? liquityLineName(line) : null;
   const heading = line ? (lineName ? `${lineName} events` : "Events on this line") : "Trove events";
   const toFull = lineName ? `${lineName} events in the full activity timeline` : "The full activity timeline";
-  // The lines the listed events moved on are lit.
-  const lit = useMemo(() => [...new Set(rows.flatMap((e) => e.lines))], [rows]);
+  // Every line the chosen part's events moved on is lit, the rows past the
+  // list's room included: the Trove's whole activity on its own.
+  const lit = useMemo(() => [...new Set(all.flatMap((e) => e.lines))], [all]);
   // The round button opens the expanded view over the page (`?map`, the
   // position map layer's history and focus rules); focus returns to it.
   const button = useRef<HTMLAnchorElement>(null);
