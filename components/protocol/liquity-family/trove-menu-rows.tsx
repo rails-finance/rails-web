@@ -79,7 +79,7 @@ export function TroveLinkRow({ pagePath }: { pagePath: string }) {
 const ID_TOOL = `${CTRL_GHOST} ${CTRL_OFF} relative size-8 rounded-md focus-ring`;
 
 /** Beside the Trove's ID on the first view (Miles, 14 Dec 2026): copy the
- *  ID, save the Trove, and its NFT on OpenSea. */
+ *  ID, save the Trove, and its NFT on Etherscan. */
 export function TroveIdTools({
   troveId,
   nftUrl,
@@ -114,8 +114,8 @@ export function TroveIdTools({
           href={nftUrl}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="The Trove NFT on OpenSea"
-          title="The Trove NFT on OpenSea"
+          aria-label="The Trove NFT on Etherscan"
+          title="The Trove NFT on Etherscan"
           className={ID_TOOL}
           data-first-view-nft=""
         >

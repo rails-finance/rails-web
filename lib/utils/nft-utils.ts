@@ -23,3 +23,12 @@ export function getTroveNftUrl(collateralType: string, troveId: string): string 
 
   return `https://opensea.io/item/ethereum/${contractAddress}/${troveId}`;
 }
+
+/** The Trove NFT's page on Etherscan (the chain's record of the token: its
+ *  holder and transfers), beside the Trove's ID on its page (ui-jobs 1028).
+ *  Null where the branch's contract address is not a whole address. */
+export function getTroveNftExplorerUrl(collateralType: string, troveId: string): string | null {
+  const contractAddress = getNftContractAddress(collateralType);
+  if (!contractAddress || !/^0x[0-9a-f]{40}$/i.test(contractAddress) || !troveId) return null;
+  return `https://etherscan.io/nft/${contractAddress}/${troveId}`;
+}

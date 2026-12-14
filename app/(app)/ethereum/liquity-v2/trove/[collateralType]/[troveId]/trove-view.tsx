@@ -33,7 +33,7 @@ import { liquitySpine } from "@/components/protocol/liquity/liquity-spine";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
 import { DetailMenu } from "@/components/shared/position-card";
 import { TroveIdTools, TroveLinkRow } from "@/components/protocol/liquity-family/trove-menu-rows";
-import { getTroveNftUrl } from "@/lib/utils/nft-utils";
+import { getTroveNftExplorerUrl } from "@/lib/utils/nft-utils";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
@@ -743,7 +743,7 @@ export default function TroveView({
               idTools={
                 <TroveIdTools
                   troveId={troveId}
-                  nftUrl={getTroveNftUrl(troveData.collateralType, troveData.id)}
+                  nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
                   identityText={identityText}
                   name={troveName}
                 />
