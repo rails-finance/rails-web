@@ -29,7 +29,7 @@ Every path below is relative to https://rails.finance. `<chain>` and `<protocol>
 
 | Page | Pattern | Example |
 |---|---|---|
-| A wallet, across protocols and chains | `/wallet/<address-or-ens>` | `/wallet/vitalik.eth` |
+| A wallet, across protocols and chains | `/wallet/<address-or-ens>` | `/wallet/<name>.eth` |
 | A protocol's front door | `/<chain>/<protocol>` | `/ethereum/liquity-v2` |
 | How the protocol works | `/<chain>/<protocol>/info` | `/ethereum/liquity-v2/info` |
 | How deep each explorer goes | `/coverage/<chain>` | `/coverage/ethereum` |
@@ -69,7 +69,7 @@ Every number on a position page carries a receipt. The receipt says where the fi
 - a derived figure was computed, and the receipt gives the formula and the inputs it used, each tagged by its own source
 - an off-chain figure came from outside the chain, such as a price feed, and the receipt says so
 
-On the page, an underlined figure has a receipt. The page's provenance inspector opens it: arm the inspector, then pick the figure. A page also states the block it was read at. Details are at https://rails.finance/about/provenance.
+The page's text gives each figure and the block or time it was read at. The receipts open in a browser, through the page's provenance inspector, so when you read the page as text, point the person to the page to see a figure's receipt. How receipts work is at https://rails.finance/about/provenance.
 
 When you quote a figure:
 
