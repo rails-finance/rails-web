@@ -43,6 +43,21 @@ export function useTimelineScale() {
   return useContext(TimelineScaleContext);
 }
 
+/** A smaller spine for a list beside other content (the Trove page's first
+ *  view): the same nodes at a 22px glyph. Its container sets `.spine-grid`'s
+ *  columns to match (`SPINE_SMALL_GRID`). */
+const SMALL_SCALE: TimelineScale = {
+  ...TIMELINE_SCALE,
+  tokenSize: 22,
+  arrowSize: 12,
+  gridCols: "1fr 12px 22px 12px 1fr",
+};
+export const SPINE_SMALL_GRID = { "--spine-arrow": "12px", "--spine-glyph": "22px" } as React.CSSProperties;
+
+export function SmallSpineScale({ children }: { children: React.ReactNode }) {
+  return <TimelineScaleContext.Provider value={SMALL_SCALE}>{children}</TimelineScaleContext.Provider>;
+}
+
 // ── Single-wallet suppression ───────────────────────────────────────────
 
 const SingleWalletContext = createContext(false);

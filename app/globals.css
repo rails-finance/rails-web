@@ -593,7 +593,7 @@ body {
      arrow and value (components/shared/spine-column.tsx). */
   .spine-grid {
     display: grid;
-    grid-template-columns: 1fr 18px 32px 18px 1fr;
+    grid-template-columns: 1fr var(--spine-arrow, 18px) var(--spine-glyph, 32px) var(--spine-arrow, 18px) 1fr;
     align-items: center;
     justify-items: center;
   }

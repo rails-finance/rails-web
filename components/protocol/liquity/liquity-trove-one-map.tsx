@@ -24,6 +24,7 @@ import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
 import { anyoneSheet, LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { formatDate, formatDateShortYear } from "@/lib/date";
+import { SmallSpineScale, SPINE_SMALL_GRID } from "@/components/shared/activity-timeline";
 import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
 import { liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
@@ -61,7 +62,7 @@ export interface TroveLineEvent {
  *  shows. */
 const ROWS_MIN = 3;
 const ROWS_STACKED = 5;
-const NODE_H = 33;
+const NODE_H = 24;
 const ROW_PAD = 16;
 /** Beside the map, the footer link's height under the list, and a pressed
  *  line's words over the list. */
@@ -316,38 +317,48 @@ function troveLineWords(sel: string, one: LiquityTroveOne, view: RailOneMapView)
 }
 
 /** The side panel's events as a small timeline (Miles, 14 Dec 2026): each
- *  row's nodes are the timeline card's spine column (`SpineColumn`, bare),
+ *  row's nodes are the timeline card's spine column (`SpineColumn`, bare,
+ *  at the small scale),
  *  on a line down the rows, then the label and the date. A row opens the
  *  event in the full timeline. */
 function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
   return (
     // The whole row is the link, so the chips drop their filter press.
     <SpineRowContext.Provider value={MINI_ROW}>
-      <ol className="relative" data-first-view-mini-timeline="" data-prov-exempt="the timeline rows' spine amounts">
-        <span
-          className="absolute bottom-6 left-[6rem] top-6 w-px"
-          style={{ backgroundColor: SPINE_COLORS.default }}
-          aria-hidden="true"
-        />
-        {rows.map((e) => (
-          <li key={e.id}>
-            <Link
-              href={e.href}
-              className="group flex items-center gap-3 rounded-sm focus-ring"
-              data-first-view-line-event={e.lines.join(" ")}
-            >
-              <span className="w-[12rem] shrink-0 py-2">
-                {/* The receipt stays on the card: a Prov is a button, and the row a link. */}
-                <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm text-rb-400 group-hover:text-foreground">{e.label}</span>
-              <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
-                {formatDateShortYear(e.timestamp)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ol>
+      <SmallSpineScale>
+        <ol
+          className="relative"
+          style={SPINE_SMALL_GRID}
+          data-first-view-mini-timeline=""
+          data-prov-exempt="the timeline rows' spine amounts"
+        >
+          <span
+            className="absolute bottom-6 left-[6rem] top-6 w-px"
+            style={{ backgroundColor: SPINE_COLORS.default }}
+            aria-hidden="true"
+          />
+          {rows.map((e) => (
+            <li key={e.id}>
+              <Link
+                href={e.href}
+                className="group flex items-center gap-3 rounded-sm focus-ring"
+                data-first-view-line-event={e.lines.join(" ")}
+              >
+                <span className="w-[12rem] shrink-0 py-2">
+                  {/* The receipt stays on the card: a Prov is a button, and the row a link. */}
+                  <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm text-rb-400 group-hover:text-foreground">
+                  {e.label}
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
+                  {formatDateShortYear(e.timestamp)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </SmallSpineScale>
     </SpineRowContext.Provider>
   );
 }
