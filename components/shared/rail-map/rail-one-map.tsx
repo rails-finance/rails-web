@@ -14,9 +14,11 @@
 // following the zoom between a floor and a cap; strokes follow the zoom's
 // square root. Route names fade in once the map comes to rest. Pressing a
 // part, or Enter on it from the keyboard, greys the rest, draws the chosen
-// part in full, moves the map to the top half and raises a sheet with the
-// family's content for it; its X and Escape close it and focus returns to
-// the part. A part reached by Tab is moved into view. Parts the family marks
+// part in full and fills the panel with the family's content for it: from
+// md up the panel stands at the right whether or not a part is chosen, so
+// the map holds still (Miles, 14 Dec 2026); on a phone the map moves to the
+// top half and a sheet rises under it. Its X and Escape close it and focus
+// returns to the part. A part reached by Tab is moved into view. Parts the family marks
 // (a transaction's routes) are lit the same way while nothing is chosen.
 // The family supplies its view, which parts a selection lights besides
 // itself, each selection's sheet, its key, its cards' lines, the parts it
@@ -552,8 +554,9 @@ export function RailOneMap({
       opener.current = from;
       const p = railOnePointOf(view, s);
       if (!p) return;
-      // Centre it in what the map keeps while the sheet is up: the top half
-      // on a phone, left of the panel from md up.
+      // On a phone, centre it in the top half the map keeps while the sheet
+      // is up; from md up the panel is already there and the map holds.
+      if (window.matchMedia("(min-width: 768px)").matches) return;
       frame(() => glide(centred(p, Math.max(xf.current.z, Math.min(1, bounds.current.max)))));
     },
     [centred, frame, glide, view],
@@ -661,7 +664,7 @@ export function RailOneMap({
       <div
         ref={surface}
         className={`absolute left-0 top-0 touch-none select-none overflow-hidden ${
-          open ? "right-0 h-1/2 md:right-[380px] md:h-full" : "right-0 h-full"
+          open ? "right-0 h-1/2 md:right-[380px] md:h-full" : "right-0 h-full md:right-[380px]"
         }`}
         data-one-surface=""
         style={{ cursor: "grab" }}
@@ -725,11 +728,7 @@ export function RailOneMap({
       )}
 
       {/* The pill of controls, top right. */}
-      <div
-        className={`absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--one-float)] p-1 shadow-md md:right-4 md:top-4 dark:border-rb-800 ${
-          open ? "md:right-[396px]" : ""
-        }`}
-      >
+      <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--one-float)] p-1 shadow-md md:right-[396px] md:top-4 dark:border-rb-800">
         {recency && (
           <span className="hidden pl-2 text-xs text-rb-500 md:inline-flex" data-one-recency="">
             {recency}
@@ -796,6 +795,16 @@ export function RailOneMap({
         </div>
       )}
 
+      {/* From md up the panel stands empty until a part is chosen. */}
+      {!open && (
+        <div
+          className="absolute right-0 top-0 hidden h-full w-[380px] border-l border-rb-200 px-5 pt-4 md:block dark:border-rb-800"
+          style={{ background: "var(--one-float)" }}
+          data-one-sheet-empty=""
+        >
+          <p className="text-[15px] leading-7 text-rb-500">Click a line or a station to see what it does.</p>
+        </div>
+      )}
       {open && (
         <Sheet
           onClose={close}
