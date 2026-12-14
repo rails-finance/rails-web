@@ -11,7 +11,7 @@
 // over the page: this segment beside its whole branch.
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
 import { PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
@@ -55,18 +55,17 @@ export interface TroveLineEvent {
   timestamp: number;
 }
 
-/** The panel's rows beside the map: as many as the map's height holds,
- *  never fewer than this; stacked, `ROWS_STACKED`. A row is `NODE_H` tall
- *  for each node on its spine, and `ROW_PAD` between rows, where the line
- *  shows. */
+/** The panel's rows beside the map: as many of the first `ROWS_MAX` as the
+ *  map's height holds, measured as drawn (`MiniTimeline`), never fewer than
+ *  `ROWS_MIN`; stacked, `ROWS_STACKED`. */
 const ROWS_MIN = 3;
+const ROWS_MAX = 12;
 const ROWS_STACKED = 5;
-const NODE_H = 24;
-const ROW_PAD = 16;
-/** Beside the map, the list's heading over it and the round button under
- *  it. */
-const HEAD_H = 40;
-const FOOT_H = 64;
+/** Beside the map, the list's heading over it, and room at its foot for
+ *  the round button, which hangs below the panel as the map's expand
+ *  button does; the last row's date, centred in the row, clears it. */
+const HEAD_H = 36;
+const FOOT_H = 16;
 
 export function LiquityTroveOneMap({
   data,
@@ -104,17 +103,8 @@ function Drawn({
   // many rows as it holds.
   const [mapH, setMapH] = useState<number | null>(null);
   const all = line ? events.filter((e) => e.lines.includes(line)) : events;
-  const rows = useMemo(() => {
-    if (mapH == null) return all.slice(0, ROWS_STACKED);
-    let room = mapH - HEAD_H - FOOT_H;
-    let n = 0;
-    for (const e of all) {
-      room -= spineNodes(e.spine) * NODE_H + ROW_PAD;
-      if (room < 0 && n >= ROWS_MIN) break;
-      n++;
-    }
-    return all.slice(0, n);
-  }, [all, mapH, line]);
+  const rows = useMemo(() => all.slice(0, mapH == null ? ROWS_STACKED : ROWS_MAX), [all, mapH]);
+  const room = mapH == null ? null : mapH - HEAD_H - FOOT_H;
   // The list's heading names the chosen line; the button under it opens
   // the full timeline filtered to it, or the whole of it.
   const lineName = line ? liquityLineName(line) : null;
@@ -133,7 +123,7 @@ function Drawn({
         mapHref={one.href}
         expand={{ ref: button, onExpand: show }}
         chosen={
-          <div className="flex h-full flex-col" data-first-view-lines="">
+          <div className="relative flex h-full flex-col" data-first-view-lines="">
             <h3 className="mb-3 text-base font-semibold text-rb-400" data-first-view-lines-heading="">
               {heading}
             </h3>
@@ -142,18 +132,20 @@ function Drawn({
                 {line ? "No activity on this line for this Trove." : "No activity read for this Trove."}
               </p>
             ) : (
-              <MiniTimeline rows={rows} />
+              <MiniTimeline key={`${line}:${room}`} rows={rows} room={room} />
             )}
             {line === "holder" && one.others && <OtherProtocols others={one.others} />}
             {/* The full timeline, filtered to the chosen line (`?line=`),
                 where the list holds any of it; stacked, centred under the
-                list (Miles, 14 Dec 2026). */}
+                list (Miles, 14 Dec 2026); beside the map, hung on the
+                panel's foot level with the map's expand button, so the
+                list keeps the room above it. */}
             {rows.length > 0 && (
               <Link
                 href={line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref}
                 aria-label={toFull}
                 title={toFull}
-                className="mt-4 flex size-12 shrink-0 items-center justify-center self-center lg:mt-auto rounded-full bg-black text-white ring-1 ring-rb-700 focus-ring lg:self-end"
+                className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 focus-ring lg:absolute lg:-bottom-[22px] lg:right-0 lg:mt-0"
                 data-first-view-detail=""
               >
                 <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
@@ -318,12 +310,23 @@ function TroveExpanded({ one, onClose }: { one: LiquityTroveOne; onClose: () => 
  *  on a line down the rows, then the label and the date. Its sides are
  *  cut to the amounts they hold (`[data-first-view-mini-timeline]`,
  *  app/globals.css), so the label has the room. */
-function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
+function MiniTimeline({ rows, room }: { rows: readonly TroveLineEvent[]; room: number | null }) {
+  // Beside the map, the rows are drawn once and measured before paint; the
+  // ones past `room` are dropped. A new room or line remounts the list.
+  const list = useRef<HTMLOListElement>(null);
+  const [shown, setShown] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (room == null || !list.current) return;
+    const items = [...list.current.querySelectorAll<HTMLElement>(":scope > li")];
+    const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room).length;
+    setShown(Math.max(ROWS_MIN, n));
+  }, [room]);
   return (
     // The chips draw no filter press: the list filters nothing.
     <SpineRowContext.Provider value={MINI_ROW}>
       <SmallSpineScale>
         <ol
+          ref={list}
           className="relative"
           style={SPINE_SMALL_GRID}
           data-first-view-mini-timeline=""
@@ -334,7 +337,7 @@ function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
             style={{ backgroundColor: SPINE_COLORS.default }}
             aria-hidden="true"
           />
-          {rows.map((e) => (
+          {rows.slice(0, shown ?? rows.length).map((e) => (
             <li key={e.id} className="flex items-center gap-3" data-first-view-line-event={e.lines.join(" ")}>
               <span className="shrink-0 py-2">
                 {/* The receipts stay on the timeline's cards. */}
@@ -353,14 +356,6 @@ function MiniTimeline({ rows }: { rows: readonly TroveLineEvent[] }) {
 }
 
 const MINI_ROW: SpineRowSlot = { target: true, byOwner: true };
-
-/** How many nodes an event's spine stacks: its warning legs, its token rows
- *  and an opening's rate below them, else one. */
-function spineNodes(spine: SpineColumnProps): number {
-  if (spine.icon === "warning") return Math.max(1, spine.warningLegs?.length ?? 0);
-  if (spine.icon || !spine.tokens?.length) return 1;
-  return spine.tokens.length + (spine.rateSpan ? 1 : 0);
-}
 
 /** The wallet bar's sheet on the Trove page (Miles, 14 Dec 2026): the
  *  owner's positions in the other protocols Rails tracks, each opening the
