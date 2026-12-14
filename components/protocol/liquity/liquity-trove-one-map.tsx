@@ -63,9 +63,8 @@ export interface TroveLineEvent {
 const ROWS_MIN = 3;
 const ROWS_STACKED = 5;
 const LEG_H = 30;
-/** Beside the map, the heading's height over it, the footer link's under
- *  the list, and a pressed line's words over the list. */
-const HEAD_H = 40;
+/** Beside the map, the footer link's height under the list, and a pressed
+ *  line's words over the list. */
 const FOOT_H = 44;
 const WORDS_H = 64;
 
@@ -107,7 +106,7 @@ function Drawn({
   const all = line ? events.filter((e) => e.lines.includes(line)) : events;
   const rows = useMemo(() => {
     if (mapH == null) return all.slice(0, ROWS_STACKED);
-    let room = mapH + HEAD_H - FOOT_H - (line ? WORDS_H : 0);
+    let room = mapH - FOOT_H - (line ? WORDS_H : 0);
     let n = 0;
     for (const e of all) {
       room -= Math.max(1, e.legs.length) * LEG_H;

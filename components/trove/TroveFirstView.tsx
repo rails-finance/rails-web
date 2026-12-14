@@ -327,8 +327,10 @@ export function FirstViewMapRow({
   onClear?: () => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div className="min-w-0">
+    // The heading in the first row over the map; the panel beside the map
+    // from its top (Miles, 14 Dec 2026), under it when stacked.
+    <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-xl font-light text-rb-400">
             <Tipped
@@ -349,6 +351,8 @@ export function FirstViewMapRow({
             </button>
           )}
         </div>
+      </div>
+      <div className="min-w-0 lg:col-start-1 lg:row-start-2">
         <div className="relative" data-first-view-map="">
           {drawing}
           {mapHref && (
@@ -369,7 +373,7 @@ export function FirstViewMapRow({
           )}
         </div>
       </div>
-      <div data-first-view-map-panel="" aria-live="polite">
+      <div className="mt-8 lg:col-start-2 lg:row-start-2 lg:mt-0" data-first-view-map-panel="" aria-live="polite">
         {chosen ? (
           <div data-first-view-chosen="">{chosen}</div>
         ) : (
