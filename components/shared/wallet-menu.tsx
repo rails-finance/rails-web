@@ -23,9 +23,7 @@ import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
 import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
-import { CTRL_GHOST, CTRL_OFF, HOVER_TOOLS, OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
-
-const HEAD_TOOL = `${CTRL_GHOST} ${CTRL_OFF} relative size-8 shrink-0 rounded-md focus-ring`;
+import { HEAD_TOOL, HOVER_TOOLS, OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -210,7 +208,7 @@ export function WalletMenu({
             </span>
           )}
         </h1>
-        <span className={`flex shrink-0 items-center gap-0.5 ${HOVER_TOOLS}`} data-wallet-tools="">
+        <span className={HOVER_TOOLS} data-wallet-tools="" data-head-tools="">
           <button type="button" onClick={copyAddress} aria-label={copyLabel} title={copyLabel} className={HEAD_TOOL}>
             {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
           </button>

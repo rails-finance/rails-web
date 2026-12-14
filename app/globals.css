@@ -2704,3 +2704,43 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
     fill: var(--rail-router-hover);
   }
 }
+
+/* A heading's tools (HOVER_TOOLS, lib/shared/ui-grammar.ts): on a screen
+   that can hover, unseen until their row is hovered or holds focus, then
+   each grows in, left to right; they leave together. */
+@media (hover: hover) {
+  [data-head-tools] > * {
+    opacity: 0;
+    scale: 0.85;
+    transition-property: opacity, scale, background-color;
+    transition-duration: 200ms;
+    transition-timing-function: ease-in;
+  }
+  .group\/head:hover [data-head-tools] > *,
+  .group\/head:focus-within [data-head-tools] > * {
+    opacity: 1;
+    scale: 1;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+  }
+  .group\/head:hover [data-head-tools] > :nth-child(2),
+  .group\/head:focus-within [data-head-tools] > :nth-child(2) {
+    transition-delay: 40ms;
+  }
+  .group\/head:hover [data-head-tools] > :nth-child(3),
+  .group\/head:focus-within [data-head-tools] > :nth-child(3) {
+    transition-delay: 80ms;
+  }
+  .group\/head:hover [data-head-tools] > :nth-child(n + 4),
+  .group\/head:focus-within [data-head-tools] > :nth-child(n + 4) {
+    transition-delay: 120ms;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  [data-head-tools] > *,
+  .group\/head:hover [data-head-tools] > *,
+  .group\/head:focus-within [data-head-tools] > * {
+    scale: 1;
+    transition: none;
+  }
+}

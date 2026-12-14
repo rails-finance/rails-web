@@ -68,13 +68,15 @@ export const START_CTA =
 
 export const CTRL_GHOST = "inline-flex items-center justify-center transition-colors cursor-pointer";
 
-/** A heading's tools (copy, save, links) shown on hover (Miles, 14 Dec
- *  2026): on a screen that can hover they wait unseen, keeping their room,
- *  and fade in while the heading row (`HOVER_ROW`) is hovered or holds
- *  focus; on a touch screen they always show. */
+/** A heading's tools (copy, save, links), each in a dark circle (Miles,
+ *  14 Dec 2026): on a screen that can hover they wait unseen, keeping their
+ *  room, and grow in one after another while the heading row (`HOVER_ROW`)
+ *  is hovered or holds focus; on a touch screen they always show. The
+ *  motion is `[data-head-tools]` in app/globals.css. */
 export const HOVER_ROW = "group/head";
-export const HOVER_TOOLS =
-  "transition-opacity duration-200 motion-reduce:transition-none [@media(hover:hover)]:opacity-0 group-hover/head:opacity-100 group-focus-within/head:opacity-100";
+export const HOVER_TOOLS = "flex shrink-0 items-center gap-1.5";
+export const HEAD_TOOL =
+  "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring";
 
 /** Idle in-place control: muted, gains a soft fill + foreground on hover. */
 export const CTRL_OFF = "text-rb-500 hover:bg-[var(--surface-row-hover)] dark:hover:bg-rb-800 hover:text-foreground";

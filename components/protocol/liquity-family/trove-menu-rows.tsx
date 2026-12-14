@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Check, Copy, Image as ImageIcon, Link2 } from "lucide-react";
 import { SavePositionButton } from "@/components/shared/saved-items";
-import { CTRL_GHOST, CTRL_OFF, HOVER_TOOLS } from "@/lib/shared/ui-grammar";
+import { HEAD_TOOL, HOVER_TOOLS } from "@/lib/shared/ui-grammar";
 import { Icon } from "@/components/icons/icon";
 import { shortPositionId } from "@/lib/shared/position-name";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -78,8 +78,6 @@ export function TroveLinkRow({ pagePath }: { pagePath: string }) {
   );
 }
 
-const ID_TOOL = `${CTRL_GHOST} ${CTRL_OFF} relative size-8 rounded-md focus-ring`;
-
 /** Beside the Trove's ID on the first view (Miles, 14 Dec 2026): copy the
  *  ID, save the Trove, and its NFT on Etherscan. */
 export function TroveIdTools({
@@ -96,13 +94,13 @@ export function TroveIdTools({
   const [copied, copy] = useCopied();
   const copyLabel = copied === "id" ? "Copied" : "Copy the Trove ID";
   return (
-    <span className={`flex items-center gap-0.5 ${HOVER_TOOLS}`} data-first-view-id-tools="">
+    <span className={HOVER_TOOLS} data-first-view-id-tools="" data-head-tools="">
       <button
         type="button"
         onClick={() => copy("id", troveId)}
         aria-label={copyLabel}
         title={copyLabel}
-        className={ID_TOOL}
+        className={HEAD_TOOL}
       >
         {copied === "id" ? (
           <Check className="size-4" aria-hidden="true" />
@@ -110,7 +108,7 @@ export function TroveIdTools({
           <Copy className="size-4" aria-hidden="true" />
         )}
       </button>
-      <SavePositionButton identityText={identityText} name={name} noun="Trove" className={ID_TOOL} />
+      <SavePositionButton identityText={identityText} name={name} noun="Trove" className={HEAD_TOOL} />
       {nftUrl && (
         <a
           href={nftUrl}
@@ -118,7 +116,7 @@ export function TroveIdTools({
           rel="noopener noreferrer"
           aria-label="The Trove NFT on Etherscan"
           title="The Trove NFT on Etherscan"
-          className={ID_TOOL}
+          className={HEAD_TOOL}
           data-first-view-nft=""
         >
           <ImageIcon className="size-4" aria-hidden="true" />
