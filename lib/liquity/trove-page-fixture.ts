@@ -9,11 +9,11 @@ import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
 import type { TroveTail } from "./trove-page-data";
 
-const NAMES = new Set(["sample"]);
+const NAMES = new Set(["sample", "sample2"]);
 
 /** The rail-map fixture beside each Trove fixture: its owner's answer
  *  (scripts/fixtures/liquity-v2-rail-map/<name>.json). */
-const MAP_FIXTURES: Record<string, string> = { sample: "trove-page" };
+const MAP_FIXTURES: Record<string, string> = { sample: "trove-page", sample2: "trove-page-2" };
 
 /** The map fixture the Trove fixture `name` pairs with, or null. */
 export function troveMapFixture(name: string | null | undefined): string | null {
