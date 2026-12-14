@@ -183,6 +183,12 @@ const wheelOf = (pts: readonly (readonly [number, number])[]) => {
   return { at, half: Math.max(...pts.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1]))) };
 };
 
+/** A wheel's tyre, as wide as a station's white. */
+const TYRE = RAIL_ONE_STATION.r;
+/** A wheel's radius `k` (scaled as a station is) out from its hole, which
+ *  reaches the farthest stop and is never under a station's radius. */
+const wheelR = (half: number, k: number) => `calc(max(${half}px, ${RAIL_ONE_STATION.r}px * ${KM}) + ${k}px * ${KM})`;
+
 /** A count standing on an asset's icon, or over a row of them bunched. */
 const iconed = (view: RailOneMapView, c: RailOneCount) =>
   (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
@@ -855,29 +861,23 @@ export function Drawing({
           const d = stationD(pts);
           if (s.wheel) {
             const w = wheelOf(pts);
-            // The border and the tyre a station's ring and white at any
-            // size; the hub a ring of ink round the canvas.
-            const rim = (k: number) => ({ r: `calc(${w.half}px + ${k}px * ${KM})` }) as React.CSSProperties;
+            // A hoop: the canvas through its middle, an inner and an outer
+            // border of ink, the white tyre between; the borders and the
+            // tyre a fixed width at any size (Miles, 14 Dec 2026).
+            const rim = (k: number) => ({ r: wheelR(w.half, k) }) as React.CSSProperties;
             return (
               <g key={s.id} {...part(s.select)} data-one-stops={pts.length} data-one-wheel="">
-                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(r + ring / 2)} aria-hidden="true" />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(2 * ring + TYRE)} aria-hidden="true" />
                 <circle
                   cx={w.at[0]}
                   cy={w.at[1]}
                   fill={fill}
-                  style={rim(r - ring / 2)}
+                  style={rim(ring + TYRE)}
                   aria-hidden="true"
                   data-one-stop=""
                 />
-                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(0)} aria-hidden="true" />
-                {/* The hub's middle, the canvas inside a ring of ink. */}
-                <circle
-                  cx={w.at[0]}
-                  cy={w.at[1]}
-                  fill="var(--background)"
-                  style={{ r: `max(0px, calc(${w.half}px - ${ring}px * ${KM}))` } as React.CSSProperties}
-                  aria-hidden="true"
-                />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(ring)} aria-hidden="true" />
+                <circle cx={w.at[0]} cy={w.at[1]} fill="var(--background)" style={rim(0)} aria-hidden="true" />
               </g>
             );
           }
@@ -923,7 +923,7 @@ export function Drawing({
                 fill="transparent"
                 style={
                   {
-                    r: `max(calc(${wheelOf(s.stops ?? [s.at]).half}px + ${RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2}px * ${KM}), calc(16px / var(--one-z)))`,
+                    r: `max(${wheelR(wheelOf(s.stops ?? [s.at]).half, 2 * RAIL_ONE_STATION.ring + TYRE)}, calc(16px / var(--one-z)))`,
                   } as React.CSSProperties
                 }
                 {...part(s.select)}
