@@ -1209,8 +1209,9 @@ export function liquityTroveFrame(view: RailOneMapView, branch: string): { view:
 /** The frame's margins round the Trove (ui-jobs 1028): left of the
  *  address's bar, over the branch's box, right of the Trove's east node
  *  (interest leaves before its router), under its row (liquidations and
- *  surplus leave before the Stability Pool); the bars inset top and foot. */
-const FRAME = { left: 24, top: 20, right: 100, below: 70, inset: 12 } as const;
+ *  surplus leave before the Stability Pool); the bars inset top and foot.
+ *  The address's bar is its left edge (Miles, 14 Dec 2026). */
+const FRAME = { left: 0, top: 20, right: 100, below: 70, inset: 12 } as const;
 
 /** Another branch on a Trove's expanded view (ui-jobs 1028): its stub's
  *  name, and the address's map there. */

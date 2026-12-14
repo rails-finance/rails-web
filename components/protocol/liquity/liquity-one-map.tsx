@@ -446,7 +446,7 @@ const ANYONE_ROUTE: Record<string, (sym: string, branch: string) => string> = {
 /** A sheet on the protocol map (ui-jobs 1028): its title, and what the part
  *  does, then a note where Rails does not count it. No line speaks of an
  *  address's part in it. */
-function anyoneSheet(
+export function anyoneSheet(
   kind: string,
   rest: string[],
   model: RailModel,

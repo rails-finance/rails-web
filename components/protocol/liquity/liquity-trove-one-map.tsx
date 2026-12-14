@@ -20,7 +20,9 @@ import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-m
 import { liquityOneMapState, liquityOneMapView, liquityTroveFrame } from "@/lib/liquity-v2/rail-one-map";
 import { liquityOneLights } from "@/lib/liquity-v2/rail-one-lights";
 import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
-import { Chosen, LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
+import { anyoneSheet, LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
+import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import { formatDate } from "@/lib/date";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { FirstViewMapRow } from "@/components/trove/TroveFirstView";
 
@@ -34,13 +36,60 @@ const STRETCH_MAX = 1.6;
 /** Tailwind's lg, where the panel moves beside the map. */
 const BESIDE = "(min-width: 64rem)";
 
-export function LiquityTroveOneMap({ data }: { data: Promise<LiquityTroveOne | null> }) {
-  return <PositionMapStripReading data={data}>{(d) => <Drawn one={d} />}</PositionMapStripReading>;
+/** One of the Trove's events for the side panel: its line on the map
+ *  (`liquityEventLine`, null where none is mapped), its label and date as
+ *  the timeline draws them, and where a press opens it. Newest first. */
+export interface TroveLineEvent {
+  id: string;
+  line: string | null;
+  label: string;
+  /** Milliseconds, as the timeline's events carry it. */
+  timestamp: number;
+  href: string;
 }
 
-function Drawn({ one }: { one: LiquityTroveOne }) {
+/** The panel's rows beside the map: as many as the map's height holds,
+ *  never fewer than this; stacked, `ROWS_STACKED`. */
+const ROWS_MIN = 3;
+const ROWS_STACKED = 5;
+const ROW_H = 32;
+
+export function LiquityTroveOneMap({
+  data,
+  events,
+  detailHref,
+}: {
+  data: Promise<LiquityTroveOne | null>;
+  events: readonly TroveLineEvent[];
+  /** The Trove's whole activity and lifetime flows (`?view=detail`). */
+  detailHref: string;
+}) {
+  return (
+    <PositionMapStripReading data={data}>
+      {(d) => <Drawn one={d} events={events} detailHref={detailHref} />}
+    </PositionMapStripReading>
+  );
+}
+
+function Drawn({
+  one,
+  events,
+  detailHref,
+}: {
+  one: LiquityTroveOne;
+  events: readonly TroveLineEvent[];
+  detailHref: string;
+}) {
   const [sel, setSel] = useState<string | null>(null);
   const seg = useTroveSegment(one);
+  // The map's height beside the panel (null stacked): the panel lists as
+  // many rows as it holds.
+  const [mapH, setMapH] = useState<number | null>(null);
+  const chrome = 36 + 16 + 44 + (sel ? 56 : 0);
+  const n = mapH == null ? ROWS_STACKED : Math.max(ROWS_MIN, Math.floor((mapH - chrome) / ROW_H));
+  const rows = (sel ? events.filter((e) => e.line === sel) : events).slice(0, n);
+  // Nothing pressed: the lines the listed events moved on are lit.
+  const lit = useMemo(() => [...new Set(events.slice(0, n).flatMap((e) => (e.line ? [e.line] : [])))], [events, n]);
   // The round button opens the expanded view over the page (`?map`, the
   // position map layer's history and focus rules); focus returns to it.
   const button = useRef<HTMLAnchorElement>(null);
@@ -51,15 +100,42 @@ function Drawn({ one }: { one: LiquityTroveOne }) {
         mapHref={one.href}
         expand={{ ref: button, onExpand: show }}
         chosen={
-          sel ? (
-            <>
-              <Chosen sel={sel} model={one.model} view={seg.framed} />
-              {sel === "holder" && one.others && <OtherProtocols others={one.others} />}
-            </>
-          ) : null
+          <div data-first-view-lines="">
+            {sel && (
+              <p className="mb-3 text-[15px] leading-6 text-foreground" data-first-view-line-words="">
+                {troveLineWords(sel, one, seg.framed)}
+              </p>
+            )}
+            {rows.length === 0 ? (
+              <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
+                {sel ? "No activity on this line for this Trove." : "No activity read for this Trove."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-dotted divide-[var(--rail-idle)]">
+                {rows.map((e) => (
+                  <li key={e.id}>
+                    <Link
+                      href={e.href}
+                      className="flex items-baseline gap-3 py-1 text-sm leading-6 hover:text-foreground focus-ring"
+                      data-first-view-line-event={e.line ?? ""}
+                    >
+                      <span className="w-24 shrink-0 tabular-nums text-rb-500">{formatDate(e.timestamp)}</span>
+                      <span className="min-w-0 truncate text-foreground">{e.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {sel === "holder" && one.others && <OtherProtocols others={one.others} />}
+            <Link href={detailHref} className={`mt-4 inline-block text-sm ${INLINE_LINK}`} data-first-view-detail="">
+              All activity and lifetime flows →
+            </Link>
+          </div>
         }
         onClear={sel ? () => setSel(null) : undefined}
-        drawing={<TroveSegment one={one} seg={seg} stretch pick={{ sel, choose: setSel }} />}
+        drawing={
+          <TroveSegment one={one} seg={seg} stretch marked={lit} onHeight={setMapH} pick={{ sel, choose: setSel }} />
+        }
       />
       {open && (
         <RailMapLayer label={`${LIQUITY_V2_RAIL.words.mapLabel}: this Trove`} onClose={hide}>
@@ -98,11 +174,17 @@ function TroveSegment({
   one,
   seg,
   stretch = false,
+  marked,
+  onHeight,
   pick,
 }: {
   one: LiquityTroveOne;
   seg: TroveSegmentCut;
   stretch?: boolean;
+  /** The parts lit while nothing is pressed; unset, the Trove's. */
+  marked?: readonly string[];
+  /** The drawing's height beside the panel (from lg), null stacked. */
+  onHeight?: (h: number | null) => void;
   pick?: { sel: string | null; choose: (sel: string | null) => void };
 }) {
   const { framed, frame } = seg;
@@ -123,31 +205,34 @@ function TroveSegment({
       mq.removeEventListener("change", onMq);
     };
   }, []);
-  // The frame fills the slot's width up to `Z_MAX`. Stacked, its height
-  // follows in proportion; beside the panel it keeps the height `Z_MAX`
-  // gives, the rows spread apart by up to `STRETCH_MAX`. A wider slot shows
-  // more of the map right of the frame, its left edge kept.
-  const zOf = (w: number) => Math.min(Z_MAX, Math.max(0, w - 2 * RAIL_STRIP.wide.pad) / frame.w);
+  // The frame fills the slot's width up to `Z_MAX`, its left edge (the
+  // address's bar) on the slot's (Miles, 14 Dec 2026), a pad at its right.
+  // Stacked, its height follows in proportion; beside the panel it keeps
+  // the height `Z_MAX` gives, the rows spread apart by up to `STRETCH_MAX`.
+  // A wider slot shows more of the map right of the frame.
+  const zOf = (w: number) => Math.min(Z_MAX, Math.max(0, w - RAIL_STRIP.wide.pad) / frame.w);
   const ky = stretch && beside && width != null ? Math.min(STRETCH_MAX, Z_MAX / Math.max(zOf(width), 1e-6)) : 1;
   const view = useMemo(() => railOneStretch(framed, frame.y, ky), [framed, frame.y, ky]);
   const lights = useMemo(() => liquityOneLights(view), [view]);
   const fit = (w: number) => {
-    const inner = Math.max(0, w - 2 * RAIL_STRIP.wide.pad);
     const z = zOf(w);
     const fh = frame.h * ky;
     const crop = {
-      at: [frame.x + (z > 0 ? inner / (2 * z) : frame.w / 2), frame.y + fh / 2] as [number, number],
+      at: [frame.x + (z > 0 ? w / (2 * z) : frame.w / 2), frame.y + fh / 2] as [number, number],
       z,
     };
     const h = Math.ceil(fh * z + 2 * RAIL_STRIP.wide.pad);
     return { ...crop, place: railStripPlace(view.size, crop, h), h };
   };
+  const wide = fit(width ?? 760);
+  const besideH = beside && width != null ? wide.h : null;
+  useEffect(() => onHeight?.(besideH), [onHeight, besideH]);
   return (
     <div ref={box} data-first-view-one-map={one.branch}>
       <RailOneStill
         view={view}
-        crops={{ phone: fit(width ?? PHONE_GUESS), wide: fit(width ?? 760) }}
-        marked={one.marked}
+        crops={{ phone: fit(width ?? PHONE_GUESS), wide }}
+        marked={marked ?? one.marked}
         lights={lights}
         holder={{ address: one.owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
         label={LIQUITY_V2_RAIL.words.mapLabel}
@@ -205,6 +290,18 @@ function TroveExpanded({ one, seg, onClose }: { one: LiquityTroveOne; seg: Trove
       />
     </>
   );
+}
+
+/** What a pressed part of the Trove's segment does, in one plain line over
+ *  its events (ui-jobs 1028): the protocol map's words for it. */
+function troveLineWords(sel: string, one: LiquityTroveOne, view: RailOneMapView): string {
+  if (sel === "holder") return "The address that owns this Trove. Its other positions are listed under its events.";
+  if (sel.startsWith("mark:rate:"))
+    return "The Trove’s interest rate: its owner sets it, or the batch manager it joined.";
+  // A hit on a lane says what its lane does.
+  const part = sel.startsWith("hit:") ? `lane:${sel.slice(4)}` : sel;
+  const [kind, ...rest] = part.split(":");
+  return anyoneSheet(kind, rest, one.model, view, part)?.lines[0] ?? "";
 }
 
 /** The wallet bar's sheet on the Trove page (Miles, 14 Dec 2026): the

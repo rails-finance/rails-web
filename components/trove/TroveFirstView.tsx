@@ -4,13 +4,13 @@
 // each reduced to a simpler view for a reader new to Liquity V2, on the page
 // background with no raised card. Top to bottom: the heading (chain,
 // protocol, branch, Trove, the ⋮), the headline (lifetime-flows bars, four
-// figures, the card's foot row), a short summary, the Trove's map with a side panel, and
-// the latest events. Every value and heading explains itself in a tip. The
+// figures, the card's foot row), a short summary, and the Trove's map with a
+// side panel listing its events by line. Every value and heading explains itself in a tip. The
 // full page (`?view=detail`) keeps the deeper parts until the layout settles.
 
 import Link from "next/link";
 import { useMemo, type ReactNode, type RefObject } from "react";
-import { ArrowDown, Box, Maximize } from "lucide-react";
+import { Box, Maximize } from "lucide-react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
@@ -31,9 +31,6 @@ import { PlainSectionsContext } from "@/components/shared/position-card-edge";
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
   "the Trove page's first view, a layout sketch in a design round (ui-jobs 1028): its figures take their receipts once the layout settles";
-
-/** The latest events the view lists; market notes may join them later. */
-export const FIRST_VIEW_EVENTS = 5;
 
 const SUMMARY_PLACEHOLDER =
   "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.";
@@ -127,8 +124,6 @@ export interface TroveFirstViewProps {
   /** The position's ⋮ menu, at the heading row's right. */
   menu: ReactNode;
   flowTimeline: FlowTimeline | null;
-  /** The Trove's whole event count where the page holds fewer. */
-  totalEvents: number | null;
   /** The block the page is read at, where the read names one. */
   readBlock: number | null;
   /** The map's row (`FirstViewMapRow`): the Trove's map and its side
@@ -136,10 +131,6 @@ export interface TroveFirstViewProps {
   map: ReactNode;
   /** The full map's address. */
   mapHref: string | null;
-  /** The full page's address (`?view=detail`). */
-  detailHref: string;
-  /** The latest events as a still timeline, under the given heading. */
-  activity: (heading: ReactNode) => ReactNode;
 }
 
 export function TroveFirstView({
@@ -150,12 +141,9 @@ export function TroveFirstView({
   priceReason,
   menu,
   flowTimeline,
-  totalEvents,
   readBlock,
   map,
   mapHref,
-  detailHref,
-  activity,
 }: TroveFirstViewProps) {
   const branch = LIQUITY_V2_BRANCHES[trove.collateralType.toLowerCase()];
   const collSymbol = branch?.symbol ?? trove.collateralType;
@@ -183,7 +171,6 @@ export function TroveFirstView({
   }, [flowTimeline]);
 
   const shortId = `${trove.id.slice(0, 6)}…${trove.id.slice(-4)}`;
-  const total = totalEvents ?? trove.activity.transactionCount;
   const maxLtv = fmtMaxLtv(trove.collateralType);
 
   return (
@@ -315,34 +302,6 @@ export function TroveFirstView({
 
         {/* The map, with what is pressed on it at the right. */}
         {map ?? <FirstViewMapRow drawing={null} chosen={null} mapHref={mapHref} />}
-
-        {/* The latest events. */}
-        <section data-first-view-activity="">
-          {activity(
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-xl font-light text-rb-400">
-                <Tipped
-                  tip={`The Trove's latest ${FIRST_VIEW_EVENTS} events, newest first. Press one to read what it did.`}
-                  label="Protocol activity"
-                >
-                  Protocol activity
-                </Tipped>
-              </h2>
-            </div>,
-          )}
-          {total > FIRST_VIEW_EVENTS && (
-            <div className="mt-4 flex justify-center">
-              <Link
-                href={detailHref}
-                aria-label={`Show all ${total.toLocaleString("en-US")} events`}
-                title="Show every event"
-                className="flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring"
-              >
-                <ArrowDown className="size-5" aria-hidden />
-              </Link>
-            </div>
-          )}
-        </section>
       </div>
     </PlainSectionsContext.Provider>
   );

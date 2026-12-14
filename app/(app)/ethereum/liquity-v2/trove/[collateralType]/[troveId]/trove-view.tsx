@@ -26,17 +26,15 @@ import { troveChangedHands } from "@/lib/liquity/event-page";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
-import { FIRST_VIEW_EVENTS, TroveFirstView } from "@/components/trove/TroveFirstView";
+import { TroveFirstView } from "@/components/trove/TroveFirstView";
+import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove-one-map";
+import { liquityEventLine } from "@/lib/liquity-v2/trove-event-lines";
+import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
 import { DetailMenu } from "@/components/shared/position-card";
 import { TroveMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
 import { getTroveNftUrl } from "@/lib/utils/nft-utils";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
-import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
-import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
-import { CollSurplusCtx } from "@/components/protocol/liquity-family/coll-surplus-context";
-import { LiquityTroveMetaContext } from "@/components/protocol/liquity/event-prose-render";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import { RAIL_BOX_PARAM, RAIL_BY_PARAM } from "@/lib/liquity-v2/rail-map";
 import { IndexNotice } from "@/components/shared/index-notice";
@@ -548,14 +546,23 @@ export default function TroveView({
   });
   // The boundary card for a `limit`-cut list: the count the route reported,
   // the oldest served row's block and its own before-state.
-  // The first view's rows (ui-jobs 1028): the newest few of the history,
-  // numbered over the whole of it, as the home page's live example.
-  const firstRows = useMemo(() => liquityEvents.slice(-FIRST_VIEW_EVENTS), [liquityEvents]);
-  const firstTl = useTimelineEvents(firstRows, {
-    protocolKey: "liquity-v2-troves",
-    olderCount: (totalEvents ?? liquityEvents.length) - firstRows.length,
-    size: sizeDims,
-  });
+  // The first view's side panel (ui-jobs 1028): the history newest first,
+  // each event on its line of the Trove's map, labelled and dated as the
+  // timeline's rows are, opening in the full timeline.
+  const lineEvents = useMemo<TroveLineEvent[]>(
+    () =>
+      liquityEvents
+        .slice()
+        .reverse()
+        .map((e) => ({
+          id: e.id,
+          line: liquityEventLine(e.context.data.operation, e.context.data.collateralType),
+          label: liquityHeadSpec(e.context.data, { txHash: e.txHash, blockNumber: e.blockNumber }, null, "row").label,
+          timestamp: e.timestamp,
+          href: `${detailHref}&at=${encodeURIComponent(e.id)}`,
+        })),
+    [liquityEvents, detailHref],
+  );
   const boundary = useMemo(() => {
     const oldest = tl.sortedEvents[0];
     if (olderCount === 0 || totalEvents == null || !oldest) return null;
@@ -721,43 +728,9 @@ export default function TroveView({
                 />
               }
               flowTimeline={flowTimeline}
-              totalEvents={totalEvents}
               readBlock={readBlock}
-              map={mapOne ? <LiquityTroveOneMap data={mapOne} /> : null}
+              map={mapOne ? <LiquityTroveOneMap data={mapOne} events={lineEvents} detailHref={detailHref} /> : null}
               mapHref={mapHref}
-              detailHref={detailHref}
-              activity={(heading) => (
-                <CollSurplusCtx.Provider value={surplusState}>
-                  <LiquityTroveMetaContext.Provider value={troveMeta}>
-                    <ChainTruthTimeline
-                      still
-                      persistKeyPrefix="liquity-v2"
-                      closed={troveData.status !== "open"}
-                      liveWindow={undefined}
-                      tl={firstTl}
-                      boundary={null}
-                      loadOlder={undefined}
-                      runs={LIQUITY_TIMELINE_RUNS}
-                      emptyLabel={troveWords("history_empty")}
-                      toolbarLeading={heading}
-                      renderCard={(event, meta) =>
-                        isLiquityEvent(event) ? (
-                          <LiquityEventCard
-                            event={event}
-                            isLast={meta.isLast}
-                            previousEvent={(() => {
-                              const i = liquityEvents.findIndex((e) => e.id === event.id);
-                              return i > 0 ? liquityEvents[i - 1] : undefined;
-                            })()}
-                            eventNumber={meta.eventNumber}
-                            currentPrice={collateralPrice}
-                          />
-                        ) : null
-                      }
-                    />
-                  </LiquityTroveMetaContext.Provider>
-                </CollSurplusCtx.Provider>
-              )}
             />
           </div>
         </div>

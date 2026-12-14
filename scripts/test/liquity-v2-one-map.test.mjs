@@ -24,6 +24,7 @@ const O = await import("../../lib/liquity-v2/rail-one-map.ts");
 const L = await import("../../lib/shared/rail-map/layout.ts");
 const M = await import("../../lib/shared/rail-map/one-map.ts");
 const ST = await import("../../lib/shared/rail-map/one-stretch.ts");
+const EL = await import("../../lib/liquity-v2/trove-event-lines.ts");
 
 const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}` };
 const read = (name) =>
@@ -952,7 +953,7 @@ test("the Trove page's frame (ui-jobs 1028): the bars, Collateral and Debt into 
   const inBox = ([x, y]) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
   for (const b of [v.hub.bar, v.wall.box]) {
     assert.ok(b.y > box.y && b.y + b.h < box.y + box.h, "the bars inside the frame, top and foot");
-    assert.ok(b.x > box.x && b.x + b.w < box.x + box.w);
+    assert.ok(b.x >= box.x && b.x + b.w < box.x + box.w);
   }
   assert.ok(v.stations.some((s) => s.id === "troves:weth"));
   for (const gone of ["stability-pool:weth", "coll-surplus:weth", "staking", "initiatives", "redemptions"])
@@ -1063,4 +1064,52 @@ test("a Trove's expanded view (ui-jobs 1028): its branch drawn, the other branch
   const gy = (x) => x.tracks.find((t) => t.route === "stake-vote").points[0][1];
   assert.ok(gy(v) > gy(plain));
   assert.equal(plain.tracks.filter((t) => t.route.startsWith("stub:")).length, 0);
+});
+
+test("each Trove event's line (ui-jobs 1028): every event in both Trove fixtures lands on one part of its Trove's segment; every operation is mapped", () => {
+  for (const [trove, map] of [
+    ["sample", "trove-page"],
+    ["sample2", "trove-page-2"],
+  ]) {
+    const t = JSON.parse(
+      readFileSync(new URL(`../fixtures/liquity-v2-trove-page/${trove}.json`, import.meta.url), "utf8"),
+    );
+    const k = t.collateralType.toLowerCase();
+    const j = read(map);
+    const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+    const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === k) };
+    const { view: v } = O.liquityTroveFrame(
+      O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), { bar: true, trove: true }),
+      k,
+    );
+    const parts = new Set([
+      "holder",
+      ...v.tracks.map((x) => x.select),
+      ...v.rates.map((x) => x.select),
+      ...v.lanes.map((x) => x.select),
+    ]);
+    for (const e of t.timeline.events) {
+      const line = EL.liquityEventLine(e.context.data.operation, k);
+      assert.ok(line, `${trove}: ${e.context.data.operation} mapped`);
+      assert.ok(parts.has(line), `${trove}: ${line} on the segment`);
+    }
+  }
+  for (const op of [
+    "openTrove",
+    "closeTrove",
+    "adjustTrove",
+    "adjustTroveInterestRate",
+    "applyPendingDebt",
+    "liquidate",
+    "redeemCollateral",
+    "openTroveAndJoinBatch",
+    "setInterestBatchManager",
+    "removeFromBatch",
+    "transferTrove",
+    "setBatchManagerAnnualInterestRate",
+    "adjustZombieTrove",
+    "adjustUnredeemableZombieTrove",
+  ])
+    assert.ok(EL.LIQUITY_EVENT_LINE_OPS.includes(op), op);
+  assert.equal(EL.liquityEventLine("somethingNew", "weth"), null);
 });
