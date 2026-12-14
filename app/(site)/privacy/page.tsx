@@ -19,10 +19,7 @@ export const metadata: Metadata = {
     images: [HOME_SHARE_IMAGE],
   },
   twitter: twitterCard(SHARE),
-  robots: {
-    index: true,
-    follow: false,
-  },
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {

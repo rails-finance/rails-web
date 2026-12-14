@@ -174,7 +174,7 @@ export function ProtocolRow() {
                 className="cursor-pointer rounded-sm px-2 py-1 text-sm text-rb-500 transition-colors hover:text-foreground focus-ring"
                 data-home-view-all=""
               >
-                {showAll ? "Show the most used" : `View all ${all.length} explorers`}
+                {showAll ? "Show the most used" : `View all ${all.length} ${CHAINS[shownChain].name} explorers`}
               </button>
             )}
             <Link

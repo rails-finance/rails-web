@@ -233,7 +233,7 @@ for (let i = 0; i < chainCount; i++) {
   const shown = await page.locator(`${CHOOSER} a[data-switcher-explorer]`).count();
   const viewAll = page.locator(`${CHOOSER} [data-chooser-view-all]`);
   const rows = (await viewAll.count())
-    ? Number((await viewAll.textContent())?.match(/View all (\d+) explorers/)?.[1] ?? NaN)
+    ? Number((await viewAll.textContent())?.match(/View all (\d+) [\w ]*explorers/)?.[1] ?? NaN)
     : shown;
   if (!(Number.isFinite(badge) && badge > 0 && badge === rows && shown <= 8)) {
     badgesMatch = false;

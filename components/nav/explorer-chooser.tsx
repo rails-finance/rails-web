@@ -174,7 +174,7 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
               className={`-mx-2 mt-3 inline-flex rounded-sm px-2 py-1 ${VIEW_ALL}`}
               data-chooser-view-all=""
             >
-              {showOthers ? "Hide other explorers" : `View all ${all.length} explorers`}
+              {showOthers ? "Hide other explorers" : `View all ${all.length} ${name} explorers`}
             </button>
           )}
         </nav>
