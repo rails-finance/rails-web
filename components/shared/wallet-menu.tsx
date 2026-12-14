@@ -151,6 +151,12 @@ export function WalletMenu({
   const router = useRouter();
   const inShare = useContext(WalletToolsInShare);
   const [open, setOpen] = useState(false);
+  // The ⋯ keeps its place unseen until the page has hydrated and its card
+  // ⋮ is known, then fades in where no menu carries the rows: a late
+  // arrival, never a removal.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const dotsShown = hydrated && !inShare;
   const [copied, setCopied] = useState(false);
   const [fav, setFav] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -344,23 +350,25 @@ export function WalletMenu({
             </Link>
           ))}
         </span>
-        {/* On a touch screen the tools are a menu: the page's Share where it
-            carries them, else this ⋯ (Miles, 14 Dec 2026). */}
-        {!inShare && (
-          <span className={TOUCH_ONLY} data-wallet-touch-menu="">
-            <button
-              type="button"
-              onClick={() => setOpen((v) => !v)}
-              aria-expanded={open}
-              aria-haspopup="menu"
-              aria-label="Address menu"
-              title="Address menu"
-              className={HEAD_TOOL}
-            >
-              <Ellipsis className="size-4" aria-hidden="true" />
-            </button>
-          </span>
-        )}
+        {/* On a touch screen the tools are a menu: the page's Share or ⋮
+            where it carries them, else this ⋯ (Miles, 14 Dec 2026). */}
+        <span
+          className={`${TOUCH_ONLY} transition-opacity duration-200 motion-reduce:transition-none ${dotsShown ? "" : "invisible opacity-0"}`}
+          inert={!dotsShown}
+          data-wallet-touch-menu={dotsShown ? "" : "held"}
+        >
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            aria-label="Address menu"
+            title="Address menu"
+            className={HEAD_TOOL}
+          >
+            <Ellipsis className="size-4" aria-hidden="true" />
+          </button>
+        </span>
         {searchedTag ? (
           // Nothing until the check settles; the tag fills only its own
           // slot (ui-jobs 904).

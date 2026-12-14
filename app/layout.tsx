@@ -17,6 +17,7 @@ import { WalletContextProvider } from "@/components/nav/wallet-context";
 import { ThemeScript } from "@/components/ThemeScript";
 import { ASSET_SCOPE_SCRIPT } from "@/lib/shared/asset-preference";
 import { FeedbackButton } from "@/components/shared/feedback-button";
+import { BetaPill } from "@/components/nav/beta-pill";
 import { WorkInProgressStrip } from "@/components/shared/work-in-progress-strip";
 import { SITE_URL, TWITTER_HANDLE } from "@/lib/shared/page-metadata";
 import { SITE_LEAD, SITE_METHOD } from "@/lib/shared/site-copy";
@@ -208,6 +209,8 @@ export default function RootLayout({
             {children}
             {/* The floating feedback button, on every page (ui-jobs 769). */}
             <FeedbackButton />
+            {/* Its counterpart on the left: the beta mark (H25). */}
+            <BetaPill />
           </WalletContextProvider>
         </Providers>
         <Analytics />
