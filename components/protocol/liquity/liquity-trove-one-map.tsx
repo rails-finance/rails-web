@@ -164,6 +164,20 @@ function TroveSegment({
 function TroveExpanded({ one, seg, onClose }: { one: LiquityTroveOne; seg: TroveSegmentCut; onClose: () => void }) {
   const branch = LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === one.branch);
   const name = branch ? `${branch.symbol} branch` : one.branch;
+  // Liquity's other branches, each a stub opening the address's map there.
+  const stubs = useMemo(
+    () =>
+      LIQUITY_V2_RAIL_CONFIG.branches
+        .filter((b) => b.key !== one.branch)
+        .map((b) => {
+          const [path, query = ""] = one.href.split("?");
+          const q = new URLSearchParams(query);
+          q.set("focus", b.key);
+          q.delete("trove");
+          return { key: b.key, name: `${b.symbol} branch`, href: `${path}?${q}`, linkText: "View on the map" };
+        }),
+    [one.branch, one.href],
+  );
   return (
     <>
       <aside
@@ -181,6 +195,7 @@ function TroveExpanded({ one, seg, onClose }: { one: LiquityTroveOne; seg: Trove
         address={one.owner}
         unserved={one.unserved}
         branches={[one.branch]}
+        stubs={stubs}
         closeHref={one.href}
         focus={one.branch}
         marked={one.marked}

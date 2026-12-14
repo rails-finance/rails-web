@@ -45,6 +45,7 @@ import {
   liquityOneMapView,
   liquityRoleWords,
   liquityUncountedWhose,
+  type LiquityOneStub,
   type LiquityUnservedParty,
 } from "@/lib/liquity-v2/rail-one-map";
 
@@ -62,6 +63,7 @@ export function LiquityOneMap({
   bright,
   anyone = false,
   branches,
+  stubs,
   place,
 }: {
   model: RailModel;
@@ -92,6 +94,8 @@ export function LiquityOneMap({
   /** The branches drawn, by key; unset, every branch. A Trove's expanded
    *  view draws its own (ui-jobs 1028). */
   branches?: readonly string[];
+  /** The other branches as stubs, on a Trove's expanded view. */
+  stubs?: readonly LiquityOneStub[];
   /** Where the map sits on the screen (`RailOneMap`'s `place`). */
   place?: string;
 }) {
@@ -107,8 +111,13 @@ export function LiquityOneMap({
     [key],
   );
   const view = useMemo(
-    () => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved), { bar: true, anyone }),
-    [cfg, model, unserved, anyone],
+    () =>
+      liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved), {
+        bar: true,
+        anyone,
+        ...(stubs ? { stubs } : {}),
+      }),
+    [cfg, model, unserved, anyone, stubs],
   );
   // Each selection's lit set, read once.
   const lights = useMemo(() => liquityOneLights(view), [view]);

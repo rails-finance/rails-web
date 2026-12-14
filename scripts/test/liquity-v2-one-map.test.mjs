@@ -1032,3 +1032,35 @@ test("the protocol map (ui-jobs 1028): drawn for no address, every branch and li
     [...new Set(withRows.tracks.map((t) => t.route))].sort(),
   );
 });
+
+test("a Trove's expanded view (ui-jobs 1028): its branch drawn, the other branches as stubs off the address's bar, fading, each named and linked", () => {
+  const j = read("trove-page");
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+  const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
+  const stubs = ["wsteth", "reth"].map((key) => ({
+    key,
+    name: `${key} branch`,
+    href: `/m?focus=${key}`,
+    linkText: "View on the map",
+  }));
+  const plain = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, []), { bar: true });
+  const v = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, []), { bar: true, stubs });
+  const st = v.tracks.filter((t) => t.route.startsWith("stub:"));
+  assert.deepEqual(
+    st.map((t) => t.route),
+    ["stub:wsteth", "stub:reth"],
+  );
+  for (const t of st) {
+    assert.equal(t.inert, true);
+    assert.equal(t.fades, true);
+    assert.equal(t.look, "idle");
+    // From the far end to the address's bar's right edge.
+    assert.ok(t.points[0][0] > t.points[t.points.length - 1][0], "reversed: fades at its far end");
+    assert.equal(t.points[t.points.length - 1][0], v.hub.circles[0].at[0]);
+  }
+  for (const s of stubs) assert.ok(v.texts.some((t) => t.text === s.name && t.link?.href === s.href));
+  // The stubs push Stake & vote down, and without them the map is as it was.
+  const gy = (x) => x.tracks.find((t) => t.route === "stake-vote").points[0][1];
+  assert.ok(gy(v) > gy(plain));
+  assert.equal(plain.tracks.filter((t) => t.route.startsWith("stub:")).length, 0);
+});

@@ -257,15 +257,21 @@ export function liquityOneMapView(
    *  Debt as lines of their own carrying their assets' icons (Miles, 14 Dec
    *  2026, ui-jobs 1028). `trove`: the map of one Trove, its station
    *  "Trove". `anyone`: the protocol map, drawn for no address, its bar
-   *  "Any address" (ui-jobs 1028). */
-  opts: { bar?: boolean; trove?: boolean; anyone?: boolean } = {},
+   *  "Any address" (ui-jobs 1028). `stubs`: on the bars' map, the
+   *  protocol's other branches, a stub each under the last band (a Trove's
+   *  expanded view, ui-jobs 1028). */
+  opts: { bar?: boolean; trove?: boolean; anyone?: boolean; stubs?: readonly LiquityOneStub[] } = {},
 ): RailOneMapView {
   const n = cfg.branches.length;
   const Zs = cfg.branches.map((_, i) => TOP + i * (ONE_BAND.h + ONE_BAND.gap));
   const lastZ = Zs[n - 1] ?? TOP;
   const firstT = TOP + ONE_BAND.troves;
   const lastTap = lastZ + ONE_BAND.tap;
-  const GY = lastZ + ONE_BAND.h + 44;
+  // The other branches' stubs, a row each under the last band, push the
+  // governance row down.
+  const stubs = opts.bar ? (opts.stubs ?? []) : [];
+  const stubYs = stubs.map((_, i) => lastZ + ONE_BAND.h + 36 + i * STUB_STEP);
+  const GY = (stubYs.length ? stubYs[stubYs.length - 1] : lastZ + ONE_BAND.h) + 44;
   const route = (id: string) => state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0, words: "" };
   // The routes Rails cannot see, which stay dotted under a gap.
   const blindTable = liquityNotCounted(cfg);
@@ -876,6 +882,33 @@ export function liquityOneMapView(
   // ── The address: one station the routes fan into ──
   // Everything above is drawn from x 0; the bands move right by DX to give
   // the fan room left of them.
+  // The other branches (a Trove's expanded view, ui-jobs 1028): a stub each
+  // from the address's bar out past Liquity's, fading, its name over it
+  // and its link to the address's map there.
+  stubs.forEach((st, i) => {
+    const y = stubYs[i];
+    tracks.push({
+      route: `stub:${st.key}`,
+      select: `stub:${st.key}`,
+      group: null,
+      look: "idle",
+      points: [
+        [BAND_X, y],
+        [BAND_X + STUB_LEN, y],
+      ],
+      fades: true,
+      inert: true,
+    });
+    texts.push({
+      text: st.name,
+      at: [BAND_X + 10, y - 12],
+      anchor: "start",
+      group: null,
+      kind: "muted",
+      ...(st.href ? { link: { href: st.href, text: st.linkText } } : {}),
+    });
+  });
+
   railOneShift({ zones, bands, stations, tracks, lanes, parties, rates: rateGroups, counts, texts, icons }, DX);
 
   // The address's row (ui-jobs 1000, Glasgow Central): a circle for each
@@ -884,13 +917,15 @@ export function liquityOneMapView(
   // circle level to its lane, the routes above turning up, the top one
   // nearest the row, those below turning down, mirrored, so none crosses.
   const fan = tracks
-    .filter((t) => t.route === "redeem" || t.route === "stake-vote" || /^(borrow|earn|surplus):/.test(t.route))
+    .filter((t) => t.route === "redeem" || t.route === "stake-vote" || /^(borrow|earn|surplus|stub):/.test(t.route))
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
   const RX = BAND_X + DX - ROW_DX;
   let hub: RailOneMapView["hub"];
   let wall: RailOneMapView["wall"];
   if (opts.bar) {
     ({ hub, wall } = liquityBars(fan, RX, Zs, GY));
+    // A stub fades at its far end: its dashes start there.
+    for (const t of fan) if (t.route.startsWith("stub:")) t.points.reverse();
     if (opts.anyone) hub = { ...hub, name: "Any address" };
   } else {
     const RX = BAND_X + DX - ROW_DX;
@@ -1176,4 +1211,16 @@ export function liquityTroveFrame(view: RailOneMapView, branch: string): { view:
  *  (interest leaves before its router), under its row (liquidations and
  *  surplus leave before the Stability Pool); the bars inset top and foot. */
 const FRAME = { left: 24, top: 20, right: 100, below: 70, inset: 12 } as const;
+
+/** Another branch on a Trove's expanded view (ui-jobs 1028): its stub's
+ *  name, and the address's map there. */
+export interface LiquityOneStub {
+  key: string;
+  name: string;
+  href: string | null;
+  linkText: string;
+}
+/** A stub's row step, and how far past the address's bar it runs. */
+const STUB_STEP = 36;
+const STUB_LEN = 150;
 type Box = { x: number; y: number; w: number; h: number };
