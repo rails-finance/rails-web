@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import { FrontDoorSearch } from "@/components/shared/front-door-search";
-import { MARK_CAP_STYLE, RailsMark } from "@/components/nav/rails-mark";
+import { RailsGlyphFull } from "@/components/nav/rails-glyph";
+import { glyphHasSettled, markGlyphSettled } from "@/lib/home/glyph-gather";
 
 // The inline blocking script in app/layout.tsx flips `data-hero-seen` on <html>
 // before paint on hard loads, but it can't run on App Router soft navigations.
@@ -17,7 +18,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
  * (H15) landing on the wallet view, the ticked terms (no login / chain
  * verified) (Miles, 15 Dec 2026). The way into /start
  * is in the profile control's menu (H20, ui-jobs 509). The explorer directory
- * lives further down the page under "Protocols with Rails Explorers"
+ * lives further down the page under "Protocols on Rails"
  * (ProtocolRow), and the rail's chooser (H4) reaches it too.
  *
  * Entrance animation runs once per browser via the `data-hero-seen` flag set
@@ -36,6 +37,34 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
  * headline, so it lives in CoveredStats, below the live example.
  */
 export function HomeHero() {
+  const glyphRef = useRef<SVGSVGElement>(null);
+  // The gather plays once per page load: a soft navigation back to home
+  // settles the glyph before paint. Decided once per mount, so React's dev
+  // double-run of effects reads the same answer. When the last stroke's
+  // gather ends (at once under reduced motion, which runs none) the live
+  // sample may mount (lib/home/glyph-gather.ts).
+  const glyphSettles = useRef<boolean | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    const svg = glyphRef.current;
+    if (glyphSettles.current === null) glyphSettles.current = glyphHasSettled();
+    if (glyphSettles.current) {
+      svg?.setAttribute("data-settled", "");
+      return;
+    }
+    const gather = svg?.lastElementChild?.getAnimations()[0];
+    if (!gather) {
+      markGlyphSettled();
+      return;
+    }
+    let live = true;
+    gather.finished.then(
+      () => live && markGlyphSettled(),
+      () => live && markGlyphSettled(),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   useIsomorphicLayoutEffect(() => {
     try {
       if (localStorage.getItem("rails-hero-seen")) {
@@ -49,39 +78,27 @@ export function HomeHero() {
   }, []);
 
   return (
-    // 160px above and below at every width (Miles, 5 Nov 2026); below md the
+    // 128px above, 64px below (design round, 15 Dec 2026); below md the
     // header bar floats over the top of that band (HeaderBar's isHome branch).
     // overflow-x-clip: the glow is clipped at the sides.
-    <section className="flex flex-col items-center text-center py-40 overflow-x-clip relative" data-anatomy="S1">
+    <section className="flex flex-col items-center text-center pt-32 pb-16 overflow-x-clip relative" data-anatomy="S1">
       <div className="absolute top-22 left-1/2 -translate-x-1/2 w-[500px] h-[220px] bg-[var(--marketing)]/[0.07] rounded-full blur-[80px] pointer-events-none" />
-      {/* One line naming the place (ui-jobs 498, since cut to the mark and Rails): the mark and
-          "Rails", never wrapped. "Rails" takes the mark's 0.85 opacity. The mark is
-          sized in cap units so its right-hand leg spans the cap height, top on
-          the cap line and bottom on the baseline (Miles, 4 Nov 2026); the long
-          stroke reaches a little past both (MARK_CAP_STYLE). At every width the line
-          is a fixed share of the search input's width: the wrapper takes the
-          search wrapper's width and padding, so 100cqw is the input's width, and
-          the h1's size is a share of it (TITLE_CQW below). */}
-      <div className="relative mb-4 w-full max-w-2xl px-4 @container">
-        <h1
-          className="flex flex-nowrap items-baseline justify-center whitespace-nowrap font-semibold leading-none tracking-tighter text-[length:var(--hero-title-size)] animate-hero-fade-up"
-          style={{ "--hero-title-size": `${TITLE_CQW}cqw`, animationDelay: "0.05s" } as CSSProperties}
-          data-hero-title=""
-        >
-          <span className="whitespace-nowrap text-foreground">
-            <RailsMark size={60} className="inline-block" style={MARK_CAP_STYLE} uniform />
-            <span className="opacity-[0.85]">Rails</span>
-          </span>
-        </h1>
-      </div>
-      {/* The strapline, under the h1 (Miles, 15 Dec 2026). */}
-      <p
-        className="relative mb-10 px-4 font-sans text-lg font-light tracking-normal text-rb-500 max-[419px]:text-base sm:text-xl animate-hero-fade-up"
-        style={{ animationDelay: "0.1s" }}
-        data-hero-subtitle=""
+      {/* Design round (Miles, 15 Dec 2026): the full glyph, centred, over one
+          line of one size: "Rails" (the h1, foreground, medium), then a middle
+          dot and the strapline, muted. Both inline, so they share the line's
+          baseline and the spaces round the dot are real spaces. */}
+      <RailsGlyphFull ref={glyphRef} gather className="relative mb-8 h-auto w-[90px] overflow-visible sm:w-[120px]" />
+      <div
+        className="relative mb-10 px-4 text-center text-xl leading-tight sm:text-2xl animate-hero-fade-up"
+        style={{ animationDelay: "0.05s" }}
       >
-        The read-only UI for DeFi
-      </p>
+        <h1 className="inline font-medium tracking-tight text-foreground" data-hero-title="">
+          Rails
+        </h1>{" "}
+        <p className="inline font-normal tracking-normal text-rb-500" data-hero-subtitle="">
+          <span aria-hidden="true">·</span> Read-only UI for DeFi
+        </p>
+      </div>
       <div
         className="relative z-20 mb-12 w-full max-w-2xl px-4 text-left animate-hero-fade-up"
         style={{ animationDelay: "0.2s" }}
@@ -103,12 +120,6 @@ export function HomeHero() {
     </section>
   );
 }
-
-// The h1's size at every width, as a share of the search input's width (100cqw),
-// set on the h1 as --hero-title-size so it can be tuned live. The line's width
-// is linear in the size: 12.84cqw spans the input ink to ink; 9.5cqw runs it
-// 74% of the input, the share Miles set on 4 Nov 2026.
-const TITLE_CQW = 9.5;
 
 // Rendered uppercase by the class on the <p>; the Check icon before each one
 // is the separator.

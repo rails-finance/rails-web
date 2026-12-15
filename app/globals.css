@@ -1450,6 +1450,23 @@ label[for] {
     animation-play-state: running;
   }
 }
+/* The hero glyph's gather (ui-jobs 1034): each stroke glides along its slant
+   from its offset (--gx, --gy) into place while fading in, staggered by --gd.
+   Only a `from` frame, so the end state is the static glyph. Plays on each page
+   load; HomeHero sets data-settled on a soft navigation back to home. */
+@keyframes glyph-gather {
+  from {
+    opacity: 0;
+    transform: translate(var(--gx), var(--gy));
+  }
+}
+.glyph-gather line {
+  animation: glyph-gather 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--gd, 0s);
+}
+.glyph-gather[data-settled] line {
+  animation: none;
+}
 [data-hero-seen="1"] .animate-hero-fade-up {
   opacity: 1;
   animation: none;
@@ -1488,6 +1505,9 @@ label[for] {
   .animate-hero-fade-up {
     animation: none;
     opacity: 1;
+  }
+  .glyph-gather line {
+    animation: none;
   }
   .hero-track-line {
     animation: none;

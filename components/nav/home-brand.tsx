@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 
-import { RailsMark } from "@/components/nav/rails-mark";
+import { RailsGlyphFull } from "@/components/nav/rails-glyph";
 
 export function HomeBrand() {
   return (
@@ -16,7 +16,7 @@ export function HomeBrand() {
       data-home-brand=""
     >
       <span className="flex h-[38px] w-[38px] items-center justify-center">
-        <RailsMark size={30} />
+        <RailsGlyphFull className="h-auto w-[32.4px]" />
       </span>
     </Link>
   );
