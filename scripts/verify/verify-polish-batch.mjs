@@ -398,13 +398,13 @@ const directoryGeo = (pg) =>
   );
 }
 // The directory lists a chain's most used explorers, as the drawer's chooser
-// does, and "View all <n> explorers" opens the rest in place.
+// does, and "View all <n> <chain> explorers" opens the rest in place.
 const dirTiles = () =>
   page.locator('[data-anatomy="S5"] a[href^="/"]:not([href^="/coverage"])').evaluateAll((as) => as.length);
 const viewAll = page.locator("[data-home-view-all]");
 const featuredCount = await dirTiles();
 const viewAllText = (await viewAll.textContent())?.trim() ?? "";
-const allCount = Number(viewAllText.match(/View all (\d+) explorers/)?.[1] ?? 0);
+const allCount = Number(viewAllText.match(/View all (\d+) (?:\w+ )?explorers/)?.[1] ?? 0);
 await viewAll.click();
 const expandedCount = await dirTiles();
 check(
