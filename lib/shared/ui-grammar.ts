@@ -321,6 +321,27 @@ export const POSITION_CARD_FRAME = `${POSITION_CARD_FRAME_BOX} ${POSITION_CARD_P
  *  there (app/(app)/layout.tsx) and takes the last 28px inside the edge. */
 export const PROFILE_CLEARANCE = "md:pr-10";
 
+/** The position first view's layout (ui-jobs 1028, 1033;
+ *  components/shared/first-view/). Every family's first view draws from
+ *  these, so a change across the families is one edit here. */
+export const FIRST_VIEW = {
+  /** The parts top to bottom: heading, headline, map row. */
+  stack: "space-y-12 pb-16",
+  /** The heading row: the protocol's icon on the wallet facehash's column
+   *  and as large, 21px from the words as the facehash is. */
+  heading: "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 md:flex md:gap-x-[21px]",
+  protocolIcon: "size-7 shrink-0 md:size-10",
+  title: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400 sm:gap-x-3 sm:text-2xl",
+  /** The glance and the headlines: three equal columns from sm, 230px each
+   *  from lg; below sm the glance over two headlines. */
+  headlines: "grid grid-cols-2 items-start gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(3,230px)] lg:gap-x-0",
+  /** The summary beside the figures, and the map beside its list: three
+   *  parts to two from lg. */
+  split: "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+  /** The map row's two headings, one size. */
+  mapRowHeading: "text-base font-semibold text-rb-300",
+} as const;
+
 /** The position card's status tag tones (C6): muted for an ending the owner
  *  chose, danger for a forced exit, caution for a third party's ending. A
  *  saved position's row draws its tag with them (ui-jobs 530). */

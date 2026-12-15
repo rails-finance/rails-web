@@ -30,7 +30,8 @@ import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-s
 import { liquityLineName, liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
 import { ArrowDown } from "lucide-react";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
-import { FirstViewMapRow } from "@/components/trove/TroveFirstView";
+import { FirstViewMapRow } from "@/components/shared/first-view/map-row";
+import { TROVE_MAP_WORDS } from "@/components/trove/TroveFirstView";
 
 /** The frame's largest zoom, near the Aave market map's on a position page. */
 const Z_MAX = 1.4;
@@ -120,6 +121,7 @@ function Drawn({
     <>
       <FirstViewMapRow
         mapHref={one.href}
+        words={TROVE_MAP_WORDS}
         expand={{ ref: button, onExpand: show }}
         chosenHeading={heading}
         chosen={

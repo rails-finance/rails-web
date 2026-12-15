@@ -1,0 +1,217 @@
+"use client";
+
+// The position first view's shell (ui-jobs 1028, 1033): a position's page
+// opened for a reader new to its protocol, on the page background with no
+// raised card. Top to bottom: the heading (protocol, market, ID, the ⋯
+// menu), the headline (the glance and the headlines, the summary beside the
+// figures, the info bar), and the map row. The shell owns the layout and
+// its values (`FIRST_VIEW` in lib/shared/ui-grammar.ts); the family's
+// `FirstViewSlots` (./slots.ts) carry the figures and words.
+
+import { type ReactNode } from "react";
+import { Box, ChevronRight } from "lucide-react";
+import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
+import { LatestPrices } from "@/components/shared/latest-prices";
+import { PositionCardMeta } from "@/components/shared/position-card-meta";
+import { RevealTip } from "@/components/shared/reveal-tip";
+import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
+import { PlainSectionsContext } from "@/components/shared/position-card-edge";
+import type {
+  FirstViewFigure,
+  FirstViewGlance,
+  FirstViewHeadline,
+  FirstViewSlots,
+  FirstViewTipped,
+} from "@/components/shared/first-view/slots";
+
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "the shared first view's shell (ui-jobs 1033): it draws each family's values as given, and a value's receipt rides in its node";
+
+/** A value or heading that explains itself: a press opens the tip. With no
+ *  tip, the words alone. */
+export function Tipped({
+  tip,
+  label,
+  children,
+  className,
+}: {
+  tip?: string;
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  if (!tip) return <>{children}</>;
+  return (
+    <RevealTip
+      tip={tip}
+      label={`${label}. ${tip}`}
+      wrap
+      focusable
+      className={`rounded-sm focus-ring ${className ?? ""}`}
+    >
+      <span className="cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline">
+        {children}
+      </span>
+    </RevealTip>
+  );
+}
+
+const Said = ({ part }: { part: FirstViewTipped }) => (
+  <Tipped tip={part.tip} label={part.label}>
+    {part.text}
+  </Tipped>
+);
+
+/** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
+ *  scale, the first the whole track, and a mark on the second's row. */
+function Glance({ glance }: { glance: FirstViewGlance }) {
+  const { share, mark } = glance;
+  return (
+    <div className="col-span-2 shrink-0 sm:col-span-1" data-first-view-eyeball="">
+      <div className="text-sm text-rb-500">
+        <Tipped tip={glance.tip} label={glance.label}>
+          {glance.label}
+        </Tipped>
+      </div>
+      <div className="mt-3 w-36 space-y-1.5" aria-hidden>
+        <div className="h-3 rounded-sm bg-blue-500" style={{ opacity: share == null ? 0.3 : 1 }} />
+        <div className="relative h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60">
+          {share != null && (
+            <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
+          )}
+          {mark != null && (
+            <div
+              className="absolute -inset-y-1 w-0.5 rounded-full bg-orange-500 dark:bg-orange-400"
+              style={{ left: `calc(${mark * 100}% - 1px)` }}
+              data-first-view-eyeball-max=""
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A headline (Miles, 14 Dec 2026): the amount large with its asset, its
+ *  dollar value under it. */
+function Headline({ headline: h }: { headline: FirstViewHeadline }) {
+  return (
+    <div className="min-w-0" data-first-view-headline={h.hook}>
+      <div className="text-sm text-rb-500">
+        <Tipped tip={h.tip} label={h.label}>
+          {h.label}
+        </Tipped>
+      </div>
+      <div className="mt-1 flex items-center gap-2.5">
+        <span className="text-3xl font-bold tabular-nums text-foreground/90 sm:text-4xl">{h.value}</span>
+        {h.assets}
+      </div>
+      {h.usd != null && (
+        <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
+      )}
+    </div>
+  );
+}
+
+function Figure({ figure: f }: { figure: FirstViewFigure }) {
+  return (
+    <div className="min-w-0" data-first-view-figure={f.label}>
+      <div className="text-xs text-rb-500">
+        <Tipped tip={f.tip} label={f.label}>
+          {f.label}
+        </Tipped>
+      </div>
+      <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+    </div>
+  );
+}
+
+export function FirstView({ slots }: { slots: FirstViewSlots }) {
+  const { heading, glance, headlines, summary, figures, foot, map } = slots;
+  return (
+    <PlainSectionsContext.Provider value={true}>
+      <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
+        {/* The heading (Miles, 15 Dec 2026): the protocol's icon as large
+            as the wallet's facehash above it and on its column, the
+            protocol's name under the address, a chevron, the market and the
+            ID's head, and the ⋯ menu after them. */}
+        <div className={FIRST_VIEW.heading} data-first-view-heading="">
+          <ProtocolIcon id={heading.protocol.icon} className={FIRST_VIEW.protocolIcon} />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+            <h1 className={FIRST_VIEW.title}>
+              <Said part={heading.protocol} />
+              {heading.market && (
+                <>
+                  <ChevronRight className="size-5 shrink-0 text-rb-500 sm:size-6" strokeWidth={1.25} aria-hidden />
+                  <Said part={heading.market} />
+                </>
+              )}
+              {heading.id && (
+                <Tipped tip={heading.id.tip} label={heading.id.label}>
+                  <span className="text-lg tabular-nums sm:text-xl">{heading.id.text}</span>
+                </Tipped>
+              )}
+            </h1>
+            <div className="flex shrink-0" data-first-view-menu="">
+              {heading.menu}
+            </div>
+          </div>
+        </div>
+
+        {/* The headline: the glance and the headlines large; under them the
+            summary with the figures at its right (Miles, 14 Dec 2026); then
+            the info bar. */}
+        <div className="space-y-10">
+          <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
+            {glance && <Glance glance={glance} />}
+            {headlines.map((h) => (
+              <Headline key={h.hook} headline={h} />
+            ))}
+          </div>
+          <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
+            <p className="max-w-3xl text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+              {summary}
+            </p>
+            <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
+              {figures.map((f) => (
+                <Figure key={f.label} figure={f} />
+              ))}
+            </div>
+          </div>
+          {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
+              read's block and the price strip at the left, the activity
+              counters at the right. */}
+          <div
+            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
+            data-first-view-foot=""
+          >
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {foot.readBlock != null && (
+                <Tipped tip="The block this page is read at." label="Block">
+                  <span className="flex items-center gap-1.5 tabular-nums">
+                    <Box className="size-3.5" aria-hidden />
+                    {foot.readBlock.toLocaleString("en-US")}
+                  </span>
+                </Tipped>
+              )}
+              <span className="flex items-center" data-position-strip="">
+                <LatestPrices
+                  assets={foot.prices.assets}
+                  reason={foot.prices.reason}
+                  bare
+                  iconOnly
+                  subject={foot.prices.subject}
+                />
+              </span>
+            </span>
+            {foot.counters && <PositionCardMeta {...foot.counters} />}
+          </div>
+        </div>
+
+        {/* The map, with what is pressed on it at the right. */}
+        {map}
+      </div>
+    </PlainSectionsContext.Provider>
+  );
+}
