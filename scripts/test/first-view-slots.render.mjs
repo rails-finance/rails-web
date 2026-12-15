@@ -12,6 +12,7 @@ const text = (n) =>
 
 const rest = (glance) => ({
   hook: "test-first-view",
+  noun: "Position",
   heading: {
     protocol: { icon: "aave", text: "Aave V3", label: "Aave V3", tip: "A lending market." },
     market: { text: "Prime", label: "Prime market" },
@@ -19,7 +20,6 @@ const rest = (glance) => ({
     menu: null,
   },
   glance,
-  summary: "A summary.",
   foot: { readBlock: 1, prices: { assets: [], subject: "position" } },
   map: null,
 });

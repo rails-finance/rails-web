@@ -91,3 +91,11 @@ test("the shell draws the slots under the family's hook", () => {
   // A market with no tip draws its words untipped.
   assert.match(got.html, /<\/svg>Prime<\/h1>/);
 });
+
+test("the shared summary says the position from its slots", () => {
+  const text = got.html.match(/data-first-view-summary="">(.*?)<\/p>/)[1].replace(/<!-- -->/g, "");
+  assert.equal(
+    text,
+    "This position on Aave V3 (Prime market) holds 10 ETH of collateral and 12,000 USDC of debt. Its health factor is 2.1 and its LTV is 40%.",
+  );
+});

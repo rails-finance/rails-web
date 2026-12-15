@@ -1,0 +1,143 @@
+"use client";
+
+// The first view's events panel (ui-jobs 1028, 1033): beside the map, the
+// position's activity as a small timeline, as many rows as the map's height
+// holds, and the round ↓ to the full timeline, shown on hover of the list
+// and always on a touch screen. A family hands it its rows (`FirstViewLine
+// Event`: each event's lines on the map, its label, spine and date).
+
+import Link from "next/link";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown } from "lucide-react";
+import { HOVER_ROW } from "@/lib/shared/ui-grammar";
+import { formatDate, formatDateShortYear } from "@/lib/date";
+import { SmallSpineScale, SPINE_SMALL_GRID } from "@/components/shared/activity-timeline";
+import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
+import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
+
+/** One of the position's events for the panel: its lines on the map (none
+ *  where it is not mapped), and its label, spine and date as the timeline
+ *  draws them. Newest first. */
+export interface FirstViewLineEvent {
+  id: string;
+  lines: readonly string[];
+  label: string;
+  /** Its spine column, as the timeline's card draws it. */
+  spine: SpineColumnProps;
+  /** As the timeline's events carry it (`lib/date`'s formatters read it). */
+  timestamp: number;
+}
+
+/** The panel's rows beside the map: as many of the first `max` as the map's
+ *  height holds, measured as drawn, never fewer than `min`; stacked,
+ *  `stacked`. */
+export const FIRST_VIEW_ROWS = { min: 3, max: 12, stacked: 5 } as const;
+
+/** The rows the panel takes from `all`: beside the map (`room` set) up to
+ *  `max`, stacked `stacked`. */
+export const firstViewRows = <T,>(all: readonly T[], room: number | null): T[] =>
+  all.slice(0, room == null ? FIRST_VIEW_ROWS.stacked : FIRST_VIEW_ROWS.max);
+
+export function FirstViewEvents({
+  rows,
+  room,
+  listKey,
+  empty,
+  detail,
+  children,
+}: {
+  rows: readonly FirstViewLineEvent[];
+  /** The map's height beside the panel, null stacked. */
+  room: number | null;
+  /** A new key remounts the list (a new line chosen). */
+  listKey: string;
+  /** The words where there are no rows. */
+  empty: string;
+  /** The full timeline's address and name, for the ↓. */
+  detail: { href: string; label: string };
+  /** After the list (a chosen line's sheet). */
+  children?: ReactNode;
+}) {
+  return (
+    // The full timeline's button comes on hover over the list, as the
+    // heading tools do, and stays shown on a touch screen (Miles, 15 Dec
+    // 2026); the dates end on the info bar's content edge.
+    <div className={`relative flex h-full flex-col lg:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
+      {rows.length === 0 ? (
+        <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
+          {empty}
+        </p>
+      ) : (
+        <MiniTimeline key={listKey} rows={rows} room={room} />
+      )}
+      {children}
+      {/* The full timeline where the list holds any of it; stacked, centred
+          under the list (Miles, 14 Dec 2026); beside the map, 8px under the
+          list's foot, clear of the last row's date. */}
+      {rows.length > 0 && (
+        <Link
+          href={detail.href}
+          aria-label={detail.label}
+          title={detail.label}
+          data-hover-tool=""
+          className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring lg:absolute lg:-bottom-14 lg:right-4 lg:mt-0 lg:before:absolute lg:before:inset-x-0 lg:before:-top-2 lg:before:h-2 lg:before:content-['']"
+          data-first-view-detail=""
+        >
+          <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** The panel's events as a small timeline (Miles, 14 Dec 2026): each row's
+ *  nodes are the timeline card's spine column (`SpineColumn`, bare, at the
+ *  small scale), on a line down the rows, then the label and the date. Its
+ *  sides are cut to the amounts they hold (`[data-first-view-mini-timeline]`,
+ *  app/globals.css), so the label has the room. */
+function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; room: number | null }) {
+  // Beside the map, the rows are drawn once and measured before paint; the
+  // ones past `room` are dropped. A new room or line remounts the list.
+  const list = useRef<HTMLOListElement>(null);
+  const [shown, setShown] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (room == null || !list.current) return;
+    const items = [...list.current.querySelectorAll<HTMLElement>(":scope > li")];
+    const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room).length;
+    setShown(Math.max(FIRST_VIEW_ROWS.min, n));
+  }, [room]);
+  return (
+    // The chips draw no filter press: the list filters nothing.
+    <SpineRowContext.Provider value={MINI_ROW}>
+      <SmallSpineScale>
+        <ol
+          ref={list}
+          className="relative flex flex-col justify-between"
+          style={room != null ? { ...SPINE_SMALL_GRID, height: room } : SPINE_SMALL_GRID}
+          data-first-view-mini-timeline=""
+          data-prov-exempt="the timeline rows' spine amounts"
+        >
+          <span
+            className="absolute bottom-6 left-[calc(3rem+23px)] top-6 w-px"
+            style={{ backgroundColor: SPINE_COLORS.default }}
+            aria-hidden="true"
+          />
+          {rows.slice(0, shown ?? rows.length).map((e) => (
+            <li key={e.id} className="flex items-center gap-3" data-first-view-line-event={e.lines.join(" ")}>
+              <span className="shrink-0 py-2">
+                {/* The receipts stay on the timeline's cards. */}
+                <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm text-rb-400">{e.label}</span>
+              <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
+                {formatDateShortYear(e.timestamp)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </SmallSpineScale>
+    </SpineRowContext.Provider>
+  );
+}
+
+const MINI_ROW: SpineRowSlot = { target: true, byOwner: true };

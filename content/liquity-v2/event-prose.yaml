@@ -393,6 +393,26 @@ placeholders:
     rounding: text
     means: |-
       the contract operation's name
+  trove_id:
+    rounding: text
+    means: |-
+      the Trove's whole ID, as the first view's ID tip states it
+  coll_now:
+    rounding: coll_trim
+    means: |-
+      the Trove's collateral now, on the first view
+  debt_now:
+    rounding: debt
+    means: |-
+      the Trove's debt now, interest included, on the first view
+  price_now:
+    rounding: usd
+    means: |-
+      the collateral's price now, on the first view
+  liq_price:
+    rounding: usd
+    means: |-
+      the collateral price at which the Trove can be liquidated, on the first view
 
 # ── L1: the header's words ──
 # The event row's header prints these beside its figures; the L1 line of the
@@ -1002,6 +1022,62 @@ trove_words:
     transaction count − redemption count
   prov_owner_tx_count_via: |-
     counts of the trove’s events
+  # ── The Trove page's first view (ui-jobs 1028, 1033): its headings, and
+  # the tip each one opens ──
+  first_view_tip_protocol: |-
+    Liquity V2 lends BOLD, its stablecoin, against ETH collateral. Each loan is a Trove with an interest rate its owner sets.
+  first_view_branch_label: |-
+    {coll_symbol} branch
+  first_view_tip_branch: |-
+    Liquity V2 keeps each collateral in its own branch; this Trove is on the {coll_symbol} branch.
+  first_view_id_label: |-
+    Trove ID
+  first_view_tip_id: |-
+    The Trove's ID, {trove_id}. The Trove is an NFT: whoever holds it owns the Trove. The menu beside it copies the whole ID.
+  first_view_glance: |-
+    At a glance
+  first_view_tip_glance: |-
+    The collateral's value in blue and the debt in green, on one scale.
+  first_view_tip_glance_max: |-
+    The collateral's value in blue and the debt in green, on one scale. The orange mark is the branch's Max LTV, {max_ltv}: when the debt reaches it, the Trove can be liquidated.
+  first_view_collateral: |-
+    Collateral
+  first_view_tip_collateral: |-
+    What the Trove holds now: {coll_now} {coll_symbol}.
+  first_view_tip_collateral_priced: |-
+    What the Trove holds now: {coll_now} {coll_symbol} at {price_now}.
+  first_view_debt: |-
+    Debt
+  first_view_tip_debt: |-
+    What the Trove owes now: {debt_now} {debt_symbol}, interest included. Its dollar value is at {debt_symbol}'s $1 face: Liquity V2 redeems {debt_symbol} for $1 of collateral.
+  first_view_ltv: |-
+    LTV
+  first_view_tip_ltv: |-
+    Loan to value: the debt as a share of the collateral's value. At {max_ltv} the Trove can be liquidated.
+  first_view_tip_ltv_unknown: |-
+    Loan to value: the debt as a share of the collateral's value. At the branch's maximum the Trove can be liquidated.
+  first_view_rate: |-
+    Interest rate
+  first_view_tip_rate: |-
+    The yearly rate the owner set. When BOLD is redeemed, the Troves with the lowest rates pay first.
+  first_view_drop: |-
+    Liquidates on a drop of
+  first_view_tip_drop: |-
+    How far the {coll_symbol} price can fall before the Trove can be liquidated.
+  first_view_tip_drop_priced: |-
+    How far the {coll_symbol} price can fall before the Trove can be liquidated: to {liq_price}, from {price_now} now.
+  first_view_yearly: |-
+    Interest per year
+  first_view_tip_yearly: |-
+    What the debt costs over a year at today's rate. It is added to the debt as it accrues.
+  first_view_tip_yearly_fee: |-
+    What the debt costs over a year at today's rate, the delegate's fee included. It is added to the debt as it accrues.
+  first_view_map_tip: |-
+    A map of this Trove's activity: from the owner's wallet into Liquity V2 and back.
+  first_view_full_map: |-
+    Open the full Liquity V2 map
+  first_view_map_unread: |-
+    This Trove’s activity could not be read.
 
 # ── Shared sentences: said by more than one template ──
 # Each has `when` (the condition under which the code says it) and `text`.

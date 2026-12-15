@@ -19,13 +19,13 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { FirstView } from "@/components/shared/first-view/first-view";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import type { FirstViewSlots } from "@/components/shared/first-view/slots";
+import { troveWords } from "@/lib/liquity/event-templates";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
   "the Trove page's first view, a layout sketch in a design round (ui-jobs 1028): its figures take their receipts once the layout settles";
-
-const SUMMARY_PLACEHOLDER =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.";
 
 const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
 // "$" and the figure as two text nodes, as the headline drew them.
@@ -36,10 +36,10 @@ const pct = (v: number, d = 1) => `${v.toFixed(d)}%`;
 
 /** The Trove's words on the map row. */
 export const TROVE_MAP_WORDS: FirstViewMapWords = {
-  mapTip: "A map of this Trove's activity: from the owner's wallet into Liquity V2 and back.",
-  fullMap: "Open the full Liquity V2 map",
+  mapTip: troveWords("first_view_map_tip"),
+  fullMap: troveWords("first_view_full_map"),
   // No map: the page holds no read of the Trove (`mapOne` unset).
-  unread: "This Trove’s activity could not be read.",
+  unread: troveWords("first_view_map_unread"),
 };
 
 export interface TroveFirstViewProps {
@@ -92,25 +92,27 @@ export function TroveFirstView({
   const fee = trove.batch.isMember ? (trove.batch.managementFee ?? 0) : 0;
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
   const maxLtv = fmtMaxLtv(trove.collateralType);
+  const collNow = coll.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
   const slots: FirstViewSlots = {
     hook: "trove-first-view",
+    noun: POSITION_NOUN["liquity-v2"],
     heading: {
       protocol: {
         icon: "liquity",
-        text: "Liquity V2",
-        label: "Liquity V2",
-        tip: "Liquity V2 lends BOLD, its stablecoin, against ETH collateral. Each loan is a Trove with an interest rate its owner sets.",
+        text: LIQUITY_V2_RAIL_CONFIG.protocol,
+        label: LIQUITY_V2_RAIL_CONFIG.protocol,
+        tip: troveWords("first_view_tip_protocol"),
       },
       market: {
         text: collSymbol,
-        label: `${collSymbol} branch`,
-        tip: `Liquity V2 keeps each collateral in its own branch; this Trove is on the ${collSymbol} branch.`,
+        label: troveWords("first_view_branch_label", { coll_symbol: collSymbol }),
+        tip: troveWords("first_view_tip_branch", { coll_symbol: collSymbol }),
       },
       id: {
         text: `${trove.id.slice(0, 6)}…`,
-        label: "Trove ID",
-        tip: `The Trove's ID, ${trove.id}. The Trove is an NFT: whoever holds it owns the Trove. The menu beside it copies the whole ID.`,
+        label: troveWords("first_view_id_label"),
+        tip: troveWords("first_view_tip_id", { trove_id: trove.id }),
       },
       // The menu's header states it (`TroveHeadingMenuRows`).
       status: null,
@@ -119,59 +121,73 @@ export function TroveFirstView({
     // The eyeball (Miles, 14 Dec 2026): the collateral's value the whole
     // track, the debt on it, a mark at the branch's Max LTV.
     glance: {
-      label: "At a glance",
-      tip: `The collateral's value in blue and the debt in green, on one scale.${maxLtv ? ` The orange mark is the branch's Max LTV, ${maxLtv}: when the debt reaches it, the Trove can be liquidated.` : ""}`,
+      label: troveWords("first_view_glance"),
+      tip: maxLtv ? troveWords("first_view_tip_glance_max", { max_ltv: maxLtv }) : troveWords("first_view_tip_glance"),
       share: collUsd != null && collUsd > 0 && debtUsd != null ? Math.min(1, Math.max(0, debtUsd / collUsd)) : null,
       mark: mcr != null && mcr > 0 ? 1 / mcr : null,
     },
     headlines: [
       {
         hook: "collateral",
-        label: "Collateral",
-        tip: `What the Trove holds now: ${coll.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${collSymbol}${price != null ? ` at ${usd(price)}` : ""}.`,
+        label: troveWords("first_view_collateral"),
+        tip:
+          price != null
+            ? troveWords("first_view_tip_collateral_priced", {
+                coll_now: collNow,
+                coll_symbol: collSymbol,
+                price_now: usd(price),
+              })
+            : troveWords("first_view_tip_collateral", { coll_now: collNow, coll_symbol: collSymbol }),
         value: formatHeadlineAmount(coll, collSymbol),
+        said: `${formatHeadlineAmount(coll, collSymbol)} ${collSymbol}`,
         assets: <TokenChipIcon symbol={collSymbol} size={28} filterable={false} />,
         usd: collUsd != null ? usdCents(collUsd) : null,
       },
       {
         hook: "debt",
-        label: "Debt",
-        tip: `What the Trove owes now: ${debt.toLocaleString("en-US", { maximumFractionDigits: 0 })} ${debtSymbol}, interest included. Its dollar value is at ${debtSymbol}'s $1 face: Liquity V2 redeems ${debtSymbol} for $1 of collateral.`,
+        label: troveWords("first_view_debt"),
+        tip: troveWords("first_view_tip_debt", {
+          debt_now: debt.toLocaleString("en-US", { maximumFractionDigits: 0 }),
+          debt_symbol: debtSymbol,
+        }),
         value: formatHeadlineAmount(debt, debtSymbol),
+        said: `${formatHeadlineAmount(debt, debtSymbol)} ${debtSymbol}`,
         assets: <TokenChipIcon symbol={debtSymbol} size={28} filterable={false} />,
         usd: debtUsd != null ? usdCents(debtUsd) : null,
       },
     ],
-    // The summary: templated prose to come.
-    summary: SUMMARY_PLACEHOLDER,
     figures: [
       {
-        label: "LTV",
+        label: troveWords("first_view_ltv"),
         value: ltv != null ? pct(ltv) : "—",
-        tip: `Loan to value: the debt as a share of the collateral's value. At ${maxLtv ?? "the branch's maximum"} the Trove can be liquidated.`,
+        tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
       },
       {
-        label: "Interest rate",
+        label: troveWords("first_view_rate"),
         value: open ? pct(rate) : "—",
-        tip: "The yearly rate the owner set. When BOLD is redeemed, the Troves with the lowest rates pay first.",
+        tip: troveWords("first_view_tip_rate"),
       },
       {
-        label: "Liquidates on a drop of",
+        label: troveWords("first_view_drop"),
         value: drop != null ? pct(Math.max(0, drop), 0) : "—",
         tip:
           liqPrice != null && price != null
-            ? `How far the ${collSymbol} price can fall before the Trove can be liquidated: to ${usd(liqPrice)}, from ${usd(price)} now.`
-            : `How far the ${collSymbol} price can fall before the Trove can be liquidated.`,
+            ? troveWords("first_view_tip_drop_priced", {
+                coll_symbol: collSymbol,
+                liq_price: usd(liqPrice),
+                price_now: usd(price),
+              })
+            : troveWords("first_view_tip_drop", { coll_symbol: collSymbol }),
       },
       {
-        label: "Interest per year",
+        label: troveWords("first_view_yearly"),
         value: yearly != null ? `${Math.round(yearly).toLocaleString("en-US")} ${debtSymbol}` : "—",
-        tip: `What the debt costs over a year at today's rate${fee > 0 ? ", the delegate's fee included" : ""}. It is added to the debt as it accrues.`,
+        tip: troveWords(fee > 0 ? "first_view_tip_yearly_fee" : "first_view_tip_yearly"),
       },
     ],
     foot: {
       readBlock,
-      prices: { assets: priceAssets, reason: priceReason, subject: "Trove" },
+      prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN["liquity-v2"] },
       counters: {
         lastActivityAt: trove.activity.lastActivityAt,
         eventCount: trove.activity.transactionCount - trove.activity.redemptionCount,

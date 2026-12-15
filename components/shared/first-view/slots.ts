@@ -59,6 +59,9 @@ export interface FirstViewHeadline {
   assets?: ReactNode;
   /** The USD line; absent or `null` draws none. */
   usd?: ReactNode | null;
+  /** The amount as the summary says it, where `value` leaves its asset to
+   *  the icon ("25.76 WETH"); absent, `value`. */
+  said?: ReactNode;
 }
 
 /** One of the figures beside the summary. */
@@ -79,12 +82,17 @@ export interface FirstViewFoot {
 export interface FirstViewSlots {
   /** The root's `data-<hook>` (the Trove's `trove-first-view`). */
   hook: string;
+  /** The family's unit, capitalised ("Trove", "Position"), for the shared
+   *  summary. */
+  noun: string;
   heading: FirstViewHeading;
   /** `null` where a position has no two sides to compare. */
   glance: FirstViewGlance | null;
   /** Up to three, the glance counted. */
   headlines: FirstViewHeadline[];
-  summary: ReactNode;
+  /** The family's own summary, in place of the shared one
+   *  (`FirstViewSummary`); absent, the shared one. */
+  summary?: ReactNode;
   /** Up to four. */
   figures: FirstViewFigure[];
   foot: FirstViewFoot;

@@ -8,7 +8,7 @@
 // its values (`FIRST_VIEW` in lib/shared/ui-grammar.ts); the family's
 // `FirstViewSlots` (./slots.ts) carry the figures and words.
 
-import { type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Box, ChevronRight } from "lucide-react";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
@@ -127,6 +127,49 @@ function Figure({ figure: f }: { figure: FirstViewFigure }) {
   );
 }
 
+/** A label inside a sentence: lower-cased, an initialism kept ("LTV"). */
+const inSentence = (label: string) =>
+  /^[A-Z]{2,}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+
+/** The families' units that are names, capitalised in a sentence. */
+const NAMED_UNITS = new Set(["Trove"]);
+
+/** One "a, b and c" from the parts. */
+function listed(parts: ReactNode[]): ReactNode {
+  return parts.map((p, i) => (
+    <Fragment key={i}>
+      {i > 0 && (i === parts.length - 1 ? " and " : ", ")}
+      {p}
+    </Fragment>
+  ));
+}
+
+/** The shared summary (Miles, 15 Dec 2026: "shared with overrides"): the
+ *  position in words from its slots, its headlines and its first two
+ *  figures. A family passes `summary` to say more. */
+export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
+  const { heading, headlines, figures, noun } = slots;
+  const unit = NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
+  const held = headlines.map((h) => (
+    <Fragment key={h.hook}>
+      {h.said ?? h.value} of {inSentence(h.label)}
+    </Fragment>
+  ));
+  const said = figures.slice(0, 2).map((f, i) => (
+    <Fragment key={f.label}>
+      {i === 0 ? "Its" : "its"} {inSentence(f.label)} is {f.value}
+    </Fragment>
+  ));
+  return (
+    <>
+      This {unit} on {heading.protocol.label}
+      {heading.market ? ` (${heading.market.label})` : ""}
+      {held.length > 0 ? <> holds {listed(held)}.</> : "."}
+      {said.length > 0 && <> {listed(said)}.</>}
+    </>
+  );
+}
+
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
   const { heading, glance, headlines, summary, figures, foot, map } = slots;
   return (
@@ -171,7 +214,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
           </div>
           <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
             <p className="max-w-3xl text-[15px] leading-7 text-rb-500" data-first-view-summary="">
-              {summary}
+              {summary ?? <FirstViewSummary slots={slots} />}
             </p>
             <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
               {figures.map((f) => (

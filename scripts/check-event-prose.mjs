@@ -106,6 +106,7 @@ const FAMILIES = {
         "components/trove/use-trove-explanation-items.tsx",
         "lib/liquity/trove-page-words.tsx",
         "lib/liquity/trove-card-tips.ts",
+        "components/trove/TroveFirstView.tsx",
       ],
     },
     faq: { file: "lib/shared/faq-urls.ts", table: "export const FAQ_URLS" },
