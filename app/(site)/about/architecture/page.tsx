@@ -28,11 +28,11 @@ const COMPONENTS = [
   {
     n: 1,
     title: "Blockchain Indexer (Sieve)",
-    lead: "Sieve, our in-house indexer, connects directly to Ethereum and Base and monitors every protocol's contracts in real-time.",
+    lead: "Sieve, our in-house indexer, connects directly to Ethereum and monitors every protocol's contracts in real-time.",
     points: [
-      "Captures each protocol's own events: Trove and CDP operations, lending activity, spoke activity, across both chains",
+      "Captures each protocol's own events: Trove and CDP operations, lending activity, spoke activity",
       "Processes each protocol's native event types (Supply, Borrow, Repay, Withdraw, Liquidation, TroveOperation, Redemption, and more) as they're emitted",
-      "Reads from Ethereum and Base through redundant RPC providers: a primary endpoint with automatic failover to a backup",
+      "Reads from Ethereum through redundant RPC providers: a primary endpoint with automatic failover to a backup",
       "Fetches oracle prices from Chainlink for accurate USD valuations",
       "Routes events to the appropriate processing queues via RabbitMQ",
       "Maintains real-time synchronization with blockchain state",
