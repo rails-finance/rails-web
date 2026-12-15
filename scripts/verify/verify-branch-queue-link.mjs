@@ -27,6 +27,7 @@
 //        PROTOS=liquity-v2,ebisu to narrow it.
 
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 /** How many of the queue's front troves to compare. The listing pages at 20. */
@@ -42,7 +43,16 @@ const EXPLORERS = {
 };
 
 const only = process.env.PROTOS?.split(",").map((s) => s.trim());
-const targets = Object.entries(EXPLORERS).filter(([k]) => !only || only.includes(k));
+const selected = Object.entries(EXPLORERS).filter(([k]) => !only || only.includes(k));
+// An explorer on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const paused = selected.filter(([, cfg]) => !shownRoute(cfg.branchesPath));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} explorer(s) (${paused.map(([k]) => k).join(", ")})`));
+if (selected.length && selected.length === paused.length) {
+  console.log("INCOMPLETE — every selected explorer is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
+const targets = selected.filter(([, cfg]) => shownRoute(cfg.branchesPath));
 
 let failures = 0;
 function assert(cond, msg) {

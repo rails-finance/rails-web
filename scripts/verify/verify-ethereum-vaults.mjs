@@ -205,6 +205,7 @@ import { fileURLToPath } from "node:url";
 import { readStoreSeries, readVaultStrip, vaultStripChecks } from "./lib/vault-strip.mjs";
 import { pageBlockRecent, serverHeadBlock } from "./lib/server-head.mjs";
 import { checkRosterView } from "./lib/vault-roster-view.mjs";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = process.env.BASE ?? "http://localhost:3611";
@@ -733,11 +734,21 @@ await page.waitForSelector(CHOOSER, { state: "visible" });
 const chainButtons = await page
   .locator(`${CHOOSER} [role='tab'][data-chain-count]`)
   .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
-check(
-  "11a the switcher offers a Base tab now that Base is launched",
-  chainButtons.includes("Base"),
-  JSON.stringify(chainButtons),
-);
+// The Base tab follows PAUSED_CHAINS: while Base is paused, assert the switcher offers none.
+if (shownChain(8453))
+  check(
+    "11a the switcher offers a Base tab now that Base is launched",
+    chainButtons.includes("Base"),
+    JSON.stringify(chainButtons),
+  );
+else {
+  console.log(pausedReason("check 11a"));
+  check(
+    "11a the switcher offers no Base tab while Base is paused",
+    !chainButtons.includes("Base"),
+    JSON.stringify(chainButtons),
+  );
+}
 // NO chain has a Vaults row any more: rails-ops decision 0028 moved every vault
 // inside the explorer whose factory deployed it, so the switcher's rows are
 // roster entries and nothing else. Check 11b reads Aave's vault layer as one

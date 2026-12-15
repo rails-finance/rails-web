@@ -45,6 +45,7 @@ import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
@@ -974,7 +975,13 @@ const rowsRead = (got, want, optional) =>
   JSON.stringify(got.slice(0, want.length)) === JSON.stringify(want) &&
   got.slice(want.length).every((r) => optional.includes(r));
 
-for (const s of SHEET_WORDS_SUBJECTS) {
+// A subject on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const pausedSubjects = SHEET_WORDS_SUBJECTS.filter((s) => !shownRoute(s.path));
+if (pausedSubjects.length)
+  console.log(
+    pausedReason(`skipped ${pausedSubjects.length} sheet subject(s) (${pausedSubjects.map((s) => s.name).join(", ")})`),
+  );
+for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path))) {
   // A path may carry its subject's query (PWN's `?loan=`); `at` joins it.
   const { ctx, page, errors } = await open(
     1280,

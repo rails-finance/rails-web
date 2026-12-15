@@ -22,12 +22,13 @@
 
 import { EULER_DOLLARS, EULER_INDEXED } from "@/lib/euler/types";
 import { LAUNCHED_PROTOCOLS, PROTOCOLS, isLaunchedChain, type ProtocolEntry } from "@/lib/shared/protocols";
-import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
 // The `oracleUsd: { why }` text below is shared with the position views' price
 // dropdown, which states the same reason where the reader is, so it lives in
 // its own small module rather than in this one (which no position route should
 // have to pull in for one sentence).
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { betaNote, type BetaOverride } from "@/lib/shared/beta-rule";
 
 export type DepthKey =
   | "dashboard"
@@ -1644,6 +1645,33 @@ export function cellFor(protocolId: string, key: DepthKey): DepthCell {
   return DEPTH[protocolId]?.[key] ?? false;
 }
 
+/**
+ * Hand-set exceptions to the beta rule (lib/shared/beta-rule.ts), keyed by
+ * `ProtocolEntry.id`. Empty by default: an explorer reads beta from its cells.
+ * Each entry states its reason in a comment, and leaves in the same change
+ * that makes the cells say the same thing.
+ */
+export const BETA_OVERRIDE: Record<string, BetaOverride> = {};
+
+const DEPTH_ORDER = CAPABILITIES.map((c) => c.key);
+const DEPTH_LABELS: Record<string, string> = Object.fromEntries(CAPABILITIES.map((c) => [c.key, c.label]));
+
+/** The beta badge's hover text for an explorer, or null when it reads stable. */
+export function betaNoteFor(protocolId: string): string | null {
+  return betaNote(DEPTH[protocolId], DEPTH_ORDER, DEPTH_LABELS, BETA_OVERRIDE[protocolId]);
+}
+
+/** Every launched explorer's beta note on a shown chain, for the client chrome
+ *  (BetaProvider): the map crosses into the bundle in place of DEPTH. */
+export function betaNotes(): Record<string, string> {
+  const notes: Record<string, string> = {};
+  for (const entry of LAUNCHED_PROTOCOLS.filter((p) => isShownChain(p.chainId))) {
+    const note = betaNoteFor(entry.id);
+    if (note) notes[entry.id] = note;
+  }
+  return notes;
+}
+
 /** An announced-but-not-built explorer — the page's `COMING_SOON` shape.
  *  `chainId` places it on the right per-chain coverage page (the matrix is
  *  split by chain); an entry without one shows on the Ethereum page. */
@@ -1680,6 +1708,8 @@ export function coverageExplorers(chainId: ChainId): ProtocolEntry[] {
   // directory rather than a matrix with no rows in it. The day the chain's
   // first explorer launches, the page is launched with it and this narrows to
   // that explorer.
+  // A chain the site does not show lists nothing (PAUSED_CHAINS); proxy.ts serves its page paused.
+  if (!isShownChain(chainId)) return [];
   return (isLaunchedChain(chainId) ? LAUNCHED_PROTOCOLS : PROTOCOLS).filter((entry) => entry.chainId === chainId);
 }
 

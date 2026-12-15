@@ -58,40 +58,33 @@ export default async function Home() {
       <div className="overflow-x-clip bg-gradient-to-b from-rb-50 via-background to-background dark:from-rb-600 dark:via-rb-800 dark:to-rb-800">
         <HomeHero />
 
-        {/* Below the hero, top down (Miles, 5 Nov 2026): the track lines as the
-            way out of the hero, the roster counted, the live sample (a link to
-            it on a phone), the explorer directory. */}
-        {/* Track lines graphic — the animated stripes, risen 80px into the
-            hero's foot. The casing var is the gradient tone behind the lines:
-            `--background` light, which tracks the `to-background` stop; dark
-            a literal rgb(24 26 36), the gradient's colour at the middle of the
-            graphic (it runs 25 27 38 at the top edge to 23 25 35 at the foot,
-            rb-600 to rb-800 over the first half of the page), so a crossing
-            reads as a gap rather than a darker patch. The literal is needed
-            because the `dark:to-rb-800` stop inlines the @theme value and
-            never sees the html.dark override. */}
+        {/* Below the hero, top down (design round, Miles 15 Dec 2026): the
+            live sample, then the track lines, then the roster counted, then
+            the explorer directory. */}
+        {/* Live example — a real trove in browser chrome; its hover pill
+            links to the live position. */}
+        <HomeFocusExample symbols={[LIVE_EXAMPLE_COLLATERAL, "BOLD"]}>
+          <section className="pb-16" data-anatomy="S2">
+            <LiveExampleFrame data={liveExample && packLiveExample(liveExample)} />
+          </section>
+        </HomeFocusExample>
+
+        {/* Track lines graphic — the animated stripes. The casing var is the
+            gradient tone behind the lines: `--background` light; dark a literal
+            near the gradient's floor (rb-800), which the dark: stop inlines
+            from @theme, so the html.dark override never reaches it. */}
         <section
-          className="-mt-20 pb-16 [--track-casing:var(--background)] dark:[--track-casing:rgb(24_26_36)]"
+          className="pb-16 [--track-casing:var(--background)] dark:[--track-casing:rgb(23_25_35)]"
           data-anatomy="S4"
         >
           <TrackLines />
         </section>
 
-        {/* The roster, counted, then the live position that is one of them. */}
-        {/* From sm the framed sample stands 128px clear of the value line and of
-            the directory (Miles, 5 Nov 2026); a phone's button keeps 64px. */}
+        {/* The roster, counted. */}
         <section className="pb-16 sm:pb-32" data-anatomy="S3">
           <HomeFocusFiguresNote />
           <CoveredStats covered={covered} stats={stats} valueHeld={valueHeld} />
         </section>
-
-        {/* Live example — a real trove in browser chrome; its hover pill
-            links to the live position. */}
-        <HomeFocusExample symbols={[LIVE_EXAMPLE_COLLATERAL, "BOLD"]}>
-          <section className="pb-16 sm:pb-32" data-anatomy="S2">
-            <LiveExampleFrame data={liveExample && packLiveExample(liveExample)} />
-          </section>
-        </HomeFocusExample>
 
         {/* Explorer directory — one uniform row of tiles on the gradient's
             constant floor, directly above the "DeFi for everyone" band. */}

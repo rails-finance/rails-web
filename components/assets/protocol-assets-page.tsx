@@ -66,7 +66,7 @@ import {
   type AssetsExplorer,
   type ProtocolAssetLine,
 } from "@/lib/shared/assets-by-protocol";
-import { CHAINS, MAINNET_CHAIN_ID, type ChainMeta } from "@/lib/shared/chains";
+import { CHAINS, MAINNET_CHAIN_ID, isShownChain, type ChainMeta } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
 import { PROTOCOLS, positionNounPlural, type ProtocolEntry } from "@/lib/shared/protocols";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
@@ -74,8 +74,11 @@ import { comptrollerMarketLinks } from "@/lib/comptroller/market-pages";
 
 type Search = Record<string, string | string[] | undefined>;
 
-const CHAIN_ORDER = (Object.values(CHAINS) as ChainMeta[]).map((c) => c.id as number);
-const ROSTER_ORDER = PROTOCOLS.filter((p) => p.subPages.some((s) => s.segment === ASSETS_SEGMENT)).map((p) => p.id);
+// Chains and explorers in PAUSED_CHAINS (chains.ts) are never ordered or canonical.
+const CHAIN_ORDER = (Object.values(CHAINS) as ChainMeta[]).filter((c) => isShownChain(c.id)).map((c) => c.id as number);
+const ROSTER_ORDER = PROTOCOLS.filter(
+  (p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT),
+).map((p) => p.id);
 const DAY_MS = 86_400_000;
 
 const entryOf = (id: string): ProtocolEntry => {

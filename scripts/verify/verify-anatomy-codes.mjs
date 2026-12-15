@@ -32,6 +32,7 @@
 import { chromium } from "playwright";
 import { bypassHeaders } from "./lib/host.mjs";
 import { showCardTab } from "./lib/card-tabs.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",").map((s) => s.trim())) : null;
@@ -169,6 +170,17 @@ function check(name, cond, detail = "") {
   console.log(`${cond ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   if (!cond) failures++;
   return cond;
+}
+
+// A family on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const onShownChain = (f) => shownRoute(f.path ?? f.listing);
+const selected = FAMILIES.filter((f) => !ONLY || ONLY.has(f.key));
+const paused = selected.filter((f) => !onShownChain(f));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} families (${paused.map((f) => f.key).join(", ")})`));
+if (selected.length && selected.length === paused.length) {
+  console.log("INCOMPLETE — every selected family is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
 }
 
 const browser = await chromium.launch();
@@ -356,6 +368,7 @@ for (const [fam, codes] of Object.entries(NA))
 const table = [];
 for (const f of FAMILIES) {
   if (ONLY && !ONLY.has(f.key)) continue;
+  if (!onShownChain(f)) continue;
   const path = await positionOf(f);
   console.log(`\n── ${f.key} ${path ?? "(no position found on the listing)"}`);
   if (!path) {

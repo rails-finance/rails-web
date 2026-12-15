@@ -5,6 +5,8 @@
 //
 // Pure: scripts/test/wallet-liquidity.test.mjs reads it.
 
+import { isShownChain } from "@/lib/shared/chains";
+
 export type LiquidityKind = "uniswap" | "slipstream" | "balancer";
 
 export interface LiquiditySource {
@@ -48,9 +50,9 @@ const src = (
   ...(asksV4 ? { asksV4 } : {}),
 });
 
-/** The sources the wallet page reads, in the page's order: Uniswap's chains, PancakeSwap's,
- *  Aerodrome's Slipstream, Balancer's. */
-export const LIQUIDITY_SOURCES: readonly LiquiditySource[] = [
+/** Every source, in the page's order: Uniswap's chains, PancakeSwap's, Aerodrome's Slipstream,
+ *  Balancer's. */
+export const LIQUIDITY_SOURCE_TABLE: readonly LiquiditySource[] = [
   src("uniswap", "uniswap", 1, "Ethereum", "Uniswap V3 and V4", "/ethereum/uniswap-v3", ["uniswap-v3", "uniswap-v4"]),
   src(
     "uniswap",
@@ -75,6 +77,11 @@ export const LIQUIDITY_SOURCES: readonly LiquiditySource[] = [
   src("balancer", "balancer", 42161, "Arbitrum", "Balancer V3", "/arbitrum/balancer-v3", ["balancer-v3-arbitrum"]),
 ];
 
+/** The sources the wallet page reads: those on a chain not in PAUSED_CHAINS (chains.ts). */
+export const LIQUIDITY_SOURCES: readonly LiquiditySource[] = LIQUIDITY_SOURCE_TABLE.filter((s) =>
+  isShownChain(s.chainId),
+);
+
 /** How many of an answer's rows the Uniswap-family and Slipstream routes read at the head (the
  *  server's HEAD_ROWS): the rows past it carry no head fields, and the section draws none of them. */
 export const LIQUIDITY_HEAD_ROWS = 25;
@@ -97,8 +104,8 @@ export function ownerPath(s: LiquiditySource, owner: string): string {
 const andList = (xs: string[]) =>
   xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-/** The explorers read at visit, for the empty state: "Uniswap V3 and V4 on Ethereum, Base
- *  and Arbitrum; PancakeSwap V3 on Base and Arbitrum; …". */
+/** The explorers read at visit, for the empty state, each with the shown chains it is read on
+ *  ("Uniswap V3 and V4 on Ethereum; …"). */
 export function walletLiquidityLine(): string {
   const byName = new Map<string, string[]>();
   for (const s of LIQUIDITY_SOURCES) byName.set(s.name, [...(byName.get(s.name) ?? []), s.chainName]);

@@ -41,6 +41,8 @@
 //   seamless, morpho-base, aave-v3 and spark; PASS on moonwell-base and
 //   compound-base; 33/33 against a local dev server carrying the removal.
 
+import { pausedReason, shownChain } from "./lib/shown-chains.mjs";
+
 const BASE = process.env.BASE ?? "http://localhost:3762";
 const PAGE = 5;
 const ALLOWED = new Set(["open", "closed", "liquidated", "unread"]);
@@ -48,7 +50,7 @@ const ALLOWED = new Set(["open", "closed", "liquidated", "unread"]);
  *  `listed` on morpho-base). */
 const HF_KEY = "healthFactor";
 
-const LANES = [
+const ALL_LANES = [
   { route: "/api/aave-v3-base/positions", base: true },
   { route: "/api/seamless/positions", base: true },
   { route: "/api/moonwell-base/positions", base: true },
@@ -57,6 +59,9 @@ const LANES = [
   { route: "/api/aave-v3/positions", base: false },
   { route: "/api/spark/positions", base: false },
 ];
+// A Base lane is read while Base is not in PAUSED_CHAINS (lib/shared/chains.ts).
+const LANES = ALL_LANES.filter((l) => !l.base || shownChain(8453));
+if (LANES.length < ALL_LANES.length) console.log(pausedReason(`skipped ${ALL_LANES.length - LANES.length} Base lanes`));
 
 let passes = 0;
 let failures = 0;

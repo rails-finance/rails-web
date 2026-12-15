@@ -244,10 +244,10 @@ export function WalletPanel() {
         </div>
         {/* Pinned at the top: the search under its heading, the field with no
             placeholder (ui-jobs 514). From md the heading's line centres on the
-            rail's toggle (its 38px box at 94px, under the home link's mark and
-            beta pill, so its middle at 113px; the heading's 20px line from
-            103px; ui-jobs 769). */}
-        <div className="relative z-10 shrink-0 px-5 pb-4 pt-4 md:pt-[103px]">
+            rail's toggle (its 38px box at 68px, 14px under the home link's
+            38px mark at 16px, so its middle at 87px; the heading's 20px line
+            from 77px; ui-jobs 1036). */}
+        <div className="relative z-10 shrink-0 px-5 pb-4 pt-4 md:pt-[77px]">
           <h2 className={PANEL_HEADING}>Search wallet, vault or protocol</h2>
           <div className="-ml-2 mt-5">
             <FrontDoorSearch size="lg" surface="raised" onDone={close} suggest placeholder="" />

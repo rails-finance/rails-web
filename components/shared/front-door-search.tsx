@@ -33,7 +33,6 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { RailsMark } from "@/components/nav/rails-mark";
 import { NAV_BUTTON, ctrlWaking } from "@/lib/shared/ui-grammar";
 import { useHydrated } from "@/hooks/useHydrated";
 import { toggleWalletPanel, useWalletPanelOpen } from "@/components/nav/wallet-panel";

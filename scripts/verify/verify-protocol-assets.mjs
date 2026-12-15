@@ -28,6 +28,7 @@
 // SHOTS=<dir> writes the pages at 1280 and 375.
 
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
@@ -387,14 +388,16 @@ check("5b BOLD under Aave V3 is a 404", (await status(`/ethereum/aave-v3/assets/
 await go(page, `/ethereum/liquity-v2/assets/${BOLD}`);
 await shot(page, "liquity-bold-1280");
 
-// 6. a front door
-await go(page, "/arbitrum/aave-v3/positions");
-const ha = await header(page);
-check(
-  '6 a front-door explorer\'s H5 opens with "Overview", its front door',
-  ha.entries[0] === "Overview" && ha.hrefs[0] === "/arbitrum/aave-v3" && ha.identityLinks === 0,
-  `${ha.entries.join("|")}`,
-);
+// 6. a front door (an Arbitrum page: skipped while Arbitrum is in PAUSED_CHAINS)
+if (shownRoute("/arbitrum/aave-v3/positions")) {
+  await go(page, "/arbitrum/aave-v3/positions");
+  const ha = await header(page);
+  check(
+    '6 a front-door explorer\'s H5 opens with "Overview", its front door',
+    ha.entries[0] === "Overview" && ha.hrefs[0] === "/arbitrum/aave-v3" && ha.identityLinks === 0,
+    `${ha.entries.join("|")}`,
+  );
+} else console.log(pausedReason("check 6 (/arbitrum/aave-v3/positions)"));
 
 // 7. at 375
 const phone = await open(375);

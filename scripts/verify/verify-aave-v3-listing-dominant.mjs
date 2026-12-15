@@ -23,8 +23,20 @@
 //       BASE=http://localhost:3000 node scripts/verify/verify-aave-v3-listing-dominant.mjs
 
 import { BASE, hostFetch } from "./lib/host.mjs";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
-const LISTINGS = ["/api/aave-v3/positions", "/api/aave-v3-base/positions"];
+const ALL_LISTINGS = [
+  { path: "/api/aave-v3/positions", chainId: 1 },
+  { path: "/api/aave-v3-base/positions", chainId: 8453 },
+];
+// A listing on a chain in PAUSED_CHAINS is dropped before its read.
+const LISTINGS = ALL_LISTINGS.filter((l) => shownChain(l.chainId)).map((l) => l.path);
+const pausedListings = ALL_LISTINGS.filter((l) => !shownChain(l.chainId)).map((l) => l.path);
+if (pausedListings.length) console.log(pausedReason(`skipped listing ${pausedListings.join(", ")}`));
+if (LISTINGS.length === 0) {
+  console.log("INCOMPLETE — every listing is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 const WALLETS = Number(process.env.WALLETS ?? 6);
 const EXTRA_LEGS = [
   "soldToRepay",
@@ -117,8 +129,10 @@ for (const path of LISTINGS) {
   );
 }
 
-console.log(`\n/api/chain/aave-v3-base/timeline lifetime (${Math.min(WALLETS, baseWallets.length)} wallets)`);
-for (const wallet of baseWallets.slice(0, WALLETS)) {
+// The Base timeline arm reads Base: skipped while Base is in PAUSED_CHAINS.
+if (!shownChain(8453)) console.log(pausedReason("/api/chain/aave-v3-base/timeline lifetime"));
+else console.log(`\n/api/chain/aave-v3-base/timeline lifetime (${Math.min(WALLETS, baseWallets.length)} wallets)`);
+for (const wallet of shownChain(8453) ? baseWallets.slice(0, WALLETS) : []) {
   let body;
   try {
     body = await json(`/api/chain/aave-v3-base/timeline?wallet=${wallet}`);

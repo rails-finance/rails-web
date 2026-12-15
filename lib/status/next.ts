@@ -6,6 +6,8 @@
 // Each line states one fact from rails-ops reference documents or the
 // protocol's official docs, and `source` names where a reader can check it.
 
+import { isShownChain } from "@/lib/shared/chains";
+
 export type NextStage = "indexing" | "building" | "built" | "surveyed" | "planned" | "considering";
 
 export const NEXT_STAGE_WORDS: Record<NextStage, string> = {
@@ -90,7 +92,10 @@ export const NEXT: NextItem[] = [
 ];
 
 /** The items still to show: an item with indexes leaves once all of them
- *  are at the head. `atHead` answers for one (protocol, chain). */
+ *  are at the head. `atHead` answers for one (protocol, chain). An item keeps
+ *  only the chains the site shows (SHOWN_CHAINS, chains.ts), and with none it leaves. */
 export function nextItems(atHead: (protocol: string, chain: number) => boolean): NextItem[] {
-  return NEXT.filter((i) => !i.indexes || !i.indexes.every((x) => atHead(x.protocol, x.chain)));
+  return NEXT.filter((i) => !i.indexes || !i.indexes.every((x) => atHead(x.protocol, x.chain)))
+    .map((i) => ({ ...i, chains: i.chains.filter(isShownChain) }))
+    .filter((i) => i.chains.length > 0);
 }

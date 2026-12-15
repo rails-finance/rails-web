@@ -6,6 +6,7 @@
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { BASE_TOKEN_ADDRESSES } from "@/lib/shared/token-addresses.base";
 import { assetKey, FAMILY_SYMBOLS } from "@/lib/shared/asset-family";
+import { isShownChain, type ChainId } from "@/lib/shared/chains";
 
 export const SCOPE_TOKENS: { chain: number; token: string; symbol: string }[] = (() => {
   const out = new Map<string, { chain: number; token: string; symbol: string }>();
@@ -19,7 +20,8 @@ export const SCOPE_TOKENS: { chain: number; token: string; symbol: string }[] = 
     const [chain, token] = key.split(":");
     put(Number(chain), token, s);
   }
-  return [...out.values()];
+  // A token on a chain in PAUSED_CHAINS (chains.ts) is not offered.
+  return [...out.values()].filter((t) => isShownChain(t.chain as ChainId));
 })();
 
 /** Every `chain:token` the chooser offers. */

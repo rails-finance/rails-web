@@ -51,6 +51,7 @@
 import fs from "node:fs";
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 let failures = 0;
 function assert(cond, msg) {
@@ -1121,7 +1122,9 @@ const dark = await desktop("dark");
 assert(light.seam !== dark.seam, `light and dark hairlines differ (${light.seam} vs ${dark.seam})`);
 await mobile("light");
 await comingSoon();
-await base();
+// /coverage/base serves the paused page while Base is in PAUSED_CHAINS.
+if (shownRoute("/coverage/base")) await base();
+else console.log(pausedReason("section base() (/coverage/base)"));
 
 await browser.close();
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
