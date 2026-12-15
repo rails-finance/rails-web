@@ -18,6 +18,9 @@ import { aaveV3MapWords } from "@/components/protocol/aave-v3/aave-v3-first-view
 import type { SpineColumnProps } from "@/components/shared/spine-column";
 import { aaveV3T1Caption } from "@/components/protocol/aave-v3/aave-v3-ct-event-header";
 import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
+import { railOneWheel } from "@/lib/shared/rail-map/one-map-wheel";
+import { RAIL_ONE_STATION, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import type { Pt } from "@/lib/shared/rail-map/types";
 import { AAVE_MAP_LIT_PARAM, aaveV3MapHref } from "@/lib/aave-v3/map-routes";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import { positionWords } from "@/lib/aave-v3/event-templates";
@@ -74,6 +77,31 @@ function eventSpine(e: AaveV3Event): SpineColumnProps {
   };
 }
 
+/** The market as the first view draws it (Miles, 15 Dec 2026): its
+ *  Position, the protocol's focal point, a wheel as the Trove's interchange
+ *  is, and the repay with aTokens' U moved left to stand as clear of the
+ *  wheel's rim as it stood of the station's circles. */
+function aaveFirstViewSegment(still: RailOneMapView, market: string): RailOneMapView {
+  const select = `station:market:${market}`;
+  const stops = still.stations.find((s) => s.select === select)?.stops;
+  const view = railOneWheel(still, select);
+  if (!stops || stops.length < 2) return view;
+  const { r, ring } = RAIL_ONE_STATION;
+  // The wheel's rim past its hole, less a circle's edge past its stop.
+  const d = Math.abs(stops[stops.length - 1][1] - stops[0][1]) / 2 + 2 * ring + r - (r + ring / 2);
+  const isU = (p: { select: string; group: string | null }) =>
+    p.group === market && p.select.startsWith("route:atoken:");
+  const left = (p: Pt): Pt => [p[0] - d, p[1]];
+  return {
+    ...view,
+    tracks: view.tracks.map((t) =>
+      isU(t) ? { ...t, points: t.points.map(left), ...(t.pill ? { pill: left(t.pill) } : {}) } : t,
+    ),
+    icons: view.icons?.map((i) => (isU(i) ? { ...i, at: left(i.at) } : i)),
+    counts: view.counts.map((c) => (isU(c) ? { ...c, at: left(c.at) } : c)),
+  };
+}
+
 /** The account's events for the side panel, newest first. */
 export function aaveV3LineEvents(events: readonly AaveV3Event[], market: string): FirstViewLineEvent[] {
   return events
@@ -127,7 +155,7 @@ function Drawn({
   held: readonly string[] | null;
   detailHref: string;
 }) {
-  const view = strip.still;
+  const view = useMemo(() => aaveFirstViewSegment(strip.still, market), [strip.still, market]);
   const words = aaveV3MapWords(market);
   // Null: the account's whole activity listed. A pressed line lists its own.
   const [sel, setSel] = useState<string | null>(null);

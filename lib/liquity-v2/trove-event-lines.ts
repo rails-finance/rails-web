@@ -8,7 +8,7 @@
 // list and lights nothing.
 
 import type { RailOneMapView } from "../shared/rail-map/one-map";
-import type { Pt } from "../shared/rail-map/types";
+import { railOneWheel } from "../shared/rail-map/one-map-wheel";
 
 export type LiquityTroveSide = "collateral" | "debt";
 
@@ -95,7 +95,8 @@ export function liquityTroveSegment(view: RailOneMapView, k: string): RailOneMap
     rows.set(t.points[0][1], select);
     return { ...t, select };
   });
-  return toWheel(
+  // The Trove's interchange as a wheel (Miles, 14 Dec 2026).
+  return railOneWheel(
     {
       ...view,
       tracks,
@@ -104,8 +105,6 @@ export function liquityTroveSegment(view: RailOneMapView, k: string): RailOneMap
         return select ? { ...i, select, line: select } : i;
       }),
       counts: [],
-      // The Trove's interchange as a wheel (Miles, 14 Dec 2026).
-      stations: view.stations.map((st) => (st.select === `station:troves:${k}` ? { ...st, wheel: true as const } : st)),
       rates: view.rates.map((r) => ({
         ...r,
         own: 0,
@@ -115,45 +114,4 @@ export function liquityTroveSegment(view: RailOneMapView, k: string): RailOneMap
     },
     `station:troves:${k}`,
   );
-}
-
-/** Every line ending on the wheel's stops re-aimed at its centre (Miles,
- *  14 Dec 2026): its last stretch moved whole, so each keeps its angle and
- *  the lines meet the wheel as spokes. A level stretch only ends at the
- *  centre; an upright or 45° one moves across, a 45° one before an upright
- *  stretch lengthens down it instead. */
-function toWheel(view: RailOneMapView, select: string): RailOneMapView {
-  const wheel = view.stations.find((s) => s.select === select);
-  const stops = wheel?.stops;
-  if (!wheel || !stops) return view;
-  const c: Pt = [(stops[0][0] + stops[stops.length - 1][0]) / 2, stops[0][1]];
-  const onStop = (p: Pt) => stops.some((q) => q[0] === p[0] && q[1] === p[1]);
-  // The line from its wheel end, re-aimed; the shift of an upright stretch.
-  const aim = (q: Pt[]): { q: Pt[]; dx: number; x?: number } => {
-    const [s0, a, b] = q;
-    const dx = c[0] - s0[0];
-    const out = [c, ...q.slice(1)];
-    if (!a || a[1] === s0[1]) return { q: out, dx: 0 };
-    if (a[0] === s0[0]) {
-      out[1] = [a[0] + dx, a[1]];
-      return { q: out, dx, x: a[0] };
-    }
-    out[1] = b && b[0] === a[0] ? [a[0], c[1] + Math.sign(a[1] - c[1]) * Math.abs(a[0] - c[0])] : [a[0] + dx, a[1]];
-    return { q: out, dx: 0 };
-  };
-  const spoke = <L extends { points: Pt[]; labelAt?: Pt; chevrons?: { at: Pt }[] }>(l: L): L => {
-    const end = onStop(l.points[0]) ? 0 : onStop(l.points[l.points.length - 1]) ? l.points.length - 1 : -1;
-    if (end < 0) return l;
-    const fwd = end === 0;
-    const { q, dx, x } = aim(fwd ? [...l.points] : [...l.points].reverse());
-    const moved = (p: Pt): Pt => (x != null && p[0] === x ? [p[0] + dx, p[1]] : p);
-    return {
-      ...l,
-      points: fwd ? q : q.reverse(),
-      // An upright stretch's name and chevrons move with it.
-      ...(l.labelAt && x != null && dx ? { labelAt: [l.labelAt[0] + dx, l.labelAt[1]] as Pt } : {}),
-      ...(l.chevrons ? { chevrons: l.chevrons.map((ch) => ({ ...ch, at: moved(ch.at) })) } : {}),
-    };
-  };
-  return { ...view, tracks: view.tracks.map(spoke), lanes: view.lanes.map(spoke) };
 }
