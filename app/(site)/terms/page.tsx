@@ -55,7 +55,7 @@ export default function TermsPage() {
           <h2 className="text-2xl font-semibold text-rb-500 mb-4">2. Description of Service</h2>
           <p className="text-rb-500 mb-4">
             Rails is a blockchain analytics and visualization platform. It displays publicly available data from lending
-            and CDP protocols on Ethereum, Base and other EVM chains. The Service:
+            and CDP protocols on Ethereum and other EVM chains. The Service:
           </p>
           <ul className="list-disc pl-6 mb-4 text-rb-500">
             <li>Displays transaction history and protocol interactions</li>
