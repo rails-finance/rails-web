@@ -51,6 +51,44 @@ export interface UniLogAmount {
   amount1: string;
 }
 
+/** How a V4 event's fees were placed (rails-ops reference/uniswap-v4-token-amounts-proposal.md §3):
+ *  "event", the event's own fees; "block", the block's total on the position's last event there, the
+ *  earlier ones 0; "unknown", one reading at the block cannot split them, so they are null. */
+export type V4FeesSplit = "event" | "block" | "unknown";
+
+/** A V4 event's receipt (rails-server `uniswap-v4-amounts.ts` `receiptOf`). Amounts are raw. */
+export interface V4Receipt {
+  txHash: string;
+  /** Null for a log read from the chain above the index's checkpoint. */
+  txIndex: number | null;
+  logIndex: number;
+  /** The pool's price before the event: a Swap or Initialize log earlier in the event's block (its tx
+   *  and log index), or getSlot0 at the block before (`block` is then N − 1). */
+  price: {
+    sqrtPriceX96: string;
+    tick: number;
+    source: "swap" | "initialize" | "slot0";
+    block: number;
+    txHash?: string;
+    logIndex?: number;
+  };
+  /** Null where `feesSplit` is "unknown". */
+  fees0: string | null;
+  fees1: string | null;
+  /** What the caller moved, principal plus fees, positive where the pool paid out; null where the fees
+   *  are unknown. */
+  callerDelta0: string | null;
+  callerDelta1: string | null;
+  feesSplit: V4FeesSplit;
+  /** The pool's hook can return a delta on deposits or withdrawals. */
+  hookDelta: boolean;
+}
+
+/** A deposit or withdrawal: V3's IncreaseLiquidity or DecreaseLiquidity, V4's ModifyLiquidity. */
+export type UniHistoryFlow = UniLogAmount & { liquidity: string; v4?: V4Receipt };
+/** What an event paid out: V3's Collect; V4's decrease principal plus fees, or the fees alone. */
+export type UniHistoryCollect = UniLogAmount & { v4?: V4Receipt };
+
 /** The grid every past read stands on: a fixed count of blocks a day on Ethereum (12-second
  *  slots). Base has none: two-second blocks until Denim (block 53,556,127, 5 Nov 2026), five a
  *  second since, so its reads stand on UTC midnights. Arbitrum's blocks have no fixed time, so its
@@ -101,14 +139,24 @@ export interface UniPositionRead {
   opened: BlockRef | null;
   /** Up to 30 reads from `opened` on: the head first, then the multiples of the chain's blocks a day below it. */
   daily: { block: number; time: number; tick: number }[];
-  /** V3 only: the position manager's events for this token id; null on V4, and on Base when Rails's
-   *  index of Base did not answer (behind, slow, or without the position) and the read went to the
-   *  chain alone. */
+  /** The position's deposits, withdrawals and collections. V3: the position manager's events for this
+   *  token id. V4, where rails-server's UNISWAP_V4_AMOUNTS is on: each ModifyLiquidity's amounts worked
+   *  out from its liquidity change and the pool's price before it, every entry carrying its receipt
+   *  (`v4`). Null on V4 without amounts, while `historyPending` or `historyFailed` is set, and on Base
+   *  when Rails's index of Base did not answer (behind, slow, or without the position) and the read
+   *  went to the chain alone. */
   history: null | {
-    increase: (UniLogAmount & { liquidity: string })[];
-    decrease: (UniLogAmount & { liquidity: string })[];
-    collect: UniLogAmount[];
+    increase: UniHistoryFlow[];
+    decrease: UniHistoryFlow[];
+    collect: UniHistoryCollect[];
   };
+  /** V4: events whose amounts are still being read; `history` is null until every event has them. */
+  historyPending?: number;
+  /** V4: events whose fees one reading cannot split (receipt `feesSplit` "unknown"). Their `collect`
+   *  entry is the principal alone, short by those fees. */
+  historyFeesUnknown?: number;
+  /** V4: the position's amounts could not be derived. */
+  historyFailed?: { attempts: number; error: string | null };
   /** Present where `opened` and `history` (V3) or `liquidityHistory` (V4) came from Rails's index
    *  of the chain (Sieve), with the block the index was read through. */
   source?: "sieve";

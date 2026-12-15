@@ -11,6 +11,7 @@ import { protocolName, uniDeployment, type UniProtocol } from "./deployments";
 import type { HookFlag, PoolPosition, ProtocolCut } from "./position";
 import type { AsideReason, PairOrder, PoolCard } from "./pairs";
 import type { UniswapVersion } from "./types";
+import type { V4EventKind } from "./v4-history";
 
 // ── Numbers ────────────────────────────────────────────────────────────────
 
@@ -494,7 +495,8 @@ export function readoutTable(p: PoolPosition): PoolTable {
           then: null,
           now: pct(sd.nowWithEverything / sd.holdValue - 1),
           single: true,
-          note: "fees and payouts counted, since first deposit",
+          note:
+            sd.feesUnknown > 0 ? V4_HISTORY.rowShort(sd.feesUnknown) : "fees and payouts counted, since first deposit",
         },
       ]
     : p.version === "v4" || !p.historyRead
@@ -506,7 +508,14 @@ export function readoutTable(p: PoolPosition): PoolTable {
             then: null,
             now: "—",
             single: true,
-            note: p.version === "v4" ? "deposits not read for V4" : "deposits not read on this visit",
+            note:
+              p.v4History?.kind === "failed"
+                ? V4_HISTORY.rowFailed(p.v4History.attempts)
+                : p.v4History?.kind === "pending"
+                  ? V4_HISTORY.rowPending(p.v4History.events)
+                  : p.version === "v4"
+                    ? "deposits not read for V4"
+                    : "deposits not read on this visit",
           },
         ]
       : [];
@@ -622,6 +631,41 @@ export function readoutTable(p: PoolPosition): PoolTable {
   };
 }
 
+// ── Door 1: a V4 position's history (rails-ops reference/uniswap-v4-token-amounts-proposal.md §3, §5) ──
+
+const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
+
+export const V4_HISTORY = {
+  title: "History",
+  explainerLabel: "explanation of this history",
+  pending: (n: number) => `This position's history is still being read, with ${events(n)} to go.`,
+  failed: (attempts: number) =>
+    `The token amounts of this position's events could not be read, after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}.`,
+  hook: "This pool's hook can return a delta when liquidity is added or removed, so it may have changed what the wallet paid or received. The amounts here are the pool's.",
+  feesUnknown: (n: number) =>
+    `Collected and the total since first deposit leave out the fees of ${events(n)}, which one reading of their block cannot split from the principal.`,
+  /** The readout's Against deposits row, under its figure. */
+  rowShort: (n: number) => `short by the fees of ${events(n)}`,
+  rowPending: (n: number) => `${events(n)} still being read`,
+  rowFailed: (attempts: number) => `not read after ${attempts.toLocaleString("en-US")} attempts`,
+  kind: { increase: "Deposit", decrease: "Withdrawal", collect: "Collection" } as Record<V4EventKind, string>,
+  event: (n: number) => `Event ${n.toLocaleString("en-US")}`,
+  amounts: (base: number, b: string, quote: number, q: string) => `${num(base)} ${b} and ${num(quote)} ${q}`,
+  noPrincipal: "No tokens moved",
+  feesLabel: "Fees",
+  noFees: "No fees",
+  feesNotKnown: "Fees not known",
+  /** The block's total, on the position's last event in the block. */
+  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${n - 1} wei`,
+  /** An earlier event of that block, linking to the total. */
+  inBlockTotal: (carrier: number) => `Fees counted in event ${carrier.toLocaleString("en-US")}`,
+  explainer: [
+    "Each event is a change to the position's liquidity: a deposit adds it, a withdrawal removes it, and a collection leaves it as it is and pays out the fees.",
+    "Every event settles the fees the position earned since its last one; a deposit sets them against the tokens put in.",
+    "Its token amounts are worked out from the liquidity change and the pool's price just before it.",
+  ],
+};
+
 /** The readout's (i): how the columns compare, then what the position's rows and the pool's mean. */
 export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
   const Q = p.quote.symbol;
@@ -654,6 +698,7 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
             { fig: `${num(sd.nowWithEverything)} ${Q}` },
             ".",
           ],
+          ...(sd.feesUnknown > 0 ? [[V4_HISTORY.feesUnknown(sd.feesUnknown)]] : []),
         ]
       : []),
     ["The position's share is of the liquidity in range now, the part that earns fees."],

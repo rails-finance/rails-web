@@ -53,13 +53,23 @@ export async function readAtBlock<T>(
 }
 
 /** GET /api/at-block/uniswap/position */
-export function fetchUniswapPosition(
+export async function fetchUniswapPosition(
   version: UniswapVersion,
   id: string,
   protocol: UniProtocol = "uniswap",
   chainId: UniChainId = 1,
 ): Promise<UniAnswer<UniPositionRead>> {
-  return readAtBlock(positionPath(version, id, protocol, chainId), 60, protocol);
+  const answer = await readAtBlock<UniPositionRead>(positionPath(version, id, protocol, chainId), 60, protocol);
+  // DEV ONLY: V4 token amounts from a fixture until the server's flag is on (lib/uniswap/dev-v4-amounts-fixture.ts).
+  if (
+    answer.kind === "ok" &&
+    process.env.NODE_ENV !== "production" &&
+    process.env.NEXT_PUBLIC_UNISWAP_V4_AMOUNTS_FIXTURE === "1"
+  ) {
+    const { applyDevV4AmountsFixture } = await import("@/lib/uniswap/dev-v4-amounts-fixture");
+    return { kind: "ok", data: applyDevV4AmountsFixture(answer.data) };
+  }
+  return answer;
 }
 
 /** GET /api/at-block/<protocol>/pair; `a` and `b` are addresses, "native" for the chain's gas coin,
