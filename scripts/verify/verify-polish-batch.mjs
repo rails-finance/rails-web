@@ -1,7 +1,7 @@
 // Playwright check for the 10-item polish batch (merry-neumann plan).
 // Run: node scripts/verify/verify-polish-batch.mjs   (dev server on :3000)
-// Repointed (ui-jobs 432, 498; Miles 5 Nov 2026): check 8 reads the hero top down: the h1
-// "Rails Explorers", the promise line, the search, the ticks.
+// Repointed (ui-jobs 432, 498, 1032; Miles 15 Dec 2026): check 8 reads the hero top down: the
+// h1 "Rails", the strapline, the search, the ticks.
 import { chromium } from "playwright";
 
 const results = [];
@@ -16,22 +16,20 @@ const page = await ctx.newPage();
 // ── Home page items ──────────────────────────────────────────────────────
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 
-// 8. Hero order: h1 → promise line → search → ticked terms
+// 8. Hero order: h1 → strapline → search → ticked terms
 const heroOrder = await page.evaluate(() => {
   const section = document.querySelector("h1")?.closest("section");
   if (!section) return "no section";
   // Read on each child's whole text.
   const texts = [...section.children].map((el) => el.textContent || "");
   const kids = [...section.children].map((el, i) => el.tagName + ":" + texts[i].slice(0, 25));
-  const h1i = [...section.children].findIndex(
-    (el) => el.querySelector("h1")?.textContent?.trim() === "Rails Explorers",
-  );
+  const h1i = [...section.children].findIndex((el) => el.querySelector("h1")?.textContent?.trim() === "Rails");
   const searchi = [...section.children].findIndex((el) => el.querySelector("input"));
-  const taglinei = texts.findIndex((t) => t.includes("Look up any DeFi position, wallet or protocol."));
-  const badgei = texts.findIndex((t) => t.toLowerCase().includes("read-only"));
+  const taglinei = texts.findIndex((t) => t.includes("The read-only UI for DeFi"));
+  const badgei = texts.findIndex((t) => t.toLowerCase().includes("chain verified"));
   return h1i >= 0 && h1i < taglinei && taglinei < searchi && searchi < badgei ? "ok" : kids.join(" | ");
 });
-check("8 hero: h1 → promise → search → badges", heroOrder === "ok", heroOrder === "ok" ? "" : heroOrder);
+check("8 hero: h1 → strapline → search → badges", heroOrder === "ok", heroOrder === "ok" ? "" : heroOrder);
 
 // 3. URL pill: single pill carries the tint; toolbar row has no bg tint
 const bar = page.locator("span", { hasText: "rails.finance" }).first();

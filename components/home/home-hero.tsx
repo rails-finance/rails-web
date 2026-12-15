@@ -54,7 +54,7 @@ export function HomeHero() {
     // overflow-x-clip: the glow is clipped at the sides.
     <section className="flex flex-col items-center text-center py-40 overflow-x-clip relative" data-anatomy="S1">
       <div className="absolute top-22 left-1/2 -translate-x-1/2 w-[500px] h-[220px] bg-[var(--marketing)]/[0.07] rounded-full blur-[80px] pointer-events-none" />
-      {/* One line naming the place (Miles's mock, ui-jobs 498): the mark and
+      {/* One line naming the place (ui-jobs 498, since cut to the mark and Rails): the mark and
           "Rails", never wrapped. "Rails" takes the mark's 0.85 opacity. The mark is
           sized in cap units so its right-hand leg spans the cap height, top on
           the cap line and bottom on the baseline (Miles, 4 Nov 2026); the long
@@ -64,7 +64,7 @@ export function HomeHero() {
           the h1's size is a share of it (TITLE_CQW below). */}
       <div className="relative mb-4 w-full max-w-2xl px-4 @container">
         <h1
-          className="flex flex-nowrap items-baseline justify-center gap-x-[0.25em] whitespace-nowrap font-semibold leading-none tracking-tighter text-[length:var(--hero-title-size)] animate-hero-fade-up"
+          className="flex flex-nowrap items-baseline justify-center whitespace-nowrap font-semibold leading-none tracking-tighter text-[length:var(--hero-title-size)] animate-hero-fade-up"
           style={{ "--hero-title-size": `${TITLE_CQW}cqw`, animationDelay: "0.05s" } as CSSProperties}
           data-hero-title=""
         >

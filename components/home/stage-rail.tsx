@@ -327,7 +327,7 @@ export function StageRail() {
       {/* ═══ End-cap — where every number comes from, and the way in to the
           architecture, not a stop on the line.
           The read-only claim that used to sit here is made on the coverage pages,
-          /about/architecture, the hero terms and StructuredData, so dropping
+          /about/architecture, the hero strapline and StructuredData, so dropping
           it costs the site nothing. ═══ */}
       <p className="body-text mt-8" data-stage-rail-close="">
         Every number on the page traces back to the contracts it came from.{" "}
