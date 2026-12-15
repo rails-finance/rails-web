@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 
-import { protocolIconSrc } from "@/lib/shared/protocols";
+import { protocolIconSrc, type ProtocolEntry } from "@/lib/shared/protocols";
 import { chainExplorers } from "@/lib/shared/explorer-rank";
 import {
   CHAINS,
@@ -23,6 +23,8 @@ import { launchedChains } from "@/lib/shared/protocols";
 import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { useScopedRoster } from "@/lib/shared/explorer-scope";
 import { HistoryTag } from "@/components/shared/history-tag";
+import { useBetaNote } from "@/lib/shared/beta-context";
+import { BetaBadge } from "@/components/shared/beta-badge";
 
 /** Tile width classes chosen per list size so every breakpoint fills its
  *  rows evenly: a chain's eight most used divide by 2/4/8, a list of 6 by 2/3/6. A new
@@ -51,6 +53,38 @@ const STORAGE_KEY = "home-chain-toggle";
 function isChainId(value: unknown): value is ChainId {
   // A stored chain the site no longer shows (PAUSED_CHAINS) is not adopted.
   return (value === MAINNET_CHAIN_ID || value === BASE_CHAIN_ID || value === SEPOLIA_CHAIN_ID) && isShownChain(value);
+}
+
+/** One directory tile: mark, name, and under the name the history or lifecycle
+ *  tag and the beta badge (ui-jobs 1036), inside the mark's 2rem so a tagged
+ *  tile keeps the row height (decisions 0061 and 0063). */
+function DirectoryTile({ entry: p }: { entry: ProtocolEntry }) {
+  const beta = useBetaNote(p.id);
+  const tag = p.lifecycle ? <LifecycleTileTag id={p.id} /> : p.history ? <HistoryTag id={p.id} tip="title" /> : null;
+  return (
+    <Link
+      href={p.href}
+      className={`flex items-center justify-center gap-2.5 rounded-lg border border-transparent bg-rb-50 px-2 py-3 transition-colors hover:border-blue-500 dark:bg-rb-850 ${TILE_WIDTH}`}
+    >
+      {hasProtocolGlyph(p.id) ? (
+        <ProtocolGlyph id={p.id} className="h-8 w-8 shrink-0" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={protocolIconSrc(p.id)} alt="" className="h-8 w-8 shrink-0" style={{ borderRadius: "20%" }} />
+      )}
+      {tag || beta ? (
+        <span className="flex min-w-0 flex-col items-start">
+          <span className="text-sm font-semibold leading-4 whitespace-nowrap">{p.label}</span>
+          <span className="flex items-center gap-1">
+            {tag}
+            {beta && <BetaBadge note={beta} placement="directory" />}
+          </span>
+        </span>
+      ) : (
+        <span className="text-sm font-semibold whitespace-nowrap">{p.label}</span>
+      )}
+    </Link>
+  );
 }
 
 /**
@@ -134,33 +168,7 @@ export function ProtocolRow() {
             data-scope-unknown={roster.unknown.map((p) => p.id).join(" ") || undefined}
           >
             {protocols.map((p) => (
-              <Link
-                key={p.id}
-                href={p.href}
-                className={`flex items-center justify-center gap-2.5 rounded-lg border border-transparent bg-rb-50 px-2 py-3 transition-colors hover:border-blue-500 dark:bg-rb-850 ${TILE_WIDTH}`}
-              >
-                {hasProtocolGlyph(p.id) ? (
-                  <ProtocolGlyph id={p.id} className="h-8 w-8 shrink-0" />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={protocolIconSrc(p.id)}
-                    alt=""
-                    className="h-8 w-8 shrink-0"
-                    style={{ borderRadius: "20%" }}
-                  />
-                )}
-                {p.history || p.lifecycle ? (
-                  // Decisions 0061 and 0063: the tag under the name, both inside the
-                  // mark's 2rem, so a tagged tile keeps the row height.
-                  <span className="flex min-w-0 flex-col items-start">
-                    <span className="text-sm font-semibold leading-4 whitespace-nowrap">{p.label}</span>
-                    {p.lifecycle ? <LifecycleTileTag id={p.id} /> : <HistoryTag id={p.id} tip="title" />}
-                  </span>
-                ) : (
-                  <span className="text-sm font-semibold whitespace-nowrap">{p.label}</span>
-                )}
-              </Link>
+              <DirectoryTile key={p.id} entry={p} />
             ))}
           </div>
           {/* Under the tiles: View all on the left, in the muted foreground

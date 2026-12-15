@@ -28,6 +28,7 @@ import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, isShownChain, type ChainId } from "@/l
 // its own small module rather than in this one (which no position route should
 // have to pull in for one sentence).
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { betaNote, type BetaOverride } from "@/lib/shared/beta-rule";
 
 export type DepthKey =
   | "dashboard"
@@ -1642,6 +1643,33 @@ export const EXPLORERS_WITHOUT_LISTING = new Set<string>([
 
 export function cellFor(protocolId: string, key: DepthKey): DepthCell {
   return DEPTH[protocolId]?.[key] ?? false;
+}
+
+/**
+ * Hand-set exceptions to the beta rule (lib/shared/beta-rule.ts), keyed by
+ * `ProtocolEntry.id`. Empty by default: an explorer reads beta from its cells.
+ * Each entry states its reason in a comment, and leaves in the same change
+ * that makes the cells say the same thing.
+ */
+export const BETA_OVERRIDE: Record<string, BetaOverride> = {};
+
+const DEPTH_ORDER = CAPABILITIES.map((c) => c.key);
+const DEPTH_LABELS: Record<string, string> = Object.fromEntries(CAPABILITIES.map((c) => [c.key, c.label]));
+
+/** The beta badge's hover text for an explorer, or null when it reads stable. */
+export function betaNoteFor(protocolId: string): string | null {
+  return betaNote(DEPTH[protocolId], DEPTH_ORDER, DEPTH_LABELS, BETA_OVERRIDE[protocolId]);
+}
+
+/** Every explorer's beta note, for the client chrome (BetaProvider): the map
+ *  crosses into the bundle in place of DEPTH. */
+export function betaNotes(): Record<string, string> {
+  const notes: Record<string, string> = {};
+  for (const entry of PROTOCOLS) {
+    const note = betaNoteFor(entry.id);
+    if (note) notes[entry.id] = note;
+  }
+  return notes;
 }
 
 /** An announced-but-not-built explorer — the page's `COMING_SOON` shape.
