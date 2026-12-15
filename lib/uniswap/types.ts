@@ -52,7 +52,7 @@ export interface UniLogAmount {
 }
 
 /** How a V4 event's fees were placed (rails-ops reference/uniswap-v4-token-amounts-proposal.md §3):
- *  "event", the event's own fees; "block", the block's total on the position's last event there, the
+ *  "event", the event's fees; "block", the block's total on the position's last event there, the
  *  earlier ones 0; "unknown", one reading at the block cannot split them, so they are null. */
 export type V4FeesSplit = "event" | "block" | "unknown";
 

@@ -16,6 +16,7 @@ import { isReadCeiling } from "@/lib/shared/read-ceiling";
 import { apiSlot, isPastReadDeadline } from "@/lib/wallet/api-hop";
 import type { UniChainId, UniProtocol } from "@/lib/uniswap/deployments";
 import { asksV4, pairPath, positionPath, positionsPath } from "@/lib/uniswap/at-block-paths";
+import { devV4FixtureOn } from "@/lib/uniswap/dev-v4-fixture-gate";
 import type { UniPairRead, UniPositionRead, UniPositionsRead, UniswapVersion } from "@/lib/uniswap/types";
 
 /** An answer, a 404 from the route, the daily read ceiling's 503 (lib/shared/read-ceiling.ts), or no answer. */
@@ -61,10 +62,14 @@ export async function fetchUniswapPosition(
 ): Promise<UniAnswer<UniPositionRead>> {
   const answer = await readAtBlock<UniPositionRead>(positionPath(version, id, protocol, chainId), 60, protocol);
   // DEV ONLY: V4 token amounts from a fixture until the server's flag is on (lib/uniswap/dev-v4-amounts-fixture.ts).
+  // The literal NODE_ENV test lets a production build drop the import; devV4FixtureOn is the rule the tests pin.
   if (
     answer.kind === "ok" &&
     process.env.NODE_ENV !== "production" &&
-    process.env.NEXT_PUBLIC_UNISWAP_V4_AMOUNTS_FIXTURE === "1"
+    devV4FixtureOn({
+      NODE_ENV: process.env.NODE_ENV,
+      NEXT_PUBLIC_UNISWAP_V4_AMOUNTS_FIXTURE: process.env.NEXT_PUBLIC_UNISWAP_V4_AMOUNTS_FIXTURE,
+    })
   ) {
     const { applyDevV4AmountsFixture } = await import("@/lib/uniswap/dev-v4-amounts-fixture");
     return { kind: "ok", data: applyDevV4AmountsFixture(answer.data) };

@@ -523,7 +523,7 @@ export function v4EventProv(e: V4EventRow, events: readonly V4EventRow[], c: Uni
     kind: "derived",
     pclass: "emitted",
     source: { block: e.block, txHash: v.txHash },
-    summary: `${V4_HISTORY.kind[e.kind]}, event ${e.n} — the position's ModifyLiquidity at block ${n(e.block)} (tx ${v.txHash}, log index ${v.logIndex}) ${change}. Its token amounts are worked out from that change, rounded as the PoolManager rounds them, at the pool's price before it: ${priceSource(e)}. ${feesSentence(e, events)}${v.hookDelta ? " The pool's hook can return a delta when liquidity is added or removed, so what the wallet paid or received can differ from these amounts by the hook's delta." : ""}`,
+    summary: `${V4_HISTORY.kind[e.kind]}, event ${e.n} — the position's ModifyLiquidity at block ${n(e.block)} (tx ${v.txHash}, log index ${v.logIndex}) ${change}. Its token amounts are worked out from that change, rounded as the PoolManager rounds them, at the pool's price before it: ${priceSource(e)}. ${feesSentence(e, events)}${v.hookDelta ? " The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts by the hook's delta." : ""}`,
     contract: positionContract(c),
     via: `${historyVia(c)}; the pool's logs in block ${n(e.block)}${v.price.source === "slot0" ? ` and getSlot0 at block ${n(v.price.block)}` : ""}`,
     formula:

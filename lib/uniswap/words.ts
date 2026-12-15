@@ -637,17 +637,18 @@ const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" 
 
 export const V4_HISTORY = {
   title: "Events",
-  explainerLabel: "explanation of this history",
-  pending: (n: number) => `This position's history is still being read, with ${events(n)} to go.`,
+  explainerLabel: "explanation of these events",
+  pending: (n: number) => `These events are still being read, with ${events(n)} to go.`,
   failed: (attempts: number) =>
-    `The token amounts of this position's events could not be read, after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}.`,
-  hook: "This pool's hook can return a delta when liquidity is added or removed, so it may have changed what the wallet paid or received. The amounts here are the pool's.",
+    `The token amounts of these events could not be read, after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}.`,
+  hook: "This pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts.",
   feesUnknown: (n: number) =>
     `Collected and the total since first deposit leave out the fees of ${events(n)}, which one reading of their block cannot split from the principal.`,
   /** The readout's Against deposits row, under its figure. */
   rowShort: (n: number) => `short by the fees of ${events(n)}`,
   rowPending: (n: number) => `${events(n)} still being read`,
-  rowFailed: (attempts: number) => `not read after ${attempts.toLocaleString("en-US")} attempts`,
+  rowFailed: (attempts: number) =>
+    `not read after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}`,
   kind: { increase: "Deposit", decrease: "Withdrawal", collect: "Collection" } as Record<V4EventKind, string>,
   event: (n: number) => `Event ${n.toLocaleString("en-US")}`,
   amounts: (base: number, b: string, quote: number, q: string) => `${num(base)} ${b} and ${num(quote)} ${q}`,

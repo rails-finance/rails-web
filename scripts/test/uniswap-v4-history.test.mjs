@@ -23,6 +23,7 @@ const { poolPosition } = await import("../../lib/uniswap/position.ts");
 const { v4Events, v4HistoryState } = await import("../../lib/uniswap/v4-history.ts");
 const { readoutTable, readoutExplainer, V4_HISTORY } = await import("../../lib/uniswap/words.ts");
 const { applyDevV4AmountsFixture } = await import("../../lib/uniswap/dev-v4-amounts-fixture.ts");
+const { devV4FixtureOn } = await import("../../lib/uniswap/dev-v4-fixture-gate.ts");
 
 const sqrtX96 = (tick) => BigInt(Math.round(Math.sqrt(Math.pow(1.0001, tick)) * 2 ** 96)).toString();
 const DAY = 86_400;
@@ -257,7 +258,7 @@ test("pending and failed: no total, and the row says which", () => {
     readoutTable(pending).groups[0].rows.find((x) => x.key === "deposits").note,
     "7 events still being read",
   );
-  assert.equal(V4_HISTORY.pending(7), "This position's history is still being read, with 7 events to go.");
+  assert.equal(V4_HISTORY.pending(7), "These events are still being read, with 7 events to go.");
 
   const failed = poolPosition(applyDevV4AmountsFixture(v4Read({ id: "1" })));
   assert.equal(failed.v4History.kind, "failed");
@@ -280,4 +281,18 @@ test("the fixture leaves V3, other ids and an answer with a history alone", () =
   const served = applyDevV4AmountsFixture(v4Read());
   assert.equal(applyDevV4AmountsFixture(served), served);
   assert.equal(v4HistoryState(v4Read({ version: "v3", historyPending: 3 })), null);
+});
+
+test("the dev fixture never loads in a production build, even with its flag set", () => {
+  const flag = "NEXT_PUBLIC_UNISWAP_V4_AMOUNTS_FIXTURE";
+  assert.equal(devV4FixtureOn({ NODE_ENV: "production", [flag]: "1" }), false);
+  assert.equal(devV4FixtureOn({ NODE_ENV: "production" }), false);
+  assert.equal(devV4FixtureOn({ NODE_ENV: "development" }), false);
+  assert.equal(devV4FixtureOn({ NODE_ENV: "development", [flag]: "0" }), false);
+  assert.equal(devV4FixtureOn({ NODE_ENV: "development", [flag]: "1" }), true);
+});
+
+test("one failed attempt is singular", () => {
+  assert.equal(V4_HISTORY.rowFailed(1), "not read after 1 attempt");
+  assert.equal(V4_HISTORY.rowFailed(3), "not read after 3 attempts");
 });

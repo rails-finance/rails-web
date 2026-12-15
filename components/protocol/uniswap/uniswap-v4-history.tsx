@@ -11,7 +11,7 @@
 // V4 amounts in the answer (V3, or the server's flag off) it draws nothing.
 
 import { Prov } from "@/components/shared/provenance";
-import { ProvSection, SectionHeading } from "@/components/shared/section-menu";
+import { ProvSection, SectionHeading, SectionMenu } from "@/components/shared/section-menu";
 import { SectionExplainer } from "@/components/shared/section-explainer";
 import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups";
 import { UniswapReadStamp } from "@/components/protocol/uniswap/uniswap-readout";
@@ -31,6 +31,17 @@ function asPair(p: PoolPosition, r: UniPositionRead, a0: string, a1: string): st
   const h1 = Number(a1) / 10 ** r.token1.decimals;
   const [base, quote] = p.quoteIs0 ? [h1, h0] : [h0, h1];
   return V4_HISTORY.amounts(base, p.base.symbol, quote, p.quote.symbol);
+}
+
+/** The fees cell as text, for the ⋮'s Markdown. */
+function feesText(e: V4EventRow, p: PoolPosition, r: UniPositionRead): string {
+  const v = e.v4;
+  const b = e.blockFees;
+  if (v.feesSplit === "unknown" || v.fees0 === null || v.fees1 === null) return V4_HISTORY.feesNotKnown;
+  if (b && !b.carries) return V4_HISTORY.inBlockTotal(b.carrier);
+  const none = BigInt(v.fees0) === BigInt(0) && BigInt(v.fees1) === BigInt(0);
+  const fees = none && !b ? V4_HISTORY.noFees : `${V4_HISTORY.feesLabel} ${asPair(p, r, v.fees0, v.fees1)}`;
+  return b ? `${fees} (${V4_HISTORY.blockTotal(b.events)})` : fees;
 }
 
 function FeesCell({ e, p, r }: { e: V4EventRow; p: PoolPosition; r: UniPositionRead }) {
@@ -59,8 +70,34 @@ export function UniswapV4History({ r, protocol = "uniswap" }: { r: UniPositionRe
   if (!h) return null;
   const c = { p, r };
   return (
-    <ProvSection scope={SCOPE} data-uniswap-v4-history={h.kind}>
-      <SectionHeading title={V4_HISTORY.title} stamp={<UniswapReadStamp c={c} what="Every figure in this section" />} />
+    <ProvSection scope={SCOPE} data-anatomy="U12" data-uniswap-v4-history={h.kind}>
+      <SectionHeading
+        title={V4_HISTORY.title}
+        stamp={<UniswapReadStamp c={c} what="Every figure in this section" />}
+        menu={
+          h.kind === "read" ? (
+            <SectionMenu
+              scope={SCOPE}
+              title={V4_HISTORY.title}
+              exports={{
+                markdown: {
+                  build: () =>
+                    [
+                      `## ${V4_HISTORY.title}: ${p.base.symbol}/${p.quote.symbol} · position ${p.id}`,
+                      "",
+                      ...h.events.map(
+                        (e) =>
+                          `- ${V4_HISTORY.event(e.n)} · ${V4_HISTORY.kind[e.kind]} · ${
+                            e.kind === "collect" ? V4_HISTORY.noPrincipal : asPair(p, r, e.amount0, e.amount1)
+                          } · ${feesText(e, p, r)}`,
+                      ),
+                    ].join("\n"),
+                },
+              }}
+            />
+          ) : undefined
+        }
+      />
       {h.kind === "pending" && (
         <p className="mt-2 text-sm text-rb-500" data-v4-history-note="pending">
           {V4_HISTORY.pending(h.events)}
