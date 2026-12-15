@@ -28,7 +28,7 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 
-import { RailsMark } from "@/components/nav/rails-mark";
+import { RailsGlyphFull } from "@/components/nav/rails-glyph";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SearchLauncher } from "@/components/shared/front-door-search";
 import { toggleWalletPanel, useWalletPanelOpen } from "@/components/nav/wallet-panel";
@@ -68,7 +68,7 @@ export function BrandRail() {
             data-rail-home=""
           >
             <span className="flex h-[38px] w-[38px] items-center justify-center" data-rail-mark="">
-              <RailsMark size={30} />
+              <RailsGlyphFull className="h-auto w-[32.4px]" />
             </span>
           </Link>
           <SearchLauncher placement="rail" />

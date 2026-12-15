@@ -17,7 +17,7 @@ const page = await ctx.newPage();
 // ── Home page items ──────────────────────────────────────────────────────
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 
-// 8. Hero order: h1 → strapline → search → ticked terms
+// 8. Hero order: h1 → strapline (one line, the same child) → search → ticked terms
 const heroOrder = await page.evaluate(() => {
   const section = document.querySelector("h1")?.closest("section");
   if (!section) return "no section";
@@ -26,9 +26,9 @@ const heroOrder = await page.evaluate(() => {
   const kids = [...section.children].map((el, i) => el.tagName + ":" + texts[i].slice(0, 25));
   const h1i = [...section.children].findIndex((el) => el.querySelector("h1")?.textContent?.trim() === "Rails");
   const searchi = [...section.children].findIndex((el) => el.querySelector("input"));
-  const taglinei = texts.findIndex((t) => t.includes("The read-only UI for DeFi"));
+  const taglinei = texts.findIndex((t) => t.includes("Read-only UI for DeFi"));
   const badgei = texts.findIndex((t) => t.toLowerCase().includes("chain verified"));
-  return h1i >= 0 && h1i < taglinei && taglinei < searchi && searchi < badgei ? "ok" : kids.join(" | ");
+  return h1i >= 0 && h1i <= taglinei && taglinei < searchi && searchi < badgei ? "ok" : kids.join(" | ");
 });
 check("8 hero: h1 → strapline → search → badges", heroOrder === "ok", heroOrder === "ok" ? "" : heroOrder);
 
