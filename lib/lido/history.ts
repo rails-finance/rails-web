@@ -58,7 +58,7 @@ export function historyAnswerOfError(error: unknown): LidoHistoryAnswer {
   return { kind: "unavailable" };
 }
 
-/** stETH's first TransferShares log (the plan's B1, Lido V1.2, mid-2022). Below
+/** stETH's first TransferShares log (the plan's B1, Lido V1.2, block 14,860,275 at 2022-05-28T12:29:25Z). Below
  *  it a stETH row carries the logged amount and no share figure. */
 export const SHARES_FROM_BLOCK = 14_860_275;
 

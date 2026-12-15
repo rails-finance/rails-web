@@ -429,9 +429,9 @@ export const HISTORY = {
   truncated: (shown: number) =>
     `This list holds this wallet's newest ${shown.toLocaleString("en-US")} transfers. Older ones are not shown.`,
   beforeShares: (when: string) =>
-    `Before ${when}, stETH logged amounts and not shares, so balances before then are worked out from those amounts and can be a few wei out.`,
-  /** Where stETH's share logs start, as the line above names it. */
-  sharesFrom: "block 14,860,275 (mid-2022)",
+    `Before ${when}, stETH logged each transfer's amount without its shares, so those rows show the logged stETH amount, worth the same in ETH, and no share figure.`,
+  /** Where stETH's share logs start: block 14,860,275, mined 2022-05-28T12:29:25Z. */
+  sharesFrom: "28 May 2022",
   kind: {
     staked: "Staked",
     wrapped: "Wrapped",
