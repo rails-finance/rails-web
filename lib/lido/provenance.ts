@@ -11,7 +11,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { LidoRequestRow, LidoStake, LidoTotals } from "@/lib/lido/stake";
 import type { BlockRef, LidoProtocolRead, LidoStakeRead } from "@/lib/lido/types";
-import type { LidoHistoryRead, LidoHistoryRow } from "./history";
+import { ethIsLoggedAmount, type LidoHistoryRead, type LidoHistoryRow } from "./history";
 import { GRID, STETH, WSTETH } from "./types";
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -340,6 +340,15 @@ export function transferProv(
         inputs: [row.token === "steth" ? logged("TransferShares · sharesValue", row.shares ?? "") : transfer],
       };
     case "eth":
+      // A stETH row from before the share logs: its ETH figure is the logged amount, no rate applied.
+      if (ethIsLoggedAmount(row))
+        return {
+          ...base,
+          kind: "chain",
+          pclass: "emitted",
+          summary: `Worth in ETH — the stETH this transfer moved, as its Transfer log states it at block ${n(row.block)}, valued one-for-one in ETH: stETH logged no shares then.`,
+          inputs: [transfer],
+        };
       return {
         ...base,
         kind: "chain-derived",

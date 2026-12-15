@@ -4,16 +4,16 @@
 // on the shared event card. The card follows Sky Savings' event card
 // (components/protocol/sky-savings/sky-savings-event-card.tsx), whose rows are
 // a token holder's transfers too:
-//   T1 — the kind (Staked, Wrapped, Unwrapped, Received, Sent, Transfer to
-//        self), the other side as its clause where it is an address, and the
+//   T1 — the kind (lib/lido/history.ts `transferKind`), the other side as its
+//        clause on a plain transfer, and the
 //        amount in its token with its worth in ETH beside it where an oracle
 //        report rates it.
 //   T2 — the amount, the stETH shares it moved where logged, and its worth in
 //        ETH, each with its receipt.
 //   T3 — what the transfer did, and why a share or ETH figure is missing.
 //
-// Spine: the wallet on the left. A mint (a stake or a wrap) brings the token
-// left; an unwrap sends wstETH right; a transfer is custody (the paper plane).
+// Spine: the wallet on the left. A token in comes left and a token out goes
+// right; a plain transfer is custody (the paper plane).
 
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
@@ -28,7 +28,13 @@ import { useStatCells } from "@/components/shared/chain-truth-cells";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useContext } from "react";
-import { transferKind, weiExact, weiNumber, type LidoHistoryRead, type LidoHistoryRow } from "@/lib/lido/history";
+import {
+  weiExact,
+  weiNumber,
+  type LidoHistoryRead,
+  type LidoHistoryRow,
+  type LidoTransferKind,
+} from "@/lib/lido/history";
 import { transferProv } from "@/lib/lido/provenance";
 import { lidoTransferBullets } from "@/lib/lido/explainer-clauses";
 import { STETH, WSTETH } from "@/lib/lido/types";
@@ -38,12 +44,15 @@ const ETH = { symbol: "ETH", address: "0x000000000000000000000000000000000000000
 
 export function LidoTransferCard({
   row,
+  kind,
   read,
   id,
   eventNumber,
   isLast,
 }: {
   row: LidoHistoryRow;
+  /** The row's kind among its neighbours (lib/lido/history.ts `transferKinds`). */
+  kind: LidoTransferKind;
   read: Pick<LidoHistoryRead, "owner" | "checkpoint">;
   id: string;
   eventNumber?: number;
@@ -51,7 +60,6 @@ export function LidoTransferCard({
 }) {
   const toCells = useStatCells(true);
   const page = useContext(EventPageContext) != null;
-  const kind = transferKind(row);
   const token = row.token === "steth" ? { symbol: "stETH", address: STETH } : { symbol: "wstETH", address: WSTETH };
   const amount = weiNumber(row.amount);
   const amountProv = transferProv("amount", row, read);
@@ -71,7 +79,7 @@ export function LidoTransferCard({
   ];
   if (row.eth != null && ethProv)
     deltas.push({
-      value: weiNumber(row.eth),
+      value: out ? -weiNumber(row.eth) : weiNumber(row.eth),
       symbol: ETH.symbol,
       prov: ethProv,
       label: HISTORY.worth,
@@ -170,7 +178,9 @@ export function LidoTransferCard({
 
   return (
     <EventLedgerContext.Provider value={ROW_CELLS}>
-      <EventCard slots={slots} avatar={null} />
+      <div className="contents" data-anatomy="U12.1" data-lido-transfer={kind}>
+        <EventCard slots={slots} avatar={null} />
+      </div>
     </EventLedgerContext.Provider>
   );
 }

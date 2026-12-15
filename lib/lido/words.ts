@@ -426,16 +426,17 @@ export const HISTORY = {
   leading: "stETH and wstETH transfers",
   empty: "No stETH or wstETH transfer names this wallet.",
   incomplete: "Rails is still indexing Lido, so this wallet's history is not shown yet.",
-  truncated: (shown: number) =>
-    `This list holds this wallet's newest ${shown.toLocaleString("en-US")} transfers. Older ones are not shown.`,
+  truncated: (shown: number) => `This list holds this wallet's newest ${shown.toLocaleString("en-US")} transfers.`,
   beforeShares: (when: string) =>
-    `Before ${when}, stETH logged each transfer's amount without its shares, so those rows show the logged stETH amount, worth the same in ETH, and no share figure.`,
+    `Before ${when}, stETH logged each transfer's amount without its shares, so those rows show the logged stETH amount, valued one-for-one in ETH, and no share figure.`,
   /** Where stETH's share logs start: block 14,860,275, mined 2022-05-28T12:29:25Z. */
   sharesFrom: "28 May 2022",
   kind: {
     staked: "Staked",
     wrapped: "Wrapped",
+    "staked-wrapped": "Staked and wrapped",
     unwrapped: "Unwrapped",
+    queued: "Sent to the withdrawal queue",
     received: "Received",
     sent: "Sent",
     self: "Transfer to self",

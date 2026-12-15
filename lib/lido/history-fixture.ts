@@ -1,9 +1,13 @@
+import "server-only";
+
 // The Lido wallet page's fixture switch, a dev aid: `?fixture=<name>` on
 // /ethereum/lido/<wallet> reads scripts/fixtures/lido-history/<name>.json in
 // place of the stake and history routes, on a Vercel preview and in local dev
 // only (`railFixturesAllowed`); any other deployment, or a name not listed,
 // reads the routes. The fixture carries the stake read too, so the page draws
 // whole with no call to the api. Its `address` is the wallet it is made for.
+//
+// SERVER-ONLY: it reads the file from disk.
 
 import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";

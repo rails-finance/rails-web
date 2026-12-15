@@ -22,7 +22,7 @@ import {
   hasRowsBeforeShares,
   historyEvent,
   historyRowId,
-  transferKind,
+  transferKinds,
   type LidoHistoryAnswer,
   type LidoHistoryRead,
   type LidoHistoryRow,
@@ -34,7 +34,7 @@ const NO_ROWS: LidoHistoryRow[] = [];
 export function LidoHistory({ wallet, answer }: { wallet: string; answer: LidoHistoryAnswer }) {
   if (answer.kind === "hidden") return null;
   return (
-    <section data-lido-history={wallet} data-lido-history-state={answer.kind}>
+    <section data-anatomy="U12" data-lido-history={wallet} data-lido-history-state={answer.kind}>
       <h2 className="text-sm font-semibold text-foreground">{HISTORY.title}</h2>
       {answer.kind === "incomplete" ? (
         <p className="mt-2 text-sm text-rb-500" data-lido-history-incomplete="">
@@ -51,10 +51,14 @@ export function LidoHistory({ wallet, answer }: { wallet: string; answer: LidoHi
 
 function HistoryRows({ wallet, read }: { wallet: string; read: LidoHistoryRead }) {
   const rows = read.rows ?? NO_ROWS;
-  const byId = useMemo(() => new Map(rows.map((r, i) => [historyRowId(r, i), r])), [rows]);
+  const kinds = useMemo(() => transferKinds(rows), [rows]);
+  const byId = useMemo(
+    () => new Map(rows.map((r, i) => [historyRowId(r, i), { row: r, kind: kinds[i] }])),
+    [rows, kinds],
+  );
   const events = useMemo(
-    () => rows.map((r, i) => historyEvent(r, i, wallet, HISTORY.kind[transferKind(r)])),
-    [rows, wallet],
+    () => rows.map((r, i) => historyEvent(r, i, wallet, kinds[i], HISTORY.kind[kinds[i]])),
+    [rows, wallet, kinds],
   );
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
@@ -74,20 +78,27 @@ function HistoryRows({ wallet, read }: { wallet: string; read: LidoHistoryRead }
         emptyLabel={HISTORY.empty}
         notice={
           read.truncated ? (
-            <p className="text-xs text-rb-500" data-lido-history-truncated="">
+            <p className="text-xs text-rb-500" data-anatomy="U12.3" data-lido-history-truncated="">
               {HISTORY.truncated(rows.length)}
             </p>
           ) : undefined
         }
         renderCard={(event, meta) => {
-          const row = byId.get(event.id);
-          return row ? (
-            <LidoTransferCard row={row} read={read} id={event.id} eventNumber={meta.eventNumber} isLast={meta.isLast} />
+          const found = byId.get(event.id);
+          return found ? (
+            <LidoTransferCard
+              row={found.row}
+              kind={found.kind}
+              read={read}
+              id={event.id}
+              eventNumber={meta.eventNumber}
+              isLast={meta.isLast}
+            />
           ) : null;
         }}
       />
       {before && (
-        <p className="mt-3 text-xs text-rb-500" data-lido-history-before-shares="">
+        <p className="mt-3 text-xs text-rb-500" data-anatomy="U12.2" data-lido-history-before-shares="">
           {HISTORY.beforeShares(HISTORY.sharesFrom)}
         </p>
       )}

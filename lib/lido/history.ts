@@ -64,18 +64,60 @@ export const SHARES_FROM_BLOCK = 14_860_275;
 
 export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
-/** A row's kind: a mint or burn where the other side is the zero address
- *  (stETH minted on a stake, wstETH minted on a wrap and burned on an unwrap),
- *  else the direction. */
-export type LidoTransferKind = "staked" | "wrapped" | "unwrapped" | "received" | "sent" | "self";
+/** wstETH, the wrapper, and the withdrawal queue, lowercased (lib/lido/types.ts holds them checksummed). */
+export const WSTETH_ADDRESS = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0";
+export const QUEUE_ADDRESS = "0x889edc2edab5f40e902b864ad4d7ade8e412f9b1";
 
-export function transferKind(row: Pick<LidoHistoryRow, "token" | "direction" | "counterparty">): LidoTransferKind {
+/** A row's kind, from its other side.
+ *  - The zero address: stETH minted on a stake; wstETH minted on a wrap (on a stake and wrap where the wallet
+ *    sent ether to wstETH, so no stETH left the wallet in the transaction) and burned on an unwrap.
+ *  - wstETH, the wrapper: the stETH leg of a wrap (stETH out) or an unwrap (stETH in).
+ *  - The withdrawal queue: stETH or wstETH sent into a withdrawal request.
+ *  - Else the direction. */
+export type LidoTransferKind =
+  | "staked"
+  | "wrapped"
+  | "staked-wrapped"
+  | "unwrapped"
+  | "queued"
+  | "received"
+  | "sent"
+  | "self";
+
+export function transferKind(
+  row: Pick<LidoHistoryRow, "token" | "direction" | "counterparty">,
+  /** For a wstETH mint: whether the wallet's stETH went to wstETH in the same transaction. Unknown (the
+   *  event page's lone row) reads as a wrap. */
+  stethWrappedInTx?: boolean,
+): LidoTransferKind {
   if (row.direction === "self") return "self";
-  const zero = row.counterparty.toLowerCase() === ZERO_ADDRESS;
-  if (zero && row.direction === "in") return row.token === "steth" ? "staked" : "wrapped";
-  if (zero && row.direction === "out" && row.token === "wsteth") return "unwrapped";
-  return row.direction === "in" ? "received" : "sent";
+  const other = row.counterparty.toLowerCase();
+  const into = row.direction === "in";
+  if (other === ZERO_ADDRESS) {
+    if (into && row.token === "steth") return "staked";
+    if (into) return stethWrappedInTx === false ? "staked-wrapped" : "wrapped";
+    if (row.token === "wsteth") return "unwrapped";
+  }
+  if (row.token === "steth" && other === WSTETH_ADDRESS) return into ? "unwrapped" : "wrapped";
+  if (!into && other === QUEUE_ADDRESS) return "queued";
+  return into ? "received" : "sent";
 }
+
+/** Every row's kind, the newest first: a wstETH mint reads as a stake and wrap where none of the wallet's
+ *  stETH went to wstETH in its transaction. */
+export function transferKinds(rows: LidoHistoryRow[]): LidoTransferKind[] {
+  const wrapTx = new Set(
+    rows
+      .filter((r) => r.token === "steth" && r.direction === "out" && r.counterparty.toLowerCase() === WSTETH_ADDRESS)
+      .map((r) => r.txHash),
+  );
+  return rows.map((r) => transferKind(r, wrapTx.has(r.txHash)));
+}
+
+/** stETH valued one-for-one in ETH: a stETH row from before the share logs, whose ETH figure is its logged
+ *  amount with no rate (rails-server services/lido-index.ts). */
+export const ethIsLoggedAmount = (row: Pick<LidoHistoryRow, "token" | "shares">): boolean =>
+  row.token === "steth" && row.shares == null;
 
 /** Whether any row is a stETH row from before stETH logged shares, which the
  *  line under the list speaks to. */
@@ -87,14 +129,20 @@ export const hasRowsBeforeShares = (rows: LidoHistoryRow[]): boolean =>
 export const historyRowId = (row: LidoHistoryRow, i: number): string => `${row.txHash}:${row.token}:${i}`;
 
 /** The row as the shared timeline reads it; the card draws from the row by id. */
-export function historyEvent(row: LidoHistoryRow, i: number, owner: string, label: string): BaseActivityEvent {
+export function historyEvent(
+  row: LidoHistoryRow,
+  i: number,
+  owner: string,
+  kind: LidoTransferKind,
+  label: string,
+): BaseActivityEvent {
   return {
     id: historyRowId(row, i),
     txHash: row.txHash,
     blockNumber: row.block,
     timestamp: row.time,
     wallet: owner,
-    actionType: transferKind(row),
+    actionType: kind,
     actionLabel: label,
     flows: [],
     etherscanUrl: `https://etherscan.io/tx/${row.txHash}`,

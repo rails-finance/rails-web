@@ -755,7 +755,9 @@ const SKY_SAVINGS_OP_LABELS: Record<string, string> = {
 const LIDO_HISTORY_OP_LABELS: Record<string, string> = {
   staked: "Staked",
   wrapped: "Wrapped",
+  "staked-wrapped": "Staked and wrapped",
   unwrapped: "Unwrapped",
+  queued: "Sent to the withdrawal queue",
   received: "Received",
   sent: "Sent",
   self: "Transfer to self",
