@@ -636,7 +636,7 @@ export function readoutTable(p: PoolPosition): PoolTable {
 const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
 
 export const V4_HISTORY = {
-  title: "History",
+  title: "Events",
   explainerLabel: "explanation of this history",
   pending: (n: number) => `This position's history is still being read, with ${events(n)} to go.`,
   failed: (attempts: number) =>
