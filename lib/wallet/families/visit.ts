@@ -8,7 +8,7 @@
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { isReadCeiling } from "@/lib/shared/read-ceiling";
-import type { ChainId } from "@/lib/shared/chains";
+import { isShownChain, type ChainId } from "@/lib/shared/chains";
 import { protocolForSession } from "@/lib/shared/protocols";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { publicErrorMessage } from "@/lib/api/public-error";
@@ -71,8 +71,12 @@ export const explorerLaunched = (session: SessionProtocol): boolean => !protocol
  *  off now. */
 export const VISIT_HELD_OFF = new Set<SessionProtocol>();
 
-/** Whether a module is read at visit: its explorer launched, and the module not held off. */
-export const visitOn = (session: SessionProtocol): boolean => explorerLaunched(session) && !VISIT_HELD_OFF.has(session);
+/** Whether a module is read at visit: its explorer launched on a chain in SHOWN_CHAINS (chains.ts),
+ *  and the module not held off. */
+export const visitOn = (session: SessionProtocol): boolean => {
+  const chain = protocolForSession(session)?.chainId;
+  return (chain == null || isShownChain(chain)) && explorerLaunched(session) && !VISIT_HELD_OFF.has(session);
+};
 
 export interface VisitRead {
   positions: WalletPosition[];

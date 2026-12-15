@@ -63,13 +63,21 @@ const { walletPresenceEntries, walletPresence, presenceDeps, readWalletUncached,
   "../../lib/wallet/read-wallet.ts"
 );
 const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
-const { isShownChain } = await import("../../lib/shared/chains.ts");
+const { isShownChain, SHOWN_CHAINS } = await import("../../lib/shared/chains.ts");
 
 const SESSIONS = WALLET_VISIT_FAMILIES.map((m) => m.id);
 const FLAGS = Object.fromEntries(SESSIONS.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
-const launchAll = () => SESSIONS.forEach((s) => delete protocolForSession(s).unlaunched);
+// Launching a module's explorer for a test also shows its chain (SHOWN_CHAINS, chains.ts); after() restores both.
+const SHOWN = [...SHOWN_CHAINS];
+const launchAll = () =>
+  SESSIONS.forEach((s) => {
+    const e = protocolForSession(s);
+    delete e.unlaunched;
+    if (!SHOWN_CHAINS.includes(e.chainId)) SHOWN_CHAINS.push(e.chainId);
+  });
 test.after(() => {
   for (const s of SESSIONS) if (FLAGS[s]) protocolForSession(s).unlaunched = true;
+  SHOWN_CHAINS.splice(0, SHOWN_CHAINS.length, ...SHOWN);
 });
 
 const ZERO = BigInt(0);

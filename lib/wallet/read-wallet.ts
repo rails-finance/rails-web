@@ -296,7 +296,9 @@ export function walletUnreadExplorers(address: string): UnreadExplorer[] {
     ...LIQUIDITY_SOURCES.flatMap((s) => s.explorers),
   ]);
   const wallet = address.toLowerCase();
-  return PROTOCOLS.filter((p) => !p.unlaunched && p.history === "none" && !read.has(p.id)).map((p) => ({
+  return PROTOCOLS.filter(
+    (p) => isShownChain(p.chainId) && !p.unlaunched && p.history === "none" && !read.has(p.id),
+  ).map((p) => ({
     id: p.id,
     name: explorerName(p),
     href: `${p.href}/${wallet}`,
