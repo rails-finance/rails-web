@@ -123,6 +123,12 @@ import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fe
 import type { MarketNote } from "@/lib/shared/market-note";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AAVE_V3_ETHEREUM_RULES } from "@/lib/aave-v3/liquidation-terms";
+import { AaveV3FirstView, AaveV3HeadingMenuRows } from "@/components/protocol/aave-v3/aave-v3-first-view";
+import { AaveV3FirstViewMap, aaveV3LineEvents } from "@/components/protocol/aave-v3/aave-v3-first-view-map";
+import { DetailMenu } from "@/components/shared/position-card";
+import { WalletToolsInShare } from "@/components/shared/wallet-menu";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -158,6 +164,12 @@ interface AaveV3PositionDetailProps {
   boxAsked?: boolean;
   /** The map strip's read (ui-jobs 987), streamed from the server. */
   mapStrip?: Promise<AaveAccountStrip | null>;
+  /** A page fixture's live Pool read (`?fixture=`, ui-jobs 1033), in place
+   *  of the client's; absent, the page reads the Pool. */
+  fixtureChain?: AaveV3PositionChainResponse | null;
+  /** The first view in place of the full page (`?view=first`, ui-jobs
+   *  1033): its map's read, streamed, and the full page's address. */
+  first?: { map?: Promise<AaveAccountStrip | null>; fullHref: string };
 }
 
 export default function AaveV3PositionDetail({
@@ -172,6 +184,8 @@ export default function AaveV3PositionDetail({
   boxFilter = null,
   boxAsked = false,
   mapStrip,
+  fixtureChain,
+  first,
 }: AaveV3PositionDetailProps) {
   // Keyed on the timeline, not the summary: a wallet with no position in this
   // market is a real answer the server can seed, and its `initialPosition` is
@@ -220,11 +234,13 @@ export default function AaveV3PositionDetail({
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<AaveV3PositionChainResponse | null>(null);
+  // A page fixture's Pool read stands in for the live one, answered.
+  const fixtured = fixtureChain !== undefined;
+  const [chain, setChain] = useState<AaveV3PositionChainResponse | null>(fixtureChain ?? null);
   // Whether the live Pool read has ANSWERED, separate from whether it gave us
   // anything: a stale read leaves `chain` null, and the market notes have to
   // tell "still waiting" from "asked, and there is nothing".
-  const [chainSettled, setChainSettled] = useState(false);
+  const [chainSettled, setChainSettled] = useState(fixtured);
   // Standing display framing (risk view + ratio) — a global preference, so the
   // reader's choice on one position carries to the next.
 
@@ -307,7 +323,7 @@ export default function AaveV3PositionDetail({
   // The live Pool read (HF / LTV / rates) — off the critical path; a failure
   // returns chainStale and the risk surfaces stay unrendered.
   useEffect(() => {
-    if (!wallet) return;
+    if (!wallet || fixtured) return;
     let cancelled = false;
     (async () => {
       try {
@@ -755,6 +771,11 @@ export default function AaveV3PositionDetail({
   }, [liveView, chain, chainSettled, wallet, market]);
   useEffect(() => {
     if (!heldKey) return;
+    // A page fixture's prices are its positions row's, at its Pool read.
+    if (fixtured) {
+      setCardPrices({ key: heldKey, prices: view?.priceByAddress ?? {}, block: chain?.blockNumber ?? null });
+      return;
+    }
     let cancelled = false;
     const [, , at, held] = heldKey.split(":");
     fetchAaveV3OraclePrices(held.split(","), market, at === "head" ? undefined : Number(at))
@@ -767,6 +788,7 @@ export default function AaveV3PositionDetail({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heldKey, market]);
   const cardPriced = cardPrices != null && cardPrices.key === heldKey;
   const pricedView = useMemo<AaveV3PositionView | null>(
@@ -908,6 +930,91 @@ export default function AaveV3PositionDetail({
     mapStrip && !onEventPage ? (
       <AaveAccountMapStrip data={mapStrip} wallet={wallet} market={market} held={held} />
     ) : null;
+
+  // The first view (`?view=first`, ui-jobs 1033): the shared shell over the
+  // card's slots, the account's market on the map and its events beside it.
+  if (first && !onEventPage && cardView && !loading) {
+    const marketName = MARKET_NAME[market] ?? "Core";
+    const noun = POSITION_NOUN["aave-v3"];
+    const pagePath = `/ethereum/aave-v3/${wallet}?market=${market}`;
+    const identityText = () => positionTitle("Aave V3", { market: marketName, noun, id: wallet });
+    const name = positionName({ market: marketName, noun, id: wallet }).text;
+    const menu = (
+      <DetailMenu
+        pill={{ noun }}
+        menu={{
+          leading: () => (
+            <AaveV3HeadingMenuRows
+              wallet={wallet}
+              status={cardView.status}
+              pagePath={pagePath}
+              identityText={identityText}
+              name={name}
+            />
+          ),
+          exports: exports ?? undefined,
+        }}
+        identityText={identityText}
+        name={name}
+      />
+    );
+    return (
+      <V3PoolProvider pool={poolIdentity}>
+        <FlowFocusContext.Provider value={flowFocus}>
+          {/* On a touch screen the ⋯ carries the address's copy and save. */}
+          <WalletToolsInShare.Provider value={true}>
+            <div className="py-8">
+              <DetailTopRow
+                closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+                session="aave-v3"
+                wallet={wallet}
+                owner={{ wallet, trail: aaveV3Trail(wallet) }}
+                assets={stripAssets}
+                closed={liveView != null && liveView.status !== "open"}
+                tools={false}
+                showPrices={false}
+                showStamp={false}
+              />
+              {/* The heading 36px nearer the wallet's, as the Trove's. */}
+              <div className="-mt-4.5">
+                <AaveV3FirstView
+                  card={{
+                    v: cardView,
+                    receipts: true,
+                    captions: captions ?? undefined,
+                    chain,
+                    hfPending: !chainSettled,
+                    pricesPending: heldKey == null ? !chainSettled : !cardPriced,
+                    notCollateral,
+                    exports,
+                    flows: peakFlows,
+                  }}
+                  market={market}
+                  chain={chain}
+                  priceAssets={stripAssets}
+                  menu={menu}
+                  map={
+                    first.map ? (
+                      <AaveV3FirstViewMap
+                        data={first.map}
+                        events={aaveV3LineEvents(aaveEvents as AaveV3Event[], market)}
+                        wallet={wallet}
+                        market={market}
+                        held={held}
+                        detailHref={first.fullHref}
+                      />
+                    ) : null
+                  }
+                  mapHref={null}
+                />
+              </div>
+            </div>
+            <ProvInspectorLayer />
+          </WalletToolsInShare.Provider>
+        </FlowFocusContext.Provider>
+      </V3PoolProvider>
+    );
+  }
 
   return (
     <V3PoolProvider pool={poolIdentity}>

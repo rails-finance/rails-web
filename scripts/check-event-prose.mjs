@@ -319,7 +319,12 @@ const FAMILIES = {
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/aave-v3/aave-v3-position-explanation.tsx"],
+      readers: [
+        "components/protocol/aave-v3/aave-v3-position-explanation.tsx",
+        // The first view's headings and tips (ui-jobs 1033).
+        "components/protocol/aave-v3/aave-v3-first-view.tsx",
+        "components/protocol/aave-v3/aave-v3-first-view-map.tsx",
+      ],
     },
     faq: null,
     noProse: [

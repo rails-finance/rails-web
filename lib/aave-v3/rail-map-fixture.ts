@@ -11,7 +11,8 @@ import { aaveRailAnswer } from "./rail-map";
 import type { AaveRailRead } from "./rail-map-load";
 import type { AaveRailRoster } from "./rail-map-layout";
 
-const NAMES = new Set(["sample", "too-heavy"]);
+// `position-page`: the position page fixture's account (ui-jobs 1033).
+const NAMES = new Set(["sample", "too-heavy", "position-page"]);
 
 /** The fixture file `name` names, or null. */
 export function aaveV3FixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {

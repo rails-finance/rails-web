@@ -36,6 +36,14 @@ import { skyFlowsExplanation } from "@/lib/sky-savings/flows-explanation";
 import { skyFlowsContent } from "@/lib/sky-savings/learn-more";
 import { chiProv, pageBlockProv, psmPriceProv, rateChangeFromProv, rateChangeProv } from "@/lib/sky-savings/provenance";
 import { SKY_T1 } from "@/lib/sky-savings/event-label";
+import { SkySavingsFirstView } from "@/components/protocol/sky-savings/sky-savings-first-view";
+import { DetailMenu } from "@/components/shared/position-card";
+import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
+import { WalletToolsInShare } from "@/components/shared/wallet-menu";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { skyPositionHref } from "@/lib/sky-savings/constants";
+import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import type { SkyAsOf, SkyFlowDay, SkyGate, SkyPosition, SkyRateChange, SkyRates } from "@/lib/sky-savings/types";
 
 export default function SkySavingsPositionView({
@@ -49,6 +57,7 @@ export default function SkySavingsPositionView({
   rates,
   firstAt,
   todayDay,
+  firstView,
 }: {
   position: SkyPosition;
   asOf: SkyAsOf;
@@ -61,6 +70,9 @@ export default function SkySavingsPositionView({
   firstAt: number | null;
   /** Today's UTC day, from the server, so both renders agree. */
   todayDay: number;
+  /** `?view=first`: the position first view (ui-jobs 1033), its ↓ to the
+   *  full page at `detailHref`. */
+  firstView?: { detailHref: string };
 }) {
   const open = position.status === "open";
   // The event route draws the sub-nav and the event's card in page mode with
@@ -194,6 +206,69 @@ export default function SkySavingsPositionView({
       <RiskFigure>Checked against the contract at block {gate.block.toLocaleString("en-US")}</RiskFigure>
     </RiskFooterStrip>
   );
+
+  if (firstView && !onEventPage) {
+    const noun = POSITION_NOUN["sky-savings"];
+    const identityText = () => positionTitle("Sky Savings", { noun, id: position.holder });
+    const name = positionName({ noun, id: position.holder }).text;
+    // The ⋯ after the market (Miles, 15 Dec 2026, the Trove's shape).
+    const menu = (
+      <DetailMenu
+        pill={{ noun }}
+        menu={{
+          leading: () => (
+            <FirstViewMenuRows
+              noun={noun}
+              status={
+                open
+                  ? { key: "open", word: SKY_FIRST_VIEW.statusOpen, tone: "live" }
+                  : { key: "closed", word: SKY_FIRST_VIEW.statusClosed, tone: "muted" }
+              }
+              wallet={position.holder}
+              id={null}
+              pagePath={skyPositionHref(position.holder)}
+              identityText={identityText}
+              name={name}
+            />
+          ),
+          exports: { off: "No exports on this card yet.", standard: "S57" },
+        }}
+        identityText={identityText}
+        name={name}
+      />
+    );
+    return (
+      // On a touch screen the ⋯ carries the address's copy and save.
+      <WalletToolsInShare.Provider value={true}>
+        <div className="py-8">
+          <DetailTopRow
+            session="sky-savings"
+            wallet={position.holder}
+            owner={{ wallet: position.holder }}
+            assets={priceAssets}
+            priceReason={ORACLE_USD_REASON["sky-savings"]}
+            tools={false}
+            showPrices={false}
+            showStamp={false}
+          />
+          {/* The heading 36px nearer the wallet's, as the Trove's. */}
+          <div className="-mt-4.5">
+            <SkySavingsFirstView
+              position={position}
+              asOf={asOf}
+              gate={gate}
+              events={[...skyEvents].sort((a, b) => b.blockNumber - a.blockNumber)}
+              priceAssets={priceAssets}
+              priceReason={ORACLE_USD_REASON["sky-savings"]}
+              menu={menu}
+              detailHref={firstView.detailHref}
+            />
+          </div>
+        </div>
+        <ProvInspectorLayer />
+      </WalletToolsInShare.Provider>
+    );
+  }
 
   return (
     <div className="py-8 space-y-6">

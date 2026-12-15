@@ -14,6 +14,10 @@ import { timedRead } from "@/lib/shared/position-read-server";
 //
 // An ENS name in the segment resolves here and redirects to the address, so a
 // position has one URL.
+//
+// `?fixture=<name>`: on a preview or in local dev, the page's answers from
+// scripts/fixtures/sky-savings-position-page (lib/sky-savings/position-page-fixture.ts).
+// `?view=first`: the position first view (ui-jobs 1033), in review.
 
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { chainRead } from "@/lib/shared/position-read";
@@ -22,6 +26,7 @@ import { notFound, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
 import { loadSkyPosition } from "@/lib/sky-savings/position-page-data";
+import { readSkyFixture, skyFixturePath } from "@/lib/sky-savings/position-page-fixture";
 import { skyPositionHref } from "@/lib/sky-savings/constants";
 import { skyDaysFromEvents } from "@/lib/sky-savings/flows";
 import { gateRefusal } from "@/lib/sky-savings/types";
@@ -35,7 +40,10 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 interface Props {
   params: Promise<{ holder: string }>;
+  searchParams?: Promise<{ fixture?: string | string[]; view?: string | string[] }>;
 }
+
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { holder } = await params;
@@ -47,8 +55,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function SkySavingsPositionPage({ params }: Props) {
+export default async function SkySavingsPositionPage({ params, searchParams }: Props) {
   const { holder: raw } = await params;
+  const query = await searchParams;
   const typed = decodeURIComponent(raw).trim();
   if (!ADDRESS.test(typed)) {
     if (typed.toLowerCase().endsWith(".eth")) {
@@ -60,8 +69,15 @@ export default async function SkySavingsPositionPage({ params }: Props) {
   const holder = typed.toLowerCase();
   // One URL per position: the lowercase address.
   if (typed !== holder) redirect(skyPositionHref(holder));
-  const data = await loadSkyPosition(holder);
+  const fixtureName = first(query?.fixture);
+  const fixtureFile = skyFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readSkyFixture(fixtureFile, holder) : null;
+  const data = fixture ?? (await loadSkyPosition(holder));
   if (!data) notFound();
+  const firstView = first(query?.view) === "first";
+  // The full page, from the first view's ↓: the same answers, the fixture kept.
+  const detailHref =
+    fixture && fixtureName ? `${skyPositionHref(holder)}?fixture=${fixtureName}` : skyPositionHref(holder);
 
   const refusal = gateRefusal(data.position);
   if (refusal) return <SkyGateRefusal reason={refusal} gate={data.position.gate} holder={holder} />;
@@ -71,7 +87,11 @@ export default async function SkySavingsPositionPage({ params }: Props) {
     <PositionReadProvider
       focus={{ source: data.position.data }}
       key={holder}
-      read={await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)}
+      read={
+        fixture
+          ? chainRead(data.asOf.block, data.asOf.timestamp)
+          : await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)
+      }
     >
       <SkySavingsPositionView
         key={holder}
@@ -85,6 +105,7 @@ export default async function SkySavingsPositionPage({ params }: Props) {
         rates={data.rates}
         firstAt={data.position.data.activity.firstTimestamp ?? data.firstAt}
         todayDay={Math.floor(Date.now() / 86_400_000)}
+        firstView={firstView ? { detailHref } : undefined}
       />
     </PositionReadProvider>
   );

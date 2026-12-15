@@ -10,6 +10,12 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
 import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
 import { aaveBoxFilter, type AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
+import {
+  aaveV3PageFixturePath,
+  aaveV3PageMapFixture,
+  readAaveV3PageFixture,
+} from "@/lib/aave-v3/position-page-fixture";
+import { loadAaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import AaveV3PositionDetail from "./position-view";
 
 interface Props {
@@ -76,11 +82,29 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
 
   // The index head beside the tail: the block the card states (ui-jobs 512);
   // the map's answer for a line's filter beside both.
+  //
+  // `?fixture=<name>`: on a preview or in local dev, the tail and the live
+  // Pool read from scripts/fixtures/aave-v3-position-page (ui-jobs 1033).
+  const fixtureName = one(sp.fixture);
+  const fixtureFile = aaveV3PageFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readAaveV3PageFixture(fixtureFile, wallet, market) : null;
   const [tail, read, boxFilter] = await Promise.all([
-    loadAaveV3PositionTail(wallet, market, grouped),
+    fixture
+      ? { ...fixture, opening: null, grouped: null, laneInterest: null }
+      : loadAaveV3PositionTail(wallet, market, grouped),
     indexReadAt(MAINNET_CHAIN_ID),
     aaveV3BoxFilter(sp),
   ]);
+  // The first view (ui-jobs 1033) on `?view=first`, a layout under review:
+  // the default page stays the full one until Miles rules. It draws the
+  // account's market on the map, streamed.
+  const first = one(sp.view) === "first";
+  const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;
+  const firstMap = first ? loadAaveAccountStrip(wallet, mapFixture, market) : undefined;
+  const fullHref = `/ethereum/aave-v3/${wallet}?${new URLSearchParams({
+    market,
+    ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
+  })}`;
 
   return (
     <PositionReadProvider
@@ -104,6 +128,8 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
         initialLaneInterest={tail.laneInterest}
         boxFilter={boxFilter}
         boxAsked={boxAsked(sp)}
+        fixtureChain={fixture ? fixture.chain : undefined}
+        first={first ? { map: firstMap, fullHref } : undefined}
       />
     </PositionReadProvider>
   );
