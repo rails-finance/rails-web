@@ -213,10 +213,12 @@ export function WalletMenu({
       setTimeout(() => setCopied(false), 1500);
     });
   };
+  // The heading's address in the sans face, as a name is (Miles, 15 Dec
+  // 2026).
   const labelEl = (
     <span
       data-wallet-label={name ? "name" : "address"}
-      className={name ? `min-w-0 truncate ${heading ? "max-w-[24ch]" : "max-w-[15ch]"}` : "min-w-0 truncate font-mono"}
+      className={name ? `min-w-0 truncate ${heading ? "max-w-[24ch]" : "max-w-[15ch]"}` : "min-w-0 truncate"}
     >
       {label}
     </span>

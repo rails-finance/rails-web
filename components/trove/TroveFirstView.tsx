@@ -2,17 +2,17 @@
 
 // The Trove page's first view (ui-jobs 1028): the position card's elements,
 // each reduced to a simpler view for a reader new to Liquity V2, on the page
-// background with no raised card. Top to bottom: the heading (chain,
-// protocol, branch, Trove, the ⋮), the headline (lifetime-flows bars, four
-// figures, the card's foot row), a short summary, and the Trove's map with a
-// side panel listing its events by line. Every value and heading explains itself in a tip. The
-// full page (`?view=detail`) keeps the deeper parts until the layout settles.
+// background with no raised card. Top to bottom: the heading (protocol,
+// branch, Trove, the ⋯ menu), the headline (the eyeball, collateral and
+// debt, the summary beside four figures, the card's foot row), and the
+// Trove's map with a side panel listing its events by line. Every value and
+// heading explains itself in a tip. The full page (`?view=detail`) keeps
+// the deeper parts until the layout settles.
 
 import { HOVER_ROW } from "@/lib/shared/ui-grammar";
-import { FloatingShare } from "@/components/shared/floating-share";
 import Link from "next/link";
-import { useRef, type ReactNode, type RefObject } from "react";
-import { Box, Maximize } from "lucide-react";
+import { type ReactNode, type RefObject } from "react";
+import { Box, ChevronRight, Maximize } from "lucide-react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
@@ -25,8 +25,6 @@ import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
-import { ChainGlyph } from "@/components/icons/chain-glyphs";
-import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PlainSectionsContext } from "@/components/shared/position-card-edge";
 
 // check:prov reads this (ui-jobs 874).
@@ -83,7 +81,7 @@ function Eyeball({
 }) {
   const share = collUsd != null && collUsd > 0 && debtUsd != null ? Math.min(1, Math.max(0, debtUsd / collUsd)) : null;
   return (
-    <div className="col-span-2 shrink-0" data-first-view-eyeball="">
+    <div className="col-span-2 shrink-0 sm:col-span-1" data-first-view-eyeball="">
       <div className="text-sm text-rb-500">
         <Tipped tip={tip} label="At a glance">
           At a glance
@@ -168,13 +166,9 @@ export interface TroveFirstViewProps {
   priceAssets: LatestPriceAsset[];
   /** Why an asset has no price, for the strip. */
   priceReason?: string;
-  /** The position's share menu, at the heading row's right. */
+  /** The Trove's ⋯ menu, after its ID: its status, copy and save, the
+   *  share rows and the exports. */
   menu: ReactNode;
-  /** Beside the Trove's ID, on hover: copy and save (`TroveIdTools`). */
-  idTools: ReactNode;
-  /** The menu again, floating at the window's foot on a touch screen once
-   *  the heading's has scrolled away (`FloatingShare`). */
-  floatMenu?: ReactNode;
   flowTimeline: FlowTimeline | null;
   /** The block the page is read at, where the read names one. */
   readBlock: number | null;
@@ -192,13 +186,10 @@ export function TroveFirstView({
   priceAssets,
   priceReason,
   menu,
-  idTools,
-  floatMenu,
   readBlock,
   map,
   mapHref,
 }: TroveFirstViewProps) {
-  const menuSlot = useRef<HTMLDivElement>(null);
   const branch = LIQUITY_V2_BRANCHES[trove.collateralType.toLowerCase()];
   const collSymbol = branch?.symbol ?? trove.collateralType;
   const debtSymbol = trove.assetType || "BOLD";
@@ -217,56 +208,46 @@ export function TroveFirstView({
   const fee = trove.batch.isMember ? (trove.batch.managementFee ?? 0) : 0;
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
 
-  const shortId = `${trove.id.slice(0, 6)}…${trove.id.slice(-4)}`;
   const maxLtv = fmtMaxLtv(trove.collateralType);
 
   return (
     <PlainSectionsContext.Provider value={true}>
       <div className="space-y-12 pb-16" data-trove-first-view="">
-        {/* The heading: chain, protocol, branch and Trove, the ID's tools
-            beside it, and the share menu at the right. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-4" data-first-view-heading="">
-          {/* The ID and its tools one hover row (`HOVER_ROW`). */}
-          <div className={`${HOVER_ROW} flex min-w-0 flex-wrap items-center gap-x-3 gap-y-4`}>
-            <h1 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-light text-rb-400">
-              <Tipped tip="This Trove is on Ethereum mainnet." label="Ethereum">
-                <ChainGlyph id={MAINNET_CHAIN_ID} className="size-6" />
-              </Tipped>
+        {/* The heading (Miles, 15 Dec 2026): the protocol's icon as large
+            as the wallet's facehash above it and on its column, "Liquity V2"
+            under the address, a chevron, the branch and the ID's head, and
+            the ⋯ menu after them. */}
+        <div
+          className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 md:flex md:gap-x-[21px]"
+          data-first-view-heading=""
+        >
+          <ProtocolIcon id="liquity" className="size-7 shrink-0 md:size-10" />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+            <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400 sm:gap-x-3 sm:text-2xl">
               <Tipped
                 tip="Liquity V2 lends BOLD, its stablecoin, against ETH collateral. Each loan is a Trove with an interest rate its owner sets."
                 label="Liquity V2"
-                className="flex items-center gap-2"
               >
-                <span className="flex items-center gap-2">
-                  <ProtocolIcon id="liquity" className="size-6" />
-                  Liquity V2
-                </span>
+                Liquity V2
               </Tipped>
-              <span aria-hidden className="text-rb-600">
-                ›
-              </span>
+              <ChevronRight className="size-5 shrink-0 text-rb-500 sm:size-6" strokeWidth={1.25} aria-hidden />
               <Tipped
-                tip={`${open ? "Open" : "Closed"}. Liquity V2 keeps each collateral in its own branch; this Trove is on the ${collSymbol} branch.`}
+                tip={`Liquity V2 keeps each collateral in its own branch; this Trove is on the ${collSymbol} branch.`}
                 label={`${collSymbol} branch`}
               >
-                <span className="flex items-center gap-2">
-                  <span className={`size-2.5 rounded-full ${open ? "bg-green-500" : "bg-rb-600"}`} aria-hidden />
-                  {collSymbol}
-                </span>
+                {collSymbol}
               </Tipped>
               <Tipped
-                tip={`The Trove's ID, ${trove.id}. The Trove is an NFT: whoever holds it owns the Trove.`}
+                tip={`The Trove's ID, ${trove.id}. The Trove is an NFT: whoever holds it owns the Trove. The menu beside it copies the whole ID.`}
                 label="Trove ID"
               >
-                <span className="font-mono text-xl">{shortId}</span>
+                <span className="text-lg tabular-nums sm:text-xl">{`${trove.id.slice(0, 6)}…`}</span>
               </Tipped>
             </h1>
-            {idTools}
+            <div className="flex shrink-0" data-first-view-menu="">
+              {menu}
+            </div>
           </div>
-          <div ref={menuSlot} className="ml-auto flex shrink-0" data-first-view-menu="">
-            {menu}
-          </div>
-          {floatMenu && <FloatingShare anchor={menuSlot}>{floatMenu}</FloatingShare>}
         </div>
 
         {/* The headline: the eyeball, collateral and debt large; under it the
@@ -274,7 +255,9 @@ export function TroveFirstView({
             then the card's foot row. */}
         <div className="space-y-10">
           <div
-            className="grid grid-cols-2 gap-x-6 gap-y-8 sm:flex sm:flex-wrap sm:items-start sm:gap-x-16"
+            // Three equal columns from sm, 230px each from lg (Miles, 15 Dec
+            // 2026); below sm the eyeball over the two figures.
+            className="grid grid-cols-2 items-start gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(3,230px)] lg:gap-x-0"
             data-first-view-headlines=""
           >
             <Eyeball
@@ -349,7 +332,7 @@ export function TroveFirstView({
                 </Tipped>
               )}
               <span className="flex items-center" data-position-strip="">
-                <LatestPrices assets={priceAssets} reason={priceReason} bare subject="Trove" />
+                <LatestPrices assets={priceAssets} reason={priceReason} bare iconOnly subject="Trove" />
               </span>
             </span>
             <PositionCardMeta
@@ -370,37 +353,37 @@ export function TroveFirstView({
 
 /** The first view's map row: the drawing at the left under its heading,
  *  the round button to the full map (or the expanded view) at its corner,
- *  and at the right the side panel, the Trove's activity (`chosen`) or how
- *  to press. */
+ *  and at the right the side panel under its heading, the Trove's activity
+ *  (`chosen`) or how to press. */
 export function FirstViewMapRow({
   drawing,
   chosen,
+  chosenHeading,
   mapHref,
   expand,
 }: {
   drawing: ReactNode;
   chosen: ReactNode;
+  /** The side panel's heading, level with the map's. */
+  chosenHeading?: ReactNode;
   mapHref: string | null;
   /** The round button opens the expanded view over the page in place of
    *  following `mapHref` (ui-jobs 1028); a modified click still follows it. */
   expand?: { ref: RefObject<HTMLAnchorElement | null>; onExpand: () => void };
 }) {
   return (
-    // The heading in the first row over the map; the panel beside the map
-    // from its top (Miles, 14 Dec 2026), under it when stacked.
-    <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-        <div className="mb-3">
-          <h2 className="text-xl font-light text-rb-400">
-            <Tipped
-              tip="A map of this Trove's activity: from the owner's wallet into Liquity V2 and back."
-              label="Activity map"
-            >
-              Activity map
-            </Tipped>
-          </h2>
-        </div>
-      </div>
+    // The two headings on one line over the map and the panel, which share
+    // its top and foot (Miles, 15 Dec 2026); stacked, the panel under the
+    // map.
+    <div className="grid grid-cols-1 gap-x-12 pt-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <h2 className={`${MAP_ROW_HEADING} mb-3 lg:col-start-1 lg:row-start-1`}>
+        <Tipped
+          tip="A map of this Trove's activity: from the owner's wallet into Liquity V2 and back."
+          label="Activity map"
+        >
+          Activity map
+        </Tipped>
+      </h2>
       <div className="min-w-0 lg:col-start-1 lg:row-start-2">
         <div className={`relative ${HOVER_ROW}`} data-first-view-map="">
           {drawing}
@@ -425,8 +408,16 @@ export function FirstViewMapRow({
           )}
         </div>
       </div>
+      {chosenHeading && (
+        <h3
+          className={`${MAP_ROW_HEADING} mb-3 mt-8 lg:col-start-2 lg:row-start-1 lg:mt-0`}
+          data-first-view-lines-heading=""
+        >
+          {chosenHeading}
+        </h3>
+      )}
       <div
-        className="mt-8 flex flex-col lg:col-start-2 lg:row-start-2 lg:mt-0"
+        className={`flex flex-col lg:col-start-2 lg:row-start-2 ${chosenHeading ? "" : "mt-8 lg:mt-0"}`}
         data-first-view-map-panel=""
         aria-live="polite"
       >
@@ -442,3 +433,6 @@ export function FirstViewMapRow({
     </div>
   );
 }
+
+/** The map row's two headings, one size (Miles, 15 Dec 2026). */
+const MAP_ROW_HEADING = "text-base font-semibold text-rb-300";

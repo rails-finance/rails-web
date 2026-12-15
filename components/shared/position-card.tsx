@@ -46,7 +46,7 @@
 
 import { useContext, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { Share } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import {
   PositionCardStripSlot,
   useHeadingWallet,
@@ -885,8 +885,7 @@ export function DetailMenu({
   name,
   ended,
   crumb,
-  share = false,
-  float = false,
+  pill,
 }: {
   menu: PositionCardMenu;
   identityText: () => string;
@@ -895,31 +894,29 @@ export function DetailMenu({
   /** Opened from the wallet heading's position crumb (H13.4) in place of
    *  the ⋮: its trigger, its name and the rows before the card's. */
   crumb?: CardMenuCrumb;
-  /** The Trove page's first view (Miles, 14 Dec 2026): the share glyph in
-   *  place of the ⋮, and no "Save position" row, its bookmark standing
-   *  beside the position's ID. */
-  share?: boolean;
-  /** The Share's floating copy at the window's foot (`FloatingShare`). */
-  float?: boolean;
+  /** The Trove page's first view (Miles, 15 Dec 2026): a ⋯ in a dark pill
+   *  after the position's ID, named for `pill.noun` ("Trove menu"); the
+   *  family's rows carry the address's and the position's copy and save. */
+  pill?: { noun: string };
 }) {
   useSavedEndedRefresh(ended);
   useSavedNameRefresh(name);
   // On a touch screen the heading's address first, its ⋯ gone (Miles, "one
-  // menu", 14 Dec 2026); the Trove's Share carries its own.
+  // menu", 14 Dec 2026); the Trove's ⋯ carries its own.
   const walletRows = useWalletMenuRows(useHeadingWallet());
   // "Save position" after the family's identity rows, before the exports
   // (ui-jobs 530).
-  const leading = withWalletRows(share ? null : walletRows, (close: () => void) => (
+  const leading = withWalletRows(pill ? null : walletRows, (close: () => void) => (
     <>
       {crumb?.top}
       {menu.leading?.(close)}
-      {!share && <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />}
+      {!pill && <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />}
     </>
   ))!;
   const variant = crumb ? "crumb" : "card";
   const exports = featureOn(menu.exports);
-  const shareProps = share
-    ? { glyph: <Share className="size-5" aria-hidden="true" />, label: "Share", heading: "Share" }
+  const pillProps = pill
+    ? { glyph: <Ellipsis className="size-4" aria-hidden="true" />, label: `${pill.noun} menu`, heading: pill.noun }
     : { label: crumb?.label };
   // The rows are in `leading`: an outer `MenuWalletTools` adds none.
   return exports ? (
@@ -930,19 +927,11 @@ export function DetailMenu({
         noun={menu.noun}
         variant={variant}
         trigger={crumb?.trigger}
-        float={float}
-        {...shareProps}
+        {...pillProps}
       />
     </MenuWalletTools.Provider>
   ) : (
-    <ToolsMenu
-      variant={variant}
-      leading={leading}
-      noun={menu.noun}
-      trigger={crumb?.trigger}
-      float={float}
-      {...shareProps}
-    />
+    <ToolsMenu variant={variant} leading={leading} noun={menu.noun} trigger={crumb?.trigger} {...pillProps} />
   );
 }
 

@@ -32,7 +32,7 @@ import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/li
 import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
 import { DetailMenu } from "@/components/shared/position-card";
-import { TroveIdTools, TroveShareRows } from "@/components/protocol/liquity-family/trove-menu-rows";
+import { TroveHeadingMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { getTroveNftExplorerUrl } from "@/lib/utils/nft-utils";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
@@ -715,17 +715,16 @@ export default function TroveView({
       noun: POSITION_NOUN["liquity-v2"],
       id: troveId,
     }).text;
-    // The Share, in the heading and floating at the window's foot on a
-    // touch screen once the heading's has scrolled away.
-    const share = (float: boolean) => (
+    // The ⋯ after the Trove's ID (Miles, 15 Dec 2026).
+    const menu = (
       <DetailMenu
-        share
-        float={float}
+        pill={{ noun: POSITION_NOUN["liquity-v2"] }}
         menu={{
           leading: () => (
-            <TroveShareRows
+            <TroveHeadingMenuRows
               wallet={effectiveOwner ?? null}
               troveId={troveId}
+              status={troveData.status}
               nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
               pagePath={trovePath}
               identityText={identityText}
@@ -747,20 +746,19 @@ export default function TroveView({
       />
     );
     return (
-      // On a touch screen the Share carries the address's copy and save.
+      // On a touch screen the ⋯ carries the address's copy and save.
       <WalletToolsInShare.Provider value={true}>
         <div className="py-8">
           {topRow}
-          <div className="mt-8">
+          {/* The heading 36px nearer the wallet's (Miles, 15 Dec 2026). */}
+          <div className="-mt-4.5">
             <TroveFirstView
               trove={troveData}
               liveState={liveState}
               prices={prices}
               priceAssets={stripAssets}
               priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
-              menu={share(false)}
-              floatMenu={share(true)}
-              idTools={<TroveIdTools troveId={troveId} identityText={identityText} name={troveName} />}
+              menu={menu}
               flowTimeline={flowTimeline}
               readBlock={readBlock}
               map={mapOne ? <LiquityTroveOneMap data={mapOne} events={lineEvents} detailHref={detailHref} /> : null}

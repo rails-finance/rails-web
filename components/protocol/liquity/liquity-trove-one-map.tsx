@@ -12,7 +12,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { HOVER_ROW, INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
 import { PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
 import { RAIL_STRIP, railStripPlace } from "@/lib/shared/rail-map/strip";
@@ -64,11 +64,6 @@ export interface TroveLineEvent {
 const ROWS_MIN = 3;
 const ROWS_MAX = 12;
 const ROWS_STACKED = 5;
-/** Beside the map, the list's heading over it, and room at its foot for
- *  the round button, which hangs below the panel as the map's expand
- *  button does; the last row's date, centred in the row, clears it. */
-const HEAD_H = 36;
-const FOOT_H = 16;
 
 export function LiquityTroveOneMap({
   data,
@@ -107,7 +102,8 @@ function Drawn({
   const [mapH, setMapH] = useState<number | null>(null);
   const all = line ? events.filter((e) => e.lines.includes(line)) : events;
   const rows = useMemo(() => all.slice(0, mapH == null ? ROWS_STACKED : ROWS_MAX), [all, mapH]);
-  const room = mapH == null ? null : mapH - HEAD_H - FOOT_H;
+  // Beside the map the list fills its height, first row to last.
+  const room = mapH;
   // The list's heading names the chosen line; the button under it opens
   // the full timeline filtered to it, or the whole of it.
   const lineName = line ? liquityLineName(line) : null;
@@ -125,11 +121,12 @@ function Drawn({
       <FirstViewMapRow
         mapHref={one.href}
         expand={{ ref: button, onExpand: show }}
+        chosenHeading={heading}
         chosen={
-          <div className="relative flex h-full flex-col" data-first-view-lines="">
-            <h3 className="mb-3 text-base font-semibold text-rb-400" data-first-view-lines-heading="">
-              {heading}
-            </h3>
+          // The full timeline's button comes on hover over the list, as
+          // the heading tools do, and stays shown on a touch screen (Miles,
+          // 15 Dec 2026); the dates end on the info bar's content edge.
+          <div className={`relative flex h-full flex-col lg:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
             {rows.length === 0 ? (
               <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
                 {line ? "No activity on this line for this Trove." : "No activity read for this Trove."}
@@ -140,15 +137,15 @@ function Drawn({
             {line === "holder" && one.others && <OtherProtocols others={one.others} />}
             {/* The full timeline, filtered to the chosen line (`?line=`),
                 where the list holds any of it; stacked, centred under the
-                list (Miles, 14 Dec 2026); beside the map, hung on the
-                panel's foot level with the map's expand button, so the
-                list keeps the room above it. */}
+                list (Miles, 14 Dec 2026); beside the map, 8px under the
+                list's foot, clear of the last row's date. */}
             {rows.length > 0 && (
               <Link
                 href={line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref}
                 aria-label={toFull}
                 title={toFull}
-                className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 focus-ring lg:absolute lg:-bottom-[22px] lg:right-0 lg:mt-0"
+                data-hover-tool=""
+                className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring lg:absolute lg:-bottom-14 lg:right-4 lg:mt-0 lg:before:absolute lg:before:inset-x-0 lg:before:-top-2 lg:before:h-2 lg:before:content-['']"
                 data-first-view-detail=""
               >
                 <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
@@ -246,28 +243,40 @@ function TroveSegment({
   // zoom (Miles, 14 Dec 2026), as a card sits beside its bar on the full
   // page; a wider slot shows more of the map at the right.
   const z = zOf(width ?? 760);
-  const view = useMemo(() => {
+  // The branch's zone and the drawing's top and bottom are the bars'
+  // (Miles, 15 Dec 2026): the lines leaving the frame end at their foot.
+  const { view, bars } = useMemo(() => {
     const stretched = railOneStretch(framed, frame.y, ky);
     const band = stretched.bands.find((b) => b.key === one.branch);
     const bar = stretched.wall?.box ?? stretched.hub.bar;
     const px = stretched.wall?.px ?? stretched.hub.bar?.px;
-    if (!band || !bar || z <= 0) return stretched;
+    const bars = bar ? { y: bar.y, h: bar.h } : null;
+    if (!band || !bar || z <= 0) return { view: stretched, bars };
     // A bar narrowed to `px` moves left by what the address's bar gives up
     // (the drawing's `Wall`): its right edge is its left less its width,
     // plus twice the narrowed width.
     const W = px ? Math.min(bar.w, px / z) : bar.w;
     const right = stretched.wall ? bar.x - bar.w + 2 * W : bar.x + W;
-    return railOneDrawIn(stretched, band.box.x, band.box.x - right - BAR_GAP / z);
+    const drawn = railOneDrawIn(stretched, band.box.x, band.box.x - right - BAR_GAP / z);
+    return {
+      view: {
+        ...drawn,
+        // The segment is cut to the one branch: every zone is its.
+        zones: drawn.zones.map((zn) => ({ ...zn, box: { ...zn.box, y: bar.y, h: bar.h } })),
+      },
+      bars,
+    };
   }, [framed, frame.y, ky, z, one.branch]);
   const lights = useMemo(() => liquityOneLights(view), [view]);
   const fit = (w: number) => {
     const z = zOf(w);
-    const fh = frame.h * ky;
+    const top = bars?.y ?? frame.y;
+    const fh = bars?.h ?? frame.h * ky;
     const crop = {
-      at: [frame.x + (z > 0 ? w / (2 * z) : frame.w / 2), frame.y + fh / 2] as [number, number],
+      at: [frame.x + (z > 0 ? w / (2 * z) : frame.w / 2), top + fh / 2] as [number, number],
       z,
     };
-    const h = Math.ceil(fh * z + 2 * RAIL_STRIP.wide.pad);
+    const h = Math.ceil(fh * z);
     return { ...crop, place: railStripPlace(view.size, crop, h), h };
   };
   const wide = fit(width ?? 760);
@@ -346,8 +355,8 @@ function MiniTimeline({ rows, room }: { rows: readonly TroveLineEvent[]; room: n
       <SmallSpineScale>
         <ol
           ref={list}
-          className="relative"
-          style={SPINE_SMALL_GRID}
+          className="relative flex flex-col justify-between"
+          style={room != null ? { ...SPINE_SMALL_GRID, height: room } : SPINE_SMALL_GRID}
           data-first-view-mini-timeline=""
           data-prov-exempt="the timeline rows' spine amounts"
         >

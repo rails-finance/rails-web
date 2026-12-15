@@ -72,6 +72,7 @@ export function LatestPrices({
   reason,
   at,
   bare = false,
+  iconOnly = false,
   subject = "position",
 }: {
   assets: LatestPriceAsset[];
@@ -79,6 +80,9 @@ export function LatestPrices({
   /** The wallet row's strip (ui-jobs 272): no "Prices" word before the
    *  figure; the icon, the price and "+1" with its chevron. */
   bare?: boolean;
+  /** An unpriced asset as its icon alone, its symbol for a screen reader
+   *  (the Trove page's first view, Miles 15 Dec 2026). */
+  iconOnly?: boolean;
   /** Set on a closed position: the prices are the closing block's, and the
    *  panel says so under its heading. */
   at?: PricesAt;
@@ -170,7 +174,7 @@ export function LatestPrices({
       : a.symbol;
     const figure = (
       <span
-        className={`tabular-nums ${priced(a) ? `font-bold ${figureTone(a)}` : "font-medium text-rb-500"}`}
+        className={`tabular-nums ${priced(a) ? `font-bold ${figureTone(a)}` : iconOnly ? "sr-only" : "font-medium text-rb-500"}`}
         data-usd-off-par={inBand(a) ? "band" : undefined}
       >
         {text}

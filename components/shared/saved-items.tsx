@@ -151,7 +151,7 @@ export function SavePositionRow({
 }
 
 /** The page's saved-position entry and its toggle, for the row above and
- *  the button below. */
+ *  the Trove's ⋯ row. */
 export function useSavePosition(identityText: () => string, familyName?: string, ended?: SavedLink["ended"]) {
   const pathname = usePathname();
   // Read as the control mounts.
@@ -171,38 +171,6 @@ export function useSavePosition(identityText: () => string, familyName?: string,
     });
   };
   return { key, saved, toggle };
-}
-
-/** The same save as an icon beside a position's ID (the Trove page's first
- *  view, Miles 14 Dec 2026): the bookmark, filled while the page is saved. */
-export function SavePositionButton({
-  identityText,
-  name,
-  ended,
-  noun = "position",
-  className = "",
-}: {
-  identityText: () => string;
-  name?: string;
-  ended?: SavedLink["ended"];
-  noun?: string;
-  className?: string;
-}) {
-  const { saved, toggle } = useSavePosition(identityText, name, ended);
-  const label = saved ? `Saved: press to remove this ${noun}` : `Save this ${noun}`;
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={!!saved}
-      aria-label={label}
-      title={label}
-      className={className}
-      data-save-position=""
-    >
-      <Bookmark className="size-4" fill={saved ? "currentColor" : "none"} aria-hidden="true" />
-    </button>
-  );
 }
 
 /** The listing's ⋮ at the right end of its sort and filter row (N1.7, ui-jobs

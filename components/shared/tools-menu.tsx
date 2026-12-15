@@ -141,7 +141,6 @@ export function ToolsMenu({
   current = false,
   hooks,
   glyph,
-  float = false,
   children,
 }: {
   /** `tools`: the spanner trigger of a page row. `card`: the position card's
@@ -157,13 +156,10 @@ export function ToolsMenu({
   trigger?: (open: boolean) => ReactNode;
   /** The `crumb` menu's trigger is the current page (`aria-current`). */
   current?: boolean;
-  /** The `card` menu's glyph in place of the ⋮ (the Trove page's share,
-   *  Miles 14 Dec 2026); `label` then names the menu and `heading` heads its
-   *  sheet. */
+  /** The `card` menu's glyph in a dark pill in place of the ⋮ (the Trove
+   *  page's ⋯ after its ID, Miles 15 Dec 2026); `label` then names the menu
+   *  and `heading` heads its sheet. */
   glyph?: ReactNode;
-  /** The floating copy at the window's foot (the Trove page's Share on a
-   *  touch screen): always a sheet. */
-  float?: boolean;
   /** The `crumb` menu's wrapper hooks, in place of the card menu's: the
    *  trail's positions and protocol menus (H13.2, H13.5). */
   hooks?: Record<string, string>;
@@ -198,7 +194,7 @@ export function ToolsMenu({
   const crumb = variant === "crumb";
   const card = variant === "card" || eventMenu || crumb;
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const sheet = card && (isPhone || float);
+  const sheet = card && isPhone;
   const close = () => setOpen(false);
   // Escape and the sheet's close hand focus back to the trigger.
   const closeToTrigger = () => {
@@ -298,9 +294,10 @@ export function ToolsMenu({
                   // (ui-jobs 735).
                   `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
                 : glyph
-                  ? // The glyph alone in a dark circle (the Trove page's
-                    // share, Miles 14 Dec 2026).
-                    `relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-rb-700 text-white transition-colors focus-ring ${open ? "bg-rb-900" : "bg-black hover:bg-rb-900"}`
+                  ? // The glyph in a dark pill, of the heading tools'
+                    // family (the Trove page's ⋯, Miles 15 Dec 2026): 24px
+                    // tall with a 44px press area.
+                    `relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-rb-700 text-white transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] ${open ? "bg-rb-900" : "bg-black hover:bg-rb-900"}`
                   : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
           }
         >
