@@ -250,7 +250,7 @@ test("a hook-delta pool: every event marks it, and the state says so", () => {
 });
 
 test("pending and failed: no total, and the row says which", () => {
-  const pending = poolPosition(applyDevV4AmountsFixture(v4Read({ id: "434213" })));
+  const pending = poolPosition(applyDevV4AmountsFixture(v4Read({ id: "550163" })));
   assert.deepEqual(pending.v4History, { kind: "pending", events: 7 });
   assert.equal(pending.sinceDeposit, null);
   assert.equal(
@@ -259,7 +259,7 @@ test("pending and failed: no total, and the row says which", () => {
   );
   assert.equal(V4_HISTORY.pending(7), "This position's history is still being read, with 7 events to go.");
 
-  const failed = poolPosition(applyDevV4AmountsFixture(v4Read({ chainId: 8453, id: "1" })));
+  const failed = poolPosition(applyDevV4AmountsFixture(v4Read({ id: "1" })));
   assert.equal(failed.v4History.kind, "failed");
   assert.equal(failed.v4History.attempts, 3);
   assert.equal(failed.sinceDeposit, null);
