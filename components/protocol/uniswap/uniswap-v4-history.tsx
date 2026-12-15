@@ -11,6 +11,7 @@
 // V4 amounts in the answer (V3, or the server's flag off) it draws nothing.
 
 import { Prov } from "@/components/shared/provenance";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { ProvSection, SectionHeading, SectionMenu } from "@/components/shared/section-menu";
 import { SectionExplainer } from "@/components/shared/section-explainer";
 import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups";
@@ -27,8 +28,8 @@ const anchor = (p: PoolPosition, n: number) => `uniswap-v4-event-${p.id}-${n}`;
 
 /** Two raw token amounts as base and quote, in token units. */
 function asPair(p: PoolPosition, r: UniPositionRead, a0: string, a1: string): string {
-  const h0 = Number(a0) / 10 ** r.token0.decimals;
-  const h1 = Number(a1) / 10 ** r.token1.decimals;
+  const h0 = Number(formatUnitsExact(a0, r.token0.decimals));
+  const h1 = Number(formatUnitsExact(a1, r.token1.decimals));
   const [base, quote] = p.quoteIs0 ? [h1, h0] : [h0, h1];
   return V4_HISTORY.amounts(base, p.base.symbol, quote, p.quote.symbol);
 }
@@ -64,7 +65,16 @@ function FeesCell({ e, p, r }: { e: V4EventRow; p: PoolPosition; r: UniPositionR
   );
 }
 
-export function UniswapV4History({ r, protocol = "uniswap" }: { r: UniPositionRead; protocol?: UniProtocol }) {
+export function UniswapV4History({
+  r,
+  title,
+  protocol = "uniswap",
+}: {
+  r: UniPositionRead;
+  /** The page's title, for the ⋮'s Markdown heading (as `UniswapReadout` takes it). */
+  title: string;
+  protocol?: UniProtocol;
+}) {
   const p = poolPosition(r, protocol);
   const h = p.v4History;
   if (!h) return null;
@@ -83,8 +93,10 @@ export function UniswapV4History({ r, protocol = "uniswap" }: { r: UniPositionRe
                 markdown: {
                   build: () =>
                     [
-                      `## ${V4_HISTORY.title}: ${p.base.symbol}/${p.quote.symbol} · position ${p.id}`,
+                      `## ${V4_HISTORY.title}: ${title}`,
                       "",
+                      ...(h.hookDelta ? [V4_HISTORY.hook, ""] : []),
+                      ...(h.feesUnknown > 0 ? [V4_HISTORY.feesUnknown(h.feesUnknown), ""] : []),
                       ...h.events.map(
                         (e) =>
                           `- ${V4_HISTORY.event(e.n)} · ${V4_HISTORY.kind[e.kind]} · ${

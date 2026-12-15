@@ -150,7 +150,7 @@ test("a 'block' total: the block's last event carries it, the earlier ones point
       { events: 3, carrier: 4, carries: true },
     ],
   );
-  assert.equal(V4_HISTORY.blockTotal(3), "Fees collected in this block (3 events), to within 2 wei");
+  assert.equal(V4_HISTORY.blockTotal(3), "Fees collected in this block (3 events), to within 2 raw units");
   assert.equal(V4_HISTORY.inBlockTotal(4), "Fees counted in event 4");
 });
 
@@ -258,7 +258,7 @@ test("pending and failed: no total, and the row says which", () => {
     readoutTable(pending).groups[0].rows.find((x) => x.key === "deposits").note,
     "7 events still being read",
   );
-  assert.equal(V4_HISTORY.pending(7), "These events are still being read, with 7 events to go.");
+  assert.equal(V4_HISTORY.pending(7), "These events are being read, with 7 to go.");
 
   const failed = poolPosition(applyDevV4AmountsFixture(v4Read({ id: "1" })));
   assert.equal(failed.v4History.kind, "failed");

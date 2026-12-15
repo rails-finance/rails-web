@@ -638,7 +638,7 @@ const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" 
 export const V4_HISTORY = {
   title: "Events",
   explainerLabel: "explanation of these events",
-  pending: (n: number) => `These events are still being read, with ${events(n)} to go.`,
+  pending: (n: number) => `These events are being read, with ${n.toLocaleString("en-US")} to go.`,
   failed: (attempts: number) =>
     `The token amounts of these events could not be read, after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}.`,
   hook: "This pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts.",
@@ -657,7 +657,7 @@ export const V4_HISTORY = {
   noFees: "No fees",
   feesNotKnown: "Fees not known",
   /** The block's total, on the position's last event in the block. */
-  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${n - 1} wei`,
+  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${n - 1} raw units`,
   /** An earlier event of that block, linking to the total. */
   inBlockTotal: (carrier: number) => `Fees counted in event ${carrier.toLocaleString("en-US")}`,
   explainer: [

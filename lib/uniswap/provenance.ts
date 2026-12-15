@@ -501,7 +501,7 @@ function feesSentence(e: V4EventRow, events: readonly V4EventRow[]): string {
   if (v.feesSplit === "unknown")
     return `The position's liquidity changed between its events in block ${n(e.block)}, and getPositionInfo gives one reading at the block, so this event's fees cannot be split and its payout is the principal alone.`;
   if (b && b.carries)
-    return `getPositionInfo gives one reading for the position's ${b.events} events in block ${n(e.block)}, so their fees stand here as one total, ${v.fees0}, ${v.fees1} raw. The chain floors each event's share, so the total is within ${b.events - 1} wei of what the ${b.events} events collected, never under it.`;
+    return `getPositionInfo gives one reading for the position's ${b.events} events in block ${n(e.block)}, so their fees stand here as one total, ${v.fees0}, ${v.fees1} raw. The chain floors each event's share, so the total is within ${b.events - 1} raw units of what the ${b.events} events collected, never under it.`;
   if (b) {
     const carrier = events.find((x) => x.n === b.carrier);
     return `Its fees are counted in the block's total on event ${b.carrier}${carrier ? `, log index ${carrier.v4.logIndex}` : ""}.`;
@@ -523,7 +523,7 @@ export function v4EventProv(e: V4EventRow, events: readonly V4EventRow[], c: Uni
     kind: "derived",
     pclass: "emitted",
     source: { block: e.block, txHash: v.txHash },
-    summary: `${V4_HISTORY.kind[e.kind]}, event ${e.n} — the position's ModifyLiquidity at block ${n(e.block)} (tx ${v.txHash}, log index ${v.logIndex}) ${change}. Its token amounts are worked out from that change, rounded as the PoolManager rounds them, at the pool's price before it: ${priceSource(e)}. ${feesSentence(e, events)}${v.hookDelta ? " The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts by the hook's delta." : ""}`,
+    summary: `${V4_HISTORY.kind[e.kind]}, event ${e.n} — the position's ModifyLiquidity at block ${n(e.block)} (tx ${v.txHash}, log index ${v.logIndex}) ${change}. Its token amounts are worked out from that change, rounded as the PoolManager rounds them, at the pool's price before it: ${priceSource(e)}. ${feesSentence(e, events)}${v.hookDelta ? " The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts." : ""}`,
     contract: positionContract(c),
     via: `${historyVia(c)}; the pool's logs in block ${n(e.block)}${v.price.source === "slot0" ? ` and getSlot0 at block ${n(v.price.block)}` : ""}`,
     formula:
