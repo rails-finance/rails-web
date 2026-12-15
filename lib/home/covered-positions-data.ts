@@ -7,7 +7,7 @@
 //
 // The claim this feeds is "N positions across <the launched chains> DeFi" —
 // the phrase is built from the same set this file sums over, in
-// components/home/covered-stats.tsx — so the count is ALL-OR-NOTHING: if any
+// components/home/directory-heading.tsx — so the count is ALL-OR-NOTHING: if any
 // one explorer's total fails to resolve,
 // the loader returns null and the headline renders without the figure. A sum
 // over 14 of 15 rosters, stated as the roster, is a false number — the charter

@@ -1,10 +1,11 @@
-// The home count as the way to how it is counted (anatomy S3.3, S3.4; ui-jobs 785).
+// The home count as the way to how it is counted (anatomy S3.3, S3.4; ui-jobs 785; the
+// count sits in the directory heading from ui-jobs 1040).
 // Run against a dev server:  BASE=http://localhost:3031 node scripts/verify/verify-home-figures-link.mjs
 //
 // Checklist:
 //   1. Home: no "How these are counted" line.
 //   2. The position count is a link to /about/figures, named "<count>: how the
-//      figures are counted", in the figure's colour (not the link blue).
+//      figures are counted", in the count's green (not the link blue).
 //   3. At rest it carries no visible underline; on hover a dotted one.
 //   4. Following it lands on /about/figures, whose first paragraph is the claim:
 //      "The home page says Rails explores <same count> positions … This page
@@ -48,10 +49,14 @@ check(
 check("2. its name says where it goes", name === `${count}: how the figures are counted`, name ?? "none");
 const colours = await page.evaluate(() => {
   const a = document.querySelector('[data-anatomy="S3.3"]');
-  const t = document.querySelector('[data-anatomy="S3.1"]');
+  const t = document.querySelector("[data-home-directory-heading]");
   return { a: getComputedStyle(a).color, body: getComputedStyle(document.body).color, t: getComputedStyle(t).color };
 });
-check("2. in the figure's colour", !/rgb\(37, 99, 235\)/.test(colours.a), JSON.stringify(colours));
+check(
+  "2. in the count's colour",
+  !/rgb\(37, 99, 235\)/.test(colours.a) && colours.a !== colours.t,
+  JSON.stringify(colours),
+);
 
 const deco = () => link.evaluate((a) => getComputedStyle(a).textDecorationColor);
 const style = await link.evaluate((a) => getComputedStyle(a).textDecorationStyle);

@@ -31,6 +31,17 @@ const heroOrder = await page.evaluate(() => {
   return h1i >= 0 && h1i <= taglinei && taglinei < searchi && searchi < badgei ? "ok" : kids.join(" | ");
 });
 check("8 hero: h1 → strapline → search → badges", heroOrder === "ok", heroOrder === "ok" ? "" : heroOrder);
+// 8. The hero line holds one line box: every fragment of the h1 and the
+// strapline starts at the h1's top (ui-jobs 1034).
+const heroLine = await page.evaluate(() => {
+  const h1 = document.querySelector("[data-hero-title]");
+  const sub = document.querySelector("[data-hero-subtitle]");
+  if (!h1 || !sub) return "missing";
+  const top = h1.getClientRects()[0].top;
+  const tops = [...h1.getClientRects(), ...sub.getClientRects()].map((r) => Math.round(r.top - top));
+  return tops.every((d) => Math.abs(d) <= 1) ? "ok" : JSON.stringify(tops);
+});
+check("8 hero: h1 and strapline on one line", heroLine === "ok", heroLine === "ok" ? "" : heroLine);
 
 // 3. URL pill: single pill carries the tint; toolbar row has no bg tint
 const bar = page.locator("span", { hasText: "rails.finance" }).first();
@@ -92,9 +103,8 @@ const git = await page.locator("text=open infrastructure for DeFi").count();
 const gitTg = await page.locator('[data-anatomy="S9"] a[href="https://t.me/railsfinance"]').count();
 check("10 get-in-touch new copy + the Telegram handle", git >= 1 && gitTg >= 1);
 
-// 5. Protocol ordering: Compound V2 before Compound V3 in the home row, once
-// "View all" has opened the whole roster (Compound V2 is not among the most used).
-await page.locator("[data-home-view-all]").click();
+// 5. Protocol ordering: Compound V2 before Compound V3 in the home directory,
+// which lists every shown explorer by label (ui-jobs 1040).
 const protoOrder = await page.evaluate(() => {
   const text = document.body.innerText;
   const v2 = text.indexOf("Compound V2");
@@ -186,10 +196,9 @@ check("L Escape closes the modal", (await page.locator(LIQUITY_DIALOG).count()) 
 
 // ── S. Explorer chooser ─────────────────────────────────────────────────
 // The roster under the search in the wallet panel (ui-jobs 503), opened by
-// the search's glyph on every page and opening on Ethereum. Each chain shows
-// its most used explorers, the rest behind "View all <n> explorers". Counts
-// are not pinned literals: each chain's count is compared against the rows
-// the chooser renders for it with every explorer shown.
+// the search's glyph on every page: one list of every shown explorer by label,
+// no chain tabs and no View all (ui-jobs 1040). Testnets are off by default, so
+// the count is compared against the home directory's tiles, the same list.
 await page.goto(`${BASE}/ethereum/dolomite`, { waitUntil: "networkidle" });
 const CHOOSER = "[data-search-launcher-panel] [data-explorer-chooser]";
 // `:visible`: from `md` up the rail's glyph is drawn and the header bar's is
@@ -218,94 +227,60 @@ check(
   "S the field has the focus as the panel opens",
   await page.evaluate(() => document.activeElement?.matches("[data-search-launcher-panel] input") ?? false),
 );
-const chainButtons = page.locator(`${CHOOSER} [data-switcher-tabs] [role="tab"]`);
-const chainCount = await chainButtons.count();
-// The chain row lists two chains or more only while Base or Arbitrum is not in PAUSED_CHAINS;
-// the per-chain counts run on whatever chains the row holds.
-const multiChain = shownChain(8453) || shownChain(42161);
-if (multiChain) check("S the chain row renders multiple chains", chainCount >= 2, `chains: ${chainCount}`);
-else console.log(pausedReason("S the chain row renders multiple chains"));
-{
-  // Every chain's count equals its explorers: the rows shown where they are all,
-  // else the "View all <n> explorers" button's n (it opens the rest in place,
-  // ui-jobs 990); the most used number eight at most.
-  let badgesMatch = multiChain ? chainCount >= 2 : chainCount >= 1;
-  for (let i = 0; i < chainCount; i++) {
-    const btn = chainButtons.nth(i);
-    await btn.click();
-    const badge = Number(await btn.getAttribute("data-chain-count"));
-    const shown = await page.locator(`${CHOOSER} a[data-switcher-explorer]`).count();
-    const viewAll = page.locator(`${CHOOSER} [data-chooser-view-all]`);
-    const rows = (await viewAll.count())
-      ? Number((await viewAll.textContent())?.match(/View all (\d+) [\w ]*explorers/)?.[1] ?? NaN)
-      : shown;
-    if (!(Number.isFinite(badge) && badge > 0 && badge === rows && shown <= 8)) {
-      badgesMatch = false;
-      check(`S chain ${i} count (${badge}) matches its rows (${rows}), ${shown} shown first`, false);
-    }
-  }
-  check("S every chain's count matches its rows, eight at most shown first", badgesMatch);
-  // Back to Ethereum: the chain is named beside the glyphs, and the active
-  // explorer is marked current and unclickable.
-  if (chainCount > 0) await chainButtons.first().click();
-}
+const chooserRows = page.locator(`${CHOOSER} a[data-switcher-explorer]`);
+const chooserCount = await chooserRows.count();
+const chooserHrefs = await chooserRows.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
 check(
-  "S the selected chain is named beside the glyphs",
-  (await page.locator(`${CHOOSER} [data-chooser-chain-name]`).textContent())?.trim() === "Ethereum",
+  "S one list: no chain tabs, no View all, no testnet explorer while testnets are off",
+  chooserCount > 0 &&
+    (await page.locator(`${CHOOSER} [role="tab"]`).count()) === 0 &&
+    (await page.locator(`${CHOOSER} button`, { hasText: /View all/ }).count()) === 0 &&
+    (await page.locator(`${CHOOSER} [data-testnet-pill]`).count()) === 0 &&
+    !chooserHrefs.some((h) => h?.startsWith("/sepolia/")),
+  `${chooserCount} rows`,
 );
 const currentRow = page.locator(`${CHOOSER} a[data-switcher-explorer][aria-current="page"]`);
 check(
   "S active explorer row carries aria-current",
   (await currentRow.count()) === 1 && (await currentRow.getAttribute("href")) === "/ethereum/dolomite",
 );
-// "View all" is an in-place button (ui-jobs 990): it opens the other explorers
-// in [data-chooser-others]; the long tail's row navigates to its listing.
 let navigated = false;
 try {
-  const viewAllBtn = page.locator(`${CHOOSER} [data-chooser-view-all]`);
-  check(
-    "S View all is a button, collapsed, with no href",
-    (await viewAllBtn.getAttribute("aria-expanded", { timeout: 5000 })) === "false" &&
-      (await viewAllBtn.getAttribute("href")) === null,
-  );
-  await viewAllBtn.click({ timeout: 5000 });
-  const otherRows = page.locator(`${CHOOSER} [data-chooser-others] a[data-switcher-explorer]`);
-  await otherRows.first().waitFor({ timeout: 5000 });
-  check(
-    "S View all opens the other explorers in place, reading Hide other explorers",
-    (await viewAllBtn.getAttribute("aria-expanded")) === "true" &&
-      (await otherRows.count()) > 0 &&
-      (await viewAllBtn.textContent())?.trim() === "Hide other explorers" &&
-      page.url().endsWith("/ethereum/dolomite"),
-  );
-  await page.locator(`${CHOOSER} [data-chooser-others] a[href="/ethereum/llamalend"]`).click({ timeout: 5000 });
+  await page.locator(`${CHOOSER} a[href="/ethereum/llamalend"]`).click({ timeout: 5000 });
   navigated = await page
     .waitForURL(/\/ethereum\/llamalend/, { timeout: 8000 })
     .then(() => true)
     .catch(() => false);
 } catch (e) {
-  check("S View all section ran without throwing", false, String(e).slice(0, 200));
+  check("S explorer row section ran without throwing", false, String(e).slice(0, 200));
 }
 check("S explorer row navigates to its listing", navigated);
-// On the home page the rail's glyph opens the SAME panel, on Ethereum: the
-// site pages stand in the rail shell (ui-jobs 498).
+// On the home page the rail's glyph opens the SAME panel: the site pages stand
+// in the rail shell (ui-jobs 498). Its rows are the home directory's tiles.
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 check("S home's rail glyph opens the chooser", await openChooser());
-const ctaSelected = await page.locator(`${CHOOSER} [role="tab"][aria-selected="true"]`).getAttribute("aria-label");
-check("S home's chooser opens on Ethereum", ctaSelected === "Ethereum", ctaSelected ?? "none");
+{
+  const homeTiles = await page.locator("[data-home-tiles] a").count();
+  const rows = await page.locator(`${CHOOSER} a[data-switcher-explorer]`).count();
+  check(
+    "S the chooser lists the home directory's explorers",
+    rows === homeTiles && rows > 0,
+    `${rows} rows, ${homeTiles} tiles`,
+  );
+}
 
-// Home's order below the hero (Miles, 5 Nov 2026): the track lines, the
-// roster counted, the live sample, the directory.
+// Home's order below the hero (Miles, 15 Dec 2026): the live sample, the
+// directory under the count heading, the track lines, then the personas.
 const homeOrder = async (pg) =>
   pg.evaluate(() =>
-    ["S1", "S4", "S3", "S2", "S5"].map(
+    ["S1", "S2", "S5", "S4", "S6"].map(
       (c) => document.querySelector(`[data-anatomy="${c}"]`)?.getBoundingClientRect().top ?? null,
     ),
   );
 const ascending = (tops) => tops.every((t, i) => t !== null && (i === 0 || t > tops[i - 1]));
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 const wideOrder = await homeOrder(page);
-check("O home: hero, track lines, value line, sample, directory", ascending(wideOrder), JSON.stringify(wideOrder));
+check("O home: hero, sample, directory, track lines, personas", ascending(wideOrder), JSON.stringify(wideOrder));
 // One ground from S5 to the foot (Miles, 5 Nov 2026): the lower sections draw
 // none of their own, the lower wrapper carries the gradient, and the home
 // footer takes its end tone, not the canvas.
@@ -378,13 +353,8 @@ const directoryGeo = (pg) =>
   pg.evaluate(() => {
     const s5 = document.querySelector('[data-anatomy="S5"]');
     const R = (el) => el?.getBoundingClientRect();
-    const tabs = R(
-      s5.querySelector(
-        '[data-anatomy="S5"] [role="tablist"], [data-anatomy="S5"] nav, [data-anatomy="S5"] [aria-label]',
-      ),
-    );
     const heading = R(s5.querySelector("[data-home-directory-heading]"));
-    const tile = R(s5.querySelector('a[href^="/"]:not([href^="/coverage"])'));
+    const tile = R(s5.querySelector("[data-home-tiles] a"));
     const pill = R(s5.querySelector("[data-home-coverage]"));
     const col = s5.querySelector("[data-home-coverage]").parentElement.getBoundingClientRect();
     return {
@@ -395,7 +365,7 @@ const directoryGeo = (pg) =>
     };
   });
 // The directory on the page's left edge; the coverage link ends the row under
-// the tiles, the row View all starts (Miles, 6 Nov 2026).
+// the tiles (Miles, 6 Nov 2026).
 {
   const g = await directoryGeo(page);
   check(
@@ -404,21 +374,39 @@ const directoryGeo = (pg) =>
     JSON.stringify(g),
   );
 }
-// The directory lists a chain's most used explorers, as the drawer's chooser
-// does, and "View all <n> <chain> explorers" opens the rest in place.
-const dirTiles = () =>
-  page.locator('[data-anatomy="S5"] a[href^="/"]:not([href^="/coverage"])').evaluateAll((as) => as.length);
-const viewAll = page.locator("[data-home-view-all]");
-const featuredCount = await dirTiles();
-const viewAllText = (await viewAll.textContent())?.trim() ?? "";
-const allCount = Number(viewAllText.match(/View all (\d+) (?:\w+ )?explorers/)?.[1] ?? 0);
-await viewAll.click();
-const expandedCount = await dirTiles();
-check(
-  "D home: twelve explorers, View all opens the rest in place",
-  featuredCount === 12 && allCount > 12 && expandedCount === allCount,
-  `${featuredCount} → ${expandedCount} (${viewAllText})`,
-);
+// The directory lists every shown explorer in one list (ui-jobs 1040): no chain
+// tabs, no View all, no testnet explorer while testnets are off (the default).
+// The heading is the roster counted, "Explore N positions across Ethereum DeFi".
+{
+  const tiles = await page.locator("[data-home-tiles] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+  const heading = ((await page.locator("[data-home-directory-heading]").textContent()) ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  check(
+    "D home: every shown explorer in one list, no View all, no testnet",
+    tiles.length > 12 &&
+      (await page.locator('[data-anatomy="S5"] button', { hasText: /View all/ }).count()) === 0 &&
+      !tiles.some((h) => h?.startsWith("/sepolia/")) &&
+      (await page.locator('[data-anatomy="S5"] [data-testnet-pill]').count()) === 0,
+    `${tiles.length} tiles`,
+  );
+  check(
+    "D home: the heading counts the positions across Ethereum DeFi",
+    /^Explore (\d{1,3}(,\d{3})* )?positions across Ethereum DeFi$/.test(heading),
+    heading,
+  );
+}
+// With testnets included, Polaris joins the list with the Testnet pill.
+{
+  await page.evaluate(() => localStorage.setItem("rails-include-testnets", "1"));
+  await page.reload({ waitUntil: "networkidle" });
+  const polaris = page.locator('[data-home-tiles] a[href="/sepolia/polaris"]');
+  check(
+    "D home: testnets on, Polaris shows with the Testnet pill",
+    (await polaris.count()) === 1 && (await polaris.locator('[data-testnet-pill="directory"]').count()) === 1,
+  );
+  await page.evaluate(() => localStorage.removeItem("rails-include-testnets"));
+}
 
 // The live sample on a phone (Miles, 5 Nov 2026): no frame, the link to the
 // position alone, "View a live position", a tap target on the screen.

@@ -1,20 +1,16 @@
 "use client";
 
-// The Ethereum/Base segmented control — one design, two behaviours. The home
-// grid flips client state (buttons + localStorage, no URL change), while the
-// coverage pages are two routes and the toggle is a pair of links between
-// them (the URL is the state — the house pattern for anything shareable).
-// Both render the same segmented row so the affordance reads identically
-// wherever a surface offers the two chains.
+// The chain segmented control: the coverage pages are one route per chain and
+// the toggle is a row of links between them (the URL is the state — the house
+// pattern for anything shareable). Its segment classes serve the other
+// segmented switches.
 
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { ARBITRUM_CHAIN_ID, CHAINS, ROBINHOOD_CHAIN_ID, SEPOLIA_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { ChainGlyph as ChainMarkGlyph } from "@/components/icons/chain-glyphs";
 import { ARBITRUM_MARK_PATH } from "@/components/shared/explorer-mark";
 import { launchedChains } from "@/lib/shared/protocols";
-import { CTRL_GHOST, ctrlWaking } from "@/lib/shared/ui-grammar";
-import { useHydrated } from "@/hooks/useHydrated";
+import { CTRL_GHOST } from "@/lib/shared/ui-grammar";
 
 /** The segmented control's row and segment, exported so another switch (the
  *  Alchemix position-type tabs, the Maple pool switch) wears the same control.
@@ -96,62 +92,8 @@ export function ChainGlyph({ chainId, className = "" }: { chainId: ChainId; clas
  *
  *  Derived from the roster, not listed: a chain whose every explorer is
  *  unlaunched has no segment here, so the link form cannot mint the one
- *  `/coverage/<chain>` href a launched page would otherwise carry into it, and
- *  the button form cannot offer a tab that shows an empty grid. */
+ *  `/coverage/<chain>` href a launched page would otherwise carry into it. */
 const TOGGLE_CHAINS: ChainId[] = launchedChains().map((c) => c.id);
-
-/** Button form — in-place state flip (`aria-pressed` per the house Chip
- *  idiom). Wakes with hydration: a pre-hydration click would be lost, so the
- *  shell signals liveness the way every other in-place control does. */
-export function ChainToggleButtons({
-  chainId,
-  onChange,
-  extra,
-  chains = TOGGLE_CHAINS,
-}: {
-  chainId: ChainId;
-  onChange: (id: ChainId) => void;
-  /** The chains offered; the launched ones unless the asset preference narrows them. */
-  chains?: ChainId[];
-  /** A trailing choice outside CHAINS (the home page's "coming soon" chain).
-   *  While it is active no chain segment is. */
-  extra?: { label: string; active: boolean; onSelect: () => void; glyph?: ReactNode };
-}) {
-  const hydrated = useHydrated();
-  return (
-    <div
-      className={extra ? `${SEGMENT_SHELL} max-w-full flex-wrap justify-center` : SEGMENT_SHELL}
-      {...ctrlWaking(hydrated)}
-    >
-      {chains.map((id) => {
-        const active = chainId === id && !extra?.active;
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(id)}
-            className={segmentClass(active)}
-          >
-            <ChainGlyph chainId={id} className="h-3.5 w-3.5 max-[380px]:hidden" />
-            {CHAINS[id].name}
-          </button>
-        );
-      })}
-      {extra && (
-        <button
-          type="button"
-          aria-pressed={extra.active}
-          onClick={extra.onSelect}
-          className={`${segmentClass(extra.active)} whitespace-nowrap`}
-        >
-          {extra.glyph}
-          {extra.label}
-        </button>
-      )}
-    </div>
-  );
-}
 
 /** Link form — the two segments navigate between per-chain routes
  *  (`<basePath>/<chain-slug>`) and the active one is `aria-current="page"`.

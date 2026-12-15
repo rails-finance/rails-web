@@ -20,9 +20,8 @@
 //      last tab, marked; the Category heading's menu by keyboard (Enter opens,
 //      Escape closes and hands focus back), a choice reading "Lending" with a
 //      one-click clear and ?type= in the URL (decision 0070)
-//   5  the wallet panel: "View all <n> explorers" is an in-place button
-//      (aria-expanded, no href) that opens the rest under the most used;
-//      no Assets link under the chooser
+//   5  the wallet panel: the chooser is one list of every shown explorer, no
+//      chain tabs and no View all (ui-jobs 1040); no Assets link under it
 //   6  /assets and /assets/<chain>/<token> are gone (404, no forwarding);
 //      the resolver /api/asset-page/<chain>/<token> opens a token's page under
 //      the explorer `via` names where it lists it, else under the first that
@@ -30,8 +29,7 @@
 //   7  at 375 a line is one card (head, then its sections); no horizontal
 //      scroll at 375 or 1280; no page errors
 //   8  with Focus on Ethereum alone: one tab, Ethereum's; ?chain=8453 shows
-//      Ethereum with the URL kept; the chooser shows Ethereum alone and no
-//      "View all" button
+//      Ethereum with the URL kept; the chooser lists Ethereum's explorers alone
 
 import { chromium } from "playwright";
 import fs from "node:fs";
@@ -498,27 +496,16 @@ for (let attempt = 0; attempt < 6 && !opened; attempt++) {
     .then(() => true)
     .catch(() => false);
 }
-const viewAllEl = page.locator(`${CHOOSER} [data-chooser-view-all]`);
-const viewAllHref = await viewAllEl.getAttribute("href").catch(() => "error");
-const viewAllExpanded = await viewAllEl.getAttribute("aria-expanded").catch(() => null);
-const viewAllText = (await viewAllEl.textContent().catch(() => ""))?.trim() ?? "";
-let viewAllOpens = false;
-try {
-  await viewAllEl.click({ timeout: 5000 });
-  viewAllOpens =
-    (await viewAllEl.getAttribute("aria-expanded")) === "true" &&
-    (await page.locator(`${CHOOSER} [data-chooser-others] a[data-switcher-explorer]`).count()) > 0;
-} catch {}
+const chooserHrefs = await page
+  .locator(`${CHOOSER} a[data-switcher-explorer]`)
+  .evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+const chooserTabs = await page.locator(`${CHOOSER} [role="tab"]`).count();
+const chooserViewAll = await page.locator(`${CHOOSER} button`, { hasText: /View all/ }).count();
 const indexes = await page.locator(`${CHOOSER} [data-chooser-indexes], ${CHOOSER} [data-chooser-index]`).count();
 check(
-  "5 the chooser: View all is a collapsed button that expands in place; no Assets link",
-  opened &&
-    viewAllHref === null &&
-    viewAllExpanded === "false" &&
-    /^View all \d+ explorers$/.test(viewAllText) &&
-    viewAllOpens &&
-    indexes === 0,
-  `${opened ? "opened" : "not opened"}; href ${viewAllHref}; ${viewAllExpanded}; "${viewAllText}"; opens ${viewAllOpens}; ${indexes} index links`,
+  "5 the chooser: one list, no chain tabs, no View all; no Assets link",
+  opened && chooserHrefs.length > 0 && chooserTabs === 0 && chooserViewAll === 0 && indexes === 0,
+  `${opened ? "opened" : "not opened"}; ${chooserHrefs.length} rows; ${chooserTabs} tabs; ${chooserViewAll} View all; ${indexes} index links`,
 );
 
 // 6 /assets retired, the resolver
@@ -660,8 +647,8 @@ if (shownChain(8453)) {
     `${fLines.length} lines; ${fp.url()}`,
   );
 }
-// The chooser under the same Focus: its tabs are the focused chains, and it
-// draws no "View all" button while it filters, so none leads off the Focus.
+// The chooser under the same Focus lists the focused chain's explorers alone,
+// so none leads off the Focus.
 await fp.goto(`${BASE}/ethereum/aave-v3`, { waitUntil: "networkidle", timeout: 300_000 });
 let fOpen = false;
 for (let attempt = 0; attempt < 6 && !fOpen; attempt++) {
@@ -674,13 +661,12 @@ for (let attempt = 0; attempt < 6 && !fOpen; attempt++) {
 const fChooser = await fp.evaluate((sel) => {
   const c = document.querySelector(sel);
   return {
-    tabs: [...(c?.querySelectorAll("[data-chain-tab]") ?? [])].map((t) => t.getAttribute("data-chain-tab")),
-    viewAll: c?.querySelector("[data-chooser-view-all]") != null,
+    hrefs: [...(c?.querySelectorAll("a[data-switcher-explorer]") ?? [])].map((a) => a.getAttribute("href")),
   };
 }, CHOOSER);
 check(
-  "8c the chooser under that Focus: Ethereum's tab alone, no View all button",
-  fOpen && fChooser.tabs.join() === "ethereum" && fChooser.viewAll === false,
+  "8c the chooser under that Focus: Ethereum's explorers alone",
+  fOpen && fChooser.hrefs.length > 0 && fChooser.hrefs.every((h) => h?.startsWith("/ethereum/")),
   JSON.stringify(fChooser),
 );
 await focused.close();

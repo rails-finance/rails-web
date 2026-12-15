@@ -1,5 +1,5 @@
 // The explorers the home count is drawn from, and the chains it names. No
-// secrets here, so the scope phrase (components/home/covered-stats.tsx) reads
+// secrets here, so the scope phrase (components/home/directory-heading.tsx) reads
 // the same set the loader (covered-positions-data.ts, server-only) sums over.
 
 import { CHAINS } from "@/lib/shared/chains";
@@ -86,7 +86,7 @@ export const NOT_POSITION_EXPLORERS = new Set<string>([
  *    nowhere, so counting its positions would be a number about pages the site
  *    does not show — hence `LAUNCHED_PROTOCOLS` rather than `PROTOCOLS`, and
  *    hence the scope phrase beside the figure is drawn from the same set
- *    (components/home/covered-stats.tsx).
+ *    (components/home/directory-heading.tsx).
  *
  *  - Chain. The headline is a claim about real money on production chains. An
  *    explorer on a testnet chain (`CHAINS[chainId].testnet`, Polaris on Sepolia)

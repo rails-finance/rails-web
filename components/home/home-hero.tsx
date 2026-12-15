@@ -34,15 +34,15 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
  * and let the animation finish, then store the flag for next time.
  *
  * The roster-wide position count is NOT here — it reads as evidence rather than
- * headline, so it lives in CoveredStats, below the live example.
+ * headline, so it heads the explorer directory (directory-heading.tsx).
  */
 export function HomeHero() {
   const glyphRef = useRef<SVGSVGElement>(null);
   // The gather plays once per page load: a soft navigation back to home
   // settles the glyph before paint. Decided once per mount, so React's dev
   // double-run of effects reads the same answer. When the last stroke's
-  // gather ends (at once under reduced motion, which runs none) the live
-  // sample may mount (lib/home/glyph-gather.ts).
+  // gather ends (at once under reduced motion, which runs none), or home is
+  // left before it does, the live sample may mount (lib/home/glyph-gather.ts).
   const glyphSettles = useRef<boolean | null>(null);
   useIsomorphicLayoutEffect(() => {
     const svg = glyphRef.current;
@@ -63,6 +63,12 @@ export function HomeHero() {
     );
     return () => {
       live = false;
+      // Leaving home mid-gather settles it, so a soft navigation back does
+      // not replay it. Read after the commit: React's dev double-run unmounts
+      // without removing the node, a real unmount removes it.
+      setTimeout(() => {
+        if (!svg?.isConnected) markGlyphSettled();
+      });
     };
   }, []);
   useIsomorphicLayoutEffect(() => {

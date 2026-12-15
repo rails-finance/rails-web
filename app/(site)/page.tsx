@@ -1,7 +1,6 @@
 import { HomeFocusExample, HomeFocusFiguresNote } from "@/components/home/home-focus";
 import { LIVE_EXAMPLE_COLLATERAL } from "@/lib/home/live-example";
 import type { Metadata } from "next";
-import { CoveredStats } from "@/components/home/covered-stats";
 import { HomeHero } from "@/components/home/home-hero";
 import { LiveExampleFrame } from "@/components/home/live-example-frame";
 import { ProtocolRow } from "@/components/home/protocol-row";
@@ -12,8 +11,6 @@ import { AudienceGrid } from "@/components/shared/audience";
 import { getLiveExampleData } from "@/lib/home/live-example-data";
 import { packLiveExample } from "@/lib/home/live-example-wire";
 import { getCoveredPositions } from "@/lib/home/covered-positions-data";
-import { getHomeStats } from "@/lib/home/home-stats-data";
-import { getValueHeld } from "@/lib/home/value-held-data";
 import { DirectoryHeading } from "@/components/home/directory-heading";
 import { StructuredData } from "@/components/StructuredData";
 
@@ -26,15 +23,10 @@ export const revalidate = 3600;
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
-  // Independent legs — the hero count, the live-example trove, and the
-  // overview stats each hit a different roster/endpoint, so fetch them
-  // concurrently rather than stacking their latency.
-  const [liveExample, covered, stats, valueHeld] = await Promise.all([
-    getLiveExampleData(),
-    getCoveredPositions(),
-    getHomeStats(),
-    getValueHeld(),
-  ]);
+  // Independent legs — the live-example trove and the directory heading's
+  // count hit different endpoints, so fetch them concurrently rather than
+  // stacking their latency.
+  const [liveExample, covered] = await Promise.all([getLiveExampleData(), getCoveredPositions()]);
   return (
     <div className="min-h-screen">
       {/* The site's WebApplication JSON-LD, on the home page only (ui-jobs 513). */}
@@ -59,8 +51,8 @@ export default async function Home() {
         <HomeHero />
 
         {/* Below the hero, top down (design round, Miles 15 Dec 2026): the
-            live sample, then the track lines, then the roster counted, then
-            the explorer directory. */}
+            live sample, the explorer directory under the roster counted,
+            then the track lines. */}
         {/* Live example — a real trove in browser chrome; its hover pill
             links to the live position. */}
         <HomeFocusExample symbols={[LIVE_EXAMPLE_COLLATERAL, "BOLD"]}>
@@ -69,28 +61,25 @@ export default async function Home() {
           </section>
         </HomeFocusExample>
 
-        {/* Track lines graphic — the animated stripes. The casing var is the
-            gradient tone behind the lines: `--background` light; dark a literal
-            near the gradient's floor (rb-800), which the dark: stop inlines
-            from @theme, so the html.dark override never reaches it. */}
-        <section
-          className="pb-16 [--track-casing:var(--background)] dark:[--track-casing:rgb(23_25_35)]"
-          data-anatomy="S4"
-        >
-          <TrackLines />
-        </section>
-
-        {/* The roster, counted. */}
-        <section className="pb-16 sm:pb-32" data-anatomy="S3">
-          <HomeFocusFiguresNote />
-          <CoveredStats covered={covered} stats={stats} valueHeld={valueHeld} />
-        </section>
-
         {/* Explorer directory — one uniform row of tiles on the gradient's
-            constant floor, directly above the "DeFi for everyone" band. */}
-        <section className="pb-16" data-anatomy="S5">
-          <DirectoryHeading />
+            constant floor. */}
+        {/* Its heading is the roster counted (ui-jobs 1040; until then S3, a
+            band of its own above the directory). */}
+        {/* pt: the space under the live example doubles from sm (Miles, 15 Dec
+            2026), above the figures note so the note stays with the heading. */}
+        <section className="pt-8 pb-16 sm:pt-16" data-anatomy="S5">
+          <HomeFocusFiguresNote />
+          <DirectoryHeading total={covered?.totalPositions ?? null} />
           <ProtocolRow />
+        </section>
+
+        {/* Track lines graphic — the animated stripes, under the directory and
+            directly above the "DeFi for everyone" band (Miles, 15 Dec 2026);
+            they draw on when scrolled into view. The casing var is the tone
+            behind the lines: here the gradient's constant floor, which is
+            `--background` in both themes (rb-800 in dark). */}
+        <section className="pb-16 [--track-casing:var(--background)]" data-anatomy="S4">
+          <TrackLines />
         </section>
       </div>
 
