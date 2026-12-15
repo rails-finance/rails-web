@@ -2,8 +2,8 @@
 
 // BrandRail — the narrow vertical strip down the left edge of every page from
 // md (rails-ops TO-DO-ui-jobs 67, 68, 498), fixed, so the nav holds its place
-// as the page scrolls. The Rails mark at the top and the beta pill under it
-// (H25, ui-jobs 769) are one link home; under them the sidebar toggle (H15.1,
+// as the page scrolls. The Rails mark at the top is the link home; under it
+// the sidebar toggle (H15.1,
 // ui-jobs 514) opens the wallet panel, which slides out from beneath the rail
 // with the search and the explorer chooser, and closes it from the same place.
 // A press anywhere else on the rail does what the toggle does, the cursor an
@@ -28,7 +28,6 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 
-import { BetaPill } from "@/components/nav/beta-pill";
 import { RailsMark } from "@/components/nav/rails-mark";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SearchLauncher } from "@/components/shared/front-door-search";
@@ -57,20 +56,20 @@ export function BrandRail() {
           panelOpen ? "cursor-w-resize" : "cursor-e-resize"
         }`}
       >
-        {/* The Rails mark and the beta pill under it are one link home, which
-            holds its place while the panel opens beside it; the toggle under
-            it opens and closes the panel (ui-jobs 514, 769). */}
+        {/* The Rails mark is the link home, which holds its place while the
+            panel opens beside it; the toggle under it opens and closes the
+            panel (ui-jobs 514). The beta badge is per explorer
+            (ui-jobs 1036). */}
         <div className="flex flex-col items-center gap-3.5">
           <Link
             href="/"
-            className="flex flex-col items-center gap-1.5 rounded-lg pb-1 text-foreground focus-ring"
-            aria-label="Rails home, beta"
+            className="flex flex-col items-center rounded-lg text-foreground focus-ring"
+            aria-label="Rails home"
             data-rail-home=""
           >
             <span className="flex h-[38px] w-[38px] items-center justify-center" data-rail-mark="">
               <RailsMark size={30} />
             </span>
-            <BetaPill placement="rail" />
           </Link>
           <SearchLauncher placement="rail" />
         </div>

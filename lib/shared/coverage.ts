@@ -1661,11 +1661,11 @@ export function betaNoteFor(protocolId: string): string | null {
   return betaNote(DEPTH[protocolId], DEPTH_ORDER, DEPTH_LABELS, BETA_OVERRIDE[protocolId]);
 }
 
-/** Every explorer's beta note, for the client chrome (BetaProvider): the map
- *  crosses into the bundle in place of DEPTH. */
+/** Every launched explorer's beta note on a shown chain, for the client chrome
+ *  (BetaProvider): the map crosses into the bundle in place of DEPTH. */
 export function betaNotes(): Record<string, string> {
   const notes: Record<string, string> = {};
-  for (const entry of PROTOCOLS) {
+  for (const entry of LAUNCHED_PROTOCOLS.filter((p) => isShownChain(p.chainId))) {
     const note = betaNoteFor(entry.id);
     if (note) notes[entry.id] = note;
   }
