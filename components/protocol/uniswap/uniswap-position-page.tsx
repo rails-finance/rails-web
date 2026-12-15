@@ -180,7 +180,7 @@ export async function UniswapPositionPage({
         <div className="flex flex-col gap-6">
           <UniswapPositionCard r={r} protocol={protocol} />
           <UniswapReadout r={r} title={title} protocol={protocol} />
-          <UniswapV4History r={r} protocol={protocol} />
+          <UniswapV4History r={r} title={title} protocol={protocol} />
         </div>
       </div>
       <ProvInspectorLayer />

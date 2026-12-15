@@ -8,7 +8,7 @@
 //   that collected fees), so events are keyed by block, tx index and log index;
 // - a "block" fee figure is the block's total, stated on the position's last
 //   event in that block; the earlier events there carry 0 and point at it. The
-//   total is within n − 1 wei of what the n events collected (proposal §3);
+//   total is within n − 1 raw units of what the n events collected (proposal §3);
 // - an "unknown" event's collect entry is its principal alone, so the page's
 //   collected figures are short by those fees and say how many events;
 // - pending or failed, the answer holds no history, and no total is drawn.
