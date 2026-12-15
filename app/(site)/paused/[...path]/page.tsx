@@ -54,7 +54,7 @@ export default async function PausedPage({ params }: Props) {
   if (!chain) notFound();
   const to = counterpart(path);
   return (
-    <div className="mx-auto max-w-3xl px-4 pt-32 pb-24 text-center text-rb-500">
+    <div className="mx-auto max-w-3xl px-4 pt-32 pb-24 text-center text-rb-500" data-anatomy="H28">
       <h1 className="mb-6 text-lg font-medium text-rb-900 dark:text-rb-100">
         Rails has paused its {chain.name} explorers.
       </h1>
