@@ -6,9 +6,25 @@
 const BETA_PILL =
   "rounded-full border border-rb-300 px-1.5 text-[9px] font-semibold uppercase leading-[14px] tracking-wider text-rb-500 dark:border-rb-500";
 
-export function BetaBadge({ note, placement }: { note: string; placement: "chooser" | "directory" | "heading" }) {
+export function BetaBadge({
+  note,
+  placement,
+}: {
+  note: string;
+  placement: "chooser" | "directory" | "heading" | "coverage";
+}) {
   return (
     <span className={`shrink-0 ${BETA_PILL}`} title={note} data-beta-badge={placement} data-anatomy="H25">
+      Beta
+    </span>
+  );
+}
+
+/** The badge as the coverage legend's sample (ui-jobs 1036): the same pill,
+ *  with no hover text, since it stands for every badge in the matrix above. */
+export function BetaLegendTag() {
+  return (
+    <span className={`shrink-0 ${BETA_PILL}`} data-beta-legend-tag="">
       Beta
     </span>
   );
