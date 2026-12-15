@@ -1,4 +1,4 @@
-// The paused page for a chain the site does not show (SHOWN_CHAINS, chains.ts). proxy.ts
+// The paused page for a paused chain (PAUSED_CHAINS, chains.ts). proxy.ts
 // rewrites a hidden chain's routes to /paused/<the original path>; this module reads that path
 // back into the chain. It imports chains.ts alone, so the proxy stays light.
 

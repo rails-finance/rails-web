@@ -63,21 +63,21 @@ const { walletPresenceEntries, walletPresence, presenceDeps, readWalletUncached,
   "../../lib/wallet/read-wallet.ts"
 );
 const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
-const { isShownChain, SHOWN_CHAINS } = await import("../../lib/shared/chains.ts");
+const { isShownChain, PAUSED_CHAINS } = await import("../../lib/shared/chains.ts");
 
 const SESSIONS = WALLET_VISIT_FAMILIES.map((m) => m.id);
 const FLAGS = Object.fromEntries(SESSIONS.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
-// Launching a module's explorer for a test also shows its chain (SHOWN_CHAINS, chains.ts); after() restores both.
-const SHOWN = [...SHOWN_CHAINS];
+// Launching a module's explorer for a test also unpauses its chain (PAUSED_CHAINS, chains.ts); after() restores both.
+const PAUSED = [...PAUSED_CHAINS];
 const launchAll = () =>
   SESSIONS.forEach((s) => {
     const e = protocolForSession(s);
     delete e.unlaunched;
-    if (!SHOWN_CHAINS.includes(e.chainId)) SHOWN_CHAINS.push(e.chainId);
+    if (PAUSED_CHAINS.includes(e.chainId)) PAUSED_CHAINS.splice(PAUSED_CHAINS.indexOf(e.chainId), 1);
   });
 test.after(() => {
   for (const s of SESSIONS) if (FLAGS[s]) protocolForSession(s).unlaunched = true;
-  SHOWN_CHAINS.splice(0, SHOWN_CHAINS.length, ...SHOWN);
+  PAUSED_CHAINS.splice(0, PAUSED_CHAINS.length, ...PAUSED);
 });
 
 const ZERO = BigInt(0);
@@ -256,7 +256,7 @@ test("a position read at visit is marked so its stamp says so (0073 point 3)", a
 test(
   "a liquidity source whose check finds nothing makes no read; one that holds reads its route",
   {
-    skip: !isShownChain(8453) && "Base is paused (SHOWN_CHAINS)",
+    skip: !isShownChain(8453) && "Base is paused (PAUSED_CHAINS)",
   },
   async () => {
     // Base answers nothing; every other chain holds.
@@ -291,7 +291,7 @@ test(
 test(
   "a chain whose check failed is asked again alone; the other answers are kept",
   {
-    skip: !(isShownChain(8453) && isShownChain(42161)) && "Base and Arbitrum are paused (SHOWN_CHAINS)",
+    skip: !(isShownChain(8453) && isShownChain(42161)) && "Base and Arbitrum are paused (PAUSED_CHAINS)",
   },
   async () => {
     const asked = [];

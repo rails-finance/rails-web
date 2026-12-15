@@ -215,20 +215,24 @@ export function explorerPageOf(href: string): { chainId: ChainId; kind: Explorer
   return explorerUrl(chain.id, kind, m[3]) === href ? { chainId: chain.id, kind, value: m[3] } : null;
 }
 
-/** The chains the site shows (Miles, 15 Dec 2026: Base and Arbitrum paused
- *  until the 20 Dec cost review). A chain left out drops off every listing
- *  surface (the roster helpers in protocols.ts read this), and its routes
- *  render the paused page (proxy.ts). Its pages, readers and fixtures stay in
- *  the tree, so putting the chain back is a one-line change here. */
-export const SHOWN_CHAINS: readonly ChainId[] = [MAINNET_CHAIN_ID, SEPOLIA_CHAIN_ID];
+/** The chains paused on the site (Miles, 15 Dec 2026: Base and Arbitrum until
+ *  the 20 Dec cost review). A paused chain drops off every listing surface (the
+ *  roster helpers in protocols.ts read this), and its routes render the paused
+ *  page (proxy.ts). Its pages, readers and fixtures stay in the tree, so
+ *  bringing the chain back is a one-line change here. Only a chain named here
+ *  is paused: a registered chain with no explorers (Robinhood) is untouched. */
+export const PAUSED_CHAINS: readonly ChainId[] = [BASE_CHAIN_ID, ARBITRUM_CHAIN_ID];
 
+/** Whether a chain is shown: every chain not in PAUSED_CHAINS. */
 export function isShownChain(chainId: number): boolean {
-  return (SHOWN_CHAINS as readonly number[]).includes(chainId);
+  return !(PAUSED_CHAINS as readonly number[]).includes(chainId);
 }
 
-/** The chain a path's first segment names when that chain is registered and
- *  not shown: `/base/aave-v3/0x…` → Base. Null for a shown chain or any
- *  other path. */
+/** The registered chains not paused, in registry order. */
+export const SHOWN_CHAINS: readonly ChainId[] = (Object.keys(CHAINS).map(Number) as ChainId[]).filter(isShownChain);
+
+/** The paused chain a path's first segment names: `/base/aave-v3/0x…` → Base.
+ *  Null for any other path. */
 export function hiddenChainOfPath(pathname: string): ChainMeta | null {
   const slug = pathname.split("/")[1];
   const chain = Object.values(CHAINS).find((c) => c.slug === slug);

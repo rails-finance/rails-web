@@ -1,9 +1,9 @@
 // Two jobs, in this order.
 //
-// A chain the site does not show (SHOWN_CHAINS, lib/shared/chains.ts): its explorer routes and
+// A paused chain (PAUSED_CHAINS, lib/shared/chains.ts): its explorer routes and
 // its /coverage and /status pages are rewritten to the paused page (lib/shared/chain-pause.ts),
 // so none of the hidden page's server code runs. The matcher names every non-Ethereum chain's
-// routes; the check below decides, so a chain back in SHOWN_CHAINS passes through untouched.
+// routes; the check below decides, so a chain taken out of PAUSED_CHAINS passes through untouched.
 //
 // A wallet search on the Liquity V2 family's listings opens the wallet page
 // (ui-jobs 738): a listing URL whose `?q=` names a whole address or an ENS

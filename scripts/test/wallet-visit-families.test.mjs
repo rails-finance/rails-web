@@ -104,15 +104,15 @@ let answers;
 const SESSIONS = ["fluid-base", "lido"];
 /** `launched`: the sessions launched for a test, both unless named; `held`: the modules held off
  *  for a test, none unless named. */
-// Launching an explorer for a test also shows its chain (SHOWN_CHAINS, chains.ts).
+// Launching an explorer for a test also unpauses its chain (PAUSED_CHAINS, chains.ts).
 const reset = (opts = {}) => {
   const launched = opts.launched ?? SESSIONS;
-  SHOWN_CHAINS.splice(0, SHOWN_CHAINS.length, ...SHOWN);
+  PAUSED_CHAINS.splice(0, PAUSED_CHAINS.length, ...PAUSED);
   for (const s of SESSIONS) {
     const e = protocolForSession(s);
     if (launched.includes(s)) {
       delete e.unlaunched;
-      if (!SHOWN_CHAINS.includes(e.chainId)) SHOWN_CHAINS.push(e.chainId);
+      if (PAUSED_CHAINS.includes(e.chainId)) PAUSED_CHAINS.splice(PAUSED_CHAINS.indexOf(e.chainId), 1);
     } else e.unlaunched = true;
   }
   VISIT_HELD_OFF.clear();
@@ -158,8 +158,8 @@ globalThis.fetch = async (input) => {
 };
 
 const { protocolForSession } = await import("../../lib/shared/protocols.ts");
-const { isShownChain, SHOWN_CHAINS } = await import("../../lib/shared/chains.ts");
-const SHOWN = [...SHOWN_CHAINS];
+const { isShownChain, PAUSED_CHAINS } = await import("../../lib/shared/chains.ts");
+const PAUSED = [...PAUSED_CHAINS];
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
 /** The flags as protocols.ts has them today. */
 const FLAGS = Object.fromEntries(SESSIONS.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
@@ -173,7 +173,7 @@ test.after(() => {
   }
   VISIT_HELD_OFF.clear();
   for (const s of HELD) VISIT_HELD_OFF.add(s);
-  SHOWN_CHAINS.splice(0, SHOWN_CHAINS.length, ...SHOWN);
+  PAUSED_CHAINS.splice(0, PAUSED_CHAINS.length, ...PAUSED);
 });
 
 const { readWalletUncached, walletFamiliesLine, walletVisitLine, WALLET_VISIT_FAMILIES, presenceDeps } = await import(
@@ -390,7 +390,7 @@ test("the empty state names the launched families read at visit by chain, and no
   assert.equal(walletVisitLine(), "Lido on Ethereum");
   reset();
   assert.equal(walletVisitLine(), "Fluid on Base; Lido on Ethereum");
-  // The families line is read with SHOWN_CHAINS as chains.ts has it.
+  // The families line is read with PAUSED_CHAINS as chains.ts has it.
   reset({ launched: ["lido"] });
   const line = walletFamiliesLine();
   // A chain outside SHOWN_CHAINS (chains.ts) is named nowhere in the line.
