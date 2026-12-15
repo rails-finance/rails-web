@@ -22,6 +22,7 @@
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const H20 = '[data-anatomy="H20"]:visible';
 const EDITOR = "[data-focus-view-editor]";
@@ -300,8 +301,15 @@ for (const c of CASES) {
       };
     }, EDITOR);
 
-  await page.locator(`${EDITOR} input`).first().fill("Base only");
-  await chain(8453).click();
+  // The picker offers Base only while Base is not in PAUSED_CHAINS; while hidden the draft takes Ethereum.
+  if (shownChain(8453)) {
+    await page.locator(`${EDITOR} input`).first().fill("Base only");
+    await chain(8453).click();
+  } else {
+    check("B2.2: the chain picker offers no Base while Base is hidden", (await chain(8453).count()) === 0);
+    await page.locator(`${EDITOR} input`).first().fill("Ethereum only");
+    await chain(1).click();
+  }
   check("B2.2: nothing is saved before Done", (await views()) === 0, String(await views()));
   await page.locator("[data-focus-view-editor-done]").click();
   await page.waitForTimeout(300);
@@ -347,14 +355,17 @@ for (const c of CASES) {
   await page.locator(`${EDITOR} [data-asset-chooser-add]`).click();
   await page.locator('[data-asset-top][data-asset-top^="1:"]', { hasText: "BOLD" }).first().click();
   await page.keyboard.press("Escape");
-  await chain(8453).click();
-  await page.waitForSelector(`${EDITOR} [data-focus-chain-miss]`, { timeout: 20000 }).catch(() => {});
-  const miss = await page.locator(`${EDITOR} [data-focus-chain-miss] li`).allTextContents();
-  check(
-    "B2.2: BOLD on Base shows the miss line under the new row",
-    miss.includes("Rails knows no BOLD on Base"),
-    JSON.stringify(miss),
-  );
+  // BOLD's miss is shown on Base; while Base is in PAUSED_CHAINS the picker has no Base to press.
+  if (shownChain(8453)) {
+    await chain(8453).click();
+    await page.waitForSelector(`${EDITOR} [data-focus-chain-miss]`, { timeout: 20000 }).catch(() => {});
+    const miss = await page.locator(`${EDITOR} [data-focus-chain-miss] li`).allTextContents();
+    check(
+      "B2.2: BOLD on Base shows the miss line under the new row",
+      miss.includes("Rails knows no BOLD on Base"),
+      JSON.stringify(miss),
+    );
+  } else console.log(pausedReason("check B2.2 BOLD on Base"));
 
   // "Add from all assets": in neither the row nor the panel (/assets is
   // retired, decision 0069); the panel's chooser adds an asset.

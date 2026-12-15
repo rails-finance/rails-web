@@ -133,6 +133,7 @@
 
 import { chromium } from "playwright";
 import { BASE as HOST_BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = (process.env.BASE_URL ?? HOST_BASE).replace(/\/$/, "");
 /** Morpho's view (step 6): the card's LTV and LLTV, on the line under its
@@ -4212,9 +4213,19 @@ async function checkLwSteps(page, tag, touch) {
   if (zooms.length > 1) await press('[data-flow-range="All"]');
 }
 
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const selected = PAGES.filter((p) => !only || only.test(p.id));
+const paused = selected.filter((p) => !shownRoute(p.path));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((p) => p.id).join(", ")})`));
+if (selected.length && selected.length === paused.length) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
+
 const browser = await chromium.launch();
 
-for (const pg of PAGES.filter((p) => !only || only.test(p.id))) {
+for (const pg of selected.filter((p) => shownRoute(p.path))) {
   for (const width of [1280, 390]) {
     const tag = `${pg.id} @${width}`;
     // One page at a time, 2 s apart: the chain overlays share a free-tier

@@ -50,6 +50,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -65,6 +66,10 @@ const FIXTURES = [
     key: "8453:0x7fd62b11654f0dd41ad30edda8174366e225e712",
   },
 ];
+// Fixtures on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const pausedFixtures = FIXTURES.filter((f) => !shownRoute(f.path)).map((f) => f.tag);
+if (pausedFixtures.length)
+  console.log(pausedReason(`skipped ${pausedFixtures.length} fixtures (${pausedFixtures.join(", ")})`));
 /** components/vaults/vault-steward-record.tsx and vault-bad-debt-episodes.tsx. */
 const LIMIT = 12;
 const ONE_BP_PPM = 100;
@@ -100,8 +105,12 @@ const ROSTERS = [
   "/ethereum/aave-v3/vaults",
   "/ethereum/yearn/vaults",
 ];
+// Rosters on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const pausedRosters = ROSTERS.filter((r) => !shownRoute(r));
+if (pausedRosters.length)
+  console.log(pausedReason(`skipped ${pausedRosters.length} rosters (${pausedRosters.join(", ")})`));
 const index = {};
-for (const roster of ROSTERS) {
+for (const roster of ROSTERS.filter((r) => shownRoute(r))) {
   const dir = await open(`${roster}?show=all`, "[data-vault-row]");
   const emptyGroup = dir.locator("[data-empty-group] > button");
   if ((await emptyGroup.count()) && (await emptyGroup.first().getAttribute("aria-expanded")) !== "true")
@@ -168,7 +177,7 @@ const ids = (rows) => rows.map((r) => r.key).join(",");
 const epIds = (rows) => rows.map((e) => `${e.key}@${e.vault}`).join(",");
 
 let withLarge = 0;
-for (const f of FIXTURES) {
+for (const f of FIXTURES.filter((f) => shownRoute(f.path))) {
   const page = await open(f.path, '[data-anatomy="V14"]');
   await page.waitForSelector('[data-anatomy="V14.1"]', { timeout: 300000 }).catch(() => {});
   const head = await page.evaluate(() => {

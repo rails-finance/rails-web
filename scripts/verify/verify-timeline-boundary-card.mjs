@@ -241,6 +241,7 @@ import { chromium } from "playwright";
 import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
+import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
@@ -406,6 +407,8 @@ const FIXTURES = [
     // the route DID anchor rows here, so the check is known to have a subject.
     id: "moonwell-base-anchored",
     arm: "base",
+    // No page to read the chain from: the route reads Base (PAUSED_CHAINS filter below).
+    chainId: 8453,
     routeOnly: true,
     anchored: true,
     route: "/api/chain/moonwell-base/timeline?wallet=0xcb6586874cc04b01cc4fdb777de502cea7b3d6c1",
@@ -1139,6 +1142,18 @@ function checkHistograms(f, json) {
   }
 }
 
+// A fixture on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const onShownChain = (f) => (f.path ? shownRoute(f.path) : shownChain(f.chainId));
+const selected = FIXTURES.filter((f) => !ONLY || ONLY.has(f.id));
+const paused = selected.filter((f) => !onShownChain(f));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.id).join(", ")})`));
+const runsRewind = !ONLY || ONLY.has("rewind");
+if (selected.length === paused.length && !runsRewind) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
+
 console.log(`Boundary card checks — against ${BASE}\n`);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
@@ -1146,6 +1161,7 @@ await ctx.addInitScript(INIT);
 
 for (const f of FIXTURES) {
   if (ONLY && !ONLY.has(f.id)) continue;
+  if (!onShownChain(f)) continue;
   // A route-only fixture: the figures it checks live on the route alone, so
   // no page is opened for it.
   if (f.routeOnly) {

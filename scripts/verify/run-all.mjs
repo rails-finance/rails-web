@@ -75,6 +75,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { checkDevServer } from "./preflight.mjs";
 import { classifyRun } from "./lib/run-outcome.mjs";
+import { pausedReason, shownChain } from "./lib/shown-chains.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -335,6 +336,43 @@ const SKIPS = {
     "Vercel Firewall rate limit (BASE=https://rails.finance BURST=1), which " +
     "denies the runner's IP on every /timeline path for the rest of the window. Run it by hand.",
 };
+
+// The verifiers whose every page or read is on one chain. While a chain is in PAUSED_CHAINS
+// (lib/shared/chains.ts) its pages serve the paused page, so these are skipped with that reason
+// and come back when the chain does. A verifier mixing chains drops its own hidden fixtures.
+const BASE_CHAIN = 8453;
+const CHAIN_OF = {
+  "verify-at-block-prices-aave-base.mjs": BASE_CHAIN,
+  "verify-at-block-prices-moonwell-base.mjs": BASE_CHAIN,
+  "verify-base-vault-directory.mjs": BASE_CHAIN,
+  "verify-base-vault-position-page.mjs": BASE_CHAIN,
+  "verify-base-vault-positions.mjs": BASE_CHAIN,
+  "verify-capacity-share-floor.mjs": BASE_CHAIN,
+  "verify-moonwell-base-folders.mjs": BASE_CHAIN,
+  "verify-moonwell-cap-sentinel.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-allocation-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-exposure.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-names.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-wallet-vault-note.mjs": BASE_CHAIN,
+  "verify-pinned-beyond-cap.mjs": BASE_CHAIN,
+  "verify-timeline-head-and-cut.mjs": BASE_CHAIN,
+  // api or chain reads only, every one on Base
+  "verify-aave-family-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-aave-v3-lifetime-bigint.mjs": BASE_CHAIN,
+  "verify-moonwell-lifetime-bigint.mjs": BASE_CHAIN,
+  "verify-aave-v3-listing-dominant.mjs": BASE_CHAIN,
+  "verify-compound-v3-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-moonwell-base-asset-facets.mjs": BASE_CHAIN,
+  "verify-moonwell-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-holder-basename.mjs": BASE_CHAIN,
+  "verify-rate-cooldown.mjs": BASE_CHAIN,
+  "verify-aave-base-flow-series.ts": BASE_CHAIN,
+  "verify-aave-v3-base-flows.ts": BASE_CHAIN,
+};
+for (const [file, chain] of Object.entries(CHAIN_OF))
+  if (!shownChain(chain) && !SKIPS[file]) SKIPS[file] = pausedReason(`every page and read is on chain ${chain}`);
 
 // What a finished child's exit code and output say about it: the verdict
 // vocabulary, the crash tells and the order they are read in are in

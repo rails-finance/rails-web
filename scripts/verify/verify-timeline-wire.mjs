@@ -42,6 +42,8 @@
  * re-probe the listing, not a failure of the wire format.
  */
 
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
+
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const args = process.argv.slice(2);
 const REF = (args.find((a) => a.startsWith("--ref=")) ?? "").slice(6) || null;
@@ -256,8 +258,19 @@ async function get(url) {
 
 const rows = [];
 
+// A fixture on a paused chain (PAUSED_CHAINS) is not read.
+const selected = FIXTURES.filter((f) => !ONLY.length || ONLY.includes(f.name));
+const paused = selected.filter((f) => !shownChain(f.chain));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.name).join(", ")})`));
+if (selected.length && selected.length === paused.length) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
+
 for (const f of FIXTURES) {
   if (ONLY.length && !ONLY.includes(f.name)) continue;
+  if (!shownChain(f.chain)) continue;
   console.log(`\n${f.name}`);
   let lean;
   try {

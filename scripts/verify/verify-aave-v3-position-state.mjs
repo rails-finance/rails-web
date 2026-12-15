@@ -40,6 +40,7 @@ import { chromium } from "playwright";
 import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROUTE = "/api/aave-v3/position-state";
 
@@ -604,7 +605,10 @@ for (const fx of FIXTURES) {
 // /api/chain/aave-v3-base/position-state. The Ethereum route is the index's
 // and a Base card must not call it.
 const BASE_ROUTE = "/api/chain/aave-v3-base/position-state";
-if (!only || only.test("base")) {
+// A Base page on a paused chain (PAUSED_CHAINS) serves the paused page; skip the section.
+const basePaused = (!only || only.test("base")) && !shownRoute(BASE_PAGE);
+if (basePaused) console.log(pausedReason(`section 3 (${BASE_PAGE})`));
+if ((!only || only.test("base")) && shownRoute(BASE_PAGE)) {
   console.log(`\n=== Base ===`);
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, extraHTTPHeaders: bypassHeaders() });
   const asks = [];
@@ -640,6 +644,10 @@ if (!only || only.test("base")) {
 
 await browser.close();
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
+if (pass + fail === 0 && basePaused) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 if (pass + fail === 0) {
   console.log("No checks ran — a verdict over zero checks is not a pass.");
   process.exit(1);

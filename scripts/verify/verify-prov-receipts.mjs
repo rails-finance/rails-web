@@ -45,6 +45,7 @@
 import { chromium } from "playwright";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 let failures = 0;
 const check = (name, cond, detail = "") => {
@@ -68,6 +69,10 @@ const PAGES = [
   { name: "/ethereum/aave-v4/hubs", path: "/ethereum/aave-v4/hubs", strip: true },
   { name: "/ethereum/liquity-v2/branches", path: "/ethereum/liquity-v2/branches" },
 ];
+// Pages on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const SHOWN_PAGES = PAGES.filter((p) => shownRoute(p.path));
+const pausedPages = PAGES.filter((p) => !shownRoute(p.path)).map((p) => p.name);
+if (pausedPages.length) console.log(pausedReason(`skipped ${pausedPages.length} pages (${pausedPages.join(", ")})`));
 
 // How many leading pickables to try for a block-bearing receipt before
 // calling the page failed.
@@ -89,7 +94,7 @@ async function dismissPopover(page) {
 let browser = await chromium.launch();
 const pageErrors = [];
 
-for (const p of PAGES) {
+for (const p of SHOWN_PAGES) {
   // One page's death (or even a chromium crash — seen live: newPage threw
   // "browser has been closed" three pages in) must cost that page's checks,
   // never the whole run's verdict.

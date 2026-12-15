@@ -132,6 +132,7 @@ import { fileURLToPath } from "node:url";
 import { readPositionsRoute } from "../lib/read-positions-route.mjs";
 import { enGb } from "./lib/date.mjs";
 import { BASE as BASE_URL, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -283,8 +284,10 @@ const fixtures = [
     (rows) => byParticipants(rows.filter((c) => c.family === "sgho" || c.family === "stata")),
     "E-SAV",
   ),
-  await pickFixture(8453, byParticipants, "B-MM"),
+  // A fixture on a paused chain (PAUSED_CHAINS) is skipped: no census read, no page.
+  shownChain(8453) ? await pickFixture(8453, byParticipants, "B-MM") : null,
 ];
+const FIXTURE_CHAINS = [1, 1, 8453];
 
 for (const f of fixtures) {
   if (!f) continue;
@@ -294,7 +297,10 @@ for (const f of fixtures) {
 }
 console.log("");
 for (const [i, f] of fixtures.entries())
-  if (!f) skip(`fixture ${["E-UMB", "E-SAV", "B-MM"][i]}`, "the census answered no live holder for it on this server");
+  if (!f && !shownChain(FIXTURE_CHAINS[i]))
+    console.log(pausedReason(`skipped fixture ${["E-UMB", "E-SAV", "B-MM"][i]}`));
+  else if (!f)
+    skip(`fixture ${["E-UMB", "E-SAV", "B-MM"][i]}`, "the census answered no live holder for it on this server");
 
 const browser = await chromium.launch();
 
