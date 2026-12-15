@@ -27,6 +27,7 @@ import {
   historyEvent,
   eventRowId,
   historyRowId,
+  transferKind,
   transferKinds,
   type LidoHistoryAnswer,
   type LidoHistoryRead,
@@ -78,7 +79,12 @@ export function LidoHistoryRows({
   place?: LidoEventPlace;
 }) {
   const rows = read.rows ?? NO_ROWS;
-  const kinds = useMemo(() => transferKinds(rows), [rows]);
+  // A lone row (the event page's, older than the list) has no transaction neighbours to tell a stake and
+  // wrap from a wrap, so its kind is read alone and a wstETH mint reads as Wrapped.
+  const kinds = useMemo(
+    () => (place === "unplaced" ? rows.map((r) => transferKind(r)) : transferKinds(rows)),
+    [rows, place],
+  );
   const ids = useMemo(() => rows.map((r, i) => (place ? eventRowId(r) : historyRowId(r, i))), [rows, place]);
   const byId = useMemo(() => new Map(rows.map((r, i) => [ids[i], { row: r, kind: kinds[i] }])), [rows, kinds, ids]);
   const events = useMemo(

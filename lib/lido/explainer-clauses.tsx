@@ -3,7 +3,7 @@
 // with the sender or recipient a transfer's head names, then why a share or ETH
 // figure is missing where one is, and how the ETH figure was reached.
 //
-// Pure: scripts/test/lido-history.test.mjs reads it.
+// Pure: scripts/test/lido-history.render.mjs reads it, through lido-history.tree.tsx.
 
 import { ethIsLoggedAmount, type LidoHistoryRow, type LidoTransferKind } from "./history";
 
@@ -33,7 +33,7 @@ export function lidoTransferBullets(
     steth ? null : "One wstETH is one stETH share.",
     row.shares == null ? "stETH logged no shares at this block, so there is no share figure." : null,
     ethIsLoggedAmount(row)
-      ? "Before stETH logged shares, the ETH figure is the logged stETH amount, valued one-for-one in ETH."
+      ? "The ETH figure is the logged stETH amount, valued one-for-one in ETH."
       : row.eth == null
         ? "No oracle report rates this transfer, so no ETH figure is stated."
         : "The ETH figure values the shares at the last oracle report at or before this block.",

@@ -158,13 +158,19 @@ export interface LidoHistoryEventKey {
   logIndex: number;
 }
 
-const EVENT_ID = /^(steth|wsteth)-(0|[1-9][0-9]{0,14})-(0|[1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})$/;
+const EVENT_ID = /^(steth|wsteth)-(0|[1-9][0-9]{0,11})-(0|[1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})$/;
+/** The server's bound on a transaction's and a log's index (a 32-bit signed integer). */
+const INDEX_MAX = 2_147_483_647;
 
-/** An event id's parts, or null for anything not exactly in that form. */
+/** An event id's parts, or null for anything not exactly in that form, within the server's bounds: a block of
+ *  at most 12 digits, a transaction and a log index of at most 2,147,483,647. */
 export function parseEventRowId(id: string): LidoHistoryEventKey | null {
   const m = EVENT_ID.exec(id);
   if (!m) return null;
-  return { token: m[1] as LidoHistoryToken, block: Number(m[2]), txIndex: Number(m[3]), logIndex: Number(m[4]) };
+  const txIndex = Number(m[3]);
+  const logIndex = Number(m[4]);
+  if (txIndex > INDEX_MAX || logIndex > INDEX_MAX) return null;
+  return { token: m[1] as LidoHistoryToken, block: Number(m[2]), txIndex, logIndex };
 }
 
 /** The row as the shared timeline reads it; the card draws from the row by id. */

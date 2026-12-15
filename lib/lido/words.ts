@@ -441,6 +441,17 @@ export const HISTORY = {
     sent: "Sent",
     self: "Transfer to self",
   } as const,
+  /** A row's leg in the spine's spoken label: "0.25 wstETH sent". */
+  leg: {
+    staked: "staked",
+    wrapped: "wrapped",
+    "staked-wrapped": "staked and wrapped",
+    unwrapped: "unwrapped",
+    queued: "sent to the withdrawal queue",
+    received: "received",
+    sent: "sent",
+    self: "sent to itself",
+  } as const,
   worth: "worth",
   cells: { amount: "Amount", shares: "stETH shares", eth: "Worth in ETH" },
 };

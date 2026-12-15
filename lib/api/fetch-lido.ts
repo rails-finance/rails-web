@@ -54,7 +54,7 @@ export async function fetchLidoHistory(owner: string): Promise<LidoHistoryAnswer
   }
 }
 
-/** GET /api/lido/history/event: one row by its key, older than the list's newest too. A 404 is
+/** GET /api/lido/history/event: one row by its key, older than the list's newest too. A 404 or a 400 is
  *  `missing`; the 503s read as the list's. Cached a minute. */
 export async function fetchLidoHistoryEvent(owner: string, key: LidoHistoryEventKey): Promise<LidoHistoryEventAnswer> {
   const base = process.env.RAILS_API_URL;
@@ -71,7 +71,8 @@ export async function fetchLidoHistoryEvent(owner: string, key: LidoHistoryEvent
     return await apiSlot(async (): Promise<LidoHistoryEventAnswer> => {
       const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
       if (res.ok) return { kind: "ok", data: (await res.json()) as LidoHistoryEventRead };
-      if (res.status === 404) return { kind: "missing" };
+      // A 404 names no such transfer; a 400 is a key the server refuses, which names none either.
+      if (res.status === 404 || res.status === 400) return { kind: "missing" };
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
       const answer = res.status === 503 ? historyAnswerOfError(body?.error) : historyAnswerOfError(null);
       if (answer.kind === "unavailable") console.error(`lido: ${path} answered ${res.status}`);

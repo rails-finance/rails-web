@@ -17,6 +17,9 @@ import {
   weiExact,
 } from "../../lib/lido/history.ts";
 import { register } from "node:module";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // lib/lido/provenance.ts imports its neighbours by extensionless specifier, so
 // this file registers a resolver that adds the `.ts`, as lido.test.mjs does.
@@ -148,6 +151,10 @@ test("an event id parses strictly and round-trips", () => {
     "steth-1-2-3?x",
     "steth-1e3-2-3",
     "steth-9999999999999999-1-1",
+    "steth-1000000000000-0-0",
+    "steth-1-2147483648-0",
+    "steth-1-0-2147483648",
+    "steth-1-9999999999-0",
   ])
     assert.equal(parseEventRowId(bad), null, bad);
   for (const r of rows)
@@ -158,4 +165,94 @@ test("an event id parses strictly and round-trips", () => {
       logIndex: r.logIndex,
     });
   assert.equal(new Set(rows.map(eventRowId)).size, rows.length);
+});
+
+// The history and its cards rendered from the fixture, through tsx (lido-history.render.mjs); the shared
+// timeline reads content .yaml, so the render preloads the yaml hook as family-links.test.mjs does.
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const rendered = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      "--require",
+      "./scripts/test/yaml-require.cjs",
+      "--import",
+      "tsx",
+      "--no-warnings",
+      "scripts/test/lido-history.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
+  ),
+);
+
+test("the rendered history: a U13.1 card per row, the cap notice and the line about rows before share logs", () => {
+  const html = rendered.list;
+  assert.equal([...html.matchAll(/data-anatomy="U13\.1" data-lido-transfer="([a-z-]+)"/g)].length, rows.length);
+  assert.deepEqual(
+    [...html.matchAll(/data-lido-transfer="([a-z-]+)"/g)].map((m) => m[1]),
+    rendered.rows.map((r) => r.kind),
+  );
+  assert.match(
+    html,
+    /data-anatomy="U13\.3" data-lido-history-truncated="">This list holds this wallet&#x27;s newest 10 transfers\.</,
+  );
+  assert.match(
+    html,
+    /data-anatomy="U13\.2" data-lido-history-before-shares="">Before 28 May 2022, stETH logged each transfer&#x27;s amount without its shares, so those rows show the logged stETH amount, valued one-for-one in ETH, and no share figure\.</,
+  );
+  assert.match(html, /: 0\.25 wstETH sent</);
+  assert.match(html, /: 0\.4 stETH sent to the withdrawal queue</);
+});
+
+test("out rows sign their ETH figure as their amount; a transfer to self reads unsigned", () => {
+  for (const r of rendered.rows) {
+    if (r.kind === "self") {
+      assert.doesNotMatch(r.figures.amount.exact, /^[+\u2212]/);
+      if (r.figures.eth) assert.doesNotMatch(r.figures.eth.exact, /^[+\u2212]/);
+      continue;
+    }
+    const out = r.direction === "out";
+    assert.equal(r.figures.amount.value < 0, out, r.first);
+    assert.ok(r.figures.amount.exact.startsWith(out ? "\u2212" : "+"), r.first);
+    if (r.figures.eth) {
+      assert.equal(r.figures.eth.value < 0, out, r.first);
+      assert.ok(r.figures.eth.exact.startsWith(out ? "\u2212" : "+"), r.first);
+    }
+  }
+  assert.ok(rendered.rows.some((r) => r.direction === "out" && r.figures.eth));
+});
+
+test("each row's explanation, from explainer-clauses", () => {
+  assert.deepEqual(
+    rendered.rows.map((r) => r.first),
+    [
+      "This wallet wrapped stETH into 0.85 wstETH.",
+      "This wallet sent 1.029 stETH to the wstETH contract to wrap it.",
+      "This wallet sent 0.4 stETH to Lido's withdrawal queue in a withdrawal request.",
+      "This wallet sent 0.5 stETH to itself.",
+      "This wallet sent 0.25 wstETH to the recipient named above.",
+      "This wallet sent ether to the wstETH contract, which staked it with Lido and minted 0.5 wstETH.",
+      "This wallet staked ether with Lido and was minted 2 stETH.",
+      "This wallet received 0.3 stETH from the sender named above.",
+      "This wallet received 0.7 stETH from the sender named above.",
+      "This wallet staked ether with Lido and was minted 1 stETH.",
+    ],
+  );
+  const pre = rendered.rows.at(-1).bullets;
+  assert.deepEqual(pre, [
+    "stETH logged no shares at this block, so there is no share figure.",
+    "The ETH figure is the logged stETH amount, valued one-for-one in ETH.",
+  ]);
+  assert.ok(rendered.rows[4].bullets.includes("No oracle report rates this transfer, so no ETH figure is stated."));
+  assert.ok(rendered.rows[0].bullets.includes("One wstETH is one stETH share."));
+});
+
+test("a lone wstETH mint, read without its transaction's rows, is a wrap", () => {
+  const mint = { token: "wsteth", direction: "in", counterparty: "0x0000000000000000000000000000000000000000" };
+  assert.equal(transferKind(mint), "wrapped");
+  assert.equal(transferKind(mint, undefined), "wrapped");
+  // Among the list's rows, a mint with no stETH to wstETH in its transaction reads as a stake and wrap.
+  const lone = rows.find((r) => r.token === "wsteth" && r.block === 20_000_000);
+  assert.equal(transferKind(lone), "wrapped");
+  assert.equal(transferKinds(rows)[rows.indexOf(lone)], "staked-wrapped");
 });

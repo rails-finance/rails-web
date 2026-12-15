@@ -42,6 +42,18 @@ import { HISTORY, num } from "@/lib/lido/words";
 
 const ETH = { symbol: "ETH", address: "0x0000000000000000000000000000000000000000" };
 
+/** The head's amount and ETH figures, value and exact: signed as the row moved the wallet, out rows (sent,
+ *  unwrapped, queued, a wrap's stETH leg) negative, their ETH included; a transfer to self moves nothing, so
+ *  its figures read unsigned. */
+export function transferFigures(row: LidoHistoryRow, kind: LidoTransferKind) {
+  const sign = kind === "self" ? 0 : row.direction === "out" ? -1 : 1;
+  const figure = (raw: string) => ({
+    value: (sign || 1) * weiNumber(raw),
+    exact: `${sign < 0 ? "\u2212" : sign > 0 ? "+" : ""}${weiExact(raw)}`,
+  });
+  return { amount: figure(row.amount), eth: row.eth != null ? figure(row.eth) : null };
+}
+
 export function LidoTransferCard({
   row,
   kind,
@@ -66,20 +78,21 @@ export function LidoTransferCard({
   const ethProv = row.eth != null ? transferProv("eth", row, read) : null;
   const isTransfer = kind === "received" || kind === "sent";
   const out = row.direction === "out";
+  const figures = transferFigures(row, kind);
 
   // ── T1 ────────────────────────────────────────────────────────────────────
   const deltas: ChainTruthDelta[] = [
     {
-      value: out ? -amount : amount,
+      ...figures.amount,
       symbol: token.symbol,
       address: token.address,
       prov: amountProv,
       suffix: token.symbol,
     },
   ];
-  if (row.eth != null && ethProv)
+  if (figures.eth && ethProv)
     deltas.push({
-      value: out ? -weiNumber(row.eth) : weiNumber(row.eth),
+      ...figures.eth,
       symbol: ETH.symbol,
       prov: ethProv,
       label: HISTORY.worth,
@@ -95,6 +108,7 @@ export function LidoTransferCard({
             address: token.address,
             direction: isTransfer ? (out ? "left" : "right") : out ? "right" : "left",
             value: amount,
+            verb: HISTORY.leg[kind],
             ...(isTransfer ? { badge: "send" as const } : {}),
           },
         ];
