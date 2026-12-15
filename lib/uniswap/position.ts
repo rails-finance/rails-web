@@ -9,6 +9,7 @@
 
 import { nativeSymbols, uniDeployment, type UniChainId, type UniProtocol } from "./deployments";
 import type { BlockRef, UniPositionRead, UniToken, UniswapVersion } from "./types";
+import { v4HistoryState, type V4HistoryState } from "./v4-history";
 
 const Q128 = BigInt(2) ** BigInt(128);
 const U256 = BigInt(2) ** BigInt(256);
@@ -251,7 +252,13 @@ export interface PoolPosition {
     holdValue: number;
     nowWithEverything: number;
     events: { increase: number; decrease: number; collect: number };
+    /** V4: events whose fees one reading cannot split; `collected` and `nowWithEverything` are short
+     *  by those fees. 0 on V3. */
+    feesUnknown: number;
   } | null;
+  /** V4 with token amounts: the history's events and notes, or the count still being read, or the
+   *  failed read; null on V3 and where the answer carries no V4 amounts. */
+  v4History: V4HistoryState | null;
   pool30d: {
     fullRangeFees: number | null;
     balances: Amounts | null;
@@ -317,7 +324,9 @@ export function poolPosition(r: UniPositionRead, protocol: UniProtocol = "uniswa
     : null;
 
   const uncollected = px.value(Number(owed0), Number(owed1));
-  const h = r.history;
+  const v4History = v4HistoryState(r);
+  // Pending or failed, no total is drawn, whatever the answer holds.
+  const h = v4History && v4History.kind !== "read" ? null : r.history;
   const sinceDeposit =
     h && h.increase.length
       ? (() => {
@@ -333,6 +342,7 @@ export function poolPosition(r: UniPositionRead, protocol: UniProtocol = "uniswa
             // unpaid fees and every collection make the whole.
             nowWithEverything: valueNow + uncollected + px.value(c0, c1),
             events: { increase: h.increase.length, decrease: h.decrease.length, collect: h.collect.length },
+            feesUnknown: v4History?.kind === "read" ? v4History.feesUnknown : 0,
           };
         })()
       : null;
@@ -419,6 +429,7 @@ export function poolPosition(r: UniPositionRead, protocol: UniProtocol = "uniswa
       (r.opened !== null && r.opened.time > r.then.time) || (past !== null && past.positionLiquidity === null),
     daysInRange,
     sinceDeposit,
+    v4History,
     pool30d: {
       fullRangeFees,
       balances:

@@ -8,7 +8,8 @@ import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { uniDeployment, type UniDeployment } from "@/lib/uniswap/deployments";
 import type { PoolPosition } from "@/lib/uniswap/position";
 import { dayGridPhrase, type UniPositionRead, type UniToken } from "@/lib/uniswap/types";
-import { TERMS, type RowKey } from "@/lib/uniswap/words";
+import type { V4EventRow } from "@/lib/uniswap/v4-history";
+import { TERMS, V4_HISTORY, type RowKey } from "@/lib/uniswap/words";
 
 /** The contracts a deployment's receipts name (lib/uniswap/deployments.ts). */
 function uniContracts(d: UniDeployment) {
@@ -362,6 +363,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       const sd = p.sinceDeposit;
       if (!sd) return null;
       const through = historyThrough(c);
+      if (p.v4History?.kind === "read") return v4AgainstProv(c, sd, p.v4History.events.length);
       return {
         kind: "derived",
         pclass: "emitted",
@@ -454,6 +456,94 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
     default:
       return null;
   }
+}
+
+/** V4's Against deposits: the position's ModifyLiquidity events with their worked-out amounts. */
+function v4AgainstProv(
+  c: UniReceiptContext,
+  sd: NonNullable<PoolPosition["sinceDeposit"]>,
+  events: number,
+): Provenance {
+  const { p, r } = c;
+  const Q = p.quote.symbol;
+  const through = historyThrough(c);
+  return {
+    kind: "derived",
+    pclass: "emitted",
+    source: { block: r.head.block },
+    summary: `Against deposits — ${events} ModifyLiquidity events of token id ${p.id} ${historyWhere(c)}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}, each with its token amounts worked out from its liquidity change and the pool's price before it, and the fees it settled. What was put in is valued at the pool's price now; a withdrawal pays out its tokens and fees together.${sd.feesUnknown > 0 ? ` The fees of ${sd.feesUnknown} of the events cannot be split from one reading at their block, so their payout is the principal alone and the total is short by those fees.` : ""}`,
+    contract: positionContract(c),
+    via: historyVia(c),
+    formula: "(worth now + uncollected + every payout) ÷ deposits valued now − 1",
+    inputs: [
+      derived(`put in, ${p.base.symbol} and ${Q}`, `${fig(sd.deposited.base)}, ${fig(sd.deposited.quote)}`),
+      derived(`paid out, ${p.base.symbol} and ${Q}`, `${fig(sd.collected.base)}, ${fig(sd.collected.quote)}`),
+      derived(`if held, ${Q}`, fig(sd.holdValue)),
+      derived(`all of it now, ${Q}`, fig(sd.nowWithEverything)),
+      ...(sd.feesUnknown > 0 ? [derived("events with fees not known", String(sd.feesUnknown))] : []),
+    ],
+  };
+}
+
+/** Where a V4 event's price came from, in the receipt's words. */
+function priceSource(e: V4EventRow): string {
+  const pr = e.v4.price;
+  if (pr.source === "slot0")
+    return `getSlot0 at block ${n(pr.block)}, the start of block ${n(e.block)}, since no Swap or Initialize of the pool precedes the event in its block`;
+  const log = pr.source === "swap" ? "the pool's Swap log" : "the pool's Initialize log";
+  return `${log} at log index ${pr.logIndex ?? "–"} of tx ${pr.txHash ?? "–"} in the same block, the last to precede the event`;
+}
+
+/** The fees part of a V4 event's receipt. */
+function feesSentence(e: V4EventRow, events: readonly V4EventRow[]): string {
+  const v = e.v4;
+  const b = e.blockFees;
+  if (v.feesSplit === "unknown")
+    return `The position's liquidity changed between its events in block ${n(e.block)}, and getPositionInfo gives one reading at the block, so this event's fees cannot be split and its payout is the principal alone.`;
+  if (b && b.carries)
+    return `getPositionInfo gives one reading for the position's ${b.events} events in block ${n(e.block)}, so their fees stand here as one total, ${v.fees0}, ${v.fees1} raw. The chain floors each event's share, so the total is within ${b.events - 1} wei of what the ${b.events} events collected, never under it.`;
+  if (b) {
+    const carrier = events.find((x) => x.n === b.carrier);
+    return `Its fees are counted in the block's total on event ${b.carrier}${carrier ? `, log index ${carrier.v4.logIndex}` : ""}.`;
+  }
+  return `Its fees are the liquidity before it times the growth of fees inside the range since the last event, from getPositionInfo at block ${n(e.block)}: ${v.fees0}, ${v.fees1} raw.`;
+}
+
+/** A V4 event's receipt: the price used and where it came from, the amounts, the fees and the hook. */
+export function v4EventProv(e: V4EventRow, events: readonly V4EventRow[], c: UniReceiptContext): Provenance {
+  const { p, r } = c;
+  const v = e.v4;
+  const tok = (raw: string | null, t: UniToken) =>
+    raw === null ? "–" : fig(Number(raw) / 10 ** t.decimals) + ` ${t.symbol}`;
+  const change =
+    e.kind === "collect"
+      ? "changed no liquidity and paid out the fees"
+      : `${e.kind === "increase" ? "added" : "removed"} liquidity ${e.liquidity} between ticks ${r.tickLower} and ${r.tickUpper}`;
+  return {
+    kind: "derived",
+    pclass: "emitted",
+    source: { block: e.block, txHash: v.txHash },
+    summary: `${V4_HISTORY.kind[e.kind]}, event ${e.n} — the position's ModifyLiquidity at block ${n(e.block)} (tx ${v.txHash}, log index ${v.logIndex}) ${change}. Its token amounts are worked out from that change, rounded as the PoolManager rounds them, at the pool's price before it: ${priceSource(e)}. ${feesSentence(e, events)}${v.hookDelta ? " The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts by the hook's delta." : ""}`,
+    contract: positionContract(c),
+    via: `${historyVia(c)}; the pool's logs in block ${n(e.block)}${v.price.source === "slot0" ? ` and getSlot0 at block ${n(v.price.block)}` : ""}`,
+    formula:
+      "Uniswap's amounts for the liquidity change over [√Pa, √Pb] at √P, with the case chosen by the pool's tick",
+    inputs: [
+      chain(
+        "ModifyLiquidity · liquidityDelta",
+        e.kind === "collect" ? "0" : `${e.kind === "increase" ? "" : "−"}${e.liquidity}`,
+      ),
+      chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+      chain(`price · sqrtPriceX96 (${v.price.source})`, v.price.sqrtPriceX96),
+      chain(`price · tick (${v.price.source})`, String(v.price.tick)),
+      derived("amount0, amount1, raw", `${e.amount0}, ${e.amount1}`),
+      derived(`${r.token0.symbol}, ${r.token1.symbol}`, `${tok(e.amount0, r.token0)}, ${tok(e.amount1, r.token1)}`),
+      derived(`fees, ${v.feesSplit}`, v.fees0 === null ? "not known" : `${v.fees0}, ${v.fees1}`),
+      ...(v.callerDelta0 !== null
+        ? [derived("callerDelta0, callerDelta1, raw", `${v.callerDelta0}, ${v.callerDelta1}`)]
+        : []),
+    ],
+  };
 }
 
 /** What the section's read stamp lists as read. */
