@@ -61,7 +61,7 @@ import { ReadStamp } from "@/components/wallet/read-stamp";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
-import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, type ChainId } from "@/lib/shared/chains";
+import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
 import type { CowWalletEntry } from "@/lib/cow/types";
 import type { WalletFamilyRead, WalletRead } from "@/lib/wallet/types";
@@ -885,10 +885,11 @@ export function WalletView({
           )}
 
           {/* How Arbitrum positions come to show: kept under a focus that takes in
-            Arbitrum, the only guidance there is for it. */}
-          {!read.error && (!chosen || chosen.arbitrum) && (!focused || scope.chains.includes(ARBITRUM_CHAIN_ID)) && (
-            <ArbitrumNote address={address} />
-          )}
+            Arbitrum, the only guidance there is for it; none while Arbitrum is out of SHOWN_CHAINS (chains.ts). */}
+          {!read.error &&
+            isShownChain(ARBITRUM_CHAIN_ID) &&
+            (!chosen || chosen.arbitrum) &&
+            (!focused || scope.chains.includes(ARBITRUM_CHAIN_ID)) && <ArbitrumNote address={address} />}
 
           {missing.length > 0 && all.length > 0 && (
             <p className="text-xs text-rb-500" data-wallet-unanswered="">

@@ -154,6 +154,7 @@ globalThis.fetch = async (input) => {
 };
 
 const { protocolForSession } = await import("../../lib/shared/protocols.ts");
+const { isShownChain } = await import("../../lib/shared/chains.ts");
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
 /** The flags as protocols.ts has them today. */
 const FLAGS = Object.fromEntries(SESSIONS.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
@@ -372,7 +373,7 @@ test("one protocol chosen: every launched module is read for the pills, and only
 
 // ── The empty state's lines ──────────────────────────────────────────────
 
-test("the empty state names the launched families read at visit by chain, and none while none is", () => {
+test("the empty state names the launched families read at visit by chain, and none while none is (shown chains)", () => {
   assert.deepEqual(
     WALLET_VISIT_FAMILIES.map((m) => m.id),
     SESSIONS,
@@ -384,17 +385,21 @@ test("the empty state names the launched families read at visit by chain, and no
   reset();
   assert.equal(walletVisitLine(), "Fluid on Base; Lido on Ethereum");
   const line = walletFamiliesLine();
-  assert.match(line, /Aave V3, Compound V3 and Morpho Blue on Arbitrum once the wallet has been opened there/);
-  assert.match(line, /; Euler V2 on Arbitrum(;|$)/);
+  // A chain outside SHOWN_CHAINS (chains.ts) is named nowhere in the line.
+  if (isShownChain(42161)) {
+    assert.match(line, /Aave V3, Compound V3 and Morpho Blue on Arbitrum once the wallet has been opened there/);
+    assert.match(line, /; Euler V2 on Arbitrum(;|$)/);
+  } else assert.doesNotMatch(line, /Arbitrum/);
   // An unlaunched explorer is left out (Euler V2 on Base; the eight of decision 0076).
   assert.doesNotMatch(line, /Euler V2[^;]* on Base/);
   assert.doesNotMatch(line, /Ebisu|Asymmetry|Basedollar|Frankencoin|PWN|Seamless/);
-  assert.match(line, /Moonwell and [^;]* on Base/);
+  if (isShownChain(8453)) assert.match(line, /Moonwell and [^;]* on Base/);
+  else assert.doesNotMatch(line, / on Base/);
   assert.match(line, /Alchemix[^;]* on Ethereum/);
   const ethereum = line.split("; ").find((g) => g.endsWith(" on Ethereum"));
   const base = line.split("; ").find((g) => g.endsWith(" on Base"));
   assert.doesNotMatch(ethereum, /Moonwell/);
-  assert.doesNotMatch(base, /Alchemix/);
+  if (isShownChain(8453)) assert.doesNotMatch(base, /Alchemix/);
 });
 
 // ── Euler V2 on Arbitrum ─────────────────────────────────────────────────

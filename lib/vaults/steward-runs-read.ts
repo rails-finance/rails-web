@@ -10,6 +10,7 @@
 // SERVER-ONLY: the reads use RAILS_API_URL and the bearer token.
 
 import "server-only";
+import { isShownChain } from "@/lib/shared/chains";
 import { fetchMetaMorphoRoles } from "@/lib/api/fetch-metamorpho-changes";
 import { loadVaultIndex } from "@/lib/vaults/index-read";
 import { vaultIndexHref, vaultIndexProtocol } from "@/lib/vaults/index-rosters";
@@ -27,7 +28,8 @@ export type StewardRunsRead =
     }
   | { kind: "unread" };
 
-const CHAINS = [1, 8453] as const;
+/** The chains whose roles route is read, those in SHOWN_CHAINS (chains.ts). */
+const CHAINS = ([1, 8453] as const).filter(isShownChain);
 
 /** Null where the steward is no MetaMorpho curator or owner (a Maple pool delegate) or the record is unread. */
 export async function loadStewardRuns(record: StewardRecordRead): Promise<StewardRunsRead | null> {

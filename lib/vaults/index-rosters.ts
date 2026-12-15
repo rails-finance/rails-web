@@ -1,7 +1,7 @@
 // The rosters the cross-protocol vault index reads (rails-ops ui-jobs 39), as
 // the page and its rows name them. Client-safe: the read is lib/vaults/index-read.ts.
 
-import { CHAINS, type ChainId } from "@/lib/shared/chains";
+import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { isUnlaunchedPath, protocolForPathname } from "@/lib/shared/protocols";
 import type { VaultSummary } from "@/lib/vaults/summary";
 import type { ServerRead } from "@/lib/shared/server-head-read";
@@ -65,8 +65,9 @@ export function listedIndexRosters(
   return VAULT_INDEX_ROSTERS.filter((r) => !gated(r) || isLaunched(vaultIndexRosterHref(r.protocol, r.chainId)));
 }
 
-/** The rosters the index lists today. */
-export const VAULT_INDEX_LISTED = () => listedIndexRosters((href) => !isUnlaunchedPath(href));
+/** The rosters the index lists today: none on a chain outside SHOWN_CHAINS (chains.ts). */
+export const VAULT_INDEX_LISTED = () =>
+  listedIndexRosters((href) => !isUnlaunchedPath(href)).filter((r) => isShownChain(r.chainId));
 
 /** A roster's key: its protocol and chain. */
 export const vaultIndexRosterKey = (r: { protocol: VaultIndexProtocol; chainId: number }) =>
@@ -182,7 +183,8 @@ export function vaultIndexHref(v: VaultSummary): string {
  *  roster it reads is: while one is flagged `unlaunched` the index serves at
  *  its URL and the rosters' heads link it, as an unlaunched roster does. */
 export function vaultIndexLaunched(): boolean {
-  return VAULT_INDEX_ROSTERS.filter((r) => !gated(r)).every(
+  // A roster on a chain outside SHOWN_CHAINS (chains.ts) holds nothing back.
+  return VAULT_INDEX_ROSTERS.filter((r) => !gated(r) && isShownChain(r.chainId)).every(
     (r) => !isUnlaunchedPath(vaultIndexRosterHref(r.protocol, r.chainId)),
   );
 }

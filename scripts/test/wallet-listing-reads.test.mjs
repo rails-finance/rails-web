@@ -170,6 +170,9 @@ const signal = () => new AbortController().signal;
 // The three forks are off the site (decision 0076): their deposits are read only while launched,
 // so these tests launch them in memory, and the test after them checks the read while they are off.
 const { protocolForSession } = await import("../../lib/shared/protocols.ts");
+const { CHAINS, isShownChain } = await import("../../lib/shared/chains.ts");
+// Whether a chain slug names a chain in SHOWN_CHAINS (chains.ts).
+const shownSlug = (slug) => Object.values(CHAINS).some((c) => c.slug === slug && isShownChain(c.id));
 const FORKS = ["ebisu", "asymmetry", "basedollar"];
 for (const f of FORKS) delete protocolForSession(f).unlaunched;
 test.after(() => {
@@ -223,7 +226,7 @@ test("an unlaunched fork's deposits are not read", async () => {
   }
 });
 
-test("the page hides the stored rows of the eight explorers off the site, by chain and family", async () => {
+test("the page hides the stored rows of the eight explorers off the site, by chain and family (shown chains)", async () => {
   const { rowOnWallet } = await import("../../lib/wallet/read-wallet.ts");
   const row = (chain, family, kind) => ({ ...noPageRow(family), chain, ...(kind ? { kind } : {}) });
   const off = [
@@ -237,12 +240,15 @@ test("the page hides the stored rows of the eight explorers off the site, by cha
     ["base", "alchemix"],
     ["base", "seamless"],
   ];
-  const on = [
+  const onSite = [
     ["base", "moonwell"],
     ["ethereum", "alchemix"],
     ["ethereum", "lido-lend"],
     ["ethereum", "aave-v3"],
   ];
+  // A row on a chain outside SHOWN_CHAINS (chains.ts) is hidden too.
+  const on = onSite.filter(([c]) => shownSlug(c));
+  off.push(...onSite.filter(([c]) => !shownSlug(c)));
   const saved = FORKS.map((f) => [f, protocolForSession(f).unlaunched]);
   for (const f of FORKS) protocolForSession(f).unlaunched = true;
   try {
@@ -322,7 +328,8 @@ const NAMES = [
   "Liquity V2 Stability Pool deposits",
   "Ebisu Stability Pool deposits",
   "Asymmetry Stability Pool deposits",
-  "Basedollar Stability Pool deposits",
+  // Basedollar reads Base: named while SHOWN_CHAINS (chains.ts) holds it.
+  ...(shownSlug("base") ? ["Basedollar Stability Pool deposits"] : []),
 ];
 
 test("a listing past its deadline: the reads that answered keep their rows, the hung one is named and stopped", async () => {
@@ -613,14 +620,15 @@ test("V1 stake head: the LUSD fees at $1 and the ETH fees at the read's PriceFee
   assert.equal(noPrice.positions[0].headRead, "failed");
 });
 
-test("the summary request opts in to every family and chain", async () => {
+test("the summary request opts in to every family and chain (shown chains)", async () => {
   summaryUrls = [];
   await readSummary(W, signal());
   await readWalletCounts("0x00000000000000000000000000000000000a11ce");
   assert.ok(summaryUrls.length >= 1);
   for (const u of summaryUrls) {
     assert.equal(u.searchParams.get("families"), "all");
-    assert.equal(u.searchParams.get("chains"), "ethereum,base,arbitrum,sepolia");
+    // The chains in SHOWN_CHAINS (chains.ts), in the page's order.
+    assert.equal(u.searchParams.get("chains"), ["ethereum", "base", "arbitrum", "sepolia"].filter(shownSlug).join(","));
     assert.ok(u.searchParams.get("limit"));
     assert.ok(u.searchParams.get("former"));
   }

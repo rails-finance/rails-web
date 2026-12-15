@@ -63,6 +63,7 @@ const { walletPresenceEntries, walletPresence, presenceDeps, readWalletUncached,
   "../../lib/wallet/read-wallet.ts"
 );
 const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
+const { isShownChain } = await import("../../lib/shared/chains.ts");
 
 const SESSIONS = WALLET_VISIT_FAMILIES.map((m) => m.id);
 const FLAGS = Object.fromEntries(SESSIONS.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
@@ -243,54 +244,71 @@ test("a position read at visit is marked so its stamp says so (0073 point 3)", a
   }
 });
 
-test("a liquidity source whose check finds nothing makes no read; one that holds reads its route", async () => {
-  // Base answers nothing; every other chain holds.
-  presenceDeps.multicall = async (chainId, contracts) =>
-    contracts.map((c) => ({
-      status: "success",
-      result: c.functionName === "balanceOf" && chainId !== 8453 ? BigInt(1) : nothing(c),
-    }));
-  const { readWalletLiquidity } = await import("../../lib/wallet/liquidity/read-liquidity.ts");
-  const owner = "0x00000000000000000000000000000000000000c4";
-  full.length = 0;
-  await readWalletLiquidity(owner, undefined, Date.now());
-  const routes = full.filter((u) => u.includes(owner));
-  // Uniswap V3 on Base: no read.
-  assert.ok(!routes.some((u) => u.startsWith("/api/at-block/uniswap/") && u.includes("chain=8453")), routes.join(" "));
-  // Uniswap on Ethereum holds and reads; Aerodrome has no check and reads as before.
-  assert.ok(
-    routes.some((u) => u.startsWith("/api/at-block/uniswap/") && !u.includes("chain=")),
-    routes.join(" "),
-  );
-  assert.ok(
-    routes.some((u) => u.startsWith("/api/at-block/aerodrome/")),
-    routes.join(" "),
-  );
-});
+// The read takes the sources on a chain in SHOWN_CHAINS (chains.ts); this case needs Base's.
+test(
+  "a liquidity source whose check finds nothing makes no read; one that holds reads its route",
+  {
+    skip: !isShownChain(8453) && "Base is paused (SHOWN_CHAINS)",
+  },
+  async () => {
+    // Base answers nothing; every other chain holds.
+    presenceDeps.multicall = async (chainId, contracts) =>
+      contracts.map((c) => ({
+        status: "success",
+        result: c.functionName === "balanceOf" && chainId !== 8453 ? BigInt(1) : nothing(c),
+      }));
+    const { readWalletLiquidity } = await import("../../lib/wallet/liquidity/read-liquidity.ts");
+    const owner = "0x00000000000000000000000000000000000000c4";
+    full.length = 0;
+    await readWalletLiquidity(owner, undefined, Date.now());
+    const routes = full.filter((u) => u.includes(owner));
+    // Uniswap V3 on Base: no read.
+    assert.ok(
+      !routes.some((u) => u.startsWith("/api/at-block/uniswap/") && u.includes("chain=8453")),
+      routes.join(" "),
+    );
+    // Uniswap on Ethereum holds and reads; Aerodrome has no check and reads as before.
+    assert.ok(
+      routes.some((u) => u.startsWith("/api/at-block/uniswap/") && !u.includes("chain=")),
+      routes.join(" "),
+    );
+    assert.ok(
+      routes.some((u) => u.startsWith("/api/at-block/aerodrome/")),
+      routes.join(" "),
+    );
+  },
+);
 
-test("a chain whose check failed is asked again alone; the other answers are kept", async () => {
-  const asked = [];
-  let down = true;
-  presenceDeps.multicall = async (chainId, contracts) => {
-    asked.push(chainId);
-    if (chainId === 42161 && down) throw new Error("no Arbitrum RPC");
-    return contracts.map((c) => ({ status: "success", result: nothing(c) }));
-  };
-  const owner = "0x00000000000000000000000000000000000000d5";
-  const first = await walletPresence(owner);
-  assert.equal(first.get("uniswap:42161"), "failed");
-  const chains = asked.length;
-  assert.ok(chains > 1);
-  asked.length = 0;
-  down = false;
-  const second = await walletPresence(owner);
-  assert.deepEqual(asked, [42161]);
-  assert.equal(second.get("uniswap:42161"), "empty");
-  assert.equal(second.get("uniswap:8453"), "empty");
-  asked.length = 0;
-  await walletPresence(owner);
-  assert.deepEqual(asked, []);
-});
+// The check asks the sources on a chain in SHOWN_CHAINS (chains.ts); this case needs Base's and Arbitrum's.
+test(
+  "a chain whose check failed is asked again alone; the other answers are kept",
+  {
+    skip: !(isShownChain(8453) && isShownChain(42161)) && "Base and Arbitrum are paused (SHOWN_CHAINS)",
+  },
+  async () => {
+    const asked = [];
+    let down = true;
+    presenceDeps.multicall = async (chainId, contracts) => {
+      asked.push(chainId);
+      if (chainId === 42161 && down) throw new Error("no Arbitrum RPC");
+      return contracts.map((c) => ({ status: "success", result: nothing(c) }));
+    };
+    const owner = "0x00000000000000000000000000000000000000d5";
+    const first = await walletPresence(owner);
+    assert.equal(first.get("uniswap:42161"), "failed");
+    const chains = asked.length;
+    assert.ok(chains > 1);
+    asked.length = 0;
+    down = false;
+    const second = await walletPresence(owner);
+    assert.deepEqual(asked, [42161]);
+    assert.equal(second.get("uniswap:42161"), "empty");
+    assert.equal(second.get("uniswap:8453"), "empty");
+    asked.length = 0;
+    await walletPresence(owner);
+    assert.deepEqual(asked, []);
+  },
+);
 
 test("a module's note reaches its family read; Fluid on Base names a read cut at 200", async () => {
   const { readVisitFamilies } = await import("../../lib/wallet/families/visit.ts");

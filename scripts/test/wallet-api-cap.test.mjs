@@ -402,6 +402,8 @@ const { API_CONCURRENCY, apiHop, apiSlot, inWalletRead, isPastReadDeadline } = a
 const { routeGate } = await import("../../lib/sources/api/route-gate.ts");
 const { protocolForSession } = await import("../../lib/shared/protocols.ts");
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
+const { isShownChain } = await import("../../lib/shared/chains.ts");
+const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
 
 const HELD = [...VISIT_HELD_OFF];
 // The eight explorers off the site (decision 0076): their wallet reads are made only while they are launched.
@@ -452,7 +454,6 @@ test("a many-family wallet read with the Liquidity section beside it holds the a
     "/api/at-block/morpho/position",
     "/api/at-block/liquity-fork/state",
     "/api/oracle/liquity-v2",
-    "/api/at-block/euler/positions",
     "/api/sky-savings/positions",
     "/api/alchemix/positions",
     "/api/fx/positions",
@@ -462,11 +463,13 @@ test("a many-family wallet read with the Liquidity section beside it holds the a
     "/api/polaris/reserve-loans",
     "/api/polaris/stability-pool",
     "/api/vaults/positions",
-    "/api/moonwell-base/positions",
+    // Euler V2 and Moonwell read Base or Arbitrum alone: asked while SHOWN_CHAINS (chains.ts) holds one.
+    ...(isShownChain(8453) || isShownChain(42161) ? ["/api/at-block/euler/positions"] : []),
+    ...(isShownChain(8453) ? ["/api/moonwell-base/positions"] : []),
   ])
     assert.ok(seen.has(p), `${p} was asked`);
-  // Eight owner routes, one per explorer and chain.
-  assert.equal(liquidity.sources.length, 8);
+  // One owner route per explorer and chain shown: eight with Base and Arbitrum in SHOWN_CHAINS (chains.ts).
+  assert.equal(liquidity.sources.length, LIQUIDITY_SOURCES.length);
   for (const s of liquidity.sources) assert.equal(s.state, "failed", `${s.key} answered 404 and still completed`);
 });
 

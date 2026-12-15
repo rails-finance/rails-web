@@ -24,7 +24,7 @@
 import "server-only";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { LAUNCHED_PROTOCOLS } from "@/lib/shared/protocols";
-import { BASE_CHAIN_ID, CHAINS, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { BASE_CHAIN_ID, CHAINS, MAINNET_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { loadMetaMorphoVaultRoster } from "@/lib/metamorpho/vault-roster";
 import { iporFusionRoster, type IporFusionChainId } from "@/lib/ipor-fusion/vault-roster";
 import { VAULT_INDEX_LISTED } from "@/lib/vaults/index-rosters";
@@ -102,27 +102,39 @@ function censusSize(c: CensusRow | undefined): number {
 }
 
 export async function buildSearchIndex(): Promise<SearchIndexWire> {
+  // Base's MetaMorpho roster is read and listed only while Base is in SHOWN_CHAINS (chains.ts).
+  const baseOn = isShownChain(BASE_CHAIN_ID);
   const [morpho, morphoEth, yearn, baseCensus, ethCensus, ethMorphoCensus] = await Promise.all([
-    loadMetaMorphoVaultRoster(BASE_CHAIN_ID),
+    baseOn ? loadMetaMorphoVaultRoster(BASE_CHAIN_ID) : null,
     loadMetaMorphoVaultRoster(MAINNET_CHAIN_ID),
     loadYearnVaultRoster(),
-    loadCensus(BASE_CHAIN_ID),
+    baseOn ? loadCensus(BASE_CHAIN_ID) : ([] as CensusRow[]),
     loadCensus(MAINNET_CHAIN_ID),
     loadCensus(MAINNET_CHAIN_ID, "morpho"),
   ]);
   const base = chainName(BASE_CHAIN_ID);
   const eth = chainName(MAINNET_CHAIN_ID);
-  // The rosters, by the index a vault row names.
-  const rosters: WireRoster[] = [
-    ["Morpho", base, `${baseVaultRosterHref()}/`, 1],
-    ["Aave", eth, `${ethereumVaultRosterHref()}/`, 1],
-    ["Yearn", eth, `${yearnVaultRosterHref()}/`, 1],
-    ["Maple", eth, maplePoolsHref(), 0],
+  // The rosters by key; a vault row names its roster's index in `rosters`.
+  const keyed: [string, WireRoster][] = [
+    ["morpho-base", ["Morpho", base, `${baseVaultRosterHref()}/`, 1]],
+    ["aave", ["Aave", eth, `${ethereumVaultRosterHref()}/`, 1]],
+    ["yearn", ["Yearn", eth, `${yearnVaultRosterHref()}/`, 1]],
+    ["maple", ["Maple", eth, maplePoolsHref(), 0]],
     // sBOLD is no explorer's product (ui-jobs 765): its row says what it is.
-    ["ERC-4626 vault", eth, SBOLD_PAGE_PATH, 0],
-    ["Morpho", eth, `${metaMorphoVaultRosterHref(MAINNET_CHAIN_ID)}/`, 1],
+    ["sbold", ["ERC-4626 vault", eth, SBOLD_PAGE_PATH, 0]],
+    ["morpho-eth", ["Morpho", eth, `${metaMorphoVaultRosterHref(MAINNET_CHAIN_ID)}/`, 1]],
   ];
-  const [MORPHO, AAVE, YEARN, MAPLE, SBOLD, MORPHO_ETH] = [0, 1, 2, 3, 4, 5];
+  const listedRosters = keyed.filter(([k]) => baseOn || k !== "morpho-base");
+  const rosters: WireRoster[] = listedRosters.map(([, r]) => r);
+  const rosterAt = (key: string) => listedRosters.findIndex(([k]) => k === key);
+  const [MORPHO, AAVE, YEARN, MAPLE, SBOLD, MORPHO_ETH] = [
+    "morpho-base",
+    "aave",
+    "yearn",
+    "maple",
+    "sbold",
+    "morpho-eth",
+  ].map(rosterAt);
   const row = (name: string, symbol: string, asset: string, roster: number, address: string): WireVault => [
     name,
     symbol === name ? "" : symbol,
@@ -134,7 +146,7 @@ export async function buildSearchIndex(): Promise<SearchIndexWire> {
   const baseByVault = new Map(baseCensus.map((c) => [c.vault.toLowerCase(), c]));
   const sized: { row: WireVault; size: number }[] = [];
 
-  for (const v of morpho.vaults) {
+  for (const v of morpho?.vaults ?? []) {
     const c = baseByVault.get(v.address);
     sized.push({ row: row(v.name, v.symbol, c?.assetSymbol ?? "", MORPHO, v.address), size: censusSize(c) });
   }

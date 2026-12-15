@@ -1,3 +1,10 @@
+// Two jobs, in this order.
+//
+// A chain the site does not show (SHOWN_CHAINS, lib/shared/chains.ts): its explorer routes and
+// its /coverage and /status pages are rewritten to the paused page (lib/shared/chain-pause.ts),
+// so none of the hidden page's server code runs. The matcher names every non-Ethereum chain's
+// routes; the check below decides, so a chain back in SHOWN_CHAINS passes through untouched.
+//
 // A wallet search on the Liquity V2 family's listings opens the wallet page
 // (ui-jobs 738): a listing URL whose `?q=` names a whole address or an ENS
 // name redirects to /wallet/<wallet>?protocol=<family>, so an old shared link
@@ -7,6 +14,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readListQuery } from "@/lib/shared/list-filter";
 import { walletSearchHref } from "@/lib/wallet/wallet-filters";
+import { PAUSED_PREFIX, pausedChainOfPath } from "@/lib/shared/chain-pause";
 
 /** Each listing's path and the wallet page's protocol for it. */
 const LISTINGS: Record<string, string> = {
@@ -22,7 +30,9 @@ const LISTINGS: Record<string, string> = {
 
 export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
-  const href = walletSearchHref(LISTINGS[pathname.replace(/\/$/, "")], readListQuery(searchParams));
+  const path = pathname.replace(/\/$/, "") || "/";
+  if (pausedChainOfPath(path)) return NextResponse.rewrite(new URL(`${PAUSED_PREFIX}${path}`, request.url));
+  const href = walletSearchHref(LISTINGS[path], readListQuery(searchParams));
   return href ? NextResponse.redirect(new URL(href, request.url)) : NextResponse.next();
 }
 
@@ -34,7 +44,13 @@ export const config = {
     "/ethereum/ebisu/stability-pool",
     "/ethereum/asymmetry",
     "/ethereum/asymmetry/stability-pool",
-    "/base/basedollar",
-    "/base/basedollar/stability-pool",
+    "/base",
+    "/base/:path*",
+    "/arbitrum",
+    "/arbitrum/:path*",
+    "/sepolia",
+    "/sepolia/:path*",
+    "/coverage/:chain",
+    "/status/:chain",
   ],
 };

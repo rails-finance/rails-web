@@ -78,7 +78,7 @@ import {
   type WalletCountsChain,
   type WalletCountsPosition,
 } from "@/lib/wallet/summary-counts";
-import { CHAINS, type ChainId } from "@/lib/shared/chains";
+import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { countsOf, summaryPositions, trailWithVisited } from "@/lib/wallet/trail-counts";
 import { publicErrorMessage } from "@/lib/api/public-error";
 import { explorerName, PROTOCOLS } from "@/lib/shared/protocols";
@@ -176,15 +176,18 @@ export const explorerOf = (f: FamilyModule) => {
 
 /** Whether a module's explorer is launched. The roster's `unlaunched` is the one switch, read at
  *  each call, so the wallet page shows and counts the stored rows of launched explorers only
- *  (decision 0076). */
-export const moduleOnWallet = (f: FamilyModule): boolean => !explorerOf(f)?.unlaunched;
+ *  (decision 0076). A module on a chain outside SHOWN_CHAINS (chains.ts) is off too. */
+export const moduleOnWallet = (f: FamilyModule): boolean => isShownChain(f.chain) && !explorerOf(f)?.unlaunched;
 
 /** The modules whose explorer is unlaunched, worked out once for a read. */
 export const hiddenModules = (): FamilyModule[] => WALLET_FAMILIES.filter((f) => !moduleOnWallet(f));
 
+/** Whether a chain slug names a chain in SHOWN_CHAINS (chains.ts). */
+const shownSlug = (slug: string): boolean => Object.values(CHAINS).some((c) => c.slug === slug && isShownChain(c.id));
+
 /** The chains the wallet page reads. Arc and Optimism are left out (decision 0078): rails-server
  *  still stores Arc rows, and the page shows none of them. */
-const WALLET_CHAINS: readonly string[] = ["ethereum", "base", "arbitrum", "sepolia"];
+const WALLET_CHAINS: readonly string[] = ["ethereum", "base", "arbitrum", "sepolia"].filter(shownSlug);
 
 /** Whether the page shows a stored row: one on a chain it reads, and not one a module of an
  *  unlaunched explorer takes (its chain and family). */
@@ -823,7 +826,9 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
 }
 
 /** A chain id as the counts name it ("base"); none for a chain they do not count, Sepolia among them. */
-const COUNTED_CHAINS = new Set<string>(["ethereum", "base", "arbitrum"] satisfies WalletCountsChain[]);
+const COUNTED_CHAINS = new Set<string>(
+  (["ethereum", "base", "arbitrum"] satisfies WalletCountsChain[]).filter(shownSlug),
+);
 const slugOf = (id: ChainId): WalletCountsChain | undefined => {
   const slug = CHAINS[id]?.slug;
   return slug && COUNTED_CHAINS.has(slug) ? (slug as WalletCountsChain) : undefined;

@@ -14,8 +14,12 @@ import { chainOfSlug } from "@/lib/shared/asset-roster";
 import { FROM_PARAM, parseVia, safeFrom, VIA_PARAM } from "@/lib/shared/asset-via";
 import { ASSETS_SEGMENT, canonicalExplorer, protocolAssetsHref } from "@/lib/shared/assets-by-protocol";
 import { PROTOCOLS } from "@/lib/shared/protocols";
+import { isShownChain } from "@/lib/shared/chains";
 
-const WITH_ASSETS = PROTOCOLS.filter((p) => p.subPages.some((s) => s.segment === ASSETS_SEGMENT));
+// An explorer on a chain outside SHOWN_CHAINS (chains.ts) is never a destination.
+const WITH_ASSETS = PROTOCOLS.filter(
+  (p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT),
+);
 const ORDER = WITH_ASSETS.map((p) => p.id);
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ chain: string; token: string }> }) {

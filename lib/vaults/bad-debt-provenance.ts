@@ -5,7 +5,20 @@
 // at the block before the liquidation (lib/vaults/bad-debt-episodes.ts).
 
 import type { Provenance } from "@/components/shared/provenance";
-import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
+import {
+  BASE_CHAIN_ID,
+  MAINNET_CHAIN_ID,
+  chainMeta,
+  explorerUrl,
+  isShownChain,
+  type ChainId,
+} from "@/lib/shared/chains";
+
+/** The chains a steward's MetaMorpho vaults are read on, those in SHOWN_CHAINS (chains.ts). */
+const STEWARD_CHAINS = ([BASE_CHAIN_ID, MAINNET_CHAIN_ID] as ChainId[])
+  .filter(isShownChain)
+  .map((id) => chainMeta(id).name)
+  .join(" and ");
 import type { BadDebtEpisode } from "@/lib/vaults/bad-debt-episodes";
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -140,7 +153,7 @@ export const badDebtPartProv = (e: BadDebtEpisode): Provenance => ({
 export const badDebtCountProv = (count: number, vaults: number, markets: number, reads: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `Liquidations with bad debt in its vaults — ${n(count)} Liquidate logs with badDebtAssets above zero, in the ${n(markets)} markets the withdraw queues of this steward's ${n(vaults)} MetaMorpho vaults on Base and Ethereum hold now, where one of those vaults held supply shares at the block before. ${n(reads)} at-block reads, one per block with bad debt. Markets a vault has left are not checked.`,
+  summary: `Liquidations with bad debt in its vaults — ${n(count)} Liquidate logs with badDebtAssets above zero, in the ${n(markets)} markets the withdraw queues of this steward's ${n(vaults)} MetaMorpho vaults on ${STEWARD_CHAINS} hold now, where one of those vaults held supply shares at the block before. ${n(reads)} at-block reads, one per block with bad debt. Markets a vault has left are not checked.`,
   via: "Rails index · Liquidate logs per market (S1) · Morpho.position and Morpho.market @ block − 1",
   formula: "count(Liquidate where badDebtAssets > 0 and vault supply shares at block − 1 > 0)",
   verify: {

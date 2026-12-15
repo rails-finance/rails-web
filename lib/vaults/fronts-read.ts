@@ -9,6 +9,11 @@
 import { metaMorphoRosterEntry, type MetaMorphoChainId } from "@/lib/metamorpho/vault-roster";
 import { metaMorphoVaultHref } from "@/lib/vaults/routes";
 import { VAULT_FRONTS, type FrontVaultKind, type VaultFront } from "@/lib/vaults/fronts";
+import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
+
+/** A front on a registered chain outside SHOWN_CHAINS (chains.ts) is neither listed nor read. */
+const frontShown = (f: VaultFront): boolean =>
+  f.chainId == null || !(f.chainId in CHAINS) || isShownChain(f.chainId as ChainId);
 
 /** Rails's reading of one row's vault. `family-not-read`: Rails reads no vault
  *  of this kind (on this chain); `not-read`: a kind Rails reads, absent from
@@ -43,5 +48,5 @@ async function readOne(f: VaultFront): Promise<FrontRead> {
 }
 
 export async function readFronts(): Promise<FrontRow[]> {
-  return Promise.all(VAULT_FRONTS.map(async (f) => ({ ...f, read: await readOne(f) })));
+  return Promise.all(VAULT_FRONTS.filter(frontShown).map(async (f) => ({ ...f, read: await readOne(f) })));
 }

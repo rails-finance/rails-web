@@ -39,7 +39,7 @@ import { loadSboldVault } from "@/lib/sources/chain/sbold-vault";
 import { SBOLD_ASSET, SBOLD_CREATED_BLOCK } from "@/lib/liquity-v2/sbold";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { serverReadAt } from "@/lib/shared/server-head-read";
-import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { MAPLE_POOLS } from "@/lib/maple/asset-catalog";
 import { aaveVaultAttestation } from "@/lib/aave-vaults/vault-catalog";
 import type { VaultCensusRow } from "@/lib/aave-vaults/vault-position";
@@ -127,6 +127,8 @@ const loadMaplePools = unstable_cache(
 );
 
 async function readVaultIndex(): Promise<VaultIndexRead> {
+  // Base's Morpho roster, census, scales and yields are read only while Base is in SHOWN_CHAINS (chains.ts).
+  const baseOn = isShownChain(BASE_CHAIN_ID);
   const [
     morphoRead,
     morphoEthRead,
@@ -140,9 +142,11 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
     yearnCensusRead,
     iporReads,
   ] = await Promise.all([
-    loadMetaMorphoVaultDirectory(BASE_CHAIN_ID).catch(
-      unread<MorphoBaseVaultDirectoryResponse | null>("Morpho's vault directory (Base)", null),
-    ),
+    baseOn
+      ? loadMetaMorphoVaultDirectory(BASE_CHAIN_ID).catch(
+          unread<MorphoBaseVaultDirectoryResponse | null>("Morpho's vault directory (Base)", null),
+        )
+      : null,
     loadMetaMorphoVaultDirectory(MAINNET_CHAIN_ID).catch(
       unread<MorphoBaseVaultDirectoryResponse | null>("Morpho's vault directory (Ethereum)", null),
     ),
@@ -158,7 +162,7 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
       return { states: [] as MaplePoolState[], readAt: new Date().toISOString() };
     }),
     loadSboldVault(),
-    loadCensus(BASE_CHAIN_ID),
+    baseOn ? loadCensus(BASE_CHAIN_ID) : ([] as VaultCensusRow[]),
     loadCensus(MAINNET_CHAIN_ID),
     loadCensus(MAINNET_CHAIN_ID, "morpho"),
     loadCensus(MAINNET_CHAIN_ID, "yearn-v3"),
@@ -203,7 +207,7 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
     censusBlockIso: "",
     catalogSize: 0,
   };
-  const morphoVaults = morphoBaseVaultSummaries(morpho, baseCensus);
+  const morphoVaults = baseOn ? morphoBaseVaultSummaries(morpho, baseCensus) : [];
   const morphoEthVaults = morphoBaseVaultSummaries(morphoEth, ethMorphoCensus);
   const aaveVaults = aaveEthereumVaultSummaries(
     aave,
@@ -240,10 +244,12 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
   // IPOR Fusion's rows join their chain's read; Arbitrum's is made only when
   // the index lists a roster there.
   const [baseScales, ethScales, arbScales] = await Promise.all([
-    loadAssetScales(
-      BASE_CHAIN_ID,
-      [...morphoVaults, ...iporOn(BASE_CHAIN_ID)].map((v) => v.asset.address),
-    ),
+    baseOn
+      ? loadAssetScales(
+          BASE_CHAIN_ID,
+          [...morphoVaults, ...iporOn(BASE_CHAIN_ID)].map((v) => v.asset.address),
+        )
+      : ({} as Awaited<ReturnType<typeof loadAssetScales>>),
     loadAssetScales(
       MAINNET_CHAIN_ID,
       [...morphoEthVaults, ...aaveVaults, ...yearnVaults, ...mapleVaults, ...iporOn(MAINNET_CHAIN_ID)].map(
@@ -260,10 +266,12 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
   const scaled = (vs: VaultSummary[], scales: typeof baseScales) => vs.map((v) => withAssetScale(v, scales));
 
   const [baseYieldsRead, ethYieldsRead] = await Promise.all([
-    loadVaultYields(
-      BASE_CHAIN_ID,
-      morphoVaults.map((v) => v.address),
-    ).catch(unread<Record<string, VaultYield> | null>("The daily store (Base)", null)),
+    baseOn
+      ? loadVaultYields(
+          BASE_CHAIN_ID,
+          morphoVaults.map((v) => v.address),
+        ).catch(unread<Record<string, VaultYield> | null>("The daily store (Base)", null))
+      : ({} as Record<string, VaultYield>),
     loadVaultYields(
       MAINNET_CHAIN_ID,
       [...morphoEthVaults, ...aaveVaults, ...yearnVaults].map((v) => v.address),
@@ -292,30 +300,32 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
     yields,
     indexDown:
       [
-        morphoRead,
+        ...(baseOn ? [morphoRead, baseCensusRead, baseYieldsRead] : []),
         morphoEthRead,
         aaveRead,
         yearnRead,
-        baseCensusRead,
         ethCensusRead,
         ethMorphoCensusRead,
         yearnCensusRead,
-        baseYieldsRead,
         ethYieldsRead,
       ].some((r) => r == null) ||
       iporReads.some((r) => r == null) ||
       sbold.chainStale,
     rosters: [
-      {
-        protocol: "morpho",
-        chainId: BASE_CHAIN_ID,
-        blockNumber: morpho.blockNumber,
-        readBy: serverReadAt(morpho.head, morpho.blockNumber || null),
-        chainStale: morpho.chainStale,
-        readAt: morpho.readAt,
-        count: morphoVaults.length,
-        catalog: { catalogSize: morpho.catalogSize, censusBlock: morpho.censusBlock },
-      },
+      ...(baseOn
+        ? [
+            {
+              protocol: "morpho" as const,
+              chainId: BASE_CHAIN_ID as ChainId,
+              blockNumber: morpho.blockNumber,
+              readBy: serverReadAt(morpho.head, morpho.blockNumber || null),
+              chainStale: morpho.chainStale,
+              readAt: morpho.readAt,
+              count: morphoVaults.length,
+              catalog: { catalogSize: morpho.catalogSize, censusBlock: morpho.censusBlock },
+            },
+          ]
+        : []),
       {
         protocol: "morpho",
         chainId: MAINNET_CHAIN_ID,

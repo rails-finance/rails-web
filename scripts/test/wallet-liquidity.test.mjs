@@ -23,17 +23,25 @@ export async function resolve(specifier, context, next) {
   return next(specifier, context);
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
-const { LIQUIDITY_SOURCES, ownerPath, walletLiquidityLine } = await import("../../lib/wallet/liquidity/sources.ts");
+const { LIQUIDITY_SOURCE_TABLE, LIQUIDITY_SOURCES, ownerPath, walletLiquidityLine } = await import(
+  "../../lib/wallet/liquidity/sources.ts"
+);
+const { isShownChain } = await import("../../lib/shared/chains.ts");
 const { uniCardRead, slipstreamCardRead, balancerCardRead } = await import("../../lib/wallet/liquidity/cards.ts");
 const { isFullRange } = await import("../../lib/uniswap/position.ts");
 
 const W = "0xAbC0000000000000000000000000000000000001";
-const src = (key) => LIQUIDITY_SOURCES.find((s) => s.key === key);
+const src = (key) => LIQUIDITY_SOURCE_TABLE.find((s) => s.key === key);
 
 test("eight owner routes, one per explorer and chain, all on Ethereum, Base or Arbitrum", () => {
-  assert.equal(LIQUIDITY_SOURCES.length, 8);
-  assert.equal(new Set(LIQUIDITY_SOURCES.map((s) => s.key)).size, 8);
-  for (const s of LIQUIDITY_SOURCES) assert.ok([1, 8453, 42161].includes(s.chainId), s.key);
+  assert.equal(LIQUIDITY_SOURCE_TABLE.length, 8);
+  assert.equal(new Set(LIQUIDITY_SOURCE_TABLE.map((s) => s.key)).size, 8);
+  for (const s of LIQUIDITY_SOURCE_TABLE) assert.ok([1, 8453, 42161].includes(s.chainId), s.key);
+  // The page reads the table's sources on a chain in SHOWN_CHAINS (chains.ts), in its order.
+  assert.deepEqual(
+    LIQUIDITY_SOURCES,
+    LIQUIDITY_SOURCE_TABLE.filter((s) => isShownChain(s.chainId)),
+  );
 });
 
 test("Ethereum's Uniswap and Base's Aerodrome take no chain; the rest name theirs", () => {
@@ -58,15 +66,25 @@ test("Base's Uniswap asks for V4 (ui-jobs 1011); no other source does", () => {
     ownerPath(src("uniswap:8453"), W),
     `/api/at-block/uniswap/positions?chain=8453&owner=${W.toLowerCase()}&versions=v3%2Cv4`,
   );
-  for (const s of LIQUIDITY_SOURCES.filter((x) => x.key !== "uniswap:8453"))
+  for (const s of LIQUIDITY_SOURCE_TABLE.filter((x) => x.key !== "uniswap:8453"))
     assert.ok(!ownerPath(s, W).includes("versions"), s.key);
 });
 
-test("the empty state names each explorer once with its chains", () => {
-  assert.equal(
-    walletLiquidityLine(),
-    "Uniswap V3 and V4 on Ethereum, Base and Arbitrum; PancakeSwap V3 on Base and Arbitrum; Aerodrome on Base; Balancer V3 on Ethereum and Arbitrum",
-  );
+test("the empty state names each explorer once with its chains (shown chains)", () => {
+  // Each explorer with its chains in SHOWN_CHAINS (chains.ts); an explorer with none is left out.
+  const ID = { Ethereum: 1, Base: 8453, Arbitrum: 42161 };
+  const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+  const expected = [
+    ["Uniswap V3 and V4", ["Ethereum", "Base", "Arbitrum"]],
+    ["PancakeSwap V3", ["Base", "Arbitrum"]],
+    ["Aerodrome", ["Base"]],
+    ["Balancer V3", ["Ethereum", "Arbitrum"]],
+  ]
+    .map(([name, chains]) => [name, chains.filter((c) => isShownChain(ID[c]))])
+    .filter(([, chains]) => chains.length > 0)
+    .map(([name, chains]) => `${name} on ${andList(chains)}`)
+    .join("; ");
+  assert.equal(walletLiquidityLine(), expected);
 });
 
 const HEAD = { block: 100, time: 1_794_000_000 };

@@ -215,6 +215,26 @@ export function explorerPageOf(href: string): { chainId: ChainId; kind: Explorer
   return explorerUrl(chain.id, kind, m[3]) === href ? { chainId: chain.id, kind, value: m[3] } : null;
 }
 
+/** The chains the site shows (Miles, 15 Dec 2026: Base and Arbitrum paused
+ *  until the 20 Dec cost review). A chain left out drops off every listing
+ *  surface (the roster helpers in protocols.ts read this), and its routes
+ *  render the paused page (proxy.ts). Its pages, readers and fixtures stay in
+ *  the tree, so putting the chain back is a one-line change here. */
+export const SHOWN_CHAINS: readonly ChainId[] = [MAINNET_CHAIN_ID, SEPOLIA_CHAIN_ID];
+
+export function isShownChain(chainId: number): boolean {
+  return (SHOWN_CHAINS as readonly number[]).includes(chainId);
+}
+
+/** The chain a path's first segment names when that chain is registered and
+ *  not shown: `/base/aave-v3/0x…` → Base. Null for a shown chain or any
+ *  other path. */
+export function hiddenChainOfPath(pathname: string): ChainMeta | null {
+  const slug = pathname.split("/")[1];
+  const chain = Object.values(CHAINS).find((c) => c.slug === slug);
+  return chain && !isShownChain(chain.id) ? chain : null;
+}
+
 /** Whether a chain shows under "Include testnets" (ui-jobs 952): a mainnet
  *  always, a testnet while the switch is on. */
 export function chainShownUnder(includeTestnets: boolean, chainId: ChainId): boolean {

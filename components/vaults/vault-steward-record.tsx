@@ -151,6 +151,8 @@ export function VaultStewardRecord({
         .filter((v) => stewardVaultKey(v) === current || !holdsNothing(v))
         .filter((v, i) => i < LIMIT || stewardVaultKey(v) === current);
   const only = count === 1 && stewardVaultKey(self) === current;
+  // The rosters' chains, in their order ("Base and Ethereum"; "Ethereum" alone while Base is out of SHOWN_CHAINS, chains.ts).
+  const onChains = [...new Set(rosters.map((r) => chainMeta(r.chainId as ChainId).name))].join(" and ");
   const tableProps = { label: `The vaults ${shortAddress(steward.address)} runs`, shown, current, rosters, address };
   const beforeLine = runs && (
     <Suspense fallback={null}>
@@ -162,7 +164,7 @@ export function VaultStewardRecord({
     <ProvSection scope={STEWARD_RECORD_SCOPE} data-anatomy="V14" data-steward-record={address}>
       {head(
         <p className="mt-1 text-[13px] text-rb-500">
-          <span className="font-mono">{short}</span> &middot; the vaults it runs now on Base and Ethereum, at the
+          <span className="font-mono">{short}</span> &middot; the vaults it runs now on {onChains}, at the
           directory&rsquo;s read
         </p>,
       )}
@@ -172,7 +174,7 @@ export function VaultStewardRecord({
           <span data-steward-count={count}>
             <Prov info={countProv}>no other vault</Prov>
           </span>{" "}
-          Rails lists on Base and Ethereum.{beforeLine}
+          Rails lists on {onChains}.{beforeLine}
           {runs && (
             <Suspense fallback={null}>
               <SelfSince runs={runs} v={self} address={address} />
@@ -182,7 +184,7 @@ export function VaultStewardRecord({
       ) : (
         <>
           <p className="mt-3 text-[13px] text-rb-500">
-            It runs {countFig} vaults Rails lists on Base and Ethereum.{beforeLine}
+            It runs {countFig} vaults Rails lists on {onChains}.{beforeLine}
           </p>
           <div className="mt-3">
             {runs ? (

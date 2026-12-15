@@ -19,10 +19,12 @@ import { DEBT_ADDRESS as USDAF, DEBT_SYMBOL as USDAF_SYMBOL } from "@/lib/asymme
 import { DEBT_ADDRESS as EBUSD, DEBT_SYMBOL as EBUSD_SYMBOL } from "@/lib/ebisu/asset-catalog";
 import { DEBT_ADDRESS as BD, DEBT_SYMBOL as BD_SYMBOL } from "@/lib/basedollar/asset-catalog";
 import type { CardFigure } from "@/lib/shared/asset-explorer";
+import { isShownChain, type ChainId } from "@/lib/shared/chains";
 
 const BOLD = "0x6440f144b7e50d6a8439336510312d2f54beb01d";
-/** The chains rails-server's supply roster (sieve/token-supply.json) lists tokens on. */
-const SUPPLY_CHAINS = [1, 8453] as const;
+/** The chains rails-server's supply roster (sieve/token-supply.json) lists tokens on, read while
+ *  in SHOWN_CHAINS (chains.ts). */
+const SUPPLY_CHAINS = ([1, 8453] as const).filter(isShownChain);
 
 interface SupplyWire {
   symbol: string;
@@ -50,13 +52,17 @@ const units = (raw: string, decimals: number) =>
 const TIMEOUT_MS = 8000;
 const PAGE = 1000;
 
-/** The Liquity V2 family's debt tokens and the trove listing that holds each one's troves. */
-const TROVE_DEBT: { chain: number; token: string; symbol: string; explorer: string; path: string }[] = [
-  { chain: 1, token: BOLD, symbol: "BOLD", explorer: "Liquity V2", path: "/api/troves" },
-  { chain: 1, token: USDAF, symbol: USDAF_SYMBOL, explorer: "Asymmetry", path: "/api/asymmetry/troves" },
-  { chain: 1, token: EBUSD, symbol: EBUSD_SYMBOL, explorer: "Ebisu", path: "/api/ebisu/troves" },
-  { chain: 8453, token: BD, symbol: BD_SYMBOL, explorer: "Basedollar", path: "/api/basedollar/troves" },
-];
+/** The Liquity V2 family's debt tokens and the trove listing that holds each one's troves, read
+ *  while their chain is in SHOWN_CHAINS (chains.ts). */
+type TroveDebt = { chain: ChainId; token: string; symbol: string; explorer: string; path: string };
+const TROVE_DEBT: TroveDebt[] = (
+  [
+    { chain: 1, token: BOLD, symbol: "BOLD", explorer: "Liquity V2", path: "/api/troves" },
+    { chain: 1, token: USDAF, symbol: USDAF_SYMBOL, explorer: "Asymmetry", path: "/api/asymmetry/troves" },
+    { chain: 1, token: EBUSD, symbol: EBUSD_SYMBOL, explorer: "Ebisu", path: "/api/ebisu/troves" },
+    { chain: 8453, token: BD, symbol: BD_SYMBOL, explorer: "Basedollar", path: "/api/basedollar/troves" },
+  ] satisfies TroveDebt[]
+).filter((t) => isShownChain(t.chain));
 
 interface TroveRow {
   collateralType: string;

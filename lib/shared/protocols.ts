@@ -16,7 +16,7 @@
  */
 
 import type { ProtocolType } from "@/lib/shared/protocol-types";
-import { CHAINS, MAINNET_CHAIN_ID, type ChainId, type ChainMeta } from "@/lib/shared/chains";
+import { CHAINS, MAINNET_CHAIN_ID, isShownChain, type ChainId, type ChainMeta } from "@/lib/shared/chains";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import type { ProtocolLifecycle } from "@/lib/shared/lifecycle";
 import { POLARIS_TESTNET_CLOSED } from "@/lib/polaris/asset-catalog";
@@ -1231,7 +1231,9 @@ export const PROTOCOLS: ProtocolEntry[] = SPECS.map((spec) => {
   const [first, ...rest] = spec.subPages;
   const subPages: ProtocolEntry["subPages"] = first ? [sub(first), ...rest.map(sub)] : [];
   const listingHref = spec.frontDoor ? `${href}/positions` : href;
-  return { ...spec, href, listingHref, subPages, infoHref: `${href}/info` };
+  // An entry on a chain the site does not show reads as unlaunched (SHOWN_CHAINS, chains.ts).
+  const unlaunched = spec.unlaunched || !isShownChain(spec.chainId) || undefined;
+  return { ...spec, unlaunched, href, listingHref, subPages, infoHref: `${href}/info` };
 });
 
 /** The roster a LISTING surface shows — the nav switcher, the home tile strip,

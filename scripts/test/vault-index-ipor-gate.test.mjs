@@ -36,6 +36,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 
 const R = await import("../../lib/vaults/index-rosters.ts");
 const P = await import("../../lib/shared/protocols.ts");
+const { isShownChain } = await import("../../lib/shared/chains.ts");
 
 const key = (r) => `${r.protocol}:${r.chainId}`;
 const ungated = R.VAULT_INDEX_ROSTERS.filter((r) => r.protocol !== "ipor-fusion").map(key);
@@ -43,7 +44,9 @@ const ungated = R.VAULT_INDEX_ROSTERS.filter((r) => r.protocol !== "ipor-fusion"
 test("every IPOR Fusion entry is unlaunched today, so the index lists none of them", () => {
   for (const id of ["ipor-fusion", "ipor-fusion-arbitrum", "ipor-fusion-base"])
     assert.equal(P.PROTOCOLS.find((p) => p.id === id)?.unlaunched, true, id);
-  assert.deepEqual(R.VAULT_INDEX_LISTED().map(key), ungated);
+  // The index lists no roster on a chain outside SHOWN_CHAINS (chains.ts).
+  const shown = R.VAULT_INDEX_ROSTERS.filter((r) => r.protocol !== "ipor-fusion" && isShownChain(r.chainId));
+  assert.deepEqual(R.VAULT_INDEX_LISTED().map(key), shown.map(key));
 });
 
 test("hidden mode: unlaunched IPOR rosters are neither read nor listed", () => {
