@@ -1,26 +1,23 @@
 "use client";
 
-// The Rails mark and, to its right where the name "Rails" was, the beta pill
-// (H25), one link home, centred in the phone header bar (H2) on every page
-// (ui-jobs 514, 769).
+// The Rails mark, the link home, centred in the phone header bar (H2) on every
+// page (ui-jobs 514). The beta badge is per explorer (ui-jobs 1036).
 
 import Link from "next/link";
 
-import { BetaPill } from "@/components/nav/beta-pill";
 import { RailsMark } from "@/components/nav/rails-mark";
 
 export function HomeBrand() {
   return (
     <Link
       href="/"
-      className="flex h-[38px] items-center gap-1.5 rounded-lg pr-1 text-foreground focus-ring"
-      aria-label="Rails home, beta"
+      className="flex h-[38px] items-center rounded-lg text-foreground focus-ring"
+      aria-label="Rails home"
       data-home-brand=""
     >
       <span className="flex h-[38px] w-[38px] items-center justify-center">
         <RailsMark size={30} />
       </span>
-      <BetaPill placement="header" />
     </Link>
   );
 }

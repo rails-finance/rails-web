@@ -19,8 +19,12 @@ test("settled cells read stable: true, except and why hold no badge", () => {
   assert.equal(betaNote(row, ORDER, LABELS), null);
 });
 
-test("a missing row reads stable", () => {
-  assert.equal(betaNote(undefined, ORDER, LABELS), null);
+test("a missing row or cell reads as not yet built, as cellFor reads it", () => {
+  assert.deepEqual(betaGaps(undefined, ORDER), { notYet: ORDER, awaiting: [] });
+  assert.deepEqual(betaGaps({ dashboard: true, atBlockPrices: true, llm: true }, ORDER), {
+    notYet: ["forensics"],
+    awaiting: [],
+  });
 });
 
 test("not-yet and awaiting cells are named in the row's order", () => {
@@ -28,21 +32,18 @@ test("not-yet and awaiting cells are named in the row's order", () => {
   assert.deepEqual(betaGaps(row, ORDER), { notYet: ["atBlockPrices", "llm"], awaiting: ["forensics"] });
   assert.equal(
     betaNote(row, ORDER, LABELS),
-    "Beta. Still to come: Prices at the block and Copy for LLM. Liquidation forensics waits on a first instance on chain.",
+    "Not yet built: Prices at the block and Copy for LLM. Awaiting the first on-chain instance: Liquidation forensics.",
   );
 });
 
 test("three not-yet cells list with commas and a closing and", () => {
   const row = { dashboard: false, atBlockPrices: false, llm: false, forensics: true };
-  assert.equal(
-    betaNote(row, ORDER, LABELS),
-    "Beta. Still to come: Live dashboard, Prices at the block and Copy for LLM.",
-  );
+  assert.equal(betaNote(row, ORDER, LABELS), "Not yet built: Live dashboard, Prices at the block and Copy for LLM.");
 });
 
 test("an override wins either way", () => {
   const gappy = { dashboard: false, atBlockPrices: true, llm: true, forensics: true };
   const settled = { dashboard: true, atBlockPrices: true, llm: true, forensics: true };
   assert.equal(betaNote(gappy, ORDER, LABELS, { beta: false, why: "test" }), null);
-  assert.equal(betaNote(settled, ORDER, LABELS, { beta: true, note: "Beta. New." }), "Beta. New.");
+  assert.equal(betaNote(settled, ORDER, LABELS, { beta: true, note: "New." }), "New.");
 });

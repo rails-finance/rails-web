@@ -35,7 +35,7 @@ const browser = await chromium.launch();
 //
 // THE CONTRACT FROM `md` UP ON AN APP ROUTE (rails-ops TO-DO-ui-jobs 68): the
 // top bar is not drawn at all, on the app and the site pages alike (ui-jobs
-// 498). BrandRail holds the mark, the beta pill, the search's glyph, the chooser
+// 498). BrandRail holds the mark, the search's glyph, the chooser
 // and the theme toggle; H20 stands at the column's top right. Below `md` there is no rail and the bar carries
 // every one of those controls, which is what the mobile block at the foot
 // holds. The separate bookmarks button (H11) went on 1 Nov 2026: the glyph
@@ -134,32 +134,17 @@ const railBg = await rail.evaluate((el) => {
 console.log("   ", JSON.stringify(railBg));
 check(railBg.bg !== "rgba(0, 0, 0, 0)" && railBg.bg !== "transparent", `the rail paints a background (${railBg.bg})`);
 check(railBg.bg === railBg.raised, `the rail takes the raised surface tone (${railBg.bg} vs ${railBg.raised})`);
-// The beta pill (H25, ui-jobs 769): an outlined, rounded label under the mark,
-// inside the rail's home link, in the rail's upper half; no button, no tab
-// stop of its own.
-const pill = await page.evaluate(() => {
+// The site-wide beta pill retired (ui-jobs 1036): the beta badge is per
+// explorer, and the rail's home link is the mark alone.
+const railPill = await page.evaluate(() => {
   const r = document.querySelector('aside[aria-label="Rails"]');
-  const el = r.querySelector('[data-beta-pill="rail"]');
-  const mark = r.querySelector("[data-rail-mark]");
-  if (!el || !mark) return null;
-  const b = el.getBoundingClientRect();
   return {
-    text: el.textContent.trim(),
-    radius: getComputedStyle(el).borderTopLeftRadius,
-    inHomeLink: !!el.closest('a[href="/"][data-rail-home]'),
-    tag: el.tagName,
-    underMark: b.top >= mark.getBoundingClientRect().bottom && b.top - mark.getBoundingClientRect().bottom <= 12,
-    inUpperHalf: b.bottom < window.innerHeight / 2,
+    pills: r.querySelectorAll("[data-beta-pill]").length,
+    name: r.querySelector("a[data-rail-home]")?.getAttribute("aria-label") ?? null,
   };
 });
-check(pill !== null, "the rail draws the beta pill");
-if (pill) {
-  console.log("   ", JSON.stringify(pill));
-  check(/^beta$/i.test(pill.text), `the beta pill reads Beta (${pill.text})`);
-  check(parseFloat(pill.radius) >= 7, `the beta pill is rounded (${pill.radius})`);
-  check(pill.inHomeLink && pill.tag === "SPAN", `the beta pill is part of the home link (${pill.tag})`);
-  check(pill.underMark && pill.inUpperHalf, "the beta pill sits under the mark");
-}
+check(railPill.pills === 0, `the rail draws no beta pill (${railPill.pills})`);
+check(railPill.name === "Rails home", `the rail's home link is named Rails home (${railPill.name})`);
 
 // ── The protocol title row: size, case, tracking, and the chain's label on it ──
 console.log("[protocol title row @1280 on /ethereum/liquity-v2]");
@@ -345,8 +330,7 @@ const mBurger = await mob.locator('header button[aria-label="Toggle menu"]').cou
 check(mBurger === 0, `mobile header has no hamburger (${mBurger})`);
 // Below `md` the brand rail does not render: the bar is the sidebar toggle,
 // which opens the panel (H15.1), the Rails mark centred as a link home (every
-// page, home included) with the beta pill to its right in the same link
-// (ui-jobs 769), and H20 (rails-ops TO-DO-ui-jobs 67, 68, 507, 514).
+// page, home included), and H20 (rails-ops TO-DO-ui-jobs 67, 68, 507, 514).
 const mRail = await mob.locator('aside[aria-label="Rails"]').isVisible();
 check(mRail === false, `mobile draws no brand rail (${mRail})`);
 const mLauncher = await mob.locator('header button[data-anatomy="H15.1"]:visible').count();
@@ -365,24 +349,20 @@ const mOrder = await mob.evaluate(() => {
 check(mOrder, "mobile header: the sidebar toggle at the left, H20 at the right (ui-jobs 514)");
 const mHome = await mob.locator('header a[href="/"][data-home-brand]:visible').count();
 check(mHome === 1, `mobile header's centred brand links home (${mHome})`);
-const mWordmark = await mob.locator("header a[data-home-brand]").first().innerText();
 const mHomeName = await mob.locator("header a[data-home-brand]").first().getAttribute("aria-label");
-check(
-  /^beta$/i.test(mWordmark.trim()) && mHomeName === "Rails home, beta",
-  `mobile header's home link reads Beta and is named "Rails home, beta" (${mWordmark.trim()} / ${mHomeName})`,
-);
-const mPill = await mob.locator('header a[data-home-brand] [data-beta-pill="header"]:visible').count();
-check(mPill === 1, `mobile header's home link carries the beta pill (${mPill})`);
+check(mHomeName === "Rails home", `mobile header's home link is named "Rails home" (${mHomeName})`);
+const mPill = await mob.locator("header [data-beta-pill]").count();
+check(mPill === 0, `mobile header draws no beta pill, retired in ui-jobs 1036 (${mPill})`);
 // The phone header on home (ui-jobs 514): the toggle on the left, H20 on the
-// right, the mark and the beta pill centred, no "Start here" (it is in H20's menu).
-// The panel's top row closes it from the toggle's place. The mark and the beta
-// pill are at the centre, as on every page (ui-jobs 769).
+// right, the mark centred, no "Start here" (it is in H20's menu).
+// The panel's top row closes it from the toggle's place. The mark is at the
+// centre, as on every page.
 const mHomePage = await browser.newPage({ viewport: { width: 390, height: 800 } });
 await mHomePage.goto(BASE + "/", { waitUntil: "networkidle" });
 const mStart = await mHomePage.locator('header[data-anatomy="H2"] a[href="/start"]').count();
 check(mStart === 0, `home @390: the header carries no Start here (${mStart})`);
 const mHomeBrand = await mHomePage.locator("header [data-home-brand]").count();
-check(mHomeBrand === 1, `home @390: the header draws the mark and the beta pill (${mHomeBrand})`);
+check(mHomeBrand === 1, `home @390: the header draws the mark (${mHomeBrand})`);
 const launcher = mHomePage.locator('header button[data-search-launcher="header"]');
 const lBox = await launcher.boundingBox();
 await launcher.click();
@@ -413,8 +393,6 @@ await mHomePage.mouse.click(lBox.x + lBox.width / 2, lBox.y + lBox.height / 2);
 await mHomePage.waitForTimeout(500);
 const panelShut = await mHomePage.evaluate(() => document.documentElement.hasAttribute("data-wallet-panel-open"));
 check(!panelShut, "home @390: a second press on the launcher's place closes the panel");
-const mHeaderBeta = await mHomePage.locator('header[data-anatomy="H2"]').first().innerText();
-check(/beta/i.test(mHeaderBeta), "home @390: the header carries the beta pill");
 // The profile control's menu (ui-jobs 504, 582, 586; Miles 13 Nov 2026,
 // mockup): a menu button; with nothing saved, Start here first, then two
 // sections, Saved views (its header a link with no toggle, the empty line
@@ -498,8 +476,6 @@ await mHomePage.waitForTimeout(300);
 const samePlaceClosed = await mHomePage.evaluate(() => !document.querySelector("[data-profile-menu]"));
 check(samePlaceClosed, "home @390: a second press on H20's place closes the sheet");
 await mHomePage.close();
-const dHeaderBeta = await page.locator('[data-beta-pill="header"]:visible').count();
-check(dHeaderBeta === 0, `@1280: the header's beta pill is hidden, the rail carries it (${dHeaderBeta})`);
 // FRANKENCOIN is the roster's longest name: at 390 the title must stay on one
 // line, the chain's glyph following it (ui-jobs 514).
 for (const [w, h] of [

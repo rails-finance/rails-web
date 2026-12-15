@@ -14,13 +14,13 @@ export type BetaOverride = { beta: true; note: string } | { beta: false; why: st
 /** What keeps an explorer in beta, capabilities in the row's order. */
 export type BetaGaps = { notYet: string[]; awaiting: string[] };
 
-/** The cells that hold the badge, or null when every cell is settled. */
+/** The cells that hold the badge, or null when every cell is settled. A
+ *  missing row or cell reads as not yet built, as coverage.ts `cellFor` reads it. */
 export function betaGaps(row: Record<string, BetaCell> | undefined, order: readonly string[]): BetaGaps | null {
-  if (!row) return null;
   const notYet: string[] = [];
   const awaiting: string[] = [];
   for (const key of order) {
-    const cell = row[key];
+    const cell = row?.[key] ?? false;
     if (cell === false) notYet.push(key);
     else if (typeof cell === "object" && "awaiting" in cell) awaiting.push(key);
   }
@@ -33,7 +33,8 @@ function list(labels: string[]): string {
   return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
 }
 
-/** The badge's hover text, or null when the explorer reads stable.
+/** The badge's hover text, or null when the explorer reads stable, in the
+ *  coverage matrix's words for the two cells (components/coverage/depth-matrix.tsx).
  *  `labels` maps a capability key to its full name (CAPABILITIES' `label`). */
 export function betaNote(
   row: Record<string, BetaCell> | undefined,
@@ -44,11 +45,9 @@ export function betaNote(
   if (override) return override.beta ? override.note : null;
   const gaps = betaGaps(row, order);
   if (!gaps) return null;
-  const parts = ["Beta."];
-  if (gaps.notYet.length) parts.push(`Still to come: ${list(gaps.notYet.map((k) => labels[k] ?? k))}.`);
-  if (gaps.awaiting.length) {
-    const names = list(gaps.awaiting.map((k) => labels[k] ?? k));
-    parts.push(`${names} ${gaps.awaiting.length > 1 ? "wait" : "waits"} on a first instance on chain.`);
-  }
+  const name = (keys: string[]) => list(keys.map((k) => labels[k] ?? k));
+  const parts: string[] = [];
+  if (gaps.notYet.length) parts.push(`Not yet built: ${name(gaps.notYet)}.`);
+  if (gaps.awaiting.length) parts.push(`Awaiting the first on-chain instance: ${name(gaps.awaiting)}.`);
   return parts.join(" ");
 }

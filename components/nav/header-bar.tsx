@@ -30,9 +30,8 @@ export function HeaderBar() {
       <div className="max-w-7xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center py-4 px-4 md:px-6">
         {/* Left: the sidebar toggle, which opens the wallet panel (H15.1,
             ui-jobs 514); the panel's top row draws its open glyph in the same
-            place, closing it. Centre: the Rails mark and the beta pill (H25)
-            to its right, one link home, on every page, home included
-            (ui-jobs 769).
+            place, closing it. Centre: the Rails mark, the link home, on every
+            page, home included.
             Right: H20, with the inspector indicator (H7.4) left of it
             while the inspector is armed on a page with a traced value
             (ui-jobs 651); the way into /start is in its menu, the theme
