@@ -2705,6 +2705,12 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
 }
 
+/* The Trove first view's map: its branch zone on the raised ground
+   (Miles, 14 Dec 2026, a trial). */
+[data-first-view-map] * {
+  --one-band: var(--surface-raised);
+}
+
 /* A heading's tools (HOVER_TOOLS, lib/shared/ui-grammar.ts): on a screen
    that can hover, unseen until their row is hovered or holds focus, then
    each grows in, left to right; they leave together. */
@@ -2735,8 +2741,27 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   .group\/head:focus-within [data-head-tools] > :nth-child(n + 4) {
     transition-delay: 120ms;
   }
+  /* One tool on its own (the map's round full-map button): the same
+     motion, shown while its group is hovered or holds focus. */
+  [data-hover-tool] {
+    opacity: 0;
+    scale: 0.85;
+    transition-property: opacity, scale, background-color;
+    transition-duration: 200ms;
+    transition-timing-function: ease-in;
+  }
+  .group\/head:hover [data-hover-tool],
+  .group\/head:focus-within [data-hover-tool] {
+    opacity: 1;
+    scale: 1;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+  }
 }
 @media (hover: hover) and (prefers-reduced-motion: reduce) {
+  [data-hover-tool],
+  .group\/head:hover [data-hover-tool],
+  .group\/head:focus-within [data-hover-tool],
   [data-head-tools] > *,
   .group\/head:hover [data-head-tools] > *,
   .group\/head:focus-within [data-head-tools] > * {

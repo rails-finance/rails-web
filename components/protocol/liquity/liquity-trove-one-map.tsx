@@ -16,7 +16,7 @@ import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
 import { PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
 import { RAIL_STRIP, railStripPlace } from "@/lib/shared/rail-map/strip";
-import { railOneStretch } from "@/lib/shared/rail-map/one-stretch";
+import { railOneDrawIn, railOneStretch } from "@/lib/shared/rail-map/one-stretch";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import { liquityOneMapState, liquityOneMapView, liquityTroveFrame } from "@/lib/liquity-v2/rail-one-map";
 import { liquityOneLights } from "@/lib/liquity-v2/rail-one-lights";
@@ -39,6 +39,9 @@ const PHONE_GUESS = 360;
 /** The most the rows spread apart beside the panel; past it the slanted
  *  lines run too steep. */
 const STRETCH_MAX = 1.6;
+/** The room on screen between the protocol's bar and the branch's box, as
+ *  between the bar and the card on the full page. */
+const BAR_GAP = 8;
 /** Tailwind's lg, where the panel moves beside the map. */
 const BESIDE = "(min-width: 64rem)";
 
@@ -239,7 +242,23 @@ function TroveSegment({
   // A wider slot shows more of the map right of the frame.
   const zOf = (w: number) => Math.min(Z_MAX, Math.max(0, w - RAIL_STRIP.wide.pad) / frame.w);
   const ky = stretch && beside && width != null ? Math.min(STRETCH_MAX, Z_MAX / Math.max(zOf(width), 1e-6)) : 1;
-  const view = useMemo(() => railOneStretch(framed, frame.y, ky), [framed, frame.y, ky]);
+  // The branch drawn in to `BAR_GAP` right of the protocol's bar at this
+  // zoom (Miles, 14 Dec 2026), as a card sits beside its bar on the full
+  // page; a wider slot shows more of the map at the right.
+  const z = zOf(width ?? 760);
+  const view = useMemo(() => {
+    const stretched = railOneStretch(framed, frame.y, ky);
+    const band = stretched.bands.find((b) => b.key === one.branch);
+    const bar = stretched.wall?.box ?? stretched.hub.bar;
+    const px = stretched.wall?.px ?? stretched.hub.bar?.px;
+    if (!band || !bar || z <= 0) return stretched;
+    // A bar narrowed to `px` moves left by what the address's bar gives up
+    // (the drawing's `Wall`): its right edge is its left less its width,
+    // plus twice the narrowed width.
+    const W = px ? Math.min(bar.w, px / z) : bar.w;
+    const right = stretched.wall ? bar.x - bar.w + 2 * W : bar.x + W;
+    return railOneDrawIn(stretched, band.box.x, band.box.x - right - BAR_GAP / z);
+  }, [framed, frame.y, ky, z, one.branch]);
   const lights = useMemo(() => liquityOneLights(view), [view]);
   const fit = (w: number) => {
     const z = zOf(w);

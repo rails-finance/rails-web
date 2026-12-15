@@ -11,14 +11,13 @@
 import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { FloatingShare } from "@/components/shared/floating-share";
 import Link from "next/link";
-import { useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { Box, Maximize } from "lucide-react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
-import { buildFlowModel, shownNow, stateAt } from "@/lib/shared/flows-timeline";
-import { formatCompactUsd } from "@/lib/shared/format-compact";
+import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { liquityV2Mcr, fmtMaxLtv } from "@/lib/liquity/ltv";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { LatestPrices, type LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -67,37 +66,83 @@ function Tipped({
   );
 }
 
-function FlowBar({
-  value,
-  max,
-  tone,
-  symbol,
-  label,
+/** The eyeball (Miles, 14 Dec 2026): the collateral's value and the debt
+ *  as two bars on one scale, the collateral's the whole track, and a mark
+ *  on the debt's row at the branch's Max LTV, where liquidation begins. */
+function Eyeball({
+  collUsd,
+  debtUsd,
+  maxLtv,
   tip,
 }: {
-  value: number | null;
-  max: number;
-  tone: "collateral" | "debt";
-  symbol: string;
-  label: string;
+  collUsd: number | null;
+  debtUsd: number | null;
+  /** The branch's Max LTV as a fraction (1 ÷ MCR). */
+  maxLtv: number | null;
   tip: string;
 }) {
-  const share = value != null && max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  const share = collUsd != null && collUsd > 0 && debtUsd != null ? Math.min(1, Math.max(0, debtUsd / collUsd)) : null;
   return (
-    <div data-first-view-bar={tone}>
-      <div className="flex items-center gap-2">
-        <Tipped tip={tip} label={label} className="text-lg font-semibold tabular-nums text-foreground">
-          {value != null && Number.isFinite(value) ? formatCompactUsd(value) : "—"}
+    <div className="col-span-2 shrink-0" data-first-view-eyeball="">
+      <div className="text-sm text-rb-500">
+        <Tipped tip={tip} label="At a glance">
+          At a glance
         </Tipped>
-        <TokenChipIcon symbol={symbol} size={16} filterable={false} />
-        <span className="text-sm text-rb-500">{label}</span>
       </div>
-      <div className="mt-2 h-7 w-full rounded-sm bg-rb-800/60">
-        <div
-          className={`h-full rounded-sm ${tone === "collateral" ? "bg-blue-500" : "bg-green-400"}`}
-          style={{ width: `${share * 100}%` }}
-        />
+      <div className="mt-3 w-36 space-y-1.5" aria-hidden>
+        <div className="h-3 rounded-sm bg-blue-500" style={{ opacity: share == null ? 0.3 : 1 }} />
+        <div className="relative h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60">
+          {share != null && (
+            <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
+          )}
+          {maxLtv != null && (
+            <div
+              className="absolute -inset-y-1 w-0.5 rounded-full bg-orange-500 dark:bg-orange-400"
+              style={{ left: `calc(${maxLtv * 100}% - 1px)` }}
+              data-first-view-eyeball-max=""
+            />
+          )}
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** A headline figure (Miles, 14 Dec 2026): the amount large with its
+ *  token, its dollar value under it. */
+function Headline({
+  label,
+  amount,
+  symbol,
+  usdValue,
+  tone,
+  tip,
+}: {
+  label: string;
+  amount: number;
+  symbol: string;
+  usdValue: number | null;
+  tone: "collateral" | "debt";
+  tip: string;
+}) {
+  return (
+    <div className="min-w-0" data-first-view-headline={tone}>
+      <div className="text-sm text-rb-500">
+        <Tipped tip={tip} label={label}>
+          {label}
+        </Tipped>
+      </div>
+      <div className="mt-1 flex items-center gap-2.5">
+        <span className="text-3xl font-bold tabular-nums text-foreground/90 sm:text-4xl">
+          {formatHeadlineAmount(amount, symbol)}
+        </span>
+        <TokenChipIcon symbol={symbol} size={28} filterable={false} />
+      </div>
+      {usdValue != null && (
+        <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">
+          ${usdValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </div>
+      )}
     </div>
   );
 }
@@ -149,7 +194,6 @@ export function TroveFirstView({
   menu,
   idTools,
   floatMenu,
-  flowTimeline,
   readBlock,
   map,
   mapHref,
@@ -164,21 +208,14 @@ export function TroveFirstView({
   const rate = liveState?.rates.annualInterestRate ?? trove.metrics.interestRate;
   const open = trove.status === "open";
   const collUsd = price != null ? coll * price : null;
+  // The debt at BOLD's $1 face, as the full page's card states it.
+  const debtUsd = debt > 0 ? debt : null;
   const ltv = collUsd && collUsd > 0 && debt > 0 ? (debt / collUsd) * 100 : null;
   const mcr = liquityV2Mcr(trove.collateralType);
   const liqPrice = mcr != null && coll > 0 && debt > 0 ? (debt * mcr) / coll : null;
   const drop = liqPrice != null && price != null && price > 0 ? (1 - liqPrice / price) * 100 : null;
   const fee = trove.batch.isMember ? (trove.batch.managementFee ?? 0) : 0;
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
-
-  // The bars: what is held and owed now against the most that came in on
-  // either side over the Trove's life (the lifetime-flows panel's axis).
-  const bars = useMemo(() => {
-    const model = flowTimeline ? buildFlowModel(flowTimeline) : null;
-    if (!model) return null;
-    const s = stateAt(model, model.liveStop);
-    return { coll: shownNow(s.collateral), debt: shownNow(s.debt), max: model.axis.max };
-  }, [flowTimeline]);
 
   const shortId = `${trove.id.slice(0, 6)}…${trove.id.slice(-4)}`;
   const maxLtv = fmtMaxLtv(trove.collateralType);
@@ -232,27 +269,42 @@ export function TroveFirstView({
           {floatMenu && <FloatingShare anchor={menuSlot}>{floatMenu}</FloatingShare>}
         </div>
 
-        {/* The headline: the bars and the four figures, then the card's foot row. */}
-        <div className="space-y-8">
+        {/* The headline: the eyeball, collateral and debt large; under it the
+            summary with the four figures at its right (Miles, 14 Dec 2026);
+            then the card's foot row. */}
+        <div className="space-y-10">
+          <div
+            className="grid grid-cols-2 gap-x-6 gap-y-8 sm:flex sm:flex-wrap sm:items-start sm:gap-x-16"
+            data-first-view-headlines=""
+          >
+            <Eyeball
+              collUsd={collUsd}
+              debtUsd={debtUsd}
+              maxLtv={mcr != null && mcr > 0 ? 1 / mcr : null}
+              tip={`The collateral's value in blue and the debt in green, on one scale.${maxLtv ? ` The orange mark is the branch's Max LTV, ${maxLtv}: when the debt reaches it, the Trove can be liquidated.` : ""}`}
+            />
+            <Headline
+              label="Collateral"
+              amount={coll}
+              symbol={collSymbol}
+              usdValue={collUsd}
+              tone="collateral"
+              tip={`What the Trove holds now: ${coll.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${collSymbol}${price != null ? ` at ${usd(price)}` : ""}.`}
+            />
+            <Headline
+              label="Debt"
+              amount={debt}
+              symbol={debtSymbol}
+              usdValue={debtUsd}
+              tone="debt"
+              tip={`What the Trove owes now: ${debt.toLocaleString("en-US", { maximumFractionDigits: 0 })} ${debtSymbol}, interest included. Its dollar value is at ${debtSymbol}'s $1 face: Liquity V2 redeems ${debtSymbol} for $1 of collateral.`}
+            />
+          </div>
           <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div className="space-y-5">
-              <FlowBar
-                value={bars?.coll ?? collUsd}
-                max={bars?.max ?? 0}
-                tone="collateral"
-                symbol={collSymbol}
-                label="Collateral"
-                tip={`What the Trove holds now: ${coll.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${collSymbol}${price != null ? ` at ${usd(price)}` : ""}. The bar's whole length is the most that came into the Trove on either side over its life.`}
-              />
-              <FlowBar
-                value={bars?.debt ?? debt}
-                max={bars?.max ?? 0}
-                tone="debt"
-                symbol={debtSymbol}
-                label="Debt"
-                tip={`What the Trove owes now: ${debt.toLocaleString("en-US", { maximumFractionDigits: 0 })} ${debtSymbol}, interest included. The bar's whole length is the most that came into the Trove on either side over its life.`}
-              />
-            </div>
+            {/* The summary: templated prose to come. */}
+            <p className="max-w-3xl text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+              {SUMMARY_PLACEHOLDER}
+            </p>
             <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
               <Figure
                 label="LTV"
@@ -309,11 +361,6 @@ export function TroveFirstView({
           </div>
         </div>
 
-        {/* The summary: templated prose to come. */}
-        <p className="max-w-3xl text-[15px] leading-7 text-rb-500" data-first-view-summary="">
-          {SUMMARY_PLACEHOLDER}
-        </p>
-
         {/* The map, with what is pressed on it at the right. */}
         {map ?? <FirstViewMapRow drawing={null} chosen={null} mapHref={mapHref} />}
       </div>
@@ -355,7 +402,7 @@ export function FirstViewMapRow({
         </div>
       </div>
       <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-        <div className="relative" data-first-view-map="">
+        <div className={`relative ${HOVER_ROW}`} data-first-view-map="">
           {drawing}
           {mapHref && (
             <Link
@@ -368,6 +415,7 @@ export function FirstViewMapRow({
               }}
               aria-label="Open the full Liquity V2 map"
               title="Open the full map"
+              data-hover-tool=""
               // Stacked, centred in its own row under the map (Miles, 14 Dec
               // 2026); beside the list, on the map's foot at its right.
               className="mx-auto mt-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring lg:absolute lg:-bottom-5 lg:right-4 lg:mt-0"

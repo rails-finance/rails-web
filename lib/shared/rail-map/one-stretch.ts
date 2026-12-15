@@ -74,3 +74,60 @@ export function railOneStretch(view: RailOneMapView, y0: number, ky: number): Ra
     triggers: view.triggers?.map(at),
   };
 }
+
+/** A one map's view with everything from `x0` rightward moved left by `dx`
+ *  (ui-jobs 1028, Miles 14 Dec 2026): the Trove page's segment draws its
+ *  branch close to the protocol's bar. Places left of `x0` keep theirs, so
+ *  a line from a bar shortens, and a box from `x0` keeps its right edge.
+ *  `dx` of 0 or less returns the view as it is. */
+export function railOneDrawIn(view: RailOneMapView, x0: number, dx: number): RailOneMapView {
+  if (dx <= 0) return view;
+  const x = (v: number) => (v >= x0 ? v - dx : v);
+  const p = (q: Pt): Pt => [x(q[0]), q[1]];
+  const o = <T extends Pt | undefined>(q: T): T => (q ? p(q) : q) as T;
+  // A box keeps its right edge, widening to meet the places drawn in.
+  const box = <B extends { x: number; w: number }>(b: B): B => (b.x >= x0 ? { ...b, x: b.x - dx, w: b.w + dx } : b);
+  const at = <X extends { at: Pt }>(v: X): X => ({ ...v, at: p(v.at) });
+  return {
+    ...view,
+    zones: view.zones.map((z) => ({
+      ...z,
+      box: box(z.box),
+      ...(z.title ? { title: at(z.title) } : {}),
+      ...(z.note ? { note: at(z.note) } : {}),
+    })),
+    bands: view.bands.map((b) => ({ ...b, box: box(b.box), head: p(b.head) })),
+    stations: view.stations.map((s) => ({
+      ...s,
+      at: p(s.at),
+      stops: s.stops?.map(p),
+      labelAt: o(s.labelAt),
+      noteAt: o(s.noteAt),
+      ...(s.name ? { name: at(s.name) } : {}),
+    })),
+    tracks: view.tracks.map((t) => ({
+      ...t,
+      points: t.points.map(p),
+      pill: o(t.pill),
+      junction: o(t.junction),
+      ...(t.name ? { name: at(t.name) } : {}),
+      ...(t.caption ? { caption: at(t.caption) } : {}),
+      strandNames: t.strandNames?.map((n) => ({ ...n, at: o(n.at) })),
+      chevrons: t.chevrons?.map(at),
+    })),
+    lanes: view.lanes.map((l) => ({
+      ...l,
+      points: l.points.map(p),
+      labelAt: p(l.labelAt),
+      bridges: l.bridges?.map(p),
+      hitAt: o(l.hitAt),
+      chevrons: l.chevrons?.map(at),
+    })),
+    parties: view.parties.map(at),
+    rates: view.rates.map(at),
+    counts: view.counts.map(at),
+    icons: view.icons?.map(at),
+    texts: view.texts.map(at),
+    triggers: view.triggers?.map(at),
+  };
+}
