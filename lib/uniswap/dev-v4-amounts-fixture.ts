@@ -19,8 +19,7 @@
 //                                         fixture sets hookDelta whatever the hook's address bits are)
 //   /ethereum/uniswap-v4/position/550163  pending: 7 events still being read
 //   /ethereum/uniswap-v4/position/1       failed: the amounts could not be read after 3 attempts
-// Base is left out: the server serves V4 amounts on Ethereum alone until Base's fill has run
-// (UNISWAP_V4_AMOUNTS_CHAINS).
+// The server serves V4 amounts on Ethereum alone (UNISWAP_V4_AMOUNTS_CHAINS).
 
 import { amountsFor, sqrtFromX96 } from "./position";
 import type { UniHistoryCollect, UniHistoryFlow, UniPositionRead, V4FeesSplit, V4Receipt } from "./types";
