@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, type CSSProperties } from "react";
 import { Check } from "lucide-react";
 import { FrontDoorSearch } from "@/components/shared/front-door-search";
 import { MARK_CAP_STYLE, RailsMark } from "@/components/nav/rails-mark";
-import { HomeTicker } from "@/components/home/home-ticker";
 
 // The inline blocking script in app/layout.tsx flips `data-hero-seen` on <html>
 // before paint on hard loads, but it can't run on App Router soft navigations.
@@ -16,7 +15,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
  * Home hero — the site's front door (rails-ops decision 0051, ui-jobs 498): the
  * h1 naming the place (the mark, "Rails"), the strapline under it, the search
  * (H15) landing on the wallet view, the ticked terms (no login / chain
- * verified), then the "Live:" ticker (Miles, 15 Dec 2026). The way into /start
+ * verified) (Miles, 15 Dec 2026). The way into /start
  * is in the profile control's menu (H20, ui-jobs 509). The explorer directory
  * lives further down the page under "Protocols with Rails Explorers"
  * (ProtocolRow), and the rail's chooser (H4) reaches it too.
@@ -77,7 +76,7 @@ export function HomeHero() {
       </div>
       {/* The strapline, under the h1 (Miles, 15 Dec 2026). */}
       <p
-        className="relative mb-10 px-4 font-sans text-lg font-light tracking-tight text-rb-500 max-[419px]:text-base sm:text-xl animate-hero-fade-up"
+        className="relative mb-10 px-4 font-sans text-lg font-light tracking-normal text-rb-500 max-[419px]:text-base sm:text-xl animate-hero-fade-up"
         style={{ animationDelay: "0.1s" }}
         data-hero-subtitle=""
       >
@@ -101,7 +100,6 @@ export function HomeHero() {
           </span>
         ))}
       </p>
-      <HomeTicker />
     </section>
   );
 }
