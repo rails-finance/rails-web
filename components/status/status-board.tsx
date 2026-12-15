@@ -29,7 +29,7 @@ import { DOT, STATUS_WORDS } from "@/components/status/status-grammar";
 import { PricesView } from "@/components/status/prices-view";
 import { LaneText } from "@/components/status/lane-text";
 import { NEXT_STAGE_WORDS, nextItems, type NextItem } from "@/lib/status/next";
-import { CHAINS, explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { CHAINS, explorerUrl, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import {
@@ -173,7 +173,9 @@ const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0
  *  what is left, and when it resets; the chains with a counter of their own. */
 function allowanceLine(a: Allowance, gateways: readonly GatewayCounter[]): string | null {
   if (a.remaining == null || a.allowanceToday == null) return null;
-  const { shared, own } = counterChains(a, gateways);
+  const { shared, own: allOwn } = counterChains(a, gateways);
+  // A chain the site does not show is left out of the counters named (PAUSED_CHAINS, chains.ts).
+  const own = allOwn.filter(isShownChain);
   const names = (ids: number[]) => andList(ids.map(chainName));
   const covers = shared.length ? `, one counter for ${names(shared)}` : "";
   const reserve = a.floorBytes != null ? `, ${mb(a.floorBytes)} kept in reserve` : "";
@@ -746,7 +748,7 @@ function PipelineDetail({ e, now, asOf }: { e: StatusEntry; now: number; asOf: n
 const CHAIN_ORDER = [1, 8453, 42161, 4663, 11155111];
 function chainsOf(cells: StatusCell[], next: NextItem[]): ChainId[] {
   const present = [...new Set([...cells.map((c) => c.chain), ...next.flatMap((i) => i.chains)])].filter(
-    (c): c is ChainId => c in CHAINS,
+    (c): c is ChainId => c in CHAINS && isShownChain(c),
   );
   const rank = (c: number) => (CHAIN_ORDER.includes(c) ? CHAIN_ORDER.indexOf(c) : CHAIN_ORDER.length);
   return present.sort((x, y) => rank(x) - rank(y));

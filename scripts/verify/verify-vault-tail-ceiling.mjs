@@ -51,6 +51,7 @@
 //       half of the proof that says the two chains are judged apart.
 
 import { BASE as HOST, hostFetch } from "./lib/host.mjs";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.TAIL_BASE ?? HOST;
 
@@ -155,8 +156,12 @@ const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 console.log(`Vault tail ceiling — measured against ${BASE}\n`);
 
+// A chain in PAUSED_CHAINS is not read: its checks 1, 2 and 3 are skipped.
+const CHAINS = [1, 8453].filter(shownChain);
+if (!shownChain(8453)) console.log(pausedReason("checks 1b, 2b, 3b (Base)"));
+
 const measured = {};
-for (const chainId of [1, 8453]) {
+for (const chainId of CHAINS) {
   const label = chainId === 1 ? "chain 1" : "Base";
   const results = [];
   for (const candidate of CANDIDATES[chainId]) results.push(await measure(chainId, candidate));
@@ -186,7 +191,7 @@ for (const chainId of [1, 8453]) {
 
 console.log("");
 
-for (const chainId of [1, 8453]) {
+for (const chainId of CHAINS) {
   const label = chainId === 1 ? "chain 1" : "Base";
   const suffix = chainId === 1 ? "a" : "b";
   const m = measured[chainId];

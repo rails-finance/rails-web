@@ -13,6 +13,7 @@ import {
   MAINNET_CHAIN_ID,
   BASE_CHAIN_ID,
   SEPOLIA_CHAIN_ID,
+  isShownChain,
   type ChainId,
 } from "@/lib/shared/chains";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
@@ -48,7 +49,8 @@ const STORAGE_KEY = "home-chain-toggle";
 // pill the coverage pages render in link form.
 
 function isChainId(value: unknown): value is ChainId {
-  return value === MAINNET_CHAIN_ID || value === BASE_CHAIN_ID || value === SEPOLIA_CHAIN_ID;
+  // A stored chain the site no longer shows (PAUSED_CHAINS) is not adopted.
+  return (value === MAINNET_CHAIN_ID || value === BASE_CHAIN_ID || value === SEPOLIA_CHAIN_ID) && isShownChain(value);
 }
 
 /**

@@ -75,6 +75,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { checkDevServer } from "./preflight.mjs";
 import { classifyRun } from "./lib/run-outcome.mjs";
+import { pausedReason, shownChain } from "./lib/shown-chains.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -125,6 +126,26 @@ const SPLIT = {
   },
   "verify-timeline-boundary-card.mjs": {
     env: "ONLY",
+    // The fixtures on Base: a part holding only these is skipped while Base is paused.
+    chainOf: Object.fromEntries(
+      [
+        "aave-v3-base",
+        "aave-v3-base-2000",
+        "aave-v3-base-liquidated",
+        "moonwell-base",
+        "moonwell-base-cut",
+        "moonwell-base-anchored",
+        "moonwell-base-grouped",
+        "seamless",
+        "aave-v3-base-grouped",
+        "seamless-grouped",
+        "compound-base",
+        "morpho-base",
+        "compound-base-grouped",
+        "morpho-base-grouped",
+        "vault-base",
+      ].map((id) => [id, 8453]),
+    ),
     parts: [
       // Split in three on 23 Oct 2026: the seven together ran past the cap,
       // and each flat window fixture pages 2,500 rows (3 to 5 min apiece).
@@ -336,6 +357,38 @@ const SKIPS = {
     "denies the runner's IP on every /timeline path for the rest of the window. Run it by hand.",
 };
 
+// The verifiers whose every page or read is on one chain. While a chain is in PAUSED_CHAINS
+// (lib/shared/chains.ts) its pages serve the paused page, so these are skipped with that reason
+// and come back when the chain does. A verifier mixing chains drops its paused fixtures; an
+// offline test, which makes no read, never skips for a pause.
+const BASE_CHAIN = 8453;
+const CHAIN_OF = {
+  "verify-at-block-prices-aave-base.mjs": BASE_CHAIN,
+  "verify-at-block-prices-moonwell-base.mjs": BASE_CHAIN,
+  "verify-base-vault-directory.mjs": BASE_CHAIN,
+  "verify-base-vault-position-page.mjs": BASE_CHAIN,
+  "verify-base-vault-positions.mjs": BASE_CHAIN,
+  "verify-capacity-share-floor.mjs": BASE_CHAIN,
+  "verify-moonwell-base-folders.mjs": BASE_CHAIN,
+  "verify-moonwell-cap-sentinel.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-allocation-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-exposure.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-names.mjs": BASE_CHAIN,
+  "verify-morpho-base-vault-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-wallet-vault-note.mjs": BASE_CHAIN,
+  "verify-pinned-beyond-cap.mjs": BASE_CHAIN,
+  "verify-timeline-head-and-cut.mjs": BASE_CHAIN,
+  // api or chain reads only, every one on Base
+  "verify-aave-family-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-compound-v3-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-moonwell-base-asset-facets.mjs": BASE_CHAIN,
+  "verify-moonwell-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-heavy-timeline.mjs": BASE_CHAIN,
+  "verify-morpho-base-holder-basename.mjs": BASE_CHAIN,
+};
+for (const [file, chain] of Object.entries(CHAIN_OF))
+  if (!shownChain(chain) && !SKIPS[file]) SKIPS[file] = pausedReason(`every page and read is on chain ${chain}`);
+
 // What a finished child's exit code and output say about it: the verdict
 // vocabulary, the crash tells and the order they are read in are in
 // lib/run-outcome.mjs, a pure function so it can be tested without a server.
@@ -375,11 +428,16 @@ const scripts = readdirSync(HERE)
 function jobsFor(file) {
   const split = SPLIT[file];
   if (!split || process.env.FIXTURES) return [{ file, label: file, env: {} }];
-  return split.parts.map((part) => ({
-    file,
-    label: `${file} [${part.join(",")}]`,
-    env: { [split.env]: part.join(",") },
-  }));
+  return split.parts.map((part) => {
+    const chains = part.map((name) => split.chainOf?.[name]);
+    const paused = chains.every((c) => c != null && !shownChain(c));
+    return {
+      file,
+      label: `${file} [${part.join(",")}]`,
+      env: { [split.env]: part.join(",") },
+      ...(paused ? { skip: pausedReason(`every fixture in this part is on chain ${chains[0]}`) } : {}),
+    };
+  });
 }
 
 // ── the dev server ──────────────────────────────────────────────────────────
@@ -899,11 +957,12 @@ async function worker() {
   for (;;) {
     const job = queue.shift();
     if (!job) return;
-    if (SKIPS[job.file]) {
-      const r = { file: job.label, outcome: "SKIP", secs: 0, detail: SKIPS[job.file] };
+    const skip = job.skip ?? SKIPS[job.file];
+    if (skip) {
+      const r = { file: job.label, outcome: "SKIP", secs: 0, detail: skip };
       results.push(r);
       report(r);
-      console.log(`       ${SKIPS[job.file]}`);
+      console.log(`       ${skip}`);
       continue;
     }
     const afterRestart = await ensureServer(job.label);
@@ -926,8 +985,8 @@ await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, worker));
 // The pool has drained; these get the machine to themselves.
 for (const job of alone) {
   console.log(`·      ${job.label} — alone: ${RUN_ALONE[job.file]}`);
-  if (SKIPS[job.file]) {
-    const r = { file: job.label, outcome: "SKIP", secs: 0, detail: SKIPS[job.file] };
+  if (job.skip ?? SKIPS[job.file]) {
+    const r = { file: job.label, outcome: "SKIP", secs: 0, detail: job.skip ?? SKIPS[job.file] };
     results.push(r);
     report(r);
     continue;

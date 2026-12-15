@@ -78,6 +78,7 @@ import {
   groupCount,
   openGroup,
 } from "./lib/group-rows.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 /** An open group's first window (components/shared/group-frame.tsx). */
 const GROUP_MEMBER_BATCH = 50;
@@ -150,6 +151,17 @@ function check(name, cond, detail = "") {
   if (!cond) failures++;
   return cond;
 }
+
+// A fixture on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const selected = [...SERVED, ...NEVER_EMPTY].filter((f) => !ONLY || ONLY.has(f.id));
+const paused = selected.filter((f) => !shownRoute(f.path));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.id).join(", ")})`));
+if (selected.length && selected.length === paused.length) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
+const runs = (f) => (!ONLY || ONLY.has(f.id)) && shownRoute(f.path);
 
 const browser = await chromium.launch();
 
@@ -328,15 +340,13 @@ async function runNeverEmpty(f, name) {
 }
 
 try {
-  for (const f of SERVED) if (!ONLY || ONLY.has(f.id)) await runServed(f);
+  for (const f of SERVED) if (runs(f)) await runServed(f);
   const [e1, e2, e3, e4] = NEVER_EMPTY;
-  if (!ONLY || ONLY.has(e1.id))
-    await runNeverEmpty(e1, "E1 an all-folder answer draws its folders, not the empty label");
-  if (!ONLY || ONLY.has(e2.id))
-    await runNeverEmpty(e2, "E2 an all-folder answer draws its folders, not the empty label");
-  if (!ONLY || ONLY.has(e3.id))
+  if (runs(e1)) await runNeverEmpty(e1, "E1 an all-folder answer draws its folders, not the empty label");
+  if (runs(e2)) await runNeverEmpty(e2, "E2 an all-folder answer draws its folders, not the empty label");
+  if (runs(e3))
     await runNeverEmpty(e3, 'E3 a filter that hides every loose event leaves the folders, not "filtered out"');
-  if (!ONLY || ONLY.has(e4.id))
+  if (runs(e4))
     await runNeverEmpty(e4, "E4a a past-day cut on an all-folder answer draws its events, not the empty label");
 } finally {
   await browser.close();

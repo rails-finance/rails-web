@@ -36,7 +36,7 @@ process.env.RAILS_API_URL = "http://box.test";
 
 const { fetchUniswapPositions } = await import("../../lib/api/fetch-uniswap.ts");
 const { readSource } = await import("../../lib/wallet/liquidity/read-liquidity.ts");
-const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
+const { LIQUIDITY_SOURCE_TABLE } = await import("../../lib/wallet/liquidity/sources.ts");
 const { v4NotRead } = await import("../../lib/uniswap/at-block-paths.ts");
 
 const W = "0xC2aee730530AE26571d868743c4e1ad401F30f22";
@@ -75,8 +75,9 @@ test("Ethereum's wallet read is kept a minute and asks for nothing", async () =>
   assert.deepEqual(calls[0].init.next, { revalidate: 60 });
 });
 
-const base = LIQUIDITY_SOURCES.find((s) => s.key === "uniswap:8453");
-const eth = LIQUIDITY_SOURCES.find((s) => s.key === "uniswap:1");
+// The raw table, so Base's read is tested while Base is in PAUSED_CHAINS (chains.ts).
+const base = LIQUIDITY_SOURCE_TABLE.find((s) => s.key === "uniswap:8453");
+const eth = LIQUIDITY_SOURCE_TABLE.find((s) => s.key === "uniswap:1");
 const hop = () => ({ deadline: Date.now() + 10_000 });
 
 test("the Liquidity read of Base: a v4Unread answer is read no-store and stated unread", async () => {

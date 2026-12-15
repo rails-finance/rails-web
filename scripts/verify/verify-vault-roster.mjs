@@ -35,6 +35,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchServedRoster } from "./lib/served-vault-roster.mjs";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = process.env.BASE ?? "http://localhost:3801";
@@ -174,15 +175,21 @@ async function figureText(url, figure) {
 }
 
 // ── R0 ──────────────────────────────────────────────────────────────────────
-const { roster: morpho, why: morphoWhy } = await fetchServedRoster(env, 8453, "metamorpho");
+// Base in PAUSED_CHAINS: its roster, its log sweep and its pages are not read.
+const BASE_SHOWN = shownChain(8453);
+if (!BASE_SHOWN) console.log(pausedReason("R0a, R1, R3a, R4a, R5a (the Base MetaMorpho roster)"));
+const { roster: morpho, why: morphoWhy } = BASE_SHOWN
+  ? await fetchServedRoster(env, 8453, "metamorpho")
+  : { roster: null, why: null };
 const { roster: yearn, why: yearnWhy } = await fetchServedRoster(env, 1, "yearn-v3");
-check(
-  "R0a the box serves the Base MetaMorpho roster",
-  Boolean(morpho),
-  morpho
-    ? `${n(morpho.vaults.length)} vaults at block ${n(morpho.rosterBlock)}, written by ${morpho.writer} at ${morpho.loadedAt}`
-    : morphoWhy,
-);
+if (BASE_SHOWN)
+  check(
+    "R0a the box serves the Base MetaMorpho roster",
+    Boolean(morpho),
+    morpho
+      ? `${n(morpho.vaults.length)} vaults at block ${n(morpho.rosterBlock)}, written by ${morpho.writer} at ${morpho.loadedAt}`
+      : morphoWhy,
+  );
 check(
   "R0b the box serves the Yearn V3 roster",
   Boolean(yearn),
@@ -193,7 +200,9 @@ check(
 
 // ── R1: Base against its own sweep ──────────────────────────────────────────
 const CREATE_METAMORPHO = "0xed8c95d05909b0f217f3e68171ef917df4b278d5addfe4dda888e90279be7d1d";
-if (morpho) {
+if (!BASE_SHOWN) {
+  // Skipped: chain paused (printed at R0).
+} else if (morpho) {
   const own = new Map();
   for (const f of morpho.factories) {
     for (const l of await logs(
@@ -333,16 +342,18 @@ const contains = (served, baked, same) => {
     detail: `baked ${n(baked.rows.length)} at block ${n(baked.block)}, served ${n(served.vaults.length)} at ${n(served.rosterBlock)}; ${lacking.length} baked vaults absent, ${differ.length} differ; ${n(served.vaults.length - baked.rows.length + lacking.length)} served vaults the bake lacks`,
   };
 };
-const r3m = contains(
-  morpho,
-  bm,
-  (s, b) => s.factoryVersion === b.factory && s.createdBlock === b.createdBlock && s.asset === b.asset,
-);
-check(
-  "R3a the served Base roster contains the baked catalogue, immutables equal, at a later block",
-  r3m.ok,
-  r3m.detail,
-);
+if (BASE_SHOWN) {
+  const r3m = contains(
+    morpho,
+    bm,
+    (s, b) => s.factoryVersion === b.factory && s.createdBlock === b.createdBlock && s.asset === b.asset,
+  );
+  check(
+    "R3a the served Base roster contains the baked catalogue, immutables equal, at a later block",
+    r3m.ok,
+    r3m.detail,
+  );
+}
 const r3y = contains(
   yearn,
   by,
@@ -367,7 +378,9 @@ check(
 // block after the bake's and no later than the box's latest run; the baked
 // count at the baked block is the failure this looks for.
 for (const [label, url, figure, served, baked] of [
-  ["R4a /base/morpho/vaults/info", `${BASE}/base/morpho/vaults/info`, "directory-census", morpho, bm],
+  ...(BASE_SHOWN
+    ? [["R4a /base/morpho/vaults/info", `${BASE}/base/morpho/vaults/info`, "directory-census", morpho, bm]]
+    : []),
   ["R4b /ethereum/yearn/vaults/info", `${BASE}/ethereum/yearn/vaults/info`, "roster-census", yearn, by],
 ]) {
   if (!served) {
@@ -389,7 +402,7 @@ for (const [label, url, figure, served, baked] of [
 
 // ── R5: a vault the bake lacks has a page ───────────────────────────────────
 for (const [label, served, baked, href] of [
-  ["R5a Base", morpho, bm, (a) => `${BASE}/base/morpho/vaults/${a}`],
+  ...(BASE_SHOWN ? [["R5a Base", morpho, bm, (a) => `${BASE}/base/morpho/vaults/${a}`]] : []),
   ["R5b Yearn", yearn, by, (a) => `${BASE}/ethereum/yearn/vaults/${a}`],
 ]) {
   if (!served) {

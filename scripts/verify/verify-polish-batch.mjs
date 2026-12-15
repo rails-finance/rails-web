@@ -3,6 +3,7 @@
 // Repointed (ui-jobs 432, 498, 1032; Miles 15 Dec 2026): check 8 reads the hero top down: the
 // h1 "Rails", the strapline, the search, the ticks.
 import { chromium } from "playwright";
+import { shownChain, shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const results = [];
 const check = (name, ok, detail = "") =>
@@ -219,29 +220,35 @@ check(
 );
 const chainButtons = page.locator(`${CHOOSER} [data-switcher-tabs] [role="tab"]`);
 const chainCount = await chainButtons.count();
-check("S the chain row renders multiple chains", chainCount >= 2, `chains: ${chainCount}`);
-// Every chain's count equals its explorers: the rows shown where they are all,
-// else the "View all <n> explorers" button's n (it opens the rest in place,
-// ui-jobs 990); the most used number eight at most.
-let badgesMatch = chainCount >= 2;
-for (let i = 0; i < chainCount; i++) {
-  const btn = chainButtons.nth(i);
-  await btn.click();
-  const badge = Number(await btn.getAttribute("data-chain-count"));
-  const shown = await page.locator(`${CHOOSER} a[data-switcher-explorer]`).count();
-  const viewAll = page.locator(`${CHOOSER} [data-chooser-view-all]`);
-  const rows = (await viewAll.count())
-    ? Number((await viewAll.textContent())?.match(/View all (\d+) [\w ]*explorers/)?.[1] ?? NaN)
-    : shown;
-  if (!(Number.isFinite(badge) && badge > 0 && badge === rows && shown <= 8)) {
-    badgesMatch = false;
-    check(`S chain ${i} count (${badge}) matches its rows (${rows}), ${shown} shown first`, false);
+// The chain row lists two chains or more only while Base or Arbitrum is not in PAUSED_CHAINS;
+// the per-chain counts run on whatever chains the row holds.
+const multiChain = shownChain(8453) || shownChain(42161);
+if (multiChain) check("S the chain row renders multiple chains", chainCount >= 2, `chains: ${chainCount}`);
+else console.log(pausedReason("S the chain row renders multiple chains"));
+{
+  // Every chain's count equals its explorers: the rows shown where they are all,
+  // else the "View all <n> explorers" button's n (it opens the rest in place,
+  // ui-jobs 990); the most used number eight at most.
+  let badgesMatch = multiChain ? chainCount >= 2 : chainCount >= 1;
+  for (let i = 0; i < chainCount; i++) {
+    const btn = chainButtons.nth(i);
+    await btn.click();
+    const badge = Number(await btn.getAttribute("data-chain-count"));
+    const shown = await page.locator(`${CHOOSER} a[data-switcher-explorer]`).count();
+    const viewAll = page.locator(`${CHOOSER} [data-chooser-view-all]`);
+    const rows = (await viewAll.count())
+      ? Number((await viewAll.textContent())?.match(/View all (\d+) [\w ]*explorers/)?.[1] ?? NaN)
+      : shown;
+    if (!(Number.isFinite(badge) && badge > 0 && badge === rows && shown <= 8)) {
+      badgesMatch = false;
+      check(`S chain ${i} count (${badge}) matches its rows (${rows}), ${shown} shown first`, false);
+    }
   }
+  check("S every chain's count matches its rows, eight at most shown first", badgesMatch);
+  // Back to Ethereum: the chain is named beside the glyphs, and the active
+  // explorer is marked current and unclickable.
+  if (chainCount > 0) await chainButtons.first().click();
 }
-check("S every chain's count matches its rows, eight at most shown first", badgesMatch);
-// Back to Ethereum: the chain is named beside the glyphs, and the active
-// explorer is marked current and unclickable.
-await chainButtons.first().click();
 check(
   "S the selected chain is named beside the glyphs",
   (await page.locator(`${CHOOSER} [data-chooser-chain-name]`).textContent())?.trim() === "Ethereum",
@@ -537,11 +544,17 @@ await phone.close();
 // profile menu groups Focus, Listings, Wallets, Positions in that order (ui-jobs 582), and /saved-views
 // has the same three tabs, each row opening its saved page. A listing's ⋮
 // (N1.7) saves the view under its URL.
+// The view is a Base listing; while Base is in PAUSED_CHAINS it is Ethereum's Morpho listing.
+const svOnBase = shownRoute("/base/morpho");
+if (!svOnBase) console.log(pausedReason("section SV on /base/morpho; run on /ethereum/morpho"));
 {
   const wallet = "0xf06016d822943c42e3cb7fc3a6a3b1889c1045f8";
   const later = "0xd8da6bf26964af9d7eed9e03e53415d37aa96045";
-  // Morpho Base filtered to WETH collateral.
-  const VIEW = "/base/morpho?coll=0x4200000000000000000000000000000000000006";
+  // Morpho Base filtered to WETH collateral; Ethereum's listing filters by symbol (lib/morpho/list-filter-dimensions.tsx).
+  const VIEW = svOnBase
+    ? "/base/morpho?coll=0x4200000000000000000000000000000000000006"
+    : "/ethereum/morpho?coll=wstETH";
+  const VIEW_NAME = svOnBase ? "Morpho · Base · WETH collateral" : "Morpho · Ethereum · wstETH collateral";
   const legacyRow = (a, t) => ({ key: a, addresses: [a], ensNames: { [a]: null }, lastVisited: t, pinned: true });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(
@@ -582,7 +595,7 @@ await phone.close();
   const saved = (await read("rails-saved")).find((r) => r.kind === "view");
   check(
     "SV the view saves under the listing's URL, named protocol · chain · value and noun",
-    saved?.key === VIEW && saved?.name === "Morpho · Base · WETH collateral",
+    saved?.key === VIEW && saved?.name === VIEW_NAME,
     JSON.stringify(saved),
   );
   await sp.keyboard.press("Escape");

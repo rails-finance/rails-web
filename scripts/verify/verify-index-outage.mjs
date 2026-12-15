@@ -18,6 +18,7 @@
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const EXPECT = process.env.EXPECT === "down" ? "down" : "up";
 const WALLET = "0xc593352eefa7c45863525a3194870929fd6f5948";
@@ -70,11 +71,16 @@ const PAGES = [
 // How long a page has to settle before the notice is ruled absent or missing:
 // the client refetch on the listing and the position page lands after hydration.
 const SETTLE_MS = 20_000;
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const PAUSED = PAGES.filter(([, path]) => !shownRoute(path));
+if (PAUSED.length)
+  console.log(pausedReason(`skipped ${PAUSED.length} page(s) (${PAUSED.map(([kind]) => kind).join(", ")})`));
+const SHOWN_PAGES = PAGES.filter(([, path]) => shownRoute(path));
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ extraHTTPHeaders: bypassHeaders() });
 let failed = 0;
-for (const [i, [kind, path, text]] of PAGES.entries()) {
+for (const [i, [kind, path, text]] of SHOWN_PAGES.entries()) {
   if (i > 0) await new Promise((r) => setTimeout(r, 2000));
   const page = await context.newPage();
   const problems = [];
@@ -105,7 +111,7 @@ for (const [i, [kind, path, text]] of PAGES.entries()) {
 await browser.close();
 console.log(
   failed === 0
-    ? `ALL CHECKS GREEN (${PAGES.length}, EXPECT=${EXPECT})`
+    ? `ALL CHECKS GREEN (${SHOWN_PAGES.length}, EXPECT=${EXPECT})`
     : `${failed} CHECK(S) FAILED (EXPECT=${EXPECT})`,
 );
 process.exit(failed === 0 ? 0 : 1);

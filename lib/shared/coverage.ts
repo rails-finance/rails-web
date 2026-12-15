@@ -22,7 +22,7 @@
 
 import { EULER_DOLLARS, EULER_INDEXED } from "@/lib/euler/types";
 import { LAUNCHED_PROTOCOLS, PROTOCOLS, isLaunchedChain, type ProtocolEntry } from "@/lib/shared/protocols";
-import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
 // The `oracleUsd: { why }` text below is shared with the position views' price
 // dropdown, which states the same reason where the reader is, so it lives in
 // its own small module rather than in this one (which no position route should
@@ -1680,6 +1680,8 @@ export function coverageExplorers(chainId: ChainId): ProtocolEntry[] {
   // directory rather than a matrix with no rows in it. The day the chain's
   // first explorer launches, the page is launched with it and this narrows to
   // that explorer.
+  // A chain the site does not show lists nothing (PAUSED_CHAINS); proxy.ts serves its page paused.
+  if (!isShownChain(chainId)) return [];
   return (isLaunchedChain(chainId) ? LAUNCHED_PROTOCOLS : PROTOCOLS).filter((entry) => entry.chainId === chainId);
 }
 

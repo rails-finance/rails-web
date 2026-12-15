@@ -45,6 +45,7 @@
 
 import { chromium } from "playwright";
 import { openPositionCards } from "./lib/position-card.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3762";
 const PAGE = 40;
@@ -126,8 +127,15 @@ async function openRows(api) {
 
 console.log(`Position page risk strip, live — against ${BASE}\n`);
 
+// A lane on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped (its page
+// path, built from an empty row, names the chain).
+const onShownChain = (lane) => shownRoute(lane.path({}));
+const paused = LANES.filter((lane) => !onShownChain(lane));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} lane(s) (${paused.map((l) => l.api).join(", ")})`));
+
 const browser = await chromium.launch();
-for (const lane of LANES) {
+for (const lane of LANES.filter(onShownChain)) {
   const listing = await openRows(lane.api);
   if (listing.error) {
     check(`1  ${lane.api}: the listing answers`, false, listing.error);

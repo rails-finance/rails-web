@@ -56,6 +56,7 @@
 import { chromium } from "playwright";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { showCardTab } from "./lib/card-tabs.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 /** Arm one section of the page from its ⋮ (no page-wide toggle, ui-jobs 549/550). */
 // Armed from the profile menu's switch, page-wide (ui-jobs 625); an Escape
@@ -115,6 +116,11 @@ const FIXTURES = [
   { market: "/base/aave-v3/markets", api: "/api/chain/aave-v3-base/market", symbol: "cbBTC" },
   { market: "/arbitrum/aave-v3/markets", api: "/api/chain/aave-v3-arbitrum/market", symbol: "WETH" },
 ];
+// Fixtures on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const SHOWN_FIXTURES = FIXTURES.filter((f) => shownRoute(f.market));
+const pausedFixtures = FIXTURES.filter((f) => !shownRoute(f.market)).map((f) => `${f.market} ${f.symbol}`);
+if (pausedFixtures.length)
+  console.log(pausedReason(`skipped ${pausedFixtures.length} fixtures (${pausedFixtures.join(", ")})`));
 
 let failures = 0;
 let checks = 0;
@@ -138,7 +144,7 @@ const pctOf = (t) => {
 
 const browser = await chromium.launch();
 const routes = new Map();
-for (const f of process.env.V4_ONLY ? [] : FIXTURES) {
+for (const f of process.env.V4_ONLY ? [] : SHOWN_FIXTURES) {
   if (!routes.has(f.api)) routes.set(f.api, await (await fetch(`${BASE}${f.api}`)).json());
   const data = routes.get(f.api);
   const r = data.reserves?.find((x) => x.symbol === f.symbol);
@@ -541,7 +547,10 @@ const V4_FIXTURES = [
 ];
 const V4_SHOWN = 10;
 const V4_HUB_KINDS = new Set(["asset-config", "credit-line", "rate-curve"]);
-for (const f of V4_FIXTURES) {
+// V4 fixtures on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const pausedV4 = V4_FIXTURES.filter((f) => !shownRoute(f.path)).map((f) => f.path);
+if (pausedV4.length) console.log(pausedReason(`skipped ${pausedV4.length} V4 fixtures (${pausedV4.join(", ")})`));
+for (const f of V4_FIXTURES.filter((f) => shownRoute(f.path))) {
   const tag = `V4 ${f.path}`;
   const cfg = f.q ? await (await fetch(`${BASE}/api/aave-v4/reserve/config-log?${f.q}`)).json() : null;
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });

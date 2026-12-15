@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 // Screenshots are a debugging aid, not an assertion. They used to hard-code an
@@ -67,6 +68,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 console.log("[chrome states @1280]");
 // Every app/(site) page stands in the rail shell from md, as the app pages do
 // (ui-jobs 498): no bar, the rail and H20 drawn, no "Open an explorer" pill.
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page; skip it.
 for (const p of [
   "/",
   "/coverage/ethereum",
@@ -77,7 +79,7 @@ for (const p of [
   "/pulse",
   "/privacy",
   "/terms",
-]) {
+].filter((p) => shownRoute(p) || console.log(pausedReason(`chrome state on ${p}`)))) {
   await chromeState(page, p, { bar: false });
   const siteRail = await page.locator('aside[data-anatomy="H1"] button[data-search-launcher="rail"]:visible').count();
   const siteFace = await page.locator('[data-profile-corner] [data-anatomy="H20"]:visible').count();
@@ -301,20 +303,23 @@ check(switcherCov >= 1, `chooser lists Ethereum's explorers, no coverage link, o
 // rail gets the same chrome as an Ethereum one: the chain trigger names Base,
 // the panel offers the /coverage/base door and lists the Base explorers, and
 // there is no work-in-progress strip.
-console.log("[chrome on /base/moonwell — Base is launched]");
-await page.goto(BASE + "/base/moonwell", { waitUntil: "networkidle" });
-const baseChainTrigger = await page.locator("button[data-search-launcher]:visible").count();
-check(baseChainTrigger === 1, `a Base rail draws the panel's glyph once (${baseChainTrigger})`);
-const baseLabel = await page.locator("[data-anatomy='H3'] [data-chain-label='base']").count();
-check(baseLabel === 1, `a Base rail names its chain on the title row (${baseLabel})`);
-const switcherCovBase = await chooserRows(page, "base", "Base");
-check(switcherCovBase >= 1, `chooser lists Base's explorers, no coverage link, on a Base rail (${switcherCovBase})`);
-const baseRows = await page.locator('[data-explorer-chooser] a[data-switcher-explorer][href^="/base/"]').count();
-check(baseRows >= 1, `the chooser lists the Base explorer rows (${baseRows})`);
-await page.keyboard.press("Escape");
-const wipStrip = await page.locator("[data-work-in-progress]").count();
-check(wipStrip === 0, `a launched rail carries no work-in-progress strip (${wipStrip})`);
-await shoot(page, "chain-switcher-coverage", { fullPage: false });
+// /base/moonwell serves the paused page while Base is in PAUSED_CHAINS.
+if (shownRoute("/base/moonwell")) {
+  console.log("[chrome on /base/moonwell — Base is shown]");
+  await page.goto(BASE + "/base/moonwell", { waitUntil: "networkidle" });
+  const baseChainTrigger = await page.locator("button[data-search-launcher]:visible").count();
+  check(baseChainTrigger === 1, `a Base rail draws the panel's glyph once (${baseChainTrigger})`);
+  const baseLabel = await page.locator("[data-anatomy='H3'] [data-chain-label='base']").count();
+  check(baseLabel === 1, `a Base rail names its chain on the title row (${baseLabel})`);
+  const switcherCovBase = await chooserRows(page, "base", "Base");
+  check(switcherCovBase >= 1, `chooser lists Base's explorers, no coverage link, on a Base rail (${switcherCovBase})`);
+  const baseRows = await page.locator('[data-explorer-chooser] a[data-switcher-explorer][href^="/base/"]').count();
+  check(baseRows >= 1, `the chooser lists the Base explorer rows (${baseRows})`);
+  await page.keyboard.press("Escape");
+  const wipStrip = await page.locator("[data-work-in-progress]").count();
+  check(wipStrip === 0, `a launched rail carries no work-in-progress strip (${wipStrip})`);
+  await shoot(page, "chain-switcher-coverage", { fullPage: false });
+} else console.log(pausedReason("[chrome on /base/moonwell — Base]"));
 
 // Marketing routes: SiteFooter carries Coverage and the Connect block.
 console.log("[site footer on /blog]");

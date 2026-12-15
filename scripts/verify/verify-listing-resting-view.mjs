@@ -76,6 +76,7 @@
 
 import { chromium } from "playwright";
 import { openListingSearch } from "./lib/listing-toolbar.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -1355,8 +1356,21 @@ const ROSTER = [
   },
 ];
 
+// A section on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const pausedSpecs = ROSTER.filter((spec) => wants(spec.name) && !shownRoute(spec.route));
+if (pausedSpecs.length)
+  console.log(pausedReason(`skipped ${pausedSpecs.length} section(s) (${pausedSpecs.map((s) => s.name).join(", ")})`));
+const SECTIONS = ["Liquity V2", "Polaris", ...ROSTER.map((spec) => spec.name), "PWN"].filter(wants);
+if (SECTIONS.length > 0 && SECTIONS.length === pausedSpecs.length) {
+  await context.close();
+  await browser.close();
+  console.log("INCOMPLETE — every selected section is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
+
 for (const spec of ROSTER) {
   if (!wants(spec.name)) continue;
+  if (!shownRoute(spec.route)) continue;
   console.log(`\n── ${spec.name}  ${spec.route} ──────────────────────────────`);
   await runRestingViewSection(spec);
 }

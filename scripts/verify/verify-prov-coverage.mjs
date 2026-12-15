@@ -65,6 +65,7 @@
 // with ONLY=peth: that page FAILs and names the figure.
 
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
 const LOCAL_ONLY = process.env.LOCAL_ONLY === "1";
@@ -90,6 +91,15 @@ const ALL_PAGES = [
 const PAGES = process.env.ONLY
   ? ALL_PAGES.filter((p) => process.env.ONLY.split(",").some((s) => p.includes(s.trim())))
   : ALL_PAGES;
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped before the
+// run (it never enters `results`, so the tripwire INCOMPLETE below keeps its meaning).
+const PAUSED_PAGES = PAGES.filter((p) => !shownRoute(p));
+if (PAUSED_PAGES.length)
+  console.log(pausedReason(`skipped ${PAUSED_PAGES.length} page(s) (${PAUSED_PAGES.join(", ")})`));
+if (PAGES.length && PAGES.length === PAUSED_PAGES.length) {
+  console.log("INCOMPLETE — every selected page is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 
 const LOAD_MS = 45_000; // per load; a typical run of 17 pages × 2 loads stays inside run-all's cap in three parts
 const HYDRATE_MS = 20_000; // for React to reach the bookends
@@ -220,7 +230,7 @@ const readPage = () => {
 };
 
 const started = Date.now();
-for (const p of PAGES) {
+for (const p of PAGES.filter(shownRoute)) {
   // Warm-up load, discarded.
   pendingLoad++;
   try {

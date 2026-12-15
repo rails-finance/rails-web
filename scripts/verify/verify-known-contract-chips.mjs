@@ -35,6 +35,7 @@
 
 import { chromium } from "playwright";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
 // CoW's chip draws its mono glyph (data-party-icon="glyph:cow"), no image.
@@ -96,11 +97,22 @@ const bad = (msg) => {
   console.log(`FAIL  ${msg}`);
 };
 
+// A fixture on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const selected = FIXTURES.filter((fx) => !only || only.test(fx.label));
+const paused = selected.filter((fx) => !shownRoute(fx.path));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((fx) => fx.label).join(", ")})`));
+if (selected.length && selected.length === paused.length) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
 
 for (const fx of FIXTURES) {
   if (only && !only.test(fx.label)) continue;
+  if (!shownRoute(fx.path)) continue;
   let chips;
   try {
     await page.goto(`${BASE}${fx.path}`, { waitUntil: "load", timeout: 120000 });

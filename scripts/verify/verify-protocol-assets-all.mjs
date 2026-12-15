@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -53,8 +54,13 @@ const get = async (p) => {
 };
 const attrs = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
 
-const explorers = rosterWithAssets();
-check("the roster names Assets on 25 explorers", explorers.length === 25, `${explorers.length}`);
+const roster = rosterWithAssets();
+check("the roster names Assets on 25 explorers", roster.length === 25, `${roster.length}`);
+// Explorers on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const explorers = roster.filter((e) => shownRoute(e.href));
+const paused = roster.filter((e) => !shownRoute(e.href)).map((e) => e.id);
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} of ${roster.length} explorers (${paused.join(", ")})`));
 
 for (const e of explorers) {
   const list = await get(`${e.href}/assets`);
