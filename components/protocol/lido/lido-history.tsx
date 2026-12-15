@@ -34,7 +34,7 @@ const NO_ROWS: LidoHistoryRow[] = [];
 export function LidoHistory({ wallet, answer }: { wallet: string; answer: LidoHistoryAnswer }) {
   if (answer.kind === "hidden") return null;
   return (
-    <section data-anatomy="U12" data-lido-history={wallet} data-lido-history-state={answer.kind}>
+    <section data-anatomy="U13" data-lido-history={wallet} data-lido-history-state={answer.kind}>
       <h2 className="text-sm font-semibold text-foreground">{HISTORY.title}</h2>
       {answer.kind === "incomplete" ? (
         <p className="mt-2 text-sm text-rb-500" data-lido-history-incomplete="">
@@ -78,7 +78,7 @@ function HistoryRows({ wallet, read }: { wallet: string; read: LidoHistoryRead }
         emptyLabel={HISTORY.empty}
         notice={
           read.truncated ? (
-            <p className="text-xs text-rb-500" data-anatomy="U12.3" data-lido-history-truncated="">
+            <p className="text-xs text-rb-500" data-anatomy="U13.3" data-lido-history-truncated="">
               {HISTORY.truncated(rows.length)}
             </p>
           ) : undefined
@@ -98,7 +98,7 @@ function HistoryRows({ wallet, read }: { wallet: string; read: LidoHistoryRead }
         }}
       />
       {before && (
-        <p className="mt-3 text-xs text-rb-500" data-anatomy="U12.2" data-lido-history-before-shares="">
+        <p className="mt-3 text-xs text-rb-500" data-anatomy="U13.2" data-lido-history-before-shares="">
           {HISTORY.beforeShares(HISTORY.sharesFrom)}
         </p>
       )}

@@ -178,7 +178,7 @@ export function LidoTransferCard({
 
   return (
     <EventLedgerContext.Provider value={ROW_CELLS}>
-      <div className="contents" data-anatomy="U12.1" data-lido-transfer={kind}>
+      <div className="contents" data-anatomy="U13.1" data-lido-transfer={kind}>
         <EventCard slots={slots} avatar={null} />
       </div>
     </EventLedgerContext.Provider>
