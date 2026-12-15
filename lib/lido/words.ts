@@ -416,3 +416,30 @@ export const LIDO_LEARN_MORE: LearnMoreContent = {
     { label: "Lido documentation", url: "https://docs.lido.fi" },
   ],
 };
+
+/** The wallet's history (lib/lido/history.ts, components/protocol/lido/lido-history.tsx). */
+export const HISTORY = {
+  title: "History",
+  /** Over a fixture's page (lib/lido/history-fixture.ts). */
+  fixture: "Fixture data: this wallet is made up, to show its history before Rails serves Lido's.",
+  /** The toolbar's leading words. */
+  leading: "stETH and wstETH transfers",
+  empty: "No stETH or wstETH transfer names this wallet.",
+  incomplete: "Rails is still indexing Lido, so this wallet's history is not shown yet.",
+  truncated: (shown: number) =>
+    `This list holds this wallet's newest ${shown.toLocaleString("en-US")} transfers. Older ones are not shown.`,
+  beforeShares: (when: string) =>
+    `Before ${when}, stETH logged amounts and not shares, so balances before then are worked out from those amounts and can be a few wei out.`,
+  /** Where stETH's share logs start, as the line above names it. */
+  sharesFrom: "block 14,860,275 (mid-2022)",
+  kind: {
+    staked: "Staked",
+    wrapped: "Wrapped",
+    unwrapped: "Unwrapped",
+    received: "Received",
+    sent: "Sent",
+    self: "Transfer to self",
+  } as const,
+  worth: "worth",
+  cells: { amount: "Amount", shares: "stETH shares", eth: "Worth in ETH" },
+};

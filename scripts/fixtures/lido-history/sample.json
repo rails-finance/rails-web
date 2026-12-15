@@ -1,0 +1,137 @@
+{
+  "_note": "Made up: one wallet's Lido stake and its stETH and wstETH transfers, for building the history list (lib/lido/history-fixture.ts). Both tokens, all three directions, a stake, a wrap, rows before and after block 14,860,275, one row with eth null, and truncated true.",
+  "address": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+  "stake": {
+    "chainId": 1,
+    "wallet": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+    "steth": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+    "wsteth": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+    "queue": "0x889edc2edab5f40e902b864ad4d7ade8e412f9b1",
+    "windowState": "ok",
+    "head": {
+      "block": 24010000,
+      "time": 1764895451
+    },
+    "then": {
+      "block": 23794000,
+      "time": 1762303451
+    },
+    "provider": "fixture",
+    "now": {
+      "stethShares": "1600000000000000000",
+      "wstethBalance": "600000000000000000",
+      "rate": "1210000000000000000",
+      "stethBalance": "1936000000000000000",
+      "wstethEth": "726000000000000000",
+      "totalEth": "2662000000000000000"
+    },
+    "past": {
+      "stethShares": "1600000000000000000",
+      "wstethBalance": "600000000000000000",
+      "rate": "1206800000000000000"
+    },
+    "requests": {
+      "count": 0,
+      "lastFinalizedRequestId": "90000",
+      "lastCheckpointIndex": "500",
+      "rows": [],
+      "truncated": false
+    }
+  },
+  "history": {
+    "chainId": 1,
+    "owner": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+    "checkpoint": 24010000,
+    "rows": [
+      {
+        "token": "wsteth",
+        "block": 23900000,
+        "time": 1763575451,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d016caf60",
+        "direction": "in",
+        "counterparty": "0x0000000000000000000000000000000000000000",
+        "amount": "850000000000000000",
+        "shares": "850000000000000000",
+        "eth": "1028500000000000000"
+      },
+      {
+        "token": "steth",
+        "block": 23900000,
+        "time": 1763575451,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d016caf60",
+        "direction": "out",
+        "counterparty": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+        "amount": "1028500000000000000",
+        "shares": "850000000000000000",
+        "eth": "1028500000000000000"
+      },
+      {
+        "token": "steth",
+        "block": 22400000,
+        "time": 1745575451,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d0155cc00",
+        "direction": "self",
+        "counterparty": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+        "amount": "500000000000000000",
+        "shares": "420000000000000000",
+        "eth": "500000000000000000"
+      },
+      {
+        "token": "wsteth",
+        "block": 21000000,
+        "time": 1728775451,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d01406f40",
+        "direction": "out",
+        "counterparty": "0xc0ffee0000000000000000000000000000c0ffee",
+        "amount": "250000000000000000",
+        "shares": "250000000000000000",
+        "eth": "297500000000000000"
+      },
+      {
+        "token": "steth",
+        "block": 18000000,
+        "time": 1692775451,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d0112a880",
+        "direction": "in",
+        "counterparty": "0x0000000000000000000000000000000000000000",
+        "amount": "2000000000000000000",
+        "shares": "1754385964912280832",
+        "eth": "2000000000000000000"
+      },
+      {
+        "token": "steth",
+        "block": 16100000,
+        "time": 1669975451,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d00f5aaa0",
+        "direction": "in",
+        "counterparty": "0xbe1100000000000000000000000000000000be11",
+        "amount": "300000000000000000",
+        "shares": "272727272727272704",
+        "eth": "300000000000000000"
+      },
+      {
+        "token": "steth",
+        "block": 14500000,
+        "time": 1649426839,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d00dd40a0",
+        "direction": "in",
+        "counterparty": "0xa11ce000000000000000000000000000000a11ce",
+        "amount": "700000000000000000",
+        "shares": null,
+        "eth": "700000000000000000"
+      },
+      {
+        "token": "steth",
+        "block": 11500000,
+        "time": 1609526839,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000001d00af79e0",
+        "direction": "in",
+        "counterparty": "0x0000000000000000000000000000000000000000",
+        "amount": "1000000000000000000",
+        "shares": null,
+        "eth": null
+      }
+    ],
+    "truncated": true
+  }
+}

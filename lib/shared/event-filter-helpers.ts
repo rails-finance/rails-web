@@ -750,6 +750,17 @@ const SKY_SAVINGS_OP_LABELS: Record<string, string> = {
   self: "Transfer to self",
 };
 
+/** Lido: a wallet's stETH and wstETH transfers (lib/lido/history.ts); the
+ *  rows' labels are the same table (lib/lido/words.ts, HISTORY.kind). */
+const LIDO_HISTORY_OP_LABELS: Record<string, string> = {
+  staked: "Staked",
+  wrapped: "Wrapped",
+  unwrapped: "Unwrapped",
+  received: "Received",
+  sent: "Sent",
+  self: "Transfer to self",
+};
+
 /** Lido Lend: Blue's verbs in Lido's docs' words, then the kinds Lido adds
  *  (the core's settle, the vault's fallback exit, the controller's collateral
  *  activation, freeze, pause, supply cap and the guardian bans). The rows'
@@ -823,6 +834,7 @@ const PROTOCOL_OP_LABELS: Record<string, Record<string, string>> = {
   "aave-v3": AAVE_V3_OP_LABELS,
   morpho: MORPHO_DOCS_OP_LABELS,
   "lido-lend": LIDO_LEND_OP_LABELS,
+  lido: LIDO_HISTORY_OP_LABELS,
   "makerdao-vaults": MAKERDAO_OP_LABELS,
   spark: SPARK_OP_LABELS,
   maple: MAPLE_OP_LABELS,

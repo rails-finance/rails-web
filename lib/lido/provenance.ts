@@ -11,7 +11,8 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { LidoRequestRow, LidoStake, LidoTotals } from "@/lib/lido/stake";
 import type { BlockRef, LidoProtocolRead, LidoStakeRead } from "@/lib/lido/types";
-import { GRID } from "./types";
+import type { LidoHistoryRead, LidoHistoryRow } from "./history";
+import { GRID, STETH, WSTETH } from "./types";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const date = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -289,6 +290,65 @@ export function totalsProv(
           chain("unfinalizedStETH()", r.now.unfinalizedStETH),
           chain("getLastRequestId()", r.now.lastRequestId),
           chain("getLastFinalizedRequestId()", r.now.lastFinalizedRequestId),
+        ],
+      };
+  }
+}
+
+/** A history row's figures: the token's Transfer log (and stETH's TransferShares beside it), read from Rails's
+ *  index, and the row's worth at the last oracle report at or before its block. */
+export function transferProv(
+  key: "amount" | "shares" | "eth" | "counterparty",
+  row: LidoHistoryRow,
+  read: Pick<LidoHistoryRead, "owner" | "checkpoint">,
+): Provenance {
+  const token =
+    row.token === "steth" ? { name: "Lido stETH", address: STETH } : { name: "Lido wstETH", address: WSTETH };
+  const symbol = row.token === "steth" ? "stETH" : "wstETH";
+  const base = {
+    source: { block: row.block, txHash: row.txHash },
+    contract: token,
+    via: indexVia(read.checkpoint),
+  };
+  const transfer = logged(`Transfer · ${row.direction} · block ${n(row.block)}`, row.amount);
+  switch (key) {
+    case "amount":
+      return {
+        ...base,
+        kind: "chain",
+        pclass: "emitted",
+        summary: `Amount — the ${symbol} this transfer moved, as its Transfer log states it, at block ${n(row.block)}.`,
+        inputs: [transfer],
+      };
+    case "counterparty":
+      return {
+        ...base,
+        kind: "chain",
+        pclass: "emitted",
+        summary: `Other side — the address on the other side of this ${symbol} transfer, from its Transfer log at block ${n(row.block)}.`,
+        inputs: [logged("Transfer · from or to", row.counterparty)],
+      };
+    case "shares":
+      return {
+        ...base,
+        kind: "chain",
+        pclass: "emitted",
+        summary:
+          row.token === "steth"
+            ? `Shares — the stETH shares this transfer moved, as its TransferShares log states them, at block ${n(row.block)}.`
+            : `Shares — the stETH shares this transfer moved: one wstETH is one share, so the figure is the Transfer log's amount.`,
+        inputs: [row.token === "steth" ? logged("TransferShares · sharesValue", row.shares ?? "") : transfer],
+      };
+    case "eth":
+      return {
+        ...base,
+        kind: "chain-derived",
+        pclass: "emitted",
+        summary: `Worth in ETH — this transfer's shares at the last oracle report at or before block ${n(row.block)}.`,
+        formula: "shares × postTotalPooledEther ÷ postTotalShares, from the last oracle report",
+        inputs: [
+          row.shares != null ? logged("shares", row.shares) : transfer,
+          derived("worth in ETH (wei)", row.eth ?? ""),
         ],
       };
   }
