@@ -13,9 +13,9 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 
 /**
  * Home hero — the site's front door (rails-ops decision 0051, ui-jobs 498): the
- * h1 naming the place (the mark, "Rails", "Explorers"), the promise line under
- * it, the search (H15) landing on the wallet view, then the ticked terms
- * (independent / read-only / no login) (Miles, 5 Nov 2026). The way into /start
+ * h1 naming the place (the mark, "Rails"), the strapline under it, the search
+ * (H15) landing on the wallet view, the ticked terms (no login / chain
+ * verified) (Miles, 15 Dec 2026). The way into /start
  * is in the profile control's menu (H20, ui-jobs 509). The explorer directory
  * lives further down the page under "Protocols with Rails Explorers"
  * (ProtocolRow), and the rail's chooser (H4) reaches it too.
@@ -54,11 +54,8 @@ export function HomeHero() {
     // overflow-x-clip: the glow is clipped at the sides.
     <section className="flex flex-col items-center text-center py-40 overflow-x-clip relative" data-anatomy="S1">
       <div className="absolute top-22 left-1/2 -translate-x-1/2 w-[500px] h-[220px] bg-[var(--marketing)]/[0.07] rounded-full blur-[80px] pointer-events-none" />
-      {/* One line naming the place (Miles's mock, ui-jobs 498): the mark, "Rails",
-          then "Explorers" in the marketing blue (rb-500 in dark; the .marketing
-          rule is unlayered and outranks a dark: utility, so the span sets the
-          colour with utilities), never wrapped. "Rails" takes the mark's 0.85
-          opacity. The mark is
+      {/* One line naming the place (ui-jobs 498, since cut to the mark and Rails): the mark and
+          "Rails", never wrapped. "Rails" takes the mark's 0.85 opacity. The mark is
           sized in cap units so its right-hand leg spans the cap height, top on
           the cap line and bottom on the baseline (Miles, 4 Nov 2026); the long
           stroke reaches a little past both (MARK_CAP_STYLE). At every width the line
@@ -67,30 +64,29 @@ export function HomeHero() {
           the h1's size is a share of it (TITLE_CQW below). */}
       <div className="relative mb-4 w-full max-w-2xl px-4 @container">
         <h1
-          className="flex flex-nowrap items-baseline justify-center gap-x-[0.25em] whitespace-nowrap font-semibold leading-none tracking-tighter text-[length:var(--hero-title-size)] animate-hero-fade-up"
+          className="flex flex-nowrap items-baseline justify-center whitespace-nowrap font-semibold leading-none tracking-tighter text-[length:var(--hero-title-size)] animate-hero-fade-up"
           style={{ "--hero-title-size": `${TITLE_CQW}cqw`, animationDelay: "0.05s" } as CSSProperties}
           data-hero-title=""
         >
           <span className="whitespace-nowrap text-foreground">
             <RailsMark size={60} className="inline-block" style={MARK_CAP_STYLE} uniform />
             <span className="opacity-[0.85]">Rails</span>
-          </span>{" "}
-          <span className="whitespace-nowrap text-[var(--marketing)] dark:text-rb-500">Explorers</span>
+          </span>
         </h1>
       </div>
-      {/* The promise, under the h1 (Miles, 5 Nov 2026). */}
+      {/* The strapline, under the h1 (Miles, 15 Dec 2026). */}
       <p
-        className="relative mb-10 px-4 font-sans text-lg font-light tracking-tight text-rb-500 max-[419px]:text-base sm:text-xl animate-hero-fade-up"
+        className="relative mb-10 px-4 font-sans text-lg font-light tracking-normal text-rb-500 max-[419px]:text-base sm:text-xl animate-hero-fade-up"
         style={{ animationDelay: "0.1s" }}
         data-hero-subtitle=""
       >
-        Look up any DeFi position, wallet or protocol.
+        The read-only UI for DeFi
       </p>
       <div
         className="relative z-20 mb-12 w-full max-w-2xl px-4 text-left animate-hero-fade-up"
         style={{ animationDelay: "0.2s" }}
       >
-        {/* No placeholder: the promise line above says what the field is for
+        {/* No placeholder: the strapline above says what the field is for
             (Miles, 5 Nov 2026). The field keeps its accessible name. */}
         <FrontDoorSearch size="lg" suggest focusOnLoad placeholder="" />
       </div>
@@ -116,6 +112,5 @@ const TITLE_CQW = 9.5;
 
 // Rendered uppercase by the class on the <p>; the Check icon before each one
 // is the separator.
-/** The ticked terms (ui-jobs 509): "Chain verified" took the promise line's
- *  "verified directly from the chain" and Independent's place. */
-const TERMS = ["Read-only", "Chain verified", "No login"];
+/** The ticked terms; "Read-only" is left out because the strapline says it. */
+const TERMS = ["No login", "Chain verified"];
