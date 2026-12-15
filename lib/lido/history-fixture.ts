@@ -6,12 +6,14 @@ import "server-only";
 // only (`railFixturesAllowed`); any other deployment, or a name not listed,
 // reads the routes. The fixture carries the stake read too, so the page draws
 // whole with no call to the api. Its `address` is the wallet it is made for.
+// The event page (/ethereum/lido/<wallet>/event/<id>?fixture=<name>) finds its
+// row among the fixture's rows; any other id answers as the route's 404.
 //
 // SERVER-ONLY: it reads the file from disk.
 
 import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
-import type { LidoHistoryRead } from "./history";
+import { eventRowId, type LidoHistoryEventAnswer, type LidoHistoryEventKey, type LidoHistoryRead } from "./history";
 import type { LidoStakeRead } from "./types";
 
 const NAMES = new Set(["sample"]);
@@ -43,4 +45,13 @@ export async function readLidoHistoryFixture(file: string): Promise<LidoHistoryF
     console.error("lido history fixture unreadable:", err);
     return null;
   }
+}
+
+/** The event route's answer, from the fixture's rows. */
+export function fixtureEventAnswer(fixture: LidoHistoryFixture, key: LidoHistoryEventKey): LidoHistoryEventAnswer {
+  const id = eventRowId(key);
+  const row = fixture.history.rows.find((r) => eventRowId(r) === id);
+  if (!row) return { kind: "missing" };
+  const { chainId, owner, checkpoint } = fixture.history;
+  return { kind: "ok", data: { chainId, owner, checkpoint, row } };
 }

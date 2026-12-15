@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import {
   SHARES_FROM_BLOCK,
   ethIsLoggedAmount,
+  eventRowId,
+  parseEventRowId,
   hasRowsBeforeShares,
   historyAnswerOfError,
   historyEvent,
@@ -125,4 +127,35 @@ test("a stETH row before the share logs takes its ETH figure as the logged amoun
   const rated = transferProv("eth", post, read);
   assert.equal(rated.kind, "chain-derived");
   assert.match(rated.formula, /postTotalPooledEther/);
+});
+
+test("an event id parses strictly and round-trips", () => {
+  assert.deepEqual(parseEventRowId("steth-14860300-12-187"), {
+    token: "steth",
+    block: 14860300,
+    txIndex: 12,
+    logIndex: 187,
+  });
+  assert.equal(eventRowId(parseEventRowId("wsteth-0-0-0")), "wsteth-0-0-0");
+  for (const bad of [
+    "steth-014860300-12-187",
+    "steth-14860300-12",
+    "STETH-1-2-3",
+    "reth-1-2-3",
+    "steth-1-2-3-4",
+    "steth-1--2-3",
+    " steth-1-2-3",
+    "steth-1-2-3?x",
+    "steth-1e3-2-3",
+    "steth-9999999999999999-1-1",
+  ])
+    assert.equal(parseEventRowId(bad), null, bad);
+  for (const r of rows)
+    assert.deepEqual(parseEventRowId(eventRowId(r)), {
+      token: r.token,
+      block: r.block,
+      txIndex: r.txIndex,
+      logIndex: r.logIndex,
+    });
+  assert.equal(new Set(rows.map(eventRowId)).size, rows.length);
 });

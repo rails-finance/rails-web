@@ -95,7 +95,7 @@ export async function LidoStakePage({ wallet: raw, fixture: fixtureName }: { wal
             <LidoStakeCard r={r} />
             <LidoReadout r={r} />
             <LidoRequests r={r} />
-            <LidoHistory wallet={wallet} answer={history} />
+            <LidoHistory wallet={wallet} answer={history} fixture={fixture ? fixtureName : null} />
           </div>
         </div>
         <ProvInspectorLayer />

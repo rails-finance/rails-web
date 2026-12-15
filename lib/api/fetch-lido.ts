@@ -11,7 +11,14 @@ import "server-only";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readAtBlock, type UniAnswer } from "@/lib/api/fetch-uniswap";
 import { apiSlot, isPastReadDeadline } from "@/lib/wallet/api-hop";
-import { historyAnswerOfError, type LidoHistoryAnswer, type LidoHistoryRead } from "@/lib/lido/history";
+import {
+  historyAnswerOfError,
+  type LidoHistoryAnswer,
+  type LidoHistoryEventAnswer,
+  type LidoHistoryEventKey,
+  type LidoHistoryEventRead,
+  type LidoHistoryRead,
+} from "@/lib/lido/history";
 import type { LidoProtocolRead, LidoStakeRead } from "@/lib/lido/types";
 
 /** GET /api/at-block/lido/stake */
@@ -35,6 +42,36 @@ export async function fetchLidoHistory(owner: string): Promise<LidoHistoryAnswer
     return await apiSlot(async (): Promise<LidoHistoryAnswer> => {
       const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
       if (res.ok) return { kind: "ok", data: (await res.json()) as LidoHistoryRead };
+      const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      const answer = res.status === 503 ? historyAnswerOfError(body?.error) : historyAnswerOfError(null);
+      if (answer.kind === "unavailable") console.error(`lido: ${path} answered ${res.status}`);
+      return answer;
+    });
+  } catch (error) {
+    if (isPastReadDeadline(error)) console.error(`lido: ${path} is past the read's deadline`);
+    else console.error(`lido: ${path} did not answer`, error);
+    return { kind: "unavailable" };
+  }
+}
+
+/** GET /api/lido/history/event: one row by its key, older than the list's newest too. A 404 is
+ *  `missing`; the 503s read as the list's. Cached a minute. */
+export async function fetchLidoHistoryEvent(owner: string, key: LidoHistoryEventKey): Promise<LidoHistoryEventAnswer> {
+  const base = process.env.RAILS_API_URL;
+  if (!base) return { kind: "unavailable" };
+  const qs = new URLSearchParams({
+    owner: owner.toLowerCase(),
+    token: key.token,
+    block: String(key.block),
+    tx: String(key.txIndex),
+    log: String(key.logIndex),
+  });
+  const path = `/api/lido/history/event?${qs}`;
+  try {
+    return await apiSlot(async (): Promise<LidoHistoryEventAnswer> => {
+      const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
+      if (res.ok) return { kind: "ok", data: (await res.json()) as LidoHistoryEventRead };
+      if (res.status === 404) return { kind: "missing" };
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
       const answer = res.status === 503 ? historyAnswerOfError(body?.error) : historyAnswerOfError(null);
       if (answer.kind === "unavailable") console.error(`lido: ${path} answered ${res.status}`);

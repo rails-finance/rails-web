@@ -18,6 +18,10 @@ export interface LidoHistoryRow {
   /** Unix seconds. */
   time: number;
   txHash: string;
+  /** The transaction's index in its block. */
+  txIndex: number;
+  /** The log's index in its block (Etherscan's before the Merge; unique within the block and token). */
+  logIndex: number;
   direction: "in" | "out" | "self";
   counterparty: string;
   /** As logged, in wei: stETH for stETH, wstETH for wstETH. */
@@ -50,9 +54,23 @@ export type LidoHistoryAnswer =
   | { kind: "incomplete" }
   | { kind: "unavailable" };
 
+/** GET /api/lido/history/event, a 200: one row, found whether or not it is among the list's newest. */
+export interface LidoHistoryEventRead {
+  chainId: number;
+  owner: string;
+  checkpoint: number;
+  row: LidoHistoryRow;
+}
+
+/** The event route's answer as the event page reads it; `missing` is its 404. */
+export type LidoHistoryEventAnswer =
+  | { kind: "ok"; data: LidoHistoryEventRead }
+  | { kind: "missing" }
+  | Exclude<LidoHistoryAnswer, { kind: "ok" }>;
+
 /** The 503 bodies' `error` keys and what each draws; anything else (a 400, a
  *  502 `read_failed`, no answer) is `unavailable`. */
-export function historyAnswerOfError(error: unknown): LidoHistoryAnswer {
+export function historyAnswerOfError(error: unknown): Exclude<LidoHistoryAnswer, { kind: "ok" }> {
   if (error === "off" || error === "not_configured") return { kind: "hidden" };
   if (error === "history_incomplete") return { kind: "incomplete" };
   return { kind: "unavailable" };
@@ -128,16 +146,38 @@ export const hasRowsBeforeShares = (rows: LidoHistoryRow[]): boolean =>
  *  (two rows of one token can share a transaction). */
 export const historyRowId = (row: LidoHistoryRow, i: number): string => `${row.txHash}:${row.token}:${i}`;
 
+/** A row's event id, in its event page's URL: `<token>-<block>-<txIndex>-<logIndex>`, e.g.
+ *  `steth-14860300-12-187`. */
+export const eventRowId = (row: Pick<LidoHistoryRow, "token" | "block" | "txIndex" | "logIndex">): string =>
+  `${row.token}-${row.block}-${row.txIndex}-${row.logIndex}`;
+
+export interface LidoHistoryEventKey {
+  token: LidoHistoryToken;
+  block: number;
+  txIndex: number;
+  logIndex: number;
+}
+
+const EVENT_ID = /^(steth|wsteth)-(0|[1-9][0-9]{0,14})-(0|[1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})$/;
+
+/** An event id's parts, or null for anything not exactly in that form. */
+export function parseEventRowId(id: string): LidoHistoryEventKey | null {
+  const m = EVENT_ID.exec(id);
+  if (!m) return null;
+  return { token: m[1] as LidoHistoryToken, block: Number(m[2]), txIndex: Number(m[3]), logIndex: Number(m[4]) };
+}
+
 /** The row as the shared timeline reads it; the card draws from the row by id. */
 export function historyEvent(
   row: LidoHistoryRow,
-  i: number,
+  /** The row's id: its place in the list (historyRowId), or its event id on the event page. */
+  id: string,
   owner: string,
   kind: LidoTransferKind,
   label: string,
 ): BaseActivityEvent {
   return {
-    id: historyRowId(row, i),
+    id,
     txHash: row.txHash,
     blockNumber: row.block,
     timestamp: row.time,
