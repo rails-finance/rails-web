@@ -34,6 +34,8 @@ import { ChainGlyph } from "@/components/shared/chain-toggle";
 import { ScopeNote } from "@/components/shared/asset-scope-note";
 import { useScopedRoster } from "@/lib/shared/explorer-scope";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
+import { useBetaNote } from "@/lib/shared/beta-context";
+import { BetaBadge } from "@/components/shared/beta-badge";
 
 // Row states (Miles 13 Nov 2026, ui-jobs 661):
 //   rest    → text-foreground on a transparent border; hover → the border turns
@@ -52,6 +54,7 @@ function ExplorerRow({
   isActive: boolean;
   onNavigate: () => void;
 }) {
+  const beta = useBetaNote(entry.id);
   return (
     <Link
       href={entry.href}
@@ -64,6 +67,7 @@ function ExplorerRow({
     >
       <ProtocolIcon id={entry.id} className="h-5 w-5 shrink-0" />
       <span className="truncate">{entry.label}</span>
+      {beta && <BetaBadge note={beta} placement="chooser" />}
     </Link>
   );
 }
