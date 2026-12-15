@@ -65,7 +65,7 @@ export function listedIndexRosters(
   return VAULT_INDEX_ROSTERS.filter((r) => !gated(r) || isLaunched(vaultIndexRosterHref(r.protocol, r.chainId)));
 }
 
-/** The rosters the index lists today: none on a chain outside SHOWN_CHAINS (chains.ts). */
+/** The rosters the index lists today: none on a chain in PAUSED_CHAINS (chains.ts). */
 export const VAULT_INDEX_LISTED = () =>
   listedIndexRosters((href) => !isUnlaunchedPath(href)).filter((r) => isShownChain(r.chainId));
 
@@ -183,7 +183,7 @@ export function vaultIndexHref(v: VaultSummary): string {
  *  roster it reads is: while one is flagged `unlaunched` the index serves at
  *  its URL and the rosters' heads link it, as an unlaunched roster does. */
 export function vaultIndexLaunched(): boolean {
-  // A roster on a chain outside SHOWN_CHAINS (chains.ts) holds nothing back.
+  // A roster on a chain in PAUSED_CHAINS (chains.ts) holds nothing back.
   return VAULT_INDEX_ROSTERS.filter((r) => !gated(r) && isShownChain(r.chainId)).every(
     (r) => !isUnlaunchedPath(vaultIndexRosterHref(r.protocol, r.chainId)),
   );

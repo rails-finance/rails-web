@@ -102,7 +102,7 @@ function censusSize(c: CensusRow | undefined): number {
 }
 
 export async function buildSearchIndex(): Promise<SearchIndexWire> {
-  // Base's MetaMorpho roster is read and listed only while Base is in SHOWN_CHAINS (chains.ts).
+  // Base's MetaMorpho roster is read and listed only while Base is not in PAUSED_CHAINS (chains.ts).
   const baseOn = isShownChain(BASE_CHAIN_ID);
   const [morpho, morphoEth, yearn, baseCensus, ethCensus, ethMorphoCensus] = await Promise.all([
     baseOn ? loadMetaMorphoVaultRoster(BASE_CHAIN_ID) : null,

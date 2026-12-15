@@ -463,12 +463,12 @@ test("a many-family wallet read with the Liquidity section beside it holds the a
     "/api/polaris/reserve-loans",
     "/api/polaris/stability-pool",
     "/api/vaults/positions",
-    // Euler V2 and Moonwell read Base or Arbitrum alone: asked while SHOWN_CHAINS (chains.ts) holds one.
+    // Euler V2 and Moonwell read Base or Arbitrum alone: asked while one of them is not in PAUSED_CHAINS (chains.ts).
     ...(isShownChain(8453) || isShownChain(42161) ? ["/api/at-block/euler/positions"] : []),
     ...(isShownChain(8453) ? ["/api/moonwell-base/positions"] : []),
   ])
     assert.ok(seen.has(p), `${p} was asked`);
-  // One owner route per explorer and chain shown: eight with Base and Arbitrum in SHOWN_CHAINS (chains.ts).
+  // One owner route per explorer and chain shown: eight while PAUSED_CHAINS (chains.ts) holds neither Base nor Arbitrum.
   assert.equal(liquidity.sources.length, LIQUIDITY_SOURCES.length);
   for (const s of liquidity.sources) assert.equal(s.state, "failed", `${s.key} answered 404 and still completed`);
 });

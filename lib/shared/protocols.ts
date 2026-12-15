@@ -1231,7 +1231,7 @@ export const PROTOCOLS: ProtocolEntry[] = SPECS.map((spec) => {
   const [first, ...rest] = spec.subPages;
   const subPages: ProtocolEntry["subPages"] = first ? [sub(first), ...rest.map(sub)] : [];
   const listingHref = spec.frontDoor ? `${href}/positions` : href;
-  // An entry on a chain the site does not show reads as unlaunched (SHOWN_CHAINS, chains.ts).
+  // An entry on a chain the site does not show reads as unlaunched (PAUSED_CHAINS, chains.ts).
   const unlaunched = spec.unlaunched || !isShownChain(spec.chainId) || undefined;
   return { ...spec, unlaunched, href, listingHref, subPages, infoHref: `${href}/info` };
 });

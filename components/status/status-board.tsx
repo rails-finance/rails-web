@@ -174,7 +174,7 @@ const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0
 function allowanceLine(a: Allowance, gateways: readonly GatewayCounter[]): string | null {
   if (a.remaining == null || a.allowanceToday == null) return null;
   const { shared, own: allOwn } = counterChains(a, gateways);
-  // A chain the site does not show is left out of the counters named (SHOWN_CHAINS, chains.ts).
+  // A chain the site does not show is left out of the counters named (PAUSED_CHAINS, chains.ts).
   const own = allOwn.filter(isShownChain);
   const names = (ids: number[]) => andList(ids.map(chainName));
   const covers = shared.length ? `, one counter for ${names(shared)}` : "";

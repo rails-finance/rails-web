@@ -49,7 +49,7 @@ const STORAGE_KEY = "home-chain-toggle";
 // pill the coverage pages render in link form.
 
 function isChainId(value: unknown): value is ChainId {
-  // A stored chain the site no longer shows (SHOWN_CHAINS) is not adopted.
+  // A stored chain the site no longer shows (PAUSED_CHAINS) is not adopted.
   return (value === MAINNET_CHAIN_ID || value === BASE_CHAIN_ID || value === SEPOLIA_CHAIN_ID) && isShownChain(value);
 }
 

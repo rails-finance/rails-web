@@ -305,7 +305,7 @@ check(switcherCov >= 1, `chooser lists Ethereum's explorers, no coverage link, o
 // there is no work-in-progress strip.
 // /base/moonwell serves the paused page while Base is in PAUSED_CHAINS.
 if (shownRoute("/base/moonwell")) {
-  console.log("[chrome on /base/moonwell — Base is launched]");
+  console.log("[chrome on /base/moonwell — Base is shown]");
   await page.goto(BASE + "/base/moonwell", { waitUntil: "networkidle" });
   const baseChainTrigger = await page.locator("button[data-search-launcher]:visible").count();
   check(baseChainTrigger === 1, `a Base rail draws the panel's glyph once (${baseChainTrigger})`);
@@ -319,7 +319,7 @@ if (shownRoute("/base/moonwell")) {
   const wipStrip = await page.locator("[data-work-in-progress]").count();
   check(wipStrip === 0, `a launched rail carries no work-in-progress strip (${wipStrip})`);
   await shoot(page, "chain-switcher-coverage", { fullPage: false });
-} else console.log(pausedReason("block chrome on /base/moonwell"));
+} else console.log(pausedReason("[chrome on /base/moonwell — Base]"));
 
 // Marketing routes: SiteFooter carries Coverage and the Connect block.
 console.log("[site footer on /blog]");

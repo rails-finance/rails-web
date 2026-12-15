@@ -28,7 +28,7 @@ export type StewardRunsRead =
     }
   | { kind: "unread" };
 
-/** The chains whose roles route is read, those in SHOWN_CHAINS (chains.ts). */
+/** The chains whose roles route is read, those not in PAUSED_CHAINS (chains.ts). */
 const CHAINS = ([1, 8453] as const).filter(isShownChain);
 
 /** Null where the steward is no MetaMorpho curator or owner (a Maple pool delegate) or the record is unread. */

@@ -44,7 +44,7 @@ const ungated = R.VAULT_INDEX_ROSTERS.filter((r) => r.protocol !== "ipor-fusion"
 test("every IPOR Fusion entry is unlaunched today, so the index lists none of them", () => {
   for (const id of ["ipor-fusion", "ipor-fusion-arbitrum", "ipor-fusion-base"])
     assert.equal(P.PROTOCOLS.find((p) => p.id === id)?.unlaunched, true, id);
-  // The index lists no roster on a chain outside SHOWN_CHAINS (chains.ts).
+  // The index lists no roster on a chain in PAUSED_CHAINS (chains.ts).
   const shown = R.VAULT_INDEX_ROSTERS.filter((r) => r.protocol !== "ipor-fusion" && isShownChain(r.chainId));
   assert.deepEqual(R.VAULT_INDEX_LISTED().map(key), shown.map(key));
 });

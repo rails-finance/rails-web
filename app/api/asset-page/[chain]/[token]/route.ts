@@ -16,7 +16,7 @@ import { ASSETS_SEGMENT, canonicalExplorer, protocolAssetsHref } from "@/lib/sha
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import { isShownChain } from "@/lib/shared/chains";
 
-// An explorer on a chain outside SHOWN_CHAINS (chains.ts) is never a destination.
+// An explorer on a chain in PAUSED_CHAINS (chains.ts) is never a destination.
 const WITH_ASSETS = PROTOCOLS.filter(
   (p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT),
 );

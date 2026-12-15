@@ -38,7 +38,7 @@ export interface StewardRecord {
 /** Null: the directory, or one of its three rosters, did not answer. */
 export type StewardRecordRead = StewardRecord | null;
 
-/** The rosters the record counts over, those on a chain in SHOWN_CHAINS (chains.ts). */
+/** The rosters the record counts over, those on a chain not in PAUSED_CHAINS (chains.ts). */
 const ROSTERS = (
   [
     { protocol: "morpho", chainId: 8453 },

@@ -51,7 +51,7 @@ const FLAGS = Object.fromEntries(UNINDEXED.map((id) => [id, protocolForSession(i
 function launchAll(on) {
   for (const id of UNINDEXED) {
     const e = protocolForSession(id);
-    // An entry on a chain outside SHOWN_CHAINS (chains.ts) stays unlaunched.
+    // An entry on a chain in PAUSED_CHAINS (chains.ts) stays unlaunched.
     if ((on && isShownChain(e.chainId)) || !FLAGS[id]) delete e.unlaunched;
     else e.unlaunched = true;
   }

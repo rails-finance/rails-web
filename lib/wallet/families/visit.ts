@@ -71,7 +71,7 @@ export const explorerLaunched = (session: SessionProtocol): boolean => !protocol
  *  off now. */
 export const VISIT_HELD_OFF = new Set<SessionProtocol>();
 
-/** Whether a module is read at visit: its explorer launched on a chain in SHOWN_CHAINS (chains.ts),
+/** Whether a module is read at visit: its explorer launched on a chain not in PAUSED_CHAINS (chains.ts),
  *  and the module not held off. */
 export const visitOn = (session: SessionProtocol): boolean => {
   const chain = protocolForSession(session)?.chainId;

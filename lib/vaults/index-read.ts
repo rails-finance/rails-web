@@ -127,7 +127,7 @@ const loadMaplePools = unstable_cache(
 );
 
 async function readVaultIndex(): Promise<VaultIndexRead> {
-  // Base's Morpho roster, census, scales and yields are read only while Base is in SHOWN_CHAINS (chains.ts).
+  // Base's Morpho roster, census, scales and yields are read only while Base is not in PAUSED_CHAINS (chains.ts).
   const baseOn = isShownChain(BASE_CHAIN_ID);
   const [
     morphoRead,

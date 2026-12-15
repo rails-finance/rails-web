@@ -11,7 +11,7 @@ import { metaMorphoVaultHref } from "@/lib/vaults/routes";
 import { VAULT_FRONTS, type FrontVaultKind, type VaultFront } from "@/lib/vaults/fronts";
 import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
 
-/** A front on a registered chain outside SHOWN_CHAINS (chains.ts) is neither listed nor read. */
+/** A front on a registered chain in PAUSED_CHAINS (chains.ts) is neither listed nor read. */
 const frontShown = (f: VaultFront): boolean =>
   f.chainId == null || !(f.chainId in CHAINS) || isShownChain(f.chainId as ChainId);
 

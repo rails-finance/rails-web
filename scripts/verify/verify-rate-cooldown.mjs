@@ -23,6 +23,7 @@
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const COOLDOWN = 7 * 86_400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -74,6 +75,14 @@ function expected(events, opOf) {
   return ends > now() ? { ends, batched } : null;
 }
 
+const FORKS = [
+  ["ebisu", "ethereum"],
+  ["asymmetry", "ethereum"],
+  ["basedollar", "base"],
+];
+// A fork on a chain in PAUSED_CHAINS is dropped before its api read.
+const pausedForks = FORKS.filter(([proto, chain]) => !shownRoute(`/${chain}/${proto}`));
+
 /** The samples: { label, path, events, opOf }. */
 async function samples() {
   const out = [];
@@ -94,11 +103,8 @@ async function samples() {
   await v2(`createdWithin=${week}&individualOnly=true&sortBy=created&sortOrder=desc`, "individual, opened this week");
   await v2(`createdWithin=${week}&batchOnly=true&sortBy=created&sortOrder=desc`, "batched, opened this week");
   await v2(`individualOnly=true&sortBy=lastActivity&sortOrder=asc&status=open`, "idle");
-  for (const [proto, chain] of [
-    ["ebisu", "ethereum"],
-    ["asymmetry", "ethereum"],
-    ["basedollar", "base"],
-  ]) {
+  if (pausedForks.length) console.log(pausedReason(`skipped ${pausedForks.map(([p]) => p).join(", ")} sample`));
+  for (const [proto, chain] of FORKS.filter(([proto, chain]) => shownRoute(`/${chain}/${proto}`))) {
     const d = await json(`/api/${proto}/troves?status=open&sortBy=lastActivity&sortOrder=desc&limit=1`);
     const rows = d.data ?? d.troves ?? [];
     const t = rows[0];
@@ -121,7 +127,15 @@ let inside = 0;
 let outside = 0;
 let batchedSeen = 0;
 
-for (const s of await samples()) {
+const list = await samples();
+// Nothing left once the paused chains' samples are dropped (PAUSED_CHAINS) is a skip.
+if (list.length === 0 && pausedForks.length) {
+  console.log("INCOMPLETE — no sample left once the paused chains' samples are dropped (PAUSED_CHAINS)");
+  await browser.close();
+  process.exit(2);
+}
+
+for (const s of list) {
   console.log(`\n=== ${s.label}: ${s.path}`);
   const exp = expected(s.events, s.opOf);
   if (s.want === "inside" && !exp) console.log("    (its timeline holds no running cooldown; checked as outside)");

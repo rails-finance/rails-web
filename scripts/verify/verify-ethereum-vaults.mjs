@@ -734,7 +734,7 @@ await page.waitForSelector(CHOOSER, { state: "visible" });
 const chainButtons = await page
   .locator(`${CHOOSER} [role='tab'][data-chain-count]`)
   .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
-// The Base tab follows PAUSED_CHAINS: while Base is hidden, assert the switcher offers none.
+// The Base tab follows PAUSED_CHAINS: while Base is paused, assert the switcher offers none.
 if (shownChain(8453))
   check(
     "11a the switcher offers a Base tab now that Base is launched",
@@ -744,7 +744,7 @@ if (shownChain(8453))
 else {
   console.log(pausedReason("check 11a"));
   check(
-    "11a the switcher offers no Base tab while Base is hidden",
+    "11a the switcher offers no Base tab while Base is paused",
     !chainButtons.includes("Base"),
     JSON.stringify(chainButtons),
   );

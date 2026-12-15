@@ -393,7 +393,7 @@ test("the empty state names the launched families read at visit by chain, and no
   // The families line is read with PAUSED_CHAINS as chains.ts has it.
   reset({ launched: ["lido"] });
   const line = walletFamiliesLine();
-  // A chain outside SHOWN_CHAINS (chains.ts) is named nowhere in the line.
+  // A chain in PAUSED_CHAINS (chains.ts) is named nowhere in the line.
   if (isShownChain(42161)) {
     assert.match(line, /Aave V3, Compound V3 and Morpho Blue on Arbitrum once the wallet has been opened there/);
     assert.match(line, /; Euler V2 on Arbitrum(;|$)/);

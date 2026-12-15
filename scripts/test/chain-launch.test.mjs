@@ -86,7 +86,7 @@ test("an unlaunched chain is on no roster-derived listing", () => {
   );
   const names = P.launchedProductionChainNames();
   assert.doesNotMatch(names, /Robinhood/);
-  // The production chains named follow SHOWN_CHAINS (chains.ts): all three, or Ethereum alone while Base and Arbitrum are paused.
+  // The production chains named follow PAUSED_CHAINS (chains.ts): all three, or Ethereum alone while Base and Arbitrum are paused.
   const shown = ["Ethereum", "Base", "Arbitrum"].filter((n) => SHOWN_CHAINS.some((id) => CHAINS[id].name === n));
   assert.equal(names, shown.length > 2 ? `${shown.slice(0, -1).join(", ")}, and ${shown.at(-1)}` : shown.join(" and "));
   for (const e of [...P.LAUNCHED_PROTOCOLS, ...P.LAUNCHED_PROTOCOL_VERSIONS])

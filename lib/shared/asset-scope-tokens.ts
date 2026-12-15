@@ -20,7 +20,7 @@ export const SCOPE_TOKENS: { chain: number; token: string; symbol: string }[] = 
     const [chain, token] = key.split(":");
     put(Number(chain), token, s);
   }
-  // A token on a chain outside SHOWN_CHAINS (chains.ts) is not offered.
+  // A token on a chain in PAUSED_CHAINS (chains.ts) is not offered.
   return [...out.values()].filter((t) => isShownChain(t.chain as ChainId));
 })();
 

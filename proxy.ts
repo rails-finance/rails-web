@@ -2,7 +2,7 @@
 //
 // A paused chain (PAUSED_CHAINS, lib/shared/chains.ts): its explorer routes and
 // its /coverage and /status pages are rewritten to the paused page (lib/shared/chain-pause.ts),
-// so none of the hidden page's server code runs. The matcher names every non-Ethereum chain's
+// so none of the paused chain's page code runs. The matcher names every non-Ethereum chain's
 // routes; the check below decides, so a chain taken out of PAUSED_CHAINS passes through untouched.
 //
 // A wallet search on the Liquity V2 family's listings opens the wallet page

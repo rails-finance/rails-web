@@ -252,7 +252,7 @@ test("a position read at visit is marked so its stamp says so (0073 point 3)", a
   }
 });
 
-// The read takes the sources on a chain in SHOWN_CHAINS (chains.ts); this case needs Base's.
+// The read takes the sources on a chain not in PAUSED_CHAINS (chains.ts); this case needs Base's.
 test(
   "a liquidity source whose check finds nothing makes no read; one that holds reads its route",
   {
@@ -287,7 +287,7 @@ test(
   },
 );
 
-// The check asks the sources on a chain in SHOWN_CHAINS (chains.ts); this case needs Base's and Arbitrum's.
+// The check asks the sources on a chain not in PAUSED_CHAINS (chains.ts); this case needs Base's and Arbitrum's.
 test(
   "a chain whose check failed is asked again alone; the other answers are kept",
   {

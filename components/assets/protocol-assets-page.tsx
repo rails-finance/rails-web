@@ -74,7 +74,7 @@ import { comptrollerMarketLinks } from "@/lib/comptroller/market-pages";
 
 type Search = Record<string, string | string[] | undefined>;
 
-// Chains and explorers outside SHOWN_CHAINS (chains.ts) are never ordered or canonical.
+// Chains and explorers in PAUSED_CHAINS (chains.ts) are never ordered or canonical.
 const CHAIN_ORDER = (Object.values(CHAINS) as ChainMeta[]).filter((c) => isShownChain(c.id)).map((c) => c.id as number);
 const ROSTER_ORDER = PROTOCOLS.filter(
   (p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT),

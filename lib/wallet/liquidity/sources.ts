@@ -77,7 +77,7 @@ export const LIQUIDITY_SOURCE_TABLE: readonly LiquiditySource[] = [
   src("balancer", "balancer", 42161, "Arbitrum", "Balancer V3", "/arbitrum/balancer-v3", ["balancer-v3-arbitrum"]),
 ];
 
-/** The sources the wallet page reads: those on a chain in SHOWN_CHAINS (chains.ts). */
+/** The sources the wallet page reads: those on a chain not in PAUSED_CHAINS (chains.ts). */
 export const LIQUIDITY_SOURCES: readonly LiquiditySource[] = LIQUIDITY_SOURCE_TABLE.filter((s) =>
   isShownChain(s.chainId),
 );

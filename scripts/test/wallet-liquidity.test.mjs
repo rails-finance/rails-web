@@ -37,7 +37,7 @@ test("eight owner routes, one per explorer and chain, all on Ethereum, Base or A
   assert.equal(LIQUIDITY_SOURCE_TABLE.length, 8);
   assert.equal(new Set(LIQUIDITY_SOURCE_TABLE.map((s) => s.key)).size, 8);
   for (const s of LIQUIDITY_SOURCE_TABLE) assert.ok([1, 8453, 42161].includes(s.chainId), s.key);
-  // The page reads the table's sources on a chain in SHOWN_CHAINS (chains.ts), in its order.
+  // The page reads the table's sources on a chain not in PAUSED_CHAINS (chains.ts), in its order.
   assert.deepEqual(
     LIQUIDITY_SOURCES,
     LIQUIDITY_SOURCE_TABLE.filter((s) => isShownChain(s.chainId)),
@@ -71,7 +71,7 @@ test("Base's Uniswap asks for V4 (ui-jobs 1011); no other source does", () => {
 });
 
 test("the empty state names each explorer once with its chains (shown chains)", () => {
-  // Each explorer with its chains in SHOWN_CHAINS (chains.ts); an explorer with none is left out.
+  // Each explorer with its chains not in PAUSED_CHAINS (chains.ts); an explorer with none is left out.
   const ID = { Ethereum: 1, Base: 8453, Arbitrum: 42161 };
   const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const expected = [

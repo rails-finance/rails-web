@@ -176,13 +176,13 @@ export const explorerOf = (f: FamilyModule) => {
 
 /** Whether a module's explorer is launched. The roster's `unlaunched` is the one switch, read at
  *  each call, so the wallet page shows and counts the stored rows of launched explorers only
- *  (decision 0076). A module on a chain outside SHOWN_CHAINS (chains.ts) is off too. */
+ *  (decision 0076). A module on a chain in PAUSED_CHAINS (chains.ts) is off too. */
 export const moduleOnWallet = (f: FamilyModule): boolean => isShownChain(f.chain) && !explorerOf(f)?.unlaunched;
 
 /** The modules whose explorer is unlaunched, worked out once for a read. */
 export const hiddenModules = (): FamilyModule[] => WALLET_FAMILIES.filter((f) => !moduleOnWallet(f));
 
-/** Whether a chain slug names a chain in SHOWN_CHAINS (chains.ts). */
+/** Whether a chain slug names a chain not in PAUSED_CHAINS (chains.ts). */
 const shownSlug = (slug: string): boolean => Object.values(CHAINS).some((c) => c.slug === slug && isShownChain(c.id));
 
 /** The chains the wallet page reads. Arc and Optimism are left out (decision 0078): rails-server

@@ -885,7 +885,7 @@ export function WalletView({
           )}
 
           {/* How Arbitrum positions come to show: kept under a focus that takes in
-            Arbitrum, the only guidance there is for it; none while Arbitrum is out of SHOWN_CHAINS (chains.ts). */}
+            Arbitrum, the only guidance there is for it; none while Arbitrum is in PAUSED_CHAINS (chains.ts). */}
           {!read.error &&
             isShownChain(ARBITRUM_CHAIN_ID) &&
             (!chosen || chosen.arbitrum) &&

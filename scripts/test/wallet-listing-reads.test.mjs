@@ -171,7 +171,7 @@ const signal = () => new AbortController().signal;
 // so these tests launch them in memory, and the test after them checks the read while they are off.
 const { protocolForSession } = await import("../../lib/shared/protocols.ts");
 const { CHAINS, isShownChain } = await import("../../lib/shared/chains.ts");
-// Whether a chain slug names a chain in SHOWN_CHAINS (chains.ts).
+// Whether a chain slug names a chain not in PAUSED_CHAINS (chains.ts).
 const shownSlug = (slug) => Object.values(CHAINS).some((c) => c.slug === slug && isShownChain(c.id));
 const FORKS = ["ebisu", "asymmetry", "basedollar"];
 for (const f of FORKS) delete protocolForSession(f).unlaunched;
@@ -246,7 +246,7 @@ test("the page hides the stored rows of the eight explorers off the site, by cha
     ["ethereum", "lido-lend"],
     ["ethereum", "aave-v3"],
   ];
-  // A row on a chain outside SHOWN_CHAINS (chains.ts) is hidden too.
+  // A row on a chain in PAUSED_CHAINS (chains.ts) is hidden too.
   const on = onSite.filter(([c]) => shownSlug(c));
   off.push(...onSite.filter(([c]) => !shownSlug(c)));
   const saved = FORKS.map((f) => [f, protocolForSession(f).unlaunched]);
@@ -328,7 +328,7 @@ const NAMES = [
   "Liquity V2 Stability Pool deposits",
   "Ebisu Stability Pool deposits",
   "Asymmetry Stability Pool deposits",
-  // Basedollar reads Base: named while SHOWN_CHAINS (chains.ts) holds it.
+  // Basedollar reads Base: named while Base is not in PAUSED_CHAINS (chains.ts).
   ...(shownSlug("base") ? ["Basedollar Stability Pool deposits"] : []),
 ];
 
@@ -627,7 +627,7 @@ test("the summary request opts in to every family and chain (shown chains)", asy
   assert.ok(summaryUrls.length >= 1);
   for (const u of summaryUrls) {
     assert.equal(u.searchParams.get("families"), "all");
-    // The chains in SHOWN_CHAINS (chains.ts), in the page's order.
+    // The chains not in PAUSED_CHAINS (chains.ts), in the page's order.
     assert.equal(u.searchParams.get("chains"), ["ethereum", "base", "arbitrum", "sepolia"].filter(shownSlug).join(","));
     assert.ok(u.searchParams.get("limit"));
     assert.ok(u.searchParams.get("former"));

@@ -14,7 +14,7 @@ import {
   type ChainId,
 } from "@/lib/shared/chains";
 
-/** The chains a steward's MetaMorpho vaults are read on, those in SHOWN_CHAINS (chains.ts). */
+/** The chains a steward's MetaMorpho vaults are read on, those not in PAUSED_CHAINS (chains.ts). */
 const STEWARD_CHAINS = ([BASE_CHAIN_ID, MAINNET_CHAIN_ID] as ChainId[])
   .filter(isShownChain)
   .map((id) => chainMeta(id).name)

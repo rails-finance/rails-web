@@ -24,6 +24,9 @@ const SLUGS = Object.fromEntries(
   [...SRC.matchAll(/\bid: (\d+),\s*name: "[^"]+",\s*slug: "([a-z-]+)"/g)].map((m) => [Number(m[1]), m[2]]),
 );
 
+if (Object.keys(CONSTS).length === 0 || Object.keys(SLUGS).length === 0)
+  throw new Error("shown-chains.mjs: no chain ids or slugs parsed from lib/shared/chains.ts");
+
 const listed = /export const PAUSED_CHAINS: readonly ChainId\[\] = \[([^\]]*)\]/.exec(SRC);
 if (!listed) throw new Error("shown-chains.mjs: PAUSED_CHAINS not found in lib/shared/chains.ts");
 
@@ -38,22 +41,25 @@ export const PAUSED_CHAIN_IDS = listed[1]
     return id;
   });
 
+for (const id of PAUSED_CHAIN_IDS)
+  if (!(id in SLUGS)) throw new Error(`shown-chains.mjs: paused chain ${id} has no slug in CHAINS`);
+
 /** Whether a chain id is shown: every chain not in PAUSED_CHAINS. */
 export const shownChain = (id) => !PAUSED_CHAIN_IDS.includes(Number(id));
 
-/** The hidden chains' slugs (`base`, `arbitrum`, …). */
-export const HIDDEN_SLUGS = Object.entries(SLUGS)
+/** The paused chains' slugs (`base`, `arbitrum`). */
+export const PAUSED_SLUGS = Object.entries(SLUGS)
   .filter(([id]) => !shownChain(id))
   .map(([, slug]) => slug);
 
 /** Whether a site path is on a shown chain: false for `/base/…`, `/coverage/base` or
- *  `/status/base` while Base is hidden. Takes a path or a full URL. */
+ *  `/status/base` while Base is paused. Takes a path or a full URL. */
 export function shownRoute(pathOrUrl) {
   const path = String(pathOrUrl).replace(/^https?:\/\/[^/]+/, "");
   const [, first, second] = path.split(/[/?#]/);
   const slug = first === "coverage" || first === "status" ? second : first;
-  return !HIDDEN_SLUGS.includes(slug);
+  return !PAUSED_SLUGS.includes(slug);
 }
 
-/** The reason a verifier prints when it skips a check on a hidden chain. */
+/** The reason a verifier prints when it skips a check on a paused chain. */
 export const pausedReason = (what) => `${what}: chain paused (PAUSED_CHAINS, lib/shared/chains.ts)`;

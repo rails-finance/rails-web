@@ -211,7 +211,7 @@ check(
 );
 
 // 3
-// Base's tab is there only while Base is not in PAUSED_CHAINS; while hidden, assert it is gone.
+// Base's tab is there only while Base is not in PAUSED_CHAINS; while paused, assert it is gone.
 let base = [];
 if (shownChain(8453)) {
   await Promise.all([page.waitForURL(/chain=8453/, { timeout: 30_000 }), page.click('[data-protocol-tab="8453"]')]);
@@ -230,7 +230,7 @@ if (shownChain(8453)) {
   );
 } else {
   console.log(pausedReason("checks 3a, 3b"));
-  check("3a' no Base tab while Base is hidden", !tabs.some((t) => t.id === 8453), tabs.map((t) => t.name).join("|"));
+  check("3a' no Base tab while Base is paused", !tabs.some((t) => t.id === 8453), tabs.map((t) => t.name).join("|"));
 }
 await go(page, "/protocols?chain=999");
 await page.waitForSelector("tr[data-protocol-line]");
@@ -370,7 +370,7 @@ check(
 
 // 4i a category the tab holds no more stays chosen and clearable: one on
 // Ethereum that Base has none of, asked for on Base.
-// It reads the Base tab, so it runs only while Base is not in PAUSED_CHAINS.
+// It reads the Base tab; while Base is in PAUSED_CHAINS the same check runs on Sepolia's tab.
 if (shownChain(8453)) {
   await go(page, "/protocols");
   await page.waitForSelector("tr[data-protocol-line]");
@@ -410,7 +410,48 @@ if (shownChain(8453)) {
       staleAfter === base.length,
     `${staleText} · ${staleItem} · focus ${staleFocus} · ${staleAfter}`,
   );
-} else console.log(pausedReason("check 4i"));
+} else {
+  console.log(pausedReason("check 4i on Base; run on Sepolia"));
+  await go(page, "/protocols");
+  await page.waitForSelector("tr[data-protocol-line]");
+  const ethTypes = await page.$$eval("tr[data-protocol-line]", (rs) =>
+    rs.map((r) => r.getAttribute("data-protocol-type")),
+  );
+  await go(page, "/protocols?chain=11155111");
+  await page.waitForSelector("tr[data-protocol-line]");
+  const sepLines = await page.$$eval("tr[data-protocol-line]", (rs) =>
+    rs.map((r) => r.getAttribute("data-protocol-type")),
+  );
+  const sepTypes = new Set(sepLines);
+  const stale = ethTypes.find((t) => !sepTypes.has(t));
+  await go(page, `/protocols?chain=11155111&type=${stale}`);
+  await page.waitForSelector("[data-protocol-table]");
+  const staleHead = page.locator("thead [data-heading-filter='category']");
+  const staleText = ((await staleHead.locator("[data-heading-filter-button]").textContent()) ?? "").trim();
+  const staleNone = await page.locator("[data-protocol-none]").count();
+  await staleHead.locator("[data-heading-filter-button]").click();
+  const staleItem = (
+    (await page
+      .locator(`[data-heading-filter-menu='category'] [data-heading-filter-option='${stale}']`)
+      .textContent()) ?? ""
+  ).trim();
+  await page.keyboard.press("Escape");
+  await staleHead.locator("[data-heading-filter-clear]").click();
+  await page.waitForTimeout(300);
+  const staleFocus = await page.evaluate(() => document.activeElement?.hasAttribute("data-heading-filter-button"));
+  const staleAfter = await page.$$eval("tr[data-protocol-line]", (rs) => rs.length);
+  check(
+    `4i' ?type=${stale} on Sepolia (none there): the heading shows it chosen, "No protocol matches.", the menu lists it at 0; × clears it, focus on the button`,
+    stale != null &&
+      staleText.length > 0 &&
+      staleText !== "Category" &&
+      staleNone === 1 &&
+      /0$/.test(staleItem) &&
+      staleFocus &&
+      staleAfter === sepLines.length,
+    `${staleText} · ${staleItem} · focus ${staleFocus} · ${staleAfter}`,
+  );
+}
 // 4j the tabs: one tab stop, the arrows move the choice and the focus.
 await go(page, "/protocols");
 await page.waitForSelector("tr[data-protocol-line]");
@@ -576,7 +617,8 @@ check(
   fTabs.length === 1 && fTabs[0][0] === 1 && fTabs[0][1],
   JSON.stringify(fTabs),
 );
-// 8b asks for Base; while Base is in PAUSED_CHAINS ?chain=8453 is an unknown chain (3c).
+// 8b asks for Base; while Base is in PAUSED_CHAINS ?chain=8453 is an unknown chain (3c), so
+// the same check asks for Sepolia, a known chain the Focus leaves out.
 if (shownChain(8453)) {
   await fp.goto(`${BASE}/protocols?chain=8453`, { waitUntil: "networkidle", timeout: 300_000 });
   const fTabs2 = await tabsOf();
@@ -592,7 +634,23 @@ if (shownChain(8453)) {
       new URL(fp.url()).searchParams.get("chain") === "8453",
     `${fLines.length} lines; ${fp.url()}`,
   );
-} else console.log(pausedReason("check 8b"));
+} else {
+  console.log(pausedReason("check 8b on Base; run on Sepolia"));
+  await fp.goto(`${BASE}/protocols?chain=11155111`, { waitUntil: "networkidle", timeout: 300_000 });
+  const fTabs2 = await tabsOf();
+  const fLines = await fp.$$eval("tr[data-protocol-line]", (rs) => rs.map((r) => r.getAttribute("data-protocol-line")));
+  const fLead = ((await fp.locator("[data-protocol-index-lead]").textContent()) ?? "").trim();
+  check(
+    "8b' ?chain=11155111 outside the Focus shows Ethereum, the URL kept",
+    fTabs2.length === 1 &&
+      fTabs2[0][0] === 1 &&
+      sorted(fLines) === sorted(want.filter((id) => fLines.includes(id))) &&
+      fLines.every((id) => ROSTER.find((p) => p.id === id)?.chainId === 1) &&
+      / on Ethereum,/.test(fLead) &&
+      new URL(fp.url()).searchParams.get("chain") === "11155111",
+    `${fLines.length} lines; ${fp.url()}`,
+  );
+}
 // The chooser under the same Focus: its tabs are the focused chains, and it
 // draws no "View all" button while it filters, so none leads off the Focus.
 await fp.goto(`${BASE}/ethereum/aave-v3`, { waitUntil: "networkidle", timeout: 300_000 });

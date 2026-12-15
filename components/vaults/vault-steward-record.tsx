@@ -151,7 +151,7 @@ export function VaultStewardRecord({
         .filter((v) => stewardVaultKey(v) === current || !holdsNothing(v))
         .filter((v, i) => i < LIMIT || stewardVaultKey(v) === current);
   const only = count === 1 && stewardVaultKey(self) === current;
-  // The rosters' chains, in their order ("Base and Ethereum"; "Ethereum" alone while Base is out of SHOWN_CHAINS, chains.ts).
+  // The rosters' chains, in their order ("Base and Ethereum"; "Ethereum" alone while Base is in PAUSED_CHAINS, chains.ts).
   const onChains = [...new Set(rosters.map((r) => chainMeta(r.chainId as ChainId).name))].join(" and ");
   const tableProps = { label: `The vaults ${shortAddress(steward.address)} runs`, shown, current, rosters, address };
   const beforeLine = runs && (

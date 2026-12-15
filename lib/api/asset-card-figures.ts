@@ -23,7 +23,7 @@ import { isShownChain, type ChainId } from "@/lib/shared/chains";
 
 const BOLD = "0x6440f144b7e50d6a8439336510312d2f54beb01d";
 /** The chains rails-server's supply roster (sieve/token-supply.json) lists tokens on, read while
- *  in SHOWN_CHAINS (chains.ts). */
+ *  in PAUSED_CHAINS (chains.ts). */
 const SUPPLY_CHAINS = ([1, 8453] as const).filter(isShownChain);
 
 interface SupplyWire {
@@ -53,7 +53,7 @@ const TIMEOUT_MS = 8000;
 const PAGE = 1000;
 
 /** The Liquity V2 family's debt tokens and the trove listing that holds each one's troves, read
- *  while their chain is in SHOWN_CHAINS (chains.ts). */
+ *  while their chain is not in PAUSED_CHAINS (chains.ts). */
 type TroveDebt = { chain: ChainId; token: string; symbol: string; explorer: string; path: string };
 const TROVE_DEBT: TroveDebt[] = (
   [

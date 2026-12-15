@@ -16,7 +16,7 @@ import { StatusBoard, type StatusSource, type StatusView } from "@/components/st
 
 export const revalidate = 60;
 
-// A chain the site does not show has no status page (SHOWN_CHAINS); proxy.ts serves it paused.
+// A chain the site does not show has no status page (PAUSED_CHAINS); proxy.ts serves it paused.
 const chainBySlug = (slug: string) => Object.values(CHAINS).find((c) => c.slug === slug && isShownChain(c.id));
 
 function viewOf(slug: string): StatusView | null {

@@ -35,7 +35,9 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { NextRequest } = await import("next/server.js");
-const { proxy } = await import("../../proxy.ts");
+const { proxy, config } = await import("../../proxy.ts");
+const { createRequire } = await import("node:module");
+const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp");
 const { PAUSED_CHAINS, CHAINS } = await import("../../lib/shared/chains.ts");
 
 const ORIGIN = "http://localhost:3000";
@@ -57,6 +59,24 @@ test("a paused chain's routes and chain-keyed pages rewrite to the paused page",
       `/status/${slug}`,
     ])
       assert.equal(rewriteOf(path), `/paused${path}`, path);
+  }
+});
+
+test("the proxy's matcher reaches every paused chain's routes, so the rewrite runs on them", () => {
+  const matchers = config.matcher.map((m) => pathToRegexp(m, [], { strict: true, sensitive: false, delimiter: "/" }));
+  for (const id of PAUSED_CHAINS) {
+    const slug = CHAINS[id].slug;
+    for (const path of [
+      `/${slug}`,
+      `/${slug}/aave-v3`,
+      `/${slug}/aave-v3/markets/0xabc`,
+      `/coverage/${slug}`,
+      `/status/${slug}`,
+    ])
+      assert.ok(
+        matchers.some((re) => re.test(path)),
+        `${path} is outside config.matcher`,
+      );
   }
 });
 

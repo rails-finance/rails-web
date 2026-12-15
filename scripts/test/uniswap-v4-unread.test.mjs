@@ -75,7 +75,7 @@ test("Ethereum's wallet read is kept a minute and asks for nothing", async () =>
   assert.deepEqual(calls[0].init.next, { revalidate: 60 });
 });
 
-// The raw table, so Base's read is tested while SHOWN_CHAINS (chains.ts) leaves Base out.
+// The raw table, so Base's read is tested while Base is in PAUSED_CHAINS (chains.ts).
 const base = LIQUIDITY_SOURCE_TABLE.find((s) => s.key === "uniswap:8453");
 const eth = LIQUIDITY_SOURCE_TABLE.find((s) => s.key === "uniswap:1");
 const hop = () => ({ deadline: Date.now() + 10_000 });

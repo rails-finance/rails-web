@@ -1,4 +1,4 @@
-// The paused page: what a hidden chain's routes render (SHOWN_CHAINS, chains.ts). proxy.ts
+// The paused page: what a paused chain's routes render (PAUSED_CHAINS, chains.ts). proxy.ts
 // rewrites `/base/…`, `/coverage/base` and the rest to `/paused/<the original path>`, so the
 // address bar keeps the address the reader asked for. Roster reads only, no api and no chain.
 
