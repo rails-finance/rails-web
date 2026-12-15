@@ -8,7 +8,7 @@ import { asV3Market, MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
-import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
+import { aaveV3FixturePath, readAaveV3FixtureOr } from "@/lib/aave-v3/rail-map-fixture";
 import { aaveBoxFilter, type AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import {
   aaveV3PageFixturePath,
@@ -88,6 +88,9 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const fixtureName = one(sp.fixture);
   const fixtureFile = aaveV3PageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readAaveV3PageFixture(fixtureFile, wallet, market) : null;
+  // A fixture made for another account or market (a link without its
+  // `?market=`) is a 404: a fixture page never falls through to live reads.
+  if (fixtureFile && !fixture) notFound();
   const [tail, read, boxFilter] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, grouped: null, laneInterest: null }
@@ -143,7 +146,7 @@ async function aaveV3BoxFilter(sp: Query): Promise<AaveBoxFilter | null> {
   const box = one(sp.box)!;
   const by = one(sp.by)!.toLowerCase();
   const file = aaveV3FixturePath(one(sp.fixture), process.env, process.cwd());
-  const read = (file ? await readAaveV3Fixture(file) : null) ?? (await loadAaveRail(by));
+  const read = await readAaveV3FixtureOr(file, () => loadAaveRail(by));
   return aaveBoxFilter(by, read, box);
 }
 

@@ -157,7 +157,7 @@ function TroveSegment({
   stretch?: boolean;
   /** The parts lit while nothing is pressed; unset, the Trove's. */
   marked?: readonly string[];
-  /** The drawing's height beside the panel (from lg), null stacked. */
+  /** The drawing's height beside the panel (from md), null stacked. */
   onHeight?: (h: number | null) => void;
   pick?: { sel: string | null; choose: (sel: string | null) => void };
 }) {

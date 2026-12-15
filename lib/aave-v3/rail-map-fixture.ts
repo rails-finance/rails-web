@@ -20,6 +20,17 @@ export function aaveV3FixturePath(name: string | null | undefined, env: RailFixt
   return path.join(cwd, "scripts/fixtures/aave-v3-rail-map", `${name}.json`);
 }
 
+/** The read a page takes where `?fixture=` may name a file: the fixture's
+ *  where `file` is set (null where it cannot be read), the roster its
+ *  `_markets`, and `live` never called; `live` otherwise. A fixture page
+ *  makes no chain read and no rail read. */
+export async function readAaveV3FixtureOr<T>(
+  file: string | null,
+  live: () => Promise<T | null>,
+): Promise<AaveRailRead | T | null> {
+  return file ? readAaveV3Fixture(file) : live();
+}
+
 /** The fixture's read; null where the file cannot be read (a build that
  *  did not trace it). */
 export async function readAaveV3Fixture(file: string): Promise<AaveRailRead | null> {

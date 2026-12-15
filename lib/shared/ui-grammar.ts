@@ -335,9 +335,11 @@ export const FIRST_VIEW = {
   /** The glance and the headlines: three equal columns from sm, 230px each
    *  from lg; below sm the glance over two headlines. */
   headlines: "grid grid-cols-2 items-start gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(3,230px)] lg:gap-x-0",
-  /** The summary beside the figures, and the map beside its list: three
-   *  parts to two from lg. */
+  /** The summary beside the figures: three parts to two from lg. */
   split: "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+  /** The map beside its list, three parts to two from md (Miles, 15 Dec
+   *  2026: stacked below 768px). */
+  mapSplit: "md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
   /** The map row's two headings, one size. */
   mapRowHeading: "text-base font-semibold text-rb-300",
 } as const;

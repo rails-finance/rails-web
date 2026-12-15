@@ -269,21 +269,30 @@ export function PositionMapStrip({
 const FRAMED_Z_MAX = 1.4;
 /** A phone's width before the slot is measured. */
 const FRAMED_PHONE_GUESS = 360;
-/** The most the rows spread apart beside the panel; past it the slanted
- *  lines run too steep. */
+/** The most the rows spread apart at the widest column, where the zoom
+ *  below `FRAMED_Z_MAX` leaves the drawing short. */
 const FRAMED_STRETCH_MAX = 1.6;
+/** The most the rows spread apart to hold the widest column's height in a
+ *  narrower one. */
+const FRAMED_HOLD_MAX = 4;
+/** The map column's width at the widest page, in px (the position column
+ *  less the row's gap, three parts of five): the height the drawing holds
+ *  beside the panel is the one it has here. */
+const FRAMED_FULL_W = 710;
 /** The room on screen between the protocol's bar and the position's band,
  *  as between the bar and the card on the full page. */
 const FRAMED_BAR_GAP = 8;
-/** Tailwind's lg, where the first view's panel moves beside the map. */
-const FRAMED_BESIDE = "(min-width: 64rem)";
+/** Tailwind's md, where the first view's panel moves beside the map
+ *  (`FIRST_VIEW.mapSplit`). */
+const FRAMED_BESIDE = "(min-width: 48rem)";
 
 /** A position's band of the family's one map, framed for the first view's
  *  map row (ui-jobs 1028, 1033): `frame` (the family's box round the
  *  position) fills the slot's width up to `FRAMED_Z_MAX`, its left edge
  *  (the address's bar) on the slot's. With `stretch`, beside the panel
- *  (from lg) it keeps the height that zoom gives and a narrower slot
- *  spreads its rows apart (`railOneStretch`); stacked, it scales whole.
+ *  (from md) it holds the height it has at the widest column
+ *  (`FRAMED_FULL_W`) and a narrower slot spreads its rows apart
+ *  (`railOneStretch`; Miles, 15 Dec 2026); stacked, it scales whole.
  *  The band is drawn in to `FRAMED_BAR_GAP` right of the protocol's bar
  *  (`railOneDrawIn`), its zone and the drawing's top and foot are the
  *  bars' (Miles, 15 Dec 2026), and a wider slot shows more of the map at
@@ -311,7 +320,7 @@ export function PositionMapFramedStill({
   lightsOf: (view: RailOneMapView) => (sel: string, part: string) => boolean;
   holder?: { address: string; protocol: string; protocolName: string };
   label: string;
-  /** The drawing's height beside the panel (from lg), null stacked. */
+  /** The drawing's height beside the panel (from md), null stacked. */
   onHeight?: (h: number | null) => void;
   pick?: { sel: string | null; choose: (sel: string | null) => void; inert?: readonly string[] };
 }) {
@@ -333,8 +342,14 @@ export function PositionMapFramedStill({
     };
   }, []);
   const zOf = (w: number) => Math.min(FRAMED_Z_MAX, Math.max(0, w - RAIL_STRIP.wide.pad) / frame.w);
+  // The bars' height unstretched, which a stretch scales by `ky`.
+  const barH = (framed.wall?.box ?? framed.hub.bar)?.h ?? frame.h;
+  const zFull = zOf(FRAMED_FULL_W);
+  const holdH = barH * zFull * Math.min(FRAMED_STRETCH_MAX, FRAMED_Z_MAX / Math.max(zFull, 1e-6));
   const ky =
-    stretch && beside && width != null ? Math.min(FRAMED_STRETCH_MAX, FRAMED_Z_MAX / Math.max(zOf(width), 1e-6)) : 1;
+    stretch && beside && width != null
+      ? Math.min(FRAMED_HOLD_MAX, Math.max(1, holdH / Math.max(barH * zOf(width), 1e-6)))
+      : 1;
   const z = zOf(width ?? 760);
   const { view, bars } = useMemo(() => {
     const stretched = railOneStretch(framed, frame.y, ky);

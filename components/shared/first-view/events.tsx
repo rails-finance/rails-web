@@ -62,7 +62,7 @@ export function FirstViewEvents({
     // The full timeline's button comes on hover over the list, as the
     // heading tools do, and stays shown on a touch screen (Miles, 15 Dec
     // 2026); the dates end on the info bar's content edge.
-    <div className={`relative flex h-full flex-col lg:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
+    <div className={`relative flex h-full flex-col md:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
       {rows.length === 0 ? (
         <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
           {empty}
@@ -80,7 +80,7 @@ export function FirstViewEvents({
           aria-label={detail.label}
           title={detail.label}
           data-hover-tool=""
-          className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring lg:absolute lg:-bottom-14 lg:right-4 lg:mt-0 lg:before:absolute lg:before:inset-x-0 lg:before:-top-2 lg:before:h-2 lg:before:content-['']"
+          className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring md:absolute md:-bottom-14 md:right-4 md:mt-0 md:before:absolute md:before:inset-x-0 md:before:-top-2 md:before:h-2 md:before:content-['']"
           data-first-view-detail=""
         >
           <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
@@ -128,8 +128,13 @@ function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; roo
                 {/* The receipts stay on the timeline's cards. */}
                 <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm text-rb-400">{e.label}</span>
-              <span className="shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
+              {/* Beside the map below lg the panel has no room for the
+                  label: the row keeps its amounts and date. A panel with
+                  no map beside it keeps the label at every width. */}
+              <span className="hidden min-w-0 flex-1 truncate text-sm text-rb-400 max-md:block lg:block [[data-alone]_&]:block">
+                {e.label}
+              </span>
+              <span className="ml-auto shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
                 {formatDateShortYear(e.timestamp)}
               </span>
             </li>
