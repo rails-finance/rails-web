@@ -93,7 +93,7 @@ export const NEXT: NextItem[] = [
 
 /** The items still to show: an item with indexes leaves once all of them
  *  are at the head. `atHead` answers for one (protocol, chain). An item keeps
- *  only the chains the site shows (PAUSED_CHAINS, chains.ts), and with none it leaves. */
+ *  only the chains the site shows (SHOWN_CHAINS, chains.ts), and with none it leaves. */
 export function nextItems(atHead: (protocol: string, chain: number) => boolean): NextItem[] {
   return NEXT.filter((i) => !i.indexes || !i.indexes.every((x) => atHead(x.protocol, x.chain)))
     .map((i) => ({ ...i, chains: i.chains.filter(isShownChain) }))

@@ -128,12 +128,6 @@ let outside = 0;
 let batchedSeen = 0;
 
 const list = await samples();
-// Nothing left once the paused chains' samples are dropped (PAUSED_CHAINS) is a skip.
-if (list.length === 0 && pausedForks.length) {
-  console.log("INCOMPLETE — no sample left once the paused chains' samples are dropped (PAUSED_CHAINS)");
-  await browser.close();
-  process.exit(2);
-}
 
 for (const s of list) {
   console.log(`\n=== ${s.label}: ${s.path}`);

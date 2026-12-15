@@ -394,6 +394,8 @@ if (shownChain(8453)) {
       .locator(`[data-heading-filter-menu='category'] [data-heading-filter-option='${stale}']`)
       .textContent()) ?? ""
   ).trim();
+  // The menu row reads the category's label, then its count.
+  const staleLabel = staleItem.replace(/[\d,]+$/, "").trim();
   await page.keyboard.press("Escape");
   await staleHead.locator("[data-heading-filter-clear]").click();
   await page.waitForTimeout(300);
@@ -401,7 +403,8 @@ if (shownChain(8453)) {
   const staleAfter = await page.$$eval("tr[data-protocol-line]", (rs) => rs.length);
   check(
     `4i ?type=${stale} on Base (none there): the heading shows it chosen, "No protocol matches.", the menu lists it at 0; × clears it, focus on the button`,
-    staleText.endsWith(staleText.replace(/^.*: /, "")) &&
+    staleLabel.length > 0 &&
+      staleText.endsWith(staleLabel) &&
       staleText.length > 0 &&
       staleText !== "Category" &&
       staleNone === 1 &&
@@ -435,6 +438,8 @@ if (shownChain(8453)) {
       .locator(`[data-heading-filter-menu='category'] [data-heading-filter-option='${stale}']`)
       .textContent()) ?? ""
   ).trim();
+  // The menu row reads the category's label, then its count.
+  const staleLabel = staleItem.replace(/[\d,]+$/, "").trim();
   await page.keyboard.press("Escape");
   await staleHead.locator("[data-heading-filter-clear]").click();
   await page.waitForTimeout(300);
@@ -443,6 +448,8 @@ if (shownChain(8453)) {
   check(
     `4i' ?type=${stale} on Sepolia (none there): the heading shows it chosen, "No protocol matches.", the menu lists it at 0; × clears it, focus on the button`,
     stale != null &&
+      staleLabel.length > 0 &&
+      staleText.endsWith(staleLabel) &&
       staleText.length > 0 &&
       staleText !== "Category" &&
       staleNone === 1 &&
@@ -628,6 +635,7 @@ if (shownChain(8453)) {
     "8b ?chain=8453 outside the Focus shows Ethereum, the URL kept",
     fTabs2.length === 1 &&
       fTabs2[0][0] === 1 &&
+      fLines.length > 0 &&
       sorted(fLines) === sorted(want.filter((id) => fLines.includes(id))) &&
       fLines.every((id) => ROSTER.find((p) => p.id === id)?.chainId === 1) &&
       / on Ethereum,/.test(fLead) &&
@@ -644,6 +652,7 @@ if (shownChain(8453)) {
     "8b' ?chain=11155111 outside the Focus shows Ethereum, the URL kept",
     fTabs2.length === 1 &&
       fTabs2[0][0] === 1 &&
+      fLines.length > 0 &&
       sorted(fLines) === sorted(want.filter((id) => fLines.includes(id))) &&
       fLines.every((id) => ROSTER.find((p) => p.id === id)?.chainId === 1) &&
       / on Ethereum,/.test(fLead) &&

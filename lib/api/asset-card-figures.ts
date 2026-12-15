@@ -23,7 +23,7 @@ import { isShownChain, type ChainId } from "@/lib/shared/chains";
 
 const BOLD = "0x6440f144b7e50d6a8439336510312d2f54beb01d";
 /** The chains rails-server's supply roster (sieve/token-supply.json) lists tokens on, read while
- *  in PAUSED_CHAINS (chains.ts). */
+ *  not in PAUSED_CHAINS (chains.ts). */
 const SUPPLY_CHAINS = ([1, 8453] as const).filter(isShownChain);
 
 interface SupplyWire {

@@ -47,7 +47,7 @@ test("every stored-row module resolves to a roster entry, the vault-share module
 test("the eight explorers off the site hide their modules, and Moonwell on Base, Alchemix and Lido Lend do not (shown chains)", () => {
   const off = hiddenModules().map((f) => explorerOf(f)?.id);
   for (const id of OFF) assert.ok(off.includes(id), id);
-  // An explorer on a chain in PAUSED_CHAINS (chains.ts) is hidden as well.
+  // An explorer on a chain in PAUSED_CHAINS (chains.ts) is left out as well.
   for (const id of ["moonwell-base", "alchemix", "lido-lend"]) {
     const shown = isShownChain(PROTOCOLS.find((p) => p.id === id).chainId);
     assert.equal(!off.includes(id), shown, id);

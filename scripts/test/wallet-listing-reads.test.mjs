@@ -246,7 +246,7 @@ test("the page hides the stored rows of the eight explorers off the site, by cha
     ["ethereum", "lido-lend"],
     ["ethereum", "aave-v3"],
   ];
-  // A row on a chain in PAUSED_CHAINS (chains.ts) is hidden too.
+  // A row on a chain in PAUSED_CHAINS (chains.ts) is left out too.
   const on = onSite.filter(([c]) => shownSlug(c));
   off.push(...onSite.filter(([c]) => !shownSlug(c)));
   const saved = FORKS.map((f) => [f, protocolForSession(f).unlaunched]);
