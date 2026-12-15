@@ -2,27 +2,22 @@
 
 // The Trove's own map on the Trove page's first view (ui-jobs 1028): Liquity
 // V2's one map cut to the Trove's branch and then to a fixed frame round the
-// Trove (`liquityTroveFrame`), filling the slot's width. Beside the panel
-// (from lg) the map keeps its full-width height and a narrower slot spreads
-// its rows apart (`railOneStretch`); stacked, it scales whole. The side panel
+// Trove (`liquityTroveFrame`), drawn to the slot by the shared
+// `PositionMapFramedStill` (position-map-strip.tsx). The side panel
 // is the Trove's activity as a small timeline: all of it while the Trove's
 // interchange is chosen (the default), a pressed line's alone otherwise
 // (Miles, 14 Dec 2026). The round button opens the Trove's expanded view
 // over the page: this segment beside its whole branch.
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HOVER_ROW, INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
-import { PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
-import { RAIL_STRIP, railStripPlace } from "@/lib/shared/rail-map/strip";
-import { railOneDrawIn, railOneStretch } from "@/lib/shared/rail-map/one-stretch";
+import { PositionMapFramedStill, PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import { liquityOneMapState, liquityOneMapView, liquityTroveFrame } from "@/lib/liquity-v2/rail-one-map";
 import { liquityOneLights } from "@/lib/liquity-v2/rail-one-lights";
 import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
 import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
-import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { formatDate, formatDateShortYear } from "@/lib/date";
 import { SmallSpineScale, SPINE_SMALL_GRID } from "@/components/shared/activity-timeline";
 import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
@@ -32,19 +27,6 @@ import { ArrowDown } from "lucide-react";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { FirstViewMapRow } from "@/components/shared/first-view/map-row";
 import { TROVE_MAP_WORDS } from "@/components/trove/TroveFirstView";
-
-/** The frame's largest zoom, near the Aave market map's on a position page. */
-const Z_MAX = 1.4;
-/** A phone's width before the slot is measured. */
-const PHONE_GUESS = 360;
-/** The most the rows spread apart beside the panel; past it the slanted
- *  lines run too steep. */
-const STRETCH_MAX = 1.6;
-/** The room on screen between the protocol's bar and the branch's box, as
- *  between the bar and the card on the full page. */
-const BAR_GAP = 8;
-/** Tailwind's lg, where the panel moves beside the map. */
-const BESIDE = "(min-width: 64rem)";
 
 /** One of the Trove's events for the side panel: its lines on the map
  *  (`liquityEventLines`, none where it is not mapped), and its label,
@@ -196,9 +178,8 @@ function useTroveSegment(one: LiquityTroveOne) {
 
 type TroveSegmentCut = ReturnType<typeof useTroveSegment>;
 
-/** The segment drawn to its slot's width. With `stretch`, beside the panel
- *  (from lg) it keeps its full-width height and a narrower slot spreads its
- *  rows apart (`railOneStretch`); otherwise, and stacked, it scales whole. */
+/** The segment drawn to its slot's width (`PositionMapFramedStill`): the
+ *  Trove's branch framed, its parts lit, a press choosing a line. */
 function TroveSegment({
   one,
   seg,
@@ -216,87 +197,19 @@ function TroveSegment({
   onHeight?: (h: number | null) => void;
   pick?: { sel: string | null; choose: (sel: string | null) => void };
 }) {
-  const { framed, frame } = seg;
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState<number | null>(null);
-  const [beside, setBeside] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    const mq = window.matchMedia(BESIDE);
-    const onMq = () => setBeside(mq.matches);
-    onMq();
-    mq.addEventListener("change", onMq);
-    return () => {
-      ro.disconnect();
-      mq.removeEventListener("change", onMq);
-    };
-  }, []);
-  // The frame fills the slot's width up to `Z_MAX`, its left edge (the
-  // address's bar) on the slot's (Miles, 14 Dec 2026), a pad at its right.
-  // Stacked, its height follows in proportion; beside the panel it keeps
-  // the height `Z_MAX` gives, the rows spread apart by up to `STRETCH_MAX`.
-  // A wider slot shows more of the map right of the frame.
-  const zOf = (w: number) => Math.min(Z_MAX, Math.max(0, w - RAIL_STRIP.wide.pad) / frame.w);
-  const ky = stretch && beside && width != null ? Math.min(STRETCH_MAX, Z_MAX / Math.max(zOf(width), 1e-6)) : 1;
-  // The branch drawn in to `BAR_GAP` right of the protocol's bar at this
-  // zoom (Miles, 14 Dec 2026), as a card sits beside its bar on the full
-  // page; a wider slot shows more of the map at the right.
-  const z = zOf(width ?? 760);
-  // The branch's zone and the drawing's top and bottom are the bars'
-  // (Miles, 15 Dec 2026): the lines leaving the frame end at their foot.
-  const { view, bars } = useMemo(() => {
-    const stretched = railOneStretch(framed, frame.y, ky);
-    const band = stretched.bands.find((b) => b.key === one.branch);
-    const bar = stretched.wall?.box ?? stretched.hub.bar;
-    const px = stretched.wall?.px ?? stretched.hub.bar?.px;
-    const bars = bar ? { y: bar.y, h: bar.h } : null;
-    if (!band || !bar || z <= 0) return { view: stretched, bars };
-    // A bar narrowed to `px` moves left by what the address's bar gives up
-    // (the drawing's `Wall`): its right edge is its left less its width,
-    // plus twice the narrowed width.
-    const W = px ? Math.min(bar.w, px / z) : bar.w;
-    const right = stretched.wall ? bar.x - bar.w + 2 * W : bar.x + W;
-    const drawn = railOneDrawIn(stretched, band.box.x, band.box.x - right - BAR_GAP / z);
-    return {
-      view: {
-        ...drawn,
-        // The segment is cut to the one branch: every zone is its.
-        zones: drawn.zones.map((zn) => ({ ...zn, box: { ...zn.box, y: bar.y, h: bar.h } })),
-      },
-      bars,
-    };
-  }, [framed, frame.y, ky, z, one.branch]);
-  const lights = useMemo(() => liquityOneLights(view), [view]);
-  const fit = (w: number) => {
-    const z = zOf(w);
-    const top = bars?.y ?? frame.y;
-    const fh = bars?.h ?? frame.h * ky;
-    const crop = {
-      at: [frame.x + (z > 0 ? w / (2 * z) : frame.w / 2), top + fh / 2] as [number, number],
-      z,
-    };
-    const h = Math.ceil(fh * z);
-    return { ...crop, place: railStripPlace(view.size, crop, h), h };
-  };
-  const wide = fit(width ?? 760);
-  const besideH = beside && width != null ? wide.h : null;
-  useEffect(() => onHeight?.(besideH), [onHeight, besideH]);
   return (
-    <div ref={box} data-first-view-one-map={one.branch}>
-      <RailOneStill
-        view={view}
-        crops={{ phone: fit(width ?? PHONE_GUESS), wide }}
-        marked={marked ?? one.marked}
-        lights={lights}
-        holder={{ address: one.owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
-        label={LIQUITY_V2_RAIL.words.mapLabel}
-        bright={[one.branch]}
-        {...(pick ? { pick: { ...pick, inert: ["lane:gas-comp"] } } : {})}
-      />
-    </div>
+    <PositionMapFramedStill
+      view={seg.framed}
+      frame={seg.frame}
+      band={one.branch}
+      stretch={stretch}
+      marked={marked ?? one.marked}
+      lightsOf={liquityOneLights}
+      holder={{ address: one.owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
+      label={LIQUITY_V2_RAIL.words.mapLabel}
+      onHeight={onHeight}
+      {...(pick ? { pick: { ...pick, inert: ["lane:gas-comp"] } } : {})}
+    />
   );
 }
 
