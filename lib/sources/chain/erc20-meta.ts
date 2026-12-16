@@ -90,6 +90,30 @@ export function erc20NameOf(address: string, chainId: ChainId = MAINNET_CHAIN_ID
   return nameCache.get(cacheKey(chainId, address.toLowerCase()));
 }
 
+/** The names `token_meta` stores for `addresses`, from the api alone: a token
+ *  it holds no name for is left out, and nothing is read from the chain
+ *  (the search's assets, ui-jobs 1053). Empty where the api does not answer. */
+export async function storedErc20Names(
+  addresses: string[],
+  chainId: ChainId = MAINNET_CHAIN_ID,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const want: string[] = [];
+  for (const a of new Set(addresses.map((x) => x.toLowerCase()))) {
+    const hit = nameCache.get(cacheKey(chainId, a));
+    if (hit) out.set(a, hit);
+    else want.push(a);
+  }
+  if (want.length === 0) return out;
+  const stored = await readStored(want, chainId);
+  for (const [addr, meta] of stored?.metas ?? []) {
+    cache.set(cacheKey(chainId, addr), meta);
+    const name = nameCache.get(cacheKey(chainId, addr));
+    if (name) out.set(addr, name);
+  }
+  return out;
+}
+
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The chains `token_meta` holds rows for. */

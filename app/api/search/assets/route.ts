@@ -9,7 +9,7 @@ import { buildSearchAssets } from "@/lib/search/asset-index-build";
 
 const REVALIDATE_SECONDS = 3600;
 
-const cachedAssets = unstable_cache(buildSearchAssets, ["search-assets-v1"], { revalidate: REVALIDATE_SECONDS });
+const cachedAssets = unstable_cache(buildSearchAssets, ["search-assets-v2"], { revalidate: REVALIDATE_SECONDS });
 
 export async function GET() {
   try {
@@ -21,6 +21,10 @@ export async function GET() {
     });
   } catch (error) {
     console.error("The search's asset list was not built:", error);
-    return NextResponse.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    // Kept a minute at the edge, so an api outage does not start a build on every visitor's focus.
+    return NextResponse.json(
+      { error: "unavailable" },
+      { status: 503, headers: { "Cache-Control": "public, max-age=0, s-maxage=60" } },
+    );
   }
 }

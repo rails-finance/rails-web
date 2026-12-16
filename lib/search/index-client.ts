@@ -32,7 +32,7 @@ let assetsPromise: Promise<SearchAsset[] | null> | null = null;
 export function loadSearchAssets(): Promise<SearchAsset[] | null> {
   assetsPromise ??= fetch("/api/search/assets")
     .then((r) => (r.ok ? (r.json() as Promise<SearchAssetsWire>) : null))
-    .then((wire) => (wire?.v === 1 ? wire.assets : null))
+    .then((wire) => (wire?.v === 2 ? wire.assets : null))
     .catch(() => null)
     .then((assets) => {
       if (assets == null) assetsPromise = null;
