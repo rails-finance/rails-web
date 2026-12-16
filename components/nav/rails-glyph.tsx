@@ -11,7 +11,7 @@
 import { useId, type CSSProperties, type Ref } from "react";
 
 // [x1, y1, x2, y2, stroke, gather]: each group runs light to dark, left to
-// right. `gather` is the stroke's starting offset along its own slant for the
+// right. `gather` is the stroke's starting offset along its slant for the
 // hero's entrance, in viewBox units (+ down the stroke, - up it); one unit is
 // 0.7px at the hero's 120px, so 14 to 35px on screen.
 const FULL: [number, number, number, number, string, number][] = [

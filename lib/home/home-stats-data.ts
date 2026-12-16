@@ -1,9 +1,9 @@
-// Home-page overview stats loader — the earliest-transaction + wallet-count
-// line under CoveredStats.
+// Overview stats loader — the earliest-transaction + wallet-count clause of
+// /about/figures' caption (CoveredCaption).
 // ----------------------------------------------------------------------------
 // SERVER-ONLY. Fetches the rails-server backend directly with the bearer token
-// (API_BEARER_TOKEN must not reach the browser bundle) — imported only from the
-// home page server component. Carries `next.revalidate`, so the page stays
+// (API_BEARER_TOKEN must not reach the browser bundle) — imported only from
+// server components. Carries `next.revalidate`, so the page stays
 // static (ISR) and the figures refresh in the background hourly.
 //
 // Unlike covered-positions-data.ts, this is a single request: the backend's

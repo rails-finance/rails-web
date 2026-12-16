@@ -26,6 +26,8 @@ import {
 } from "@/components/shared/data-table/data-table";
 import { explorerName } from "@/lib/shared/protocols";
 import { HistoryTag } from "@/components/shared/history-tag";
+import { BetaBadge } from "@/components/shared/beta-badge";
+import { useBetaNote } from "@/lib/shared/beta-context";
 import { HeadingTip } from "@/components/shared/tip-label";
 import type { ChainId } from "@/lib/shared/chains";
 
@@ -83,6 +85,18 @@ function cellTitle(cell: DepthCell): string {
 }
 
 /** A column heading's tip: the capability's full name over its definition. */
+/** The explorer's beta badge after its name (H25, ui-jobs 1036), the note the
+ *  chooser and the home directory show. */
+function RowBeta({ id }: { id: string }) {
+  const note = useBetaNote(id);
+  if (!note) return null;
+  return (
+    <span className="ml-2 inline-flex align-[1px]">
+      <BetaBadge note={note} placement="coverage" />
+    </span>
+  );
+}
+
 function HeaderTip({ label, detail }: { label: string; detail: string }) {
   return (
     <>
@@ -311,6 +325,7 @@ export function DepthMatrix({ comingSoon, chainId }: DepthMatrixProps) {
                         <HistoryTag id={p.id} />
                       </span>
                     )}
+                    <RowBeta id={p.id} />
                     <p className="text-xs leading-snug text-rb-500 mt-0.5">{p.desc}</p>
                     {hasEssay && (
                       <button

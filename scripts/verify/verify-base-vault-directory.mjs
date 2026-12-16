@@ -487,38 +487,24 @@ if ((await page.locator("[data-prov-tripwire]").count()) > 0) {
 const CHOOSER = "[data-explorer-chooser]";
 await page.locator("button[data-search-launcher]:visible").click();
 await page.waitForSelector(CHOOSER, { state: "visible" });
-const baseSelected = await page.locator(`${CHOOSER} [role='tab'][aria-selected='true']`).getAttribute("aria-label");
-const vaultsRowBase = await page
-  .locator("[data-switcher-vaults]")
-  .evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-// The panel opens on Ethereum on every page (ui-jobs 497); Base is a press away.
+// One list by label since ui-jobs 1040: no chain tabs, and testnets off by default.
+const chooser = await page.locator(CHOOSER).evaluate((el) => ({
+  tabs: el.querySelectorAll("[role='tab']").length,
+  vaults: el.querySelectorAll("[data-switcher-vaults]").length,
+  hrefs: [...el.querySelectorAll("[data-switcher-explorer]")].map((a) => a.getAttribute("href") ?? ""),
+}));
 check(
-  "9a on a /base route the switcher opens on Ethereum, not the page's chain",
-  /Ethereum/.test(baseSelected ?? ""),
-  `selected "${baseSelected?.trim()}"`,
+  "9a on a /base route the chooser is one list: no chain tabs",
+  chooser.tabs === 0 && chooser.hrefs.length > 0,
+  `tabs ${chooser.tabs}, ${chooser.hrefs.length} rows`,
 );
-await page.locator(`${CHOOSER} [role='tab'][aria-label='Base']`).click();
-const vaultsRowBaseTab = await page
-  .locator("[data-switcher-vaults]")
-  .evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+// Base's vaults are the Morpho explorer's, and Ethereum's went to Aave V3's
+// Vaults section on 2026-09-20, so no row is a Vaults row; Sepolia's explorers
+// wait for "Include testnets".
 check(
-  "9a' Base's tab shows NO Vaults row — Base's vaults are the Morpho explorer's now",
-  vaultsRowBase.length === 0 && vaultsRowBaseTab.length === 0,
-  `selected "${baseSelected?.trim()}", rows ${JSON.stringify(vaultsRowBase)}`,
-);
-// Ethereum's Vaults section went the same way on 2026-09-20 — Aave's layer is
-// Aave V3's Vaults section now — so no chain draws this row. Sepolia never
-// had one.
-await page.locator(`${CHOOSER} [role='tab'][aria-label='Ethereum']`).click();
-const vaultsRowEth = await page
-  .locator("[data-switcher-vaults]")
-  .evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-await page.locator(`${CHOOSER} [role='tab'][aria-label='Sepolia']`).click();
-const vaultsRowSep = await page.locator("[data-switcher-vaults]").count();
-check(
-  "9b and neither does Ethereum or Sepolia — Aave's vault layer is a roster row, not a section",
-  vaultsRowEth.length === 0 && vaultsRowSep === 0,
-  `ethereum ${JSON.stringify(vaultsRowEth)}, sepolia ${vaultsRowSep}`,
+  "9b no Vaults row, and no testnet row while Include testnets is off",
+  chooser.vaults === 0 && !chooser.hrefs.some((h) => h.startsWith("/sepolia/")),
+  `vaults ${chooser.vaults}, rows ${JSON.stringify(chooser.hrefs.filter((h) => h.startsWith("/sepolia/")))}`,
 );
 await page.keyboard.press("Escape");
 

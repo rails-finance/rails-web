@@ -34,7 +34,7 @@ function hrefFor(entry: ProtocolEntry, mode: RosterKey): string {
 }
 
 export function ExplorerPicker({ mode }: { mode: RosterKey }) {
-  const roster = useScopedRoster();
+  const roster = useScopedRoster({ allChains: true });
   const groups = launchedChains()
     .map((chain) => ({ chain, entries: protocolsForChain(chain.id).filter((p) => roster.shows(p.id)) }))
     .filter((g) => g.entries.length > 0);

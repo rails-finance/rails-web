@@ -265,15 +265,13 @@ if (!trovePath) {
 // matrix contains the explorer the reader is on.
 //
 // The chooser is in the wallet panel (ui-jobs 503), opened by the search's
-// glyph: in the rail from `md`, in the bar below it. The chooser opens on
-// Ethereum whatever the page (ui-jobs 497); another chain's door is one press
-// on its glyph.
+// glyph: in the rail from `md`, in the bar below it. It lists every shown
+// explorer in one list (ui-jobs 1040), so a chain's rows are counted by path.
 // The chooser carries no coverage link (Miles, 5 Nov 2026): the count is of
 // the chain's explorer rows, and of coverage links, which must be none.
-async function chooserRows(target, slug, chainName) {
+async function chooserRows(target, slug) {
   await target.locator("button[data-search-launcher]:visible").click();
   await target.waitForSelector("[data-explorer-chooser]", { state: "visible", timeout: 5000 }).catch(() => {});
-  if (chainName) await target.locator(`[data-switcher-tabs] [role="tab"][aria-label="${chainName}"]`).click();
   const rows = await target
     .locator(`[data-explorer-chooser] a[data-switcher-explorer][href^="/${slug}/"]:visible`)
     .count();
@@ -296,7 +294,7 @@ if (shownRoute("/base/moonwell")) {
   check(baseChainTrigger === 1, `a Base rail draws the panel's glyph once (${baseChainTrigger})`);
   const baseLabel = await page.locator("[data-anatomy='H3'] [data-chain-label='base']").count();
   check(baseLabel === 1, `a Base rail names its chain on the title row (${baseLabel})`);
-  const switcherCovBase = await chooserRows(page, "base", "Base");
+  const switcherCovBase = await chooserRows(page, "base");
   check(switcherCovBase >= 1, `chooser lists Base's explorers, no coverage link, on a Base rail (${switcherCovBase})`);
   const baseRows = await page.locator('[data-explorer-chooser] a[data-switcher-explorer][href^="/base/"]').count();
   check(baseRows >= 1, `the chooser lists the Base explorer rows (${baseRows})`);

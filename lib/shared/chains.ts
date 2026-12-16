@@ -244,3 +244,12 @@ export function hiddenChainOfPath(pathname: string): ChainMeta | null {
 export function chainShownUnder(includeTestnets: boolean, chainId: ChainId): boolean {
   return includeTestnets || CHAINS[chainId]?.testnet !== true;
 }
+
+/** The entries whose chain shows under "Include testnets": what a testnet-aware
+ *  surface counts (the home directory's and the chooser's scope note, ui-jobs 1040). */
+export function shownUnderTestnets<T extends { chainId: ChainId }>(
+  includeTestnets: boolean,
+  entries: readonly T[],
+): T[] {
+  return entries.filter((e) => chainShownUnder(includeTestnets, e.chainId));
+}

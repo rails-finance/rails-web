@@ -66,7 +66,7 @@ export function ProtocolIndex({
 }) {
   const [query, setQuery] = useState("");
   const [sel, setSel] = useState<ProtocolIndexState>(initial);
-  const roster = useScopedRoster();
+  const roster = useScopedRoster({ allChains: true });
   const rows = useMemo(() => allRows.filter((r) => roster.shows(r.id)), [allRows, roster]);
   // The tabs follow the Focus as the wallet panel's chooser does
   // (`chainShows`): a chain only where one of its explorers shows; with none,
