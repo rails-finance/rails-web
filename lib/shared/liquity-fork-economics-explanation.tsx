@@ -36,7 +36,7 @@ export interface LiquityForkEconomicsParams {
 }
 
 /** The Trove's redemptions as Liquity V2 states them: the debt they cleared at
- *  $1 face against the collateral they took, valued at the price each
+ *  $1 face against the collateral taken from the trove, valued at the price each
  *  Redemption log emitted, and again at today's branch price. Set by each
  *  fork's economics only when the lifetime flows reconcile. */
 export interface LiquityForkRedemptionOutcome {
@@ -243,7 +243,7 @@ export function liquityForkRedemptionOutcome(
   const atRedemption = o.debtCleared - o.collValueAtRedemption;
   const realizedProv: Provenance = {
     kind: "derived",
-    summary: `Redemption net outcome. The ${debtSymbol} debt that redemptions cleared, counted at $1 each, minus the dollar value of the collateral they took at the price ${name}'s branch emitted in each Redemption log.`,
+    summary: `Redemption net outcome. The ${debtSymbol} debt that redemptions cleared, counted at $1 each, minus the dollar value of the collateral taken from the trove at the price ${name}'s branch emitted in each Redemption log.`,
     via: "added up across the trove's redemptions",
     formula: "debt cleared − collateral value at redemption",
     inputs: [
@@ -262,7 +262,7 @@ export function liquityForkRedemptionOutcome(
     o.currentPrice != null
       ? {
           kind: "derived",
-          summary: `Redemption net outcome at the latest block's price. The ${debtSymbol} debt that redemptions cleared, counted at $1 each, minus the collateral they took valued at the branch's price at the latest block.`,
+          summary: `Redemption net outcome at the latest block's price. The ${debtSymbol} debt that redemptions cleared, counted at $1 each, minus the collateral taken from the trove valued at the branch's price at the latest block.`,
           via: "added up across the trove's redemptions",
           formula: "debt cleared − collateral taken × current price",
           inputs: [
@@ -329,7 +329,7 @@ export function liquityForkEconomicsContent({
       `Debt increases counted as "borrowed" include new draws, ${upfrontInSentence(liquityFamilyTerms(name))}, and interest applied whenever an operation touched the trove.`,
       "Redemptions and liquidations are kept apart from voluntary flows, each in its own bar.",
       "USD values use the branch's oracle price for collateral, and appear only once that on-chain price has loaded.",
-      "The borrower's net outcome from redemptions sets the debt they cleared against the collateral they took, valued at the price each Redemption log emitted, and again at the latest block's price.",
+      "The borrower's net outcome from redemptions sets the debt redemptions cleared against the collateral taken from the trove, valued at the price each Redemption log emitted, and again at the latest block's price.",
     ],
     detailsHeading: "Key concepts:",
     details: [

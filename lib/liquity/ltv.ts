@@ -190,7 +190,7 @@ export const LIQUITY_FAMILY_TERMS: Record<LiquityFamilyTermsId, LiquityFamilyTer
     branch: "branch",
     ccr: "Critical ratio",
     // The docs name no shutdown. The sUSDe Trove's urgent redemption of
-    // 7 Oct 2026 paid the redeemer 2% (rails-ops TO-DO-ui-jobs 608).
+    // 7 Oct 2026 gave its redeemer a 2% bonus (rails-ops TO-DO-ui-jobs 608).
     shutdownBonus: "2%",
   },
 };
