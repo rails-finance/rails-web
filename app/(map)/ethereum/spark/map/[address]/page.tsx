@@ -19,6 +19,7 @@ import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import MapView from "./map-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 interface Props {
   params: Promise<{ address: string }>;
@@ -71,8 +72,10 @@ export default async function SparkMapPage({ params, searchParams }: Props) {
   const state = sparkOneState(address, read, tx);
   const keys = state.kind === "ok" ? state.reserves.map((r) => assetKey(MAINNET_CHAIN_ID, r.address)) : [];
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This SparkLend map">
-      <MapView address={address} state={state} focus={focus} fixture={fromFixture} />
-    </AimGate>
+    <PageFixtureProvider value={fromFixture ? { name: address } : null}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This SparkLend map">
+        <MapView address={address} state={state} focus={focus} fixture={fromFixture} />
+      </AimGate>
+    </PageFixtureProvider>
   );
 }

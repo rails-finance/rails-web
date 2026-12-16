@@ -62,6 +62,7 @@ import {
   type WalletCountsChain,
   type WalletCountsPosition,
 } from "@/lib/wallet/summary-counts";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
@@ -274,8 +275,15 @@ export function WalletPositionsMenu({
   const crumbRef = useRef(onCrumb);
   crumbRef.current = onCrumb;
 
+  // A fixture page's wallet is made up: the read counts as failed, so no
+  // trail, and no request.
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     if (handed || !valid) return;
+    if (fixture) {
+      setFetched({ address, counts: null });
+      return;
+    }
     let live = true;
     readCounts(address).then((c) => {
       if (live) setFetched({ address, counts: c && !c.error ? c : null });
@@ -283,7 +291,7 @@ export function WalletPositionsMenu({
     return () => {
       live = false;
     };
-  }, [address, handed, valid]);
+  }, [address, handed, valid, fixture]);
 
   const read = fetched?.address === address ? fetched : null;
   const pick = trail?.positions;

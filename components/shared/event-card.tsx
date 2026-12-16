@@ -71,6 +71,7 @@ import { splitFirstSentence } from "@/lib/shared/explainer-prose";
 import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
@@ -394,16 +395,17 @@ function useOwnerIsAccount(sent: SentFacts | undefined): boolean | undefined {
     sent.txFrom.toLowerCase() !== owner;
   const chainId = sent?.chainId ?? MAINNET_CHAIN_ID;
   const [kind, setKind] = useState<{ owner: string; account: boolean } | null>(null);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     if (!asks || !owner) return;
     let live = true;
-    fetchAddressKind(owner, chainId).then((k) => {
+    fetchAddressKind(owner, chainId, fixture).then((k) => {
       if (live && k) setKind({ owner, account: k.kind === "account" || k.kind === "delegated" });
     });
     return () => {
       live = false;
     };
-  }, [asks, owner, chainId]);
+  }, [asks, owner, chainId, fixture]);
   if (sent?.ownerIsAccount !== undefined) return sent.ownerIsAccount;
   return kind && kind.owner === owner ? kind.account : undefined;
 }

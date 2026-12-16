@@ -11,11 +11,12 @@ import { aaveRailAnswer } from "./rail-map";
 import type { AaveRailRead } from "./rail-map-load";
 import type { AaveRailRoster } from "./rail-map-layout";
 
-const NAMES = new Set(["sample", "too-heavy"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+export const AAVE_V3_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "too-heavy"]);
 
 /** The fixture file `name` names, or null. */
 export function aaveV3FixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {
-  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  if (!name || !AAVE_V3_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/aave-v3-rail-map", `${name}.json`);
 }
 

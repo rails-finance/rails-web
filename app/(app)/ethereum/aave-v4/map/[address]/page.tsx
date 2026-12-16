@@ -17,6 +17,7 @@ import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import MapView from "@/components/protocol/aave-v4/aave-v4-map-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 interface Props {
   params: Promise<{ address: string }>;
@@ -75,8 +76,10 @@ export default async function AaveV4MapPage({ params, searchParams }: Props) {
         ].map((a) => assetKey(MAINNET_CHAIN_ID, a))
       : [];
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Aave V4 map">
-      <MapView address={address} state={state} fixture={fromFixture} />
-    </AimGate>
+    <PageFixtureProvider value={fromFixture ? { name: address } : null}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Aave V4 map">
+        <MapView address={address} state={state} fixture={fromFixture} />
+      </AimGate>
+    </PageFixtureProvider>
   );
 }

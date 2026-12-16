@@ -35,6 +35,7 @@ import { STETH, WSTETH } from "@/lib/lido/types";
 import { HISTORY } from "@/lib/lido/words";
 import { explorerHref } from "@/lib/shared/protocols";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 export type LidoEventLoad =
   | { kind: "missing" }
@@ -94,46 +95,48 @@ export async function LidoEventPage({
   const session = "lido";
   const home = explorerHref(1, session);
   return (
-    <AimGate keys={[assetKey(1, STETH), assetKey(1, WSTETH)]} chain={1} what="This Lido transfer">
-      <div className="min-h-screen">
-        <div className="py-8" data-lido-event-page={load.wallet}>
-          <DetailTopRow
-            session={session}
-            fallbackHref={home}
-            showStamp={false}
-            priceReason={ORACLE_USD_REASON[session]}
-            owner={{ wallet: load.wallet, filterProtocol: null }}
-            tools={false}
-          />
-          {load.fixture && (
-            <p
-              className="mt-5 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-              role="note"
-              data-anatomy="U13.4"
-              data-lido-fixture=""
-            >
-              {HISTORY.fixture}
-            </p>
-          )}
-          <div className="mt-6" data-anatomy="U14" data-lido-event-state={load.kind}>
-            {load.kind === "incomplete" ? (
-              <p className="text-sm text-rb-500" data-lido-history-incomplete="">
-                {HISTORY.incomplete}
+    <PageFixtureProvider value={load.fixture && fixtureName ? { name: fixtureName } : null}>
+      <AimGate keys={[assetKey(1, STETH), assetKey(1, WSTETH)]} chain={1} what="This Lido transfer">
+        <div className="min-h-screen">
+          <div className="py-8" data-lido-event-page={load.wallet}>
+            <DetailTopRow
+              session={session}
+              fallbackHref={home}
+              showStamp={false}
+              priceReason={ORACLE_USD_REASON[session]}
+              owner={{ wallet: load.wallet, filterProtocol: null }}
+              tools={false}
+            />
+            {load.fixture && (
+              <p
+                className="mt-5 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+                role="note"
+                data-anatomy="U13.4"
+                data-lido-fixture=""
+              >
+                {HISTORY.fixture}
               </p>
-            ) : load.kind === "unavailable" ? (
-              <IndexNotice className="text-sm text-rb-500" />
-            ) : (
-              <LidoHistoryRows
-                wallet={load.wallet}
-                read={load.read}
-                fixture={load.fixture ? fixtureName : null}
-                place={load.place}
-              />
             )}
+            <div className="mt-6" data-anatomy="U14" data-lido-event-state={load.kind}>
+              {load.kind === "incomplete" ? (
+                <p className="text-sm text-rb-500" data-lido-history-incomplete="">
+                  {HISTORY.incomplete}
+                </p>
+              ) : load.kind === "unavailable" ? (
+                <IndexNotice className="text-sm text-rb-500" />
+              ) : (
+                <LidoHistoryRows
+                  wallet={load.wallet}
+                  read={load.read}
+                  fixture={load.fixture ? fixtureName : null}
+                  place={load.place}
+                />
+              )}
+            </div>
           </div>
+          <ProvInspectorLayer />
         </div>
-        <ProvInspectorLayer />
-      </div>
-    </AimGate>
+      </AimGate>
+    </PageFixtureProvider>
   );
 }

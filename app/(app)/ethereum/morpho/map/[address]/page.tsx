@@ -13,7 +13,7 @@ import { notFound, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { morphoMapHref } from "@/lib/morpho/map-routes";
 import { loadMorphoRail } from "@/lib/morpho/rail-map-load";
-import { morphoRailFixturePath } from "@/lib/morpho/rail-map-fixture";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { morphoMapState } from "@/lib/morpho/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -65,7 +65,7 @@ export default async function MorphoMapPage({ params, searchParams }: Props) {
     }
     redirect(`${morphoMapHref(address)}${keep.size ? `?${keep}` : ""}`);
   }
-  const answer = await loadMorphoRail(address);
+  const { answer, fromFixture } = await loadMorphoRail(address);
   // The map draws the markets' and vaults' tokens it lists.
   const keys = [
     ...new Set(
@@ -75,13 +75,12 @@ export default async function MorphoMapPage({ params, searchParams }: Props) {
         .map((t) => assetKey(MAINNET_CHAIN_ID, t)),
     ),
   ];
+  // The banner reads the fixture context, set only once the file was read.
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Morpho map">
-      <MapView
-        address={address}
-        state={morphoMapState(address, answer, tx)}
-        fixture={morphoRailFixturePath(address, process.env, process.cwd()) != null}
-      />
-    </AimGate>
+    <PageFixtureProvider value={fromFixture ? { name: address } : null}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Morpho map">
+        <MapView address={address} state={morphoMapState(address, answer, tx)} />
+      </AimGate>
+    </PageFixtureProvider>
   );
 }

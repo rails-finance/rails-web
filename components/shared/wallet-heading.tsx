@@ -48,6 +48,7 @@ import {
 import { positionCrumb } from "@/lib/shared/position-name";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The facehash at 28px below md and 40px from md. */
 function face(address: string) {
@@ -239,16 +240,17 @@ function AddressKindLabel({
 }) {
   const [kind, setKind] = useState<AddressKind | null>(null);
   const registry = useReceiptRegistry();
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     let live = true;
     setKind(null);
-    fetchAddressKind(wallet, chainId).then((k) => {
+    fetchAddressKind(wallet, chainId, fixture).then((k) => {
       if (live) setKind(k);
     });
     return () => {
       live = false;
     };
-  }, [wallet, chainId]);
+  }, [wallet, chainId, fixture]);
   if (!kind || kind.kind === "account") return null;
   const w = addressKindWords(kind, chainName);
   const manager = kind.kind === "safe" || kind.kind === "contract" ? kind.manager : undefined;

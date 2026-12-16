@@ -15,6 +15,7 @@ import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import ProtocolMapView from "./protocol-map-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 interface Props {
   searchParams?: Promise<{ fixture?: string | string[] }>;
@@ -40,8 +41,10 @@ export default async function AaveProtocolMapPage({ searchParams }: Props) {
   // The map draws the reserves it lists.
   const keys = state.kind === "ok" ? state.reserves.map((r) => assetKey(MAINNET_CHAIN_ID, r.address)) : [];
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Aave V3 map">
-      <ProtocolMapView state={state} fixture={fixture ? (fixtureName ?? null) : null} />
-    </AimGate>
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Aave V3 map">
+        <ProtocolMapView state={state} fixture={fixture ? (fixtureName ?? null) : null} />
+      </AimGate>
+    </PageFixtureProvider>
   );
 }

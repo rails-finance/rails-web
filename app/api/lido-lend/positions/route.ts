@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { LISTING_CACHE_CONTROL } from "@/lib/api/proxy-cache";
 import { publicErrorMessage } from "@/lib/api/public-error";
-import { LidoLendReadError, parseLidoLendPositionsQuery, readLidoLendPositions } from "@/lib/sources/api/lido-lend";
+import {
+  LidoLendReadError,
+  lidoLendFixtures,
+  parseLidoLendPositionsQuery,
+  readLidoLendPositions,
+} from "@/lib/sources/api/lido-lend";
 import { LIDO_LEND_INCOMPLETE, LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
 import { lidoLendSummary, type LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 
@@ -20,9 +25,12 @@ export async function GET(request: NextRequest) {
       request.signal,
     );
     const data = page.rows.map((r) => lidoLendSummary([r])).filter((r): r is LidoLendPositionSummary => r != null);
+    // Under LIDO_LEND_FIXTURES the page is the fixtures', and says so as the
+    // at-block route does.
+    const fixture = lidoLendFixtures();
     return NextResponse.json(
-      { success: true, data, total: page.total },
-      { headers: { "Cache-Control": LISTING_CACHE_CONTROL } },
+      { success: true, data, total: page.total, ...(fixture ? { fixture: true } : {}) },
+      { headers: { "Cache-Control": fixture ? "no-store" : LISTING_CACHE_CONTROL } },
     );
   } catch (error) {
     if (error instanceof LidoLendHistoryLoading)

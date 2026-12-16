@@ -26,6 +26,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import MapView from "./map-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 /** The map draws BOLD and every branch's collateral. */
 const KEYS = [
@@ -100,23 +101,25 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
   // A Trove lit where no transaction is (lib/liquity-v2/trove-map-strip.ts).
   const lit = trove && !mark.tx && !mark.notice ? liquityTroveMarked(answer, trove, focus) : null;
   return (
-    <AimGate keys={KEYS} chain={MAINNET_CHAIN_ID} what="This Liquity V2 map">
-      <MapView
-        address={address}
-        state={liquityMapState(address, answer)}
-        mark={
-          lit
-            ? {
-                ...mark,
-                focus: lit.branch ?? mark.focus,
-                marked: lit.marked,
-                ...(lit.branch ? { bright: [lit.branch] } : {}),
-              }
-            : mark
-        }
-        unserved={fixture?.unserved ?? []}
-        fixture={fixture ? (fixtureName ?? null) : null}
-      />
-    </AimGate>
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <AimGate keys={KEYS} chain={MAINNET_CHAIN_ID} what="This Liquity V2 map">
+        <MapView
+          address={address}
+          state={liquityMapState(address, answer)}
+          mark={
+            lit
+              ? {
+                  ...mark,
+                  focus: lit.branch ?? mark.focus,
+                  marked: lit.marked,
+                  ...(lit.branch ? { bright: [lit.branch] } : {}),
+                }
+              : mark
+          }
+          unserved={fixture?.unserved ?? []}
+          fixture={fixture ? (fixtureName ?? null) : null}
+        />
+      </AimGate>
+    </PageFixtureProvider>
   );
 }
