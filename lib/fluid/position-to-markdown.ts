@@ -11,6 +11,7 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFluidEvent } from "@/lib/shared/types/event-shape";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 import { fluidLegName, fluidPairText, type FluidPositionView } from "@/components/protocol/fluid/fluid-position-card";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { num, amt, fmtUtc, txCell } from "@/lib/shared/position-markdown";
@@ -170,8 +171,8 @@ function forensicsSection(events: BaseActivityEvent[], colSym: string, debtSym: 
     if (d.eventType !== "liquidated" && d.eventType !== "absorbed") return;
     const price = d.oraclePriceAtBlock;
     if (!price) return;
-    const seized = Number(d.liqSupplyBefore ?? 0) - Number(d.liqSupplyAfter ?? 0);
-    const cleared = Number(d.liqBorrowBefore ?? 0) - Number(d.liqBorrowAfter ?? 0);
+    const seized = settledImpact(d.liqSupplyBefore ?? "0", d.liqSupplyAfter ?? "0")?.value ?? NaN;
+    const cleared = settledImpact(d.liqBorrowBefore ?? "0", d.liqBorrowAfter ?? "0")?.value ?? NaN;
     if (!(seized > 0) || !(cleared > 0)) return;
     const seizedValue = seized * price.debtPerCol;
     const premium = (seizedValue / cleared - 1) * 100;
@@ -243,8 +244,8 @@ function timelineTable(
     let colD: string;
     let debtD: string;
     if (d.eventType === "liquidated" || d.eventType === "absorbed") {
-      const seized = Number(d.liqSupplyBefore ?? 0) - Number(d.liqSupplyAfter ?? 0);
-      const cleared = Number(d.liqBorrowBefore ?? 0) - Number(d.liqBorrowAfter ?? 0);
+      const seized = settledImpact(d.liqSupplyBefore ?? "0", d.liqSupplyAfter ?? "0")?.value ?? NaN;
+      const cleared = settledImpact(d.liqBorrowBefore ?? "0", d.liqBorrowAfter ?? "0")?.value ?? NaN;
       action = d.eventType === "absorbed" ? "Absorbed (bad-debt sweep)" : "Liquidated (settled attribution)";
       colD = seized > 0 ? `−${amt(seized)}` : "—";
       debtD = cleared > 0 ? `−${amt(cleared)}` : "—";

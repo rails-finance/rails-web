@@ -52,7 +52,8 @@ import {
   type FluidCoords,
 } from "@/lib/fluid/event-provenance";
 import { pairLabel, shortAddress } from "@/lib/fluid/asset-catalog";
-import { formatNumber, formatExact } from "@/lib/utils/format";
+import { formatNumber, formatExactDecimal, formatExactFromString } from "@/lib/utils/format";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 import { fmtHeaderMagnitude } from "@/lib/shared/header-values";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { useFluidLedgerCells } from "./fluid-ledger";
@@ -75,7 +76,8 @@ const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Nu
 
 /** Before→after transition where BOTH boundaries are the settled reads (the
  *  liquidation-attribution rows) — no reconstruction: the change is the exact
- *  difference of the two eth_call figures. */
+ *  difference of the two eth_call figures, taken on their decimal strings
+ *  (settledImpact) as the head's Seized and Cleared are. */
 export function settledTransition(
   side: "collateral" | "debt",
   sym: string,
@@ -83,18 +85,18 @@ export function settledTransition(
   after: string | undefined,
   coords: FluidCoords,
 ): ChainTruthTransition | undefined {
-  if (before == null || after == null) return undefined;
+  const impact = settledImpact(before, after);
+  if (before == null || impact == null || impact.exact === "0") return undefined;
   const beforeN = Number(before);
-  const afterN = Number(after);
-  if (!Number.isFinite(beforeN) || !Number.isFinite(afterN) || beforeN === afterN) return undefined;
-  const changeN = afterN - beforeN;
-  const sign = changeN >= 0 ? "+" : "−";
+  // after − before: the impact's sign turned.
+  const sign = impact.exact.startsWith("-") ? "+" : "−";
+  const magnitude = impact.exact.replace(/^-/, "");
   return {
     before: formatCompact(beforeN),
-    beforeExact: formatExact(beforeN),
+    beforeExact: formatExactFromString(before, beforeN),
     beforeProv: liqSettledProv(side, "before", sym, coords),
-    change: `${sign}${formatCompact(Math.abs(changeN))}`,
-    changeExact: `${sign}${formatExact(Math.abs(changeN))}`,
+    change: `${sign}${formatCompact(Math.abs(impact.value))}`,
+    changeExact: `${sign}${formatExactDecimal(magnitude)}`,
     changeProv: liqImpactProv(side, sym, coords),
   };
 }
@@ -120,15 +122,16 @@ function buildFluidLiqForensics(ctx: FluidContext, coords: FluidCoords): Liquida
   if (!colSym || !debtSym) return undefined;
 
   // Seized / cleared are the settled impacts: before − after on each leg.
-  const seizedAmt = Number(ctx.liqSupplyBefore) - Number(ctx.liqSupplyAfter);
-  const clearedAmt = Number(ctx.liqBorrowBefore) - Number(ctx.liqBorrowAfter);
-  if (!Number.isFinite(seizedAmt) || !Number.isFinite(clearedAmt) || seizedAmt <= 0 || clearedAmt <= 0)
-    return undefined;
+  const seized = settledImpact(ctx.liqSupplyBefore, ctx.liqSupplyAfter);
+  const cleared = settledImpact(ctx.liqBorrowBefore, ctx.liqBorrowAfter);
+  if (!seized || !cleared || seized.value <= 0 || cleared.value <= 0) return undefined;
+  const seizedAmt = seized.value;
+  const clearedAmt = cleared.value;
 
   const seizedValue = seizedAmt * price.debtPerCol;
   const inDebt = (n: number) => `${formatNumber(n)} ${debtSym}`;
-  const exactCol = formatExact(seizedAmt);
-  const exactDebt = formatExact(clearedAmt);
+  const exactCol = formatExactDecimal(seized.exact);
+  const exactDebt = formatExactDecimal(cleared.exact);
 
   // An absorb has no liquidator and hands out no bonus — the vault takes the
   // position on itself past its liquidationMaxLimit. So the gap is a margin on

@@ -117,10 +117,11 @@ export function useMoonwellHeadSpec({
         : `m${ctx.collateralSymbol}`;
       deltas.push({
         value: -seized,
+        raw: ctx.seizeTokens,
         symbol: collMSym,
         // No contract address for an mToken: the icon CDNs hold none, so the
         // chip resolves the mark from the symbol.
-        prov: seizeTokensProv(collMSym, coords),
+        prov: seizeTokensProv(collMSym, coords, ctx.raw?.seizeTokens),
         // An mToken count, named so it does not read as the underlying.
         suffix: collMSym,
       });

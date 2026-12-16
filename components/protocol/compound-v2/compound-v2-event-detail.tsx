@@ -224,7 +224,7 @@ export function useCompoundV2Cells({ ctx, txHash, blockNumber, wallet, eventId, 
       stats.push({
         label: "Collateral seized",
         // The head's exact figure (chainTruthDeltaValue), shown as before.
-        value: chainTruthDeltaValue(Number(ctx.seizeTokens), true),
+        value: chainTruthDeltaValue(Number(ctx.seizeTokens), true, ctx.seizeTokens),
         display: compactAmount(fmt(ctx.seizeTokens)),
         symbol: collCSym,
         prov: seizeTokensProv(collCSym, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx)),

@@ -276,7 +276,7 @@ export function useMoonwellCells({ ctx, txHash, blockNumber, wallet, eventId, ev
     });
     stats.push({
       label: "Collateral seized",
-      value: ctx.seizeTokens != null ? chainTruthDeltaValue(Number(ctx.seizeTokens), true) : "—",
+      value: ctx.seizeTokens != null ? chainTruthDeltaValue(Number(ctx.seizeTokens), true, ctx.seizeTokens) : "—",
       display: compactAmount(fmt(ctx.seizeTokens)),
       symbol: collMSym,
       prov: seizeTokensProv(collMSym, coords, ctx.raw?.seizeTokens),

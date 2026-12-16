@@ -79,7 +79,7 @@ function echoFor(key: MoonwellEchoKey, ctx: MoonwellContext, coords: MoonwellCoo
       const collMSym = `m${ctx.collateralSymbol}`;
       return {
         info: seizeTokensProv(collMSym, coords, ctx.raw?.seizeTokens),
-        value: chainTruthDeltaValue(Number(ctx.seizeTokens), true),
+        value: chainTruthDeltaValue(Number(ctx.seizeTokens), true, ctx.seizeTokens),
         symbol: collMSym,
       };
     }

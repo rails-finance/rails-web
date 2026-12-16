@@ -7,6 +7,7 @@ import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
 import { isFluidEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 
 const WORDS = {
   timeline_link: "See the whole history in the timeline.",
@@ -39,8 +40,8 @@ export function fluidEventTitle(event: BaseActivityEvent): EventTitle {
   const supply = ctx.supplySymbol ?? "DEX shares";
   const borrow = ctx.borrowSymbol ?? "DEX shares";
   if (ctx.eventType === "liquidated" || ctx.eventType === "absorbed") {
-    const seized = Number(ctx.liqSupplyBefore ?? "0") - Number(ctx.liqSupplyAfter ?? "0");
-    const cleared = Number(ctx.liqBorrowBefore ?? "0") - Number(ctx.liqBorrowAfter ?? "0");
+    const seized = settledImpact(ctx.liqSupplyBefore ?? "0", ctx.liqSupplyAfter ?? "0")?.value ?? NaN;
+    const cleared = settledImpact(ctx.liqBorrowBefore ?? "0", ctx.liqBorrowAfter ?? "0")?.value ?? NaN;
     return makeEventTitle(event, event.actionLabel, [
       seized > 0 ? { value: seized, symbol: supply, label: "Seized" } : null,
       cleared > 0 ? { value: cleared, symbol: borrow, label: "Cleared" } : null,

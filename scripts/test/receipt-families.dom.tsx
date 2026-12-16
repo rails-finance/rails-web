@@ -33,6 +33,12 @@ import { MoonwellEventCard } from "@/components/protocol/moonwell/moonwell-event
 import { DolomiteEventCard } from "@/components/protocol/dolomite/dolomite-event-card";
 import { MorphoEventCard } from "@/components/protocol/morpho/morpho-event-card";
 import { FluidEventCard } from "@/components/protocol/fluid/fluid-event-card";
+import { useFluidHeadSpec } from "@/components/protocol/fluid/fluid-event-header";
+import { useFluidCells } from "@/components/protocol/fluid/fluid-cells";
+import { compoundV2HeadSpec } from "@/components/protocol/compound-v2/compound-v2-event-header";
+import { useCompoundV2Cells } from "@/components/protocol/compound-v2/compound-v2-event-detail";
+import { useMoonwellHeadSpec } from "@/components/protocol/moonwell/moonwell-event-header";
+import { useMoonwellCells } from "@/components/protocol/moonwell/moonwell-event-detail";
 import { MapleEventCard } from "@/components/protocol/maple/maple-event-card";
 import { MakerDAOEventCard } from "@/components/protocol/makerdao/makerdao-event-card";
 import { FrankencoinEventCard } from "@/components/protocol/frankencoin/frankencoin-event-card";
@@ -760,10 +766,135 @@ CARDS["moonwell-liquidation"] = () =>
       debtAfter: "766.232109876543210988",
       collateralMarket: "MOONWELL_WETH",
       collateralSymbol: "WETH",
-      seizeTokens: "61728.39450617283945",
+      // 16 significant digits at 8 decimals: a float keeps 15 (12,345,678.1234568).
+      seizeTokens: "12345678.12345678",
       liquidator: "0x" + "34".repeat(20),
     }),
   } as never);
+
+CARDS["compound-v2-liquidation"] = () =>
+  h(CompoundV2EventCard, {
+    event: ev(78, "compound-v2", {
+      eventType: "liquidation",
+      market: "usdc",
+      marketSymbol: "USDC",
+      side: "debt",
+      assetsDelta: `-${LONG}`,
+      debtBefore: "2000.8",
+      debtAfter: "766.232109876543210988",
+      collateralMarket: "eth",
+      collateralSymbol: "ETH",
+      seizeTokens: "12345678.12345678",
+      liquidator: "0x" + "78".repeat(20),
+    }),
+  } as never);
+
+/** A liquidation's title-mode head (the event page's figures, which the page shell above stands in for) beside the
+ *  card's cells, so the head's seized leg registers with the cell that repeats it. */
+function TitleHeadCard({
+  n,
+  family,
+  head,
+  cells,
+}: {
+  n: number;
+  family: string;
+  head: ChainTruthRowSpec;
+  cells: EventCardSlots["cells"];
+}) {
+  const slots: EventCardSlots = {
+    event: { id: `${TX(n)}:${n}`, family, txHash: TX(n), blockNumber: 20_000_000 + n, timestamp: 1 },
+    spine: { icon: "warning", isLast: true },
+    head,
+    caption: "Liquidation",
+    ledgers: TEST_OFF,
+    cells,
+    explainer: { body: h("p", null, "Liquidation") },
+    learnMore: TEST_OFF,
+  };
+  return h(EventCard, { slots, avatar: null, detailOpen: true });
+}
+function cellsInput(n: number, data: Record<string, unknown>) {
+  return { ctx: data as never, txHash: TX(n), blockNumber: 20_000_000 + n, wallet: WALLET, eventId: `${TX(n)}:${n}` };
+}
+const seizeLiquidation = (market: string, sym: string, collMarket: string, collSym: string) => ({
+  eventType: "liquidation",
+  market,
+  marketSymbol: sym,
+  side: "debt",
+  assetsDelta: `-${LONG}`,
+  debtBefore: "2000.8",
+  debtAfter: "766.232109876543210988",
+  collateralMarket: collMarket,
+  collateralSymbol: collSym,
+  seizeTokens: "12345678.12345678",
+});
+function CompoundV2TitleCard() {
+  const n = 80;
+  const data = seizeLiquidation("usdc", "USDC", "eth", "ETH");
+  const head = compoundV2HeadSpec({
+    actionLabel: "Liquidation",
+    ctx: data as never,
+    txHash: TX(n),
+    blockNumber: 20_000_000 + n,
+  });
+  const { cells } = useCompoundV2Cells({ ...cellsInput(n, data), eventTs: 1 });
+  return h(TitleHeadCard, { n, family: "compound-v2", head, cells });
+}
+function MoonwellTitleCard() {
+  const n = 81;
+  const data = seizeLiquidation("MOONWELL_USDC", "USDC", "MOONWELL_WETH", "WETH");
+  const head = useMoonwellHeadSpec({
+    actionLabel: "Liquidation",
+    ctx: data as never,
+    txHash: TX(n),
+    blockNumber: 20_000_000 + n,
+  });
+  const { cells } = useMoonwellCells({ ...cellsInput(n, data), eventTs: 1 });
+  return h(TitleHeadCard, { n, family: "moonwell", head, cells });
+}
+function FluidTitleCard() {
+  const n = 82;
+  const data = { ...fluidLiquidation, vault: "0x" + "82".repeat(20) };
+  const head = useFluidHeadSpec({
+    actionLabel: "Liquidated",
+    ctx: data as never,
+    timestamp: 1,
+    txHash: TX(n),
+    blockNumber: 20_000_000 + n,
+    wallet: WALLET,
+  });
+  const { cells } = useFluidCells({ ctx: data as never, txHash: TX(n), blockNumber: 20_000_000 + n, wallet: WALLET });
+  return h(TitleHeadCard, { n, family: "fluid", head, cells });
+}
+CARDS["compound-v2-liquidation-title"] = () => h(CompoundV2TitleCard);
+CARDS["moonwell-liquidation-title"] = () => h(MoonwellTitleCard);
+CARDS["fluid-liquidation-title"] = () => h(FluidTitleCard);
+
+// Seized and Cleared are before − after on the vault's two settled reads: 1000.1 − 999.9 and 5678.3 − 5678.1,
+// each 0.2 by its strings and 0.200000000000045 and 0.199999999999818 by floats.
+const fluidLiquidation = {
+  eventType: "liquidated",
+  vault: "0x" + "79".repeat(20),
+  vaultId: 1,
+  vaultType: 10000,
+  supplySymbol: "WETH",
+  borrowSymbol: "USDC",
+  nftId: "1",
+  liqSupplyBefore: "1000.1",
+  liqSupplyAfter: "999.9",
+  liqBorrowBefore: "5678.3",
+  liqBorrowAfter: "5678.1",
+  liquidator: "0x" + "7a".repeat(20),
+  liqSource: "liquidate",
+  oraclePriceAtBlock: {
+    debtPerCol: 2500,
+    source: "fluid-oracle-liquidate",
+    oracle: "0x" + "7b".repeat(20),
+    liquidationPenaltyPct: 1,
+  },
+};
+CARDS["fluid-liquidation"] = () => h(FluidEventCard, { event: ev(79, "fluid", fluidLiquidation) } as never);
 
 /** A Liquity V2 state: amounts as numbers with their wad strings, as the timeline serves them. */
 const lqState = (debt: string, coll: string) => ({
@@ -1462,6 +1593,8 @@ flushSync(() =>
         echo: !!e.echo,
         // The log field or read the figure comes from: two labels over one value and one source are one figure.
         via: e.info.via ?? null,
+        // The receipt's input rows, for a figure worked from amounts it states there (a valued leg's amount).
+        inputs: (e.info.inputs ?? []).map((i) => ({ label: i.label, value: i.value ?? null })),
       })),
     };
   },
