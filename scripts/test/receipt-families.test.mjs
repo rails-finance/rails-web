@@ -47,6 +47,17 @@ function faceOf(v) {
   return { n: Number(digits) * 10 ** power, power, digits, decimals, compact: !!m };
 }
 
+/** A plain decimal rounded half-up to `k` decimals (`k` below zero: to tens, thousands…), as the integer count of
+ *  10^-k it makes: the rounding a face applies to the decimal string, in BigInt so no double moves a half. */
+function roundHalfUp(d, k) {
+  const [i, f = ""] = d.split(".");
+  const n = BigInt(i + f);
+  const cut = f.length - k;
+  if (cut <= 0) return n * BigInt(10) ** BigInt(-cut);
+  const unit = BigInt(10) ** BigInt(cut);
+  return (n + unit / BigInt(2)) / unit;
+}
+
 /** Whether `a` (a plain decimal or a compact face) is `b` (a plain decimal with more decimals) printed shorter:
  *  a float's noise past the 14th significant digit, or `b` rounded to `a`'s last place where the digits dropped
  *  are more than a millionth of that place. */
@@ -58,7 +69,9 @@ export function roundingOf(a, b) {
   if (f.n === 0 || (!f.compact && f.decimals >= db) || (f.compact && f.n === nb)) return false;
   if (!f.compact && Math.abs(f.n - nb) <= Math.abs(nb) * 1e-14) return true;
   const place = 10 ** (f.power - f.decimals);
-  return (nb / 10 ** f.power).toFixed(f.decimals) === f.digits && Math.abs(nb - f.n) > place * 1e-6;
+  return (
+    roundHalfUp(b, f.decimals - f.power) === BigInt(f.digits.replace(".", "")) && Math.abs(nb - f.n) > place * 1e-6
+  );
 }
 
 /** Each entry with its key, its value as the card compares it and its resolved token. */
@@ -169,7 +182,10 @@ const REPEATS = {
     ["WETH moved", LONG],
   ],
   "moonwell-liquidation": [["Debt (USDC) the liquidator repaid", LONG]],
-  "liquity-v2": [["Debt (BOLD) change from this operation", "0.3"]],
+  "liquity-v2": [
+    ["Debt (BOLD) change from this operation", "0.3"],
+    ["Collateral (WETH) moved by this operation", LONG],
+  ],
   asymmetry: [
     ["Collateral moved by this operation", LONG],
     ["Collateral after this event", "1235.367890123456789012"],
@@ -205,6 +221,16 @@ const REPEATS = {
     ["Debt repaid by the liquidation", LONG2],
   ],
   "aave-v4-supply-title|timeline": [["Amount supplied", LONG]],
+  "liquity-v1-full-redemption": [["ETH left over", "1.234923456790567901"]],
+  "liquity-v1-full-redemption-cells": [
+    ["ETH left over", "1.234923456790567901"],
+    ["Debt cancelled", "5678.123456789012345678"],
+    ["Debt cancelled", "200"],
+  ],
+  "liquity-v1-draw-cells": [
+    ["LUSD the owner received", "5000.123456789012345678"],
+    ["Borrowing fee", "25.123456789012345678"],
+  ],
   "liquity-v1-title|timeline": [
     ["The ETH collateral this operation moved", LONG],
     ["The LUSD debt this operation moved", LONG2],
@@ -296,6 +322,9 @@ test("the splitter flags a float tail, a rounded face and a symbol, and passes o
   assert.equal(splitsOf("t", [e("1.23K"), e("1234.567890123456789012")], true).length, 1);
   assert.equal(splitsOf("t", [e("12.3M"), e("12345678.9")], true).length, 1);
   assert.equal(splitsOf("t", [e("$5,678"), e("$5,678.12")], true).length, 1);
+  // A face rounds the decimal half-up: a double below the half does not hide it.
+  assert.equal(splitsOf("t", [e("1,234.6"), e("1234.55")], true).length, 1);
+  assert.equal(splitsOf("t", [e("1.01"), e("1.005")], true).length, 1);
   // A small move on a large balance is two figures; a compact face equal to the figure is one.
   assert.deepEqual(splitsOf("t", [e("1000"), e("1000.000000001")], true), []);
   assert.deepEqual(splitsOf("t", [e("1,000"), e("1,000.000000001")], true), []);

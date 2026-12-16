@@ -56,7 +56,7 @@ export interface PwnCellsProps {
 
 /** Matches the explainer's echo keys (lib/pwn/explainer-clauses.tsx `fmt`). */
 const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Number(human)));
-/** The receipt's key for an amount: the row's decimal string, every digit. */
+/** The receipt's key for an amount: the row's decimal string. */
 const exact = (human?: string): string => (human == null ? "—" : exactAbs(human));
 
 /** "2024-06-15 10:21 UTC" — the deadline's exact moment, for its tip and receipt. */

@@ -28,6 +28,8 @@ export interface LiquityV1T1Options {
   /** The surplus a full redemption left has since been claimed (the page's
    *  CollSurplusPool read, `useSurplusClaimFor`). */
   surplusClaimed?: { timestamp?: number | null } | null;
+  /** The surplus the CollSurplusPool credited, in wei, once the card's read lands: the clause keys on it. */
+  surplusRaw?: string | null;
 }
 
 /** The clause's words, for the caption and the accessible name. */

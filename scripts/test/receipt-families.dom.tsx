@@ -39,6 +39,9 @@ import { FrankencoinEventCard } from "@/components/protocol/frankencoin/frankenc
 import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
 import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-event-card";
 import { liquityV1HeadSpec } from "@/components/protocol/liquity-v1/liquity-v1-event-header";
+import { useLiquityV1Opened } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
+import { useLiquityV1Sheet } from "@/components/protocol/liquity-v1/liquity-v1-sheet";
+import { EventSheetView } from "@/components/shared/event-sheet";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
@@ -227,6 +230,50 @@ ANSWERS.push([
         .map((b) => [b, { block: Number(b), priceUsd: 2500, mat: 1.45, dustDai: 7500 }]),
     ),
   }),
+]);
+// Liquity V1's receipt read and its CollSurplusPool read, for a full redemption (TX(66)) and a draw (TX(67)); null
+// for every other transaction, which the card takes as a failed read.
+const V1_FULL_REDEMPTION = TX(66);
+const V1_DRAW = TX(67);
+const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
+  txHash: tx,
+  blockNumber: 20_000_066,
+  priceUsd: 2500,
+  sender: WALLET,
+  gas: null,
+  borrowingFee: null,
+  lusdMintedToOwner: "0",
+  lusdBurnedFromOwner: "0",
+  reserveMinted: "0",
+  reserveBurned: "0",
+  ethToOwner: "0",
+  liquidation: null,
+  ...f,
+});
+ANSWERS.push([
+  "/api/chain/liquity-v1/event",
+  (url) => {
+    const tx = url.searchParams.get("tx");
+    if (tx === V1_FULL_REDEMPTION) return v1Read(tx, { reserveBurned: "200" });
+    if (tx === V1_DRAW)
+      return v1Read(tx, { borrowingFee: "25.123456789012345678", lusdMintedToOwner: "5000.123456789012345678" });
+    return null;
+  },
+]);
+ANSWERS.push([
+  "/api/chain/liquity-family/coll-surplus",
+  (url) =>
+    url.searchParams.get("tx") === V1_FULL_REDEMPTION
+      ? {
+          blockNumber: 20_000_100,
+          pool: "0x" + "66".repeat(20),
+          surplusRaw: "1234923456790567901",
+          balanceRaw: "1234923456790567901",
+          claimableRaw: "1234923456790567901",
+          decimals: 18,
+          claimed: null,
+        }
+      : null,
 ]);
 window.fetch = async (input: RequestInfo | URL) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
@@ -963,6 +1010,75 @@ CARDS["liquity-v1-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
+
+// A Liquity V1 full redemption with both reads in hand: the head's surplus clause, the sheet's Surplus row and the
+// notes key on the CollSurplusPool's credit; the notes' redeemed and reserve lines on the row's debt change.
+CARDS["liquity-v1-full-redemption"] = () =>
+  h(LiquityV1EventCard, {
+    event: ev(66, "liquity-v1", {
+      eventType: "redemption",
+      collDelta: "-3.506172839506172839",
+      debtDelta: "-5878.123456789012345678",
+      collBefore: "3.506172839506172839",
+      collAfter: "0",
+      debtBefore: "5878.123456789012345678",
+      debtAfter: "0",
+      priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    }),
+  } as never);
+// The cells of that redemption and of a draw whose receipt read states the LUSD received and the borrowing fee. The
+// card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry.
+function LiquityV1CellsCard({ n, data }: { n: number; data: Record<string, unknown> }) {
+  const event = ev(n, "liquity-v1", data) as unknown as {
+    id: string;
+    txHash: string;
+    blockNumber: number;
+    wallet: string;
+    context: { data: never };
+  };
+  const args = { ctx: event.context.data, txHash: event.txHash, blockNumber: event.blockNumber, wallet: event.wallet };
+  const opened = useLiquityV1Opened(args);
+  const sheet = useLiquityV1Sheet({ ...args, active: true });
+  const slots: EventCardSlots = {
+    event: { id: event.id, family: "liquity-v1", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
+    spine: { icon: "warning", isLast: true },
+    head: { label: "Event", deltas: [] } as never,
+    caption: "Event",
+    ledgers: TEST_OFF,
+    cells: opened.cells ?? [],
+    notes: opened.notes,
+    explainer: { body: sheet ? h(EventSheetView, { sheet, breakdown: true }) : null },
+    learnMore: TEST_OFF,
+  };
+  return h(EventCard, { slots, avatar: null, detailOpen: true });
+}
+CARDS["liquity-v1-full-redemption-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 66,
+    data: {
+      eventType: "redemption",
+      collDelta: "-3.506172839506172839",
+      debtDelta: "-5878.123456789012345678",
+      collBefore: "3.506172839506172839",
+      collAfter: "0",
+      debtBefore: "5878.123456789012345678",
+      debtAfter: "0",
+      priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    },
+  });
+CARDS["liquity-v1-draw-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 67,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: "0",
+      debtDelta: "5025.246913578024691356",
+      collBefore: "3.5",
+      collAfter: "3.5",
+      debtBefore: "2000.8",
+      debtAfter: "7026.046913578024691356",
+    },
+  });
 
 // Liquity V1's head in the event page's title mode, which the page draws only where the explanation states no first
 // sentence, beside the explanation that echoes it: an adjustment and a partial redemption.

@@ -14,7 +14,7 @@
 // owner (_redeemCloseTrove).
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
-import { decimalSub } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
 export const LIQUITY_V1_RESERVE = 200;
@@ -97,6 +97,12 @@ const magnitude = (s?: string | null): string => (s ?? "").trim().replace(/^[-+\
 export function lessReserveExact(ctx: LiquityV1Context): string | null {
   const d = decimalSub(magnitude(ctx.debtDelta), String(LIQUITY_V1_RESERVE));
   return d == null ? null : d.startsWith("-") ? "0" : d;
+}
+
+/** A full redemption's surplus as its receipt keys it: the CollSurplusPool read's credit (wei) once it lands, the
+ *  split's float before. The head and the notes key on this; the sheet's row reaches the same string. */
+export function surplusValue(ethSurplus: number, surplusRaw?: string | null): string {
+  return surplusRaw ? exactAbs(formatUnitsExact(surplusRaw, 18)) : formatExact(ethSurplus);
 }
 
 /** How a redemption's collateral and debt divide; null when the row carries

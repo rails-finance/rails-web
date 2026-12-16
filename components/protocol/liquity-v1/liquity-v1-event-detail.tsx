@@ -61,6 +61,7 @@ import {
   fmtUsdSigned,
   ratioOf,
   redemptionSplit,
+  surplusValue,
   sidesOf,
 } from "@/lib/liquity-v1/event-figures";
 import {
@@ -258,33 +259,48 @@ export function useLiquityV1Opened({
     if (received != null && received > EPS)
       debtLines.push(
         <span key="recv">
-          <P info={lusdReceivedProv(coords, read.lusdMintedToOwner)}>{fmtLusd(received)}</P> received
+          <P info={lusdReceivedProv(coords, read.lusdMintedToOwner)} value={exactAbs(read.lusdMintedToOwner)}>
+            {fmtLusd(received)}
+          </P>{" "}
+          received
         </span>,
       );
     if (fee != null)
       debtLines.push(
         <span key="fee">
-          <P info={borrowingFeeProv(coords, read.borrowingFee as string)}>{fmtLusd(fee)}</P> fee
+          <P info={borrowingFeeProv(coords, read.borrowingFee as string)} value={exactAbs(read.borrowingFee)}>
+            {fmtLusd(fee)}
+          </P>{" "}
+          fee
           {received != null && received > EPS && fee > 0 && <> ({fmtPct(fee / received)})</>}
         </span>,
       );
     if (isOpen && Number(read.reserveMinted) > EPS)
       debtLines.push(
         <span key="res">
-          <P info={reserveProv(coords, "minted")}>{fmtLusd(Number(read.reserveMinted))}</P> reserve
+          <P info={reserveProv(coords, "minted")} value={exactAbs(read.reserveMinted)}>
+            {fmtLusd(Number(read.reserveMinted))}
+          </P>{" "}
+          reserve
         </span>,
       );
   }
   if (isClose && read && ownerBurned != null) {
     debtLines.push(
       <span key="paid">
-        owner repaid <P info={ownerRepaidProv(coords, read.lusdBurnedFromOwner)}>{fmtLusd(ownerBurned)}</P>
+        owner repaid{" "}
+        <P info={ownerRepaidProv(coords, read.lusdBurnedFromOwner)} value={exactAbs(read.lusdBurnedFromOwner)}>
+          {fmtLusd(ownerBurned)}
+        </P>
       </span>,
     );
     if (Number(read.reserveBurned) > EPS)
       debtLines.push(
         <span key="burn">
-          <P info={reserveProv(coords, "burned")}>{fmtLusd(Number(read.reserveBurned))}</P> reserve burned
+          <P info={reserveProv(coords, "burned")} value={exactAbs(read.reserveBurned)}>
+            {fmtLusd(Number(read.reserveBurned))}
+          </P>{" "}
+          reserve burned
         </span>,
       );
   }
@@ -292,12 +308,18 @@ export function useLiquityV1Opened({
     const splitProv = redemptionDebtSplitProv(ctx.debtBefore);
     debtLines.push(
       <span key="rd">
-        <P info={splitProv}>{fmtLusd(split.lusdRedeemed)}</P> redeemed
+        <P info={splitProv} value={exactAbs(split.lusdRedeemedExact, split.lusdRedeemed)}>
+          {fmtLusd(split.lusdRedeemed)}
+        </P>{" "}
+        redeemed
       </span>,
     );
     debtLines.push(
       <span key="rs">
-        <P info={splitProv}>{fmtLusd(split.reserveBurned)}</P> reserve burned
+        <P info={splitProv} value={exactAbs(String(LIQUITY_V1_RESERVE), split.reserveBurned)}>
+          {fmtLusd(split.reserveBurned)}
+        </P>{" "}
+        reserve burned
       </span>,
     );
   }
@@ -462,7 +484,7 @@ function RedemptionOutcome({
         <Row label="ETH left to the owner (surplus pool)">
           <P
             info={redemptionLegProv(coords, "surplus", legVals)}
-            value={surplus ? exactAbs(formatUnitsExact(surplus.surplusRaw, 18)) : formatExact(split.ethSurplus)}
+            value={surplusValue(split.ethSurplus, surplus?.surplusRaw)}
           >
             {fmtEth(surplus?.surplus ?? split.ethSurplus)} {COLLATERAL_SYMBOL}
           </P>

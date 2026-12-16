@@ -54,8 +54,8 @@ type LegProv = (coords: LiquityForkCoords, vals: { leg: LiquityForkLiquidationLe
 
 /** The Liquidation log's legs as detail-grid stats — where the debt went (the
  *  Stability Pool, the other Troves) and the collateral surplus left for the
- *  owner. These are the receipts the liquidation prose echoes; values are
- *  formatted with the same formatNumber the prose uses. Empty where the read
+ *  owner. These are the receipts the liquidation prose echoes; each value is
+ *  the log's decimal string the prose keys on, and each display its face. Empty where the read
  *  path carries no Liquidation log for the event. */
 export function forkLiquidationStats(
   ctx: LiquityForkForensicsContext,

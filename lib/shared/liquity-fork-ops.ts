@@ -83,8 +83,8 @@ export function forkCollMove(ctx: { collDelta: string; operation?: { collFromRed
   return Number.isFinite(redist) ? delta - redist : delta;
 }
 
-/** forkCollMove as the row's decimal string, signed: the net change less a redistribution's collateral,
- *  exactly. Undefined where either is no plain decimal. */
+/** forkCollMove as the row's decimal string, signed: the net change less a redistribution's collateral.
+ *  Undefined where either is no plain decimal. */
 export function forkCollMoveExact(ctx: {
   collDelta: string;
   operation?: { collFromRedist: string };

@@ -74,7 +74,7 @@ export function economicSibling(siblings: PwnEvent[], self: PwnEvent): PwnEvent 
 
 /** An amount as the grid shows it. */
 const fmt = (h?: string): string => (h == null ? "—" : formatNumber(Number(h)));
-/** An amount as the detail-grid primary it echoes keys it: the row's decimal string, every digit. */
+/** An amount as the detail-grid primary it echoes keys it: the row's decimal string. */
 const exact = (h?: string): string => (h == null ? "—" : exactAbs(h));
 
 function Fig({

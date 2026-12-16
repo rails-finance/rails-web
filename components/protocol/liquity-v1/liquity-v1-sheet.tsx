@@ -69,11 +69,11 @@ import {
   redemptionSplit,
   sidesOf,
 } from "@/lib/liquity-v1/event-figures";
-import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
+import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { liquityV1EventPrice } from "./liquity-v1-event-detail";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
-import { exactAbs } from "@/lib/utils/format";
+import { exactAbs, formatUnitsExact } from "@/lib/utils/format";
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
@@ -97,6 +97,9 @@ export interface LiquityV1SheetArgs {
  *  its way, a sheet once it stands. */
 export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: LiquityV1SheetArgs): EventSheet | null {
   const { read, pending } = useLiquityV1EventReadState(active ? txHash : undefined, wallet);
+  const split = redemptionSplit(ctx);
+  // A full redemption's surplus row keys on the CollSurplusPool read once it lands, as the head and the notes do.
+  const surplusRead = useLiquityV1Surplus(active && split?.full ? txHash : null, active && split?.full ? wallet : null);
   const price = liquityV1EventPrice(ctx, read);
   if (!active || (price == null && pending)) return null;
 
@@ -110,7 +113,6 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
   const isRedemption = ctx.eventType === "redemption";
   const isAdjust = ctx.eventType === "adjustTrove";
   const ends = isClose || isLiq || (isRedemption && s.debtAfter <= EPS);
-  const split = redemptionSplit(ctx);
   const LUSD = LIQUITY_V1_ADDRESSES.LUSD;
 
   // ── Collateral: the event's rows, the balance before, the balance after ──
@@ -162,6 +164,8 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       -split.ethSurplus,
       V1_WORDS.tip_coll_surplus,
       redemptionLegProv(coords, "surplus", legVals),
+      undefined,
+      surplusRead ? formatUnitsExact(surplusRead.surplusRaw, 18) : null,
     );
   } else if (isRedemption) {
     collMove(
@@ -222,7 +226,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     rows: collRows,
     total:
       s.collAfter <= EPS
-        ? { text: "$0", info: collAfterProv(coords) }
+        ? { text: "$0", info: collAfterProv(coords), value: "0" }
         : price != null && collAfterUsd != null
           ? ethUsd("after", s.collAfter)
           : { none: V1_WORDS.sheet_no_price },
@@ -363,6 +367,8 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       text: s.debtAfter > EPS ? faceParts(s.debtAfter).text : "$0",
       cents: s.debtAfter > EPS ? faceParts(s.debtAfter).cents : 0,
       info: s.debtAfter > EPS ? faceUsdProv(DEBT_SYMBOL, s.debtAfter, "after") : debtAfterProv(coords),
+      // An emptied Trove's "$0" states the amount's zero under the amount's receipt.
+      ...(s.debtAfter > EPS ? {} : { value: "0" }),
     },
     totalAmount: {
       text: fmtLusd(s.debtAfter > EPS ? s.debtAfter : 0),
@@ -442,7 +448,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       : undefined,
     rows: reserveRows,
     total: reserveEnds
-      ? { text: "$0", info: reserveProv(coords, reserveHow) }
+      ? { text: "$0", info: reserveProv(coords, reserveHow), value: "0" }
       : { ...faceParts(LIQUITY_V1_RESERVE), info: faceUsdProv(DEBT_SYMBOL, LIQUITY_V1_RESERVE, "after") },
     totalAmount: {
       ...reserveFig(reserveAfter, reserveEnds ? reserveHow : isOpen ? "minted" : "held"),
