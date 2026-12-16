@@ -121,8 +121,7 @@ export function momentHeldProv(
   asset?: MomentAsset,
 ): Provenance {
   const unit = unitOf(model, side);
-  const words = moment.sides[side].face ? (model.words.heldBasis?.[side] ?? model.words.basis?.[side]) : undefined;
-  const basis = words ? words[0].toUpperCase() + words.slice(1) : undefined;
+  const basis = moment.sides[side].face ? (model.words.heldBasis?.[side] ?? model.words.basis?.[side]) : undefined;
   const held = side === "collateral" ? "Held" : "Owed";
   const value = asset ? momentFaceUnits(asset, unit) : moment.sides[side].held;
   const seg: FlowSegment = {
