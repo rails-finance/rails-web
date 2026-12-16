@@ -237,10 +237,14 @@ ANSWERS.push([
     ),
   }),
 ]);
-// Liquity V1's receipt read and its CollSurplusPool read, for a full redemption (TX(66)) and a draw (TX(67)); null
-// for every other transaction, which the card takes as a failed read.
+// Liquity V1's receipt read and its CollSurplusPool read, for a full redemption (TX(66)), a draw (TX(67)) and a draw
+// whose row carries the received and the fee (TX(68)); null for every other transaction, which the card takes as a
+// failed read.
 const V1_FULL_REDEMPTION = TX(66);
 const V1_DRAW = TX(67);
+const V1_DRAW_CTX = TX(68);
+const V1_CTX_RECEIVED = "4321.987654321098765432";
+const V1_CTX_FEE = "21.609938271605493827";
 const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
   txHash: tx,
   blockNumber: 20_000_066,
@@ -263,6 +267,7 @@ ANSWERS.push([
     if (tx === V1_FULL_REDEMPTION) return v1Read(tx, { reserveBurned: "200" });
     if (tx === V1_DRAW)
       return v1Read(tx, { borrowingFee: "25.123456789012345678", lusdMintedToOwner: "5000.123456789012345678" });
+    if (tx === V1_DRAW_CTX) return v1Read(tx, { borrowingFee: V1_CTX_FEE, lusdMintedToOwner: V1_CTX_RECEIVED });
     return null;
   },
 ]);
@@ -789,8 +794,9 @@ CARDS["compound-v2-liquidation"] = () =>
     }),
   } as never);
 
-/** A liquidation's title-mode head (the event page's figures, which the page shell above stands in for) beside the
- *  card's cells, so the head's seized leg registers with the cell that repeats it. */
+/** A liquidation's title-mode head beside the card's cells, so the head's seized leg registers with the cell that
+ *  repeats it. It guards the title-mode spec, which no live page draws: the event page draws no T1, and timeline
+ *  rows use mode "row". */
 function TitleHeadCard({
   n,
   family,
@@ -1158,8 +1164,9 @@ CARDS["liquity-v1-full-redemption"] = () =>
     }),
   } as never);
 // The cells of that redemption and of a draw whose receipt read states the LUSD received and the borrowing fee. The
-// card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry.
-function LiquityV1CellsCard({ n, data }: { n: number; data: Record<string, unknown> }) {
+// card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry. `head`: the
+// head's title-mode spec and the explanation stand beside them too.
+function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string, unknown>; head?: boolean }) {
   const event = ev(n, "liquity-v1", data) as unknown as {
     id: string;
     txHash: string;
@@ -1170,15 +1177,19 @@ function LiquityV1CellsCard({ n, data }: { n: number; data: Record<string, unkno
   const args = { ctx: event.context.data, txHash: event.txHash, blockNumber: event.blockNumber, wallet: event.wallet };
   const opened = useLiquityV1Opened(args);
   const sheet = useLiquityV1Sheet({ ...args, active: true });
+  const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
+  const sheetView = sheet ? h(EventSheetView, { sheet, breakdown: true }) : null;
   const slots: EventCardSlots = {
     event: { id: event.id, family: "liquity-v1", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
     spine: { icon: "warning", isLast: true },
-    head: { label: "Event", deltas: [] } as never,
+    head: head ? liquityV1HeadSpec("Event", args.ctx, coords, "title") : ({ label: "Event", deltas: [] } as never),
     caption: "Event",
     ledgers: TEST_OFF,
     cells: opened.cells ?? [],
     notes: opened.notes,
-    explainer: { body: sheet ? h(EventSheetView, { sheet, breakdown: true }) : null },
+    explainer: {
+      body: head ? h("div", null, sheetView, h(LiquityV1EventExplainer, { ...args, ownerOutcome: null })) : sheetView,
+    },
     learnMore: TEST_OFF,
   };
   return h(EventCard, { slots, avatar: null, detailOpen: true });
@@ -1195,6 +1206,24 @@ CARDS["liquity-v1-full-redemption-cells"] = () =>
       debtBefore: "5878.123456789012345678",
       debtAfter: "0",
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    },
+  });
+// A draw whose row carries the LUSD received and the borrowing fee (`ctx.lusdReceived`, `ctx.borrowingFee`): the
+// head, the sheet and the explanation key on the row, the debt cell's notes on the receipt read of TX(68).
+CARDS["liquity-v1-draw-ctx-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 68,
+    head: true,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: "0",
+      debtDelta: "4343.597592592704259259",
+      collBefore: "3.5",
+      collAfter: "3.5",
+      debtBefore: "2000.8",
+      debtAfter: "6344.397592592704259259",
+      lusdReceived: V1_CTX_RECEIVED,
+      borrowingFee: V1_CTX_FEE,
     },
   });
 CARDS["liquity-v1-draw-cells"] = () =>

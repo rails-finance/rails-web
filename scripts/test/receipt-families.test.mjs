@@ -5,9 +5,9 @@
 //     fractional zeros dropped, and a leading "$") hold one key, so no symbol or sign splits a figure;
 //   - no two values are one figure printed twice, the shorter a rounding of the longer: a float's 15 digits
 //     against the decimal string's 22, a face's decimals, whole number or compact form ("1.23K") against the exact
-//     figure, or a float subtraction's noise (0.30000000000000004 against 0.3). A pair whose digits past the
-//     shorter's last place are a millionth of that place or less is two figures (1000 against 1000.000000001: a
-//     small move on a large balance).
+//     figure, or a float subtraction's noise (0.30000000000000004 against 0.3), read only where one of the pair
+//     has 15 or more significant digits. A pair whose digits past the shorter's last place are a millionth of that
+//     place or less is two figures (1000 against 1000.000000001: a small move on a large balance).
 // Across labels: one value in one token from one source (the receipt's via line, which names the log field or the
 // read) is one figure, so it registers under one label.
 // Each card names the figures it states more than once (REPEATS): each registers at least twice under one key with
@@ -58,16 +58,28 @@ function roundHalfUp(d, k) {
   return (n + unit / BigInt(2)) / unit;
 }
 
+/** A plain decimal's significant digits: its digits from the first non-zero one, the point dropped. Leading zeros
+ *  (0.00123's) count for none, trailing ones for one each. A sign or a thousands comma never reaches here: the
+ *  splitter compares values as the card does, and `roundingOf` takes plain decimals only. */
+function significantDigits(d) {
+  return d.replace(".", "").replace(/^0+/, "").length;
+}
+
 /** Whether `a` (a plain decimal or a compact face) is `b` (a plain decimal with more decimals) printed shorter:
- *  a float's noise past the 14th significant digit, or `b` rounded to `a`'s last place where the digits dropped
- *  are more than a millionth of that place. */
+ *  a float's noise, or `b` rounded to `a`'s last place where the digits dropped are more than a millionth of that
+ *  place. Noise is read only on a figure of 15 or more significant digits, a float's print: `a` within 1e-14 of
+ *  `b` (a float's 15 digits against the decimal string's 22), or `b` a double's print within two of its steps of
+ *  `a` (0.30000000000000004 against 0.3). 1000000 against 1000000.000000001 is neither. */
 export function roundingOf(a, b) {
   if (!PLAIN.test(b) || !(PLAIN.test(a) || COMPACT.test(a))) return false;
   const f = faceOf(a);
   const nb = Number(b);
   const db = b.split(".")[1]?.length ?? 0;
   if (f.n === 0 || (!f.compact && f.decimals >= db) || (f.compact && f.n === nb)) return false;
-  if (!f.compact && Math.abs(f.n - nb) <= Math.abs(nb) * 1e-14) return true;
+  const gap = Math.abs(f.n - nb);
+  if (!f.compact && significantDigits(a) >= 15 && gap <= Math.abs(nb) * 1e-14) return true;
+  if (!f.compact && significantDigits(b) >= 15 && String(nb) === b && gap <= Math.abs(nb) * 2 * Number.EPSILON)
+    return true;
   const place = 10 ** (f.power - f.decimals);
   return (
     roundHalfUp(b, f.decimals - f.power) === BigInt(f.digits.replace(".", "")) && Math.abs(nb - f.n) > place * 1e-6
@@ -245,6 +257,11 @@ const REPEATS = {
     ["LUSD the owner received", "5000.123456789012345678"],
     ["Borrowing fee", "25.123456789012345678"],
   ],
+  // The head, the sheet and the explanation key the received on the row's ctx, the debt cell's notes on the read.
+  "liquity-v1-draw-ctx-cells": [
+    ["LUSD the owner received", "4321.987654321098765432"],
+    ["Borrowing fee", "21.609938271605493827"],
+  ],
   "liquity-v1-title|timeline": [
     ["The ETH collateral this operation moved", LONG],
     ["The LUSD debt this operation moved", LONG2],
@@ -348,6 +365,20 @@ test("the splitter flags a float tail, a rounded face and a symbol, and passes o
   assert.deepEqual(splitsOf("t", [e("1.5K"), e("1500")], true), []);
 });
 
+test("a float's noise is read only on a figure of 15 or more significant digits", () => {
+  // A small move on a large balance: neither figure is a float's print of the other.
+  assert.equal(roundingOf("1000000", "1000000.000000001"), false);
+  // A float's 15 digits against the decimal string's 19, and a sum's noise one double away from the figure.
+  assert.equal(roundingOf("1234.56789012346", "1234.567890123456789"), true);
+  assert.equal(roundingOf("0.8", "0.7999999999999999"), true);
+  // Each side of 15: a face within 1e-14 of the figure, its tail within a millionth of its last place, reads as noise at
+  // 15 significant digits and as two figures at 14. Leading zeros are no significant digits.
+  assert.equal(roundingOf("1000.00000000001", "1000.000000000010000000001"), true);
+  assert.equal(roundingOf("1000.0000000001", "1000.000000000100000000001"), false);
+  assert.equal(roundingOf("0.00100000000000001", "0.001000000000000010000000001"), true);
+  assert.equal(roundingOf("0.0010000000000001", "0.001000000000000100000000001"), false);
+});
+
 test("one value from one source under two labels is flagged, and repeats are counted under one key", () => {
   const e = (label, value, via = "Liquidation log · collSurplus", symbol = "WETH") => ({ label, value, symbol, via });
   assert.equal(splitsOf("t", [e("Surplus", "1.5"), e("Collateral surplus", "1.5")], true).length, 1);
@@ -448,6 +479,42 @@ test("a Fluid liquidation's valued legs state Seized and Cleared as the head doe
     assert.ok(cleared.length >= 2, `cleared rows: ${cleared.join(" | ")}`);
     for (const s of seized) assert.match(s, / = 0\.2 WETH$/);
     for (const s of cleared) assert.match(s, / = 0\.2 USDC$/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a Liquity V1 draw whose row carries the received and the fee states both as the receipt read does, at every site", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const received = "4321.987654321098765432";
+    const fee = "21.609938271605493827";
+    const r = await collectFamilyCard(page, "liquity-v1-draw-ctx-cells|timeline");
+    assert.equal(r.error, undefined);
+    const of = (label) => r.entries.filter((e) => e.label === label);
+    // The head and the sheet (TroveUpdated less the fee), the explanation's echo, and the debt cell's note (the
+    // Transfer the read found): one figure.
+    const got = of("LUSD the owner received");
+    const site = (e) => (e.via.includes("Transfer") ? "note" : e.echo ? "echo" : "row");
+    assert.deepEqual(got.map(site).sort(), ["echo", "note", "row", "row"]);
+    for (const e of got) assert.equal(eventScopedValue(e.value), received, `${site(e)}: ${e.value}`);
+    // The sheet's fee row and the note: the fee their receipts state is the log's decimal string.
+    const fees = of("Borrowing fee");
+    assert.equal(fees.length, 2);
+    for (const e of fees) {
+      assert.equal(e.value, fee);
+      assert.deepEqual(
+        e.inputs.filter((i) => i.label === "fee").map((i) => i.value),
+        [fee],
+        `Borrowing fee ${e.value}${e.echo ? " (echo)" : ""}: the fee its receipt states`,
+      );
+    }
   } finally {
     await browser.close();
   }

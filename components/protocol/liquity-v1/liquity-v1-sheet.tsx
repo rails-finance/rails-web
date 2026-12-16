@@ -312,7 +312,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       DEBT_VERB.borrow,
       received,
       V1_WORDS.tip_debt_received,
-      drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: String(fee), open: isOpen }),
+      drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: String(feeExact), open: isOpen }),
       receivedExact,
     );
     debtMove(
@@ -320,7 +320,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       V1_WORDS.sheet_borrowing_fee,
       fee,
       V1_WORDS.tip_debt_fee,
-      borrowingFeeProv(coords, String(fee)),
+      borrowingFeeProv(coords, String(feeExact)),
       feeExact,
     );
     if (isOpen)
