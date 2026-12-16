@@ -238,14 +238,18 @@ ANSWERS.push([
     ),
   }),
 ]);
-// Liquity V1's receipt read and its CollSurplusPool read, for a full redemption (TX(66)), a draw (TX(67)) and a draw
-// whose row carries the received and the fee (TX(68)); null for every other transaction, which the card takes as a
-// failed read.
+// Liquity V1's receipt read and its CollSurplusPool read, for a full redemption (TX(66)), a draw (TX(67)), a draw
+// whose row carries the received and the fee (TX(68)) and a draw in Recovery Mode, which logs no
+// LUSDBorrowingFeePaid (TX(69)), and the price for a surplus claim (TX(70)); null for every other transaction, which
+// the card takes as a failed read.
 const V1_FULL_REDEMPTION = TX(66);
 const V1_DRAW = TX(67);
 const V1_DRAW_CTX = TX(68);
 const V1_CTX_RECEIVED = "4321.987654321098765432";
 const V1_CTX_FEE = "21.609938271605493827";
+const V1_DRAW_RECOVERY = TX(69);
+const V1_RECOVERY_RECEIVED = "3456.789012345678901234";
+const V1_CLAIM = TX(70);
 const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
   txHash: tx,
   blockNumber: 20_000_066,
@@ -269,6 +273,8 @@ ANSWERS.push([
     if (tx === V1_DRAW)
       return v1Read(tx, { borrowingFee: "25.123456789012345678", lusdMintedToOwner: "5000.123456789012345678" });
     if (tx === V1_DRAW_CTX) return v1Read(tx, { borrowingFee: V1_CTX_FEE, lusdMintedToOwner: V1_CTX_RECEIVED });
+    if (tx === V1_DRAW_RECOVERY) return v1Read(tx, { lusdMintedToOwner: V1_RECOVERY_RECEIVED });
+    if (tx === V1_CLAIM) return v1Read(tx, {});
     return null;
   },
 ]);
@@ -1268,6 +1274,22 @@ CARDS["liquity-v1-draw-ctx-cells"] = () =>
       borrowingFee: V1_CTX_FEE,
     },
   });
+// A draw in Recovery Mode: no fee is charged and none logged, so the read's fee is null and the debt added is the
+// LUSD received.
+CARDS["liquity-v1-draw-recovery-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 69,
+    head: true,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: "0",
+      debtDelta: V1_RECOVERY_RECEIVED,
+      collBefore: "3.5",
+      collAfter: "3.5",
+      debtBefore: "2000.8",
+      debtAfter: "5457.589012345678901234",
+    },
+  });
 CARDS["liquity-v1-draw-cells"] = () =>
   h(LiquityV1CellsCard, {
     n: 67,
@@ -1548,6 +1570,27 @@ CARDS["surplus-claim"] = () =>
       price: 2500,
     }),
     persistPrefix: "liquity-v2",
+  } as never);
+
+// The same claim on Liquity V1, valued at the price its receipt read carries.
+CARDS["surplus-claim-v1"] = () =>
+  h(CollSurplusClaimCard, {
+    event: ev(70, "liquity-coll-surplus-claim", {
+      family: "liquity-v1",
+      protocolName: "Liquity V1",
+      symbol: "ETH",
+      decimals: 18,
+      pool: "0x" + "70".repeat(20),
+      owner: WALLET,
+      amount: Number("1.234567890123456789"),
+      amountRaw: "1234567890123456789",
+      paid: Number("1.358024679135802467"),
+      paidRaw: "1358024679135802467",
+      creditTx: TX(66),
+      creditKind: "redemption",
+      creditAt: 1_750_002_580,
+    }),
+    persistPrefix: "liquity-v1",
   } as never);
 
 CARDS["cow-aave-swap"] = () =>

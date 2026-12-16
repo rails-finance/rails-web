@@ -148,7 +148,11 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     });
   };
   if (isRedemption && split?.full) {
-    const legVals = { debt: String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore };
+    const legVals = {
+      debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed),
+      priceUsd: split.price,
+      coll: ctx.collBefore,
+    };
     collMove(
       "reduced",
       V1_WORDS.sheet_reduced,
@@ -312,7 +316,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       DEBT_VERB.borrow,
       received,
       V1_WORDS.tip_debt_received,
-      drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: String(feeExact), open: isOpen }),
+      drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: feeExact ?? "0", open: isOpen }),
       receivedExact,
     );
     debtMove(
@@ -320,7 +324,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       V1_WORDS.sheet_borrowing_fee,
       fee,
       V1_WORDS.tip_debt_fee,
-      borrowingFeeProv(coords, String(feeExact)),
+      borrowingFeeProv(coords, feeExact ?? "0"),
       feeExact,
     );
     if (isOpen)
