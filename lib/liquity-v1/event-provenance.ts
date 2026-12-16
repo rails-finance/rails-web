@@ -14,13 +14,15 @@
 // live-read vocabulary (ratio, price, queue) lives in ./position-provenance.
 
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
-import { formatExact, formatExactFromString } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
 import { ratioConstantProv } from "./position-provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { priceCell } from "@/lib/shared/sheet-usd-rows";
 import { faceRows } from "@/lib/shared/flows-timeline-provenance";
+import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
+import type { LiquityV1Draw } from "./event-figures";
 
 const TROVE_MANAGER = { name: "Liquity V1 TroveManager", address: LIQUITY_V1_ADDRESSES.TROVE_MANAGER };
 
@@ -222,7 +224,7 @@ export const liqSeizedUsdProv = (coords: LiquityV1Coords, vals: { amount: string
   contract: TROVE_MANAGER,
   via: "collateral × lastGoodPrice at block",
   inputs: [
-    { label: "collateral", value: vals.amount, kind: "chain", note: "the trove's ETH entering the event" },
+    { label: "collateral", value: groupDigits(vals.amount), kind: "chain", note: "the trove's ETH entering the event" },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", note: "PriceFeed.lastGoodPrice" },
     ...eventInputs(coords),
   ],
@@ -238,7 +240,12 @@ export const liqClearedFaceProv = (coords: LiquityV1Coords, vals: { amount: stri
   contract: TROVE_MANAGER,
   via: "debt · $1 redemption face (the protocol's own ICR denominator)",
   inputs: [
-    { label: "debt cleared", value: vals.amount, kind: "chain", note: "the trove's LUSD entering the event" },
+    {
+      label: "debt cleared",
+      value: groupDigits(vals.amount),
+      kind: "chain",
+      note: "the trove's LUSD entering the event",
+    },
     ...eventInputs(coords),
   ],
 });
@@ -348,7 +355,7 @@ export const collUsdAtBlockProv = (
   summary: `Collateral value ${vals.side} this event, in USD — the Trove's ETH ${vals.side} the event times the PriceFeed price at this block.`,
   formula: "collateral × price at block",
   inputs: [
-    { label: "collateral", value: vals.coll, kind: "chain", note: vals.side },
+    { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
   ],
 });
@@ -381,8 +388,8 @@ export const ratioAtBlockProv = (
   summary: `Collateral ratio ${vals.side} this event — the Trove's ETH ${vals.side} the event, valued at the PriceFeed price at this block, divided by its LUSD debt counted at $1. The same formula the TroveManager checks against the 110% minimum.`,
   formula: "collateral × price ÷ debt",
   inputs: [
-    { label: "collateral", value: vals.coll, kind: "chain", note: vals.side },
-    { label: "debt", value: vals.debt, kind: "chain", note: vals.side },
+    { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
+    { label: "debt", value: opVal(vals.debt), kind: "chain", note: vals.side },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
     ...eventInputs(coords),
   ],
@@ -399,15 +406,44 @@ export const borrowingFeeProv = (coords: LiquityV1Coords, fee: string): Provenan
   inputs: [{ label: "fee", value: fee, kind: "chain", pclass: "emitted" }, ...eventInputs(coords)],
 });
 
-/** LUSD minted to the borrower on an open or a draw. */
-export const lusdReceivedProv = (coords: LiquityV1Coords, amount: string): Provenance => ({
+/** How an open's or a draw's debt added divides: the row's debt change and the receipt's fee (`drawOf`). */
+export interface DrawSplitOps {
+  debtAdded: string;
+  fee: string;
+  open: boolean;
+}
+
+/** LUSD minted to the borrower on an open or a draw; `split`, where the card has the row beside the read, names
+ *  how the debt added divides. */
+export const lusdReceivedProv = (coords: LiquityV1Coords, amount: string, split?: DrawSplitOps): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `LUSD the owner received — the LUSD minted to the borrower in this transaction, from the LUSD token's Transfer log out of the zero address. The debt added is this plus the borrowing fee (and on an open, the 200 LUSD reserve).`,
   contract: LUSD_TOKEN,
   via: `${RECEIPT_VIA} · Transfer(0x0 → borrower) · ÷10^18`,
-  inputs: [{ label: "minted", value: amount, kind: "chain", pclass: "emitted" }, ...eventInputs(coords)],
+  inputs: [
+    { label: "minted", value: amount, kind: "chain", pclass: "emitted" },
+    ...(split
+      ? [
+          {
+            label: "debt added",
+            value: opVal(split.debtAdded),
+            kind: "chain-derived" as const,
+            pclass: "indexed" as const,
+            note: "TroveUpdated _debt after − before",
+          },
+          {
+            label: "borrowing fee",
+            value: opVal(split.fee),
+            kind: "chain" as const,
+            pclass: "emitted" as const,
+            note: "LUSDBorrowingFeePaid _LUSDFee",
+          },
+        ]
+      : []),
+    ...eventInputs(coords),
+  ],
 });
 
 /** The 200 LUSD reserve (LUSD_GAS_COMPENSATION): minted to the GasPool at the
@@ -607,6 +643,19 @@ export const drawReceivedProv = (
     ...eventInputs(coords),
   ],
 });
+
+/** The receipt for an open's or a draw's LUSD received (`drawOf`): the Transfer once the read lands, the row's
+ *  arithmetic before. Every site that states the figure takes its receipt from here. */
+export function receivedProv(coords: LiquityV1Coords, ctx: LiquityV1Context, d: LiquityV1Draw): Provenance {
+  const open = ctx.eventType === "openTrove";
+  return d.from === "read"
+    ? lusdReceivedProv(coords, d.received, {
+        debtAdded: ctx.debtDelta,
+        fee: d.fee,
+        open,
+      })
+    : drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: d.fee, open });
+}
 
 // ── The CollSurplusPool: a full redemption's leftover ETH ─────────────────────
 

@@ -18,7 +18,7 @@ import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
-import { LIQUITY_V1_RESERVE, ratioOf, sidesOf } from "@/lib/liquity-v1/event-figures";
+import { LIQUITY_V1_RESERVE, drawOf, ratioOf, sidesOf } from "@/lib/liquity-v1/event-figures";
 import { liquityV1Modal, PROSE, V1_WORDS, type LiquityV1L5Key } from "@/lib/liquity-v1/event-templates";
 
 /** The receipt a figure echoes on the card. */
@@ -95,8 +95,8 @@ export function liquityV1EventProse(input: LiquityV1ProseInput): LiquityV1EventP
   v.debt_change = Math.abs(s.debtDelta);
   const echo = { coll_change: "coll_change", debt_change: "debt_change", received: "received" } as const;
 
-  // The row's draw: the LUSD the owner received, which the header prints.
-  const rowReceived = s.debtDelta > EPS && ctx.lusdReceived != null && ctx.borrowingFee != null;
+  // The draw: the LUSD the owner received, which the header prints (`drawOf`: the read's once it lands).
+  const draw = drawOf(ctx, read);
   const fee = ctx.borrowingFee ?? read?.borrowingFee ?? null;
   const noFee = () => {
     if (s.debtDelta > EPS && fee != null && Number(fee) === 0) sp.say("draw.no_fee");
@@ -112,8 +112,8 @@ export function liquityV1EventProse(input: LiquityV1ProseInput): LiquityV1EventP
 
   switch (t.id) {
     case "liquity1.open": {
-      if (rowReceived) {
-        v.received = Number(ctx.lusdReceived);
+      if (draw) {
+        v.received = Number(draw.received);
         sp.say("open.what_received", echo);
       } else sp.say("open.what", echo);
       noFee();
@@ -126,8 +126,8 @@ export function liquityV1EventProse(input: LiquityV1ProseInput): LiquityV1EventP
     case "liquity1.adjust": {
       if (s.collDelta > EPS) sp.say("add.what", echo);
       else if (s.collDelta < -EPS) sp.say("withdraw.what", echo);
-      if (s.debtDelta > EPS && rowReceived) {
-        v.received = Number(ctx.lusdReceived);
+      if (s.debtDelta > EPS && draw) {
+        v.received = Number(draw.received);
         sp.say("borrow.what_received", echo);
       } else if (s.debtDelta > EPS) sp.say("borrow.what", echo);
       else if (s.debtDelta < -EPS) sp.say("repay.what", echo);

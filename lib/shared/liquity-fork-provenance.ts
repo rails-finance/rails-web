@@ -238,7 +238,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: vals.leg === "debt" ? "_debtIncreaseFromRedist" : "_collIncreaseFromRedist",
-        value: vals.amount,
+        value: opVal(vals.amount),
         kind: "chain",
         pclass: "emitted",
         note: vals.leg === "debt" ? cfg.stablecoin : collSym(coords),

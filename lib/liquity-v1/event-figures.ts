@@ -14,7 +14,7 @@
 // owner (_redeemCloseTrove).
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
-import { decimalSub, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
 export const LIQUITY_V1_RESERVE = 200;
@@ -83,8 +83,9 @@ export interface LiquityV1RedemptionSplit {
   price: number;
   /** `lusdRedeemed` as a decimal string, from the row's debt change. */
   lusdRedeemedExact: string | null;
-  /** `ethToRedeemer` as a decimal string where it is the row's collateral change; null where the full
-   *  redemption's ETH is the LUSD over the price, a quotient with no decimal string. */
+  /** `ethToRedeemer` as a decimal string: the row's collateral change, or on a full redemption the LUSD redeemed
+   *  over the price, divided on the strings to 18 decimals and floored as the contract floors it. Null where the
+   *  LUSD has no decimal string. */
   ethToRedeemerExact: string | null;
 }
 
@@ -97,6 +98,47 @@ const magnitude = (s?: string | null): string => (s ?? "").trim().replace(/^[-+\
 export function lessReserveExact(ctx: LiquityV1Context): string | null {
   const d = decimalSub(magnitude(ctx.debtDelta), String(LIQUITY_V1_RESERVE));
   return d == null ? null : d.startsWith("-") ? "0" : d;
+}
+
+/** A draw's parts read as adding up to its debt added within this many LUSD. */
+const DRAW_TOLERANCE = 0.01;
+
+/** The receipt read's figures an open or a draw divides its debt by (lib/sources/chain/liquity-v1-event.ts). */
+export interface LiquityV1DrawRead {
+  lusdMintedToOwner: string;
+  borrowingFee: string | null;
+}
+
+/** What an open or a draw added to the debt, as decimal strings. */
+export interface LiquityV1Draw {
+  /** The LUSD the owner received. */
+  received: string;
+  /** The borrowing fee; "0" where the transaction logged none (Recovery Mode). */
+  fee: string;
+  /** Where the two come from: "read", the receipt's Transfer to the owner and its LUSDBorrowingFeePaid; "row",
+   *  the row's debt added less its fee and, on an open, the reserve. */
+  from: "read" | "row";
+}
+
+/** An open's or a draw's LUSD received and borrowing fee: the receipt read's once it lands, where the LUSD minted,
+ *  the fee and, on an open, the reserve add up to the row's debt added; the row's otherwise. The read sums the
+ *  transaction's mints to the owner, so where one transaction holds two draws for the wallet, each row keys on
+ *  the row's figure.
+ *  Head, sheet, explanation and notes take the received from here, so the card states one figure under that label.
+ *  Null on any other event, or where neither source states the received. */
+export function drawOf(ctx: LiquityV1Context, read?: LiquityV1DrawRead | null): LiquityV1Draw | null {
+  const isOpen = ctx.eventType === "openTrove";
+  if (!(isOpen || ctx.eventType === "adjustTrove") || !(num(ctx.debtDelta) > EPS)) return null;
+  if (read != null && num(read.lusdMintedToOwner) > EPS) {
+    const fee = read.borrowingFee ?? "0";
+    const lessReceived = decimalSub(ctx.debtDelta, read.lusdMintedToOwner);
+    const lessFee = lessReceived == null ? null : decimalSub(lessReceived, fee);
+    const rest = lessFee == null ? null : decimalSub(lessFee, isOpen ? String(LIQUITY_V1_RESERVE) : "0");
+    if (rest != null && Math.abs(Number(rest)) <= DRAW_TOLERANCE)
+      return { received: read.lusdMintedToOwner, fee, from: "read" };
+  }
+  if (ctx.lusdReceived == null || ctx.borrowingFee == null) return null;
+  return { received: ctx.lusdReceived, fee: ctx.borrowingFee, from: "row" };
 }
 
 /** A full redemption's surplus as its receipt keys it: the CollSurplusPool read's credit (wei) once it lands, the
@@ -129,7 +171,16 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
     };
   }
   const lusdRedeemed = Math.max(0, debtCancelled - LIQUITY_V1_RESERVE);
-  const ethToRedeemer = Math.min(collTaken, lusdRedeemed / price);
+  const lusdRedeemedExact = s.debtDelta < 0 ? lessReserveExact(ctx) : "0";
+  // The ETH lot as the contract takes it: LUSD × 10^18 ÷ price, floored to the wei, over the price the receipt
+  // prints (formatExact's digits). The float quotient stands only where the LUSD has no decimal string.
+  const quotient =
+    lusdRedeemedExact == null ? null : decimalDiv(lusdRedeemedExact, formatExact(price).replace(/,/g, ""), 18);
+  const left = quotient == null ? null : decimalSub(collTakenExact, quotient);
+  const capped = left != null && (left === "0" || left.startsWith("-"));
+  const ethToRedeemerExact = quotient == null ? null : capped ? collTakenExact : quotient;
+  const ethToRedeemer =
+    ethToRedeemerExact != null ? Number(ethToRedeemerExact) : Math.min(collTaken, lusdRedeemed / price);
   return {
     full,
     lusdRedeemed,
@@ -137,8 +188,8 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
     ethSurplus: Math.max(0, collTaken - ethToRedeemer),
     reserveBurned: LIQUITY_V1_RESERVE,
     price,
-    lusdRedeemedExact: s.debtDelta < 0 ? lessReserveExact(ctx) : "0",
-    ethToRedeemerExact: ethToRedeemer === collTaken ? collTakenExact : null,
+    lusdRedeemedExact,
+    ethToRedeemerExact: ethToRedeemerExact ?? (ethToRedeemer === collTaken ? collTakenExact : null),
   };
 }
 

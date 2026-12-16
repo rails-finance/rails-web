@@ -342,14 +342,20 @@ export function redistArrivalProv(
   };
 }
 
-/** The header's collateral-change receipt identity. */
-export function collChangeProv(ctx: LiquityContext, coords?: EventCoords): ChangeProv | undefined {
+/** The header's collateral-change receipt identity. `opts.actOnly`: the
+ *  operation's move alone, as the sheet's event row states it beside its
+ *  Redistribution row. */
+export function collChangeProv(
+  ctx: LiquityContext,
+  coords?: EventCoords,
+  opts: { actOnly?: boolean } = {},
+): ChangeProv | undefined {
   const { troveOperation, stateAfter, stateBefore } = ctx;
   if (!stateAfter || !stateBefore) return undefined;
   const collSym = ctx.collateralType ?? "collateral";
   // On an adjust, a redistribution the touch applied is its own figure
   // (redistArrivalProv), so the change is the owner's act.
-  const actOnly = liquityRedistOnAdjust(ctx) != null;
+  const actOnly = (opts.actOnly && troveOperation != null) || liquityRedistOnAdjust(ctx) != null;
   const change = troveOperation
     ? troveOperation.collChangeFromOperation + (actOnly ? 0 : troveOperation.collIncreaseFromRedist)
     : stateAfter.coll - stateBefore.coll;
@@ -378,7 +384,9 @@ export function collChangeProv(ctx: LiquityContext, coords?: EventCoords): Chang
       verify: changeVerify(coords),
       summary: troveOperation
         ? actOnly
-          ? `Collateral (${collSym}) the owner added or took out in this operation.`
+          ? ctx.operation === "adjustTrove"
+            ? `Collateral (${collSym}) the owner added or took out in this operation.`
+            : `Collateral (${collSym}) this operation added or took out — the log's _collChangeFromOperation. A share of a liquidated trove's collateral applied at the same touch is stated apart.`
           : `Collateral (${collSym}) moved by this operation — the amount this operation added or took out, plus any share of a liquidated trove's collateral passed to this trove.`
         : `Collateral (${collSym}) moved by this operation — the balance the contract logged after this event, minus the balance it logged at the trove's previous change.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },

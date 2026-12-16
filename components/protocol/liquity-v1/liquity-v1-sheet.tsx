@@ -30,7 +30,7 @@ import {
   debtAfterProv,
   debtBeforeProv,
   debtDeltaProv,
-  drawReceivedProv,
+  receivedProv,
   liqSeizedUsdProv,
   ratioAtBlockProv,
   redemptionDebtSplitProv,
@@ -61,6 +61,7 @@ import {
   LIQUIDATION_DEBT_VERB,
   LIQUITY_V1_MIN_DEBT,
   LIQUITY_V1_RESERVE,
+  drawOf,
   fmtEth,
   lessReserveExact,
   fmtLusd,
@@ -269,16 +270,9 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       tip,
     });
   };
-  const feeExact = ctx.borrowingFee ?? read?.borrowingFee;
-  const receivedExact = ctx.lusdReceived ?? read?.lusdMintedToOwner;
-  const fee = Number(feeExact);
-  const received = Number(receivedExact);
-  const reserveIn = isOpen ? LIQUITY_V1_RESERVE : 0;
-  const drawSplits =
-    s.debtDelta > EPS &&
-    Number.isFinite(fee) &&
-    Number.isFinite(received) &&
-    Math.abs(received + fee + reserveIn - s.debtDelta) < 0.01;
+  // An open's or a draw's parts, as the head and the notes state them (`drawOf`): the LUSD received, the fee and,
+  // on an open, the reserve.
+  const draw = drawOf(ctx, read);
   if (isClose) {
     debtMove(
       "event",
@@ -310,22 +304,22 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     debtMove("reserve", V1_WORDS.sheet_reserve, -split.reserveBurned, V1_WORDS.tip_debt_reserve, splitProv);
   } else if (isRedemption) {
     debtMove("event", LIQUIDATION_DEBT_VERB, s.debtDelta, V1_WORDS.tip_debt_cleared, undefined, ctx.debtDelta);
-  } else if (drawSplits) {
+  } else if (draw) {
     debtMove(
       "event",
       DEBT_VERB.borrow,
-      received,
+      Number(draw.received),
       V1_WORDS.tip_debt_received,
-      drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: feeExact ?? "0", open: isOpen }),
-      receivedExact,
+      receivedProv(coords, ctx, draw),
+      draw.received,
     );
     debtMove(
       "fee",
       V1_WORDS.sheet_borrowing_fee,
-      fee,
+      Number(draw.fee),
       V1_WORDS.tip_debt_fee,
-      borrowingFeeProv(coords, feeExact ?? "0"),
-      feeExact,
+      borrowingFeeProv(coords, draw.fee),
+      draw.fee,
     );
     if (isOpen)
       debtMove(

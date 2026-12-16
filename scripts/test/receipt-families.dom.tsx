@@ -47,6 +47,7 @@ import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-
 import { liquityV1HeadSpec } from "@/components/protocol/liquity-v1/liquity-v1-event-header";
 import { useLiquityV1Opened } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
 import { useLiquityV1Sheet } from "@/components/protocol/liquity-v1/liquity-v1-sheet";
+import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
 import { EventSheetView, sheetUsd, type EventSheet } from "@/components/shared/event-sheet";
 import { sheetSideBullets } from "@/components/shared/timeline-run-card";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
@@ -250,6 +251,9 @@ const V1_CTX_FEE = "21.609938271605493827";
 const V1_DRAW_RECOVERY = TX(69);
 const V1_RECOVERY_RECEIVED = "3456.789012345678901234";
 const V1_CLAIM = TX(70);
+// An open and a draw in one transaction (TX(74), a proxy's open-then-adjust): the read sums the transaction's mints
+// and fees to the owner, and the index places no fee on either row (two draws in one transaction).
+const V1_TWO_DRAWS = TX(74);
 const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
   txHash: tx,
   blockNumber: 20_000_066,
@@ -275,6 +279,12 @@ ANSWERS.push([
     if (tx === V1_DRAW_CTX) return v1Read(tx, { borrowingFee: V1_CTX_FEE, lusdMintedToOwner: V1_CTX_RECEIVED });
     if (tx === V1_DRAW_RECOVERY) return v1Read(tx, { lusdMintedToOwner: V1_RECOVERY_RECEIVED });
     if (tx === V1_CLAIM) return v1Read(tx, {});
+    if (tx === V1_TWO_DRAWS)
+      return v1Read(tx, {
+        borrowingFee: "15.005555555550555555",
+        lusdMintedToOwner: "3001.11111111011111111",
+        reserveMinted: "200",
+      });
     return null;
   },
 ]);
@@ -1001,6 +1011,43 @@ CARDS["liquity-v2"] = () =>
     }),
   } as never);
 
+// A Liquity V2 close that applied a pending redistribution (an operation that is neither an adjust nor a redistribution): the
+// log's collateral move is the Trove's whole collateral, the redistribution's share included, which the sheet's event
+// row states beside its Redistribution row; the head states the move plus the redistribution (after − before).
+CARDS["liquity-v2-close-redist"] = () =>
+  h(LiquityEventCard, {
+    event: ev(75, "liquity-v2-troves", {
+      eventType: "trove",
+      operation: "closeTrove",
+      troveId: "1",
+      collateralType: "WETH",
+      collateralPrice: 2500,
+      protocolName: "liquity-v2",
+      assetType: "BOLD",
+      stateBefore: lqState("2000.8", "1.5"),
+      stateAfter: lqState("0", "0"),
+      isInBatch: false,
+      isZombieTrove: false,
+      blockGrouping: { isGrouped: false, sameBlockCount: 1, sameBlockIndex: 1 },
+      troveOperation: {
+        annualInterestRate: 5,
+        debtIncreaseFromRedist: 10.5,
+        debtIncreaseFromUpfrontFee: 0,
+        debtChangeFromOperation: -2011.3,
+        collIncreaseFromRedist: 0.123456789012345678,
+        collChangeFromOperation: -1.623456789012345678,
+        raw: {
+          annualInterestRate: "50000000000000000",
+          debtIncreaseFromRedist: wad("10.5"),
+          debtIncreaseFromUpfrontFee: "0",
+          debtChangeFromOperation: wad("-2011.3"),
+          collIncreaseFromRedist: wad("0.123456789012345678"),
+          collChangeFromOperation: wad("-1.623456789012345678"),
+        },
+      },
+    }),
+  } as never);
+
 /** A Liquity V2 fork's adjustment, in the forks' flat shape. */
 const forkData = (eventType: string) => ({
   eventType,
@@ -1253,8 +1300,8 @@ CARDS["liquity-v1-full-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
-// A full redemption of a dust debt above the reserve: the redeemer's ETH (0.0002 LUSD at $2,500) is 8e-8, a float
-// with no decimal string behind it.
+// A full redemption of a dust debt above the reserve: the redeemer's ETH is 0.0002 LUSD ÷ $2,500, 0.00000008 on the
+// decimal strings, where a float prints 0.000000080000000003.
 CARDS["liquity-v1-dust-redemption"] = () =>
   h(LiquityV1EventCard, {
     event: ev(73, "liquity-v1", {
@@ -1268,11 +1315,27 @@ CARDS["liquity-v1-dust-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
-// The cells of the full redemption above and of a draw whose receipt read states the LUSD received and the borrowing fee. The
-// card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry. `head`: the
-// head's title-mode spec and the explanation stand beside them too.
-function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string, unknown>; head?: boolean }) {
-  const event = ev(n, "liquity-v1", data) as unknown as {
+// The cells of the full redemption above and of a draw whose receipt read states the LUSD received and the borrowing
+// fee. The card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry.
+// `head`: the head's title-mode spec and the explanation stand beside them too.
+function LiquityV1CellsCard({
+  n,
+  data,
+  head,
+  tx,
+}: {
+  n: number;
+  data: Record<string, unknown>;
+  head?: boolean;
+  /** The transaction, where another card's row shares it. */
+  tx?: number;
+}) {
+  const event = ev(
+    n,
+    "liquity-v1",
+    data,
+    tx == null ? {} : { id: `${TX(tx)}:${n}`, txHash: TX(tx), blockNumber: 20_000_000 + tx },
+  ) as unknown as {
     id: string;
     txHash: string;
     blockNumber: number;
@@ -1282,12 +1345,16 @@ function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string,
   const args = { ctx: event.context.data, txHash: event.txHash, blockNumber: event.blockNumber, wallet: event.wallet };
   const opened = useLiquityV1Opened(args);
   const sheet = useLiquityV1Sheet({ ...args, active: true });
+  // The card's head takes the receipt read as the card does once it opens.
+  const { read } = useLiquityV1EventReadState(event.txHash, event.wallet);
   const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
   const sheetView = sheet ? h(EventSheetView, { sheet, breakdown: true }) : null;
   const slots: EventCardSlots = {
     event: { id: event.id, family: "liquity-v1", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
     spine: { icon: "warning", isLast: true },
-    head: head ? liquityV1HeadSpec("Event", args.ctx, coords, "title") : ({ label: "Event", deltas: [] } as never),
+    head: head
+      ? liquityV1HeadSpec("Event", args.ctx, coords, "title", { read })
+      : ({ label: "Event", deltas: [] } as never),
     caption: "Event",
     ledgers: TEST_OFF,
     cells: opened.cells ?? [],
@@ -1329,6 +1396,36 @@ CARDS["liquity-v1-draw-ctx-cells"] = () =>
       debtAfter: "6344.397592592704259259",
       lusdReceived: V1_CTX_RECEIVED,
       borrowingFee: V1_CTX_FEE,
+    },
+  });
+// The two rows of TX(74): each card states its row's debt added, the read's sums dividing neither.
+CARDS["liquity-v1-two-draws-open-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 74,
+    head: true,
+    data: {
+      eventType: "openTrove",
+      collDelta: "3.5",
+      debtDelta: "2210.124074072957407406",
+      collBefore: "0",
+      collAfter: "3.5",
+      debtBefore: "0",
+      debtAfter: "2210.124074072957407406",
+    },
+  });
+CARDS["liquity-v1-two-draws-adjust-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 76,
+    tx: 74,
+    head: true,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: "0",
+      debtDelta: "1005.992592592704259259",
+      collBefore: "3.5",
+      collAfter: "3.5",
+      debtBefore: "2210.124074072957407406",
+      debtAfter: "3216.116666665661666665",
     },
   });
 // A draw in Recovery Mode: no fee is charged and none logged, so the read's fee is null and the debt added is the

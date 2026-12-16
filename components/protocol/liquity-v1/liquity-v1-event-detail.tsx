@@ -39,7 +39,7 @@ import {
   collUsdAtBlockProv,
   ratioAtBlockProv,
   borrowingFeeProv,
-  lusdReceivedProv,
+  receivedProv,
   reserveProv,
   ownerRepaidProv,
   liqSeizedUsdProv,
@@ -54,6 +54,7 @@ import {
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import {
   LIQUITY_V1_RESERVE,
+  drawOf,
   fmtEth,
   fmtLusd,
   fmtPct,
@@ -254,12 +255,16 @@ export function useLiquityV1Opened({
   const fee = read?.borrowingFee != null ? Number(read.borrowingFee) : null;
   const received = read ? Number(read.lusdMintedToOwner) : null;
   const ownerBurned = read ? Number(read.lusdBurnedFromOwner) : null;
+  // The draw's parts as the head and the sheet state them, with the read in hand. The read sums the
+  // transaction's mints and fees to the owner: where they do not divide this row's debt added (two draws in one
+  // transaction), the notes leave them to the transaction's receipt.
+  const draw = read ? drawOf(ctx, read) : null;
   const debtLines: ReactNode[] = [];
-  if (s.debtDelta > EPS && read) {
+  if (s.debtDelta > EPS && read && draw?.from === "read") {
     if (received != null && received > EPS)
       debtLines.push(
         <span key="recv">
-          <P info={lusdReceivedProv(coords, read.lusdMintedToOwner)} value={exactAbs(read.lusdMintedToOwner)}>
+          <P info={receivedProv(coords, ctx, draw)} value={exactAbs(read.lusdMintedToOwner)}>
             {fmtLusd(received)}
           </P>{" "}
           received
