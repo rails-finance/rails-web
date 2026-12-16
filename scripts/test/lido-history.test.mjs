@@ -167,6 +167,22 @@ test("an event id parses strictly and round-trips", () => {
   assert.equal(new Set(rows.map(eventRowId)).size, rows.length);
 });
 
+test("an event id at the server's bounds parses: tx and log at 2^31 \u2212 1, a 12-digit block", () => {
+  assert.deepEqual(parseEventRowId("steth-14860300-2147483647-2147483647"), {
+    token: "steth",
+    block: 14860300,
+    txIndex: 2147483647,
+    logIndex: 2147483647,
+  });
+  assert.deepEqual(parseEventRowId("wsteth-999999999999-2147483647-0"), {
+    token: "wsteth",
+    block: 999999999999,
+    txIndex: 2147483647,
+    logIndex: 0,
+  });
+  assert.equal(eventRowId(parseEventRowId("steth-1-0-2147483647")), "steth-1-0-2147483647");
+});
+
 // The history and its cards rendered from the fixture, through tsx (lido-history.render.mjs); the shared
 // timeline reads content .yaml, so the render preloads the yaml hook as family-links.test.mjs does.
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -204,22 +220,20 @@ test("the rendered history: a U13.1 card per row, the cap notice and the line ab
   assert.match(html, /: 0\.4 stETH sent to the withdrawal queue</);
 });
 
-test("out rows sign their ETH figure as their amount; a transfer to self reads unsigned", () => {
+test("out rows sign their head figures, their ETH figure with them; a transfer to self reads positive", () => {
   for (const r of rendered.rows) {
-    if (r.kind === "self") {
-      assert.doesNotMatch(r.figures.amount.exact, /^[+\u2212]/);
-      if (r.figures.eth) assert.doesNotMatch(r.figures.eth.exact, /^[+\u2212]/);
-      continue;
-    }
-    const out = r.direction === "out";
+    const out = r.kind !== "self" && r.direction === "out";
     assert.equal(r.figures.amount.value < 0, out, r.first);
-    assert.ok(r.figures.amount.exact.startsWith(out ? "\u2212" : "+"), r.first);
-    if (r.figures.eth) {
-      assert.equal(r.figures.eth.value < 0, out, r.first);
-      assert.ok(r.figures.eth.exact.startsWith(out ? "\u2212" : "+"), r.first);
-    }
+    if (r.figures.eth) assert.equal(r.figures.eth.value < 0, out, r.first);
   }
   assert.ok(rendered.rows.some((r) => r.direction === "out" && r.figures.eth));
+});
+
+test("the head's exact figures are bare, the string the card's cells register", () => {
+  for (const r of rendered.rows) {
+    assert.match(r.figures.amount.exact, /^[0-9]/, r.first);
+    if (r.figures.eth) assert.match(r.figures.eth.exact, /^[0-9]/, r.first);
+  }
 });
 
 test("each row's explanation, from explainer-clauses", () => {
@@ -229,7 +243,7 @@ test("each row's explanation, from explainer-clauses", () => {
       "This wallet wrapped stETH into 0.85 wstETH.",
       "This wallet sent 1.029 stETH to the wstETH contract to wrap it.",
       "This wallet sent 0.4 stETH to Lido's withdrawal queue in a withdrawal request.",
-      "This wallet sent 0.5 stETH to itself.",
+      "This wallet transferred 0.5 stETH to itself.",
       "This wallet sent 0.25 wstETH to the recipient named above.",
       "This wallet sent ether to the wstETH contract, which staked it with Lido and minted 0.5 wstETH.",
       "This wallet staked ether with Lido and was minted 2 stETH.",
@@ -255,4 +269,32 @@ test("a lone wstETH mint, read without its transaction's rows, is a wrap", () =>
   const lone = rows.find((r) => r.token === "wsteth" && r.block === 20_000_000);
   assert.equal(transferKind(lone), "wrapped");
   assert.equal(transferKinds(rows)[rows.indexOf(lone)], "staked-wrapped");
+});
+
+// In a browser (dom-harness.mjs, lido-history.dom.tsx): the sent row's card, opened on its Figures tab,
+// registers its amount once. The head's −0.25 and the Amount cell's 0.25 share one receipt key (label, value,
+// symbol). Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1.
+test("a sent row's head amount and Amount cell register one receipt", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("lido-history.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    const card = page.locator('[data-lido-transfer="sent"]');
+    await card.waitFor();
+    await card.locator('div[role=button][aria-expanded="false"]').first().click();
+    await card.getByRole("tab", { name: "Figures" }).click();
+    await page.evaluate(() => window.probe.arm());
+    await card.locator("[data-prov-pickable]", { hasText: "0.25" }).first().click();
+    const entries = await page.evaluate(() => window.probe.receipts());
+    assert.ok(entries, "the pick pinned no receipt");
+    const amount = entries.filter((e) => e.label === "Amount");
+    assert.equal(amount.length, 2, `the head and the cell both register: ${JSON.stringify(entries)}`);
+    const keys = new Set(amount.map((e) => `${e.label}|${e.value}|${e.symbol ?? ""}`));
+    assert.deepEqual([...keys], ["Amount|0.25|wstETH"]);
+  } finally {
+    await browser.close();
+  }
 });

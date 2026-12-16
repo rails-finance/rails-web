@@ -450,7 +450,7 @@ export const HISTORY = {
     queued: "sent to the withdrawal queue",
     received: "received",
     sent: "sent",
-    self: "sent to itself",
+    self: "transferred to itself",
   } as const,
   worth: "worth",
   cells: { amount: "Amount", shares: "stETH shares", eth: "Worth in ETH" },

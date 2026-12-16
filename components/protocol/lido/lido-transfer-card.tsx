@@ -42,15 +42,13 @@ import { HISTORY, num } from "@/lib/lido/words";
 
 const ETH = { symbol: "ETH", address: "0x0000000000000000000000000000000000000000" };
 
-/** The head's amount and ETH figures, value and exact: signed as the row moved the wallet, out rows (sent,
- *  unwrapped, queued, a wrap's stETH leg) negative, their ETH included; a transfer to self moves nothing, so
- *  its figures read unsigned. */
+/** The head's amount and ETH figures: the value signed as the row moved the wallet, out rows (sent, unwrapped,
+ *  queued, a wrap's stETH leg) negative, their ETH included, a transfer to self positive; the exact figure the
+ *  tip and receipt state is bare, the same string the opened card's cell registers, so the head and the cell
+ *  share one receipt (receipts are keyed by label, value and symbol). */
 export function transferFigures(row: LidoHistoryRow, kind: LidoTransferKind) {
-  const sign = kind === "self" ? 0 : row.direction === "out" ? -1 : 1;
-  const figure = (raw: string) => ({
-    value: (sign || 1) * weiNumber(raw),
-    exact: `${sign < 0 ? "\u2212" : sign > 0 ? "+" : ""}${weiExact(raw)}`,
-  });
+  const sign = kind !== "self" && row.direction === "out" ? -1 : 1;
+  const figure = (raw: string) => ({ value: sign * weiNumber(raw), exact: weiExact(raw) });
   return { amount: figure(row.amount), eth: row.eth != null ? figure(row.eth) : null };
 }
 
@@ -142,6 +140,7 @@ export function LidoTransferCard({
       symbol: token.symbol,
       address: token.address,
       prov: amountProv,
+      echo: true,
     },
   ];
   if (row.shares != null)
@@ -159,6 +158,7 @@ export function LidoTransferCard({
       value: weiExact(row.eth),
       symbol: ETH.symbol,
       prov: ethProv,
+      echo: true,
     });
 
   // ── T3 ────────────────────────────────────────────────────────────────────

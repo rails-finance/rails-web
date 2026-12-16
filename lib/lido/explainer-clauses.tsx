@@ -27,7 +27,7 @@ export function lidoTransferBullets(
     queued: `This wallet sent ${amount} ${token} to Lido's withdrawal queue in a withdrawal request.`,
     received: `This wallet received ${amount} ${token} from the sender named above.`,
     sent: `This wallet sent ${amount} ${token} to the recipient named above.`,
-    self: `This wallet sent ${amount} ${token} to itself.`,
+    self: `This wallet transferred ${amount} ${token} to itself.`,
   }[kind];
   const bullets = [
     steth ? null : "One wstETH is one stETH share.",

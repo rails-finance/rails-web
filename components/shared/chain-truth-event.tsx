@@ -428,6 +428,9 @@ export interface ChainTruthStat {
   /** The accessible name states the value in the site's number format
    *  rather than the exact decimal (see ChainTruthDelta.readableLabel). */
   readableLabel?: boolean;
+  /** The stat restates a head figure (a transfer's amount beside the amount in the header): its after echoes
+   *  that figure's receipt, keyed with the stat's symbol, so the two read as one receipt. */
+  echo?: boolean;
   /** Data attributes on the stat's line where a card draws it as a line under the grid (a verifier's hook:
    *  `data-cow-surplus`, `data-cow-fee`). */
   rowData?: Record<string, string>;

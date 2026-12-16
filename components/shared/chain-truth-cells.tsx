@@ -214,6 +214,7 @@ function statCell(
       ),
       info: s.prov,
       value: s.value,
+      ...(s.echo ? { echo: { symbol: s.symbol } } : {}),
     },
     ...(s.symbol ? { icon: s.symbol, ...(s.address ? { iconAddress: s.address } : {}) } : {}),
     ...(usdOn && !side && s.usd

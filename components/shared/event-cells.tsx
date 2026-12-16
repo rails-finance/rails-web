@@ -131,7 +131,7 @@ export type EventCells = EventCellSpec[] | { pending: EventCellHead[] } | { none
 function Figure({ f, icon, children }: { f: EventFigure; icon?: ReactNode; children: ReactNode }) {
   if (f.info && f.echo)
     return (
-      <Prov echo info={f.info} value={f.value} symbol={f.echo.symbol}>
+      <Prov echo info={f.info} value={f.value} symbol={f.echo.symbol} icon={icon}>
         {children}
       </Prov>
     );
