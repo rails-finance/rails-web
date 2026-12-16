@@ -29,7 +29,7 @@
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
-import { formatExact, formatExactFromString } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 
 /** Event/position coordinates a caller threads through to the receipts. */
@@ -647,7 +647,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "collateral",
-        value: vals.amount,
+        value: groupDigits(vals.amount),
         kind: "chain",
         note: `the trove's ${collSym(coords)} entering the event`,
       },
@@ -682,7 +682,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "debt cleared",
-        value: vals.amount,
+        value: groupDigits(vals.amount),
         kind: "chain",
         note: vals.fromOperation ? "_debtChangeFromOperation" : `the trove's ${cfg.stablecoin} entering the event`,
       },
