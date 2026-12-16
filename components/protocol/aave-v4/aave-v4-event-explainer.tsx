@@ -12,7 +12,6 @@ import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { useExplainerLeadOnTitle } from "@/components/shared/explainer-lead-context";
-import { formatExact } from "@/lib/utils/format";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import {
   aaveV4EventProse,
@@ -23,7 +22,7 @@ import {
 } from "@/lib/aave-v4/event-prose";
 import type { EventProvDetail } from "@/lib/aave-v4/position-provenance";
 import { useHealthFactorAround, hfOf } from "@/lib/aave-v4/use-health-factor-around";
-import { amountProv, repaidProv, seizedProv } from "./aave-v4-head";
+import { amountProv, repaidProv, repaidValue, seizedProv, seizedValue } from "./aave-v4-head";
 import { aaveV4CowView } from "@/lib/aave-v4/swaps";
 import { shiftRaw } from "@/lib/cow/surplus";
 import { cowSurplusProv, flashFeeProv } from "@/lib/cow/surplus-provenance";
@@ -55,13 +54,13 @@ function echoFor(key: AaveV4EchoKey, ctx: AaveV4Context, coord: EventProvDetail)
     case "seized":
       return {
         info: seizedProv(ctx, coord),
-        value: formatExact(Number(ctx.liquidatedCollateralAmount)),
+        value: seizedValue(ctx),
         symbol: ctx.collateralSymbol,
       };
     case "cleared":
       return {
         info: repaidProv(ctx, coord),
-        value: formatExact(Number(ctx.debtToCover)),
+        value: repaidValue(ctx),
         symbol: ctx.reserveSymbol,
       };
     case "returned":

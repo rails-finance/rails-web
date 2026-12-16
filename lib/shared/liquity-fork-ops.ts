@@ -12,6 +12,7 @@
 // is the fork analogue of lib/liquity/trove-ops.ts, over raw units.
 
 import type { DeltaOps } from "@/lib/shared/liquity-fork-provenance";
+import { decimalSub } from "@/lib/utils/format";
 
 const ZERO = BigInt(0);
 
@@ -80,6 +81,23 @@ export function forkCollMove(ctx: { collDelta: string; operation?: { collFromRed
   const delta = Number(ctx.collDelta) || 0;
   const redist = Number(ctx.operation?.collFromRedist ?? 0);
   return Number.isFinite(redist) ? delta - redist : delta;
+}
+
+/** forkCollMove as the row's decimal string, signed: the net change less a redistribution's collateral.
+ *  Undefined where either is no plain decimal. */
+export function forkCollMoveExact(ctx: {
+  collDelta: string;
+  operation?: { collFromRedist: string };
+}): string | undefined {
+  const redist = ctx.operation?.collFromRedist;
+  if (redist == null || redist === "" || Number(redist) === 0) return ctx.collDelta;
+  return decimalSub(ctx.collDelta, redist) ?? undefined;
+}
+
+/** forkDebtMove's figure as the decimal string it was read as: the operation log's, else the net change. */
+export function forkDebtMoveExact(ctx: { debtDelta: string; operation?: { debtFromOperation: string } }): string {
+  const op = ctx.operation?.debtFromOperation;
+  return op != null && Number.isFinite(Number(op)) ? op : ctx.debtDelta;
 }
 
 /** The receipt operands for the act's collateral figure — the shape

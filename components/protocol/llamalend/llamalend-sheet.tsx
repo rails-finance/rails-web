@@ -29,7 +29,6 @@ import {
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import {
-  exactAbs,
   fmtBandPrice,
   fmtColl,
   fmtHealth,
@@ -49,7 +48,7 @@ import {
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
 import { formatDayMonth } from "@/lib/date";
-import { decimalSub, formatExactDecimal, formatNumber, formatUnitsExact } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatExactDecimal, formatNumber, formatUnitsExact } from "@/lib/utils/format";
 import { amountsUsd, cellOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 

@@ -17,13 +17,13 @@
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
-import { chainTruthDeltaValue, type ChainTruthStat } from "@/components/shared/chain-truth-event";
+import type { ChainTruthStat } from "@/components/shared/chain-truth-event";
 import { useStatCells } from "@/components/shared/chain-truth-cells";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { Prov } from "@/components/shared/provenance";
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { formatDate } from "@/lib/date";
-import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { exactAbs, formatUnitsExact } from "@/lib/utils/format";
 import { formatNum } from "@/lib/shared/format-event";
 import type { BaseActivityEvent, CollSurplusClaimContext } from "@/lib/shared/types/event-shape";
 import type { LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
@@ -49,6 +49,9 @@ export type CollSurplusClaimEvent = BaseActivityEvent & {
  *  below 0.01 (a BTC branch's surplus), five significant digits. */
 const fig = (n: number) =>
   Math.abs(n) > 0 && Math.abs(n) < 0.01 ? n.toLocaleString("en-US", { maximumSignificantDigits: 5 }) : formatNum(n, 4);
+
+/** A raw integer in the token's units as the receipt keys it: every digit, grouped. */
+const exactOf = (raw: string, decimals: number): string => exactAbs(formatUnitsExact(raw, decimals));
 
 export function CollSurplusClaimCard({
   event,
@@ -109,7 +112,7 @@ export function CollSurplusClaimCard({
       ? [
           {
             label: "Paid to the owner",
-            value: fig(d.paid),
+            value: d.paidRaw != null ? exactOf(d.paidRaw, d.decimals) : fig(d.paid),
             display: fig(d.paid),
             symbol: d.symbol,
             prov: claimPaidProv(d, at),
@@ -125,7 +128,7 @@ export function CollSurplusClaimCard({
             sub: others ? (
               <>
                 incl.{" "}
-                <Prov info={claimOthersProv(d, others.value)} value={formatExact(others.value)}>
+                <Prov info={claimOthersProv(d, others.value)} value={exactOf(others.raw, d.decimals)}>
                   {fig(others.value)}
                 </Prov>{" "}
                 from other Troves
@@ -138,7 +141,7 @@ export function CollSurplusClaimCard({
 
   const amountEcho = (
     <H>
-      <Prov info={amountProv} value={chainTruthDeltaValue(d.amount, true)} echo>
+      <Prov info={amountProv} value={exactOf(d.amountRaw, d.decimals)} echo>
         {fig(d.amount)}
       </Prov>{" "}
       {d.symbol}
@@ -158,7 +161,11 @@ export function CollSurplusClaimCard({
     others && d.paid != null ? (
       <>
         <H>
-          <Prov info={claimPaidProv(d, at)} value={fig(d.paid)} echo>
+          <Prov
+            info={claimPaidProv(d, at)}
+            value={d.paidRaw != null ? exactOf(d.paidRaw, d.decimals) : fig(d.paid)}
+            echo
+          >
             {fig(d.paid)}
           </Prov>{" "}
           {d.symbol}
@@ -171,7 +178,7 @@ export function CollSurplusClaimCard({
     others ? (
       <>
         <H>
-          <Prov info={claimOthersProv(d, others.value)} value={formatExact(others.value)} echo>
+          <Prov info={claimOthersProv(d, others.value)} value={exactOf(others.raw, d.decimals)} echo>
             {fig(others.value)}
           </Prov>{" "}
           {d.symbol}

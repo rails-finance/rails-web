@@ -28,11 +28,12 @@ import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import type { LiquityForkEventContext } from "@/lib/shared/liquity-fork-explainer-clauses";
 import type { LiquityForkCoords, DeltaOps } from "@/lib/shared/liquity-fork-provenance";
 import {
+  compactAmount,
   reconstructTransition,
   type ChainTruthStat,
   type ChainTruthTransition,
 } from "@/components/shared/chain-truth-event";
-import { formatExact } from "@/lib/utils/format";
+import { exactAbs, formatExact } from "@/lib/utils/format";
 import { forkAmount, forkCollAmount, forkDebtMove, forkRedistArrival } from "@/lib/shared/liquity-fork-ops";
 import { AmountText } from "@/components/shared/amount-text";
 import { faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
@@ -84,8 +85,6 @@ export interface LiquityForkStateProvs {
 /** A figure as the grid prints it — the echo key the explainer builds too.
  *  The fork's one precision rule (forkAmount), shared with the header. */
 export const fmt = (human?: string): string => (human == null ? "—" : forkAmount(Number(human)));
-/** A collateral figure as the grid prints it (forkCollAmount). */
-export const fmtColl = (human?: string): string => (human == null ? "—" : forkCollAmount(Number(human)));
 
 /** The headline figure of a cell: thousands in the grid's compact form, the
  *  smaller figures at the fork's rule, so 0.0115 reads as it does in the row
@@ -282,7 +281,8 @@ export function liquityForkStateStats(
       const troveFee = br.troveFee != null ? Number(br.troveFee) : 0;
       stats.push({
         label: "Debt",
-        value: fmt(br.troveDebt),
+        value: exactAbs(br.troveDebt),
+        display: compactAmount(fmt(br.troveDebt)),
         symbol: debtSymbol,
         prov: p.batchDebtShareProv(coords, {
           debt: br.troveDebt,
@@ -303,7 +303,7 @@ export function liquityForkStateStats(
                       shares: br.troveShares,
                       totalShares: br.totalShares,
                     })}
-                    value={fmt(br.troveFee)}
+                    value={exactAbs(br.troveFee)}
                   >
                     {fmt(br.troveFee)}
                   </Figure>{" "}
@@ -322,7 +322,7 @@ export function liquityForkStateStats(
   stats.push({
     label: "Collateral",
     ledger: "collateral",
-    value: fmtColl(ctx.collAfter),
+    value: exactAbs(ctx.collAfter),
     display: gridFigure(ctx.collAfter, forkCollAmount),
     symbol: ctx.collateralSymbol,
     prov: p.collAfterProv(coords, ctx.origin?.coll),
@@ -387,7 +387,7 @@ export function liquityForkStateStats(
                 redist: op!.debtFromRedist,
                 batched: op!.accruedIncludesBatchFees,
               })}
-              value={fmt(accrued)}
+              value={exactAbs(accrued)}
             >
               {fmt(accrued)}
             </Figure>{" "}
@@ -397,7 +397,7 @@ export function liquityForkStateStats(
         {hasFee && (
           <>
             {accrued != null ? " + " : "incl. +"}
-            <Figure info={p.upfrontFeeProv(coords, { fee: op!.debtUpfrontFee })} value={fmt(op!.debtUpfrontFee)}>
+            <Figure info={p.upfrontFeeProv(coords, { fee: op!.debtUpfrontFee })} value={exactAbs(op!.debtUpfrontFee)}>
               {fmt(op!.debtUpfrontFee)}
             </Figure>{" "}
             fee
@@ -417,7 +417,7 @@ export function liquityForkStateStats(
   stats.push({
     label: "Debt",
     ledger: "debt",
-    value: fmt(ctx.debtAfter),
+    value: exactAbs(ctx.debtAfter),
     display: gridFigure(ctx.debtAfter),
     symbol: debtSymbol,
     prov: p.debtAfterProv(coords, ctx.origin?.debt),

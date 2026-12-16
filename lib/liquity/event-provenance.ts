@@ -13,7 +13,7 @@ import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
-import { formatExact } from "@/lib/utils/format";
+import { exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
 import { exactDebtAfter, exactDebtBefore } from "@/lib/liquity/utils/interest-calculator";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
@@ -353,9 +353,22 @@ export function collChangeProv(ctx: LiquityContext, coords?: EventCoords): Chang
   const change = troveOperation
     ? troveOperation.collChangeFromOperation + (actOnly ? 0 : troveOperation.collIncreaseFromRedist)
     : stateAfter.coll - stateBefore.coll;
+  // The key is the log's integers summed where the index delivers them; the float where it does not.
+  const raw = troveOperation?.raw;
+  const parts = troveOperation
+    ? [raw?.collChangeFromOperation, ...(actOnly ? [] : [raw?.collIncreaseFromRedist])]
+    : [stateAfter.raw?.coll, stateBefore.raw?.coll];
+  const exact = parts.every((p) => p != null && /^-?\d+$/.test(p))
+    ? troveOperation
+      ? parts.reduce((a, p) => a + BigInt(p!), BigInt(0))
+      : BigInt(parts[0]!) - BigInt(parts[1]!)
+    : null;
   return {
     change,
-    value: formatExact(Math.abs(change)),
+    value:
+      exact != null
+        ? exactAbs(formatUnitsExact((exact < BigInt(0) ? -exact : exact).toString(), 18))
+        : formatExact(Math.abs(change)),
     symbol: collSym,
     info: {
       // The prose says what the value MEANS; the via line is the log anatomy —

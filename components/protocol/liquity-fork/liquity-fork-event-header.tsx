@@ -21,7 +21,7 @@ import { L1_WORDS } from "@/lib/liquity/event-templates";
 import { liquityForkT1Words, type LiquityForkT1Clause } from "@/lib/shared/liquity-fork-head-words";
 import { zombieTitle } from "@/lib/liquity/trove-page-words";
 import { formatDate } from "@/lib/date";
-import { formatExact } from "@/lib/utils/format";
+import { exactAbs } from "@/lib/utils/format";
 
 /** The fork contexts are structural twins; any of them drives the head. */
 export type LiquityForkEventContext = EbisuContext | AsymmetryContext | BasedollarContext;
@@ -107,7 +107,7 @@ function clauseNode(
       {builders.liquidationLegProv ? (
         <Prov
           info={builders.liquidationLegProv(coords, { leg: "surplus", amount })}
-          value={formatExact(c.surplus)}
+          value={exactAbs(ctx.liquidation?.collSurplus, c.surplus)}
           symbol={c.symbol}
         >
           {figure}

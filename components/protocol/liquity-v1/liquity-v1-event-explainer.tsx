@@ -21,7 +21,7 @@ import {
   type LiquityV1Coords,
 } from "@/lib/liquity-v1/event-provenance";
 import { COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
-import { LIQUITY_V1_RESERVE, sidesOf } from "@/lib/liquity-v1/event-figures";
+import { LIQUITY_V1_RESERVE, lessReserveExact, sidesOf } from "@/lib/liquity-v1/event-figures";
 import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import { liquityV1EventPrice } from "./liquity-v1-event-detail";
@@ -58,7 +58,7 @@ function echoFor(key: LiquityV1EchoKey, ctx: LiquityV1Context, coords: LiquityV1
           after: ctx.collAfter,
           before: ctx.collAfter != null ? Number(ctx.collAfter) - s.collDelta : null,
         }),
-        value: chainTruthDeltaValue(s.collDelta, labeled),
+        value: chainTruthDeltaValue(s.collDelta, labeled, ctx.collDelta),
         symbol: COLLATERAL_SYMBOL,
       };
     case "debt_change":
@@ -67,7 +67,7 @@ function echoFor(key: LiquityV1EchoKey, ctx: LiquityV1Context, coords: LiquityV1
           after: ctx.debtAfter,
           before: ctx.debtAfter != null ? Number(ctx.debtAfter) - s.debtDelta : null,
         }),
-        value: chainTruthDeltaValue(s.debtDelta, labeled),
+        value: chainTruthDeltaValue(s.debtDelta, labeled, ctx.debtDelta),
         symbol: DEBT_SYMBOL,
       };
     case "received":
@@ -78,14 +78,18 @@ function echoFor(key: LiquityV1EchoKey, ctx: LiquityV1Context, coords: LiquityV1
               fee: ctx.borrowingFee,
               open: ctx.eventType === "openTrove",
             }),
-            value: chainTruthDeltaValue(Number(ctx.lusdReceived), labeled),
+            value: chainTruthDeltaValue(Number(ctx.lusdReceived), labeled, ctx.lusdReceived),
             symbol: DEBT_SYMBOL,
           }
         : null;
     case "repaid":
       return {
         info: closeRepaidProv(coords, ctx.debtBefore),
-        value: chainTruthDeltaValue(-Math.max(0, Math.abs(s.debtDelta) - LIQUITY_V1_RESERVE), false),
+        value: chainTruthDeltaValue(
+          -Math.max(0, Math.abs(s.debtDelta) - LIQUITY_V1_RESERVE),
+          false,
+          lessReserveExact(ctx) ?? undefined,
+        ),
         symbol: DEBT_SYMBOL,
       };
   }

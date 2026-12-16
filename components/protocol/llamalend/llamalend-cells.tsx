@@ -42,7 +42,6 @@ import {
 } from "@/lib/llamalend/use-event-state";
 import { scale1e18 } from "@/lib/llamalend/band-math";
 import {
-  exactAbs,
   fmtBandPrice,
   fmtColl,
   fmtHealth,
@@ -65,7 +64,7 @@ import {
   type LlamaPriceSource,
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
-import { decimalSub, formatNumber, formatUnitsExact } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatNumber, formatUnitsExact } from "@/lib/utils/format";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { useLlamalendLedgerCells } from "./llamalend-ledger";
 import { llamalendSheet } from "./llamalend-sheet";

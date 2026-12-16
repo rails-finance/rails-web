@@ -25,7 +25,8 @@ import {
   DEBT_SYMBOL,
   LIQUITY_V1_ADDRESSES,
 } from "@/lib/liquity-v1/asset-catalog";
-import { LIQUITY_V1_RESERVE } from "@/lib/liquity-v1/event-figures";
+import { LIQUITY_V1_RESERVE, redemptionSplit } from "@/lib/liquity-v1/event-figures";
+import { useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import { LiquityLedgerProvider } from "@/components/protocol/liquity-family/liquity-ledger";
 
@@ -139,6 +140,11 @@ export function LiquityV1EventCard({
   // CollSurplusPool read says which.
   const page = useContext(EventPageContext) != null;
   const surplusClaimed = useSurplusClaimFor(event.txHash);
+  // A full redemption's surplus, read once the card opens (the read the notes and the sheet make): the head's
+  // clause keys on it with them.
+  const fullRedemption = active && !!redemptionSplit(ctx)?.full;
+  const surplusRaw =
+    useLiquityV1Surplus(fullRedemption ? event.txHash : null, fullRedemption ? event.wallet : null)?.surplusRaw ?? null;
   const explainerProps = {
     ctx,
     txHash: event.txHash,
@@ -156,7 +162,7 @@ export function LiquityV1EventCard({
       number: eventNumber,
     },
     spine,
-    head: liquityV1HeadSpec(event.actionLabel, ctx, coords, page ? "title" : "row", { surplusClaimed }),
+    head: liquityV1HeadSpec(event.actionLabel, ctx, coords, page ? "title" : "row", { surplusClaimed, surplusRaw }),
     caption: page ? event.actionLabel : liquityV1T1Caption(liquityV1T1Words(ctx, { surplusClaimed })),
     // Collateral, Debt and Collateral ratio; V1 has no interest rate. The
     // figures, the price row and the notes are built once the card opens.
