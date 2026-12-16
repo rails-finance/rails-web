@@ -48,6 +48,7 @@ import { usdShown } from "@/lib/shared/usd-display";
 import { fmtHeaderMagnitude, useHeaderValueHideClass } from "@/lib/shared/header-values";
 import {
   decimalSub,
+  exactNumber,
   formatExact,
   formatExactDecimal,
   formatExactFromString,
@@ -162,6 +163,10 @@ export interface ChainTruthDelta {
    *  family's builder names it (Liquity V2's change receipts, which the spine
    *  echoes). Default: `chainTruthDeltaValue`. */
   exact?: string;
+  /** The amount as the decimal string it was read as, signed or not, where
+   *  the builder has it: the exact figure carries all its digits, as a
+   *  transition's change does, where `value` holds 15 digits. */
+  raw?: string;
   /** A labelled figure that keeps its sign ("Debt +1.4K" on a batch
    *  manager's rate change). */
   signed?: boolean;
@@ -482,13 +487,28 @@ export interface ChainTruthStat {
   sub?: ReactNode;
 }
 
+/** A decimal string signed by `sign` (negative gives `-`), its sign
+ *  dropped: the `raw` a head and a transition's `change` take where the
+ *  builder signs a magnitude it read. */
+export function signedDecimal(sign: number, magnitude: string | null | undefined): string | undefined {
+  if (magnitude == null) return undefined;
+  const digits = magnitude.trim().replace(/^[-+]/, "");
+  return digits === "" ? undefined : `${sign < 0 ? "-" : ""}${digits}`;
+}
+
 /** The exact value string a ChainTruthRow delta registers with its receipt:
  *  labeled deltas (per-axis open/adjust verbs) register a BARE magnitude — the
  *  label carries the direction; unlabeled ones keep the sign (U+2212 minus).
- *  A second figure echoing that receipt builds its value through this helper,
- *  so the receipt entryKey matches byte-for-byte. */
-export function chainTruthDeltaValue(value: number, labeled: boolean): string {
-  return `${labeled ? "" : value < 0 ? "−" : "+"}${formatExact(Math.abs(value))}`;
+ *  The digits come from `raw`, the decimal string, where the caller has it
+ *  (formatExactFromString, as reconstructTransition's change), else from the
+ *  float. A second figure echoing that receipt builds its value through this
+ *  helper, so the receipt key matches. */
+export function chainTruthDeltaValue(value: number, labeled: boolean, raw?: string): string {
+  const digits =
+    raw != null
+      ? formatExactFromString(raw.trim().replace(/^[-+]/, ""), Math.abs(value))
+      : formatExact(Math.abs(value));
+  return `${labeled ? "" : value < 0 ? "−" : "+"}${digits}`;
 }
 
 /** Stamp the reconstruction's ACTUAL operand values into a transition prov.
@@ -863,7 +883,7 @@ export function ChainTruthRow({
     // The header shows the compact form; the exact figure — full pipeline
     // precision, no re-rounding — rides the trace. Number only: the token
     // rides as `symbol` (the receipt shows its icon).
-    const exact = d.exact ?? chainTruthDeltaValue(d.value, Boolean(d.label) || Boolean(spec.custody));
+    const exact = d.exact ?? chainTruthDeltaValue(d.value, Boolean(d.label) || Boolean(spec.custody), d.raw);
     // A delta the spine never draws has nothing to hand off TO, so it keeps
     // its value at every width — otherwise the figure disappears at ≥sm.
     // A custody row's spine is the badged token alone, no flank, so every
@@ -987,7 +1007,7 @@ export function ChainTruthRow({
           <span className="text-tone-caution">{redist.label}</span>
           {!redist.wordsOnly &&
             redist.deltas.map((d, i) => {
-              const exact = d.exact ?? formatExact(Math.abs(d.value));
+              const exact = d.exact ?? chainTruthDeltaValue(d.value, true, d.raw);
               return (
                 <Fragment key={i}>
                   {i > 0 && <span className="text-tone-caution">{redist.and}</span>}
@@ -1231,7 +1251,7 @@ export function chainTruthCells(
     const word = opts.symbolText ? symbol : undefined;
     const t = s.transition;
     const readable = (exact: string) => (s.readableLabel && symbol ? readableExact(exact, s.symbol) : undefined);
-    const heldAmount = Number(s.value);
+    const heldAmount = exactNumber(s.value);
     const usd =
       s.ledger && s.usd && usdShown(s.usd.value)
         ? {
@@ -1250,7 +1270,7 @@ export function chainTruthCells(
               ? usdAt({
                   price: s.usd.value / heldAmount,
                   symbol: s.symbol,
-                  before: t ? Number(t.beforeExact) : null,
+                  before: t ? exactNumber(t.beforeExact) : null,
                   after: heldAmount,
                 })
               : {}),
@@ -1267,7 +1287,7 @@ export function chainTruthCells(
                   <Prov info={isp.prov} value={isp.value} symbol={s.symbol}>
                     <ExactTip
                       always
-                      text={isp.display ?? transitionFigure(formatNumber(Number(isp.value)), isp.value)}
+                      text={isp.display ?? transitionFigure(formatNumber(exactNumber(isp.value)), isp.value)}
                       exact={isp.value}
                       symbol={s.symbol}
                     />
@@ -1301,6 +1321,7 @@ export function chainTruthCells(
               ),
               info: t.beforeProv,
               value: t.beforeExact,
+              symbol: s.symbol,
             }
           : undefined,
         delta: t
@@ -1317,6 +1338,7 @@ export function chainTruthCells(
               ),
               info: t.changeProv,
               value: t.changeExact,
+              symbol: s.symbol,
             }
           : undefined,
         after: {
@@ -1329,14 +1351,15 @@ export function chainTruthCells(
               address={s.address}
               word={word}
               label={
-                s.readableLabel && Number.isFinite(Number(s.value))
-                  ? readableName(Number(s.value), s.symbol, false)
+                s.readableLabel && Number.isFinite(exactNumber(s.value))
+                  ? readableName(exactNumber(s.value), s.symbol, false)
                   : undefined
               }
             />
           ),
           info: s.prov,
           value: s.value,
+          symbol: s.symbol,
         },
         icon: symbol,
         iconAddress: s.address,

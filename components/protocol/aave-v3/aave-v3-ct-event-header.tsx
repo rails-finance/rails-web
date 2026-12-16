@@ -19,7 +19,12 @@
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import { soleFlowAddress } from "@/lib/shared/format-event";
-import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
+import {
+  PartyChip,
+  signedDecimal,
+  type ChainTruthDelta,
+  type ChainTruthRowSpec,
+} from "@/components/shared/chain-truth-event";
 import { aaveFamilyT1Caption, aaveFamilyT1Kind } from "@/lib/aave-v3/head-words";
 import { V3_HEAD_WORDS } from "@/lib/aave-v3/event-templates";
 import {
@@ -60,12 +65,21 @@ import { legAmount } from "@/lib/shared/tx-legs";
  *  write-off is a debt decrease too: the debt left the position, unpaid. */
 export function signedAmount(ctx: AaveV3Context): number {
   const mag = Math.abs(Number(ctx.amount ?? "0")) || 0;
-  const neg =
-    ctx.eventType === "withdraw" ||
-    ctx.eventType === "repay" ||
-    ctx.eventType === "transfer_out" ||
-    ctx.eventType === "bad_debt_written_off";
-  return (neg ? -1 : 1) * mag;
+  return amountSign(ctx) * mag;
+}
+
+const amountSign = (ctx: AaveV3Context): 1 | -1 =>
+  ctx.eventType === "withdraw" ||
+  ctx.eventType === "repay" ||
+  ctx.eventType === "transfer_out" ||
+  ctx.eventType === "bad_debt_written_off"
+    ? -1
+    : 1;
+
+/** `signedAmount` as the decimal string it was read as: the head, the cell
+ *  and the explanation key on its digits. */
+export function signedAmountRaw(ctx: AaveV3Context): string | undefined {
+  return signedDecimal(amountSign(ctx), ctx.amount);
 }
 
 /** The two rows where the position lost something to the protocol's own
@@ -201,6 +215,7 @@ export function useAaveV3HeadSpec({
     if (coll !== 0 && ctx.collateralSymbol)
       deltas.push({
         value: -coll,
+        raw: signedDecimal(-1, ctx.liquidatedCollateralAmount),
         symbol: ctx.collateralSymbol,
         address: soleFlowAddress(flows, ctx.collateralSymbol),
         prov: seizedCollateralProv(
@@ -214,6 +229,7 @@ export function useAaveV3HeadSpec({
     if (debt !== 0 && ctx.reserveSymbol)
       deltas.push({
         value: -debt,
+        raw: signedDecimal(-1, ctx.debtToCover),
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: debtRepaidProv(ctx.reserveSymbol, coords, ctx.raw?.debtToCover, ctx.origin?.debtToCover),
@@ -225,6 +241,7 @@ export function useAaveV3HeadSpec({
     if (off !== 0 && ctx.reserveSymbol)
       deltas.push({
         value: -off,
+        raw: signedDecimal(-1, ctx.amount),
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: writtenOffDebtProv(ctx.reserveSymbol, coords, ctx.raw?.amount, ctx.origin?.amount),
@@ -237,6 +254,7 @@ export function useAaveV3HeadSpec({
     if (given !== 0 && ctx.reserveSymbol)
       deltas.push({
         value: swapLegSign(s.givenAction) * given,
+        raw: signedDecimal(swapLegSign(s.givenAction), ctx.amount),
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: swapLegProv(
@@ -254,6 +272,7 @@ export function useAaveV3HeadSpec({
     if (received !== 0 && s.receivedSymbol)
       deltas.push({
         value: swapLegSign(s.receivedAction, s.kind) * received,
+        raw: signedDecimal(swapLegSign(s.receivedAction, s.kind), s.receivedAmount),
         symbol: s.receivedSymbol,
         address: s.receivedAsset,
         prov: swapLegProv(
@@ -277,6 +296,7 @@ export function useAaveV3HeadSpec({
     if (d !== 0 && ctx.reserveSymbol)
       deltas.push({
         value: d,
+        raw: signedAmountRaw(ctx),
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: isTransfer
@@ -290,6 +310,7 @@ export function useAaveV3HeadSpec({
     if (sale && back !== 0)
       deltas.push({
         value: back,
+        raw: legAmount(sale.leg),
         symbol: sale.leg.symbol,
         address: sale.leg.token ?? undefined,
         prov: saleLegProv(sale, ctx.reserveSymbol ?? "", coords),

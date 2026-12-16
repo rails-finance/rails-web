@@ -231,6 +231,19 @@ export const formatExactDecimal = (s: string): string => {
   return `${neg ? "-" : ""}${BigInt(int).toLocaleString("en-US")}${frac ? `.${frac}` : ""}`;
 };
 
+/** An exact figure's number: a receipt value may carry thousands separators
+ *  (formatExact, formatExactDecimal: commas, or a locale's no-break and thin
+ *  spaces) and a typographic minus or a "+", which Number() reads as NaN.
+ *  NaN for a figure with no digits left (empty, or separators alone). */
+export const exactNumber = (s: string): number => {
+  const t = s
+    .trim()
+    .replace(/[,\u00a0\u202f\u2009]/g, "")
+    .replace(/^\u2212/, "-")
+    .replace(/^\+/, "");
+  return t === "" ? NaN : Number(t);
+};
+
 /** The exact figure for a value that arrives as a decimal string: the string's
  *  own digits when it is a plain decimal (trailing zeros dropped), else the
  *  float's. A float cannot hold what an 18-decimal token carries, so the string

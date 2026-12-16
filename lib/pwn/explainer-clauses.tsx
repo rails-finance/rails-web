@@ -13,10 +13,10 @@
 //
 // Figures render through <Prov>: an `echo` when the same figure already has a
 // primary receipt on the card's detail grid (credit principal, repay total,
-// collateral). The cells grid registers each of those with NO `symbol` prop
-// (the token rides as an icon), so an echo omits `symbol` too — the receipt
-// entryKey is `label|value|symbol`, and the value mirrors the grid's own `fmt`
-// (formatNumber(Number(h))) so the two keys match byte-for-byte. The FIXED
+// collateral). The cells grid registers each with its token's symbol; an echo
+// naming none takes it from the figure under its label and value (an event
+// card's receipt key, lib/shared/receipt-key.ts), and the value mirrors the
+// grid's own `fmt` (formatNumber(Number(h))) so the two keys match. The FIXED
 // INTEREST (repay − principal) has no on-card twin, so per the highlight rule
 // it renders muted and unwrapped — the derived gap between two bold figures.
 //

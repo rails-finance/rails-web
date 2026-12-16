@@ -30,7 +30,7 @@ import {
   liqPriceAfterProv,
   type FrankencoinCoords,
 } from "@/lib/frankencoin/event-provenance";
-import { fmtFcPrice } from "@/lib/frankencoin/figures";
+import { fmtFcPrice, movedExact } from "@/lib/frankencoin/figures";
 import { formatCompact } from "@/lib/shared/format-compact";
 
 export interface FrankencoinEventHeaderProps {
@@ -100,6 +100,9 @@ export function useFrankencoinHeadSpec({
     !ctx.collateralUnderstated && ctx.collateral != null && ctx.collateralBefore != null
       ? num(ctx.collateral) - num(ctx.collateralBefore)
       : null;
+  // Each move as the decimal string the cells' transitions and the explanation key on.
+  const dMintRaw = dMint != null ? movedExact(ctx.minted, ctx.mintedBefore) : undefined;
+  const dCollRaw = dColl != null ? movedExact(ctx.collateral, ctx.collateralBefore) : undefined;
 
   switch (ctx.eventType) {
     case "open":
@@ -109,6 +112,7 @@ export function useFrankencoinHeadSpec({
       if (num(ctx.collateral) > 0)
         deltas.push({
           value: num(ctx.collateral),
+          raw: ctx.collateral ?? undefined,
           symbol: sym,
           address: collAddr,
           label: collVerb(1),
@@ -118,6 +122,7 @@ export function useFrankencoinHeadSpec({
       if (num(ctx.minted) > 0)
         deltas.push({
           value: num(ctx.minted),
+          raw: ctx.minted ?? undefined,
           symbol: "ZCHF",
           address: zchfAddr,
           label: debtVerb(1),
@@ -130,6 +135,7 @@ export function useFrankencoinHeadSpec({
       if (dMint != null && dMint !== 0)
         deltas.push({
           value: dMint,
+          raw: dMintRaw,
           symbol: "ZCHF",
           address: zchfAddr,
           label: debtVerb(dMint),
@@ -142,6 +148,7 @@ export function useFrankencoinHeadSpec({
       if (dColl != null && dColl !== 0)
         deltas.push({
           value: dColl,
+          raw: dCollRaw,
           symbol: sym,
           address: collAddr,
           label: collVerb(dColl),
@@ -154,6 +161,7 @@ export function useFrankencoinHeadSpec({
       if (dColl != null && dColl !== 0)
         deltas.push({
           value: dColl,
+          raw: dCollRaw,
           symbol: sym,
           address: collAddr,
           label: collVerb(dColl),
@@ -163,6 +171,7 @@ export function useFrankencoinHeadSpec({
       if (dMint != null && dMint !== 0)
         deltas.push({
           value: dMint,
+          raw: dMintRaw,
           symbol: "ZCHF",
           address: zchfAddr,
           label: debtVerb(dMint),
@@ -173,9 +182,21 @@ export function useFrankencoinHeadSpec({
     case "close":
       // Close keeps its "Close Position" row label + signed deltas.
       if (dColl != null && dColl !== 0)
-        deltas.push({ value: dColl, symbol: sym, address: collAddr, prov: changeProv("collateral", sym, coords) });
+        deltas.push({
+          value: dColl,
+          raw: dCollRaw,
+          symbol: sym,
+          address: collAddr,
+          prov: changeProv("collateral", sym, coords),
+        });
       if (dMint != null && dMint !== 0)
-        deltas.push({ value: dMint, symbol: "ZCHF", address: zchfAddr, prov: changeProv("minted", sym, coords) });
+        deltas.push({
+          value: dMint,
+          raw: dMintRaw,
+          symbol: "ZCHF",
+          address: zchfAddr,
+          prov: changeProv("minted", sym, coords),
+        });
       break;
     case "auction_settlement":
       // The protocol writing the auction down — labeled magnitudes, no signs
@@ -185,6 +206,7 @@ export function useFrankencoinHeadSpec({
       if (dColl != null && dColl !== 0)
         deltas.push({
           value: dColl,
+          raw: dCollRaw,
           symbol: sym,
           address: collAddr,
           label: "Collateral",
@@ -195,6 +217,7 @@ export function useFrankencoinHeadSpec({
       if (dMint != null && dMint !== 0)
         deltas.push({
           value: dMint,
+          raw: dMintRaw,
           symbol: "ZCHF",
           address: zchfAddr,
           label: "Debt cleared",
@@ -211,6 +234,7 @@ export function useFrankencoinHeadSpec({
       if (num(ctx.challengeSize) > 0)
         deltas.push({
           value: num(ctx.challengeSize),
+          raw: ctx.challengeSize ?? undefined,
           symbol: sym,
           address: collAddr,
           label: "Challenged",
@@ -223,6 +247,7 @@ export function useFrankencoinHeadSpec({
       if (num(ctx.challengeSize) > 0)
         deltas.push({
           value: num(ctx.challengeSize),
+          raw: ctx.challengeSize ?? undefined,
           symbol: sym,
           address: collAddr,
           label: "Averted",
@@ -234,6 +259,7 @@ export function useFrankencoinHeadSpec({
       if (num(ctx.acquiredCollateral) > 0)
         deltas.push({
           value: num(ctx.acquiredCollateral),
+          raw: ctx.acquiredCollateral ?? undefined,
           symbol: sym,
           address: collAddr,
           label: "Sold",
@@ -242,6 +268,7 @@ export function useFrankencoinHeadSpec({
       if (num(ctx.bid) > 0)
         deltas.push({
           value: num(ctx.bid),
+          raw: ctx.bid ?? undefined,
           symbol: "ZCHF",
           address: zchfAddr,
           label: "Bid",
@@ -252,6 +279,7 @@ export function useFrankencoinHeadSpec({
       if (num(ctx.forcedSaleAmount) > 0)
         deltas.push({
           value: num(ctx.forcedSaleAmount),
+          raw: ctx.forcedSaleAmount ?? undefined,
           symbol: sym,
           address: collAddr,
           label: "Sold",

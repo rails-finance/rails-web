@@ -31,6 +31,7 @@ import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-
 import {
   compactAmount,
   PartyChip,
+  signedDecimal,
   type ChainTruthDelta,
   type ChainTruthRowSpec,
   type ChainTruthStat,
@@ -104,6 +105,8 @@ export function SkySavingsEventCard({
   const kind = c.eventType;
   const t = skyTransition(c);
   const sharesMoved = units(t.sharesDelta);
+  // Each amount's digits come from its 18-decimal integer, as the cells' and the sheet's do.
+  const sharesRaw = exact(t.sharesDelta);
   const usdsMoved = units(t.usds);
   const sharesProv = eventSharesProv(
     coords,
@@ -130,6 +133,7 @@ export function SkySavingsEventCard({
     // rides the spine and the words stay in the header.
     deltas.push({
       value: usdsSigned,
+      raw: signedDecimal(usdsSigned, exact(t.usds)),
       symbol: USDS.symbol,
       address: USDS.address,
       prov: usdsProv,
@@ -144,6 +148,7 @@ export function SkySavingsEventCard({
     });
     deltas.push({
       value: sharesMoved,
+      raw: sharesRaw,
       symbol: SUSDS.symbol,
       address: SUSDS.address,
       prov: sharesProv,
@@ -160,6 +165,7 @@ export function SkySavingsEventCard({
     // A transfer moves sUSDS only; its worth in USDS rides beside it.
     deltas.push({
       value: sharesMoved,
+      raw: sharesRaw,
       symbol: SUSDS.symbol,
       address: SUSDS.address,
       prov: sharesProv,
@@ -167,6 +173,7 @@ export function SkySavingsEventCard({
     });
     deltas.push({
       value: usdsMoved,
+      raw: exact(t.usds),
       symbol: USDS.symbol,
       address: USDS.address,
       prov: usdsProv,

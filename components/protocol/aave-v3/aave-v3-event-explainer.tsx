@@ -11,7 +11,7 @@
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
-import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
+import { chainTruthDeltaValue, signedDecimal } from "@/components/shared/chain-truth-event";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import {
   assetsDeltaProv,
@@ -65,16 +65,22 @@ export function aaveV3LearnMoreContent(
   return aaveV3EventProse({ ctx, protocol, chainId, siblings }).L5.content;
 }
 
-/** The signed reserve delta this event moved, as the header signs it. */
-const signedDelta = (ctx: AaveV3Context): number => {
-  const mag = Math.abs(Number(ctx.amount ?? "0")) || 0;
-  const neg =
-    ctx.eventType === "withdraw" ||
-    ctx.eventType === "repay" ||
-    ctx.eventType === "transfer_out" ||
-    ctx.eventType === "bad_debt_written_off";
-  return (neg ? -1 : 1) * mag;
-};
+/** The sign of the reserve delta this event moved, as the header signs it. */
+const deltaSign = (ctx: AaveV3Context): 1 | -1 =>
+  ctx.eventType === "withdraw" ||
+  ctx.eventType === "repay" ||
+  ctx.eventType === "transfer_out" ||
+  ctx.eventType === "bad_debt_written_off"
+    ? -1
+    : 1;
+
+/** The signed reserve delta, its digits from the decimal string the head keys on. */
+const signedDeltaValue = (ctx: AaveV3Context): string =>
+  chainTruthDeltaValue(
+    deltaSign(ctx) * (Math.abs(Number(ctx.amount ?? "0")) || 0),
+    false,
+    signedDecimal(deltaSign(ctx), ctx.amount),
+  );
 
 /** The receipt each echoed figure registers against: the header's delta, the
  *  swap's legs, the liquidation's legs. */
@@ -86,20 +92,20 @@ function echoFor(key: AaveV3EchoKey, ctx: AaveV3Context, coords: V3Coords): Pros
       const side = ctx.eventType === "borrow" || ctx.eventType === "repay" ? "debt" : "supply";
       return {
         info: assetsDeltaProv(sym, side, coords, ctx.raw?.amount, ctx.origin?.amount),
-        value: chainTruthDeltaValue(signedDelta(ctx), false),
+        value: signedDeltaValue(ctx),
         symbol: sym,
       };
     }
     case "transfer":
       return {
         info: transferDeltaProv(sym, ctx.eventType === "transfer_in" ? "in" : "out", coords),
-        value: chainTruthDeltaValue(signedDelta(ctx), false),
+        value: signedDeltaValue(ctx),
         symbol: sym,
       };
     case "written_off":
       return {
         info: writtenOffDebtProv(sym, coords, ctx.raw?.amount, ctx.origin?.amount),
-        value: chainTruthDeltaValue(-(Math.abs(Number(ctx.amount ?? "0")) || 0), false),
+        value: chainTruthDeltaValue(-(Math.abs(Number(ctx.amount ?? "0")) || 0), false, signedDecimal(-1, ctx.amount)),
         symbol: sym,
       };
     case "seized": {
@@ -111,14 +117,18 @@ function echoFor(key: AaveV3EchoKey, ctx: AaveV3Context, coords: V3Coords): Pros
           ctx.raw?.liquidatedCollateralAmount,
           ctx.origin?.liquidatedCollateralAmount,
         ),
-        value: chainTruthDeltaValue(-Number(ctx.liquidatedCollateralAmount), false),
+        value: chainTruthDeltaValue(
+          -Number(ctx.liquidatedCollateralAmount),
+          false,
+          signedDecimal(-1, ctx.liquidatedCollateralAmount),
+        ),
         symbol: coll,
       };
     }
     case "cleared":
       return {
         info: debtRepaidProv(sym, coords, ctx.raw?.debtToCover, ctx.origin?.debtToCover),
-        value: chainTruthDeltaValue(-Number(ctx.debtToCover), false),
+        value: chainTruthDeltaValue(-Number(ctx.debtToCover), false, signedDecimal(-1, ctx.debtToCover)),
         symbol: sym,
       };
     case "given":
@@ -134,7 +144,11 @@ function echoFor(key: AaveV3EchoKey, ctx: AaveV3Context, coords: V3Coords): Pros
           swapLegNet(s, "given"),
           s,
         ),
-        value: chainTruthDeltaValue(swapLegSign(s.givenAction) * (Math.abs(Number(ctx.amount ?? "0")) || 0), false),
+        value: chainTruthDeltaValue(
+          swapLegSign(s.givenAction) * (Math.abs(Number(ctx.amount ?? "0")) || 0),
+          false,
+          signedDecimal(swapLegSign(s.givenAction), ctx.amount),
+        ),
         symbol: sym,
       };
     case "received": {
@@ -142,7 +156,7 @@ function echoFor(key: AaveV3EchoKey, ctx: AaveV3Context, coords: V3Coords): Pros
       if (ctx.sale)
         return {
           info: saleLegProv(ctx.sale, sym, coords),
-          value: chainTruthDeltaValue(Number(legAmount(ctx.sale.leg)), false),
+          value: chainTruthDeltaValue(Number(legAmount(ctx.sale.leg)), false, legAmount(ctx.sale.leg)),
           symbol: ctx.sale.leg.symbol,
         };
       if (!s) return null;
@@ -161,6 +175,7 @@ function echoFor(key: AaveV3EchoKey, ctx: AaveV3Context, coords: V3Coords): Pros
         value: chainTruthDeltaValue(
           swapLegSign(s.receivedAction, s.kind) * (Math.abs(Number(s.receivedAmount ?? "0")) || 0),
           false,
+          signedDecimal(swapLegSign(s.receivedAction, s.kind), s.receivedAmount),
         ),
         symbol: rSym,
       };

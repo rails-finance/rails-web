@@ -388,7 +388,7 @@ function openSlots(ctx: FluidContext, coords: FluidCoords, mint: FluidEvent): Ev
     <Fig
       echo
       info={colDeltaProv(supplySym, coords, ctx.raw?.colAmt)}
-      value={chainTruthDeltaValue(col, false)}
+      value={chainTruthDeltaValue(col, false, ctx.colDelta)}
       symbol={supplySym}
     >
       {fmtAbs(ctx.colDelta)} {supplySym}
@@ -398,7 +398,7 @@ function openSlots(ctx: FluidContext, coords: FluidCoords, mint: FluidEvent): Ev
     <Fig
       echo
       info={debtDeltaProv(borrowSym, coords, ctx.raw?.debtAmt)}
-      value={chainTruthDeltaValue(debt, false)}
+      value={chainTruthDeltaValue(debt, false, ctx.debtDelta)}
       symbol={borrowSym}
     >
       {fmtAbs(ctx.debtDelta)} {borrowSym}
@@ -454,7 +454,7 @@ function fluidEventSlotsBase(
     <Fig
       echo
       info={colDeltaProv(supplySym, coords, ctx.raw?.colAmt)}
-      value={chainTruthDeltaValue(Number(ctx.colDelta ?? 0), false)}
+      value={chainTruthDeltaValue(Number(ctx.colDelta ?? 0), false, ctx.colDelta)}
       symbol={supplySym}
     >
       {fmtAbs(ctx.colDelta)} {supplySym}
@@ -464,7 +464,7 @@ function fluidEventSlotsBase(
     <Fig
       echo
       info={debtDeltaProv(borrowSym, coords, ctx.raw?.debtAmt)}
-      value={chainTruthDeltaValue(Number(ctx.debtDelta ?? 0), false)}
+      value={chainTruthDeltaValue(Number(ctx.debtDelta ?? 0), false, ctx.debtDelta)}
       symbol={borrowSym}
     >
       {fmtAbs(ctx.debtDelta)} {borrowSym}
@@ -894,7 +894,7 @@ function mintSlots(ctx: FluidContext, coords: FluidCoords, siblings: FluidEvent[
     const fundFig = (
       <Fig
         info={isDep ? colDeltaProv(sym, sCoords, sc.raw?.colAmt) : debtDeltaProv(sym, sCoords, sc.raw?.debtAmt)}
-        value={chainTruthDeltaValue(Number(amt ?? 0), false)}
+        value={chainTruthDeltaValue(Number(amt ?? 0), false, amt)}
         symbol={sym}
       >
         {fmtAbs(amt)} {sym}

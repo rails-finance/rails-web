@@ -107,6 +107,7 @@ export function useMoonwellHeadSpec({
         symbol: ctx.marketSymbol,
         address: soleFlowAddress(flows, ctx.marketSymbol),
         prov: liqDebtRepaidProv(ctx.marketSymbol, coords),
+        raw: ctx.assetsDelta,
         debtSide: true,
       });
     const seized = Number(ctx.seizeTokens ?? "0") || 0;
@@ -129,6 +130,7 @@ export function useMoonwellHeadSpec({
     if (d !== 0)
       deltas.push({
         value: d,
+        raw: ctx.mTokensDelta ?? undefined,
         symbol: mSym,
         prov: transferAmountProv(mSym, ctx.eventType === "transfer_in" ? "in" : "out", coords),
         suffix: mSym,
@@ -141,6 +143,7 @@ export function useMoonwellHeadSpec({
         symbol: ctx.marketSymbol,
         address: soleFlowAddress(flows, ctx.marketSymbol),
         prov: assetsDeltaProv(ctx.marketSymbol, ctx.eventType, coords, ctx.raw?.amount),
+        raw: ctx.assetsDelta,
       });
   }
 

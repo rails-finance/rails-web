@@ -48,7 +48,7 @@ import type { EventPriceChip } from "@/components/shared/event-price-row";
 import type { AtBlockPricePill } from "@/components/shared/liquidation-forensics";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
 import { usdShown } from "@/lib/shared/usd-display";
-import { formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import {
   assetTokenSum,
@@ -405,6 +405,7 @@ function sideCell(a: AccountSideArgs, side: Side): EventLedgerCellSpec {
                   exactLeg(leg, "before", decimals, state.blockTimestamp),
                 ),
                 value: groupExact(before),
+                symbol: sym,
               },
               delta: {
                 text: `${sign}${fmtPositionAmount(moved.magnitude)}`,
@@ -413,10 +414,11 @@ function sideCell(a: AccountSideArgs, side: Side): EventLedgerCellSpec {
                   after: groupExact(after),
                 }),
                 value: `${sign}${groupExact(moved.magnitude)}`,
+                symbol: sym,
               },
             }
           : {}),
-        after: { text: fmtPositionAmount(after), info: afterProvOf(r), value: groupExact(after) },
+        after: { text: fmtPositionAmount(after), info: afterProvOf(r), value: groupExact(after), symbol: sym },
         afterClass: `tabular-nums ${moved.sign !== 0 ? "text-foreground" : "text-rb-500"}`,
         icon: sym,
         iconAddress: r.reserve,
@@ -712,15 +714,17 @@ export function rowCell(s: ChainTruthStat, key: string, side?: FlowSide): EventC
             text: tip(t.shownAsIs ? t.before : smallFigure(t.before, t.beforeExact, false), t.beforeExact),
             info: t.beforeProv,
             value: t.beforeExact,
+            symbol: s.symbol,
           },
           delta: {
             text: tip(t.shownAsIs ? t.change : smallFigure(t.change, t.changeExact), t.changeExact),
             info: t.changeProv,
             value: t.changeExact,
+            symbol: s.symbol,
           },
         }
       : {}),
-    after: { text: tip(s.display ?? compactAmount(s.value), s.value), info: s.prov, value: s.value },
+    after: { text: tip(s.display ?? compactAmount(s.value), s.value), info: s.prov, value: s.value, symbol: s.symbol },
     afterClass: "tabular-nums text-foreground",
     icon: s.symbol || undefined,
     iconAddress: s.address,
@@ -733,7 +737,7 @@ export function rowCell(s: ChainTruthStat, key: string, side?: FlowSide): EventC
             <>
               {i.label ?? "Interest since previous event"}:{" "}
               <Prov info={i.prov} value={i.value} symbol={s.symbol}>
-                {tip(i.display ?? smallFigure(formatNumber(Number(i.value)), i.value), i.value)}
+                {tip(i.display ?? smallFigure(formatNumber(exactNumber(i.value)), i.value), i.value)}
               </Prov>{" "}
               {s.symbol}
             </>
@@ -743,7 +747,7 @@ export function rowCell(s: ChainTruthStat, key: string, side?: FlowSide): EventC
     : undefined;
   const changed = s.changed ?? true;
   if (!side) return { key, kind: "stat", label: s.label, changed, value, sub };
-  const held = Number(s.value);
+  const held = exactNumber(s.value);
   return {
     key,
     kind: "ledger",
@@ -764,7 +768,7 @@ export function rowCell(s: ChainTruthStat, key: string, side?: FlowSide): EventC
               ? usdAt({
                   price: s.usd.value / held,
                   symbol: s.symbol,
-                  before: t ? Number(t.beforeExact) : null,
+                  before: t ? exactNumber(t.beforeExact) : null,
                   after: held,
                 })
               : {}),

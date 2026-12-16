@@ -54,7 +54,7 @@ import {
   buildLiquidationForensics,
   type AtBlockPricePill,
 } from "@/components/shared/liquidation-forensics";
-import { formatNumber } from "@/lib/utils/format";
+import { exactNumber, formatNumber } from "@/lib/utils/format";
 import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
 import { sparkRiskCells } from "./spark-account-state";
@@ -400,7 +400,7 @@ export function useSparkEventBody({
           {l.side === "debt" ? "Interest on the debt" : "Supply interest"} since this balance last moved:{" "}
           <Prov info={l.prov} value={l.value} symbol={l.symbol}>
             <span title={l.value}>
-              <AmountText value={Number(l.value)} />
+              <AmountText value={exactNumber(l.value)} />
             </span>
           </Prov>{" "}
           {l.symbol}

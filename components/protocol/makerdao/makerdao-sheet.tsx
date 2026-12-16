@@ -52,7 +52,7 @@ import {
   type SheetSide,
   type SheetStat,
 } from "@/components/shared/event-sheet";
-import { formatExactDecimal } from "@/lib/utils/format";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 
@@ -198,7 +198,8 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
         text: signed(dink, collAmount(Math.abs(dink))),
         symbol: collSym,
         info: dinkProv(collSym, coords),
-        value: formatExactDecimal(String(Math.abs(dink))),
+        // The head's figure, from the same decimal string.
+        value: chainTruthDeltaValue(dink, true, ctx.dink),
       },
       usd: price != null ? usdCell(collUsdAt("Collateral this event moved", dink, price, coords), dink) : undefined,
       tip: TIP.collEvent,
@@ -244,7 +245,12 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
     debtRows.push({
       key: "event",
       label: debtWord,
-      amount: { text: debtFig(debtMove), symbol: debtSym, info: debtChangeProv(debtSym, coords) },
+      amount: {
+        text: debtFig(debtMove),
+        symbol: debtSym,
+        info: debtChangeProv(debtSym, coords),
+        value: chainTruthDeltaValue(debtMove, true, ctx.debtChange ?? undefined),
+      },
       usd: usdCell(faceUsd(debtSym, "Debt this event moved", debtMove), debtMove),
       tip: TIP.debtEvent,
     });

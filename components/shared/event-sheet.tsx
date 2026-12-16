@@ -51,6 +51,9 @@ export interface SheetFigure {
   info?: Provenance;
   /** The exact value the receipt keys on. */
   value?: string;
+  /** The token the figure is in, which the receipt keys on with the value (an asset figure's symbol, whose icon
+   *  follows it); unset on a dollar figure. */
+  symbol?: string;
   /** A dollar figure's cents, where its rows give them (ui-jobs 743): a
    *  group's sheet sums these, not the faces. */
   cents?: number;
@@ -65,7 +68,7 @@ export interface SheetRow {
   note?: ReactNode;
   /** The asset figure; its icon follows it, and opens the asset's popover.
    *  `address`: the token's contract, where the family's data carries it. */
-  amount?: SheetFigure & { symbol?: string; address?: string };
+  amount?: SheetFigure & { address?: string };
   usd?: SheetFigure;
   /** The row's read-more: what the figure is and where it comes from, behind
    *  a "?" at the end of the label. */
@@ -225,7 +228,7 @@ type Col = "tokens" | "usd";
 
 const Fig = ({ f }: { f: SheetFigure }) =>
   f.info ? (
-    <Prov info={f.info} value={f.value}>
+    <Prov info={f.info} value={f.value} symbol={f.symbol}>
       {f.text}
     </Prov>
   ) : (

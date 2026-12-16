@@ -18,7 +18,12 @@
 
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
-import { chainTruthCells, type ChainTruthStat, type ChainTruthTransition } from "@/components/shared/chain-truth-event";
+import {
+  chainTruthCells,
+  chainTruthDeltaValue,
+  type ChainTruthStat,
+  type ChainTruthTransition,
+} from "@/components/shared/chain-truth-event";
 import type { EventCells } from "@/components/shared/event-cells";
 import type { EventPriceChip } from "@/components/shared/event-price-row";
 import { LinkedAddress } from "@/components/shared/linked-address";
@@ -190,7 +195,8 @@ export function polarisEventBody(
     const signedN = lowers ? -Math.abs(num(v)) : num(v);
     stats.push({
       label,
-      value: fmt(v),
+      // The field's decimal string, as the sheet and the explanation key it.
+      value: chainTruthDeltaValue(Math.abs(num(v)), true, v),
       display: `${signedN < 0 ? "−" : "+"}${fmt(v)}`,
       symbol,
       address,
@@ -200,7 +206,15 @@ export function polarisEventBody(
   const liq = (field: PolarisLiquidationField, label: string, symbol: string, address: string): void => {
     const v = ctx[field];
     if (v == null || num(v) === 0) return;
-    stats.push({ label, value: fmt(v), symbol, address, prov: liquidationFieldProv(field, coords, ctx.raw?.[field]) });
+    // The exact figure the head's legs register (polarisLiquidationDeltas, the surplus clause), shown as before.
+    stats.push({
+      label,
+      value: formatExact(num(v)),
+      display: fmt(v),
+      symbol,
+      address,
+      prov: liquidationFieldProv(field, coords, ctx.raw?.[field]),
+    });
   };
 
   // The two resulting figures, with their transitions.

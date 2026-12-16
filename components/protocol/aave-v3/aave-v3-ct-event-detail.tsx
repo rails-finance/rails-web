@@ -35,6 +35,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import {
   chainTruthDeltaValue,
   reconstructTransition,
+  signedDecimal,
   type ChainTruthStat,
 } from "@/components/shared/chain-truth-event";
 import type { EventCells, EventLedgerCellSpec } from "@/components/shared/event-cells";
@@ -81,14 +82,14 @@ import {
   buildLiquidationForensics,
   type AtBlockPricePill,
 } from "@/components/shared/liquidation-forensics";
-import { signedAmount } from "./aave-v3-ct-event-header";
+import { signedAmountRaw } from "./aave-v3-ct-event-header";
 import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
 import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet } from "./aave-family-sheet";
 import type { GroupLane } from "@/components/shared/group-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { exactLeg, exactUsd, reserveSymbol, statePricePills, type TouchedLeg } from "./aave-v3-position-state";
-import { formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
@@ -363,7 +364,7 @@ export function useAaveV3EventBody({
       const n = Number(a.change ?? "0");
       return {
         label: a.label,
-        value: chainTruthDeltaValue(n, false),
+        value: chainTruthDeltaValue(n, false, a.change ?? undefined),
         display: `${n < 0 ? "−" : "+"}${formatCompact(Math.abs(n))}`,
         symbol: a.symbol,
         address: a.reserve,
@@ -460,7 +461,7 @@ export function useAaveV3EventBody({
         symbol: collSym,
         reserve: ctx.collateralAsset,
         side: "supply",
-        change: ctx.liquidatedCollateralAmount != null ? String(-Number(ctx.liquidatedCollateralAmount)) : null,
+        change: signedDecimal(-1, ctx.liquidatedCollateralAmount) ?? null,
         changeProv: seizedCollateralProv(
           collSym,
           coords,
@@ -480,7 +481,7 @@ export function useAaveV3EventBody({
         symbol: sym,
         reserve: ctx.reserve,
         side: "debt",
-        change: ctx.debtToCover != null ? String(-Number(ctx.debtToCover)) : null,
+        change: signedDecimal(-1, ctx.debtToCover) ?? null,
         changeProv: debtRepaidProv(sym, coords, ctx.raw?.debtToCover, ctx.origin?.debtToCover),
         principalAfter: ctx.debtAfter,
         principalRawAfter: ctx.raw?.debtAfter,
@@ -509,7 +510,7 @@ export function useAaveV3EventBody({
         symbol,
         reserve,
         side: debt ? "debt" : "supply",
-        change: String(swapLegSign(action) * Math.abs(Number(amount ?? "0"))),
+        change: signedDecimal(swapLegSign(action), amount ?? "0") ?? null,
         changeProv,
         principalAfter: after,
         principalRawAfter: rawAfter,
@@ -541,7 +542,8 @@ export function useAaveV3EventBody({
             ...(s.receivedAmount == null
               ? { value: "—" }
               : {
-                  value: unsigned(s.receivedAmount),
+                  // The head's figure, from the same decimal string.
+                  value: chainTruthDeltaValue(Number(s.receivedAmount), true, s.receivedAmount),
                   display: fmtPositionAmount(Math.abs(Number(s.receivedAmount))),
                 }),
             symbol: rSym,
@@ -581,7 +583,10 @@ export function useAaveV3EventBody({
         label: "Sold, net",
         ...(ctx.amount == null
           ? { value: "—" }
-          : { value: unsigned(ctx.amount), display: fmtPositionAmount(Math.abs(Number(ctx.amount))) }),
+          : {
+              value: chainTruthDeltaValue(Number(ctx.amount), true, ctx.amount),
+              display: fmtPositionAmount(Math.abs(Number(ctx.amount))),
+            }),
         symbol: sym,
         address: ctx.reserve,
         prov: swapLegProv(
@@ -650,7 +655,7 @@ export function useAaveV3EventBody({
         symbol: sym,
         reserve: ctx.reserve,
         side: "supply",
-        change: String(signedAmount(ctx)),
+        change: signedAmountRaw(ctx) ?? null,
         changeProv: isTransfer
           ? transferDeltaProv(sym, ctx.eventType === "transfer_in" ? "in" : "out", coords)
           : assetsDeltaProv(sym, "supply", coords, ctx.raw?.amount, ctx.origin?.amount),
@@ -671,7 +676,7 @@ export function useAaveV3EventBody({
         symbol: sym,
         reserve: ctx.reserve,
         side: "debt",
-        change: String(signedAmount(ctx)),
+        change: signedAmountRaw(ctx) ?? null,
         changeProv: writtenOff
           ? writtenOffDebtProv(sym, coords, ctx.raw?.amount, ctx.origin?.amount)
           : assetsDeltaProv(sym, "debt", coords, ctx.raw?.amount, ctx.origin?.amount),
@@ -777,7 +782,7 @@ export function useAaveV3EventBody({
           {l.label ?? "Interest since previous event"}:{" "}
           <Prov info={l.prov} value={l.value} symbol={l.symbol}>
             <span title={l.value}>
-              <AmountText value={Number(l.value)} />
+              <AmountText value={exactNumber(l.value)} />
             </span>
           </Prov>{" "}
           {l.symbol}
@@ -1000,7 +1005,12 @@ function EventRowLines({ rows, anatomy }: { rows: ChainTruthStat[]; anatomy?: st
             icon={r.symbol ? <TokenChipIcon symbol={r.symbol} address={r.address} size={14} /> : undefined}
           >
             <span className="font-semibold tabular-nums text-foreground">
-              <ExactTip always text={r.display ?? formatCompact(Number(r.value))} exact={r.value} symbol={r.symbol} />
+              <ExactTip
+                always
+                text={r.display ?? formatCompact(exactNumber(r.value))}
+                exact={r.value}
+                symbol={r.symbol}
+              />
             </span>
           </Prov>
         </div>

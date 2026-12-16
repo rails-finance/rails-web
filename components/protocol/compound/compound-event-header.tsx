@@ -14,7 +14,12 @@
 import type { AssetFlow, CompoundContext } from "@/lib/shared/types/event-shape";
 import { isCompoundBulker } from "@/lib/compound/bulkers";
 import { soleFlowAddress } from "@/lib/shared/format-event";
-import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
+import {
+  PartyChip,
+  signedDecimal,
+  type ChainTruthDelta,
+  type ChainTruthRowSpec,
+} from "@/components/shared/chain-truth-event";
 import { compoundT1Words } from "@/lib/compound/head-words";
 import {
   movedDeltaProv,
@@ -88,6 +93,7 @@ export function useCompoundHeadSpec({
     if (prov)
       deltas.push({
         value: d,
+        raw: split ? signedDecimal(-1, split.cleared) : ctx.assetsDelta,
         symbol: ctx.assetSymbol,
         address: soleFlowAddress(flows, ctx.assetSymbol),
         prov,

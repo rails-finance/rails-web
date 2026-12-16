@@ -58,14 +58,16 @@ import {
 import { getCcipEscrow, getProtocolContract } from "@/lib/shared/known-infrastructure";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { shortAddress } from "@/lib/maple/asset-catalog";
-import { formatExact, formatNumber } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, formatNumber } from "@/lib/utils/format";
 
 /** A header delta's receipt value, `chainTruthDeltaValue(v, false)`
  *  (components/shared/chain-truth-event.tsx) restated here: that module is a
  *  client one, and the event page's metadata builds the first sentence on the
  *  server (`mapleTeaserSentence`). */
-const chainTruthDeltaValue = (value: number, labeled: boolean): string =>
-  `${labeled ? "" : value < 0 ? "−" : "+"}${formatExact(Math.abs(value))}`;
+const chainTruthDeltaValue = (value: number, labeled: boolean, raw?: string): string =>
+  `${labeled ? "" : value < 0 ? "−" : "+"}${
+    raw != null ? formatExactFromString(raw.trim().replace(/^[-+]/, ""), Math.abs(value)) : formatExact(Math.abs(value))
+  }`;
 
 /** Dust epsilon — a balance below this reads as zero (a fully-exited leg). */
 export const MAPLE_EPS = 1e-9;
@@ -194,7 +196,7 @@ function mapleEventSlotsBase(ctx: MapleContext, coords: MapleCoords): EventProse
     <Fig
       echo
       info={assetsDeltaProv(asset, et, coords, ctx.raw?.assets)}
-      value={chainTruthDeltaValue(Number(ctx.assetsDelta ?? 0), false)}
+      value={chainTruthDeltaValue(Number(ctx.assetsDelta ?? 0), false, ctx.assetsDelta)}
       symbol={asset}
     >
       {fmtAbs(ctx.assetsDelta)} {asset}
@@ -204,7 +206,7 @@ function mapleEventSlotsBase(ctx: MapleContext, coords: MapleCoords): EventProse
     <Fig
       echo
       info={sharesDeltaProv(poolSym, et, coords, ctx.raw?.shares)}
-      value={chainTruthDeltaValue(Number(ctx.sharesDelta ?? 0), false)}
+      value={chainTruthDeltaValue(Number(ctx.sharesDelta ?? 0), false, ctx.sharesDelta)}
       symbol={poolSym}
     >
       {fmtAbs(ctx.sharesDelta)} {poolSym}
@@ -216,7 +218,7 @@ function mapleEventSlotsBase(ctx: MapleContext, coords: MapleCoords): EventProse
       <Fig
         echo
         info={requestSharesProv(poolSym, et, coords, ctx.raw?.shares)}
-        value={chainTruthDeltaValue(et === "request" ? -s : s, false)}
+        value={chainTruthDeltaValue(et === "request" ? -s : s, false, ctx.requestShares)}
         symbol={poolSym}
       >
         {fmtAbs(ctx.requestShares)} {poolSym}
@@ -227,7 +229,7 @@ function mapleEventSlotsBase(ctx: MapleContext, coords: MapleCoords): EventProse
     <Fig
       echo
       info={requestCancelSharesProv(poolSym, coords, ctx.raw?.shares)}
-      value={chainTruthDeltaValue(Number(ctx.requestShares ?? 0) || 0, false)}
+      value={chainTruthDeltaValue(Number(ctx.requestShares ?? 0) || 0, false, ctx.requestShares)}
       symbol={poolSym}
     >
       {fmtAbs(ctx.requestShares)} {poolSym}
@@ -237,7 +239,7 @@ function mapleEventSlotsBase(ctx: MapleContext, coords: MapleCoords): EventProse
     <Fig
       echo
       info={transferAmountProv(poolSym, dir, coords, ctx.raw?.shares)}
-      value={chainTruthDeltaValue(Number(ctx.sharesDelta ?? 0), false)}
+      value={chainTruthDeltaValue(Number(ctx.sharesDelta ?? 0), false, ctx.sharesDelta)}
       symbol={poolSym}
     >
       {fmtAbs(ctx.sharesDelta)} {poolSym}
@@ -264,7 +266,7 @@ function mapleEventSlotsBase(ctx: MapleContext, coords: MapleCoords): EventProse
     <Fig
       echo
       info={requestSharesProv(poolSym, "request_fill", coords, ctx.raw?.shares)}
-      value={chainTruthDeltaValue(-(Number(ctx.requestShares ?? 0) || 0), false)}
+      value={chainTruthDeltaValue(-(Number(ctx.requestShares ?? 0) || 0), false, ctx.requestShares)}
     >
       {fmtAbs(ctx.requestShares)} {poolSym}
     </Fig>

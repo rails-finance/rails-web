@@ -22,7 +22,7 @@ import type { LiquidationForensicsProps } from "@/components/shared/liquidation-
 import type { ChainTruthStat } from "@/components/shared/chain-truth-event";
 import type { Provenance } from "@/components/shared/provenance";
 import { forkAmount, forkCollAmount, forkCollMove, forkDebtMove, forkFeeAmount } from "@/lib/shared/liquity-fork-ops";
-import { formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatNumber, formatUsdValue } from "@/lib/utils/format";
 
 /** Any fork's context — structural twins for this purpose. */
 export type LiquityForkForensicsContext = EbisuContext | AsymmetryContext | BasedollarContext;
@@ -112,7 +112,9 @@ export function forkLiquidationStats(
   if (surplus > 0)
     stats.push({
       label: "Surplus for the owner",
-      value: forkCollAmount(surplus),
+      // The exact figure the head's surplus clause registers, shown at four decimals.
+      value: formatExact(surplus),
+      display: forkCollAmount(surplus),
       symbol: coll,
       prov: liquidationLegProv(coords, { leg: "surplus", amount: liq.collSurplus }),
       sub: "claimable by the owner (surplus pool)",

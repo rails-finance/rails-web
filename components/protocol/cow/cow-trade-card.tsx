@@ -15,6 +15,7 @@
 import { LinkedValue } from "@/components/shared/linked-value";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import type { SpineColumnProps } from "@/components/shared/spine-column";
 import { txCell } from "@/components/shared/event-tx-cell";
 import { AssetPopover } from "@/components/shared/asset-popover";
@@ -83,6 +84,10 @@ export function CowTradeCard({
 }) {
   const sold = amountNumber(trade.sellAmount, sell.decimals);
   const bought = amountNumber(trade.buyAmount, buy.decimals);
+  // The amounts as decimal strings: the head carries all their digits, and Sold and Bought key on the head's
+  // figure (chainTruthDeltaValue), so each amount is one receipt.
+  const soldExact = exactAmount(trade.sellAmount, sell.decimals);
+  const boughtExact = exactAmount(trade.buyAmount, buy.decimals);
   const sellProv = tradeAmountProv(trade, "sell", sell);
   const buyProv = tradeAmountProv(trade, "buy", buy);
   const price = executedPrice(trade, sell, buy);
@@ -122,7 +127,8 @@ export function CowTradeCard({
         after: {
           text: `${amountText(trade.sellAmount, sell)} ${tokenText(sell)}`,
           info: sellProv,
-          value: exactAmount(trade.sellAmount, sell.decimals) ?? trade.sellAmount,
+          value: sold != null && soldExact != null ? chainTruthDeltaValue(sold, true, soldExact) : trade.sellAmount,
+          symbol: sell.symbol ?? "",
         },
         chip: <TokenIconPopover token={sell} />,
       },
@@ -137,7 +143,9 @@ export function CowTradeCard({
         after: {
           text: `${amountText(trade.buyAmount, buy)} ${tokenText(buy)}`,
           info: buyProv,
-          value: exactAmount(trade.buyAmount, buy.decimals) ?? trade.buyAmount,
+          value:
+            bought != null && boughtExact != null ? chainTruthDeltaValue(bought, true, boughtExact) : trade.buyAmount,
+          symbol: buy.symbol ?? "",
         },
         chip: <TokenIconPopover token={buy} />,
       },
@@ -244,8 +252,22 @@ export function CowTradeCard({
       deltas:
         sold != null && bought != null
           ? [
-              { label: "Sold", value: sold, symbol: sell.symbol ?? "", address: sell.address, prov: sellProv },
-              { label: "Bought", value: bought, symbol: buy.symbol ?? "", address: buy.address, prov: buyProv },
+              {
+                label: "Sold",
+                value: sold,
+                raw: soldExact ?? undefined,
+                symbol: sell.symbol ?? "",
+                address: sell.address,
+                prov: sellProv,
+              },
+              {
+                label: "Bought",
+                value: bought,
+                raw: boughtExact ?? undefined,
+                symbol: buy.symbol ?? "",
+                address: buy.address,
+                prov: buyProv,
+              },
             ]
           : [],
     },

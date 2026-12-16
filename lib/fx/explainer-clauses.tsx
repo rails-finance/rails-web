@@ -929,7 +929,7 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
     case "transfer": {
       const isMint = ctx.transferFrom === ZERO_ADDR;
       const toFig = () => (
-        <Fig info={transferPartyProv("to", coords)} value={shortAddr(ctx.transferTo)}>
+        <Fig info={transferPartyProv("to", coords)} value={ctx.transferTo ?? ""}>
           {shortAddr(ctx.transferTo)}
         </Fig>
       );

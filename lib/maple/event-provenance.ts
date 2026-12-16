@@ -280,12 +280,13 @@ export const transferValueProv = (
 export function sharesLegProv(
   ctx: MapleContext,
   coords: MapleCoords,
-): { value: number; symbol: string; prov: Provenance } | undefined {
+): { value: number; raw?: string; symbol: string; prov: Provenance } | undefined {
   if (ctx.eventType !== "deposit" && ctx.eventType !== "withdraw") return undefined;
   const s = Number(ctx.sharesDelta ?? "0") || 0;
   if (s === 0) return undefined;
   return {
     value: s,
+    raw: ctx.sharesDelta,
     symbol: ctx.poolSymbol,
     prov: sharesDeltaProv(ctx.poolSymbol, ctx.eventType, coords, ctx.raw?.shares),
   };
@@ -302,7 +303,7 @@ export function sharesLegProv(
 export function flankedLegProv(
   ctx: MapleContext,
   coords: MapleCoords,
-): { value: number; symbol: string; prov: Provenance } | undefined {
+): { value: number; raw?: string; symbol: string; prov: Provenance } | undefined {
   switch (ctx.eventType) {
     case "deposit":
     case "withdraw":
@@ -311,6 +312,7 @@ export function flankedLegProv(
       if (d === 0) return undefined;
       return {
         value: d,
+        raw: ctx.assetsDelta,
         symbol: ctx.assetSymbol,
         prov: assetsDeltaProv(ctx.assetSymbol, ctx.eventType, coords, ctx.raw?.assets),
       };
@@ -321,6 +323,7 @@ export function flankedLegProv(
       if (s === 0) return undefined;
       return {
         value: ctx.eventType === "request" ? -s : s,
+        raw: ctx.requestShares,
         symbol: ctx.poolSymbol,
         prov: requestSharesProv(ctx.poolSymbol, ctx.eventType, coords, ctx.raw?.shares),
       };
@@ -330,6 +333,7 @@ export function flankedLegProv(
       if (s === 0) return undefined;
       return {
         value: s,
+        raw: ctx.requestShares,
         symbol: ctx.poolSymbol,
         prov: requestCancelSharesProv(ctx.poolSymbol, coords, ctx.raw?.shares),
       };
@@ -340,6 +344,7 @@ export function flankedLegProv(
       if (d === 0) return undefined;
       return {
         value: d,
+        raw: ctx.sharesDelta,
         symbol: ctx.poolSymbol,
         prov: transferAmountProv(
           ctx.poolSymbol,

@@ -85,11 +85,15 @@ function echoFor(key: MakerEchoKey, ctx: MakerDAOContext, coords: MakerCoords): 
   const labeled = ctx.eventType === "frob";
   switch (key) {
     case "coll_change":
-      return { info: dinkProv(sym, coords), value: chainTruthDeltaValue(Number(ctx.dink) || 0, labeled), symbol: sym };
+      return {
+        info: dinkProv(sym, coords),
+        value: chainTruthDeltaValue(Number(ctx.dink) || 0, labeled, ctx.dink),
+        symbol: sym,
+      };
     case "debt_change": {
       const dsym = ilkDebtSymbol(ctx.ilk);
       const debt = debtDeltaOf(ctx, dsym, coords);
-      return { info: debt.prov, value: chainTruthDeltaValue(debt.value, labeled), symbol: dsym };
+      return { info: debt.prov, value: chainTruthDeltaValue(debt.value, labeled, debt.raw), symbol: dsym };
     }
     case "coll_after":
       return {

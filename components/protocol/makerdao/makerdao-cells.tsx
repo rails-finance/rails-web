@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { collAmount, debtDigits, usdPrice } from "@/lib/makerdao/price-format";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { reconstructTransition } from "@/components/shared/chain-truth-event";
+import { chainTruthDeltaValue, reconstructTransition } from "@/components/shared/chain-truth-event";
 import {
   EventNotes,
   NoteLine,
@@ -451,7 +451,8 @@ function MakerAuctionNotes({
   if (seizedUsd != null)
     lines.push(
       <NoteLine key="seized" label="Seized">
-        <Prov info={dinkProv(collSym, coords)} value={formatNumber(seized)}>
+        {/* The exact figure the head's collateral delta registers. */}
+        <Prov info={dinkProv(collSym, coords)} value={chainTruthDeltaValue(seized, true, ctx.dink)} symbol={collSym}>
           {formatNumber(seized)} {collSym}
         </Prov>{" "}
         <span className="font-normal text-rb-500">

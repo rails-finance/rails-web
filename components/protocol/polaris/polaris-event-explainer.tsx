@@ -43,6 +43,9 @@ export function polarisEchoCoords(ctx: PolarisContext, txHash?: string, blockNum
   return { txHash, blockNumber, market: ctx.market, cdpId: ctx.cdpId };
 }
 
+/** A ledger field's magnitude as its decimal string, as the sheet and the grid key it. */
+export const exactLeg = (v: string | undefined): string => chainTruthDeltaValue(Math.abs(num(v)), true, v);
+
 /** The receipt each echoed figure registers against: the header's per-axis
  *  amounts (a bare magnitude on a labelled axis, signed on a close), the
  *  detail grid's settled-to-zero row, the sheet's two PSM share legs, and the
@@ -53,30 +56,30 @@ export function polarisEchoFor(key: PolarisEchoKey, ctx: PolarisContext, coords:
     case "coll":
       return {
         info: ledgerFieldProv("collChange", coords, ctx.raw?.collChange),
-        value: chainTruthDeltaValue(num(ctx.collChange), labeled),
+        value: chainTruthDeltaValue(num(ctx.collChange), labeled, ctx.collChange ?? undefined),
         symbol: "pETH",
       };
     case "debt":
       return {
         info: ledgerFieldProv("debtChange", coords, ctx.raw?.debtChange),
-        value: chainTruthDeltaValue(num(ctx.debtChange), labeled),
+        value: chainTruthDeltaValue(num(ctx.debtChange), labeled, ctx.debtChange ?? undefined),
         symbol: ctx.stableSymbol,
       };
     case "zero":
       return {
         info: ledgerFieldProv("stablesMintedToEnsureZeroDebt", coords, ctx.raw?.stablesMintedToEnsureZeroDebt),
-        value: formatNumber(Math.abs(num(ctx.stablesMintedToEnsureZeroDebt))),
+        value: exactLeg(ctx.stablesMintedToEnsureZeroDebt),
       };
     case "psm_coll":
       return {
         info: ledgerFieldProv("mintRedeemCollGain", coords, ctx.raw?.mintRedeemCollGain),
-        value: formatPeth(Math.abs(num(ctx.mintRedeemCollGain))),
+        value: exactLeg(ctx.mintRedeemCollGain),
         symbol: "pETH",
       };
     case "psm_debt":
       return {
         info: ledgerFieldProv("mintRedeemDebtGain", coords, ctx.raw?.mintRedeemDebtGain),
-        value: formatNumber(Math.abs(num(ctx.mintRedeemDebtGain))),
+        value: exactLeg(ctx.mintRedeemDebtGain),
         symbol: ctx.stableSymbol,
       };
     case "surplus":

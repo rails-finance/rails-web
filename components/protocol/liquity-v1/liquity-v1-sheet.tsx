@@ -72,6 +72,7 @@ import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { liquityV1EventPrice } from "./liquity-v1-event-detail";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
+import { formatExact } from "@/lib/utils/format";
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
@@ -130,7 +131,13 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     collRows.push({
       key,
       label,
-      amount: { text: signed(amount, fmtEth(Math.abs(amount))), symbol: COLLATERAL_SYMBOL, info },
+      // The exact figure the head registers for the leg (chainTruthDeltaValue's digits).
+      amount: {
+        text: signed(amount, fmtEth(Math.abs(amount))),
+        symbol: COLLATERAL_SYMBOL,
+        info,
+        value: formatExact(Math.abs(amount)),
+      },
       usd: price != null && usdInfo ? ethUsd("move", amount) : undefined,
       tip,
     });
@@ -213,7 +220,13 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     debtRows.push({
       key,
       label,
-      amount: { text: signed(amount, fmtLusd(Math.abs(amount))), symbol: DEBT_SYMBOL, address: LUSD, info },
+      amount: {
+        text: signed(amount, fmtLusd(Math.abs(amount))),
+        symbol: DEBT_SYMBOL,
+        address: LUSD,
+        info,
+        value: formatExact(Math.abs(amount)),
+      },
       usd: { ...faceParts(amount), info: sheetFaceUsdProv(label, Math.abs(amount)) },
       tip,
     });

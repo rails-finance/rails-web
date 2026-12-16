@@ -32,7 +32,8 @@ import {
 import { liveTermProv } from "@/lib/frankencoin/live-provenance";
 import { FRANKENCOIN_ADDRESSES } from "@/lib/frankencoin/asset-catalog";
 import { FRANKENCOIN_WORDS } from "@/lib/frankencoin/event-templates";
-import { fmtFcColl, fmtFcPct, fmtFcPrice, fmtZchf, groupExact, phaseText } from "@/lib/frankencoin/figures";
+import { fmtFcColl, fmtFcPct, fmtFcPrice, fmtZchf, groupExact, movedExact, phaseText } from "@/lib/frankencoin/figures";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import type { FrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import type { FrankencoinEventRead } from "@/lib/sources/chain/frankencoin-event";
 import { formatDate } from "@/lib/date";
@@ -120,7 +121,8 @@ export function frankencoinSheet({
             symbol: sym,
             address: collAddress,
             info: changeProv("collateral", sym, coords),
-            value: `${dColl >= 0 ? "+" : "−"}${fmtFcColl(dColl)}`,
+            // The head's figure, from the same decimal strings.
+            value: chainTruthDeltaValue(dColl, false, movedExact(ctx.collateral, ctx.collateralBefore)),
           },
           tip: FRANKENCOIN_WORDS.tip_coll_event,
         },
@@ -167,7 +169,7 @@ export function frankencoinSheet({
             symbol: "ZCHF",
             address: zchfAddress,
             info: changeProv("minted", sym, coords),
-            value: `${dDebt >= 0 ? "+" : "−"}${fmtZchf(dDebt)}`,
+            value: chainTruthDeltaValue(dDebt, false, movedExact(ctx.minted, ctx.mintedBefore)),
           },
           tip: FRANKENCOIN_WORDS.tip_debt_event,
         },
@@ -226,7 +228,12 @@ export function frankencoinSheet({
           : { none: UNREAD },
       change:
         !closed && liq != null && liqBefore != null && liqBefore > 0
-          ? { text: changeText(liq - liqBefore, zchfPrice), info: changeProv("price", sym, coords) }
+          ? {
+              text: changeText(liq - liqBefore, zchfPrice),
+              info: changeProv("price", sym, coords),
+              // The cell transition's change, from the same two decimal strings.
+              value: chainTruthDeltaValue(liq - liqBefore, false, movedExact(ctx.liqPrice, ctx.liqPriceBefore)),
+            }
           : null,
     },
     {

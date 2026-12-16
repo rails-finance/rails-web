@@ -1473,7 +1473,7 @@ function liquidationSurplus(
           {
             <Fig
               info={b.liquidationLegProv(coords, { leg: "surplus", amount: liq.collSurplus })}
-              value={fmtColl(liq.collSurplus)}
+              value={formatExact(Number(liq.collSurplus))}
             >
               {fmtColl(liq.collSurplus)} {coll}
             </Fig>

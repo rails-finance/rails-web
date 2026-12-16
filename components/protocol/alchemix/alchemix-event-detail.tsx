@@ -31,7 +31,7 @@ import { compactAmount, type ChainTruthStat } from "@/components/shared/chain-tr
 import type { EventCells } from "@/components/shared/event-cells";
 import { ExactTip } from "@/components/shared/amount-text";
 import { Prov } from "@/components/shared/provenance";
-import { formatExact, formatNumber } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, formatNumber, formatUnitsExact } from "@/lib/utils/format";
 import { OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
 import { useAlchemixReadingCells } from "./alchemix-state-at-block";
@@ -73,6 +73,15 @@ const scaled = (raw: string | null | undefined): number | null => {
   return Number.isFinite(n) ? n / WAD : null;
 };
 
+/** A raw integer amount as its exact decimal, grouped: the digits the head
+ *  keys on (alchemix-event-header.tsx), the float only where the raw is not an
+ *  integer string. */
+const rawExact = (raw: string | bigint | null | undefined, decimals = 18): string => {
+  if (raw == null) return formatExact(0);
+  const s = String(raw);
+  return formatExactFromString(formatUnitsExact(s, decimals), Number(s.split(".")[0]) / 10 ** decimals);
+};
+
 export interface AlchemixEventDetailProps {
   /** The legs of one transaction this card draws, in log order. */
   legs: AlchemistEvent[];
@@ -100,7 +109,7 @@ function legStats(
     if (value == null) return;
     stats.push({
       label,
-      value: formatExact(value),
+      value: rawExact(raw[field]),
       symbol,
       prov: emittedAmountProv(field, symbol, raw[field], coords),
     });
@@ -120,7 +129,7 @@ function legStats(
       const credit = ctx.resolvedAtCapture?.debtCredit ?? null;
       stats.push({
         label: "Debt cleared",
-        value: credit != null ? formatExact(scaled(credit) ?? 0) : "Not stated",
+        value: credit != null ? rawExact(credit) : "Not stated",
         symbol: sym,
         display: credit != null ? undefined : "Not stated",
         changed: credit != null,
@@ -131,7 +140,7 @@ function legStats(
       if (fee != null && feeListed(fee)) {
         stats.push({
           label: "Fee taken in shares",
-          value: formatExact(scaled(fee) ?? 0),
+          value: rawExact(fee),
           symbol: mytSymbol,
           prov: resolvedAtCaptureProv("collateral fee", mytSymbol, fee, coords),
         });
@@ -150,7 +159,7 @@ function legStats(
       if (split && split.setAsideRaw > BigInt(0)) {
         stats.push({
           label: "Vault shares that paid the rest of the debt",
-          value: formatExact(Number(split.restRaw) / WAD),
+          value: rawExact(split.restRaw),
           symbol: mytSymbol,
           prov: selfLiquidationRestProv(mytSymbol, split.restRaw.toString(), coords),
         });
@@ -160,7 +169,7 @@ function legStats(
       if (split?.returnedRaw != null && split.returnedRaw > BigInt(0) && split.beforeBlock != null) {
         stats.push({
           label: "Collateral returned to the holder",
-          value: formatExact(Number(split.returnedRaw) / WAD),
+          value: rawExact(split.returnedRaw),
           symbol: mytSymbol,
           prov: closeFromReadingProv("returned", mytSymbol, split.returnedRaw.toString(), split.beforeBlock, coords),
         });
@@ -173,10 +182,9 @@ function legStats(
       // Paid from the line's fee vault in the asset underneath, at its own
       // decimals; with no unit in hand it is not scaled at a guessed power.
       if (unit && raw.fee_in_underlying != null && /^\d+$/.test(raw.fee_in_underlying)) {
-        const v = Number(raw.fee_in_underlying) / 10 ** unit.decimals;
         stats.push({
           label: "Liquidator fee from the fee vault",
-          value: formatExact(v),
+          value: rawExact(raw.fee_in_underlying, unit.decimals),
           symbol: unit.symbol,
           prov: emittedAmountProv("fee_in_underlying", unit.symbol, raw.fee_in_underlying, coords, unit.decimals),
         });
@@ -196,7 +204,7 @@ function legStats(
       if (cleared?.status === "stated" && cleared.amountRaw != null) {
         stats.push({
           label: "Debt cleared from this position",
-          value: formatExact(scaled(cleared.amountRaw) ?? 0),
+          value: rawExact(cleared.amountRaw),
           symbol: sym,
           prov: debtClearedFromReadingsProv(
             sym,
@@ -210,7 +218,7 @@ function legStats(
         if (taken != null) {
           stats.push({
             label: "Collateral taken from this position",
-            value: formatExact(scaled(taken) ?? 0),
+            value: rawExact(taken),
             symbol: mytSymbol,
             prov: collateralTakenFromReadingsProv(
               mytSymbol,
@@ -230,7 +238,7 @@ function legStats(
           const sign = n > 0 ? "+" : n < 0 ? "−" : "";
           stats.push({
             label: "Net for this position",
-            value: formatExact(n),
+            value: rawExact(net.netRaw),
             display: `${sign}${formatNumber(Math.abs(n))}`,
             symbol: unit.symbol,
             prov: redemptionNetProv(net, sym, mytSymbol, unit.symbol, coords),
@@ -240,7 +248,7 @@ function legStats(
           if (net.fee && net.fee.bps > 0) {
             stats.push({
               label: `${(net.fee.bps / 100).toLocaleString("en-US")}% redemption fee`,
-              value: formatExact(scaled(net.fee.sharesRaw) ?? 0),
+              value: rawExact(net.fee.sharesRaw),
               symbol: mytSymbol,
               prov: redemptionFeeProv(net, mytSymbol, unit.symbol, coords),
             });
@@ -284,7 +292,7 @@ function LogNotes({ stats, heading }: { stats: ChainTruthStat[]; heading: string
           <li key={i} className="flex flex-wrap items-baseline gap-x-1.5">
             <span>{s.label}</span>
             <span className={`font-semibold tabular-nums ${s.changed === false ? "" : "text-foreground"}`}>
-              <Prov info={s.prov} value={s.value}>
+              <Prov info={s.prov} value={s.value} symbol={s.symbol}>
                 <ExactTip always text={s.display ?? compactAmount(s.value)} exact={s.value} symbol={s.symbol} />
               </Prov>
             </span>

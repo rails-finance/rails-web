@@ -26,12 +26,14 @@ import {
   type SheetStat,
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount, type UsdCell } from "@/lib/shared/sheet-usd-rows";
 import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { aaveV3PriceNote } from "@/lib/aave-v3/price-notes";
+import { exactNumber } from "@/lib/utils/format";
 import type { GroupLane } from "@/components/shared/group-sheet";
 import {
   accountRatioProv,
@@ -638,7 +640,8 @@ export function aaveRowSheet({
     const moved = mine.filter((b) => Number(b.change) !== 0);
     const rows: SheetRow[] = moved.map((b) => {
       const n = Number(b.change);
-      const mag = String(Math.abs(n));
+      // The magnitude as the decimal string the head keys on.
+      const mag = b.change.trim().replace(/^[-+]/, "");
       return {
         key: `event-${b.symbol}`,
         label: moved.length > 1 ? `${label} · ${b.symbol}` : label,
@@ -647,7 +650,7 @@ export function aaveRowSheet({
           symbol: b.symbol,
           address: b.address,
           info: b.changeProv,
-          value: `${n < 0 ? "−" : "+"}${mag}`,
+          value: chainTruthDeltaValue(n, false, b.change),
         },
         usd:
           b.price != null
@@ -662,7 +665,7 @@ export function aaveRowSheet({
       };
     });
     const assets: SheetRow[] = mine
-      .filter((b) => b.after && Number(b.after.value) > 0)
+      .filter((b) => b.after && exactNumber(b.after.value) > 0)
       .map((b) => ({
         key: `asset-${b.symbol}`,
         label: b.symbol,
@@ -678,7 +681,7 @@ export function aaveRowSheet({
             ? cellOf(
                 amountsUsd(
                   `The ${b.symbol} after this event, in USD`,
-                  [rowPriced(b.symbol, Number(b.after!.value), b.price, b.block)],
+                  [rowPriced(b.symbol, exactNumber(b.after!.value), b.price, b.block)],
                   { amountNote: "the balance the row states after the event", via: ROW_VIA },
                 ),
               )
@@ -687,7 +690,7 @@ export function aaveRowSheet({
       }));
     return {
       side,
-      icons: mine.filter((b) => b.after && Number(b.after.value) > 0).map((b) => b.symbol),
+      icons: mine.filter((b) => b.after && exactNumber(b.after.value) > 0).map((b) => b.symbol),
       carry: [],
       rows,
       assets,

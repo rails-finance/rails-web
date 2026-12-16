@@ -21,6 +21,8 @@
 import type { MapleContext } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
 import {
+  chainTruthDeltaValue,
+  compactAmount,
   reconstructTransition,
   type ChainTruthStat,
   type ChainTruthTransition,
@@ -45,7 +47,7 @@ import {
   queueWaitProv,
   type MapleCoords,
 } from "@/lib/maple/event-provenance";
-import { formatNumber } from "@/lib/utils/format";
+import { exactNumber, formatNumber } from "@/lib/utils/format";
 import { formatWait } from "@/lib/maple/row-times";
 import { dayStamp } from "@/components/shared/event-ledger";
 import type { MapleHeld } from "./maple-ledger";
@@ -72,12 +74,11 @@ const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Nu
 
 /** One rounding rule, Polaris's: the opened grid states the before and the
  *  change in full to three decimals, as the row and the card do. */
-const num = (s: string): number => Number(s.replace(/,/g, ""));
 const full = (t: ChainTruthTransition | undefined): ChainTruthTransition | undefined =>
   t && {
     ...t,
-    before: formatNumber(num(t.beforeExact)),
-    change: `${t.change.charAt(0)}${formatNumber(Math.abs(num(t.changeExact.slice(1))))}`,
+    before: formatNumber(exactNumber(t.beforeExact)),
+    change: `${t.change.charAt(0)}${formatNumber(Math.abs(exactNumber(t.changeExact.slice(1))))}`,
   };
 
 /** What the row did, for the claim's "before → after this …" label. */
@@ -183,7 +184,9 @@ export function useMapleCells({
     if (paid)
       stats.push({
         label: "Paid to the wallet",
-        value: formatNumber(Math.abs(paid.value)),
+        // The head's exact figure (chainTruthDeltaValue), shown as before.
+        value: chainTruthDeltaValue(paid.value, true, paid.raw),
+        display: compactAmount(formatNumber(Math.abs(paid.value))),
         symbol: ctx.assetSymbol,
         prov: paid.prov,
       });
@@ -242,7 +245,7 @@ export function useMapleCells({
         prov: escrowAfterProv(ctx.poolSymbol, coords, ctx.raw?.escrowAfter),
         transition: reconstructTransition({
           after: ctx.escrowAfter,
-          change: ctx.requestShares != null ? String(-Number(ctx.requestShares)) : undefined,
+          change: ctx.requestShares != null ? `-${ctx.requestShares.replace(/^[-+]/, "")}` : undefined,
           changeProv: requestSharesProv(ctx.poolSymbol, "request_fill", coords, ctx.raw?.shares),
           beforeProv: escrowBeforeProv(ctx.poolSymbol, coords),
         }),
@@ -257,7 +260,7 @@ export function useMapleCells({
       ctx.requestShares != null
         ? ctx.eventType === "request"
           ? ctx.requestShares
-          : String(-Number(ctx.requestShares))
+          : `-${ctx.requestShares.replace(/^[-+]/, "")}`
         : undefined;
     stats.push({
       label: "Wallet's shares in the queue",

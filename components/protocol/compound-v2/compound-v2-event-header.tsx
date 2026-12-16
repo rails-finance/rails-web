@@ -93,6 +93,7 @@ export function compoundV2HeadSpec({
     if (covered !== 0)
       deltas.push({
         value: covered,
+        raw: ctx.assetsDelta ?? undefined,
         symbol: ctx.marketSymbol,
         address: soleFlowAddress(flows, ctx.marketSymbol),
         prov: liqDebtRepaidProv(ctx.marketSymbol, coords, ctx.raw?.amount),
@@ -118,6 +119,7 @@ export function compoundV2HeadSpec({
     if (d !== 0)
       deltas.push({
         value: d,
+        raw: ctx.cTokensDelta ?? undefined,
         symbol: cSym,
         address: soleFlowAddress(flows, cSym),
         prov: seizeLegProv(cSym, ctx.eventType, coords, ctx.raw?.cTokens, compoundV2SeizeShareOf(ctx)),
@@ -136,6 +138,7 @@ export function compoundV2HeadSpec({
     if (d !== 0 && prov)
       deltas.push({
         value: d,
+        raw: (isCTokenLane ? ctx.cTokensDelta : ctx.assetsDelta) ?? undefined,
         symbol: shown,
         address: soleFlowAddress(flows, shown),
         prov,
