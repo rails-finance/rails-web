@@ -502,7 +502,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "upfront fee",
-        value: formatExact(Number(vals.fee)),
+        value: opVal(vals.fee),
         kind: "chain",
         pclass: "emitted",
         note: `${cfg.stablecoin}, added to debt`,
@@ -534,27 +534,27 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "debt change",
-        value: formatExact(Number(vals.debtDelta)),
+        value: opVal(vals.debtDelta),
         kind: "chain-derived",
         note: "after − before",
       },
       {
         label: "borrower's move",
-        value: formatExact(Number(vals.fromOperation)),
+        value: opVal(vals.fromOperation),
         kind: "chain",
         pclass: "emitted",
         note: "_debtChangeFromOperation",
       },
       {
         label: "upfront fee",
-        value: formatExact(Number(vals.fee)),
+        value: opVal(vals.fee),
         kind: "chain",
         pclass: "emitted",
         note: "_debtIncreaseFromUpfrontFee",
       },
       {
         label: "redistribution",
-        value: formatExact(Number(vals.redist)),
+        value: opVal(vals.redist),
         kind: "chain",
         pclass: "emitted",
         note: "_debtIncreaseFromRedist",
@@ -576,7 +576,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "fee kept",
-        value: formatExact(Number(vals.fee)),
+        value: opVal(vals.fee),
         kind: "chain",
         pclass: "emitted",
         note: `${collSym(coords)}, into this Trove`,
@@ -596,14 +596,14 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "redeemed",
-        value: formatExact(Number(vals.actual)),
+        value: opVal(vals.actual),
         kind: "chain",
         pclass: "emitted",
         note: `${cfg.stablecoin}, branch-wide`,
       },
       {
         label: "attempted",
-        value: formatExact(Number(vals.attempted)),
+        value: opVal(vals.attempted),
         kind: "chain",
         pclass: "emitted",
         note: `${cfg.stablecoin} asked of this branch`,

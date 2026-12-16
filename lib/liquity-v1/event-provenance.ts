@@ -500,7 +500,7 @@ const liqRouteLeg = (
 export const redemptionLegProv = (
   coords: LiquityV1Coords,
   leg: "redeemer" | "surplus",
-  vals: { debt: string; priceUsd: number; coll: string },
+  vals: { debt: string | number; priceUsd: number; coll: string },
 ): Provenance =>
   leg === "redeemer"
     ? {
@@ -510,7 +510,7 @@ export const redemptionLegProv = (
           "ETH to the redeemer — the debt the redeemer's LUSD cancelled, divided by the PriceFeed price at this block. On a full redemption the last 200 LUSD of the debt is the reserve, which the GasPool burns, so the redeemer pays for the debt less 200.",
         formula: "LUSD redeemed ÷ price at block",
         inputs: [
-          { label: "LUSD redeemed", value: vals.debt, kind: "chain" },
+          { label: "LUSD redeemed", value: opVal(vals.debt), kind: "chain" },
           { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
           ...eventInputs(coords),
         ],
@@ -522,7 +522,7 @@ export const redemptionLegProv = (
           "ETH left over — the Trove's collateral less the ETH that went to the redeemer. A fully redeemed Trove closes and this ETH moves to the CollSurplusPool, where the owner claims it through BorrowerOperations.claimCollateral().",
         formula: "collateral − ETH to the redeemer",
         inputs: [
-          { label: "collateral", value: vals.coll, kind: "chain", note: "before" },
+          { label: "collateral", value: opVal(vals.coll), kind: "chain", note: "before" },
           { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
           ...eventInputs(coords),
         ],
@@ -531,7 +531,7 @@ export const redemptionLegProv = (
 /** A redemption's net outcome for the owner. */
 export const redemptionNetProv = (
   coords: LiquityV1Coords,
-  vals: { debt: string; eth: string; priceUsd: number; when: "redemption" | "today" },
+  vals: { debt: string | number; eth: string | number; priceUsd: number; when: "redemption" | "today" },
 ): Provenance => ({
   kind: "derived",
   summary:
@@ -540,8 +540,8 @@ export const redemptionNetProv = (
       : "Net outcome at the latest block's price — the debt cancelled, counted at $1 per LUSD, less the ETH the redeemer took, valued at the PriceFeed price at the latest block.",
   formula: "debt cancelled − ETH taken × price",
   inputs: [
-    { label: "debt cancelled", value: vals.debt, kind: "chain" },
-    { label: "ETH taken", value: vals.eth, kind: "chain-derived" },
+    { label: "debt cancelled", value: opVal(vals.debt), kind: "chain" },
+    { label: "ETH taken", value: opVal(vals.eth), kind: "chain-derived" },
     {
       label: vals.when === "redemption" ? "price at block" : "price now",
       value: formatExact(vals.priceUsd),
