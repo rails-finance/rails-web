@@ -416,13 +416,13 @@ export function liquityForkSheet({
     kind: "derived",
     summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The ${debtSym} at its $1 face.`,
     formula: `${debtSym} × $1`,
-    inputs: faceRows(debtSym, accrued, { label: noun }),
+    inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
   };
   const debtBeforeEventUsdProv: Provenance = {
     kind: "derived",
     summary: `Debt (${debtSym}) immediately before this event, in US dollars. The debt at its $1 face.`,
     formula: "debt × $1",
-    inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event" }),
+    inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event", kind: "derived" }),
   };
   const debtCarry: SheetSide["carry"] = [];
   if (hasPrev && debtBefore > 0) {

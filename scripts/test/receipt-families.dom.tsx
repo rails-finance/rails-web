@@ -970,10 +970,11 @@ function momentFixture(unit: boolean) {
   const wsteth = momentAsset("collateral", "wstETH", {
     recorded: 0.8,
     tokens: 0.8,
-    usd: 2320.1 * k,
-    price: 2900.125,
-    rowUsd: 2320.1 * k,
-    rowPrice: 2900.125,
+    // A figure off the cent (0.8 at 2,900.62): the face is drawn from its cents, $2,320.50.
+    usd: 2320.496 * k,
+    price: 2900.62,
+    rowUsd: 2320.496 * k,
+    rowPrice: 2900.62,
   });
   const bold = momentAsset("debt", "BOLD", {
     recorded: 2000.8,
@@ -992,7 +993,7 @@ function momentFixture(unit: boolean) {
     last: null,
     accrual: { rate: 5.9, seconds: 5 * 86_400, factor: 1.000161714 },
     sides: {
-      collateral: { assets: [weth, wsteth], face: false, priced: true, held: 5406.52 * k },
+      collateral: { assets: [weth, wsteth], face: false, priced: true, held: 5406.916 * k },
       debt: { assets: [bold], face: !unit, priced: true, held: 2001.123456 * k },
     },
   };
@@ -2115,9 +2116,19 @@ function sheetSiteOf(el: HTMLElement | null): string | null {
 
 (window as unknown as { probe: unknown }).probe = {
   cards: Object.keys(CARDS).flatMap((k) => [`${k}|page`, `${k}|timeline`]),
-  /** The "went from … to …" bullets a run's dollars-only debt side gives, from `before` to `after` (cents). */
+  /** The "went from … to …" bullets a run's dollars-only debt side gives, from `before` to `after` (cents), as their
+   *  text. */
   runBullets(before: number, after: number) {
-    return sheetSideBullets(runUsdSheet(before, after), new Set()).length;
+    const el = document.createElement("div");
+    const r = createRoot(el);
+    flushSync(() =>
+      r.render(
+        h("div", null, ...sheetSideBullets(runUsdSheet(before, after), new Set()).map((b, i) => h("p", { key: i }, b))),
+      ),
+    );
+    const out = [...el.querySelectorAll("p")].map((p) => p.textContent);
+    r.unmount();
+    return out;
   },
   notRendered: NOT_RENDERED,
   arm() {
@@ -2145,7 +2156,7 @@ function sheetSiteOf(el: HTMLElement | null): string | null {
         // The log field or read the figure comes from: two labels over one value and one source are one figure.
         via: e.info.via ?? null,
         // The receipt's input rows, for a figure worked from amounts it states there (a valued leg's amount).
-        inputs: (e.info.inputs ?? []).map((i) => ({ label: i.label, value: i.value ?? null })),
+        inputs: (e.info.inputs ?? []).map((i) => ({ label: i.label, value: i.value ?? null, kind: i.kind })),
       })),
     };
   },

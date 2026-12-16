@@ -998,25 +998,31 @@ export function useLiquityCells({
   const opDebt = debtAfter - debtBeforeEvent - upfrontFee - redistDebt;
   // The dollars of the event's rows, the accrual and the debt before at the $1 face, each under a receipt in dollars
   // (the forks' sheet does the same).
-  const faceUsdOf = (what: string, amount: number, row: { label: string; note?: string }): Provenance => ({
+  const faceUsdOf = (
+    what: string,
+    amount: number,
+    row: { label: string; note?: string; kind?: "chain" | "derived" },
+  ): Provenance => ({
     kind: "derived",
-    summary: `${what}, in US dollars. The ${debtSym} at its $1 face.${boldLine ? ` ${boldLine}.` : ""}`,
+    summary: `${what}, in US dollars. The debt at its $1 face.${boldLine ? ` ${boldLine}.` : ""}`,
     formula: `${row.label} × $1`,
     inputs: faceRows(debtSym, amount, row),
   });
   const debtMovedWhat = `Debt (${debtSym}) this event moved`;
   const accrualWhat = `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event`;
-  const accrualUsdProv = faceUsdOf(accrualWhat, accrualTotal, { label: accrualNoun(accrual) });
+  const accrualUsdProv = faceUsdOf(accrualWhat, accrualTotal, { label: accrualNoun(accrual), kind: "derived" });
   const split = accrual.batched && accrual.split;
   const interestUsdProv = split
-    ? faceUsdOf("Interest since the previous event", accrual.interest, { label: "interest" })
+    ? faceUsdOf("Interest since the previous event", accrual.interest, { label: "interest", kind: "derived" })
     : accrualUsdProv;
   const feeUsdProv = faceUsdOf("Batch management fee since the previous event", accrual.fee, {
     label: "management fee",
+    kind: "derived",
   });
   const debtBeforeEventUsdProv = faceUsdOf(`Debt (${debtSym}) immediately before this event`, debtBeforeEvent, {
     label: "debt",
     note: "before this event",
+    kind: "derived",
   });
   const debtRows: SheetRow[] = [];
   const debtFig = (n: number) => signed(n, toLocaleStringHelper(Math.abs(n)));
@@ -1033,7 +1039,7 @@ export function useLiquityCells({
           ? { info: sheetDebtCp.info, value: sheetDebtCp.value }
           : { info: debtMoveProv, value: formatExact(Math.abs(opDebt)) }),
       },
-      usd: { ...faceParts(opDebt), info: faceUsdOf(debtMovedWhat, opDebt, { label: "debt moved" }) },
+      usd: { ...faceParts(opDebt), info: faceUsdOf(debtMovedWhat, opDebt, { label: "debt moved", kind: "derived" }) },
       tip: TIP.debtEvent,
     });
   if (upfrontFee >= DUST_DEBT)
@@ -1054,7 +1060,13 @@ export function useLiquityCells({
       key: "redistribution",
       label: L2_WORDS.sheet_redistribution,
       amount: { text: debtFig(redistDebt), symbol: debtSym, info: debtMoveProv },
-      usd: { ...faceParts(redistDebt), info: faceUsdOf(debtMovedWhat, redistDebt, { label: "redistributed debt" }) },
+      usd: {
+        ...faceParts(redistDebt),
+        info: faceUsdOf(`Debt (${debtSym}) redistributed to this Trove`, redistDebt, {
+          label: "redistributed debt",
+          kind: "derived",
+        }),
+      },
       tip: TIP.debtRedist,
     });
   const debtCarry: EventSheet["sides"][number]["carry"] = [];

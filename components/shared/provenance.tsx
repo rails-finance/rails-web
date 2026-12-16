@@ -723,10 +723,13 @@ export function ProvReceipt({
   info,
   value,
   display,
+  symbol,
   source,
 }: {
   info: Provenance;
   value: string;
+  /** The figure's ticker, where its face carries it ("3,086.420000 USDC" over "3,086.420000"). */
+  symbol?: string | null;
   /** The value as it reads on the card (e.g. compact "3.27K") when that differs
    *  from the exact figure; the exact value renders beneath the head's. */
   display?: string | null;
@@ -770,7 +773,7 @@ export function ProvReceipt({
   // address shown short is no figure, and its receipt's leaves say where the
   // name comes from. A dollar face in whole dollars has its cents printed
   // beneath it, so it takes no link (lib/shared/prov-notation.ts).
-  const figure = notationApplies(display, value);
+  const figure = notationApplies(display, value, symbol);
   // Dedup: the popover's head already carries the name, the value and
   // the ticker, so the summary sheds its leading name clause (the head's label),
   // and an "asset" leaf that just echoes the head's ticker drops.

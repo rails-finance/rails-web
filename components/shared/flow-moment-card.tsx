@@ -480,13 +480,18 @@ export function FlowMomentCard({
     const multi = s.assets.length > 1;
     const built = s.assets.map((a) => ({ a, ...assetLedger(side, a) }));
     const shownFor = (a: MomentAsset) => a.usd != null && usdShown(a.usd);
-    // A dollar cell keys on its dollar number to the cent (ui-jobs 1047); in a token unit (FlowUnit) the cell prints
-    // the token, and keys on the units it prints.
+    // A dollar cell keys on its dollar number to the cent (ui-jobs 1047), and its face is those cents in whole
+    // dollars, so the two agree; in a token unit (FlowUnit) the cell prints the token, and keys on the units it
+    // prints. `signed`: a row's figure, which leads a loss with "−".
     const unit = unitOf(model, side);
-    const usdFig = (text: string, info: Provenance | undefined, v: number): SheetFigure =>
-      unit
-        ? { text, info, value: text.slice(0, -` ${unit.symbol}`.length), symbol: unit.symbol }
-        : { text, info, cents: centsOf(v) };
+    const usdFig = (info: Provenance | undefined, v: number, signed = false): SheetFigure => {
+      if (unit) {
+        const text = signed ? signedUsd(v, unit) : wholeUsd(v, unit);
+        return { text, info, value: text.slice(0, -` ${unit.symbol}`.length), symbol: unit.symbol };
+      }
+      const cents = centsOf(v);
+      return { text: signed ? signedUsd(cents) : wholeUsd(cents), info, cents };
+    };
     // The side's total: each asset's shown product, summed (ui-jobs 743).
     const totalProv =
       usd != null
@@ -503,9 +508,9 @@ export function FlowMomentCard({
       const usdOf = (r: LedgerRow | undefined) =>
         r?.usd && shownFor(a)
           ? usdFig(
-              r.usd.text,
               provs.usd?.(r),
               r.role === "interest" ? a.interestUsd! : a.interestUsd != null ? a.heldUsd! : a.usd!,
+              true,
             )
           : undefined;
       return {
@@ -515,7 +520,7 @@ export function FlowMomentCard({
         amount: { text: l.tokens?.after ?? fmtPositionAmount(a.tokens), symbol: a.symbol, info: provs.totalTokens },
         usd:
           l.usd && shownFor(a)
-            ? usdFig(l.usd.after, provs.totalUsd ?? totalProv, a.usd!)
+            ? usdFig(provs.totalUsd ?? totalProv, a.usd!)
             : s.face
               ? // At its $1 face the dollars are the tokens: the amount's figure, under its receipt.
                 {
@@ -559,9 +564,9 @@ export function FlowMomentCard({
       built.length === 0
         ? { none: "none" }
         : faceUsd != null
-          ? usdFig(wholeUsd(faceUsd, unit), totalProv, faceUsd)
+          ? usdFig(totalProv, faceUsd)
           : usd != null && (multi || shownFor(built[0].a))
-            ? usdFig(wholeUsd(usd, unit), totalProv, usd)
+            ? usdFig(totalProv, usd)
             : !multi
               ? SHEET_NO_USD
               : {

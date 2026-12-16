@@ -2,6 +2,7 @@
 
 import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
 import { exactNumber, formatExact } from "@/lib/utils/format";
+import { signedCents } from "@/lib/shared/sheet-usd-rows";
 import { ExactTip } from "@/components/shared/amount-text";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
@@ -756,12 +757,21 @@ export function sheetSideBullets(sheet: EventSheet | undefined, covered: Set<str
             {name} {W.wentFrom} {sheetFig(b, symbol)} {W.to} {sheetFig(a, symbol)} {symbol}.
           </>,
         );
-    } else if (s.before?.usd && "text" in s.total && !same(s.before.usd, s.total))
+    } else if (s.before?.usd && "text" in s.total && !same(s.before.usd, s.total)) {
+      // Two faces that read alike ($2,001 and $2,001) print their cents.
+      const [from, to] =
+        s.before.usd.text === s.total.text && s.before.usd.cents != null && s.total.cents != null
+          ? [
+              { ...s.before.usd, text: signedCents(s.before.usd.cents) },
+              { ...s.total, text: signedCents(s.total.cents) },
+            ]
+          : [s.before.usd, s.total];
       out.push(
         <>
-          {name} {W.wentFrom} {sheetFig(s.before.usd)} {W.to} {sheetFig(s.total)}.
+          {name} {W.wentFrom} {sheetFig(from)} {W.to} {sheetFig(to)}.
         </>,
       );
+    }
   }
   return out;
 }

@@ -21,6 +21,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { eventScopedValue, receiptKeysAmong } from "../../lib/shared/receipt-key.ts";
 import { formatExact } from "../../lib/utils/format.ts";
+import { notationApplies } from "../../lib/shared/prov-notation.ts";
 import { collectFamilyCard } from "./receipt-families.collect.mjs";
 
 /** `<family>:<label>` → why the label's values are one prov stating different figures. Empty: a label whose
@@ -784,8 +785,9 @@ test("the quiet-day moment card keys each dollar cell on its cents, and a token-
       "collateral/asset-WETH $3,086 = $3,086.42",
       "collateral/asset-WETH-held $3,000 = $3,000.00",
       "collateral/asset-WETH-interest $86 = $86.42",
-      "collateral/asset-wstETH $2,320 = $2,320.10",
-      "collateral/total $5,407 = $5,406.52",
+      // 2,320.496 in cents is 2,320.50: the face is $2,321.
+      "collateral/asset-wstETH $2,321 = $2,320.50",
+      "collateral/total $5,407 = $5,406.92",
       "debt/asset-BOLD $2,001 = 2,001.12 BOLD",
       "debt/total $2,001 = $2,001.12",
     ]);
@@ -795,9 +797,15 @@ test("the quiet-day moment card keys each dollar cell on its cents, and a token-
       "collateral/asset-WETH 3,086.420000 USDC = 3,086.420000 USDC",
       "collateral/asset-WETH-held 3,000.000000 USDC = 3,000.000000 USDC",
       "collateral/asset-WETH-interest 86.420000 USDC = 86.420000 USDC",
-      "collateral/asset-wstETH 2,320.100000 USDC = 2,320.100000 USDC",
-      "collateral/total 5,406.520000 USDC = 5,406.520000 USDC",
+      "collateral/asset-wstETH 2,320.496000 USDC = 2,320.496000 USDC",
+      "collateral/total 5,406.916000 USDC = 5,406.916000 USDC",
     ]);
+    // No sheet figure offers the notation link: each face is its cents in whole dollars, its amount at a $1 face,
+    // or its units with their ticker.
+    const linked = [...usd.entries, ...unit.entries]
+      .filter((e) => e.sheet && notationApplies(e.display, e.value, e.symbol))
+      .map((e) => `${e.sheet} ${e.display} over ${e.value}`);
+    assert.deepEqual(linked, []);
   } finally {
     await run.browser.close();
   }
@@ -808,10 +816,10 @@ test("a run's dollars-only side states its move where the cents differ, though t
   if (!run) return;
   try {
     const bullets = (before, after) => run.page.evaluate(([b, a]) => window.probe.runBullets(b, a), [before, after]);
-    // $2,000.80 and $2,001.10 both read $2,001.
-    assert.equal(await bullets(2000.8, 2001.1), 1);
-    assert.equal(await bullets(2000.8, 2201.21), 1);
-    assert.equal(await bullets(2000.8, 2000.8), 0);
+    // $2,000.80 and $2,001.10 both read $2,001: the bullet prints their cents.
+    assert.deepEqual(await bullets(2000.8, 2001.1), ["The debt went from $2,000.80 to $2,001.10."]);
+    assert.deepEqual(await bullets(2000.8, 2201.21), ["The debt went from $2,001 to $2,201."]);
+    assert.deepEqual(await bullets(2000.8, 2000.8), []);
   } finally {
     await run.browser.close();
   }
@@ -852,6 +860,8 @@ test("Liquity V2's and the forks' sheets state each dollar figure under a dollar
     const cards = (await run.page.evaluate(() => window.probe.cards)).filter((c) => LIQUITY_SHEETS.test(c));
     const failures = [];
     const fees = new Set();
+    const derived = new Set();
+    const redist = new Set();
     for (const card of cards) {
       const r = await collectFamilyCard(run.page, card);
       const sheet = r.entries.filter((e) => e.sheet && !e.sheet.startsWith("note/"));
@@ -861,8 +871,27 @@ test("Liquity V2's and the forks' sheets state each dollar figure under a dollar
         if (DOLLAR_FACE.test(e.display) && tokenLabels.has(e.label))
           failures.push(`${card} ${e.sheet}: ${e.display} under the token receipt "${e.label}"`);
       for (const e of sheet) if (e.sheet === "debt/upfront-fee" && DOLLAR_FACE.test(e.display)) fees.add(e.label);
+      // The sheet works out the accrual, the debt before, the move and the redistribution: their $1-face rows state
+      // a derived amount.
+      for (const e of sheet)
+        if (DOLLAR_FACE.test(e.display) && /^(debt\/(interest|fee|before|event|redistribution))/.test(e.sheet))
+          for (const i of e.inputs.slice(0, 1))
+            if (i.kind !== "derived") {
+              failures.push(`${card} ${e.sheet}: "${e.label}" :: ${i.label} is ${i.kind}`);
+            } else derived.add(card.split("|")[0]);
+      // Liquity V2's redistribution row names the redistribution in its dollar receipt.
+      for (const e of sheet)
+        if (e.sheet === "debt/redistribution" && DOLLAR_FACE.test(e.display) && card.startsWith("liquity-v2"))
+          redist.add(e.label);
     }
     assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
+    assert.deepEqual([...derived].sort(), [
+      "basedollar-operation",
+      "liquity-v2",
+      "liquity-v2-carry",
+      "liquity-v2-close-redist",
+    ]);
+    assert.deepEqual([...redist], ["Debt (BOLD) redistributed to this Trove, in US dollars"]);
     // The upfront fee's dollars on Liquity V2 (liquity-v2-carry) and a fork (basedollar-operation).
     // A long label is cut at its width: each is read to its ", in US".
     assert.deepEqual([...fees].map((l) => l.replace(/, in US.*$/, ", in US")).sort(), [

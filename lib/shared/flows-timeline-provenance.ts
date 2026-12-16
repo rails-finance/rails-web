@@ -531,20 +531,22 @@ const amountOf = (amount: string | number): number =>
   typeof amount === "number" ? amount : Number(amount.replace(/,/g, "").replace(/^−/, "-"));
 
 /** A $1-face amount's rows (ui-jobs 743): the amount at six decimals, the
- *  face, and their product to the cent, so the receipt rebuilds the cell. */
+ *  face, and their product to the cent, so the receipt rebuilds the cell.
+ *  `kind`: the amount's, "chain" unless the sheet works it out ("derived"). */
 export function faceRows(
   symbol: string,
   amount: string | number,
-  amountRow: { label: string; note?: string },
+  amountRow: { label: string; note?: string; kind?: "chain" | "derived" },
 ): ProvInput[] {
   const n = Math.abs(amountOf(amount));
+  const kind = amountRow.kind ?? "chain";
   if (!Number.isFinite(n))
     return [
-      { label: amountRow.label, value: `${amount} ${symbol}`, kind: "chain", note: amountRow.note },
+      { label: amountRow.label, value: `${amount} ${symbol}`, kind, note: amountRow.note },
       { label: "face", value: "$1", kind: "derived", definition: true, note: `${symbol} redeems at $1` },
     ];
   return [
-    { label: amountRow.label, value: `${amountText(n)} ${symbol}`, kind: "chain", note: amountRow.note },
+    { label: amountRow.label, value: `${amountText(n)} ${symbol}`, kind, note: amountRow.note },
     { label: "face", value: "$1", kind: "derived", definition: true, note: `${symbol} redeems at $1` },
     { label: `${amountRow.label} × $1`, value: formatUsdValue(shownUsd(n, 1)), kind: "derived", step: true },
   ];
