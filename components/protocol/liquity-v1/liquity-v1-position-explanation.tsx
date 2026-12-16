@@ -335,7 +335,7 @@ export function LiquityV1ClosedEpochExplanation({
     add(
       "holdings",
       "taken",
-      <span data-redemptions-taken="">
+      <span>
         {positionNodes(redemptions.count === 1 ? "redemption_took" : "redemptions_took", {
           eth_taken: eth(redemptions.ethTaken),
         })}

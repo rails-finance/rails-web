@@ -66,7 +66,7 @@ export function liquityV1RedemptionTotals(
 /** Where the page holds no CollSurplusPool read for a full redemption, its ETH taken is the price-path figure the
  *  card's receipt states before the read lands (lib/liquity-v1/event-provenance.ts, `redemptionLegProv`). */
 export const ON_BLOCK_PRICE =
-  " The full redemption's ETH taken from the Trove is the LUSD redeemed divided by the PriceFeed price at its block.";
+  " The full redemption's figure is the LUSD redeemed divided by the PriceFeed price at its block.";
 
 /** The redemption net outcome's figures and receipts: the net at each redemption's price, and at the latest
  *  block's price where the page has it (lib/liquity-v1/economics-explanation.tsx draws them). */

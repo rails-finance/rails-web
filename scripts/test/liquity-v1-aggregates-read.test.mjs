@@ -87,7 +87,7 @@ test("without the read the totals are on the block price and their receipts say 
   }
   assert.match(
     ON_BLOCK_PRICE,
-    /ETH taken from the Trove is the LUSD redeemed divided by the PriceFeed price at its block/,
+    /The full redemption's figure is the LUSD redeemed divided by the PriceFeed price at its block\./,
   );
 });
 
