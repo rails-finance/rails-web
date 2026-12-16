@@ -34,6 +34,7 @@ import {
   LIQUIDATION_COLL_VERB,
   LIQUIDATION_DEBT_VERB,
   LIQUITY_V1_RESERVE,
+  lessReserveExact,
   redemptionSplit,
 } from "@/lib/liquity-v1/event-figures";
 import { COLL_VERB, DEBT_VERB } from "@/lib/shared/liquity-fork-ops";
@@ -75,6 +76,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
     const legVals = { debt: String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore };
     deltas.push({
       value: -split.ethToRedeemer,
+      raw: split.ethToRedeemerExact ?? undefined,
       symbol: COLLATERAL_SYMBOL,
       address: COLLATERAL_ADDRESS,
       prov: redemptionLegProv(coords, "redeemer", legVals),
@@ -84,6 +86,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
   } else if (coll !== 0)
     deltas.push({
       value: coll,
+      raw: ctx.collDelta,
       symbol: COLLATERAL_SYMBOL,
       address: COLLATERAL_ADDRESS,
       // Operand values ride into the receipt: the emitted after, and the
@@ -109,6 +112,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
     const repaid = Math.max(0, Math.abs(debt) - LIQUITY_V1_RESERVE);
     deltas.push({
       value: -repaid,
+      raw: lessReserveExact(ctx) ?? undefined,
       symbol: DEBT_SYMBOL,
       address: LIQUITY_V1_ADDRESSES.LUSD,
       prov: closeRepaidProv(coords, ctx.debtBefore),
@@ -118,6 +122,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
     // borrowing fee and, on an open, the 200 LUSD gas compensation.
     deltas.push({
       value: Number(ctx.lusdReceived),
+      raw: ctx.lusdReceived,
       symbol: DEBT_SYMBOL,
       address: LIQUITY_V1_ADDRESSES.LUSD,
       prov: drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: ctx.borrowingFee, open: isOpen }),
@@ -127,6 +132,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
   } else if (debt !== 0)
     deltas.push({
       value: debt,
+      raw: ctx.debtDelta,
       symbol: DEBT_SYMBOL,
       address: LIQUITY_V1_ADDRESSES.LUSD,
       prov: debtDeltaProv(coords, {

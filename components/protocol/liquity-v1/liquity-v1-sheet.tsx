@@ -62,6 +62,7 @@ import {
   LIQUITY_V1_MIN_DEBT,
   LIQUITY_V1_RESERVE,
   fmtEth,
+  lessReserveExact,
   fmtLusd,
   fmtPct,
   ratioOf,
@@ -72,7 +73,7 @@ import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { liquityV1EventPrice } from "./liquity-v1-event-detail";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
-import { formatExact } from "@/lib/utils/format";
+import { exactAbs } from "@/lib/utils/format";
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
@@ -126,6 +127,8 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     usdInfo = price != null
       ? sheetMoveUsdProv(coords, { amount: `${fmtEth(Math.abs(amount))} ${COLLATERAL_SYMBOL}`, priceUsd: price })
       : undefined,
+    /** The amount as the row's decimal string, where it has one. */
+    exact?: string | null,
   ) => {
     if (Math.abs(amount) < DUST_COLL) return;
     collRows.push({
@@ -136,7 +139,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         text: signed(amount, fmtEth(Math.abs(amount))),
         symbol: COLLATERAL_SYMBOL,
         info,
-        value: formatExact(Math.abs(amount)),
+        value: exactAbs(exact, amount),
       },
       usd: price != null && usdInfo ? ethUsd("move", amount) : undefined,
       tip,
@@ -150,6 +153,8 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       -split.ethToRedeemer,
       V1_WORDS.tip_coll_reduced,
       redemptionLegProv(coords, "redeemer", legVals),
+      undefined,
+      split.ethToRedeemerExact,
     );
     collMove(
       "surplus",
@@ -159,7 +164,15 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       redemptionLegProv(coords, "surplus", legVals),
     );
   } else if (isRedemption) {
-    collMove("event", V1_WORDS.sheet_reduced, s.collDelta, V1_WORDS.tip_coll_reduced);
+    collMove(
+      "event",
+      V1_WORDS.sheet_reduced,
+      s.collDelta,
+      V1_WORDS.tip_coll_reduced,
+      undefined,
+      undefined,
+      ctx.collDelta,
+    );
   } else if (isLiq) {
     collMove(
       "event",
@@ -170,9 +183,18 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       price != null
         ? liqSeizedUsdProv(coords, { amount: `${ctx.collBefore} ${COLLATERAL_SYMBOL}`, priceUsd: price })
         : undefined,
+      ctx.collDelta,
     );
   } else {
-    collMove("event", s.collDelta >= 0 ? COLL_VERB.add : COLL_VERB.withdraw, s.collDelta, V1_WORDS.tip_coll_event);
+    collMove(
+      "event",
+      s.collDelta >= 0 ? COLL_VERB.add : COLL_VERB.withdraw,
+      s.collDelta,
+      V1_WORDS.tip_coll_event,
+      undefined,
+      undefined,
+      ctx.collDelta,
+    );
   }
 
   const collBeforeUsd = price != null ? s.collBefore * price : null;
@@ -187,7 +209,12 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         ? {
             key: "before",
             label: SHEET_WORDS.before,
-            amount: { text: fmtEth(s.collBefore), symbol: COLLATERAL_SYMBOL, info: collBeforeProv(coords) },
+            amount: {
+              text: fmtEth(s.collBefore),
+              symbol: COLLATERAL_SYMBOL,
+              info: collBeforeProv(coords),
+              value: exactAbs(ctx.collBefore),
+            },
             usd: price != null && collBeforeUsd != null ? ethUsd("before", s.collBefore) : undefined,
             tip: V1_WORDS.tip_coll_before,
           }
@@ -203,6 +230,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       text: fmtEth(s.collAfter <= EPS ? 0 : s.collAfter),
       symbol: COLLATERAL_SYMBOL,
       info: collAfterProv(coords),
+      value: s.collAfter <= EPS ? "0" : exactAbs(ctx.collAfter),
     },
     totalTip: V1_WORDS.tip_coll_total,
   };
@@ -215,6 +243,8 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     amount: number,
     tip: string,
     info = debtDeltaProv(coords, { after: ctx.debtAfter, before: ctx.debtBefore }),
+    /** The amount as the row's decimal string, where it has one. */
+    exact?: string | null,
   ) => {
     if (Math.abs(amount) < DUST_DEBT) return;
     debtRows.push({
@@ -225,14 +255,16 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         symbol: DEBT_SYMBOL,
         address: LUSD,
         info,
-        value: formatExact(Math.abs(amount)),
+        value: exactAbs(exact, amount),
       },
       usd: { ...faceParts(amount), info: sheetFaceUsdProv(label, Math.abs(amount)) },
       tip,
     });
   };
-  const fee = Number(ctx.borrowingFee ?? read?.borrowingFee);
-  const received = Number(ctx.lusdReceived ?? read?.lusdMintedToOwner);
+  const feeExact = ctx.borrowingFee ?? read?.borrowingFee;
+  const receivedExact = ctx.lusdReceived ?? read?.lusdMintedToOwner;
+  const fee = Number(feeExact);
+  const received = Number(receivedExact);
   const reserveIn = isOpen ? LIQUITY_V1_RESERVE : 0;
   const drawSplits =
     s.debtDelta > EPS &&
@@ -246,6 +278,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       -Math.max(0, Math.abs(s.debtDelta) - LIQUITY_V1_RESERVE),
       V1_WORDS.tip_debt_repaid,
       closeRepaidProv(coords, ctx.debtBefore),
+      lessReserveExact(ctx),
     );
     debtMove(
       "reserve",
@@ -255,13 +288,20 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       reserveProv(coords, "burned"),
     );
   } else if (isLiq) {
-    debtMove("event", LIQUIDATION_DEBT_VERB, s.debtDelta, V1_WORDS.tip_debt_cleared);
+    debtMove("event", LIQUIDATION_DEBT_VERB, s.debtDelta, V1_WORDS.tip_debt_cleared, undefined, ctx.debtDelta);
   } else if (isRedemption && split?.full) {
     const splitProv = redemptionDebtSplitProv(ctx.debtBefore);
-    debtMove("event", LIQUIDATION_DEBT_VERB, -split.lusdRedeemed, V1_WORDS.tip_debt_cleared, splitProv);
+    debtMove(
+      "event",
+      LIQUIDATION_DEBT_VERB,
+      -split.lusdRedeemed,
+      V1_WORDS.tip_debt_cleared,
+      splitProv,
+      split.lusdRedeemedExact,
+    );
     debtMove("reserve", V1_WORDS.sheet_reserve, -split.reserveBurned, V1_WORDS.tip_debt_reserve, splitProv);
   } else if (isRedemption) {
-    debtMove("event", LIQUIDATION_DEBT_VERB, s.debtDelta, V1_WORDS.tip_debt_cleared);
+    debtMove("event", LIQUIDATION_DEBT_VERB, s.debtDelta, V1_WORDS.tip_debt_cleared, undefined, ctx.debtDelta);
   } else if (drawSplits) {
     debtMove(
       "event",
@@ -269,8 +309,16 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       received,
       V1_WORDS.tip_debt_received,
       drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: String(fee), open: isOpen }),
+      receivedExact,
     );
-    debtMove("fee", V1_WORDS.sheet_borrowing_fee, fee, V1_WORDS.tip_debt_fee, borrowingFeeProv(coords, String(fee)));
+    debtMove(
+      "fee",
+      V1_WORDS.sheet_borrowing_fee,
+      fee,
+      V1_WORDS.tip_debt_fee,
+      borrowingFeeProv(coords, String(fee)),
+      feeExact,
+    );
     if (isOpen)
       debtMove(
         "reserve",
@@ -280,7 +328,14 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         reserveProv(coords, "minted"),
       );
   } else if (isOpen || isAdjust) {
-    debtMove("event", s.debtDelta >= 0 ? DEBT_VERB.borrow : DEBT_VERB.repay, s.debtDelta, V1_WORDS.tip_debt_event);
+    debtMove(
+      "event",
+      s.debtDelta >= 0 ? DEBT_VERB.borrow : DEBT_VERB.repay,
+      s.debtDelta,
+      V1_WORDS.tip_debt_event,
+      undefined,
+      ctx.debtDelta,
+    );
   }
 
   const debtSide: SheetSide = {
@@ -292,7 +347,13 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         ? {
             key: "before",
             label: SHEET_WORDS.before,
-            amount: { text: fmtLusd(s.debtBefore), symbol: DEBT_SYMBOL, address: LUSD, info: debtBeforeProv(coords) },
+            amount: {
+              text: fmtLusd(s.debtBefore),
+              symbol: DEBT_SYMBOL,
+              address: LUSD,
+              info: debtBeforeProv(coords),
+              value: exactAbs(ctx.debtBefore),
+            },
             usd: { ...faceParts(s.debtBefore), info: faceUsdProv(DEBT_SYMBOL, s.debtBefore, "before") },
             tip: V1_WORDS.tip_debt_before,
           }
@@ -308,6 +369,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       symbol: DEBT_SYMBOL,
       address: LUSD,
       info: debtAfterProv(coords),
+      value: s.debtAfter > EPS ? exactAbs(ctx.debtAfter) : "0",
     },
     totalTip: V1_WORDS.tip_debt_total,
   };

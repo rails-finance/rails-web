@@ -58,9 +58,8 @@ import {
   liquidationProv,
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
-import { formatNumber } from "@/lib/utils/format";
+import { exactAbs, formatNumber } from "@/lib/utils/format";
 import {
-  exactAbs,
   fmtColl,
   fmtHealth,
   fmtPrice,

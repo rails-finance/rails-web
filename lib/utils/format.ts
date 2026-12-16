@@ -256,6 +256,12 @@ export const formatExactFromString = (s: string | null | undefined, fallback: nu
   return out === "-0" ? "0" : out;
 };
 
+/** An amount's magnitude as the receipt keys it: the digits of its decimal string (a row's field, or a read's
+ *  raw scaled), grouped; a float at 15 digits where no string is in hand. */
+export function exactAbs(s: string | null | undefined, fallback = Number(s ?? 0)): string {
+  return formatExactFromString(s?.trim().replace(/^[-+\u2212]/, ""), Math.abs(fallback));
+}
+
 /** Move the decimal point of an integer string `places` to the left — exact
  *  string arithmetic, so the result carries every digit the raw has. */
 export function shiftDecimal(raw: string, places: number): string {

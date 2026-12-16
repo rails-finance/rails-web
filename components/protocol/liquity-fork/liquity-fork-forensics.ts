@@ -21,8 +21,15 @@ import type {
 import type { LiquidationForensicsProps } from "@/components/shared/liquidation-forensics";
 import type { ChainTruthStat } from "@/components/shared/chain-truth-event";
 import type { Provenance } from "@/components/shared/provenance";
-import { forkAmount, forkCollAmount, forkCollMove, forkDebtMove, forkFeeAmount } from "@/lib/shared/liquity-fork-ops";
-import { formatExact, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import {
+  forkAmount,
+  forkCollAmount,
+  forkCollMove,
+  forkCollMoveExact,
+  forkDebtMove,
+  forkFeeAmount,
+} from "@/lib/shared/liquity-fork-ops";
+import { decimalSub, exactAbs, formatNumber, formatUsdValue } from "@/lib/utils/format";
 
 /** Any fork's context — structural twins for this purpose. */
 export type LiquityForkForensicsContext = EbisuContext | AsymmetryContext | BasedollarContext;
@@ -66,7 +73,8 @@ export function forkLiquidationStats(
   if (Number(liq.debtOffsetBySP) > 0)
     stats.push({
       label: "Stability Pool absorbed",
-      value: forkAmount(Number(liq.debtOffsetBySP)),
+      value: exactAbs(liq.debtOffsetBySP),
+      display: forkAmount(Number(liq.debtOffsetBySP)),
       symbol: debtSymbol,
       prov: liquidationLegProv(coords, { leg: "offset", amount: liq.debtOffsetBySP }),
       ...(Number(liq.collSentToSP) > 0
@@ -78,7 +86,8 @@ export function forkLiquidationStats(
   if (Number(liq.debtRedistributed) > 0)
     stats.push({
       label: "Redistributed",
-      value: forkAmount(Number(liq.debtRedistributed)),
+      value: exactAbs(liq.debtRedistributed),
+      display: forkAmount(Number(liq.debtRedistributed)),
       symbol: debtSymbol,
       prov: liquidationLegProv(coords, { leg: "redistributed", amount: liq.debtRedistributed }),
       ...(Number(liq.collRedistributed) > 0
@@ -94,7 +103,11 @@ export function forkLiquidationStats(
   if (whole > 0 && surplus > 0)
     stats.push({
       label: "Collateral taken",
-      value: forkCollAmount(whole - surplus),
+      value: exactAbs(
+        decimalSub(exactAbs(forkCollMoveExact(ctx), whole).replace(/,/g, ""), liq.collSurplus),
+        whole - surplus,
+      ),
+      display: forkCollAmount(whole - surplus),
       symbol: coll,
       prov: {
         kind: "derived",
@@ -113,7 +126,7 @@ export function forkLiquidationStats(
     stats.push({
       label: "Surplus for the owner",
       // The exact figure the head's surplus clause registers, shown at four decimals.
-      value: formatExact(surplus),
+      value: exactAbs(liq.collSurplus),
       display: forkCollAmount(surplus),
       symbol: coll,
       prov: liquidationLegProv(coords, { leg: "surplus", amount: liq.collSurplus }),
@@ -156,7 +169,7 @@ export function forkRedemptionStats(
   if (fee > 0)
     stats.push({
       label: terms.redemptionFee,
-      value: forkFeeAmount(fee),
+      value: exactAbs(red.feeKeptColl),
       display: forkFeeAmount(fee),
       symbol: ctx.collateralSymbol,
       prov: p.redemptionFeeKeptProv(coords, { fee: red.feeKeptColl }),
@@ -166,7 +179,8 @@ export function forkRedemptionStats(
   const actual = Number(red.actual);
   stats.push({
     label: "Whole redemption",
-    value: forkAmount(actual),
+    value: exactAbs(red.actual),
+    display: forkAmount(actual),
     symbol: debtSymbol,
     prov: p.redemptionActProv(coords, { actual: red.actual, attempted: red.attempted }),
     sub: Math.abs(own - actual) <= 0.01 ? "all from this Trove" : `this Trove ${((own / actual) * 100).toFixed(2)}%`,

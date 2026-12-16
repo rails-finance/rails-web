@@ -14,6 +14,7 @@
 // owner (_redeemCloseTrove).
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
+import { decimalSub } from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
 export const LIQUITY_V1_RESERVE = 200;
@@ -80,6 +81,22 @@ export interface LiquityV1RedemptionSplit {
   /** The reserve the GasPool burned (full redemption only). */
   reserveBurned: number;
   price: number;
+  /** `lusdRedeemed` as a decimal string, from the row's debt change. */
+  lusdRedeemedExact: string | null;
+  /** `ethToRedeemer` as a decimal string where it is the row's collateral change; null where the full
+   *  redemption's ETH is the LUSD over the price, a quotient with no decimal string. */
+  ethToRedeemerExact: string | null;
+}
+
+/** A decimal string's magnitude: its sign dropped. */
+const magnitude = (s?: string | null): string => (s ?? "").trim().replace(/^[-+\u2212]/, "");
+
+/** The debt a close or a full redemption cancelled less the 200 LUSD reserve, as a decimal string from the
+ *  row's debt change: what a close repaid from the owner's wallet, and what a full redemption's redeemer paid.
+ *  Null where the change is no plain decimal. */
+export function lessReserveExact(ctx: LiquityV1Context): string | null {
+  const d = decimalSub(magnitude(ctx.debtDelta), String(LIQUITY_V1_RESERVE));
+  return d == null ? null : d.startsWith("-") ? "0" : d;
 }
 
 /** How a redemption's collateral and debt divide; null when the row carries
@@ -92,8 +109,18 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
   const collTaken = Math.abs(Math.min(s.collDelta, 0));
   const debtCancelled = Math.abs(Math.min(s.debtDelta, 0));
   const full = s.debtAfter <= EPS;
+  const collTakenExact = s.collDelta < 0 ? magnitude(ctx.collDelta) : "0";
   if (!full) {
-    return { full, lusdRedeemed: debtCancelled, ethToRedeemer: collTaken, ethSurplus: 0, reserveBurned: 0, price };
+    return {
+      full,
+      lusdRedeemed: debtCancelled,
+      ethToRedeemer: collTaken,
+      ethSurplus: 0,
+      reserveBurned: 0,
+      price,
+      lusdRedeemedExact: s.debtDelta < 0 ? magnitude(ctx.debtDelta) : "0",
+      ethToRedeemerExact: collTakenExact,
+    };
   }
   const lusdRedeemed = Math.max(0, debtCancelled - LIQUITY_V1_RESERVE);
   const ethToRedeemer = Math.min(collTaken, lusdRedeemed / price);
@@ -104,6 +131,8 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
     ethSurplus: Math.max(0, collTaken - ethToRedeemer),
     reserveBurned: LIQUITY_V1_RESERVE,
     price,
+    lusdRedeemedExact: s.debtDelta < 0 ? lessReserveExact(ctx) : "0",
+    ethToRedeemerExact: ethToRedeemer === collTaken ? collTakenExact : null,
   };
 }
 

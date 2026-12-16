@@ -16,7 +16,7 @@
 // collateral). The cells grid registers each with its token's symbol; an echo
 // naming none takes it from the figure under its label and value (an event
 // card's receipt key, lib/shared/receipt-key.ts), and the value mirrors the
-// grid's own `fmt` (formatNumber(Number(h))) so the two keys match. The FIXED
+// grid's exact decimal string (`exact`) so the two keys match. The FIXED
 // INTEREST (repay − principal) has no on-card twin, so per the highlight rule
 // it renders muted and unwrapped — the derived gap between two bold figures.
 //
@@ -52,7 +52,7 @@ import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib
 import { shortAddress, shortTokenId } from "@/lib/pwn/asset-catalog";
 import { formatDate } from "@/lib/date";
 import { LinkedTx } from "@/components/shared/linked-tx";
-import { formatNumber } from "@/lib/utils/format";
+import { exactAbs, formatNumber } from "@/lib/utils/format";
 import { AmountText } from "@/components/shared/amount-text";
 
 export type PwnEvent = BaseActivityEvent & { context: { protocol: "pwn"; data: PwnContext } };
@@ -72,9 +72,10 @@ export function economicSibling(siblings: PwnEvent[], self: PwnEvent): PwnEvent 
 
 // ── figure rendering ─────────────────────────────────────────────────────────
 
-/** Matches PwnEventDetail's `fmt` so an echo's value key is byte-identical to
- *  the detail-grid primary it links to. */
+/** An amount as the grid shows it. */
 const fmt = (h?: string): string => (h == null ? "—" : formatNumber(Number(h)));
+/** An amount as the detail-grid primary it echoes keys it: the row's decimal string, every digit. */
+const exact = (h?: string): string => (h == null ? "—" : exactAbs(h));
 
 function Fig({
   info,
@@ -112,7 +113,7 @@ const isNftCollateral = (ctx: PwnContext): boolean =>
 function collateralFig(ctx: PwnContext, coords: PwnCoords, state: "locked" | "returned" | "claimed"): ReactNode {
   if (!ctx.collateralSymbol) return "the collateral";
   const nft = isNftCollateral(ctx) && ctx.collateralId != null;
-  const value = nft ? `#${shortTokenId(ctx.collateralId!)}` : fmt(ctx.collateralAmount);
+  const value = nft ? `#${shortTokenId(ctx.collateralId!)}` : exact(ctx.collateralAmount);
   const info =
     state === "claimed"
       ? collateralSeizedProv(ctx.collateralSymbol, coords)
@@ -136,14 +137,14 @@ function collateralFig(ctx: PwnContext, coords: PwnCoords, state: "locked" | "re
 
 /** The credit principal — echoes the detail grid's Credit · principal receipt. */
 const creditFig = (ctx: PwnContext, coords: PwnCoords): ReactNode => (
-  <Fig echo info={creditAdvancedProv(ctx.creditSymbol!, coords)} value={fmt(ctx.creditAmount)}>
+  <Fig echo info={creditAdvancedProv(ctx.creditSymbol!, coords)} value={exact(ctx.creditAmount)}>
     {fmt(ctx.creditAmount)} {ctx.creditSymbol}
   </Fig>
 );
 
 /** The fixed repay total — echoes the detail grid's Repay · total receipt. */
 const repayFig = (ctx: PwnContext, coords: PwnCoords): ReactNode => (
-  <Fig echo info={repayAmountProv(ctx.creditSymbol!, coords)} value={fmt(ctx.loanRepayAmount)}>
+  <Fig echo info={repayAmountProv(ctx.creditSymbol!, coords)} value={exact(ctx.loanRepayAmount)}>
     {fmt(ctx.loanRepayAmount)} {ctx.creditSymbol}
   </Fig>
 );
@@ -309,7 +310,7 @@ export function pwnEventSlots(
             ) : accrued && paidFig ? (
               <>
                 The borrower repaid{" "}
-                <Fig echo info={paidFig.prov} value={fmt(paidFig.amount)}>
+                <Fig echo info={paidFig.prov} value={exact(paidFig.amount)}>
                   {fmt(paidFig.amount)} {creditSym}
                 </Fig>
                 , the principal with the interest accrued to that minute.

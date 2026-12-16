@@ -68,7 +68,7 @@ import {
   useLiquityV1Surplus,
   type LiquityV1EventRead,
 } from "@/lib/liquity-v1/use-event-read";
-import { formatExact, formatUsdValue } from "@/lib/utils/format";
+import { exactAbs, formatExact, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 
 const P = ({ info, value, children }: { info?: Provenance; value?: string; children: ReactNode }) =>
@@ -135,7 +135,13 @@ export const LIQUITY_V1_CELL_HEADS: EventCellHead[] = [
   { kind: "stat", label: "Collateral ratio" },
 ];
 
-const fig = (text: EventFigure["text"], info?: Provenance, n?: number): EventFigure => ({ text, info, n });
+/** `value`: the row's decimal string the receipt keys on, where the figure has one. */
+const fig = (text: EventFigure["text"], info?: Provenance, n?: number, value?: string): EventFigure => ({
+  text,
+  info,
+  n,
+  value,
+});
 
 export interface LiquityV1OpenedArgs {
   ctx: LiquityV1Context;
@@ -193,7 +199,9 @@ export function useLiquityV1Opened({
     label: "Collateral",
     changed: collChanged,
     value: {
-      before: collShowBefore ? fig(fmtEth(s.collBefore), collBeforeProv(coords), s.collBefore) : undefined,
+      before: collShowBefore
+        ? fig(fmtEth(s.collBefore), collBeforeProv(coords), s.collBefore, exactAbs(ctx.collBefore))
+        : undefined,
       delta:
         collShowBefore && !ends
           ? {
@@ -201,9 +209,12 @@ export function useLiquityV1Opened({
               n: Math.abs(s.collDelta),
               sign: s.collDelta >= 0 ? "+" : "−",
               info: collDeltaProv(coords, { after: ctx.collAfter, before: ctx.collBefore }),
+              value: exactAbs(ctx.collDelta),
             }
           : undefined,
-      ...(ends ? { closed: CLOSED } : { after: fig(fmtEth(s.collAfter), collAfterProv(coords), s.collAfter) }),
+      ...(ends
+        ? { closed: CLOSED }
+        : { after: fig(fmtEth(s.collAfter), collAfterProv(coords), s.collAfter, exactAbs(ctx.collAfter)) }),
       icon: COLLATERAL_SYMBOL,
       iconAddress: COLLATERAL_ADDRESS,
     },
@@ -297,7 +308,9 @@ export function useLiquityV1Opened({
     label: "Debt",
     changed: debtChanged,
     value: {
-      before: debtShowBefore ? fig(fmtLusd(s.debtBefore), debtBeforeProv(coords), s.debtBefore) : undefined,
+      before: debtShowBefore
+        ? fig(fmtLusd(s.debtBefore), debtBeforeProv(coords), s.debtBefore, exactAbs(ctx.debtBefore))
+        : undefined,
       delta:
         debtShowBefore && !ends
           ? {
@@ -305,9 +318,12 @@ export function useLiquityV1Opened({
               n: Math.abs(s.debtDelta),
               sign: s.debtDelta >= 0 ? "+" : "−",
               info: debtDeltaProv(coords, { after: ctx.debtAfter, before: ctx.debtBefore }),
+              value: exactAbs(ctx.debtDelta),
             }
           : undefined,
-      ...(ends ? { closed: CLOSED } : { after: fig(fmtLusd(s.debtAfter), debtAfterProv(coords), s.debtAfter) }),
+      ...(ends
+        ? { closed: CLOSED }
+        : { after: fig(fmtLusd(s.debtAfter), debtAfterProv(coords), s.debtAfter, exactAbs(ctx.debtAfter)) }),
       icon: DEBT_SYMBOL,
     },
     sub:
@@ -434,7 +450,10 @@ function RedemptionOutcome({
     <div className="mx-5 my-2 space-y-1 rounded-xl bg-[var(--event-cell,var(--background))] px-4 py-3">
       <Row label="ETH to the redeemer">
         {/* Each leg keys on the exact figure the head registers. */}
-        <P info={redemptionLegProv(coords, "redeemer", legVals)} value={formatExact(split.ethToRedeemer)}>
+        <P
+          info={redemptionLegProv(coords, "redeemer", legVals)}
+          value={exactAbs(split.ethToRedeemerExact, split.ethToRedeemer)}
+        >
           {fmtEth(split.ethToRedeemer)} {COLLATERAL_SYMBOL}
         </P>{" "}
         for {fmtLusd(split.lusdRedeemed)} {DEBT_SYMBOL}
@@ -443,7 +462,7 @@ function RedemptionOutcome({
         <Row label="ETH left to the owner (surplus pool)">
           <P
             info={redemptionLegProv(coords, "surplus", legVals)}
-            value={formatExact(surplus?.surplus ?? split.ethSurplus)}
+            value={surplus ? exactAbs(formatUnitsExact(surplus.surplusRaw, 18)) : formatExact(split.ethSurplus)}
           >
             {fmtEth(surplus?.surplus ?? split.ethSurplus)} {COLLATERAL_SYMBOL}
           </P>
