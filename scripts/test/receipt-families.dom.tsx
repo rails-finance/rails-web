@@ -976,12 +976,13 @@ function momentFixture(unit: boolean) {
     rowUsd: 2320.496 * k,
     rowPrice: 2900.62,
   });
+  // 2,000.496 BOLD: to the cent 2,000.50, so the carry cell and the total each read $2,001.
   const bold = momentAsset("debt", "BOLD", {
-    recorded: 2000.8,
-    tokens: 2001.123456,
+    recorded: 2000.2,
+    tokens: 2000.496,
     usd: null,
     price: null,
-    rowUsd: 2001.12,
+    rowUsd: 2000.5,
     rowPrice: 1.000161714,
   });
   const moment = {
@@ -994,7 +995,7 @@ function momentFixture(unit: boolean) {
     accrual: { rate: 5.9, seconds: 5 * 86_400, factor: 1.000161714 },
     sides: {
       collateral: { assets: [weth, wsteth], face: false, priced: true, held: 5406.916 * k },
-      debt: { assets: [bold], face: !unit, priced: true, held: 2001.123456 * k },
+      debt: { assets: [bold], face: !unit, priced: true, held: 2000.496 * k },
     },
   };
   const model = {

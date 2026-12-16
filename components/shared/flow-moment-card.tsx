@@ -522,9 +522,10 @@ export function FlowMomentCard({
           l.usd && shownFor(a)
             ? usdFig(provs.totalUsd ?? totalProv, a.usd!)
             : s.face
-              ? // At its $1 face the dollars are the tokens: the amount's figure, under its receipt.
+              ? // At its $1 face the dollars are the tokens: the amount's figure, under its receipt, its face
+                // the cents in whole dollars as the total's is.
                 {
-                  text: wholeUsd(a.tokens, unit),
+                  text: wholeUsd(centsOf(a.tokens), unit),
                   info: provs.totalTokens,
                   value: l.tokens?.after ?? fmtPositionAmount(a.tokens),
                   symbol: a.symbol,

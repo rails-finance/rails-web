@@ -236,7 +236,7 @@ export function liquityForkSheet({
   const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
   const debtMoveProv: Provenance = {
     kind: "derived",
-    summary: `Debt (${debtSym}) this event moved, in US dollars. The ${debtSym} at its $1 face.`,
+    summary: `Debt (${debtSym}) this event moved, in US dollars. The debt at its $1 face.`,
     formula: `${debtSym} × $1`,
   };
 
@@ -366,7 +366,7 @@ export function liquityForkSheet({
         ...faceParts(upfrontFee),
         info: {
           kind: "derived",
-          summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The ${debtSym} at its $1 face.`,
+          summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The debt at its $1 face.`,
           formula: "upfront fee × $1",
           inputs: faceRows(debtSym, upfrontFee, { label: "upfront fee" }),
         },
@@ -414,7 +414,7 @@ export function liquityForkSheet({
   // The interest's and the debt before's dollars at the $1 face, each under its own receipt.
   const accrualUsdProv: Provenance = {
     kind: "derived",
-    summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The ${debtSym} at its $1 face.`,
+    summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The debt at its $1 face.`,
     formula: `${debtSym} × $1`,
     inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
   };

@@ -13,6 +13,11 @@ test("a dollar face in whole dollars over its cents takes no notation link, a ze
   assert.equal(notationApplies("$1,235", "$1,234.50"), false);
   assert.equal(notationApplies("No change", "$0.00"), false);
   assert.equal(notationApplies("$2,001", "2,001.12"), false);
+  // A bare value grouped or not, and one past the cent, rounded to the cent first.
+  assert.equal(notationApplies("$235", "234.50"), false);
+  assert.equal(notationApplies("$1,235", "1234.50"), false);
+  assert.equal(notationApplies("$1,235", "1,234.50"), false);
+  assert.equal(notationApplies("$2,001", "2,000.496"), false);
   assert.equal(notationApplies("▼ $1,000", "−$999.90"), false);
   assert.equal(notationApplies("▲ $1,000", "$999.90"), false);
 });
@@ -39,4 +44,7 @@ test("a whole-dollar face is its value's rounding only at the same sign and the 
   // A $1-face token's dollar cell: "$2,001" over the amount "2,001.12".
   assert.equal(isWholeDollarsOf("$2,201", "2,200.88"), true);
   assert.equal(isWholeDollarsOf("2,201", "2,200.88"), false);
+  // 2,000.496 to the cent is 2,000.50, whole dollars $2,001; Math.round of the raw value gives 2,000.
+  assert.equal(isWholeDollarsOf("$2,001", "2000.496"), true);
+  assert.equal(isWholeDollarsOf("$2,000", "2000.496"), false);
 });

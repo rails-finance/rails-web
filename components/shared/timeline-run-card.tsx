@@ -758,7 +758,7 @@ export function sheetSideBullets(sheet: EventSheet | undefined, covered: Set<str
           </>,
         );
     } else if (s.before?.usd && "text" in s.total && !same(s.before.usd, s.total)) {
-      // Two faces that read alike ($2,001 and $2,001) print their cents.
+      // Two faces that read alike print their cents.
       const [from, to] =
         s.before.usd.text === s.total.text && s.before.usd.cents != null && s.total.cents != null
           ? [

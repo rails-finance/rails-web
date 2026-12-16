@@ -336,7 +336,7 @@ const REPEATS = {
     ["WETH held at the close", "$3,086.42"],
     ["WETH interest to the close", "$86.42"],
     // A $1-face debt's dollar cell is its amount's figure.
-    ["BOLD owed at the close", "2,001.12"],
+    ["BOLD owed at the close", "2,000.50"],
   ],
   "flow-moment-unit|page": [["WETH held at the close", "3,086.420000"]],
   "liquity-v2-carry": [["Upfront Borrowing Fee (BOLD) added to the debt by this event", "$1.99"]],
@@ -788,9 +788,15 @@ test("the quiet-day moment card keys each dollar cell on its cents, and a token-
       // 2,320.496 in cents is 2,320.50: the face is $2,321.
       "collateral/asset-wstETH $2,321 = $2,320.50",
       "collateral/total $5,407 = $5,406.92",
-      "debt/asset-BOLD $2,001 = 2,001.12 BOLD",
-      "debt/total $2,001 = $2,001.12",
+      "debt/asset-BOLD $2,001 = 2,000.50 BOLD",
+      "debt/total $2,001 = $2,000.50",
     ]);
+    // A $1-face side of one asset: its carry cell and its total state one figure, so their faces agree (2,000.496
+    // BOLD reads $2,001 in both).
+    const faces = (site) => [
+      ...new Set(usd.entries.filter((e) => e.sheet === site && /\$/.test(e.display)).map((e) => e.display)),
+    ];
+    assert.deepEqual(faces("debt/asset-BOLD"), faces("debt/total"));
     const unit = await collectFamilyCard(run.page, "flow-moment-unit|page");
     assert.equal(unit.error, undefined);
     assert.deepEqual(sheetFigures(unit.entries, / USDC$/), [
