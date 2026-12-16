@@ -455,9 +455,9 @@ position_words:
   closed_lead_owner_undated: |-
     The owner closed this Trove life.
   redemptions_took: |-
-    Redemptions took {eth_taken} ETH over this life.
+    Redemptions took {eth_taken} ETH from the Trove over this life.
   redemption_took: |-
-    A redemption took {eth_taken} ETH.
+    A redemption took {eth_taken} ETH from the Trove.
   owner_took_back: |-
     The owner took back {eth_back} ETH.
   owner_took_back_rest: |-

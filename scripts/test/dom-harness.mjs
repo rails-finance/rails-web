@@ -29,7 +29,7 @@ export function railHoverRules() {
 }
 
 /** A content .yaml file (content/<protocol>/*.yaml) as the module the app's loader makes of it. */
-const yamlContent = {
+export const yamlContent = {
   name: "yaml-content",
   setup(build) {
     const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
