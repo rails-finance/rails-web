@@ -4,10 +4,11 @@
 //
 // Inside one event card the key compares values without their sign and their thousands separators: a head
 // states a change bare where its verb gives the direction ("Repaid 1,234.5"), signed where it does not, and
-// the card's cells state the same change signed and grouped as their own grammar does. One event's figure
+// the card's cells state the same change signed and grouped, as the cell grammar does. One event's figure
 // under one label is one figure whatever sign it wears, and a repeat that names no token (an explanation's
-// echo) is the figure under its label and value that does. A page-level scope spans many events and keeps the
-// strict key. Nothing is rounded, and trailing zeros stay as they are.
+// echo) takes the symbol of the figure under the same label and value. A figure in no token (`""`) takes
+// none. A card spanning several events (a run, a group) and a page-level scope keep the strict key. Nothing is
+// rounded, and trailing zeros stay as they are.
 
 /** A registered figure as the key reads it. */
 export interface KeyedFigure {
@@ -30,10 +31,10 @@ export function receiptKey(label: string, value: string, symbol: string | null |
   return `${label}|${eventScoped ? eventScopedValue(value) : value}|${symbol ?? ""}`;
 }
 
-/** `f`'s key among the figures registered beside it. In an event's registry a figure with no symbol takes the
- *  symbol of the first figure with its label and value that names one. */
+/** `f`'s key among the figures registered beside it. In an event's registry a figure whose symbol is unset
+ *  (null) takes the symbol of the first figure with its label and value that names one; `""` stays as it is. */
 export function receiptKeyAmong(f: KeyedFigure, all: readonly KeyedFigure[], eventScoped: boolean): string {
-  if (!eventScoped || f.symbol) return receiptKey(f.label, f.value, f.symbol, eventScoped);
+  if (!eventScoped || f.symbol != null) return receiptKey(f.label, f.value, f.symbol, eventScoped);
   const value = eventScopedValue(f.value);
   const twin = all.find((x) => x.symbol && x.label === f.label && eventScopedValue(x.value) === value);
   return receiptKey(f.label, f.value, twin?.symbol, true);

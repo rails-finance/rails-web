@@ -61,7 +61,8 @@ export function compoundV2EchoFor(
 ): ProseEcho | null {
   const sym = ctx.marketSymbol;
   const cSym = COMPOUND_V2_MARKET_BY_KEY[ctx.market]?.cSymbol ?? `c${sym}`;
-  const signed = (human?: string) => chainTruthDeltaValue(Number(human ?? 0), false);
+  // The digits from the decimal string the head and the detail grid key on.
+  const signed = (human?: string) => chainTruthDeltaValue(Number(human ?? 0), false, human);
   switch (key) {
     case "delta":
       return ctx.eventType === "mint" ||

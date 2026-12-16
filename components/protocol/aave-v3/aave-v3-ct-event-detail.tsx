@@ -35,6 +35,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import {
   chainTruthDeltaValue,
   reconstructTransition,
+  signedDecimal,
   type ChainTruthStat,
 } from "@/components/shared/chain-truth-event";
 import type { EventCells, EventLedgerCellSpec } from "@/components/shared/event-cells";
@@ -81,7 +82,7 @@ import {
   buildLiquidationForensics,
   type AtBlockPricePill,
 } from "@/components/shared/liquidation-forensics";
-import { signedAmount } from "./aave-v3-ct-event-header";
+import { signedAmountRaw } from "./aave-v3-ct-event-header";
 import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
 import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet } from "./aave-family-sheet";
 import type { GroupLane } from "@/components/shared/group-sheet";
@@ -363,7 +364,7 @@ export function useAaveV3EventBody({
       const n = Number(a.change ?? "0");
       return {
         label: a.label,
-        value: chainTruthDeltaValue(n, false),
+        value: chainTruthDeltaValue(n, false, a.change ?? undefined),
         display: `${n < 0 ? "−" : "+"}${formatCompact(Math.abs(n))}`,
         symbol: a.symbol,
         address: a.reserve,
@@ -460,7 +461,7 @@ export function useAaveV3EventBody({
         symbol: collSym,
         reserve: ctx.collateralAsset,
         side: "supply",
-        change: ctx.liquidatedCollateralAmount != null ? String(-Number(ctx.liquidatedCollateralAmount)) : null,
+        change: signedDecimal(-1, ctx.liquidatedCollateralAmount) ?? null,
         changeProv: seizedCollateralProv(
           collSym,
           coords,
@@ -480,7 +481,7 @@ export function useAaveV3EventBody({
         symbol: sym,
         reserve: ctx.reserve,
         side: "debt",
-        change: ctx.debtToCover != null ? String(-Number(ctx.debtToCover)) : null,
+        change: signedDecimal(-1, ctx.debtToCover) ?? null,
         changeProv: debtRepaidProv(sym, coords, ctx.raw?.debtToCover, ctx.origin?.debtToCover),
         principalAfter: ctx.debtAfter,
         principalRawAfter: ctx.raw?.debtAfter,
@@ -509,7 +510,7 @@ export function useAaveV3EventBody({
         symbol,
         reserve,
         side: debt ? "debt" : "supply",
-        change: String(swapLegSign(action) * Math.abs(Number(amount ?? "0"))),
+        change: signedDecimal(swapLegSign(action), amount ?? "0") ?? null,
         changeProv,
         principalAfter: after,
         principalRawAfter: rawAfter,
@@ -650,7 +651,7 @@ export function useAaveV3EventBody({
         symbol: sym,
         reserve: ctx.reserve,
         side: "supply",
-        change: String(signedAmount(ctx)),
+        change: signedAmountRaw(ctx) ?? null,
         changeProv: isTransfer
           ? transferDeltaProv(sym, ctx.eventType === "transfer_in" ? "in" : "out", coords)
           : assetsDeltaProv(sym, "supply", coords, ctx.raw?.amount, ctx.origin?.amount),
@@ -671,7 +672,7 @@ export function useAaveV3EventBody({
         symbol: sym,
         reserve: ctx.reserve,
         side: "debt",
-        change: String(signedAmount(ctx)),
+        change: signedAmountRaw(ctx) ?? null,
         changeProv: writtenOff
           ? writtenOffDebtProv(sym, coords, ctx.raw?.amount, ctx.origin?.amount)
           : assetsDeltaProv(sym, "debt", coords, ctx.raw?.amount, ctx.origin?.amount),

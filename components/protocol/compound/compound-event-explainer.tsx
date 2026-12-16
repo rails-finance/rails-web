@@ -93,7 +93,7 @@ export function compoundEchoFor(
   switch (key) {
     case "delta": {
       const info = movedDeltaProv(ctx.eventType, sym, coords);
-      return info ? { info, value: chainTruthDeltaValue(signedDelta, false), symbol: sym } : null;
+      return info ? { info, value: chainTruthDeltaValue(signedDelta, false, ctx.assetsDelta), symbol: sym } : null;
     }
     case "base_after":
       return ctx.baseAfter != null

@@ -1,9 +1,10 @@
 // One receipt per figure (rails-ops ui-jobs 1042). The key a receipt is known by (lib/shared/receipt-key.ts):
 // inside an event card the value is compared without its sign or thousands commas and a figure naming no
-// token takes its twin's symbol; a page-level scope keeps the strict key. The head's exact figure from the
-// decimal string carries every digit a transition's change does (receipt-keys.render.mjs, through tsx). In a
-// browser (dom-harness.mjs, receipt-keys.dom.tsx), a head figure and the opened card's repeat of it register
-// one key, through each path a repeat registers by. Run: npm test
+// token takes its twin's symbol; a card spanning several events and a page-level scope keep the strict key.
+// The head's exact figure from the decimal string carries all the digits a transition's change does
+// (receipt-keys.render.mjs, through tsx). In a browser (dom-harness.mjs, receipt-keys.dom.tsx), a head figure
+// and the opened card's repeat of it register one key, through each path a repeat registers by, and a run's
+// card keeps two events' figures apart. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -45,8 +46,15 @@ test("in an event's registry a figure naming no token takes the symbol of its la
   assert.equal(receiptKeyAmong(echo, all, true), receiptKeyAmong(cell, all, true));
   assert.notEqual(receiptKeyAmong(other, all, true), receiptKeyAmong(cell, all, true));
   assert.notEqual(receiptKeyAmong(echo, all, false), receiptKeyAmong(cell, all, false));
-  // A label of its own finds no twin.
+  // A label with no twin keeps no symbol.
   assert.equal(receiptKeyAmong({ ...echo, label: "Debt after" }, all, true), "Debt after|12.5|");
+});
+
+test("a figure in no token (an empty symbol) takes no twin's symbol", () => {
+  const cell = { label: "Shares", value: "7", symbol: "WETH" };
+  const bare = { label: "Shares", value: "7", symbol: "" };
+  assert.equal(receiptKeyAmong(bare, [cell, bare], true), "Shares|7|");
+  assert.notEqual(receiptKeyAmong(bare, [cell, bare], true), receiptKeyAmong(cell, [cell, bare], true));
 });
 
 test("an 18-decimal change: the head's exact from its decimal string and the transition cell's change are one string", () => {
@@ -77,6 +85,7 @@ const CARDS = {
   "stat-cell": ["Amount borrowed"],
   sheet: ["Collateral deposited"],
   cow: ["Sold", "Bought"],
+  aave: ["The WETH this operation moved on the supplied side"],
 };
 
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1.
@@ -109,6 +118,11 @@ test("a head figure and the opened card's repeat of it register one receipt key,
         assert.equal(new Set(of.map((e) => e.key)).size, 1, `${card}: ${label} → ${JSON.stringify(of)}`);
       }
     }
+    // A run's card holds a +100 and a −100 USDC from two events under one label: two receipts.
+    await page.locator('[data-receipt-card="run"] [data-prov-pickable]').first().click();
+    const run = (await page.evaluate(() => window.probe.receipts())).filter((e) => e.label === "USDC moved");
+    assert.equal(run.length, 2, JSON.stringify(run));
+    assert.equal(new Set(run.map((e) => e.key)).size, 2, `run: ${JSON.stringify(run)}`);
   } finally {
     await browser.close();
   }

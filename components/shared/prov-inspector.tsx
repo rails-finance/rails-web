@@ -149,9 +149,25 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   // While pinned, the figure holds the locator pill on every rendered
   // instance — the value and its popover read as the two ends of one
   // selection.
+  // The key is read again as the registry changes: a figure naming no token
+  // takes its twin's symbol once the twin registers (a card opened after the
+  // pick), and the pill moves to the instances that key now names.
   useEffect(() => {
-    const { registry, key } = pin;
-    return locateEntries(() => registry.getEntries().filter((x) => receiptKeyIn(registry, x) === key));
+    const { registry, entry } = pin;
+    const locate = () => {
+      const key = receiptKeyIn(registry, entry);
+      const targets = registry.getEntries().filter((x) => receiptKeyIn(registry, x) === key);
+      return locateEntries(() => targets);
+    };
+    let release = locate();
+    const unsubscribe = registry.subscribe(() => {
+      release();
+      release = locate();
+    });
+    return () => {
+      unsubscribe();
+      release();
+    };
   }, [pin]);
 
   // Anchor to the clicked value; below it when there's room, above when not,

@@ -638,7 +638,8 @@ export function aaveRowSheet({
     const moved = mine.filter((b) => Number(b.change) !== 0);
     const rows: SheetRow[] = moved.map((b) => {
       const n = Number(b.change);
-      const mag = String(Math.abs(n));
+      // The magnitude as the decimal string the head keys on.
+      const mag = b.change.trim().replace(/^[-+]/, "");
       return {
         key: `event-${b.symbol}`,
         label: moved.length > 1 ? `${label} · ${b.symbol}` : label,

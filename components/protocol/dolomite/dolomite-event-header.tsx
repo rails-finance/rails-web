@@ -78,6 +78,7 @@ export function dolomiteHeadSpec({
   if (d !== 0)
     deltas.push({
       value: d,
+      raw: ctx.weiDelta ?? undefined,
       symbol: sym,
       address: ctx.marketToken ?? soleFlowAddress(flows, sym),
       prov: movedDeltaProv(ctx.eventType, sym, coords, raw),

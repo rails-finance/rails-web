@@ -117,7 +117,7 @@ export function PendleEventCard({
   const cells: EventCellSpec[] = legs.map(({ l, tok }) => {
     const out = l.amount.startsWith("-");
     const raw = out ? l.amount.slice(1) : l.amount;
-    // The head's figure for the leg, every digit from the decimal string (chainTruthDeltaValue), so the head and
+    // The head's figure for the leg, all its digits from the decimal string (chainTruthDeltaValue), so the head and
     // the cell are one receipt.
     const decimal = exact(raw, tok.decimals);
     return {

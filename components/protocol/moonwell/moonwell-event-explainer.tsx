@@ -50,7 +50,7 @@ export function moonwellLearnMoreContent(ctx: MoonwellContext, coords: MoonwellC
 function echoFor(key: MoonwellEchoKey, ctx: MoonwellContext, coords: MoonwellCoords): ProseEcho | null {
   const sym = ctx.marketSymbol ?? MOONWELL_WORDS.the_asset;
   const mSym = coords.marketLabel ?? `m${sym}`;
-  const mDelta = chainTruthDeltaValue(Number(ctx.mTokensDelta), false);
+  const mDelta = chainTruthDeltaValue(Number(ctx.mTokensDelta), false, ctx.mTokensDelta ?? undefined);
   switch (key) {
     case "amount":
       return {

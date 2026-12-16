@@ -84,7 +84,7 @@ export function CowTradeCard({
 }) {
   const sold = amountNumber(trade.sellAmount, sell.decimals);
   const bought = amountNumber(trade.buyAmount, buy.decimals);
-  // The amounts as decimal strings: the head states their every digit, and Sold and Bought key on the head's
+  // The amounts as decimal strings: the head carries all their digits, and Sold and Bought key on the head's
   // figure (chainTruthDeltaValue), so each amount is one receipt.
   const soldExact = exactAmount(trade.sellAmount, sell.decimals);
   const boughtExact = exactAmount(trade.buyAmount, buy.decimals);

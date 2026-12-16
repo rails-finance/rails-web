@@ -1007,7 +1007,7 @@ export const receiptKeyIn = (registry: ReceiptRegistry, e: ProvReceiptEntry): st
     value: x.value,
     symbol: x.symbol,
   });
-  if (!registry.eventScoped || e.symbol) return receiptKeyAmong(keyed(e), [], registry.eventScoped);
+  if (!registry.eventScoped || e.symbol != null) return receiptKeyAmong(keyed(e), [], registry.eventScoped);
   return receiptKeyAmong(keyed(e), registry.getEntries().map(keyed), true);
 };
 

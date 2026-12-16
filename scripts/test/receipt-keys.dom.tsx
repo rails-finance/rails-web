@@ -1,7 +1,8 @@
 // The browser entry receipt-keys.test.mjs bundles: one opened event card per path a figure's repeat registers
 // through, each with a head figure the opened card states again. The stat cells (chain-truth-cells.tsx), the
-// stat cells Compound and Moonwell use (chain-truth-stat-cell.tsx), the balance sheet (event-sheet.tsx), and a
-// CoW trade's own cells (cow-trade-card.tsx). `probe.arm()` arms the page inspector; after a pick,
+// stat cells Compound and Moonwell use (chain-truth-stat-cell.tsx), the balance sheet (event-sheet.tsx), a
+// CoW trade's cells (cow-trade-card.tsx), and an Aave V3 withdrawal of 0.099768069981042666 WETH through its
+// head and body builders. A card with no event (a run's summary) holds two events' figures and keys them strictly. `probe.arm()` arms the page inspector; after a pick,
 // `probe.receipts()` answers the picked card registry's entries (label, value, symbol, echo) and the key each
 // is known by, so the test can count the receipts one figure registers.
 import { createElement as h, type ReactNode } from "react";
@@ -19,7 +20,10 @@ import { useChainTruthCells } from "@/components/shared/chain-truth-cells";
 import { useStatCells } from "@/components/shared/chain-truth-stat-cell";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
-import { provInspector, receiptKeyIn, receiptLabel, type Provenance } from "@/components/shared/provenance";
+import { useAaveV3HeadSpec } from "@/components/protocol/aave-v3/aave-v3-ct-event-header";
+import { useAaveV3EventBody } from "@/components/protocol/aave-v3/aave-v3-ct-event-detail";
+import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
+import { Prov, provInspector, receiptKeyIn, receiptLabel, type Provenance } from "@/components/shared/provenance";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 
@@ -127,7 +131,7 @@ function SheetCard() {
   return h(EventCard, { slots: slots("sheet", head, { cells: { none: "" }, sheet }), avatar: null, detailOpen: true });
 }
 
-/** cow-trade-card.tsx: a trade's Sold and Bought in the head and in its own cells. Bought carries 19 significant
+/** cow-trade-card.tsx: a trade's Sold and Bought in the head and in its cells. Bought carries 19 significant
  *  digits, more than a float holds. */
 function CowCard() {
   const sell = { address: "0x23878914efe38d27c4d67ab83ed1b93a74d4086a", symbol: "USDC", decimals: 6 };
@@ -156,11 +160,62 @@ function CowCard() {
   });
 }
 
+/** aave-v3-ct-event-header.tsx and -detail.tsx: a withdrawal of 18 significant digits, the head's figure and the
+ *  Supplied cell's change from the same decimal string. */
+function AaveCard() {
+  const ctx: AaveV3Context = {
+    eventType: "withdraw",
+    amount: "0.099768069981042666",
+    reserveSymbol: "WETH",
+    reserve: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+    supplyBefore: "1.599768069981042666",
+    supplyAfter: "1.5",
+  };
+  const txHash = `0x${"ef".repeat(32)}`;
+  const head = useAaveV3HeadSpec({ ctx, txHash, blockNumber: 20_000_001 });
+  const body = useAaveV3EventBody({ ctx, txHash, blockNumber: 20_000_001 });
+  return h(EventCard, {
+    slots: slots("aave", head, { cells: body.cells, sheet: body.sheet ?? undefined }),
+    avatar: null,
+    detailOpen: true,
+  });
+}
+
+/** A run's summary (timeline-run-card.tsx): a card with no event, its head a +100 and a −100 USDC from two
+ *  events under one receipt label. */
+function RunCard() {
+  const moved = prov("USDC moved — a member event's amount.");
+  const row = h(
+    "div",
+    null,
+    h(Prov, { info: moved, value: "+100", symbol: "USDC", children: "+100" }),
+    " ",
+    h(Prov, { info: moved, value: "−100", symbol: "USDC", children: "−100" }),
+  );
+  return h(EventCard, {
+    slots: {
+      spine: { icon: "no-change", isLast: true },
+      head: { row },
+      caption: "Run",
+      cells: { none: "A run's figures are its members'." },
+      ledgers: OFF,
+      explainer: { body: null },
+      learnMore: OFF,
+    },
+    avatar: null,
+    detailOpen: true,
+    group: "summary",
+    nameKey: "run",
+  });
+}
+
 const cards: Record<string, () => ReactNode> = {
   "stat-cells": StatCellsCard,
   "stat-cell": StatCellCard,
   sheet: SheetCard,
   cow: CowCard,
+  aave: AaveCard,
+  run: RunCard,
 };
 
 const root = createRoot(document.getElementById("root")!);

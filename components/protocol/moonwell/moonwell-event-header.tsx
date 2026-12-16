@@ -130,6 +130,7 @@ export function useMoonwellHeadSpec({
     if (d !== 0)
       deltas.push({
         value: d,
+        raw: ctx.mTokensDelta ?? undefined,
         symbol: mSym,
         prov: transferAmountProv(mSym, ctx.eventType === "transfer_in" ? "in" : "out", coords),
         suffix: mSym,
