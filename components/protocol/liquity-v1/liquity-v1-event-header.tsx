@@ -20,7 +20,7 @@ import {
   collDeltaProv,
   debtDeltaProv,
   closeRepaidProv,
-  drawReceivedProv,
+  receivedProv,
   redemptionLegProv,
   type LiquityV1Coords,
 } from "@/lib/liquity-v1/event-provenance";
@@ -34,7 +34,9 @@ import {
   LIQUIDATION_COLL_VERB,
   LIQUIDATION_DEBT_VERB,
   LIQUITY_V1_RESERVE,
+  drawOf,
   lessReserveExact,
+  type LiquityV1DrawRead,
   redemptionSplit,
   surplusValue,
 } from "@/lib/liquity-v1/event-figures";
@@ -47,7 +49,11 @@ import { formatDate } from "@/lib/date";
 
 /** Each side's signed change with its receipt, a redemption's legs debt
  *  first: the title's amounts, and the spine's warning legs. */
-function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainTruthDelta[] {
+function liquityV1Deltas(
+  ctx: LiquityV1Context,
+  coords: LiquityV1Coords,
+  read?: LiquityV1DrawRead | null,
+): ChainTruthDelta[] {
   const deltas: ChainTruthDelta[] = [];
 
   // A redemption borrows the V2 grammar, debt first: debt "Cleared", collateral
@@ -112,6 +118,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
   // A close takes the debt less the 200 LUSD reserve from the owner's wallet;
   // the GasPool burns the reserve.
   const isClose = ctx.eventType === "closeTrove";
+  const draw = perAxis ? drawOf(ctx, read) : null;
   if (debt !== 0 && isClose) {
     const repaid = Math.max(0, Math.abs(debt) - LIQUITY_V1_RESERVE);
     deltas.push({
@@ -121,15 +128,16 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
       address: LIQUITY_V1_ADDRESSES.LUSD,
       prov: closeRepaidProv(coords, ctx.debtBefore),
     });
-  } else if (debt > 0 && perAxis && ctx.lusdReceived != null && ctx.borrowingFee != null) {
-    // An open or draw states what the owner received; the receipt names the
+  } else if (draw) {
+    // An open or draw states what the owner received (the read's LUSD minted
+    // once it lands, as the sheet and the notes do); the receipt names the
     // borrowing fee and, on an open, the 200 LUSD gas compensation.
     deltas.push({
-      value: Number(ctx.lusdReceived),
-      raw: ctx.lusdReceived,
+      value: Number(draw.received),
+      raw: draw.received,
       symbol: DEBT_SYMBOL,
       address: LIQUITY_V1_ADDRESSES.LUSD,
-      prov: drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: ctx.borrowingFee, open: isOpen }),
+      prov: receivedProv(coords, ctx, draw),
       label: DEBT_VERB.borrow,
       axisVerb: true,
     });
@@ -212,7 +220,7 @@ export function liquityV1HeadSpec(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
   mode: "row" | "title" = "row",
-  opts: LiquityV1T1Options = {},
+  opts: LiquityV1T1Options & { read?: LiquityV1DrawRead | null } = {},
 ): ChainTruthRowSpec {
   const isOpen = ctx.eventType === "openTrove";
   const isRedemption = ctx.eventType === "redemption";
@@ -232,7 +240,7 @@ export function liquityV1HeadSpec(
       deltas: [],
     };
   }
-  const deltas = liquityV1Deltas(ctx, coords);
+  const deltas = liquityV1Deltas(ctx, coords, opts.read);
   const isAdjust = ctx.eventType === "adjustTrove";
   return {
     sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },

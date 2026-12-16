@@ -300,6 +300,8 @@ words:
     Borrowing fee
   sheet_reserve: |-
     Liquidation reserve
+  sheet_redistribution: |-
+    Redistribution
   sheet_closed: |-
     Closed
   sheet_no_price: |-
@@ -343,6 +345,8 @@ words:
     A one-off borrowing fee this draw added to the Trove's debt, from BorrowerOperations' log.
   tip_debt_reserve: |-
     The 200 LUSD liquidation reserve: added to the debt when a Trove opens, burned when it closes or is fully redeemed.
+  tip_debt_redistribution: |-
+    The debt that liquidated Troves passed to this one, applied in this transaction: the debt added less the LUSD the owner received, the borrowing fee and, on an open, the liquidation reserve.
   # The liquidation reserve's panel beside Debt, on every event from the open
   # to the close, the liquidation or the full redemption (rails-ops
   # TO-DO-ui-jobs 366): part of the debt, held by the GasPool.
@@ -554,12 +558,12 @@ templates:
     sentences:
       open.what:
         when: |-
-          the row does not carry the LUSD the owner received
+          neither the row nor the receipt read states the LUSD the owner received
         text: |-
           The owner opened the Trove with {coll_change} ETH of collateral and {debt_change} LUSD of debt.
       open.what_received:
         when: |-
-          the row carries the LUSD the owner received
+          the row or the receipt read states the LUSD the owner received
         text: |-
           The owner opened the Trove with {coll_change} ETH of collateral and received {received} LUSD.
     order:
@@ -610,12 +614,12 @@ templates:
           The owner withdrew {coll_change} ETH of collateral.
       borrow.what:
         when: |-
-          borrow, add_borrow, withdraw_borrow, where the row does not carry the LUSD received
+          borrow, add_borrow, withdraw_borrow, where neither the row nor the receipt read states the LUSD received
         text: |-
           The owner borrowed more, raising the debt by {debt_change} LUSD.
       borrow.what_received:
         when: |-
-          borrow, add_borrow, withdraw_borrow, where the row carries the LUSD received
+          borrow, add_borrow, withdraw_borrow, where the row or the receipt read states the LUSD received
         text: |-
           The owner borrowed {received} LUSD more.
       repay.what:

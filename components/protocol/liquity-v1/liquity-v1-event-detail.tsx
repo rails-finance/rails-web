@@ -40,6 +40,8 @@ import {
   ratioAtBlockProv,
   borrowingFeeProv,
   lusdReceivedProv,
+  receivedProv,
+  drawRedistributedProv,
   reserveProv,
   ownerRepaidProv,
   liqSeizedUsdProv,
@@ -54,6 +56,7 @@ import {
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import {
   LIQUITY_V1_RESERVE,
+  drawOf,
   fmtEth,
   fmtLusd,
   fmtPct,
@@ -254,12 +257,17 @@ export function useLiquityV1Opened({
   const fee = read?.borrowingFee != null ? Number(read.borrowingFee) : null;
   const received = read ? Number(read.lusdMintedToOwner) : null;
   const ownerBurned = read ? Number(read.lusdBurnedFromOwner) : null;
+  // The draw's parts as the head and the sheet state them, with the read in hand.
+  const draw = read ? drawOf(ctx, read) : null;
   const debtLines: ReactNode[] = [];
   if (s.debtDelta > EPS && read) {
     if (received != null && received > EPS)
       debtLines.push(
         <span key="recv">
-          <P info={lusdReceivedProv(coords, read.lusdMintedToOwner)} value={exactAbs(read.lusdMintedToOwner)}>
+          <P
+            info={draw ? receivedProv(coords, ctx, draw) : lusdReceivedProv(coords, read.lusdMintedToOwner)}
+            value={exactAbs(read.lusdMintedToOwner)}
+          >
             {fmtLusd(received)}
           </P>{" "}
           received
@@ -273,6 +281,23 @@ export function useLiquityV1Opened({
           </P>{" "}
           fee
           {received != null && received > EPS && fee > 0 && <> ({fmtPct(fee / received)})</>}
+        </span>,
+      );
+    if (draw?.redistributed)
+      debtLines.push(
+        <span key="redist">
+          <P
+            info={drawRedistributedProv(coords, {
+              debtAdded: ctx.debtDelta,
+              fee: draw.fee,
+              open: isOpen,
+              received: draw.received,
+            })}
+            value={exactAbs(draw.redistributed)}
+          >
+            {fmtLusd(Number(draw.redistributed))}
+          </P>{" "}
+          redistributed
         </span>,
       );
     if (isOpen && Number(read.reserveMinted) > EPS)

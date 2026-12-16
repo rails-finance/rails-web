@@ -47,6 +47,7 @@ import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-
 import { liquityV1HeadSpec } from "@/components/protocol/liquity-v1/liquity-v1-event-header";
 import { useLiquityV1Opened } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
 import { useLiquityV1Sheet } from "@/components/protocol/liquity-v1/liquity-v1-sheet";
+import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
 import { EventSheetView, sheetUsd, type EventSheet } from "@/components/shared/event-sheet";
 import { sheetSideBullets } from "@/components/shared/timeline-run-card";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
@@ -250,6 +251,13 @@ const V1_CTX_FEE = "21.609938271605493827";
 const V1_DRAW_RECOVERY = TX(69);
 const V1_RECOVERY_RECEIVED = "3456.789012345678901234";
 const V1_CLAIM = TX(70);
+// A draw that applied a liquidated Trove's redistribution in the same transaction (TX(74)): the row's debt added
+// holds the LUSD minted, the fee and the redistributed debt, so the row's received (debt added less the fee)
+// overstates the read's LUSD minted by the redistribution.
+const V1_DRAW_REDIST = TX(74);
+const V1_REDIST_MINTED = "3000.123456789012345678";
+const V1_REDIST_FEE = "15.000617283945061728";
+const V1_REDIST_DEBT = "12.345678901234567891";
 const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
   txHash: tx,
   blockNumber: 20_000_066,
@@ -275,6 +283,7 @@ ANSWERS.push([
     if (tx === V1_DRAW_CTX) return v1Read(tx, { borrowingFee: V1_CTX_FEE, lusdMintedToOwner: V1_CTX_RECEIVED });
     if (tx === V1_DRAW_RECOVERY) return v1Read(tx, { lusdMintedToOwner: V1_RECOVERY_RECEIVED });
     if (tx === V1_CLAIM) return v1Read(tx, {});
+    if (tx === V1_DRAW_REDIST) return v1Read(tx, { borrowingFee: V1_REDIST_FEE, lusdMintedToOwner: V1_REDIST_MINTED });
     return null;
   },
 ]);
@@ -1001,6 +1010,43 @@ CARDS["liquity-v2"] = () =>
     }),
   } as never);
 
+// A Liquity V2 close that applied a pending redistribution (an operation that is neither an adjust nor a redistribution): the
+// log's collateral move is the Trove's whole collateral, the redistribution's share included, which the sheet's event
+// row states beside its Redistribution row; the head states the move plus the redistribution (after − before).
+CARDS["liquity-v2-close-redist"] = () =>
+  h(LiquityEventCard, {
+    event: ev(75, "liquity-v2-troves", {
+      eventType: "trove",
+      operation: "closeTrove",
+      troveId: "1",
+      collateralType: "WETH",
+      collateralPrice: 2500,
+      protocolName: "liquity-v2",
+      assetType: "BOLD",
+      stateBefore: lqState("2000.8", "1.5"),
+      stateAfter: lqState("0", "0"),
+      isInBatch: false,
+      isZombieTrove: false,
+      blockGrouping: { isGrouped: false, sameBlockCount: 1, sameBlockIndex: 1 },
+      troveOperation: {
+        annualInterestRate: 5,
+        debtIncreaseFromRedist: 10.5,
+        debtIncreaseFromUpfrontFee: 0,
+        debtChangeFromOperation: -2011.3,
+        collIncreaseFromRedist: 0.123456789012345678,
+        collChangeFromOperation: -1.623456789012345678,
+        raw: {
+          annualInterestRate: "50000000000000000",
+          debtIncreaseFromRedist: wad("10.5"),
+          debtIncreaseFromUpfrontFee: "0",
+          debtChangeFromOperation: wad("-2011.3"),
+          collIncreaseFromRedist: wad("0.123456789012345678"),
+          collChangeFromOperation: wad("-1.623456789012345678"),
+        },
+      },
+    }),
+  } as never);
+
 /** A Liquity V2 fork's adjustment, in the forks' flat shape. */
 const forkData = (eventType: string) => ({
   eventType,
@@ -1282,12 +1328,16 @@ function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string,
   const args = { ctx: event.context.data, txHash: event.txHash, blockNumber: event.blockNumber, wallet: event.wallet };
   const opened = useLiquityV1Opened(args);
   const sheet = useLiquityV1Sheet({ ...args, active: true });
+  // The card's head takes the receipt read as the card does once it opens.
+  const { read } = useLiquityV1EventReadState(event.txHash, event.wallet);
   const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
   const sheetView = sheet ? h(EventSheetView, { sheet, breakdown: true }) : null;
   const slots: EventCardSlots = {
     event: { id: event.id, family: "liquity-v1", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
     spine: { icon: "warning", isLast: true },
-    head: head ? liquityV1HeadSpec("Event", args.ctx, coords, "title") : ({ label: "Event", deltas: [] } as never),
+    head: head
+      ? liquityV1HeadSpec("Event", args.ctx, coords, "title", { read })
+      : ({ label: "Event", deltas: [] } as never),
     caption: "Event",
     ledgers: TEST_OFF,
     cells: opened.cells ?? [],
@@ -1329,6 +1379,25 @@ CARDS["liquity-v1-draw-ctx-cells"] = () =>
       debtAfter: "6344.397592592704259259",
       lusdReceived: V1_CTX_RECEIVED,
       borrowingFee: V1_CTX_FEE,
+    },
+  });
+// A draw that applied a redistribution (TX(74)): the row's received is the debt added less the fee, the
+// redistributed debt in it; the read's LUSD minted is not. The head, the sheet, the explanation and the notes state
+// the read's, and the redistributed debt is the sheet's and the notes' Redistribution.
+CARDS["liquity-v1-draw-redist-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 74,
+    head: true,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: "0",
+      debtDelta: "3027.469752974191975297",
+      collBefore: "3.5",
+      collAfter: "3.5",
+      debtBefore: "2000.8",
+      debtAfter: "5028.269752974191975297",
+      lusdReceived: "3012.469135690246913569",
+      borrowingFee: V1_REDIST_FEE,
     },
   });
 // A draw in Recovery Mode: no fee is charged and none logged, so the read's fee is null and the debt added is the

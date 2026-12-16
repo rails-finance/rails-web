@@ -99,6 +99,55 @@ export function lessReserveExact(ctx: LiquityV1Context): string | null {
   return d == null ? null : d.startsWith("-") ? "0" : d;
 }
 
+/** A draw's parts read as adding up to its debt added within this many LUSD. */
+const DRAW_TOLERANCE = 0.01;
+
+/** The receipt read's figures an open or a draw divides its debt by (lib/sources/chain/liquity-v1-event.ts). */
+export interface LiquityV1DrawRead {
+  lusdMintedToOwner: string;
+  borrowingFee: string | null;
+}
+
+/** What an open or a draw added to the debt, as decimal strings. */
+export interface LiquityV1Draw {
+  /** The LUSD the owner received. */
+  received: string;
+  /** The borrowing fee; "0" where the transaction logged none (Recovery Mode). */
+  fee: string;
+  /** Where the two come from: "read", the receipt's Transfer to the owner and its LUSDBorrowingFeePaid; "row",
+   *  the row's debt added less its fee and, on an open, the reserve. */
+  from: "read" | "row";
+  /** The debt the event added beyond the LUSD received, the fee and the reserve: a liquidated Trove's
+   *  redistribution, applied in the same transaction. Null where the parts add up to the debt added. */
+  redistributed: string | null;
+  /** The parts add up to no more than the debt added, so the sheet can list them as its rows. */
+  adds: boolean;
+}
+
+/** An open's or a draw's LUSD received and borrowing fee: the receipt read's once it lands (the LUSD minted to
+ *  the owner, which excludes redistributed debt the event applied), the row's before. Head, sheet, explanation and
+ *  notes take the received from here, so the card states one figure under that label. Null on any other event,
+ *  or where neither source states the received. */
+export function drawOf(ctx: LiquityV1Context, read?: LiquityV1DrawRead | null): LiquityV1Draw | null {
+  const isOpen = ctx.eventType === "openTrove";
+  if (!(isOpen || ctx.eventType === "adjustTrove") || !(num(ctx.debtDelta) > EPS)) return null;
+  const fromRead = read != null && num(read.lusdMintedToOwner) > EPS;
+  if (!fromRead && (ctx.lusdReceived == null || ctx.borrowingFee == null)) return null;
+  const received = fromRead ? read.lusdMintedToOwner : (ctx.lusdReceived as string);
+  const fee = fromRead ? (read.borrowingFee ?? "0") : (ctx.borrowingFee as string);
+  const lessReceived = decimalSub(ctx.debtDelta, received);
+  const lessFee = lessReceived == null ? null : decimalSub(lessReceived, fee);
+  const rest = lessFee == null ? null : decimalSub(lessFee, isOpen ? String(LIQUITY_V1_RESERVE) : "0");
+  const restN = rest == null ? NaN : Number(rest);
+  return {
+    received,
+    fee,
+    from: fromRead ? "read" : "row",
+    redistributed: rest != null && restN > DRAW_TOLERANCE ? rest : null,
+    adds: Number.isFinite(restN) && restN >= -DRAW_TOLERANCE,
+  };
+}
+
 /** A full redemption's surplus as its receipt keys it: the CollSurplusPool read's credit (wei) once it lands, the
  *  split's float before. The head and the notes key on this; the sheet's row reaches the same string. */
 export function surplusValue(ethSurplus: number, surplusRaw?: string | null): string {

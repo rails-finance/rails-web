@@ -271,11 +271,20 @@ const REPEATS = {
     ["Borrowing fee", "25.123456789012345678"],
     ["Borrowing fee, in USD", "$25.12"],
   ],
-  // The head, the sheet and the explanation key the received on the row's ctx, the debt cell's notes on the read.
+  // The head, the sheet, the explanation and the debt cell's notes key the received on the read once it lands.
   "liquity-v1-draw-ctx-cells": [
     ["LUSD the owner received", "4321.987654321098765432"],
     ["Borrowing fee", "21.609938271605493827"],
   ],
+  // A draw that applied a redistribution: the read's LUSD minted at every site, the redistributed debt on the sheet
+  // and in the notes.
+  "liquity-v1-draw-redist-cells": [
+    ["LUSD the owner received", "3000.123456789012345678"],
+    ["Borrowing fee", "15.000617283945061728"],
+    ["Debt redistributed to this Trove", "12.345678901234567891"],
+  ],
+  // A close that applied a redistribution: the collateral's event row in dollars, in both of the sheet's columns.
+  "liquity-v2-close-redist": [["WETH this event moved, in US dollars", "$4,058.64"]],
   // Recovery Mode: no fee logged, the debt added is the LUSD received.
   "liquity-v1-draw-recovery-cells": [["LUSD the owner received", "3456.789012345678901234"]],
   "liquity-v1-title|timeline": [
@@ -563,12 +572,14 @@ test("a Liquity V1 draw whose row carries the received and the fee states both a
     const r = await collectFamilyCard(page, "liquity-v1-draw-ctx-cells|timeline");
     assert.equal(r.error, undefined);
     const of = (label) => r.entries.filter((e) => e.label === label);
-    // The head and the sheet (TroveUpdated less the fee), the explanation's echo, and the debt cell's note (the
-    // Transfer the read found): one figure.
+    // The head, the sheet, the explanation's echo and the debt cell's note, all on the Transfer the read found once
+    // it lands: one figure.
     const got = of("LUSD the owner received");
-    const site = (e) => (e.via.includes("Transfer") ? "note" : e.echo ? "echo" : "row");
-    assert.deepEqual(got.map(site).sort(), ["echo", "note", "row", "row"]);
-    for (const e of got) assert.equal(eventScopedValue(e.value), received, `${site(e)}: ${e.value}`);
+    assert.equal(got.length, 4, got.map((e) => `${e.sheet ?? (e.echo ? "echo" : "head/note")} ${e.value}`).join(" | "));
+    for (const e of got) {
+      assert.equal(eventScopedValue(e.value), received, `${e.sheet ?? "off the sheet"}: ${e.value}`);
+      assert.match(e.via, /Transfer/);
+    }
     // The sheet's fee row and the note: the fee their receipts state is the log's decimal string.
     const fees = of("Borrowing fee");
     assert.equal(fees.length, 2);
@@ -580,6 +591,66 @@ test("a Liquity V1 draw whose row carries the received and the fee states both a
         `Borrowing fee ${e.value}${e.echo ? " (echo)" : ""}: the fee its receipt states`,
       );
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a Liquity V1 draw that applied a redistribution states the LUSD minted as the received at every site", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const minted = "3000.123456789012345678";
+    const redistributed = "12.345678901234567891";
+    const r = await collectFamilyCard(page, "liquity-v1-draw-redist-cells|timeline");
+    assert.equal(r.error, undefined);
+    const of = (label) => r.entries.filter((e) => e.label === label);
+    // The head, the sheet's Borrow row, the explanation's echo and the debt cell's note: the read's LUSD minted,
+    // never the row's debt added less the fee (3012.469135690246913569, the redistribution in it).
+    const got = of("LUSD the owner received");
+    assert.equal(got.length, 4, got.map((e) => `${e.sheet ?? (e.echo ? "echo" : "head/note")} ${e.value}`).join(" | "));
+    for (const e of got) assert.equal(eventScopedValue(e.value), minted, `${e.sheet ?? "off the sheet"}: ${e.value}`);
+    assert.equal(new Set(receiptKeysAmong(got, r.eventScoped)).size, 1);
+    // The redistributed debt under its label: the sheet's Redistribution row and the note.
+    const redist = of("Debt redistributed to this Trove");
+    assert.equal(redist.length, 2, redist.map((e) => `${e.sheet} ${e.value}`).join(" | "));
+    for (const e of redist) assert.equal(eventScopedValue(e.value), redistributed);
+    assert.ok(redist.some((e) => e.sheet === "debt/redistribution"));
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a Liquity V2 close that applied a redistribution: the sheet's event rows key on the figures they print", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const r = await collectFamilyCard(page, "liquity-v2-close-redist|timeline");
+    assert.equal(r.error, undefined);
+    // The event row prints the log's _collChangeFromOperation, the redistribution's share included, and keys on it.
+    const row = r.entries.filter((e) => e.sheet === "collateral/event" && !String(e.display).includes("$"));
+    assert.ok(row.length >= 1, `collateral/event: ${r.entries.map((e) => e.sheet).join(", ")}`);
+    for (const e of row) {
+      assert.equal(eventScopedValue(e.value), "1.623456789012345678", `${e.label}: ${e.display}`);
+      const face = eventScopedValue(String(e.display).replace(/\s*WETH$/, ""));
+      assert.ok(Math.abs(Number(face) - 1.623456789012345678) < 1e-4, `face ${e.display} against ${e.value}`);
+      assert.match(e.via, /_collChangeFromOperation/);
+      assert.doesNotMatch(e.via, /_collIncreaseFromRedist/);
+    }
+    // The debt's event row likewise: the move less the redistributed debt (2,011.3), keyed on that figure.
+    const debt = r.entries.filter((e) => e.sheet === "debt/event" && !String(e.display).includes("$"));
+    assert.ok(debt.length >= 1, `debt/event: ${r.entries.map((e) => e.sheet).join(", ")}`);
+    for (const e of debt) assert.equal(eventScopedValue(e.value), "2011.3", `${e.label}: ${e.display}`);
   } finally {
     await browser.close();
   }

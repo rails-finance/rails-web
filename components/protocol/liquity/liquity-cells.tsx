@@ -8,7 +8,7 @@
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
-import { formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatUsdValue } from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
@@ -780,7 +780,10 @@ export function useLiquityCells({
           ? L1_WORDS.borrow
           : L1_WORDS.repay
       : liquityL1Label(ctx);
-  const sheetCollCp = collCpOf(ctx, coords);
+  // The sheet's event row states the operation's move alone, beside its
+  // Redistribution row: where the touch applied one, its receipt is the log's
+  // _collChangeFromOperation; elsewhere the two agree and it is the head's.
+  const sheetCollCp = collCpOf(ctx, coords, { actOnly: (op?.collIncreaseFromRedist ?? 0) !== 0 });
   const sheetDebtCp = debtChangeProv(ctx, coords);
   const debtMoveProv: Provenance = {
     kind: "derived",
@@ -857,11 +860,11 @@ export function useLiquityCells({
       amount: {
         text: signed(opColl, formatColl(Math.abs(opColl))),
         symbol: collSym,
-        info:
-          sheetCollCp && Math.abs(Math.abs(sheetCollCp.change) - Math.abs(opColl)) < DUST_COLL
-            ? sheetCollCp.info
-            : collDeltaProv,
-        value: sheetCollCp?.value,
+        // The receipt and the value it keys on go together: the log's figure
+        // where it is the row's, the after − before otherwise.
+        ...(sheetCollCp && Math.abs(Math.abs(sheetCollCp.change) - Math.abs(opColl)) < DUST_COLL
+          ? { info: sheetCollCp.info, value: sheetCollCp.value }
+          : { info: collDeltaProv, value: formatExact(Math.abs(opColl)) }),
       },
       usd:
         priceNow > 0
@@ -997,11 +1000,11 @@ export function useLiquityCells({
       amount: {
         text: debtFig(opDebt),
         symbol: debtSym,
-        info:
-          sheetDebtCp && Math.abs(Math.abs(sheetDebtCp.change) - Math.abs(opDebt)) < DUST_DEBT
-            ? sheetDebtCp.info
-            : debtMoveProv,
-        value: sheetDebtCp?.value,
+        // The receipt and the value it keys on go together, as on the
+        // collateral's event row.
+        ...(sheetDebtCp && Math.abs(Math.abs(sheetDebtCp.change) - Math.abs(opDebt)) < DUST_DEBT
+          ? { info: sheetDebtCp.info, value: sheetDebtCp.value }
+          : { info: debtMoveProv, value: formatExact(Math.abs(opDebt)) }),
       },
       usd: { ...faceParts(opDebt), info: debtMoveProv },
       tip: TIP.debtEvent,
