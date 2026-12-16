@@ -553,7 +553,11 @@ export function aaveFamilySheet({
         : { none: "None" },
       change:
         hasCollateral && roomPrev != null
-          ? { text: changeText(roomUsd - roomPrev, (x) => sheetUsd(x)), info: sinceProv("Still borrowable change") }
+          ? {
+              text: changeText(roomUsd - roomPrev, (x) => sheetUsd(x)),
+              value: (roomUsd - roomPrev).toFixed(2),
+              info: sinceProv("Still borrowable change"),
+            }
           : null,
     },
   ];

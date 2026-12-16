@@ -12,8 +12,8 @@
 // read) is one figure, so it registers under one label.
 // Each card names the figures it states more than once (REPEATS): each registers at least twice under one key with
 // its exact value, so a site that stops registering, or registers a rounded figure, fails.
-// A dollar figure on the sheet keys on its cents (or its exact value): two figures whose whole dollars agree are two
-// receipts (ui-jobs 1047).
+// A non-zero dollar figure on the sheet keys on its cents (or its exact value): two figures whose whole dollars
+// agree are two receipts (ui-jobs 1047).
 // A label that names different figures by design is exempt only through ALLOW, two labels over one source only
 // through ALLOW_LABELS, each with its reason.
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1. Run: npm test
@@ -171,7 +171,7 @@ const REPEATS = {
     ["Collateral (WETH) moved by this operation", LONG],
     ["Debt this event moved in US dollars", "$0.33"],
   ],
-  // The debt before the event and after it, each $2,201 on the sheet: the carry row's figure repeats in the phone
+  // The debt before the event and after it each read $2,201 on the sheet; the carry row's figure repeats in the phone
   // column under its cents.
   "makerdao|page": [["Debt after the previous event in US dollars", "$2,200.88"]],
   frankencoin: [["collateral change this event made", LONG]],
