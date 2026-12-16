@@ -31,6 +31,7 @@ import type { FluidPositionView } from "@/components/protocol/fluid/fluid-positi
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFluidEvent } from "@/lib/shared/types/event-shape";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 import { settledNowProv, positionSigmaProv, fluidLifetimeFlowProv } from "@/lib/fluid/event-provenance";
 import { poolShareLabel } from "@/lib/fluid/asset-catalog";
 import { liveSettledProv } from "@/lib/fluid/live-provenance";
@@ -74,8 +75,8 @@ function replayFluidLifetime(events: BaseActivityEvent[]): FluidFlows {
     // own settled boundary reads — the operate buckets never see it, so the
     // voluntary and involuntary flows stay exclusive by construction.
     if (ctx.eventType === "liquidated" || ctx.eventType === "absorbed") {
-      const seized = Number(ctx.liqSupplyBefore ?? "0") - Number(ctx.liqSupplyAfter ?? "0");
-      const cleared = Number(ctx.liqBorrowBefore ?? "0") - Number(ctx.liqBorrowAfter ?? "0");
+      const seized = settledImpact(ctx.liqSupplyBefore ?? "0", ctx.liqSupplyAfter ?? "0")?.value ?? NaN;
+      const cleared = settledImpact(ctx.liqBorrowBefore ?? "0", ctx.liqBorrowAfter ?? "0")?.value ?? NaN;
       if (Number.isFinite(seized) && seized > 0) f.seizedCollateral += seized;
       if (Number.isFinite(cleared) && cleared > 0) f.liquidatedDebt += cleared;
       continue;

@@ -115,7 +115,7 @@ export function compoundV2EchoFor(
       return ctx.seizeTokens != null && collateralCSymbol
         ? {
             info: seizeTokensProv(collateralCSymbol, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx, legs)),
-            value: chainTruthDeltaValue(Number(ctx.seizeTokens), true),
+            value: chainTruthDeltaValue(Number(ctx.seizeTokens), true, ctx.seizeTokens),
             symbol: collateralCSymbol,
           }
         : null;

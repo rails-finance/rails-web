@@ -181,7 +181,21 @@ const REPEATS = {
     ["PT-weETH moved", LONG2],
     ["WETH moved", LONG],
   ],
-  "moonwell-liquidation": [["Debt (USDC) the liquidator repaid", LONG]],
+  "moonwell-liquidation": [
+    ["Debt (USDC) the liquidator repaid", LONG],
+    ["Collateral seized in this liquidation", "12345678.12345678"],
+  ],
+  "compound-v2-liquidation": [["Collateral seized in this liquidation", "12345678.12345678"]],
+  "compound-v2-liquidation-title|timeline": [["Collateral seized in this liquidation", "12345678.12345678"]],
+  "moonwell-liquidation-title|timeline": [["Collateral seized in this liquidation", "12345678.12345678"]],
+  "fluid-liquidation-title|timeline": [
+    ["WETH seized from this position", "0.2"],
+    ["USDC cleared for this position", "0.2"],
+  ],
+  "fluid-liquidation": [
+    ["WETH seized from this position", "0.2"],
+    ["USDC cleared for this position", "0.2"],
+  ],
   "liquity-v2": [
     ["Debt (BOLD) change from this operation", "0.3"],
     ["Collateral (WETH) moved by this operation", LONG],
@@ -268,6 +282,9 @@ const NO_REPEATS = {
   "aave-v4-supply-title|page": "as aave-v4-title",
   "liquity-v1-title|page": "as aave-v4-title",
   "liquity-v1-redemption-title|page": "as aave-v4-title",
+  "compound-v2-liquidation-title|page": "as aave-v4-title",
+  "moonwell-liquidation-title|page": "as aave-v4-title",
+  "fluid-liquidation-title|page": "as aave-v4-title",
   "compound-v3": "the head is words: each figure has one site",
   dolomite: "the head is words: each figure has one site",
   "lido-lend-": "a step's figures each have one site",
@@ -403,6 +420,34 @@ test("a ledger cell with a before over 1,000 restates both dollar figures at tod
     const today = (await usd()).map((s) => s.replace(/\s+/g, " ").trim());
     assert.deepEqual(today, Array(2).fill("$25,000,000$30,000,000"));
     assert.doesNotMatch(await sec.innerText(), /NaN/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a Fluid liquidation's valued legs state Seized and Cleared as the head does, in the forensics and the explanation", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const r = await collectFamilyCard(page, "fluid-liquidation|page");
+    assert.equal(r.error, undefined);
+    // Each valued leg's amount row, from every receipt that states one: 1000.1 − 999.9 and 5678.3 − 5678.1.
+    const rows = (label, name) =>
+      r.entries
+        .filter((e) => label.test(e.label))
+        .flatMap((e) => e.inputs.filter((i) => i.label === name).map((i) => `${e.label} = ${i.value}`));
+    const seized = rows(/^What the seized collateral was worth/, "seized");
+    const cleared = rows(/^The USDC debt this liquidation cleared/, "cleared");
+    // The forensics and the explanation's valued sentence each register the leg.
+    assert.ok(seized.length >= 2, `seized rows: ${seized.join(" | ")}`);
+    assert.ok(cleared.length >= 2, `cleared rows: ${cleared.join(" | ")}`);
+    for (const s of seized) assert.match(s, / = 0\.2 WETH$/);
+    for (const s of cleared) assert.match(s, / = 0\.2 USDC$/);
   } finally {
     await browser.close();
   }
