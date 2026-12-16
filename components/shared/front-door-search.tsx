@@ -57,7 +57,7 @@ import { withSearchedName } from "@/lib/wallet/searched-name";
 export const SEARCH_PLACEHOLDER = "Wallet address or ENS name";
 /** The placeholder where the search suggests (ui-jobs 482); with no button
  *  beside it, it fits the field down to 360px and in the wallet panel. */
-export const SUGGEST_PLACEHOLDER = "Search a wallet, protocol or vault";
+export const SUGGEST_PLACEHOLDER = "Search a wallet, protocol, vault or asset";
 /** The verb, everywhere the search appears (Arbitrum item 31). */
 export const LOOK_UP = "Look up";
 

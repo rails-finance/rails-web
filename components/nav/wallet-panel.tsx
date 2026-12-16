@@ -259,7 +259,7 @@ export function WalletPanel() {
             38px mark at 16px, so its middle at 87px; the heading's 20px line
             from 77px; ui-jobs 1036). */}
         <div className="relative z-10 shrink-0 px-5 pb-4 pt-4 md:pt-[77px]">
-          <h2 className={PANEL_HEADING}>Search wallet, vault or protocol</h2>
+          <h2 className={PANEL_HEADING}>Search wallet, protocol, vault or asset</h2>
           <div className="-ml-2 mt-5">
             <FrontDoorSearch size="lg" surface="raised" onDone={close} suggest placeholder="" />
           </div>
