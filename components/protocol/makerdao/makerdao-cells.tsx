@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { collAmount, debtDigits, usdPrice } from "@/lib/makerdao/price-format";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { reconstructTransition } from "@/components/shared/chain-truth-event";
+import { chainTruthDeltaValue, reconstructTransition } from "@/components/shared/chain-truth-event";
 import {
   EventNotes,
   NoteLine,
@@ -44,7 +44,7 @@ import {
   ownerBeforeProv,
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
-import { formatExact, formatExactDecimal, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { formatExactDecimal, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -452,7 +452,7 @@ function MakerAuctionNotes({
     lines.push(
       <NoteLine key="seized" label="Seized">
         {/* The exact figure the head's collateral delta registers. */}
-        <Prov info={dinkProv(collSym, coords)} value={formatExact(seized)} symbol={collSym}>
+        <Prov info={dinkProv(collSym, coords)} value={chainTruthDeltaValue(seized, true, ctx.dink)} symbol={collSym}>
           {formatNumber(seized)} {collSym}
         </Prov>{" "}
         <span className="font-normal text-rb-500">

@@ -21,7 +21,7 @@ import {
   receiptLegProv,
   type FrankencoinCoords,
 } from "@/lib/frankencoin/event-provenance";
-import { fmtFcPrice, fmtZchf } from "@/lib/frankencoin/figures";
+import { fmtFcPrice, fmtZchf, movedExact } from "@/lib/frankencoin/figures";
 import {
   frankencoinEventProse,
   frankencoinExplanationRuns,
@@ -84,12 +84,16 @@ function echoFor(
     case "collateral":
       return {
         info: changeProv("collateral", sym, coords),
-        value: chainTruthDeltaValue(n("coll_change"), true),
+        value: chainTruthDeltaValue(n("coll_change"), true, movedExact(ctx.collateral, ctx.collateralBefore)),
         symbol: sym,
       };
     case "minted": {
       const amount = values.minted != null ? n("minted") : n("repaid");
-      return { info: changeProv("minted", sym, coords), value: chainTruthDeltaValue(amount, true), symbol: "ZCHF" };
+      return {
+        info: changeProv("minted", sym, coords),
+        value: chainTruthDeltaValue(amount, true, movedExact(ctx.minted, ctx.mintedBefore)),
+        symbol: "ZCHF",
+      };
     }
     case "price_after":
       return {
@@ -120,20 +124,20 @@ function echoFor(
       const stage = ctx.eventType === "challenge_averted" ? "averted" : "started";
       return {
         info: challengeFigureProv("size", stage, sym, coords, ctx.raw?.size),
-        value: chainTruthDeltaValue(n("size"), true),
+        value: chainTruthDeltaValue(n("size"), true, ctx.challengeSize ?? undefined),
         symbol: sym,
       };
     }
     case "acquired":
       return {
         info: challengeFigureProv("acquiredCollateral", "succeeded", sym, coords, ctx.raw?.acquiredCollateral),
-        value: chainTruthDeltaValue(n("acquired"), true),
+        value: chainTruthDeltaValue(n("acquired"), true, ctx.acquiredCollateral ?? undefined),
         symbol: sym,
       };
     case "bid":
       return {
         info: challengeFigureProv("bid", "succeeded", sym, coords, ctx.raw?.bid),
-        value: chainTruthDeltaValue(n("bid"), true),
+        value: chainTruthDeltaValue(n("bid"), true, ctx.bid ?? undefined),
         symbol: "ZCHF",
       };
     case "cleared_price":
@@ -161,7 +165,7 @@ function echoFor(
     case "forced":
       return {
         info: forcedSaleProv(sym, coords, ctx.raw?.size),
-        value: chainTruthDeltaValue(n("amount"), true),
+        value: chainTruthDeltaValue(n("amount"), true, ctx.forcedSaleAmount ?? undefined),
         symbol: sym,
       };
     case "forced_cost":

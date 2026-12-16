@@ -171,9 +171,10 @@ export function debtDeltaOf(
   ctx: { dart: string; debtChange?: string },
   symbol: string,
   coords: MakerCoords,
-): { value: number; prov: Provenance; suffix?: string } {
-  if (ctx.debtChange != null) return { value: Number(ctx.debtChange) || 0, prov: debtChangeProv(symbol, coords) };
-  return { value: Number(ctx.dart) || 0, prov: dartProv(coords), suffix: "art" };
+): { value: number; raw: string; prov: Provenance; suffix?: string } {
+  if (ctx.debtChange != null)
+    return { value: Number(ctx.debtChange) || 0, raw: ctx.debtChange, prov: debtChangeProv(symbol, coords) };
+  return { value: Number(ctx.dart) || 0, raw: ctx.dart, prov: dartProv(coords), suffix: "art" };
 }
 
 /** Stability fee accrued between the previous row and this one. */

@@ -542,7 +542,8 @@ export function useAaveV3EventBody({
             ...(s.receivedAmount == null
               ? { value: "—" }
               : {
-                  value: unsigned(s.receivedAmount),
+                  // The head's figure, from the same decimal string.
+                  value: chainTruthDeltaValue(Number(s.receivedAmount), true, s.receivedAmount),
                   display: fmtPositionAmount(Math.abs(Number(s.receivedAmount))),
                 }),
             symbol: rSym,
@@ -582,7 +583,10 @@ export function useAaveV3EventBody({
         label: "Sold, net",
         ...(ctx.amount == null
           ? { value: "—" }
-          : { value: unsigned(ctx.amount), display: fmtPositionAmount(Math.abs(Number(ctx.amount))) }),
+          : {
+              value: chainTruthDeltaValue(Number(ctx.amount), true, ctx.amount),
+              display: fmtPositionAmount(Math.abs(Number(ctx.amount))),
+            }),
         symbol: sym,
         address: ctx.reserve,
         prov: swapLegProv(

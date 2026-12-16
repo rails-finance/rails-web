@@ -44,7 +44,7 @@ import { DustToggle } from "@/components/shared/dust-reserves";
 import { untracedInputs } from "@/lib/shared/prov-untraced";
 import { resolveClass, weakestClass } from "@/lib/shared/prov-class";
 import { entrySig } from "@/lib/shared/prov-signature";
-import { receiptKeyAmong, type KeyedFigure } from "@/lib/shared/receipt-key";
+import { receiptKeyAmong, receiptKeysAmong, type KeyedFigure, type LocatedTargets } from "@/lib/shared/receipt-key";
 import {
   CLASS_LINES,
   CLASS_NAMES,
@@ -211,7 +211,8 @@ const EMPTY_ENTRIES: ProvReceiptEntry[] = [];
  *  store (not React state) so <Prov> can register from an every-render effect
  *  without cascading re-renders — only the inspector's popover subscribes.
  *  `eventScoped`: the registry holds one event's figures (EventCard's), and its
- *  key compares values without sign or thousands commas (lib/shared/receipt-key.ts). */
+ *  key compares values without sign, thousands commas or trailing fractional
+ *  zeros (lib/shared/receipt-key.ts). */
 export class ReceiptRegistry {
   readonly eventScoped: boolean;
   constructor(opts: { eventScoped?: boolean } = {}) {
@@ -996,20 +997,36 @@ export const receiptLabel = (info: Provenance): string => {
   return s.length > 72 ? `${s.slice(0, 71)}…` : s;
 };
 
+const keyedEntry = (x: ProvReceiptEntry): KeyedFigure => ({
+  label: receiptLabel(x.info),
+  value: x.value,
+  symbol: x.symbol,
+});
+
 /** The identity one figure is known by in `registry` — what the locator pulse
  *  targets. Every registered instance sharing the key (header, detail, spine
- *  echo…) is the same figure. `label|value|symbol`; in an event card's registry
- *  the value is compared without sign or thousands commas, and a figure naming
- *  no token takes its twin's symbol (lib/shared/receipt-key.ts). */
+ *  echo…) is the same figure. `label|value|symbol`; in an event card's
+ *  registry the value is compared without sign, thousands commas or trailing
+ *  fractional zeros, and a figure naming no token takes its twin's symbol
+ *  (lib/shared/receipt-key.ts). */
 export const receiptKeyIn = (registry: ReceiptRegistry, e: ProvReceiptEntry): string => {
-  const keyed = (x: ProvReceiptEntry): KeyedFigure => ({
-    label: receiptLabel(x.info),
-    value: x.value,
-    symbol: x.symbol,
-  });
-  if (!registry.eventScoped || e.symbol != null) return receiptKeyAmong(keyed(e), [], registry.eventScoped);
-  return receiptKeyAmong(keyed(e), registry.getEntries().map(keyed), true);
+  if (!registry.eventScoped || e.symbol != null) return receiptKeyAmong(keyedEntry(e), [], registry.eventScoped);
+  return receiptKeyAmong(keyedEntry(e), registry.getEntries().map(keyedEntry), true);
 };
+
+/** The registered instances of `entry`'s figure, as the registry stands: its
+ *  key and the entries holding it, the keyed list built once. */
+export function pinnedTargets(
+  registry: ReceiptRegistry,
+  entry: ProvReceiptEntry,
+): LocatedTargets & { entries: ProvReceiptEntry[] } {
+  const all = registry.getEntries();
+  const keyed = all.map(keyedEntry);
+  const keys = receiptKeysAmong(keyed, registry.eventScoped);
+  const key = receiptKeyAmong(keyedEntry(entry), keyed, registry.eventScoped);
+  const entries = all.filter((_, i) => keys[i] === key);
+  return { key, ids: entries.map((e) => e.id), entries };
+}
 
 // ── The locator pulse ────────────────────────────────────────────────────────
 // A pinned receipt passively points back at the card: every rendered
@@ -1035,15 +1052,17 @@ const meaningfullyVisible = (el: HTMLElement) => {
  *  target list is a GETTER, re-read at collapse: an instance can mount while
  *  the receipt is open (the detail's delta toggled into view — it self-
  *  activates from <Prov>'s register effect), and the sweep must catch it. */
-export function locateEntries(getTargets: () => ProvReceiptEntry[]): () => void {
+export function locateEntries(getTargets: () => ProvReceiptEntry[], opts: { scroll?: boolean } = {}): () => void {
   const els = getTargets()
     .map((e) => e.el)
     .filter((el): el is HTMLElement => el != null && el.isConnected);
   if (els.length > 0) {
     // Scroll to a drawn instance: one the width hides (a header value the
-    // spine carries) has no box to scroll to.
+    // spine carries) has no box to scroll to. A re-locate (`scroll: false`)
+    // leaves the page where the reader put it.
     const drawn = els.find((el) => el.getClientRects().length > 0);
-    if (drawn && !els.some(meaningfullyVisible)) drawn.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if ((opts.scroll ?? true) && drawn && !els.some(meaningfullyVisible))
+      drawn.scrollIntoView({ block: "nearest", behavior: "smooth" });
     for (const el of els) activateEl(el);
   }
   return () => {
@@ -1190,8 +1209,7 @@ export function Prov({
     // the detail grid, which mounts on expand) pins its OWN entry instead: it
     // carries the same full receipt info, so the armed click must never be a
     // silent no-op on a visible traced value.
-    const key = self ? receiptKeyIn(registry, self) : null;
-    const row = self ? (all.find((x) => !x.echo && receiptKeyIn(registry, x) === key) ?? self) : undefined;
+    const row = self ? (pinnedTargets(registry, self).entries.find((x) => !x.echo) ?? self) : undefined;
     // Pin this figure's receipt into the popover at the value. Sticky — the
     // mode stays armed for the next value.
     if (row && ref.current) {

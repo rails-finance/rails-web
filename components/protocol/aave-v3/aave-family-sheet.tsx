@@ -26,6 +26,7 @@ import {
   type SheetStat,
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount, type UsdCell } from "@/lib/shared/sheet-usd-rows";
@@ -648,7 +649,7 @@ export function aaveRowSheet({
           symbol: b.symbol,
           address: b.address,
           info: b.changeProv,
-          value: `${n < 0 ? "−" : "+"}${mag}`,
+          value: chainTruthDeltaValue(n, false, b.change),
         },
         usd:
           b.price != null

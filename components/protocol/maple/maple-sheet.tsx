@@ -74,7 +74,7 @@ const fmt = (n: number): string => formatNumber(n);
 const signed = (n: number): string => `${n < 0 ? "−" : "+"}${fmt(Math.abs(n))}`;
 /** The exact figure the head registers for a leg (maple-event-header.tsx, unlabelled), which an event row's
  *  receipt keys on. */
-const headExact = (n: number): string => chainTruthDeltaValue(n, false);
+const headExact = (n: number, raw?: string): string => chainTruthDeltaValue(n, false, raw);
 
 /** The sheet, or undefined where it has nothing to state (the cells stand). */
 export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArgs): EventSheet | undefined {
@@ -100,7 +100,12 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
       rows.push({
         key: "assets",
         label: kind === "deposit" ? WORDS.deposited : WORDS.paid,
-        amount: figure(signed(assets), asset, assetsDeltaProv(asset, kind, coords, raw?.assets), headExact(assets)),
+        amount: figure(
+          signed(assets),
+          asset,
+          assetsDeltaProv(asset, kind, coords, raw?.assets),
+          headExact(assets, ctx.assetsDelta),
+        ),
         tip: kind === "deposit" ? TIPS.deposited : TIPS.paid,
       });
     if (kind === "request_fill" ? queued !== 0 : shares !== 0)
@@ -113,7 +118,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
           kind === "request_fill"
             ? requestSharesProv(pool, "request_fill", coords, raw?.shares)
             : sharesDeltaProv(pool, kind, coords, raw?.shares),
-          headExact(kind === "request_fill" ? -queued : shares),
+          kind === "request_fill" ? headExact(-queued, ctx.requestShares) : headExact(shares, ctx.sharesDelta),
         ),
         tip: kind === "deposit" ? TIPS.sharesReceived : TIPS.sharesRedeemed,
       });
@@ -128,7 +133,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
           kind === "request_cancel"
             ? requestCancelSharesProv(pool, coords, raw?.shares)
             : requestSharesProv(pool, kind, coords, raw?.shares),
-          headExact(kind === "request" ? -queued : queued),
+          headExact(kind === "request" ? -queued : queued, ctx.requestShares),
         ),
         tip: kind === "request" ? TIPS.queued : kind === "request_cancel" ? TIPS.returned : TIPS.dequeued,
       });
@@ -141,7 +146,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
           signed(shares),
           pool,
           transferAmountProv(pool, kind === "transfer_in" ? "in" : "out", coords, raw?.shares),
-          headExact(shares),
+          headExact(shares, ctx.sharesDelta),
         ),
         tip: TIPS.sharesTransfer,
       });

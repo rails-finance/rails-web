@@ -92,6 +92,7 @@ export function useMakerHeadSpec({
   if (dink !== 0) {
     deltas.push({
       value: dink,
+      raw: ctx.dink,
       symbol: ctx.collateralSymbol,
       prov: dinkProv(ctx.collateralSymbol, coords),
       ...(perAxis ? { label: dink > 0 ? "Deposit" : "Withdraw", axisVerb: true } : {}),
@@ -102,6 +103,7 @@ export function useMakerHeadSpec({
     const debt = debtDeltaOf(ctx, ilkDebtSymbol(ctx.ilk), coords);
     deltas.push({
       value: debt.value,
+      raw: debt.raw,
       symbol: ilkDebtSymbol(ctx.ilk),
       address: soleFlowAddress(flows, ilkDebtSymbol(ctx.ilk)),
       prov: debt.prov,

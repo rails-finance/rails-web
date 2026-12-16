@@ -164,7 +164,7 @@ export interface ChainTruthDelta {
   exact?: string;
   /** The amount as the decimal string it was read as, signed or not, where
    *  the builder has it: the exact figure carries all its digits, as a
-   *  transition's change does, where `value` holds 15. */
+   *  transition's change does, where `value` holds 15 digits. */
   raw?: string;
   /** A labelled figure that keeps its sign ("Debt +1.4K" on a batch
    *  manager's rate change). */
@@ -486,14 +486,7 @@ export interface ChainTruthStat {
   sub?: ReactNode;
 }
 
-/** The exact value string a ChainTruthRow delta registers with its receipt:
- *  labeled deltas (per-axis open/adjust verbs) register a BARE magnitude — the
- *  label carries the direction; unlabeled ones keep the sign (U+2212 minus).
- *  The digits come from `raw`, the decimal string, where the caller has it
- *  (formatExactFromString, as reconstructTransition's change), else from the
- *  float. A second figure echoing that receipt builds its value through this
- *  helper, so the receipt key matches. */
-/** A decimal string signed by `sign` (negative gives `-`), its own sign
+/** A decimal string signed by `sign` (negative gives `-`), its sign
  *  dropped: the `raw` a head and a transition's `change` take where the
  *  builder signs a magnitude it read. */
 export function signedDecimal(sign: number, magnitude: string | null | undefined): string | undefined {
@@ -502,6 +495,13 @@ export function signedDecimal(sign: number, magnitude: string | null | undefined
   return digits === "" ? undefined : `${sign < 0 ? "-" : ""}${digits}`;
 }
 
+/** The exact value string a ChainTruthRow delta registers with its receipt:
+ *  labeled deltas (per-axis open/adjust verbs) register a BARE magnitude — the
+ *  label carries the direction; unlabeled ones keep the sign (U+2212 minus).
+ *  The digits come from `raw`, the decimal string, where the caller has it
+ *  (formatExactFromString, as reconstructTransition's change), else from the
+ *  float. A second figure echoing that receipt builds its value through this
+ *  helper, so the receipt key matches. */
 export function chainTruthDeltaValue(value: number, labeled: boolean, raw?: string): string {
   const digits =
     raw != null

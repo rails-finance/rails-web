@@ -72,6 +72,7 @@ import {
 } from "@/lib/alchemix/event-provenance";
 import { selfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { collateralTakenRaw, type AlchemixReading } from "@/lib/alchemix/readings-before";
+import { formatUnitsExact } from "@/lib/utils/format";
 
 const WAD = 1e18;
 
@@ -80,6 +81,11 @@ const scaled = (raw: string | null | undefined): number => {
   const n = Number(raw.split(".")[0]);
   return Number.isFinite(n) ? n / WAD : 0;
 };
+
+/** A raw 18-decimal amount as its exact decimal: the digits the opened card's
+ *  stats and sheet key on. */
+const wadExact = (raw: string | bigint | null | undefined): string | undefined =>
+  raw == null ? undefined : formatUnitsExact(String(raw), 18);
 
 /** The per-axis verb a combined row gives a leg that has none of its own. The
  *  contract's word for the move, not Liquity's: an Alchemist deposits and
@@ -118,6 +124,7 @@ function legSpec(
 
   const shares = (field: string, value: number, label: string): ChainTruthDelta => ({
     value,
+    raw: wadExact(raw[field]),
     symbol: mytSymbol,
     label,
     axisVerb: true,
@@ -128,6 +135,7 @@ function legSpec(
    *  beside a bare magnitude on a combined one. */
   const axis = (value: number, symbol: string): ChainTruthDelta => ({
     value: combined ? Math.abs(value) : value,
+    raw: wadExact(raw.amount),
     symbol,
     label: combined ? AXIS_VERB[ctx.eventType] : undefined,
     axisVerb: combined || undefined,
@@ -159,6 +167,7 @@ function legSpec(
       if (credit != null) {
         deltas.push({
           value: scaled(credit),
+          raw: wadExact(credit),
           symbol: sym,
           label: "Cleared",
           axisVerb: true,
@@ -187,6 +196,7 @@ function legSpec(
       if (split && split.setAsideRaw > BigInt(0)) {
         deltas.push({
           value: Number(split.restRaw) / WAD,
+          raw: wadExact(split.restRaw),
           symbol: mytSymbol,
           label: "Paid the rest",
           axisVerb: true,
@@ -202,6 +212,7 @@ function legSpec(
       if (split?.returnedRaw != null && split.returnedRaw > BigInt(0) && split.beforeBlock != null) {
         deltas.push({
           value: Number(split.returnedRaw) / WAD,
+          raw: wadExact(split.returnedRaw),
           symbol: mytSymbol,
           label: "Returned",
           axisVerb: true,

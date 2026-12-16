@@ -189,8 +189,9 @@ async function probeStructural(page) {
 
 /** The load-bearing one. The spine flank is a <Prov echo>; if its receipt key
  *  (`receiptKeyIn`: label, value and symbol; inside an event card the value is
- *  read without its sign or thousands commas and a figure naming no token takes
- *  its twin's symbol, lib/shared/receipt-key.ts) does not match the header's
+ *  read without its sign, thousands commas or trailing fractional zeros, and a
+ *  figure naming no token takes its twin's symbol, lib/shared/receipt-key.ts)
+ *  does not match the header's
  *  registered receipt, NOTHING visible breaks — the flank just stops being targetable.
  *  Worse, a miss still opens a popover (handlePick falls back to the echo's own
  *  entry), so "a receipt opened" proves nothing.

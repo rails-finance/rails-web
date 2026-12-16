@@ -1,6 +1,7 @@
 // One receipt per figure (rails-ops ui-jobs 1042). The key a receipt is known by (lib/shared/receipt-key.ts):
-// inside an event card the value is compared without its sign or thousands commas and a figure naming no
-// token takes its twin's symbol; a card spanning several events and a page-level scope keep the strict key.
+// inside an event card the value is compared without its sign, thousands commas or trailing fractional zeros,
+// and a figure naming no token takes its twin's symbol; a card spanning several events and a page-level scope
+// keep the strict key.
 // The head's exact figure from the decimal string carries all the digits a transition's change does
 // (receipt-keys.render.mjs, through tsx). In a browser (dom-harness.mjs, receipt-keys.dom.tsx), a head figure
 // and the opened card's repeat of it register one key, through each path a repeat registers by, and a run's
@@ -10,7 +11,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { eventScopedValue, receiptKey, receiptKeyAmong } from "../../lib/shared/receipt-key.ts";
+import {
+  eventScopedValue,
+  receiptKey,
+  receiptKeyAmong,
+  receiptKeysAmong,
+  sameTargets,
+} from "../../lib/shared/receipt-key.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -25,12 +32,45 @@ test("inside an event's registry a value agrees signed, unsigned and grouped; a 
   assert.equal(eventScopedValue(" +1,234,567.5 "), "1234567.5");
 });
 
-test("different magnitudes never agree, nor do trailing zeros or rounding", () => {
+test("different magnitudes never agree, nor does a rounded figure", () => {
   const event = (v) => receiptKey("Amount", v, "WETH", true);
   assert.notEqual(event("5"), event("50"));
   assert.notEqual(event("1,000.5"), event("1,000.05"));
-  assert.notEqual(event("2.5"), event("2.50"));
+  assert.notEqual(event("100"), event("1"));
   assert.notEqual(event("1.23456789012345"), event("1.234567890123456789"));
+});
+
+test("inside an event's registry trailing fractional zeros drop; a page's keeps them", () => {
+  const event = (v) => receiptKey("Debt", v, "ZCHF", true);
+  const page = (v) => receiptKey("Debt", v, "ZCHF", false);
+  assert.equal(event("1000.50"), event("1000.5"));
+  assert.equal(event("+1,000.50"), event("1,000.5"));
+  assert.equal(event("0.10"), event("0.1"));
+  assert.equal(event("2.0"), event("2"));
+  assert.equal(eventScopedValue("100"), "100");
+  assert.equal(eventScopedValue("1,000.00"), "1000");
+  assert.notEqual(page("1000.50"), page("1000.5"));
+});
+
+test("every figure's key, the keyed list built once, matches each figure's own", () => {
+  const all = [
+    { label: "Collateral after", value: "12.5", symbol: "WETH" },
+    { label: "Collateral after", value: "12.50", symbol: null },
+    { label: "Shares", value: "7", symbol: "" },
+  ];
+  for (const scoped of [true, false])
+    assert.deepEqual(
+      receiptKeysAmong(all, scoped),
+      all.map((f) => receiptKeyAmong(f, all, scoped)),
+    );
+});
+
+test("a pinned receipt moves its pill only when its key or its instances change", () => {
+  const at = { key: "Debt|1000.5|ZCHF", ids: ["a", "b"] };
+  assert.equal(sameTargets(null, at), false, "the first locate draws (and may scroll)");
+  assert.equal(sameTargets(at, { key: at.key, ids: ["a", "b"] }), true, "a live read's emit leaves it alone");
+  assert.equal(sameTargets(at, { key: at.key, ids: ["a", "b", "c"] }), false, "a twin registered");
+  assert.equal(sameTargets(at, { key: "Debt|1000.5|", ids: ["a", "b"] }), false, "the key changed");
 });
 
 test("a null symbol and an empty one agree, in either scope", () => {
@@ -86,6 +126,8 @@ const CARDS = {
   sheet: ["Collateral deposited"],
   cow: ["Sold", "Bought"],
   aave: ["The WETH this operation moved on the supplied side"],
+  maker: ["Collateral (WETH) moved by this operation"],
+  frankencoin: ["The ZCHF debt change this event made"],
 };
 
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1.

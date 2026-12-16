@@ -35,14 +35,15 @@ import {
   LadderModal,
   locateEntries,
   provInspector,
+  pinnedTargets,
   provTraced,
-  receiptKeyIn,
   ProvReceipt,
   receiptLabel,
   type ProvInspectorPin,
   type ProvReceiptEntry,
 } from "./provenance";
 import { involvedClasses } from "@/lib/shared/prov-class";
+import { sameTargets, type LocatedTargets } from "@/lib/shared/receipt-key";
 import { LADDER_TITLE } from "@/lib/shared/prov-class-words";
 import { useParams, usePathname } from "next/navigation";
 import { setProvPreference, useProvPreference } from "@/lib/shared/prov-preference";
@@ -151,19 +152,21 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   // selection.
   // The key is read again as the registry changes: a figure naming no token
   // takes its twin's symbol once the twin registers (a card opened after the
-  // pick), and the pill moves to the instances that key now names.
+  // pick). The pill moves only where the key or its instances changed, and
+  // only the first locate scrolls.
   useEffect(() => {
     const { registry, entry } = pin;
+    let shown: LocatedTargets | null = null;
+    let release = () => {};
     const locate = () => {
-      const key = receiptKeyIn(registry, entry);
-      const targets = registry.getEntries().filter((x) => receiptKeyIn(registry, x) === key);
-      return locateEntries(() => targets);
-    };
-    let release = locate();
-    const unsubscribe = registry.subscribe(() => {
+      const next = pinnedTargets(registry, entry);
+      if (sameTargets(shown, next)) return;
       release();
-      release = locate();
-    });
+      release = locateEntries(() => next.entries, { scroll: shown == null });
+      shown = next;
+    };
+    locate();
+    const unsubscribe = registry.subscribe(locate);
     return () => {
       unsubscribe();
       release();

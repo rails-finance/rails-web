@@ -246,7 +246,7 @@ export function useMapleCells({
         prov: escrowAfterProv(ctx.poolSymbol, coords, ctx.raw?.escrowAfter),
         transition: reconstructTransition({
           after: ctx.escrowAfter,
-          change: ctx.requestShares != null ? String(-Number(ctx.requestShares)) : undefined,
+          change: ctx.requestShares != null ? `-${ctx.requestShares.replace(/^[-+]/, "")}` : undefined,
           changeProv: requestSharesProv(ctx.poolSymbol, "request_fill", coords, ctx.raw?.shares),
           beforeProv: escrowBeforeProv(ctx.poolSymbol, coords),
         }),
@@ -261,7 +261,7 @@ export function useMapleCells({
       ctx.requestShares != null
         ? ctx.eventType === "request"
           ? ctx.requestShares
-          : String(-Number(ctx.requestShares))
+          : `-${ctx.requestShares.replace(/^[-+]/, "")}`
         : undefined;
     stats.push({
       label: "Wallet's shares in the queue",

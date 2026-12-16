@@ -47,7 +47,7 @@ import {
   challengeReceiptProv,
   type FrankencoinCoords,
 } from "@/lib/frankencoin/event-provenance";
-import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { decimalSub, formatExact, formatExactFromString, formatUnitsExact } from "@/lib/utils/format";
 import { Prov } from "@/components/shared/provenance";
 import { hubAddress, shortAddress } from "@/lib/frankencoin/asset-catalog";
 import {
@@ -131,6 +131,9 @@ function transitionOf(
   const changeN = afterN - beforeN;
   if (changeN === 0) return undefined;
   const sign = changeN >= 0 ? "+" : "−";
+  // The change's exact figure from the two decimal strings, as the head keys
+  // it; the face keeps the family's precision.
+  const exactChange = decimalSub(after!, before!);
   return {
     before: f(beforeN),
     // The API's decimal string where it is one: a float drops ZCHF's 18th
@@ -138,7 +141,7 @@ function transitionOf(
     beforeExact: before != null && /^\d+(\.\d+)?$/.test(before) ? groupExact(before) : formatExact(beforeN),
     beforeProv: beforeProv(what, sym, coords, rawBefore, readBefore && what !== "minted"),
     change: `${sign}${f(changeN)}`,
-    changeExact: `${sign}${f(changeN)}`,
+    changeExact: `${sign}${formatExactFromString(exactChange?.replace(/^-/, ""), Math.abs(changeN))}`,
     changeProv: changeProv(what, sym, coords),
     shownAsIs: true,
   };
@@ -189,7 +192,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
         stats.push({
           label: "Collateral challenged",
           // The head's exact figure (chainTruthDeltaValue), shown at the family's precision.
-          value: chainTruthDeltaValue(num(ctx.challengeSize), true),
+          value: chainTruthDeltaValue(num(ctx.challengeSize), true, ctx.challengeSize),
           display: fmtFcColl(num(ctx.challengeSize)),
           symbol: sym,
           prov: challengeFigureProv("size", "started", sym, coords, ctx.raw?.size),
@@ -204,7 +207,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.challengeSize != null)
         stats.push({
           label: "Bought from the challenger",
-          value: chainTruthDeltaValue(num(ctx.challengeSize), true),
+          value: chainTruthDeltaValue(num(ctx.challengeSize), true, ctx.challengeSize),
           display: fmtFcColl(num(ctx.challengeSize)),
           symbol: sym,
           prov: challengeFigureProv("size", "averted", sym, coords, ctx.raw?.size),
@@ -257,7 +260,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.acquiredCollateral != null)
         stats.push({
           label: "Collateral sold",
-          value: chainTruthDeltaValue(acquired, true),
+          value: chainTruthDeltaValue(acquired, true, ctx.acquiredCollateral),
           display: fmtFcColl(acquired),
           symbol: sym,
           prov: challengeFigureProv("acquiredCollateral", "succeeded", sym, coords, ctx.raw?.acquiredCollateral),
@@ -266,7 +269,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.bid != null)
         stats.push({
           label: "Bid paid",
-          value: chainTruthDeltaValue(bid, true),
+          value: chainTruthDeltaValue(bid, true, ctx.bid),
           display: fmtZchf(bid),
           symbol: "ZCHF",
           prov: challengeFigureProv("bid", "succeeded", sym, coords, ctx.raw?.bid),
@@ -355,7 +358,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.forcedSaleAmount != null)
         stats.push({
           label: "Collateral sold",
-          value: chainTruthDeltaValue(sold, true),
+          value: chainTruthDeltaValue(sold, true, ctx.forcedSaleAmount),
           display: fmtFcColl(sold),
           symbol: sym,
           prov: forcedSaleProv(sym, coords, ctx.raw?.size),

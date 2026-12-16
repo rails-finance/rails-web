@@ -2,7 +2,8 @@
 // through, each with a head figure the opened card states again. The stat cells (chain-truth-cells.tsx), the
 // stat cells Compound and Moonwell use (chain-truth-stat-cell.tsx), the balance sheet (event-sheet.tsx), a
 // CoW trade's cells (cow-trade-card.tsx), and an Aave V3 withdrawal of 0.099768069981042666 WETH through its
-// head and body builders. A card with no event (a run's summary) holds two events' figures and keys them strictly. `probe.arm()` arms the page inspector; after a pick,
+// head and body builders, a MakerDAO deposit of 1234.567890123456789 WETH and a Frankencoin mint of 1000.5 ZCHF
+// through theirs. A card with no event (a run's summary) holds two events' figures and keys them strictly. `probe.arm()` arms the page inspector; after a pick,
 // `probe.receipts()` answers the picked card registry's entries (label, value, symbol, echo) and the key each
 // is known by, so the test can count the receipts one figure registers.
 import { createElement as h, type ReactNode } from "react";
@@ -23,6 +24,11 @@ import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { useAaveV3HeadSpec } from "@/components/protocol/aave-v3/aave-v3-ct-event-header";
 import { useAaveV3EventBody } from "@/components/protocol/aave-v3/aave-v3-ct-event-detail";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
+import { useMakerHeadSpec } from "@/components/protocol/makerdao/makerdao-event-header";
+import { useMakerCells } from "@/components/protocol/makerdao/makerdao-cells";
+import { useFrankencoinHeadSpec } from "@/components/protocol/frankencoin/frankencoin-event-header";
+import { useFrankencoinCells } from "@/components/protocol/frankencoin/frankencoin-cells";
+import type { FrankencoinContext, MakerDAOContext } from "@/lib/shared/types/event-shape";
 import { Prov, provInspector, receiptKeyIn, receiptLabel, type Provenance } from "@/components/shared/provenance";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
@@ -181,6 +187,53 @@ function AaveCard() {
   });
 }
 
+/** makerdao-event-header.tsx and -cells.tsx: a deposit of 19 significant digits, the head's figure and the
+ *  Collateral cell's change from the same `dink` string. */
+function MakerCard() {
+  const ctx: MakerDAOContext = {
+    eventType: "frob",
+    ilk: "ETH-A",
+    collateralSymbol: "WETH",
+    urn: "0x0000000000000000000000000000000000000002",
+    dink: "1234.567890123456789",
+    dart: "0",
+    inkAfter: "2234.567890123456789",
+  } as MakerDAOContext;
+  const txHash = `0x${"12".repeat(32)}`;
+  const coords = { txHash, blockNumber: 20_000_002, urn: ctx.urn, ilk: ctx.ilk };
+  const head = useMakerHeadSpec({
+    actionLabel: "Deposit",
+    ctx,
+    timestamp: 1_750_000_000,
+    txHash,
+    blockNumber: 20_000_002,
+  });
+  const cells = useMakerCells(ctx, coords, "maker-1");
+  return h(EventCard, { slots: slots("maker", head, { cells }), avatar: null, detailOpen: true });
+}
+
+/** frankencoin-event-header.tsx and -cells.tsx: a mint of 1000.5 ZCHF, which the Debt cell's face prints to two
+ *  decimals (1,000.50) and its change receipt keys on the decimal string. */
+function FrankencoinCard() {
+  const ctx = {
+    eventType: "mint",
+    hub: "v2",
+    position: "0x0000000000000000000000000000000000000003",
+    collateralToken: "0x0000000000000000000000000000000000000004",
+    collateralSymbol: "WETH",
+    collateralDecimals: 18,
+    minted: "1500.5",
+    mintedBefore: "500",
+  } as FrankencoinContext;
+  const head = useFrankencoinHeadSpec({ actionLabel: "Mint", ctx, timestamp: 1_750_000_000, blockNumber: 20_000_003 });
+  const body = useFrankencoinCells({ ctx, blockNumber: 20_000_003, eventId: "fc-1", timestamp: 1_750_000_000 });
+  return h(EventCard, {
+    slots: slots("frankencoin", head, { cells: body.cells, sheet: body.sheet }),
+    avatar: null,
+    detailOpen: true,
+  });
+}
+
 /** A run's summary (timeline-run-card.tsx): a card with no event, its head a +100 and a −100 USDC from two
  *  events under one receipt label. */
 function RunCard() {
@@ -215,6 +268,8 @@ const cards: Record<string, () => ReactNode> = {
   sheet: SheetCard,
   cow: CowCard,
   aave: AaveCard,
+  maker: MakerCard,
+  frankencoin: FrankencoinCard,
   run: RunCard,
 };
 
