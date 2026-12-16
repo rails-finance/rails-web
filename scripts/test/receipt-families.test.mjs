@@ -268,6 +268,11 @@ const REPEATS = {
   "aave-v4-supply-title|timeline": [["Amount supplied", LONG]],
   "liquity-v1-dust-redemption": [["ETH left over", "0.99999992"]],
   "liquity-v1-full-redemption": [["ETH left over", "1.234923456790567901"]],
+  "liquity-v1-full-redemption-read": [["ETH left over", "1.234469116045875842"]],
+  "liquity-v1-full-redemption-read-cells": [
+    ["ETH left over", "1.234469116045875842"],
+    ["ETH taken from the Trove", "2.271703723460296997"],
+  ],
   "liquity-v1-full-redemption-cells": [
     ["ETH left over", "1.234923456790567901"],
     ["Debt cancelled", "5678.123456789012345678"],
@@ -675,12 +680,12 @@ test("a Liquity V1 full redemption states its ETH taken as LUSD redeemed ÷ pric
     const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
     const { page } = await openPage(browser, { html, js });
     await page.evaluate(() => window.probe.arm());
-    // [card, ETH taken, sites]: the detail's "ETH to the redeemer" and the net outcome's "ETH taken" operand, and on
-    // the sheet the Reduced row. 0.0002 ÷ 2500 is 0.00000008 (the float printed 0.000000080000000003);
+    // [card, ETH taken, sites]: the detail's "ETH taken from the Trove", the net outcome's "ETH taken" operand and,
+    // before the surplus read lands, the surplus receipt's; on the sheet the Reduced row. 0.0002 ÷ 2500 is 0.00000008 (the float printed 0.000000080000000003);
     // 5678.123456789012345678 ÷ 2500 is 2.27124938271560493827…, cut at the wei.
     for (const [card, want, sites] of [
-      ["liquity-v1-dust-redemption|page", "0.00000008", 2],
-      ["liquity-v1-dust-redemption|timeline", "0.00000008", 2],
+      ["liquity-v1-dust-redemption|page", "0.00000008", 4],
+      ["liquity-v1-dust-redemption|timeline", "0.00000008", 5],
       ["liquity-v1-full-redemption|page", "2.271249382715604938", 3],
       ["liquity-v1-full-redemption|timeline", "2.271249382715604938", 3],
       ["liquity-v1-full-redemption-cells|timeline", "2.271249382715604938", 3],
@@ -688,13 +693,66 @@ test("a Liquity V1 full redemption states its ETH taken as LUSD redeemed ÷ pric
       const r = await collectFamilyCard(page, card);
       assert.equal(r.error, undefined, card);
       const got = [
-        ...r.entries.filter((e) => e.label === "ETH to the redeemer").map((e) => [e.sheet ?? "detail", e.value]),
+        ...r.entries.filter((e) => e.label === "ETH taken from the Trove").map((e) => [e.sheet ?? "detail", e.value]),
         ...r.entries.flatMap((e) =>
           e.inputs.filter((i) => i.label === "ETH taken").map((i) => [`${e.label} :: ETH taken`, i.value]),
         ),
       ];
       assert.equal(got.length, sites, `${card}: ${got.map(([w, v]) => `${w} ${v}`).join(" | ")}`);
       for (const [where, v] of got) assert.equal(eventScopedValue(String(v)), want, `${card} ${where}: ${v}`);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a Liquity V1 full redemption keys its ETH taken and surplus on the CollSurplusPool read once it lands", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    // TX(75): the pool credited 1.234469116045875842 of the 3.506172839506172839, so the ETH taken is
+    // 2.271703723460296997 (5678.123456789012345678 LUSD at the in-transaction $2,499.50). LUSD ÷ the row's block-end
+    // $2,500 gives 2.271249382715604938, which no site may state.
+    const COLL = "3.506172839506172839";
+    const TAKEN = "2.271703723460296997";
+    const SURPLUS = "1.234469116045875842";
+    const BY_PRICE = "2.271249382715604938";
+    const { decimalSub } = await import("../../lib/utils/format.ts");
+    assert.equal(decimalSub(SURPLUS, `-${TAKEN}`), COLL);
+    for (const card of [
+      "liquity-v1-full-redemption-read|page",
+      "liquity-v1-full-redemption-read|timeline",
+      "liquity-v1-full-redemption-read-cells|timeline",
+    ]) {
+      const r = await collectFamilyCard(page, card);
+      assert.equal(r.error, undefined, card);
+      const where = (e) => e.sheet ?? e.display ?? "detail";
+      const taken = r.entries.filter((e) => e.label === "ETH taken from the Trove");
+      const surplus = r.entries.filter((e) => e.label === "ETH left over");
+      const operands = r.entries.flatMap((e) =>
+        e.inputs.filter((i) => i.label === "ETH taken").map((i) => [`${e.label} :: ETH taken`, i.value]),
+      );
+      assert.ok(taken.length >= 1 && surplus.length >= 1, `${card}: ${r.entries.map((e) => e.label).join(" | ")}`);
+      // One key per figure: every ETH taken and every surplus, head, notes, sheet and operands alike.
+      for (const e of taken) assert.equal(eventScopedValue(String(e.value)), TAKEN, `${card} ${where(e)}: ${e.value}`);
+      for (const e of surplus)
+        assert.equal(eventScopedValue(String(e.value)), SURPLUS, `${card} ${where(e)}: ${e.value}`);
+      for (const [w, v] of operands) assert.equal(eventScopedValue(String(v)), TAKEN, `${card} ${w}: ${v}`);
+      // The ETH taken's receipt names the read it comes from; the surplus receipt carries no price.
+      for (const e of taken) {
+        const credited = e.inputs.find((i) => i.label === "surplus credited");
+        assert.equal(eventScopedValue(String(credited?.value)), SURPLUS, `${card} ${where(e)}: surplus credited`);
+      }
+      for (const e of surplus) assert.ok(!e.inputs.some((i) => /price/.test(i.label)), `${card}: surplus price input`);
+      const all = r.entries
+        .flatMap((e) => [e.value, ...e.inputs.map((i) => i.value)])
+        .map((v) => eventScopedValue(String(v)));
+      assert.ok(!all.includes(BY_PRICE), `${card}: a site states LUSD ÷ the block-end price`);
     }
   } finally {
     await browser.close();
@@ -1010,7 +1068,7 @@ test("Liquity V1's and the forks' receipt inputs state each amount as its decima
     ];
     // A V1 redemption's legs print as every other operand does: grouped, and a float in plain digits.
     for (const [k, v] of [
-      ["liquity-v1-full-redemption|page :: ETH to the redeemer :: LUSD redeemed", "5,678.123456789012345678"],
+      ["liquity-v1-full-redemption|page :: ETH taken from the Trove :: collateral", "3.506172839506172839"],
       [
         "liquity-v1-full-redemption|page :: Net outcome at the redemption price :: debt cancelled",
         "5,678.123456789012345678",

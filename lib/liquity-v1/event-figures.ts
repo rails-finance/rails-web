@@ -11,7 +11,9 @@
 // cancels the debt less the 200 LUSD reserve, and takes ETH worth that at the
 // PriceFeed price (TroveManager._redeemCollateralFromTrove); the GasPool burns
 // the reserve, and the rest of the ETH moves to the CollSurplusPool for the
-// owner (_redeemCloseTrove).
+// owner (_redeemCloseTrove). The ETH taken is the ETH lot before the redemption
+// fee: redeemCollateral sends the fee to LQTY staking and the rest to the
+// redeemer, over the whole transaction.
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
@@ -74,21 +76,25 @@ export interface LiquityV1RedemptionSplit {
   /** LUSD the redeemer paid in: the debt cancelled less the reserve on a full
    *  redemption. */
   lusdRedeemed: number;
-  /** ETH that went to the redeemer. */
+  /** ETH taken from the Trove: the redemption's ETH lot, before the redemption fee comes out of it. */
   ethToRedeemer: number;
   /** ETH left to the owner in the CollSurplusPool (full redemption only). */
   ethSurplus: number;
-  /** `ethSurplus` as a decimal string: the collateral taken less `ethToRedeemerExact`, so the two add up to the
-   *  collateral to the digit. Null where either has no decimal string. */
+  /** `ethSurplus` as a decimal string: the CollSurplusPool's credit once its read lands, the collateral taken less
+   *  `ethToRedeemerExact` before; either way the two add up to the collateral to the digit. Null where either has
+   *  no decimal string. */
   ethSurplusExact: string | null;
+  /** Where a full redemption's ETH taken comes from: "surplus", the collateral less the CollSurplusPool's credit;
+   *  "price", the LUSD redeemed over the price at the end of the block. "row" on a partial redemption. */
+  ethFrom: "surplus" | "price" | "row";
   /** The reserve the GasPool burned (full redemption only). */
   reserveBurned: number;
   price: number;
   /** `lusdRedeemed` as a decimal string, from the row's debt change. */
   lusdRedeemedExact: string | null;
-  /** `ethToRedeemer` as a decimal string: the row's collateral change, or on a full redemption the LUSD redeemed
-   *  over the price, divided on the strings to 18 decimals and floored as the contract floors it. Null where the
-   *  LUSD has no decimal string. */
+  /** `ethToRedeemer` as a decimal string: the row's collateral change; on a full redemption the collateral less
+   *  the CollSurplusPool's credit once its read lands, and before it the LUSD redeemed over the price, divided on
+   *  the strings to 18 decimals and floored as the contract floors it. Null where the LUSD has no decimal string. */
   ethToRedeemerExact: string | null;
 }
 
@@ -141,15 +147,18 @@ export function drawOf(ctx: LiquityV1Context, read?: LiquityV1DrawRead | null): 
   return { received: ctx.lusdReceived, fee: ctx.borrowingFee, from: "row" };
 }
 
-/** A full redemption's surplus as its receipt keys it: the CollSurplusPool read's credit (wei) once it lands, the
- *  split's float before. The head and the notes key on this; the sheet's row reaches the same string. */
-export function surplusValue(ethSurplus: number, surplusRaw?: string | null): string {
-  return surplusRaw ? exactAbs(formatUnitsExact(surplusRaw, 18)) : formatExact(ethSurplus);
+/** A full redemption's surplus as its receipt keys it: `ethSurplusExact`, the CollSurplusPool read's credit once it
+ *  lands. The head, the notes and the sheet key on this. */
+export function surplusValue(split: LiquityV1RedemptionSplit): string {
+  return exactAbs(split.ethSurplusExact, split.ethSurplus);
 }
 
 /** How a redemption's collateral and debt divide; null when the row carries
- *  no price or is not a redemption. */
-export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit | null {
+ *  no price or is not a redemption. `surplusRaw`, the CollSurplusPool's credit
+ *  in wei once the card's read lands, sets a full redemption's surplus, and the
+ *  ETH taken is the collateral less it: the in-transaction price the contract
+ *  divided by can differ from the block-end price the row carries. */
+export function redemptionSplit(ctx: LiquityV1Context, surplusRaw?: string | null): LiquityV1RedemptionSplit | null {
   if (ctx.eventType !== "redemption") return null;
   const price = ctx.priceAtBlock?.usd;
   if (price == null || !(price > 0)) return null;
@@ -165,6 +174,7 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
       ethToRedeemer: collTaken,
       ethSurplus: 0,
       ethSurplusExact: "0",
+      ethFrom: "row",
       reserveBurned: 0,
       price,
       lusdRedeemedExact: s.debtDelta < 0 ? magnitude(ctx.debtDelta) : "0",
@@ -173,6 +183,23 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
   }
   const lusdRedeemed = Math.max(0, debtCancelled - LIQUITY_V1_RESERVE);
   const lusdRedeemedExact = s.debtDelta < 0 ? lessReserveExact(ctx) : "0";
+  const credited = surplusRaw && /^\d+$/.test(surplusRaw) ? formatUnitsExact(surplusRaw, 18) : null;
+  const takenFromRead = credited == null ? null : decimalSub(collTakenExact, credited);
+  if (credited != null && takenFromRead != null && !takenFromRead.startsWith("-")) {
+    // Both are whole wei as decimal strings: the two add up to the collateral taken to the digit.
+    return {
+      full,
+      lusdRedeemed,
+      ethToRedeemer: Number(takenFromRead),
+      ethSurplus: Number(credited),
+      ethSurplusExact: credited,
+      ethFrom: "surplus",
+      reserveBurned: LIQUITY_V1_RESERVE,
+      price,
+      lusdRedeemedExact,
+      ethToRedeemerExact: takenFromRead,
+    };
+  }
   // The ETH lot as the contract takes it: LUSD × 10^18 ÷ price, floored to the wei, over the price the receipt
   // prints (formatExact's digits). The float quotient stands only where the LUSD has no decimal string.
   const quotient =
@@ -189,6 +216,7 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
     ethToRedeemer,
     ethSurplus: ethSurplusExact != null ? Number(ethSurplusExact) : Math.max(0, collTaken - ethToRedeemer),
     ethSurplusExact,
+    ethFrom: "price",
     reserveBurned: LIQUITY_V1_RESERVE,
     price,
     lusdRedeemedExact,

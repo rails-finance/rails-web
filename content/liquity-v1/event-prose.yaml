@@ -324,9 +324,9 @@ words:
   tip_coll_seized: |-
     The ETH the liquidation took from the Trove, its whole balance before the event, at Liquity's ETH price at this block.
   tip_coll_reduced: |-
-    The ETH the redeemer took, worth the LUSD it cancelled at Liquity's ETH price at this block.
+    The ETH taken from the Trove, before the redemption fee comes out of it.
   tip_coll_surplus: |-
-    The ETH a full redemption left over after paying the redeemer, held in the CollSurplusPool for the owner to claim.
+    The ETH a full redemption left over beyond the ETH taken from the Trove, held in the CollSurplusPool for the owner to claim.
   tip_coll_total: |-
     The Trove's ETH after this event, from the TroveManager's log, and its dollars at Liquity's ETH price at this block.
   tip_debt_before: |-
@@ -946,7 +946,7 @@ L5:
       - |-
         Redemptions start with the Troves at the lowest collateral ratios, whatever their level.
       - |-
-        The LUSD cancels debt, and ETH worth the same amount leaves the Trove to the redeemer.
+        The LUSD cancels debt, and ETH worth the same amount is taken from the Trove.
       - |-
         The collateral ratio rises, because both sides fall by the same dollar amount.
       - |-
@@ -1285,7 +1285,7 @@ glossary:
   - bold: |-
       Redemption
     text: |-
-      A redemption swaps LUSD for ETH at $1 per LUSD. If LUSD trades below $1, anyone can buy it and redeem it for $1 of ETH, which pulls its price back up. The LUSD cancels debt in the Troves with the lowest ratio first, and ETH of equal value leaves them to the redeemer.
+      A redemption swaps LUSD for ETH at $1 per LUSD. If LUSD trades below $1, anyone can buy it and redeem it for $1 of ETH, which pulls its price back up. The LUSD cancels debt in the Troves with the lowest ratio first, and ETH of equal value is taken from them.
     sources: [{ label: "Redemptions FAQ", doc: FAQ_REDEMPTIONS }]
   - bold: |-
       Recovery Mode

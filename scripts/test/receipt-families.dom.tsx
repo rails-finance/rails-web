@@ -47,7 +47,8 @@ import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-
 import { liquityV1HeadSpec } from "@/components/protocol/liquity-v1/liquity-v1-event-header";
 import { useLiquityV1Opened } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
 import { useLiquityV1Sheet } from "@/components/protocol/liquity-v1/liquity-v1-sheet";
-import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
+import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
+import { redemptionSplit } from "@/lib/liquity-v1/event-figures";
 import { EventSheetView, sheetUsd, type EventSheet } from "@/components/shared/event-sheet";
 import { sheetSideBullets } from "@/components/shared/timeline-run-card";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
@@ -255,6 +256,10 @@ const V1_CLAIM = TX(70);
 // An open and a draw in one transaction (TX(74), a proxy's open-then-adjust): the read sums the transaction's mints
 // and fees to the owner, and the index places no fee on either row (two draws in one transaction).
 const V1_TWO_DRAWS = TX(74);
+// A full redemption whose CollSurplusPool credit (TX(75)) comes from an in-transaction price of $2,499.50, where the
+// row carries the block-end $2,500: 5678.123456789012345678 LUSD ÷ 2,499.5 is 2.271703723460296997 ETH taken, against
+// 2.271249382715604938 over $2,500, and the pool credited the rest of the 3.506172839506172839.
+const V1_FULL_REDEMPTION_READ = TX(75);
 const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
   txHash: tx,
   blockNumber: 20_000_066,
@@ -274,7 +279,7 @@ ANSWERS.push([
   "/api/chain/liquity-v1/event",
   (url) => {
     const tx = url.searchParams.get("tx");
-    if (tx === V1_FULL_REDEMPTION) return v1Read(tx, { reserveBurned: "200" });
+    if (tx === V1_FULL_REDEMPTION || tx === V1_FULL_REDEMPTION_READ) return v1Read(tx, { reserveBurned: "200" });
     if (tx === V1_DRAW)
       return v1Read(tx, { borrowingFee: "25.123456789012345678", lusdMintedToOwner: "5000.123456789012345678" });
     if (tx === V1_DRAW_CTX) return v1Read(tx, { borrowingFee: V1_CTX_FEE, lusdMintedToOwner: V1_CTX_RECEIVED });
@@ -291,18 +296,22 @@ ANSWERS.push([
 ]);
 ANSWERS.push([
   "/api/chain/liquity-family/coll-surplus",
-  (url) =>
-    url.searchParams.get("tx") === V1_FULL_REDEMPTION
+  (url) => {
+    const tx = url.searchParams.get("tx");
+    const raw =
+      tx === V1_FULL_REDEMPTION ? "1234923456790567901" : tx === V1_FULL_REDEMPTION_READ ? "1234469116045875842" : null;
+    return raw
       ? {
           blockNumber: 20_000_100,
           pool: "0x" + "66".repeat(20),
-          surplusRaw: "1234923456790567901",
-          balanceRaw: "1234923456790567901",
-          claimableRaw: "1234923456790567901",
+          surplusRaw: raw,
+          balanceRaw: raw,
+          claimableRaw: raw,
           decimals: 18,
           claimed: null,
         }
-      : null,
+      : null;
+  },
 ]);
 // Aave V3's position-state read for an event (TX(90), TX(92)) and the transaction before it (TX(91), TX(93)), so the
 // sheet draws its Limits panel with each change since the previous event. The account's still-borrowable room is
@@ -1587,6 +1596,20 @@ CARDS["liquity-v1-full-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
+// The full redemption whose surplus read differs from LUSD ÷ the row's price (TX(75)): every site keys the ETH taken
+// and the surplus on the read.
+const V1_FULL_READ_ROW = {
+  eventType: "redemption",
+  collDelta: "-3.506172839506172839",
+  debtDelta: "-5878.123456789012345678",
+  collBefore: "3.506172839506172839",
+  collAfter: "0",
+  debtBefore: "5878.123456789012345678",
+  debtAfter: "0",
+  priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+};
+CARDS["liquity-v1-full-redemption-read"] = () =>
+  h(LiquityV1EventCard, { event: ev(75, "liquity-v1", V1_FULL_READ_ROW) } as never);
 // A full redemption of a dust debt above the reserve: the redeemer's ETH is 0.0002 LUSD ÷ $2,500, 0.00000008 on the
 // decimal strings, where a float prints 0.000000080000000003.
 CARDS["liquity-v1-dust-redemption"] = () =>
@@ -1632,15 +1655,17 @@ function LiquityV1CellsCard({
   const args = { ctx: event.context.data, txHash: event.txHash, blockNumber: event.blockNumber, wallet: event.wallet };
   const opened = useLiquityV1Opened(args);
   const sheet = useLiquityV1Sheet({ ...args, active: true });
-  // The card's head takes the receipt read as the card does once it opens.
+  // The card's head takes the receipt read, and a full redemption's surplus read, as the card does once it opens.
   const { read } = useLiquityV1EventReadState(event.txHash, event.wallet);
+  const full = !!redemptionSplit(args.ctx)?.full;
+  const surplusRaw = useLiquityV1Surplus(full ? event.txHash : null, full ? event.wallet : null)?.surplusRaw ?? null;
   const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
   const sheetView = sheet ? h(EventSheetView, { sheet, breakdown: true }) : null;
   const slots: EventCardSlots = {
     event: { id: event.id, family: "liquity-v1", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
     spine: { icon: "warning", isLast: true },
     head: head
-      ? liquityV1HeadSpec("Event", args.ctx, coords, "title", { read })
+      ? liquityV1HeadSpec("Event", args.ctx, coords, "title", { read, surplusRaw })
       : ({ label: "Event", deltas: [] } as never),
     caption: "Event",
     ledgers: TEST_OFF,
@@ -1667,6 +1692,8 @@ CARDS["liquity-v1-full-redemption-cells"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     },
   });
+CARDS["liquity-v1-full-redemption-read-cells"] = () =>
+  h(LiquityV1CellsCard, { n: 75, data: V1_FULL_READ_ROW, head: true });
 // A draw whose row carries the LUSD received and the borrowing fee (`ctx.lusdReceived`, `ctx.borrowingFee`): the
 // head, the sheet and the explanation key on the row, the debt cell's notes on the receipt read of TX(68).
 CARDS["liquity-v1-draw-ctx-cells"] = () =>

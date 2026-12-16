@@ -22,7 +22,7 @@ import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { priceCell } from "@/lib/shared/sheet-usd-rows";
 import { faceRows } from "@/lib/shared/flows-timeline-provenance";
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
-import type { LiquityV1Draw } from "./event-figures";
+import type { LiquityV1Draw, LiquityV1RedemptionSplit } from "./event-figures";
 
 const TROVE_MANAGER = { name: "Liquity V1 TroveManager", address: LIQUITY_V1_ADDRESSES.TROVE_MANAGER };
 
@@ -532,37 +532,85 @@ const liqRouteLeg = (
   inputs: eventInputs(coords),
 });
 
-/** A redemption's ETH to the redeemer, and what a full redemption left over. */
+/** The operands a redemption's leg receipts carry, from the split every site draws (`redemptionSplit`). */
+export interface RedemptionLegVals {
+  debt: string | number;
+  priceUsd: number;
+  coll: string;
+  /** The ETH taken from the Trove, as the split states it. */
+  taken: string | number;
+  /** The CollSurplusPool's credit as a decimal string, once its read lands: the split keys on it. */
+  surplus: string | null;
+}
+
+export const redemptionLegVals = (ctx: LiquityV1Context, split: LiquityV1RedemptionSplit): RedemptionLegVals => ({
+  debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+  priceUsd: split.price,
+  coll: ctx.collBefore,
+  taken: split.ethToRedeemerExact ?? split.ethToRedeemer,
+  surplus: split.ethFrom === "surplus" ? split.ethSurplusExact : null,
+});
+
+const REDEMPTION_FEE_NOTE =
+  "The redeemer receives it less the redemption fee, which TroveManager.redeemCollateral sends to LQTY staking.";
+const COLL_SURPLUS_POOL = { name: "Liquity V1 CollSurplusPool", address: LIQUITY_V1_ADDRESSES.COLL_SURPLUS_POOL };
+
+/** A redemption's ETH taken from the Trove and a full redemption's surplus. Once the CollSurplusPool read
+ *  lands, the surplus is its credit and the ETH taken the collateral less it. */
 export const redemptionLegProv = (
   coords: LiquityV1Coords,
   leg: "redeemer" | "surplus",
-  vals: { debt: string | number; priceUsd: number; coll: string },
-): Provenance =>
-  leg === "redeemer"
+  vals: RedemptionLegVals,
+): Provenance => {
+  const collateral: ProvInput = { label: "collateral", value: opVal(vals.coll), kind: "chain", note: "before" };
+  if (leg === "redeemer")
+    return vals.surplus != null
+      ? {
+          kind: "chain-derived",
+          pclass: "state",
+          summary: `ETH taken from the Trove — the Trove's collateral less the ETH this transaction credited the owner in the CollSurplusPool. ${REDEMPTION_FEE_NOTE}`,
+          formula: "collateral − surplus credited",
+          inputs: [
+            collateral,
+            { label: "surplus credited", value: opVal(vals.surplus), kind: "chain", pclass: "state" },
+            ...eventInputs(coords),
+          ],
+        }
+      : {
+          kind: "chain-derived",
+          pclass: "oracle",
+          summary: `ETH taken from the Trove — the debt the redeemer's LUSD cancelled, divided by the PriceFeed price at this block. On a full redemption the last 200 LUSD of the debt is the reserve the GasPool burns, so the redeemer pays for the debt less 200. ${REDEMPTION_FEE_NOTE}`,
+          formula: "LUSD redeemed ÷ price at block",
+          inputs: [
+            { label: "LUSD redeemed", value: opVal(vals.debt), kind: "chain" },
+            { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+            ...eventInputs(coords),
+          ],
+        };
+  return vals.surplus != null
     ? {
-        kind: "chain-derived",
-        pclass: "oracle",
+        kind: "chain",
+        pclass: "state",
+        verify: txVerify(coords),
         summary:
-          "ETH to the redeemer — the debt the redeemer's LUSD cancelled, divided by the PriceFeed price at this block. On a full redemption the last 200 LUSD of the debt is the reserve, which the GasPool burns, so the redeemer pays for the debt less 200.",
-        formula: "LUSD redeemed ÷ price at block",
-        inputs: [
-          { label: "LUSD redeemed", value: opVal(vals.debt), kind: "chain" },
-          { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
-          ...eventInputs(coords),
-        ],
+          "ETH left over — the ETH this transaction credited the owner in the CollSurplusPool when the full redemption closed the Trove. The owner claims it through BorrowerOperations.claimCollateral().",
+        contract: COLL_SURPLUS_POOL,
+        via: "the transaction's CollBalanceUpdated log for the owner, less the pool's balance for them the block before · ÷10^18",
+        inputs: eventInputs(coords),
       }
     : {
         kind: "chain-derived",
         pclass: "oracle",
         summary:
-          "ETH left over — the Trove's collateral less the ETH that went to the redeemer. A fully redeemed Trove closes and this ETH moves to the CollSurplusPool, where the owner claims it through BorrowerOperations.claimCollateral().",
-        formula: "collateral − ETH to the redeemer",
+          "ETH left over — the Trove's collateral less the ETH taken from it. A fully redeemed Trove closes and this ETH moves to the CollSurplusPool, where the owner claims it through BorrowerOperations.claimCollateral().",
+        formula: "collateral − ETH taken",
         inputs: [
-          { label: "collateral", value: opVal(vals.coll), kind: "chain", note: "before" },
-          { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+          collateral,
+          { label: "ETH taken", value: opVal(vals.taken), kind: "chain-derived", pclass: "oracle" },
           ...eventInputs(coords),
         ],
       };
+};
 
 /** A redemption's net outcome for the owner. */
 export const redemptionNetProv = (
@@ -572,8 +620,8 @@ export const redemptionNetProv = (
   kind: "derived",
   summary:
     vals.when === "redemption"
-      ? "Net outcome at the redemption price — the debt cancelled, counted at $1 per LUSD, less the ETH the redeemer took, valued at the PriceFeed price at this block."
-      : "Net outcome at the latest block's price — the debt cancelled, counted at $1 per LUSD, less the ETH the redeemer took, valued at the PriceFeed price at the latest block.",
+      ? "Net outcome at the redemption price — the debt cancelled, counted at $1 per LUSD, less the ETH taken from the Trove, valued at the PriceFeed price at this block."
+      : "Net outcome at the latest block's price — the debt cancelled, counted at $1 per LUSD, less the ETH taken from the Trove, valued at the PriceFeed price at the latest block.",
   formula: "debt cancelled − ETH taken × price",
   inputs: [
     { label: "debt cancelled", value: opVal(vals.debt), kind: "chain" },

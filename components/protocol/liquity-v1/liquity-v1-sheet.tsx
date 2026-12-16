@@ -35,6 +35,7 @@ import {
   ratioAtBlockProv,
   redemptionDebtSplitProv,
   redemptionLegProv,
+  redemptionLegVals,
   reserveProv,
   sheetRatioChangeProv,
   sheetLiqPriceChangeProv,
@@ -74,7 +75,7 @@ import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { liquityV1EventPrice } from "./liquity-v1-event-detail";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
-import { exactAbs, formatUnitsExact } from "@/lib/utils/format";
+import { exactAbs } from "@/lib/utils/format";
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
@@ -98,9 +99,11 @@ export interface LiquityV1SheetArgs {
  *  its way, a sheet once it stands. */
 export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: LiquityV1SheetArgs): EventSheet | null {
   const { read, pending } = useLiquityV1EventReadState(active ? txHash : undefined, wallet);
-  const split = redemptionSplit(ctx);
-  // A full redemption's surplus row keys on the CollSurplusPool read once it lands, as the head and the notes do.
-  const surplusRead = useLiquityV1Surplus(active && split?.full ? txHash : null, active && split?.full ? wallet : null);
+  const full = !!redemptionSplit(ctx)?.full;
+  // A full redemption's Reduced and Surplus rows key on the CollSurplusPool read once it lands, as the head and the
+  // notes do.
+  const surplusRead = useLiquityV1Surplus(active && full ? txHash : null, active && full ? wallet : null);
+  const split = redemptionSplit(ctx, surplusRead?.surplusRaw);
   const price = liquityV1EventPrice(ctx, read);
   if (!active || (price == null && pending)) return null;
 
@@ -149,11 +152,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     });
   };
   if (isRedemption && split?.full) {
-    const legVals = {
-      debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
-      priceUsd: split.price,
-      coll: ctx.collBefore,
-    };
+    const legVals = redemptionLegVals(ctx, split);
     collMove(
       "reduced",
       V1_WORDS.sheet_reduced,
@@ -170,7 +169,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       V1_WORDS.tip_coll_surplus,
       redemptionLegProv(coords, "surplus", legVals),
       undefined,
-      surplusRead ? formatUnitsExact(surplusRead.surplusRaw, 18) : null,
+      split.ethSurplusExact,
     );
   } else if (isRedemption) {
     collMove(

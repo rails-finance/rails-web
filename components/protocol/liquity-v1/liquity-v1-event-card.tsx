@@ -80,6 +80,11 @@ export function LiquityV1EventCard({
       : Math.abs(debtDelta);
 
   const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
+  // A full redemption's surplus, read once the card opens or on the event page (the read the notes and the sheet
+  // make): the spine's legs, the head and its caption key the ETH taken and the surplus on it with them.
+  const fullRedemption = (active || page) && !!redemptionSplit(ctx)?.full;
+  const surplusRaw =
+    useLiquityV1Surplus(fullRedemption ? event.txHash : null, fullRedemption ? event.wallet : null)?.surplusRaw ?? null;
 
   // direction "right" = token moves toward the protocol (collateral deposit / debt
   // repay), "left" = toward the wallet (collateral withdraw / debt draw).
@@ -118,7 +123,7 @@ export function LiquityV1EventCard({
     ? {
         icon: "warning",
         warningTone: isLiq ? "critical" : "caution",
-        warningLegs: liquityV1Legs(ctx, coords),
+        warningLegs: liquityV1Legs(ctx, coords, surplusRaw),
         isLast: !!isLast,
       }
     : { tokens: tokens && tokens.length > 0 ? tokens : undefined, isLast: !!isLast };
@@ -143,11 +148,6 @@ export function LiquityV1EventCard({
   // redemption's head states its surplus, claimable or claimed: the page's
   // CollSurplusPool read says which.
   const surplusClaimed = useSurplusClaimFor(event.txHash);
-  // A full redemption's surplus, read once the card opens (the read the notes and the sheet make): the head's
-  // clause keys on it with them.
-  const fullRedemption = active && !!redemptionSplit(ctx)?.full;
-  const surplusRaw =
-    useLiquityV1Surplus(fullRedemption ? event.txHash : null, fullRedemption ? event.wallet : null)?.surplusRaw ?? null;
   const explainerProps = {
     ctx,
     txHash: event.txHash,
@@ -170,7 +170,7 @@ export function LiquityV1EventCard({
       surplusRaw,
       read,
     }),
-    caption: page ? event.actionLabel : liquityV1T1Caption(liquityV1T1Words(ctx, { surplusClaimed })),
+    caption: page ? event.actionLabel : liquityV1T1Caption(liquityV1T1Words(ctx, { surplusClaimed, surplusRaw })),
     // Collateral, Debt and Collateral ratio; V1 has no interest rate. The
     // figures, the price row and the notes are built once the card opens.
     cells: { pending: LIQUITY_V1_CELL_HEADS },

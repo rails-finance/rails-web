@@ -47,6 +47,7 @@ import {
   liqPremiumProv,
   liqRouteProv,
   redemptionLegProv,
+  redemptionLegVals,
   redemptionNetProv,
   redemptionDebtSplitProv,
   type LiquityV1Coords,
@@ -173,11 +174,13 @@ export function useLiquityV1Opened({
   const coords: LiquityV1Coords = { txHash, blockNumber, wallet };
   const { read, pending: readPending } = useLiquityV1EventReadState(txHash, wallet);
   const s = sidesOf(ctx);
-  const split = redemptionSplit(ctx);
+  const full = !!redemptionSplit(ctx)?.full;
   const surplus = useLiquityV1Surplus(
-    split?.full || ctx.eventType === "liquidation" ? txHash : null,
-    split?.full || ctx.eventType === "liquidation" ? wallet : null,
+    full || ctx.eventType === "liquidation" ? txHash : null,
+    full || ctx.eventType === "liquidation" ? wallet : null,
   );
+  // A full redemption's ETH taken and surplus key on the CollSurplusPool read once it lands.
+  const split = redemptionSplit(ctx, full ? surplus?.surplusRaw : null);
   const price = liquityV1EventPrice(ctx, read);
 
   const isOpen = ctx.eventType === "openTrove";
@@ -472,14 +475,10 @@ function RedemptionOutcome({
   const netAtRedemption = split.lusdRedeemed - split.ethToRedeemer * split.price;
   const netToday =
     currentPrice != null && currentPrice > 0 ? split.lusdRedeemed - split.ethToRedeemer * currentPrice : null;
-  const legVals = {
-    debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
-    priceUsd: split.price,
-    coll: ctx.collBefore,
-  };
+  const legVals = redemptionLegVals(ctx, split);
   return (
     <div className="mx-5 my-2 space-y-1 rounded-xl bg-[var(--event-cell,var(--background))] px-4 py-3">
-      <Row label="ETH to the redeemer">
+      <Row label="ETH taken from the Trove">
         {/* Each leg keys on the exact figure the head registers. */}
         <P
           info={redemptionLegProv(coords, "redeemer", legVals)}
@@ -491,11 +490,8 @@ function RedemptionOutcome({
       </Row>
       {split.full && (
         <Row label="ETH left to the owner (surplus pool)">
-          <P
-            info={redemptionLegProv(coords, "surplus", legVals)}
-            value={surplusValue(split.ethSurplus, surplus?.surplusRaw)}
-          >
-            {fmtEth(surplus?.surplus ?? split.ethSurplus)} {COLLATERAL_SYMBOL}
+          <P info={redemptionLegProv(coords, "surplus", legVals)} value={surplusValue(split)}>
+            {fmtEth(split.ethSurplus)} {COLLATERAL_SYMBOL}
           </P>
           {surplus && (
             <span className={surplus.claimed ? "text-rb-500" : "font-semibold text-green-600 dark:text-green-400"}>
