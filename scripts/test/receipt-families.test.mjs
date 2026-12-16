@@ -1,12 +1,19 @@
-// One receipt per figure, checked mechanically across the families (rails-ops ui-jobs 1042). Each family's event
-// card is drawn through its components (receipt-families.dom.tsx) on its event page and as an opened timeline
+// One receipt per figure, checked mechanically across the families (rails-ops ui-jobs 1042, 1046). Each family's
+// event card is drawn through its components (receipt-families.dom.tsx) on its event page and as an opened timeline
 // row, and every entry its registry holds is read (receipt-families.collect.mjs). Within one receipt label:
 //   - the entries stating one value (as an event card compares values: sign, thousands commas and trailing
 //     fractional zeros dropped, and a leading "$") hold one key, so no symbol or sign splits a figure;
 //   - no two values are one figure printed twice, the shorter a rounding of the longer: a float's 15 digits
-//     against the decimal string's 22, a face's two decimals against the exact figure, or a float subtraction's
-//     noise (0.30000000000000004 against 0.3).
-// A label that names different figures by design is exempt only through ALLOW, with its reason.
+//     against the decimal string's 22, a face's decimals, whole number or compact form ("1.23K") against the exact
+//     figure, or a float subtraction's noise (0.30000000000000004 against 0.3). A pair whose digits past the
+//     shorter's last place are a millionth of that place or less is two figures (1000 against 1000.000000001: a
+//     small move on a large balance).
+// Across labels: one value in one token from one source (the receipt's via line, which names the log field or the
+// read) is one figure, so it registers under one label.
+// Each card names the figures it states more than once (REPEATS): each registers at least twice under one key with
+// its exact value, so a site that stops registering, or registers a rounded figure, fails.
+// A label that names different figures by design is exempt only through ALLOW, two labels over one source only
+// through ALLOW_LABELS, each with its reason.
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -19,31 +26,61 @@ import { collectFamilyCard } from "./receipt-families.collect.mjs";
  *  party chip's address beside an amount) is no split by the rules above, so it needs no entry. */
 const ALLOW = {};
 
-const PLAIN = /^\d+(\.\d+)?$/;
+/** `<family>:<label> / <label>` (the labels sorted) → why two labels over one value and one source are two
+ *  figures. */
+const ALLOW_LABELS = {
+  "makerdao:Debt after the previous event in US dollars: the amount times the price / Debt after this event in US dollars: the amount times the price":
+    "the debt before and after the event, each at the Vat's $1 par: two figures whose whole dollars agree",
+};
 
-/** Whether `a` and `b` (plain decimals, a with fewer decimals) are one figure, `a` the rounding of `b`: a face
- *  rounded to its decimals, or a float's noise past the 12th significant digit. */
-function roundingOf(a, b) {
-  const da = a.split(".")[1]?.length ?? 0;
-  const db = b.split(".")[1]?.length ?? 0;
-  if (da >= db || Number(a) === 0) return false;
-  if (Math.abs(Number(a) - Number(b)) <= Math.abs(Number(b)) * 1e-12) return true;
-  return da > 0 && Number(b).toFixed(da) === a;
+const PLAIN = /^\d+(\.\d+)?$/;
+const COMPACT = /^(\d+(?:\.\d+)?)([KMBT])$/;
+const POWER = { K: 3, M: 6, B: 9, T: 12 };
+
+/** A shorter figure as a face: its number, the power of ten a compact suffix stands for, its digits before the
+ *  suffix and their decimals. */
+function faceOf(v) {
+  const m = COMPACT.exec(v);
+  const digits = m ? m[1] : v;
+  const power = m ? POWER[m[2]] : 0;
+  const decimals = digits.split(".")[1]?.length ?? 0;
+  return { n: Number(digits) * 10 ** power, power, digits, decimals, compact: !!m };
 }
 
-/** The splits one card's entries show, as messages. */
-export function splitsOf(family, entries, eventScoped) {
+/** Whether `a` (a plain decimal or a compact face) is `b` (a plain decimal with more decimals) printed shorter:
+ *  a float's noise past the 14th significant digit, or `b` rounded to `a`'s last place where the digits dropped
+ *  are more than a millionth of that place. */
+export function roundingOf(a, b) {
+  if (!PLAIN.test(b) || !(PLAIN.test(a) || COMPACT.test(a))) return false;
+  const f = faceOf(a);
+  const nb = Number(b);
+  const db = b.split(".")[1]?.length ?? 0;
+  if (f.n === 0 || (!f.compact && f.decimals >= db) || (f.compact && f.n === nb)) return false;
+  if (!f.compact && Math.abs(f.n - nb) <= Math.abs(nb) * 1e-14) return true;
+  const place = 10 ** (f.power - f.decimals);
+  return (nb / 10 ** f.power).toFixed(f.decimals) === f.digits && Math.abs(nb - f.n) > place * 1e-6;
+}
+
+/** Each entry with its key, its value as the card compares it and its resolved token. */
+function keyed(entries, eventScoped) {
   const keys = receiptKeysAmong(
     entries.map((e) => ({ label: e.label, value: e.value, symbol: e.symbol })),
     eventScoped,
   );
+  // A currency marker is a symbol: "$0" and "0" are one figure.
+  return entries.map((e, i) => ({
+    ...e,
+    key: keys[i],
+    norm: eventScopedValue(e.value).replace(/^\$/, ""),
+    token: keys[i].split("|").pop(),
+  }));
+}
+
+/** The splits one card's entries show, as messages. */
+export function splitsOf(family, entries, eventScoped) {
+  const all = keyed(entries, eventScoped);
   const byLabel = new Map();
-  entries.forEach((e, i) => {
-    const list = byLabel.get(e.label) ?? [];
-    // A currency marker is a symbol: "$0" and "0" are one figure.
-    list.push({ ...e, key: keys[i], norm: eventScopedValue(e.value).replace(/^\$/, "") });
-    byLabel.set(e.label, list);
-  });
+  for (const e of all) byLabel.set(e.label, [...(byLabel.get(e.label) ?? []), e]);
   const out = [];
   for (const [label, list] of byLabel) {
     if (ALLOW[`${family}:${label}`]) continue;
@@ -53,11 +90,194 @@ export function splitsOf(family, entries, eventScoped) {
       const ks = new Set(same.map((e) => e.key));
       if (ks.size > 1) out.push(`${label} = ${norm}: ${[...ks].join("  /  ")}`);
     }
-    const values = [...byValue.keys()].filter((v) => PLAIN.test(v));
+    const values = [...byValue.keys()];
     for (const a of values)
       for (const b of values)
         if (a !== b && roundingOf(a, b))
           out.push(`${label}: ${a} is ${b} rounded (${byValue.get(a)[0].value} / ${byValue.get(b)[0].value})`);
+  }
+  // One value, one token, one source: one figure, under one label.
+  const bySource = new Map();
+  for (const e of all) {
+    if (!e.via || !/[1-9]/.test(e.norm)) continue;
+    const k = `${e.norm}|${e.token}|${e.via}`;
+    bySource.set(k, [...(bySource.get(k) ?? []), e]);
+  }
+  for (const same of bySource.values()) {
+    const labels = [...new Set(same.map((e) => e.label))].sort();
+    if (labels.length > 1 && !ALLOW_LABELS[`${family}:${labels.join(" / ")}`])
+      out.push(
+        `${[same[0].norm, same[0].token].filter(Boolean).join(" ")} from "${same[0].via}" under ${labels.length} labels: ${labels.join(" / ")}`,
+      );
+  }
+  return out;
+}
+
+const LONG = "1234.567890123456789012";
+const LONG2 = "5678.123456789012345678";
+/** Per card (`<card>`, or `<card>|page` / `<card>|timeline` for one drawing), the figures it states more than once:
+ *  [a phrase of the receipt label, the exact value]. Every card that states no figure twice is named in
+ *  NO_REPEATS with why. */
+const REPEATS = {
+  "aave-v3": [["moved on the supplied side", LONG]],
+  "aave-v3-liquidation": [
+    ["repaid by the liquidator", LONG],
+    ["seized in this liquidation", "1.234567890123456789"],
+  ],
+  spark: [["moved on the borrow/debt side", LONG]],
+  "compound-v2": [["The DAI this operation moved", LONG]],
+  "compound-v2-mint": [["The cDAI this operation created", "61728.39450617283945"]],
+  moonwell: [["moved out of the position", LONG]],
+  "moonwell-borrow": [["The USDC this operation moved", LONG]],
+  morpho: [["of debt this event added or cleared", LONG]],
+  fluid: [
+    ["moved on the collateral leg", LONG],
+    ["moved on the debt leg", LONG2],
+  ],
+  maple: [
+    ["The USDC this operation moved", LONG],
+    ["shares this operation burned", LONG2],
+  ],
+  makerdao: [["Collateral (WETH) moved by this operation", LONG]],
+  frankencoin: [["collateral change this event made", LONG]],
+  "frankencoin-challenge": [
+    ["bidder paid for this slice", LONG],
+    ["Debt the sale cleared", "1100.123456789012345678"],
+  ],
+  "frankencoin-shortfall": [["The shortfall the reserve covered", "12.345678901234567891"]],
+  fx: [["Collateral (stETH) this row moved", "0.3"]],
+  "fx-cells": [["fxUSD debt the position held AFTER this event", "1.1"]],
+  "liquity-v1": [
+    ["The ETH collateral this operation moved", LONG],
+    ["ETH collateral the Trove held AFTER this event", "1235.367890123456789012"],
+  ],
+  "liquity-v1-redemption": [
+    ["The ETH collateral this operation moved", LONG],
+    ["The LUSD debt this operation moved", LONG2],
+  ],
+  polaris: [["pETH the holder moved in this touch", LONG]],
+  "polaris-liquidation": [
+    ["pETH the holder moved in this touch", LONG],
+    ["USDp the holder borrowed or repaid", LONG2],
+  ],
+  llamalend: [
+    ["The WETH collateral this event moved", LONG],
+    ["The crvUSD debt this event moved", LONG2],
+  ],
+  "pendle|timeline": [
+    ["PT-weETH moved", LONG2],
+    ["WETH moved", LONG],
+  ],
+  "moonwell-liquidation": [["Debt (USDC) the liquidator repaid", LONG]],
+  "liquity-v2": [["Debt (BOLD) change from this operation", "0.3"]],
+  asymmetry: [
+    ["Collateral moved by this operation", LONG],
+    ["Collateral after this event", "1235.367890123456789012"],
+  ],
+  basedollar: [
+    ["Collateral moved by this operation", LONG],
+    ["Collateral after this event", "1235.367890123456789012"],
+  ],
+  ebisu: [
+    ["Collateral moved by this operation", LONG],
+    ["Collateral after this event", "1235.367890123456789012"],
+  ],
+  "asymmetry-today": [["Debt (USDaf) this event moved, in US dollars", "$0.30"]],
+  "asymmetry-liquidation": [
+    ["Collateral moved by this operation", LONG],
+    ["Collateral surplus", "1233.567890123456789012"],
+    ["Debt the Stability Pool absorbed", "1500.123456789012345678"],
+    ["Debt redistributed", "500.676543210987654322"],
+  ],
+  "cow|timeline": [
+    ["Sold", LONG],
+    ["Bought", "5678.123456"],
+  ],
+  "sky-savings": [["USDS this deposit paid in, in US dollars", LONG]],
+  pwn: [
+    ["Credit advanced (USDC)", LONG2],
+    ["Collateral locked (WETH)", LONG],
+    ["Total repayment owed (USDC)", "5678.923456789012345678"],
+  ],
+  "pwn-extended|timeline": [["The loan's deadline as an extension moved it", "2025-08-07 18:40 UTC"]],
+  "aave-v4-title|timeline": [
+    ["Collateral seized in the liquidation", "1.234567890123456789"],
+    ["Debt repaid by the liquidation", LONG2],
+  ],
+  "aave-v4-supply-title|timeline": [["Amount supplied", LONG]],
+  "liquity-v1-title|timeline": [
+    ["The ETH collateral this operation moved", LONG],
+    ["The LUSD debt this operation moved", LONG2],
+  ],
+  "liquity-v1-redemption-title|timeline": [
+    ["The ETH collateral this operation moved", LONG],
+    ["The LUSD debt this operation moved", LONG2],
+  ],
+  "liquity-v2-sp": [
+    ["Deposited or withdrawn", LONG],
+    ["Deposit after", "1235.367890123456789012"],
+  ],
+  "liquity-v2-sp-compound": [["Deposit after", "1247.713569024691356903"]],
+  "liquity-v1-sp": [["Deposited or withdrawn", LONG]],
+  "liquity-v1-staking": [["Staked or unstaked", LONG]],
+  "liquity-v2-redeemer|timeline": [["WETH paid out of the Trove", "2.271249382715604938"]],
+  "liquity-v2-delegate-run": [["rate after the last adjustment", "6.25%"]],
+  "surplus-claim": [
+    ["Collateral claimed for this Trove", "1.234567890123456789"],
+    ["Paid to the owner", "1.358024679135802467"],
+    ["Other Troves' surplus", "0.123456789012345678"],
+  ],
+  "cow-aave-swap|timeline": [
+    ["Received beyond the limit signed", "12.35"],
+    ["Fees in the trade's price", "2.35"],
+  ],
+};
+/** Cards, or one drawing of a card, that state no figure twice, with why. A Lido card's timeline row is matched
+ *  by prefix. */
+const NO_REPEATS = {
+  "aave-v4":
+    "the timeline head is words and the page's title is the sentence: the amount registers once, as the explanation's echo (aave-v4-title draws the head beside it)",
+  "aave-v4-liquidation": "as aave-v4: the legs register once each, as the explanation's echoes",
+  "aave-v4-title|page": "the event page draws the explanation's first sentence in the head's place",
+  "aave-v4-supply-title|page": "as aave-v4-title",
+  "liquity-v1-title|page": "as aave-v4-title",
+  "liquity-v1-redemption-title|page": "as aave-v4-title",
+  "compound-v3": "the head is words: each figure has one site",
+  dolomite: "the head is words: each figure has one site",
+  "lido-lend-": "a step's figures each have one site",
+  "alchemix-": "a log line's figures each have one site",
+  "pendle|page": "the page's title is the sentence: the legs register once",
+  "cow|page": "the page's title is the sentence: the legs register once",
+  "pwn-extended|page": "the deadline's before, after and change each register once on the page",
+  "liquity-v2-redeemer|page": "the page's title is the sentence: the collateral registers once, in its cell",
+  "cow-aave-swap|page": "the page's title is the sentence: each figure registers once, in its cell",
+  "lido-": "the event page states each figure once (the row's amount repeats on its timeline row)",
+  "ledger-today": "two ledger cells built from two stats: one site per label by construction",
+};
+
+/** The expected repeats for one drawn card, and whether it is named as stating none. */
+function repeatsFor(card) {
+  const [name] = card.split("|");
+  const list = [...(REPEATS[name] ?? []), ...(REPEATS[card] ?? [])];
+  const none = Object.keys(NO_REPEATS).some((k) => card === k || name === k || (k.endsWith("-") && name.startsWith(k)));
+  return { list, none };
+}
+
+/** The messages for one card's expected repeats: each phrase's entries with its exact value hold one key and
+ *  number two or more. */
+export function missingRepeats(card, entries, eventScoped) {
+  const all = keyed(entries, eventScoped);
+  const out = [];
+  for (const [phrase, value] of repeatsFor(card).list) {
+    const want = eventScopedValue(value).replace(/^\$/, "");
+    const hits = all.filter((e) => e.label.includes(phrase) && e.norm === want);
+    const keys = new Set(hits.map((e) => e.key));
+    if (hits.length < 2 || keys.size !== 1) {
+      const seen = all.filter((e) => e.label.includes(phrase)).map((e) => e.value);
+      out.push(
+        `"${phrase}" = ${value}: ${hits.length} under ${keys.size} key(s) (registered: ${seen.join(", ") || "none"})`,
+      );
+    }
   }
   return out;
 }
@@ -71,6 +291,32 @@ test("the splitter flags a float tail, a rounded face and a symbol, and passes o
   assert.equal(splitsOf("t", [e("5", "WETH"), e("5", "USDC")], true).length, 1);
   // Two figures under one label (a before and an after) are no split.
   assert.deepEqual(splitsOf("t", [e("0.8"), e("1.1")], true), []);
+  // A whole-number face and a compact face against the exact figure.
+  assert.equal(splitsOf("t", [e("1,235"), e("1234.567890123456789012")], true).length, 1);
+  assert.equal(splitsOf("t", [e("1.23K"), e("1234.567890123456789012")], true).length, 1);
+  assert.equal(splitsOf("t", [e("12.3M"), e("12345678.9")], true).length, 1);
+  assert.equal(splitsOf("t", [e("$5,678"), e("$5,678.12")], true).length, 1);
+  // A small move on a large balance is two figures; a compact face equal to the figure is one.
+  assert.deepEqual(splitsOf("t", [e("1000"), e("1000.000000001")], true), []);
+  assert.deepEqual(splitsOf("t", [e("1,000"), e("1,000.000000001")], true), []);
+  assert.deepEqual(splitsOf("t", [e("1.5K"), e("1500")], true), []);
+});
+
+test("one value from one source under two labels is flagged, and repeats are counted under one key", () => {
+  const e = (label, value, via = "Liquidation log · collSurplus", symbol = "WETH") => ({ label, value, symbol, via });
+  assert.equal(splitsOf("t", [e("Surplus", "1.5"), e("Collateral surplus", "1.5")], true).length, 1);
+  // Another source, another token or a zero is no flag.
+  assert.deepEqual(splitsOf("t", [e("Surplus", "1.5"), e("Moved", "1.5", "Trove log · collDelta")], true), []);
+  assert.deepEqual(splitsOf("t", [e("Surplus", "1.5"), e("Moved", "1.5", undefined, "USDC")], true), []);
+  assert.deepEqual(splitsOf("t", [e("Surplus", "0"), e("Moved", "0")], true), []);
+  const card = "asymmetry-liquidation|page";
+  const want = repeatsFor(card).list.length;
+  const full = repeatsFor(card).list.flatMap(([label, value]) => [e(label, value), e(label, `-${value}`)]);
+  assert.deepEqual(missingRepeats(card, full, true), []);
+  // A site that registers the float drops its repeat below two.
+  const float = full.map((x, i) => (i === 1 ? { ...x, value: formatExact(Number(x.value)) } : x));
+  assert.equal(missingRepeats(card, float, true).length, 1);
+  assert.equal(missingRepeats(card, [], true).length, want);
 });
 
 test("f(x)'s cell path draws a move over 1,000 as a transition, keyed as the sheet keys it", async (t) => {
@@ -146,6 +392,10 @@ test("every family's card registers one key per figure, on its event page and as
     for (const [what, why] of Object.entries(await page.evaluate(() => window.probe.notRendered)))
       t.diagnostic(`not drawn: ${what} (${why})`);
     const failures = [];
+    // An expectation names a drawn card: a card whose fixture goes takes its expectations with it.
+    for (const k of [...Object.keys(REPEATS), ...Object.keys(NO_REPEATS)])
+      if (!cards.some((c) => c === k || c.split("|")[0] === k || (k.endsWith("-") && c.startsWith(k))))
+        failures.push(`${k}: named in REPEATS or NO_REPEATS, but no such card is drawn`);
     for (const card of cards) {
       const family = card.split("|")[0];
       const r = await collectFamilyCard(page, card);
@@ -155,6 +405,10 @@ test("every family's card registers one key per figure, on its event page and as
       }
       t.diagnostic(`${card}: ${r.entries.length} entries under ${new Set(r.entries.map((e) => e.label)).size} labels`);
       for (const s of splitsOf(family, r.entries, r.eventScoped)) failures.push(`${card}: ${s}`);
+      const { list, none } = repeatsFor(card);
+      if (!list.length && !none)
+        failures.push(`${card}: names no repeated figure (REPEATS) and no reason (NO_REPEATS)`);
+      for (const s of missingRepeats(card, r.entries, r.eventScoped)) failures.push(`${card}: ${s}`);
     }
     assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
   } finally {

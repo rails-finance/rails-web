@@ -38,6 +38,8 @@ import { MakerDAOEventCard } from "@/components/protocol/makerdao/makerdao-event
 import { FrankencoinEventCard } from "@/components/protocol/frankencoin/frankencoin-event-card";
 import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
 import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-event-card";
+import { liquityV1HeadSpec } from "@/components/protocol/liquity-v1/liquity-v1-event-header";
+import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
 import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
@@ -55,6 +57,16 @@ import { PendleEventCard } from "@/components/protocol/pendle/pendle-event-card"
 import { LidoLendEventCard, type LidoLendEvent } from "@/components/protocol/lido-lend/lido-lend-event-card";
 import { FIXTURE_ACCOUNTS, fixtureTimeline } from "@/lib/lido-lend/fixtures";
 import { buildLidoLendTimeline } from "@/lib/lido-lend/rows";
+import { useAaveV4HeadSpec } from "@/components/protocol/aave-v4/aave-v4-head";
+import { AaveV4EventExplainer } from "@/components/protocol/aave-v4/aave-v4-event-explainer";
+import type { AaveV4Event } from "@/lib/aave-v4/event-prose";
+import { LiquityV2DepositEventCard } from "@/components/protocol/liquity/sp-event-card";
+import { LiquityV1DepositEventCard } from "@/components/protocol/liquity/v1-sp-event-card";
+import { LiquityV1StakeEventCard } from "@/components/protocol/liquity/v1-staking-event-card";
+import { LiquityV2RedemptionCard } from "@/components/protocol/liquity/redeemer-event-card";
+import { DelegateAdjustRunCard } from "@/components/protocol/liquity/delegate-adjust-run-card";
+import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
+import { CowAaveSwapCard } from "@/components/protocol/cow/cow-aave-swap-card";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 
@@ -129,6 +141,11 @@ const ANSWERS: [string, (url: URL) => unknown][] = [
     },
   ],
 ];
+/** The challenge read's shortfall legs: zero, or a shortfall the reserve covered (the "frankencoin-shortfall" card). */
+const shortfallOf = (tx: string | null) =>
+  tx === TX(49)
+    ? { shortfall: "12.345678901234567891", shortfallFromReserve: "12.345678901234567891", shortfallMinted: "0" }
+    : { shortfall: "0", shortfallFromReserve: "0", shortfallMinted: "0" };
 ANSWERS.push([
   "/api/chain/frankencoin/event",
   (url) => ({
@@ -161,9 +178,7 @@ ANSWERS.push([
             challengerReturnedRaw: "1265432109876543211",
             challengerReturnPostponed: false,
             debtCleared: "1100.123456789012345678",
-            shortfall: "0",
-            shortfallFromReserve: "0",
-            shortfallMinted: "0",
+            ...shortfallOf(url.searchParams.get("tx")),
             reserveReleased: "220.024691357802469135",
             owner: WALLET,
             ownerReceived: "109.753076565642308554",
@@ -870,6 +885,391 @@ lidoRows.rows.forEach((row, i) => {
   CARDS[key] = () => h(LidoTransferCard, { row, kind, read: lidoRows, id: `${row.txHash}:${row.logIndex}` } as never);
 });
 
+CARDS["frankencoin-shortfall"] = () =>
+  h(FrankencoinEventCard, {
+    event: ev(49, "frankencoin", {
+      eventType: "challenge_succeeded",
+      hub: "v2",
+      position: "0x" + "15".repeat(20),
+      collateralToken: "0x" + "16".repeat(20),
+      collateralSymbol: "WETH",
+      collateralDecimals: 18,
+      challengeSize: "2.469135780246913578",
+      acquiredCollateral: "1.234567890123456789",
+      bid: LONG,
+    }),
+  } as never);
+
+// An Aave V4 liquidation drawn as a timeline row and on its page; and the head of a liquidation and a supply in the
+// event page's title mode, which the page draws only where the explanation states no first sentence, beside the
+// explanation that echoes it.
+const aaveV4Liquidation = {
+  eventType: "liquidation",
+  reserveSymbol: "USDC",
+  reserveId: 2,
+  spokeName: "Main",
+  collateralSymbol: "WETH",
+  liquidatedCollateralAmount: "1.234567890123456789",
+  debtToCover: LONG2,
+  amount: LONG2,
+  supplyBefore: "2.5",
+  supplyAfter: "1.265432109876543211",
+  debtBefore: "6000.1",
+  debtAfter: "321.976543210987654322",
+};
+CARDS["aave-v4-liquidation"] = () => h(AaveV4EventCard, { event: ev(50, "aave-v4", aaveV4Liquidation) } as never);
+function AaveV4TitleCard({ n, data }: { n: number; data: Record<string, unknown> }) {
+  const event = ev(n, "aave-v4", data) as unknown as AaveV4Event;
+  const ctx = event.context.data;
+  const head = useAaveV4HeadSpec({ ctx, txHash: event.txHash, blockNumber: event.blockNumber, mode: "title" });
+  const slots: EventCardSlots = {
+    event: { id: event.id, family: "aave-v4", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
+    spine: { icon: "warning", isLast: true },
+    head,
+    caption: "Liquidation",
+    ledgers: TEST_OFF,
+    cells: [],
+    explainer: { body: h(AaveV4EventExplainer, { ctx, event }) },
+    learnMore: TEST_OFF,
+  };
+  return h(EventCard, { slots, avatar: null, detailOpen: true });
+}
+CARDS["aave-v4-title"] = () => h(AaveV4TitleCard, { n: 51, data: aaveV4Liquidation });
+CARDS["aave-v4-supply-title"] = () =>
+  h(AaveV4TitleCard, {
+    n: 65,
+    data: {
+      eventType: "supply",
+      amount: LONG,
+      reserveSymbol: "WETH",
+      reserveId: 1,
+      spokeName: "Main",
+      supplyBefore: "0.8",
+      supplyAfter: "1235.367890123456789012",
+    },
+  });
+
+// A Liquity V1 partial redemption at a captured price: the head's Reduced and Cleared legs, the sheet and the notes.
+CARDS["liquity-v1-redemption"] = () =>
+  h(LiquityV1EventCard, {
+    event: ev(52, "liquity-v1", {
+      eventType: "redemption",
+      collDelta: `-${LONG}`,
+      debtDelta: `-${LONG2}`,
+      collBefore: "2000.8",
+      collAfter: "766.232109876543210988",
+      debtBefore: "8000.8",
+      debtAfter: "2322.676543210987654322",
+      priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    }),
+  } as never);
+
+// Liquity V1's head in the event page's title mode, which the page draws only where the explanation states no first
+// sentence, beside the explanation that echoes it: an adjustment and a partial redemption.
+function LiquityV1TitleCard({ n, data }: { n: number; data: Record<string, unknown> }) {
+  const event = ev(n, "liquity-v1", data) as unknown as {
+    id: string;
+    txHash: string;
+    blockNumber: number;
+    wallet: string;
+    context: { data: never };
+  };
+  const ctx = event.context.data;
+  const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
+  const slots: EventCardSlots = {
+    event: { id: event.id, family: "liquity-v1", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
+    spine: { icon: "warning", isLast: true },
+    head: liquityV1HeadSpec("Event", ctx, coords, "title"),
+    caption: "Event",
+    ledgers: TEST_OFF,
+    cells: [],
+    explainer: {
+      body: h(LiquityV1EventExplainer, {
+        ctx,
+        txHash: event.txHash,
+        blockNumber: event.blockNumber,
+        wallet: event.wallet,
+        ownerOutcome: null,
+      }),
+    },
+    learnMore: TEST_OFF,
+  };
+  return h(EventCard, { slots, avatar: null, detailOpen: true });
+}
+CARDS["liquity-v1-title"] = () =>
+  h(LiquityV1TitleCard, {
+    n: 63,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: LONG,
+      debtDelta: LONG2,
+      collBefore: "0.8",
+      collAfter: "1235.367890123456789012",
+      debtBefore: "2000.8",
+      debtAfter: "7678.923456789012345678",
+    },
+  });
+CARDS["liquity-v1-redemption-title"] = () =>
+  h(LiquityV1TitleCard, {
+    n: 64,
+    data: {
+      eventType: "redemption",
+      collDelta: `-${LONG}`,
+      debtDelta: `-${LONG2}`,
+      collBefore: "2000.8",
+      collAfter: "766.232109876543210988",
+      debtBefore: "8000.8",
+      debtAfter: "2322.676543210987654322",
+      priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    },
+  });
+
+// A fork's liquidation: the head's surplus clause, the forensics and the explanation's echoes of the Liquidation
+// log's legs.
+CARDS["asymmetry-liquidation"] = () =>
+  h(AsymmetryEventCard, {
+    event: ev(53, "asymmetry", {
+      ...forkData("liquidate"),
+      operation: "liquidate",
+      collDelta: `-${LONG}`,
+      collBefore: LONG,
+      collAfter: "0",
+      debtDelta: "-2000.8",
+      debtBefore: "2000.8",
+      debtAfter: "0",
+      priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+      liquidation: {
+        debtOffsetBySP: "1500.123456789012345678",
+        debtRedistributed: "500.676543210987654322",
+        collSentToSP: "0.654321098765432109",
+        collRedistributed: "0.222222222222222222",
+        collSurplus: "1233.567890123456789012",
+        collGasCompensation: "0.123456789012345679",
+      },
+    }),
+  } as never);
+
+/** A Liquity V2 Stability Pool touch, in 18-decimal integers. */
+const spRow = (n: number, f: Record<string, string | number>) => ({
+  collateral_type: "WETH",
+  depositor: WALLET,
+  event_key: `${TX(n)}:${n}`,
+  operation: 0,
+  block_number: String(20_000_000 + n),
+  tx_index: 1,
+  log_index: n,
+  tx_hash: TX(n),
+  block_timestamp: String(1_750_000_000 + n * 60),
+  tx_from: WALLET,
+  gas_used: null,
+  effective_gas_price: null,
+  deposit_loss: "0",
+  top_up_or_withdrawal: "0",
+  yield_gain_since: "0",
+  yield_gain_claimed: "0",
+  coll_gain_since: "0",
+  coll_gain_claimed: "0",
+  deposit_before: "0",
+  deposit_after: "0",
+  stash_before: "0",
+  stash_after: "0",
+  deposited_to_here: "0",
+  withdrawn_to_here: "0",
+  burned_to_here: "0",
+  yield_gain_to_here: "0",
+  yield_claimed_to_here: "0",
+  coll_gain_to_here: "0",
+  coll_claimed_to_here: "0",
+  ...f,
+});
+CARDS["liquity-v2-sp"] = () =>
+  h(LiquityV2DepositEventCard, {
+    row: spRow(54, {
+      top_up_or_withdrawal: wad(LONG),
+      deposit_before: wad("0.8"),
+      deposit_after: wad("1235.367890123456789012"),
+      coll_gain_since: wad("0.123456789012345678"),
+      coll_gain_claimed: wad("0.123456789012345678"),
+      deposited_to_here: wad("1235.367890123456789012"),
+    }),
+    isLast: true,
+  } as never);
+// A compound: the yield joins the deposit and the collateral stays stashed, each stated by the head.
+CARDS["liquity-v2-sp-compound"] = () =>
+  h(LiquityV2DepositEventCard, {
+    row: spRow(55, {
+      operation: 1,
+      yield_gain_since: wad("12.345678901234567891"),
+      coll_gain_since: wad("0.123456789012345678"),
+      deposit_before: wad("1235.367890123456789012"),
+      deposit_after: wad("1247.713569024691356903"),
+      stash_after: wad("0.123456789012345678"),
+    }),
+    isLast: true,
+  } as never);
+
+CARDS["liquity-v1-sp"] = () =>
+  h(LiquityV1DepositEventCard, {
+    row: {
+      depositor: WALLET,
+      event_key: `${TX(56)}:56`,
+      operation: "provideToSP",
+      block_number: "20000056",
+      tx_index: 1,
+      log_index: 56,
+      tx_hash: TX(56),
+      block_timestamp: "1750003360",
+      front_end: "0x" + "00".repeat(20),
+      deposit_loss: "0",
+      top_up_or_withdrawal: wad(LONG),
+      eth_gain: wad("0.123456789012345678"),
+      lqty_gain: wad("5.678901234567890123"),
+      deposit_before: wad("0.8"),
+      deposit_after: wad("1235.367890123456789012"),
+      deposited_to_here: wad("1235.367890123456789012"),
+      withdrawn_to_here: "0",
+      burned_to_here: "0",
+      eth_gain_to_here: wad("0.123456789012345678"),
+      lqty_gain_to_here: wad("5.678901234567890123"),
+    },
+    isLast: true,
+  } as never);
+
+CARDS["liquity-v1-staking"] = () =>
+  h(LiquityV1StakeEventCard, {
+    row: {
+      staker: WALLET,
+      event_key: `${TX(57)}:57`,
+      operation: "stake",
+      block_number: "20000057",
+      tx_index: 1,
+      log_index: 57,
+      tx_hash: TX(57),
+      block_timestamp: "1750003420",
+      stake_change: wad(LONG),
+      lusd_gain: wad("5.678901234567890123"),
+      eth_gain: wad("0.123456789012345678"),
+      stake_before: wad("0.8"),
+      stake_after: wad("1235.367890123456789012"),
+      staked_to_here: wad("1235.367890123456789012"),
+      unstaked_to_here: "0",
+      lusd_gain_to_here: wad("5.678901234567890123"),
+      eth_gain_to_here: wad("0.123456789012345678"),
+    },
+    isLast: true,
+  } as never);
+
+CARDS["liquity-v2-redeemer"] = () =>
+  h(LiquityV2RedemptionCard, {
+    row: {
+      collateral_type: "WETH",
+      trove_id: "1",
+      bold_raw: wad(LONG2),
+      coll_raw: wad("2.271249382715604938"),
+      rate_raw: "50000000000000000",
+      block_number: "20000058",
+      block_timestamp: "1750003480",
+      transaction_hash: TX(58),
+      transaction_index: 1,
+      log_index: 58,
+      contract_address: "0x" + "58".repeat(20),
+    },
+    isLast: true,
+  } as never);
+
+/** A batch manager's rate change on a Liquity V2 Trove: a delegate run's member. */
+const delegateMember = (n: number, from: number, to: number) =>
+  ev(n, "liquity-v2-troves", {
+    eventType: "trove",
+    operation: "setBatchManagerAnnualInterestRate",
+    troveId: "1",
+    collateralType: "WETH",
+    collateralPrice: 2500,
+    protocolName: "liquity-v2",
+    assetType: "BOLD",
+    batchManager: "0x" + "59".repeat(20),
+    stateBefore: { ...lqState("2000.8", "1.1"), annualInterestRate: from },
+    stateAfter: { ...lqState("2001.1", "1.1"), annualInterestRate: to },
+    isInBatch: true,
+    isZombieTrove: false,
+    blockGrouping: { isGrouped: false, sameBlockCount: 1, sameBlockIndex: 1 },
+  });
+CARDS["liquity-v2-delegate-run"] = () => {
+  const events = [delegateMember(59, 5, 5.5), delegateMember(60, 5.5, 6.25)];
+  return h(DelegateAdjustRunCard, {
+    count: 2,
+    fromRate: 5,
+    toRate: 6.25,
+    lowRate: 5,
+    highRate: 6.25,
+    moves: "up",
+    firstTimestamp: 1_750_003_540,
+    lastTimestamp: 1_750_003_600,
+    isLast: true,
+    events,
+    children: events.map((event) => h(LiquityEventCard, { key: (event as { id: string }).id, event } as never)),
+  } as never);
+};
+
+CARDS["surplus-claim"] = () =>
+  h(CollSurplusClaimCard, {
+    event: ev(61, "liquity-coll-surplus-claim", {
+      family: "liquity-v2",
+      protocolName: "Liquity V2",
+      symbol: "WETH",
+      decimals: 18,
+      pool: "0x" + "61".repeat(20),
+      owner: WALLET,
+      amount: Number("1.234567890123456789"),
+      amountRaw: "1234567890123456789",
+      paid: Number("1.358024679135802467"),
+      paidRaw: "1358024679135802467",
+      creditTx: TX(43),
+      creditKind: "liquidation",
+      creditAt: 1_750_002_580,
+      price: 2500,
+    }),
+    persistPrefix: "liquity-v2",
+  } as never);
+
+CARDS["cow-aave-swap"] = () =>
+  h(CowAaveSwapCard, {
+    family: "aave-v3",
+    swap: {
+      swapKey: `${TX(62)}:62`,
+      txHash: TX(62),
+      logIndex: 62,
+      block: 20_000_062,
+      timestamp: 1_750_003_720,
+      wallet: WALLET,
+      market: "core",
+      kind: "collateral_swap",
+      route: "cow",
+      given: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      received: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      givenAmount: wad("1.234567890123456789"),
+      receivedAmount: "5678123456",
+      trade: {
+        orderKind: "sell",
+        shape: "received",
+        token: { address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", symbol: "USDC", decimals: 6 },
+        surplus: "12345678",
+        feeGap: "2345678",
+        feeBp: 4.1,
+        price: { usd: "1", block: 20_000_062, source: "aave-oracle", asset: "USDC" },
+        unpriced: null,
+        surplusUsd: 12.345678,
+        feeUsd: 2.345678,
+        flashPremium: null,
+      },
+    },
+    labels: {
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": { symbol: "WETH", decimals: 18 },
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": { symbol: "USDC", decimals: 6 },
+    },
+    isLast: true,
+  } as never);
+
 /** Cards with an event head the harness does not draw, and explorers with none, each with why. */
 export const NOT_RENDERED: Record<string, string> = {
   euler: "no event card: position and wallet cards only",
@@ -877,9 +1277,6 @@ export const NOT_RENDERED: Record<string, string> = {
   aerodrome: "no event card: position cards only",
   balancer: "no event card: position cards only",
   "fluid-base": "no event card: position and wallet cards only",
-  "liquity-v2 stability pool, V1 stability pool and staking, redeemer, delegate runs, surplus claims":
-    "row shapes of their kind (sp-event-card, v1-sp-event-card, v1-staking-event-card, redeemer-event-card, delegate-adjust-run-card, coll-surplus-claim-card); no fixture built for them",
-  "cow aave swap": "cow-aave-swap-card reads a settlement's Aave legs; no fixture built for it",
 };
 
 class Boundary extends Component<{ name: string; children: ReactNode }, { error: string | null }> {
@@ -947,6 +1344,8 @@ flushSync(() =>
         value: e.value,
         symbol: e.symbol,
         echo: !!e.echo,
+        // The log field or read the figure comes from: two labels over one value and one source are one figure.
+        via: e.info.via ?? null,
       })),
     };
   },
