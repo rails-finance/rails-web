@@ -45,11 +45,12 @@ import {
   ENS_RE,
   isOpenable,
   suggest,
+  type SearchAsset,
   type SearchIndex,
   type Suggestion,
   type SuggestBookmark,
 } from "@/lib/search/suggest";
-import { loadSearchIndex } from "@/lib/search/index-client";
+import { loadSearchAssets, loadSearchIndex } from "@/lib/search/index-client";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 
 /** What the field takes, said on the field (Arbitrum item 31). */
@@ -535,6 +536,7 @@ const readBookmarks = (): SuggestBookmark[] =>
 
 function useSuggestions(value: string, on: boolean) {
   const [index, setIndex] = useState<SearchIndex | null>(null);
+  const [assets, setAssets] = useState<SearchAsset[] | null>(null);
   const [bookmarks, setBookmarks] = useState<SuggestBookmark[]>([]);
   const [open, setOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -583,9 +585,10 @@ function useSuggestions(value: string, on: boolean) {
   const ens = ensName ? (ensUnreachable.has(ensName) ? "unreachable" : ensAnswers.get(ensName)) : undefined;
   // Under AIM the rows naming an asset keep to the AIM set (ui-jobs 557).
   const aim = useAimSuggestScope();
+  const withAssets = useMemo(() => (index && assets ? { ...index, assets } : index), [index, assets]);
   const rows = useMemo(
-    () => (on ? suggest(value, index, bookmarks, ens, aim) : []),
-    [on, value, index, bookmarks, ens, aim],
+    () => (on ? suggest(value, withAssets, bookmarks, ens, aim) : []),
+    [on, value, withAssets, bookmarks, ens, aim],
   );
   const noMatch = rows.length === 0 && typed !== "";
   const display: Suggestion[] = noMatch
@@ -596,6 +599,7 @@ function useSuggestions(value: string, on: boolean) {
 
   const ensureIndex = () => {
     if (!index) void loadSearchIndex().then(setIndex);
+    if (!assets) void loadSearchAssets().then(setAssets);
   };
 
   return {

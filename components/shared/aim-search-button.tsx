@@ -3,7 +3,7 @@
 // Focus mode (ui-jobs 557) in the search's dropdown (H15.2).
 //
 // While Focus is on the dropdown is restricted too (Miles, 9 Nov 2026): a
-// chain, token, vault or explorer row shows only where it is in focus
+// chain, token, asset, vault or explorer row shows only where it is in focus
 // (useAimSuggestScope); wallets and bookmarks stay. Assets and chains are
 // added in the Focus panel, opened from the profile menu, which is also the
 // way out. Under asset focus a chain row shows only where one of its
@@ -76,6 +76,11 @@ export function useAimSuggestScope(): SuggestScope | null {
         if (!chainOk(v[4])) return false;
         if (!keys) return true;
         return chain != null && (keys.has(assetKey(chain, v[5])) || symbolIn(v[2], chain));
+      },
+      asset: (chain, token) => {
+        if (!chainOk(chain)) return false;
+        const id = CHAIN_IDS[chain];
+        return !keys || (id != null && keys.has(assetKey(id, token)));
       },
       explorer: (href) => {
         const entry = protocolForHref(href);
