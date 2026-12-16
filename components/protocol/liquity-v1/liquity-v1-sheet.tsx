@@ -149,7 +149,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
   };
   if (isRedemption && split?.full) {
     const legVals = {
-      debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed),
+      debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
       priceUsd: split.price,
       coll: ctx.collBefore,
     };

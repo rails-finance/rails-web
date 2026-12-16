@@ -74,7 +74,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
   const coll = Number(ctx.collDelta) || 0;
   if (coll !== 0 && split?.full) {
     const legVals = {
-      debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed),
+      debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
       priceUsd: split.price,
       coll: ctx.collBefore,
     };
@@ -179,7 +179,7 @@ function clauseNode(c: LiquityV1T1Clause, ctx: LiquityV1Context, coords: Liquity
   if ("text" in c) return <span key={c.text}>{c.text}</span>;
   const split = redemptionSplit(ctx);
   const legVals = split
-    ? { debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore }
+    ? { debt: split.lusdRedeemedExact ?? split.lusdRedeemed, priceUsd: split.price, coll: ctx.collBefore }
     : { debt: "0", priceUsd: 0, coll: ctx.collBefore };
   // A fragment: the figure, the icon and the word sit as the clause's own
   // flex items, on one line.

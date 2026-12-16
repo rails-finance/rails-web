@@ -468,7 +468,7 @@ function RedemptionOutcome({
   const netToday =
     currentPrice != null && currentPrice > 0 ? split.lusdRedeemed - split.ethToRedeemer * currentPrice : null;
   const legVals = {
-    debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed),
+    debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
     priceUsd: split.price,
     coll: ctx.collBefore,
   };
@@ -512,8 +512,8 @@ function RedemptionOutcome({
       <Row label="Owner's net outcome">
         <P
           info={redemptionNetProv(coords, {
-            debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed),
-            eth: split.ethToRedeemerExact ?? String(split.ethToRedeemer),
+            debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+            eth: split.ethToRedeemerExact ?? split.ethToRedeemer,
             priceUsd: split.price,
             when: "redemption",
           })}
@@ -526,8 +526,8 @@ function RedemptionOutcome({
             {" · "}
             <P
               info={redemptionNetProv(coords, {
-                debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed),
-                eth: split.ethToRedeemerExact ?? String(split.ethToRedeemer),
+                debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+                eth: split.ethToRedeemerExact ?? split.ethToRedeemer,
                 priceUsd: currentPrice as number,
                 when: "today",
               })}

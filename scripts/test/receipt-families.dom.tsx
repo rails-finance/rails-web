@@ -975,6 +975,48 @@ const forkData = (eventType: string) => ({
 });
 CARDS.asymmetry = () => h(AsymmetryEventCard, { event: ev(36, "asymmetry", forkData("adjust")) } as never);
 CARDS.basedollar = () => h(BasedollarEventCard, { event: ev(37, "basedollar", forkData("adjust")) } as never);
+// A Basedollar adjustment with TroveOperation's decomposition: the act's own moves, the upfront fee, a liquidated
+// neighbour's redistribution landing on the same touch and the accrued interest left over.
+CARDS["basedollar-operation"] = () =>
+  h(BasedollarEventCard, {
+    event: ev(71, "basedollar", {
+      ...forkData("adjust"),
+      collDelta: "2.234567900123456789",
+      collBefore: "1.5",
+      collAfter: "3.734567900123456789",
+      debtDelta: "1014.999999887888888877",
+      debtBefore: "2000.8",
+      debtAfter: "3015.799999887888888877",
+      operation: {
+        debtFromOperation: "1000.123456789012345678",
+        debtUpfrontFee: "1.987654321098765432",
+        debtFromRedist: "12.345678901234567891",
+        collFromOperation: "2.123456789012345678",
+        collFromRedist: "0.111111111111111111",
+        accruedInterest: "0.543209876543209876",
+      },
+    }),
+  } as never);
+// A Basedollar redemption with the branch's Redemption log and the fee the redeemer left in the Trove.
+CARDS["basedollar-redemption"] = () =>
+  h(BasedollarEventCard, {
+    event: ev(72, "basedollar", {
+      ...forkData("redeemCollateral"),
+      collDelta: "-0.493827156049382715",
+      collBefore: "2.5",
+      collAfter: "2.006172843950617285",
+      debtDelta: "-1234.567890123456789012",
+      debtBefore: "3000.8",
+      debtAfter: "1766.232109876543210988",
+      priceAtBlock: { usd: 2500, source: "oracle" },
+      redemption: {
+        feeKeptColl: "0.001234567890123456",
+        attempted: "5000.123456789012345678",
+        actual: "4000.987654321098765432",
+        collSent: "1.600395061728395061",
+      },
+    }),
+  } as never);
 CARDS.ebisu = () => h(EbisuEventCard, { event: ev(38, "ebisu", forkData("adjust")) } as never);
 
 CARDS.cow = () =>
@@ -1169,7 +1211,22 @@ CARDS["liquity-v1-full-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
-// The cells of that redemption and of a draw whose receipt read states the LUSD received and the borrowing fee. The
+// A full redemption of a dust debt above the reserve: the redeemer's ETH (0.0002 LUSD at $2,500) is 8e-8, a float
+// with no decimal string behind it.
+CARDS["liquity-v1-dust-redemption"] = () =>
+  h(LiquityV1EventCard, {
+    event: ev(73, "liquity-v1", {
+      eventType: "redemption",
+      collDelta: "-1",
+      debtDelta: "-200.0002",
+      collBefore: "1",
+      collAfter: "0",
+      debtBefore: "200.0002",
+      debtAfter: "0",
+      priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    }),
+  } as never);
+// The cells of the full redemption above and of a draw whose receipt read states the LUSD received and the borrowing fee. The
 // card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry. `head`: the
 // head's title-mode spec and the explanation stand beside them too.
 function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string, unknown>; head?: boolean }) {
@@ -1530,7 +1587,7 @@ CARDS["surplus-claim"] = () =>
     persistPrefix: "liquity-v2",
   } as never);
 
-// The same claim on Liquity V1, valued at the price its receipt read carries.
+// A Liquity V1 surplus claim, valued at the price its receipt read carries (TX(70)).
 CARDS["surplus-claim-v1"] = () =>
   h(CollSurplusClaimCard, {
     event: ev(70, "liquity-coll-surplus-claim", {
