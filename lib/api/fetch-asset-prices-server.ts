@@ -16,6 +16,7 @@ import { dailyStorePriceSeries, joinRounds, roundsOf, type PriceSeries } from "@
 import type { SpreadPoint } from "@/lib/shared/asset-spread";
 import { priceRows, rosterPages, ROW_DAYS, type AssetPriceList, type RoundsStamp } from "@/lib/shared/asset-prices";
 import type { AssetRosterAnswer } from "@/lib/shared/asset-roster";
+import { isShownChain } from "@/lib/shared/chains";
 
 const TIMEOUT_MS = 10_000;
 const MAX_SERIES = 40;
@@ -54,12 +55,15 @@ export async function buildAssetPrices(readerIp?: string | null) {
   const today = Math.floor(Date.now() / DAY_MS);
   // Back far enough to find the price 30 days before a series' last day.
   const from = today - ROW_DAYS - 10;
-  // Per chain, each drawn series and the oracle its line reads.
+  // Per shown chain, each drawn series and the oracle its line reads. A paused
+  // chain is left out, as the api no longer serves it; a failed daily read on a
+  // shown chain fails the build on purpose, so the page says the assets were
+  // not read rather than that no price is stored.
   const oracles = new Map<number, Map<string, string>>();
   for (const p of pages)
     for (const c of p.page.chains)
       for (const l of c.lines)
-        if (l.drawn)
+        if (l.drawn && isShownChain(c.chain))
           oracles.set(c.chain, (oracles.get(c.chain) ?? new Map()).set(l.drawn.key, l.oracle.address.toLowerCase()));
   const series = new Map<string, PriceSeries>();
   const reads: Promise<void>[] = [];
