@@ -647,7 +647,9 @@ const SPECS: ProtocolSpec[] = [
     // and stating Lido's totals, the wallet's stake (stETH and wstETH) and its
     // withdrawal requests at `<route>/<wallet>`. A wallet holds one Lido stake,
     // so its wallet page is its position page. Reads come from rails-server's
-    // at-block routes (lib/api/fetch-lido.ts).
+    // at-block routes (lib/api/fetch-lido.ts); its history comes from Rails's
+    // index of Lido from its deployment block, 11,473,216, so it wears no tag.
+    // No listing page draws the index yet (`listing: false`).
     id: "lido",
     session: "lido",
     label: "Lido",
@@ -660,7 +662,7 @@ const SPECS: ProtocolSpec[] = [
     desc: "Staked ether on Ethereum: a wallet's stETH and wstETH in ETH, its change over the last 30 days, and its withdrawal requests",
     positionListing: false,
     unlaunched: true,
-    history: "none",
+    listing: false,
     subPages: [],
   },
   {
