@@ -20,6 +20,7 @@ import type { RailModel } from "@/lib/shared/rail-map/types";
 import { morphoRailFamily } from "@/lib/morpho/rail-map-family";
 import { MORPHO_VAULT_ZONES, type MorphoRailGroup } from "@/lib/morpho/rail-map-layout";
 import type { MorphoMoreVault } from "@/lib/morpho/rail-map";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -44,17 +45,10 @@ export type MorphoMapViewState =
 export const MORPHO_FIXTURE_BANNER =
   "Fixture data: this account is made up, to show the map before Rails serves Morpho’s history.";
 
-export default function MorphoMapView({
-  address,
-  state,
-  fixture = false,
-}: {
-  address: string;
-  state: MorphoMapViewState;
-  /** The answer is a fixture's: the page says so. */
-  fixture?: boolean;
-}) {
+export default function MorphoMapView({ address, state }: { address: string; state: MorphoMapViewState }) {
   const registry = useReceiptRegistry();
+  // The answer is a fixture's (the page set the context once the file was read): the page says so.
+  const fixture = usePageFixture() != null;
   const groups = state.kind === "ok" ? state.groups : null;
   // One family object per groups list: the map keys its colours by it.
   const family = useMemo(() => (groups ? (morphoRailFamily(groups) as unknown as RailFamily) : null), [groups]);

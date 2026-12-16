@@ -24,6 +24,7 @@ import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import MapView from "./map-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 interface Props {
   params: Promise<{ address: string }>;
@@ -91,14 +92,16 @@ export default async function AaveMapPage({ params, searchParams }: Props) {
   // The map draws the reserves it lists.
   const keys = state.kind === "ok" ? state.reserves.map((r) => assetKey(MAINNET_CHAIN_ID, r.address)) : [];
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Aave V3 map">
-      <MapView
-        address={address}
-        state={state}
-        focus={focus}
-        lit={litRaw ? litRaw.toLowerCase().split(",").filter(Boolean) : undefined}
-        fixture={fixture ? (fixtureName ?? null) : null}
-      />
-    </AimGate>
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Aave V3 map">
+        <MapView
+          address={address}
+          state={state}
+          focus={focus}
+          lit={litRaw ? litRaw.toLowerCase().split(",").filter(Boolean) : undefined}
+          fixture={fixture ? (fixtureName ?? null) : null}
+        />
+      </AimGate>
+    </PageFixtureProvider>
   );
 }

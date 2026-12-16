@@ -1,0 +1,99 @@
+// A fixture page makes no live read (components/shared/page-fixture.tsx).
+// The address-kind client is called here with a counting fetch; the hooks and
+// the pages import through `@/`, so their gates are read as source. The pages
+// themselves are opened by scripts/verify/verify-fixture-no-live-reads.ts.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = new URL("../../", import.meta.url).pathname;
+const src = (p) => readFileSync(path.join(ROOT, p), "utf8");
+
+test("address kind: a fixture page's ask makes no request; a page that reads the routes asks once", async () => {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return new Response("null", { status: 200 });
+  };
+  try {
+    const { fetchAddressKind } = await import("../../lib/api/fetch-address-kind.ts");
+    const a = "0x9630000000000000000000000000000000000001";
+    assert.equal(await fetchAddressKind(a, 1, true), null);
+    assert.deepEqual(calls, []);
+    await fetchAddressKind("0x9630000000000000000000000000000000000002", 1);
+    assert.deepEqual(calls, ["/api/chain/address-kind?address=0x9630000000000000000000000000000000000002&chain=1"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("hooks: each read keyed on the page's address or chain asks the fixture context first", () => {
+  const gated = [
+    ["hooks/useChainHead.ts", /if \(fixture\) \{\s*setFailed\(true\);\s*return;/],
+    ["lib/ens/use-ens-names.ts", /const valid = !fixture && ADDR_RE\.test\(key\);/],
+    ["lib/shared/use-holder-label.ts", /const valid = !fixture && /],
+    ["components/shared/wallet-positions-menu.tsx", /if \(fixture\) \{\s*setFetched\(\{ address, counts: null \}\);/],
+    ["components/shared/wallet-heading.tsx", /fetchAddressKind\(wallet, chainId, fixture\)/],
+    ["components/shared/event-card.tsx", /fetchAddressKind\(owner, chainId, fixture\)/],
+    ["components/shared/section-sidebar.tsx", /fetchAddressKind\(wallet, chainId, fixture\)/],
+  ];
+  for (const [p, re] of gated) {
+    const s = src(p);
+    assert.match(s, /const fixture = usePageFixture\(\) != null;/, p);
+    assert.match(s, re, p);
+  }
+  // The asset panel: the Pendle line, the page link and the Prices list (which the BOLD price waits on).
+  const panel = src("components/shared/asset-popover.tsx");
+  assert.equal([...panel.matchAll(/const fixture = usePageFixture\(\) != null;/g)].length, 3);
+  assert.equal([...panel.matchAll(/if \(fixture\) return;|if \(!contract \|\| fixture\) return;/g)].length, 3);
+});
+
+/** Every page.tsx under app/, and the Lido pages' components. */
+function pageFiles() {
+  const out = [];
+  const walk = (dir) => {
+    for (const f of readdirSync(path.join(ROOT, dir))) {
+      const p = path.join(dir, f);
+      if (statSync(path.join(ROOT, p)).isDirectory()) walk(p);
+      else if (f === "page.tsx") out.push(p);
+    }
+  };
+  walk("app");
+  return [...out, "components/protocol/lido/lido-stake-page.tsx", "components/protocol/lido/lido-event-page.tsx"];
+}
+
+// A page whose `?fixture=` filters a live position's rows (out of scope: a real wallet, read live).
+const LIVE_WITH_FILTER = new Set([
+  "app/(app)/ethereum/aave-v3/[wallet]/page.tsx",
+  "app/(app)/ethereum/spark/[wallet]/page.tsx",
+]);
+
+test("pages: every page that draws a fixture's answer mounts the fixture context", () => {
+  const reads = /\bfromFixture\b|FixturePath\(|readLidoHistoryFixture\(|loadLidoEvent\(/;
+  const drawing = pageFiles().filter((p) => reads.test(src(p)) && !LIVE_WITH_FILTER.has(p));
+  assert.ok(drawing.length >= 11, `found ${drawing.length}`);
+  for (const p of drawing) {
+    const s = src(p);
+    // The Lido event route hands its fixture name to LidoEventPage, which mounts the context.
+    if (/<LidoEventPage\b/.test(s)) continue;
+    assert.match(s, /<PageFixtureProvider value=\{/, p);
+  }
+  assert.match(src("app/(app)/ethereum/lido-lend/layout.tsx"), /<PageFixtureProvider value=\{lidoLendFixtures\(\)/);
+});
+
+test("Morpho: the banner reads the context, set only once the file was read", () => {
+  assert.match(
+    src("lib/morpho/rail-map-load.ts"),
+    /if \(read !== undefined\) return \{ answer: read, fromFixture: true \};/,
+  );
+  assert.match(
+    src("app/(app)/ethereum/morpho/map/[address]/page.tsx"),
+    /value=\{fromFixture \? \{ name: address \} : null\}/,
+  );
+  const view = src("app/(app)/ethereum/morpho/map/[address]/map-view.tsx");
+  assert.match(view, /const fixture = usePageFixture\(\) != null;/);
+  assert.doesNotMatch(view, /fixture\?: boolean/);
+});

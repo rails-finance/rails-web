@@ -70,6 +70,7 @@ import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import type { ChainId } from "@/lib/shared/chains";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { barSubjectProv, type BarAccountKind, type CowTradeEvidence } from "@/lib/shared/bar-provenance";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 type Declared = TimelineEntryDeclaration & { wallet: string };
 
@@ -436,10 +437,11 @@ export function SectionSidebar({
     isContract: boolean;
     kind: BarAccountKind;
   } | null>(null);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     if (!wallet || chainId == null) return;
     let live = true;
-    fetchAddressKind(wallet, chainId).then((k) => {
+    fetchAddressKind(wallet, chainId, fixture).then((k) => {
       if (!live || !k) return;
       const isContract = k.kind === "safe" || k.kind === "contract";
       const list = (k.kind === "safe" || k.kind === "contract") && k.owners ? k.owners : null;
@@ -448,7 +450,7 @@ export function SectionSidebar({
     return () => {
       live = false;
     };
-  }, [wallet, chainId]);
+  }, [wallet, chainId, fixture]);
   const marked = useMemo(() => {
     const out = new Set<string>();
     if (!owners) return out;

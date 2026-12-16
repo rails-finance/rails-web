@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useChainId } from "@/lib/shared/chain-context";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export interface ChainHead {
   blockNumber: number;
@@ -26,8 +27,14 @@ export function useChainHeadRead(): { head: ChainHead | null; failed: boolean } 
   const chainId = useChainId();
   const [head, setHead] = useState<ChainHead | null>(null);
   const [failed, setFailed] = useState(false);
+  // A fixture page reads no head: the stamp draws its missing state.
+  const fixture = usePageFixture() != null;
 
   useEffect(() => {
+    if (fixture) {
+      setFailed(true);
+      return;
+    }
     let cancelled = false;
     const load = () =>
       fetch(`/api/head?chain=${chainId}`)
@@ -47,7 +54,7 @@ export function useChainHeadRead(): { head: ChainHead | null; failed: boolean } 
       cancelled = true;
       window.removeEventListener("focus", onFocus);
     };
-  }, [chainId]);
+  }, [chainId, fixture]);
 
   return { head, failed: failed && head == null };
 }

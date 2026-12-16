@@ -16,7 +16,8 @@ import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fix
 import { eventRowId, type LidoHistoryEventAnswer, type LidoHistoryEventKey, type LidoHistoryRead } from "./history";
 import type { LidoStakeRead } from "./types";
 
-const NAMES = new Set(["sample"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+export const LIDO_HISTORY_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
 
 /** The fixture file `name` names, or null. */
 export function lidoHistoryFixturePath(
@@ -24,7 +25,7 @@ export function lidoHistoryFixturePath(
   env: RailFixtureEnv,
   cwd: string,
 ): string | null {
-  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  if (!name || !LIDO_HISTORY_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/lido-history", `${name}.json`);
 }
 

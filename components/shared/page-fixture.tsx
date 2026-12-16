@@ -1,0 +1,32 @@
+"use client";
+
+// A fixture page's context. A page that drew its answer from a
+// fixture (lib/shared/rail-map/fixture.ts, lib/lido/history-fixture.ts, Lido
+// Lend's LIDO_LEND_FIXTURES) wraps its view in the provider, and only once the
+// file was read. Every client read keyed on the page's address or chain asks
+// `usePageFixture()` first and, under a fixture, answers with its missing
+// state and makes no request: the head (useChainHead), ENS names
+// (useEnsName), an address's kind (fetchAddressKind), the wallet summary
+// (WalletPositionsMenu), the holder label (useHolderLabel) and the asset
+// panel's Prices list, Pendle market and BOLD price. The banner that says the
+// rows are made up reads it too where a family's view does.
+// scripts/verify/verify-fixture-no-live-reads.ts opens every fixture page and
+// fails on any request it makes.
+
+import { createContext, useContext, type ReactNode } from "react";
+
+export interface PageFixture {
+  /** The fixture's name: its file's, or the made-up address's. */
+  name: string;
+}
+
+const PageFixtureContext = createContext<PageFixture | null>(null);
+
+export function PageFixtureProvider({ value, children }: { value: PageFixture | null; children: ReactNode }) {
+  return <PageFixtureContext.Provider value={value}>{children}</PageFixtureContext.Provider>;
+}
+
+/** The page's fixture, or null on a page that reads the routes. */
+export function usePageFixture(): PageFixture | null {
+  return useContext(PageFixtureContext);
+}

@@ -60,9 +60,12 @@ export type AddressKind =
 
 const cache = new Map<string, Promise<AddressKind | null>>();
 
-export function fetchAddressKind(address: string, chainId: ChainId): Promise<AddressKind | null> {
+/** What `address` is on `chainId`, or null. On a fixture page (`fixture`,
+ *  components/shared/page-fixture.tsx) the address is made up: null, and no
+ *  request. */
+export function fetchAddressKind(address: string, chainId: ChainId, fixture = false): Promise<AddressKind | null> {
   // The route reads the production chains; a testnet address states nothing.
-  if (![1, 4663, 8453, 42161].includes(chainId)) return Promise.resolve(null);
+  if (fixture || ![1, 4663, 8453, 42161].includes(chainId)) return Promise.resolve(null);
   const key = `${chainId}:${address.toLowerCase()}`;
   let p = cache.get(key);
   if (!p) {

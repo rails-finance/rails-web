@@ -4,7 +4,9 @@
 // (lib/morpho/rail-map-fixture.ts, lib/spark/rail-map-fixture.ts,
 // lib/aave-v4/rail-map-fixture.ts on Ethereum and Base,
 // lib/compound-v3/rail-map-fixture.ts on Ethereum, Base and Arbitrum). Pure, and
-// imports nothing through `@/`.
+// imports nothing through `@/`. A page that drew a fixture's answer also sets
+// the client's fixture context (components/shared/page-fixture.tsx), so its
+// client reads make no request.
 
 export type RailFixtureEnv = Record<string, string | undefined>;
 

@@ -10,7 +10,8 @@ import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fix
 import { liquityRailAnswer, type LiquityRailAnswer } from "./rail-map";
 import type { LiquityUnservedParty } from "./rail-one-map";
 
-const NAMES = new Set(["sample", "rate-now", "one-map"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+export const LIQUITY_ONE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "rate-now", "one-map"]);
 
 /** The fixture file `name` names, or null. */
 export function liquityOneFixturePath(
@@ -18,7 +19,7 @@ export function liquityOneFixturePath(
   env: RailFixtureEnv,
   cwd: string,
 ): string | null {
-  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  if (!name || !LIQUITY_ONE_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/liquity-v2-rail-map", `${name}.json`);
 }
 
