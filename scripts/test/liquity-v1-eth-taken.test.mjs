@@ -1,0 +1,90 @@
+// A Liquity V1 full redemption's ETH taken is LUSD redeemed ÷ price on the decimal strings, floored to the wei as
+// TroveManager._redeemCollateralFromTrove floors it; and the receipts' collateral, debt and redistribution operands
+// print grouped (ui-jobs 1052). Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+const { redemptionSplit } = await import("../../lib/liquity-v1/event-figures.ts");
+const { collUsdAtBlockProv, ratioAtBlockProv, liqSeizedUsdProv, liqClearedFaceProv } = await import(
+  "../../lib/liquity-v1/event-provenance.ts"
+);
+const { redistProv } = await import("../../lib/basedollar/event-provenance.ts");
+
+const redemption = (over) => ({
+  eventType: "redemption",
+  collAfter: "0",
+  debtAfter: "0",
+  priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+  ...over,
+});
+
+test("a dust full redemption's ETH taken is 0.0002 ÷ 2500, the inputs it prints beside", () => {
+  const split = redemptionSplit(
+    redemption({ collDelta: "-1", debtDelta: "-200.0002", collBefore: "1", debtBefore: "200.0002" }),
+  );
+  assert.equal(split.full, true);
+  assert.equal(split.lusdRedeemedExact, "0.0002");
+  assert.equal(split.ethToRedeemerExact, "0.00000008");
+  assert.equal(split.ethToRedeemer, 8e-8);
+});
+
+test("a full redemption's ETH taken is the quotient floored at 18 decimals", () => {
+  const split = redemptionSplit(
+    redemption({
+      collDelta: "-3.506172839506172839",
+      debtDelta: "-5878.123456789012345678",
+      collBefore: "3.506172839506172839",
+      debtBefore: "5878.123456789012345678",
+    }),
+  );
+  assert.equal(split.lusdRedeemedExact, "5678.123456789012345678");
+  // 5678.123456789012345678 ÷ 2500 = 2.2712493827156049382712: the wei's floor drops the 2712.
+  assert.equal(split.ethToRedeemerExact, "2.271249382715604938");
+});
+
+test("a full redemption whose quotient passes the Trove's collateral takes the collateral", () => {
+  const split = redemptionSplit(
+    redemption({ collDelta: "-0.1", debtDelta: "-1200", collBefore: "0.1", debtBefore: "1200" }),
+  );
+  // 1000 ÷ 2500 = 0.4 ETH against 0.1 in the Trove.
+  assert.equal(split.ethToRedeemerExact, "0.1");
+  assert.equal(split.ethSurplus, 0);
+});
+
+test("a partial redemption's ETH taken stays the row's collateral change", () => {
+  const split = redemptionSplit(
+    redemption({
+      collDelta: "-0.4",
+      debtDelta: "-1000",
+      collBefore: "2",
+      collAfter: "1.6",
+      debtBefore: "3000",
+      debtAfter: "2000",
+    }),
+  );
+  assert.equal(split.full, false);
+  assert.equal(split.ethToRedeemerExact, "0.4");
+});
+
+const inputOf = (prov, label) => prov.inputs.find((i) => i.label === label)?.value;
+const coords = { txHash: "0x" + "ab".repeat(32), blockNumber: 1 };
+
+test("the collateral, debt and redistribution operands print grouped, values unchanged", () => {
+  const coll = "12345.678901234567890123";
+  const debt = "9876543.21";
+  const before = collUsdAtBlockProv(coords, { coll, priceUsd: 2500, side: "before" });
+  assert.equal(inputOf(before, "collateral"), "12,345.678901234567890123");
+  const ratio = ratioAtBlockProv(coords, { coll, debt, priceUsd: 2500, side: "after" });
+  assert.equal(inputOf(ratio, "collateral"), "12,345.678901234567890123");
+  assert.equal(inputOf(ratio, "debt"), "9,876,543.21");
+  const seized = liqSeizedUsdProv(coords, { amount: `${coll} ETH`, priceUsd: 2500 });
+  assert.equal(inputOf(seized, "collateral"), "12,345.678901234567890123 ETH");
+  const cleared = liqClearedFaceProv(coords, { amount: `${debt} LUSD` });
+  assert.equal(inputOf(cleared, "debt cleared"), "9,876,543.21 LUSD");
+  const redist = redistProv(coords, { leg: "debt", amount: "1234.000000000000000001" });
+  assert.equal(inputOf(redist, "_debtIncreaseFromRedist"), "1,234.000000000000000001");
+  const redistColl = redistProv(coords, { leg: "coll", amount: "0.5" });
+  assert.equal(inputOf(redistColl, "_collIncreaseFromRedist"), "0.5");
+});

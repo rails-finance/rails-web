@@ -424,8 +424,9 @@ test("the splitter flags a float tail, a rounded face and a symbol, and passes o
 test("a float's noise is read only on a figure of 15 or more significant digits", () => {
   // A small move on a large balance: neither figure is a float's print of the other.
   assert.equal(roundingOf("1000000", "1000000.000000001"), false);
-  // A subtraction's noise (1044's headline: 1000.2 − 1000) and an addition's, each a double's print of 15 or more
-  // significant digits that rounds half-up onto the figure.
+  // A subtraction's noise (0.200000000000045 against 0.2, a float's 1000.2 − 1000) and an addition's
+  // (1.000000000000001 against 1) read as the figure: each is a double's print of 15 or more significant digits that
+  // rounds half-up onto it.
   assert.equal(roundingOf("0.2", "0.200000000000045"), true);
   assert.equal(roundingOf("1", "1.000000000000001"), true);
   // A subtraction's noise over balances of a hundred thousand and a million (100000.2 − 100000, 1000000.2 −
@@ -626,6 +627,41 @@ test("a Liquity V1 draw that applied a redistribution states the LUSD minted as 
   }
 });
 
+test("a Liquity V1 full redemption states its ETH taken as LUSD redeemed ÷ price, floored to the wei, at every site", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    // [card, ETH taken, sites]: the detail's "ETH to the redeemer" and the net outcome's "ETH taken" operand, and on
+    // the sheet the Reduced row. 0.0002 ÷ 2500 is 0.00000008 (the float printed 0.000000080000000003);
+    // 5678.123456789012345678 ÷ 2500 is 2.27124938271560493827…, cut at the wei.
+    for (const [card, want, sites] of [
+      ["liquity-v1-dust-redemption|page", "0.00000008", 2],
+      ["liquity-v1-dust-redemption|timeline", "0.00000008", 2],
+      ["liquity-v1-full-redemption|page", "2.271249382715604938", 3],
+      ["liquity-v1-full-redemption|timeline", "2.271249382715604938", 3],
+      ["liquity-v1-full-redemption-cells|timeline", "2.271249382715604938", 3],
+    ]) {
+      const r = await collectFamilyCard(page, card);
+      assert.equal(r.error, undefined, card);
+      const got = [
+        ...r.entries.filter((e) => e.label === "ETH to the redeemer").map((e) => [e.sheet ?? "detail", e.value]),
+        ...r.entries.flatMap((e) =>
+          e.inputs.filter((i) => i.label === "ETH taken").map((i) => [`${e.label} :: ETH taken`, i.value]),
+        ),
+      ];
+      assert.equal(got.length, sites, `${card}: ${got.map(([w, v]) => `${w} ${v}`).join(" | ")}`);
+      for (const [where, v] of got) assert.equal(eventScopedValue(String(v)), want, `${card} ${where}: ${v}`);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test("a Liquity V2 close that applied a redistribution: the sheet's event rows key on the figures they print", async (t) => {
   const { bundle, launch, openPage } = await import("./dom-harness.mjs");
   const browser = await launch();
@@ -771,7 +807,7 @@ test("Liquity V1's and the forks' receipt inputs state each amount as its decima
         "liquity-v1-full-redemption|page :: Net outcome at the redemption price :: debt cancelled",
         "5,678.123456789012345678",
       ],
-      ["liquity-v1-dust-redemption|page :: Net outcome at the redemption price :: ETH taken", "0.000000080000000003"],
+      ["liquity-v1-dust-redemption|page :: Net outcome at the redemption price :: ETH taken", "0.00000008"],
     ])
       if (inputs.get(k) !== v) failures.push(`${k} = ${inputs.get(k) ?? "absent"}, wanted ${v} as printed`);
     // A redistribution on the same touch: every collateral receipt's before is the chain's, 1.5.

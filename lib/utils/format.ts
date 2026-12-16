@@ -223,6 +223,28 @@ export function decimalSub(a: string, b: string): string | null {
   return neg && out !== "0" ? `-${out}` : out;
 }
 
+/** a ÷ b on plain decimal strings to `scale` decimals, truncated toward zero (the floor a uint256 division takes:
+ *  Liquity's ETHLot = LUSDLot × 10^18 ÷ price is a wei figure, 18 decimals cut). Trailing zeros dropped. Null when
+ *  either is not a plain decimal or b is zero. */
+export function decimalDiv(a: string, b: string, scale = 18): string | null {
+  if (!PLAIN_DECIMAL.test(a) || !PLAIN_DECIMAL.test(b) || !Number.isInteger(scale) || scale < 0) return null;
+  const parse = (s: string): { v: bigint; places: number } => {
+    const neg = s.startsWith("-");
+    const [i, f = ""] = (neg ? s.slice(1) : s).split(".");
+    const v = BigInt(i + f);
+    return { v: neg ? -v : v, places: f.length };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  if (y.v === BigInt(0)) return null;
+  // a ÷ b = (x.v ÷ 10^x.places) ÷ (y.v ÷ 10^y.places); scaled by 10^scale, BigInt division truncates toward zero.
+  const ten = BigInt(10);
+  const q = (x.v * ten ** BigInt(y.places + scale)) / (y.v * ten ** BigInt(x.places));
+  const neg = q < BigInt(0);
+  const out = shiftDecimal((neg ? -q : q).toString(), scale);
+  return neg && out !== "0" ? `-${out}` : out;
+}
+
 /** An exact plain-decimal string grouped with thousands separators
  *  ("-5205.71498" → "-5,205.71498"): the string's own digits, no float. */
 export const formatExactDecimal = (s: string): string => {

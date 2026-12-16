@@ -14,7 +14,7 @@
 // owner (_redeemCloseTrove).
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
-import { decimalSub, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
 export const LIQUITY_V1_RESERVE = 200;
@@ -83,8 +83,9 @@ export interface LiquityV1RedemptionSplit {
   price: number;
   /** `lusdRedeemed` as a decimal string, from the row's debt change. */
   lusdRedeemedExact: string | null;
-  /** `ethToRedeemer` as a decimal string where it is the row's collateral change; null where the full
-   *  redemption's ETH is the LUSD over the price, a quotient with no decimal string. */
+  /** `ethToRedeemer` as a decimal string: the row's collateral change, or on a full redemption the LUSD redeemed
+   *  over the price, divided on the strings to 18 decimals and floored as the contract floors it. Null where the
+   *  LUSD has no decimal string. */
   ethToRedeemerExact: string | null;
 }
 
@@ -178,7 +179,16 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
     };
   }
   const lusdRedeemed = Math.max(0, debtCancelled - LIQUITY_V1_RESERVE);
-  const ethToRedeemer = Math.min(collTaken, lusdRedeemed / price);
+  const lusdRedeemedExact = s.debtDelta < 0 ? lessReserveExact(ctx) : "0";
+  // The ETH lot as the contract takes it: LUSD × 10^18 ÷ price, floored to the wei, over the price the receipt
+  // prints (formatExact's digits). The float quotient stands only where the LUSD has no decimal string.
+  const quotient =
+    lusdRedeemedExact == null ? null : decimalDiv(lusdRedeemedExact, formatExact(price).replace(/,/g, ""), 18);
+  const left = quotient == null ? null : decimalSub(collTakenExact, quotient);
+  const capped = left != null && (left === "0" || left.startsWith("-"));
+  const ethToRedeemerExact = quotient == null ? null : capped ? collTakenExact : quotient;
+  const ethToRedeemer =
+    ethToRedeemerExact != null ? Number(ethToRedeemerExact) : Math.min(collTaken, lusdRedeemed / price);
   return {
     full,
     lusdRedeemed,
@@ -186,8 +196,8 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
     ethSurplus: Math.max(0, collTaken - ethToRedeemer),
     reserveBurned: LIQUITY_V1_RESERVE,
     price,
-    lusdRedeemedExact: s.debtDelta < 0 ? lessReserveExact(ctx) : "0",
-    ethToRedeemerExact: ethToRedeemer === collTaken ? collTakenExact : null,
+    lusdRedeemedExact,
+    ethToRedeemerExact: ethToRedeemerExact ?? (ethToRedeemer === collTaken ? collTakenExact : null),
   };
 }
 

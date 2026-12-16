@@ -14,7 +14,7 @@
 // live-read vocabulary (ratio, price, queue) lives in ./position-provenance.
 
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
-import { formatExact, formatExactFromString } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
 import { ratioConstantProv } from "./position-provenance";
@@ -224,7 +224,7 @@ export const liqSeizedUsdProv = (coords: LiquityV1Coords, vals: { amount: string
   contract: TROVE_MANAGER,
   via: "collateral × lastGoodPrice at block",
   inputs: [
-    { label: "collateral", value: vals.amount, kind: "chain", note: "the trove's ETH entering the event" },
+    { label: "collateral", value: groupDigits(vals.amount), kind: "chain", note: "the trove's ETH entering the event" },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", note: "PriceFeed.lastGoodPrice" },
     ...eventInputs(coords),
   ],
@@ -240,7 +240,12 @@ export const liqClearedFaceProv = (coords: LiquityV1Coords, vals: { amount: stri
   contract: TROVE_MANAGER,
   via: "debt · $1 redemption face (the protocol's own ICR denominator)",
   inputs: [
-    { label: "debt cleared", value: vals.amount, kind: "chain", note: "the trove's LUSD entering the event" },
+    {
+      label: "debt cleared",
+      value: groupDigits(vals.amount),
+      kind: "chain",
+      note: "the trove's LUSD entering the event",
+    },
     ...eventInputs(coords),
   ],
 });
@@ -350,7 +355,7 @@ export const collUsdAtBlockProv = (
   summary: `Collateral value ${vals.side} this event, in USD — the Trove's ETH ${vals.side} the event times the PriceFeed price at this block.`,
   formula: "collateral × price at block",
   inputs: [
-    { label: "collateral", value: vals.coll, kind: "chain", note: vals.side },
+    { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
   ],
 });
@@ -383,8 +388,8 @@ export const ratioAtBlockProv = (
   summary: `Collateral ratio ${vals.side} this event — the Trove's ETH ${vals.side} the event, valued at the PriceFeed price at this block, divided by its LUSD debt counted at $1. The same formula the TroveManager checks against the 110% minimum.`,
   formula: "collateral × price ÷ debt",
   inputs: [
-    { label: "collateral", value: vals.coll, kind: "chain", note: vals.side },
-    { label: "debt", value: vals.debt, kind: "chain", note: vals.side },
+    { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
+    { label: "debt", value: opVal(vals.debt), kind: "chain", note: vals.side },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
     ...eventInputs(coords),
   ],

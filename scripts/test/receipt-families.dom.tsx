@@ -1299,8 +1299,8 @@ CARDS["liquity-v1-full-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
-// A full redemption of a dust debt above the reserve: the redeemer's ETH (0.0002 LUSD at $2,500) is 8e-8, a float
-// with no decimal string behind it.
+// A full redemption of a dust debt above the reserve: the redeemer's ETH is 0.0002 LUSD ÷ $2,500, 0.00000008 on the
+// decimal strings, where a float prints 0.000000080000000003.
 CARDS["liquity-v1-dust-redemption"] = () =>
   h(LiquityV1EventCard, {
     event: ev(73, "liquity-v1", {
@@ -1314,9 +1314,9 @@ CARDS["liquity-v1-dust-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
-// The cells of the full redemption above and of a draw whose receipt read states the LUSD received and the borrowing fee. The
-// card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry. `head`: the
-// head's title-mode spec and the explanation stand beside them too.
+// The cells of the full redemption above and of a draw whose receipt read states the LUSD received and the borrowing
+// fee. The card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry.
+// `head`: the head's title-mode spec and the explanation stand beside them too.
 function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string, unknown>; head?: boolean }) {
   const event = ev(n, "liquity-v1", data) as unknown as {
     id: string;
