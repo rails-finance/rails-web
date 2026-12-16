@@ -1,7 +1,8 @@
 // A quiet-day moment's $1-face side on a token-unit model (rails-ops ui-jobs 1055): PWN's accruing debt, Alchemix's
 // debt and Maple's collateral, each built through its family's flows builder from the offline verifier fixtures
 // (scripts/verify/fixtures/{pwn,alchemix,maple}-flows.json). The side has a unit, and the figure the card prints
-// (lib/shared/flow-moment.ts momentFaceUnits, then wholeUsd) is the chart's held figure scaled once. The card's
+// (lib/shared/flow-moment.ts momentFaceUnits, then wholeUsd) is the chart's held figure scaled once, under a receipt
+// (momentHeldProv) that states the model's words for the figure and no oracle price. The card's
 // cells are asserted on a fixture in scripts/test/receipt-families.test.mjs. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,7 +24,7 @@ try {
     stdin: {
       contents: [
         'export { buildFlowModel, stateAt, unitOf } from "@/lib/shared/flows-timeline";',
-        'export { flowMoment, momentFaceUnits } from "@/lib/shared/flow-moment";',
+        'export { flowMoment, momentFaceUnits, momentHeldProv } from "@/lib/shared/flow-moment";',
         'export { wholeUsd } from "@/lib/shared/flows-sum";',
         'export { pwnFlowEvents, pwnFlowReplay, pwnFlowTimeline, pwnFocusEvents } from "@/lib/pwn/flows";',
         'export { viewFromSummary } from "@/lib/pwn/economics";',
@@ -56,7 +57,7 @@ try {
 } finally {
   rmSync(dir, { recursive: true });
 }
-const { buildFlowModel, stateAt, unitOf, flowMoment, momentFaceUnits, wholeUsd } = M;
+const { buildFlowModel, stateAt, unitOf, flowMoment, momentFaceUnits, momentHeldProv, wholeUsd } = M;
 
 const fixtures = (name) =>
   JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}-flows.json`, import.meta.url), "utf8"));
@@ -77,7 +78,11 @@ function faceMoments(model, focus) {
     const tokens = assets.reduce((t, a) => t + a.tokens, 0);
     seen.push({
       stop,
-      printed: wholeUsd(momentFaceUnits(tokens, unit), unit),
+      prov: momentHeldProv(model, mo, side, "the close of the day"),
+      printed: wholeUsd(
+        assets.reduce((t, a) => t + momentFaceUnits(a, unit), 0),
+        unit,
+      ),
       chart: wholeUsd(stateAt(model, stop)[side].now, unit),
       twice: wholeUsd(tokens, unit),
     });
@@ -91,7 +96,19 @@ function assertScaledOnce(tally, label, model, focus, side) {
   const r = faceMoments(model, focus);
   assert.equal(r.side, side, `${label}: the $1-face side`);
   assert.ok(r.unit, `${label}: the face side has a unit`);
-  for (const s of r.seen) assert.equal(s.printed, s.chart, `${label} stop ${s.stop}`);
+  // The face total's receipt states the model's words for the figure, and no oracle price.
+  const words = model.words.heldBasis?.[side] ?? model.words.basis?.[side];
+  assert.ok(words, `${label}: the model's words for the face side`);
+  for (const s of r.seen) {
+    assert.equal(s.printed, s.chart, `${label} stop ${s.stop}`);
+    assert.ok(s.prov.summary.endsWith(words.slice(1)), `${label} stop ${s.stop}: ${s.prov.summary}`);
+    assert.doesNotMatch(s.prov.summary, /\. [a-z]/, `${label} stop ${s.stop}: each sentence opens in a capital`);
+    assert.doesNotMatch(
+      `${s.prov.summary} ${s.prov.formula ?? ""}`,
+      /price ×|× price|oracle/,
+      `${label} stop ${s.stop}`,
+    );
+  }
   tally.days += r.seen.length;
   tally.misprinted += r.seen.filter((s) => s.twice !== s.chart).length;
 }
@@ -100,7 +117,7 @@ function assertTally(family, tally) {
   assert.ok(tally.misprinted > 0, `${family}: a day a second scaling misprints`);
 }
 
-test("PWN's accruing debt: the moment's face prints the chart's held figure, scaled once", () => {
+test("PWN's accruing debt: the moment's face prints the chart's held figure scaled once, under its words for the figure", () => {
   const { fixtures: all } = fixtures("pwn");
   const NOW = 1_790_920_800;
   const tally = { days: 0, misprinted: 0 };
@@ -124,7 +141,7 @@ test("PWN's accruing debt: the moment's face prints the chart's held figure, sca
   assertTally("PWN", tally);
 });
 
-test("Alchemix's debt: the moment's face prints the chart's held figure, scaled once", () => {
+test("Alchemix's debt: the moment's face prints the chart's held figure scaled once, under its words for the figure", () => {
   const { fixtures: all } = fixtures("alchemix");
   const WAD = 1e18;
   const tally = { days: 0, misprinted: 0 };
@@ -153,7 +170,7 @@ test("Alchemix's debt: the moment's face prints the chart's held figure, scaled 
   assertTally("Alchemix", tally);
 });
 
-test("Maple's collateral: the moment's face prints the chart's held figure, scaled once", () => {
+test("Maple's collateral: the moment's face prints the chart's held figure scaled once, under its words for the figure", () => {
   const { now: NOW, fixtures: all } = fixtures("maple");
   const tally = { days: 0, misprinted: 0 };
   for (const f of all)
