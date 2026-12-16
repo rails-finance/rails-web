@@ -44,7 +44,7 @@ delete process.env.ALCHEMY_URL;
 delete process.env.BASE_RPC_URL;
 delete process.env.ARBITRUM_RPC_URL;
 
-const { resolveErc20Meta, erc20NameOf } = await import(ROOT + "lib/sources/chain/erc20-meta.ts");
+const { resolveErc20Meta, erc20NameOf, storedErc20Names } = await import(ROOT + "lib/sources/chain/erc20-meta.ts");
 
 const addr = (n) => "0x" + n.toString(16).padStart(40, "0");
 
@@ -140,4 +140,40 @@ test("during the build, an api that does not answer throws and nothing goes to t
   } finally {
     delete process.env.NEXT_PHASE;
   }
+});
+
+// storedErc20Names (ui-jobs 1053): the search's asset names, the stored name (token_meta, or a name()
+// this process already read), never a chain read.
+test("storedErc20Names returns the api's names and reads no chain", async () => {
+  const a = addr(0x105301);
+  const b = addr(0x105302);
+  stubApi({ [a]: { symbol: "WETH", decimals: 18, name: "Wrapped Ether" } });
+  const names = await storedErc20Names([a, b], 1);
+  assert.deepEqual([...names], [[a, "Wrapped Ether"]]);
+});
+
+test("storedErc20Names throws on a 5xx or a 429, so no nameless list is kept", async () => {
+  for (const status of [500, 429]) {
+    stubApi({}, status);
+    await assert.rejects(storedErc20Names([addr(0x105310 + status)], 1), /token_meta names not read/);
+    test.mock.restoreAll();
+  }
+});
+
+test("storedErc20Names throws when the api does not answer", async () => {
+  test.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  await assert.rejects(storedErc20Names([addr(0x105320)], 1), /token_meta names not read/);
+});
+
+test("storedErc20Names answers no names, without throwing, on a 4xx or a chain with no rows", async () => {
+  stubApi({}, 400);
+  assert.equal((await storedErc20Names([addr(0x105330)], 1)).size, 0);
+  assert.equal((await storedErc20Names([addr(0x105331)], 10)).size, 0);
+});
+
+test("storedErc20Names throws on a 200 with a malformed body", async () => {
+  test.mock.method(globalThis, "fetch", async () => Response.json({ chainId: 1, rows: [] }));
+  await assert.rejects(storedErc20Names([addr(0x105340)], 1), /malformed body/);
 });

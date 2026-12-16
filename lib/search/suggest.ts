@@ -23,21 +23,22 @@ export type SearchVault = [
   address: string,
   href: string,
 ];
-/** One asset (ui-jobs 1045): an asset card of the explorers' Assets tabs
- *  (lib/shared/asset-explorer.ts), served apart from the index by
+/** One asset (ui-jobs 1045, 1053): an asset card of the explorers' Assets
+ *  tabs (lib/shared/asset-explorer.ts), served apart from the index by
  *  app/api/search/assets/route.ts. `short` is its short address where
- *  another card carries the same symbol, else "". Each chain names the token
- *  there and its page under the first explorer that lists it. */
+ *  another card carries the same symbol, else ""; `name` the token's stored
+ *  name, else "". Each chain names the token there, its page under the first
+ *  explorer that lists it, and how many explorers list it there. */
 export type SearchAsset = [
   symbol: string,
   short: string,
   category: string,
-  explorers: number,
-  chains: [chain: string, token: string, href: string][],
+  name: string,
+  chains: [chain: string, token: string, href: string, explorers: number][],
 ];
 /** The assets as the route sends them, most explorers first. */
 export interface SearchAssetsWire {
-  v: 1;
+  v: 2;
   at: string;
   assets: SearchAsset[];
 }
@@ -173,14 +174,17 @@ const vaultRow = (v: SearchVault): Suggestion => ({
   href: v[6],
 });
 
-/** An asset's row, opening its page on `at` (a chain of its, in focus). */
-function assetRow(a: SearchAsset, at: SearchAsset[4][number], chains: SearchAsset[4]): Suggestion {
-  const explorers = `${a[3]} explorer${a[3] === 1 ? "" : "s"}`;
+/** An asset's row, opening its page on `at` (a chain of its, in focus),
+ *  counting the explorers on the chains it shows. A name match puts the name
+ *  first on the muted line, so the row shows why it matched. */
+function assetRow(a: SearchAsset, at: SearchAsset[4][number], chains: SearchAsset[4], byName = false): Suggestion {
+  const n = chains.reduce((sum, c) => sum + c[3], 0);
+  const explorers = `${n} explorer${n === 1 ? "" : "s"}`;
   return {
     key: `a:${a[4][0][0]}:${a[4][0][1]}`,
     kind: "Asset",
     name: a[0],
-    detail: [a[1], a[2], chains.map((c) => c[0]).join(", "), explorers].filter(Boolean).join(" · "),
+    detail: [byName ? a[3] : "", a[1], a[2], chains.map((c) => c[0]).join(", "), explorers].filter(Boolean).join(" · "),
     href: at[2],
   };
 }
@@ -338,14 +342,24 @@ export function suggest(
         });
     });
     const addressPrefix = q.startsWith("0x") && q.length >= 6;
-    // An asset by its symbol, or by the first characters of an address it has.
+    // An asset by its symbol, its name, or the first characters of an
+    // address it has.
     (index.assets ?? []).forEach((a, i) => {
       const chains = assetChains(a, scope);
       if (chains.length === 0) return;
       const byAddress = addressPrefix ? chains.find((c) => c[1].startsWith(q)) : undefined;
-      const tier = Math.max(matchTier(a[0], q), byAddress ? 1 : 0);
+      const symbolTier = matchTier(a[0], q);
+      // A name equal to the query ranks as one starting with it, so an
+      // explorer of that name ("Compound") leads on kind.
+      const nameTier = Math.min(matchTier(a[3], q), 3);
+      const tier = Math.max(symbolTier, nameTier, byAddress ? 1 : 0);
       if (tier >= 2 || byAddress)
-        named.push({ row: assetRow(a, byAddress ?? chains[0], chains), tier, kind: 0.75, order: i });
+        named.push({
+          row: assetRow(a, byAddress ?? chains[0], chains, nameTier > symbolTier && nameTier >= 2),
+          tier,
+          kind: 0.75,
+          order: i,
+        });
     });
     index.vaults.forEach((v, i) => {
       // The asset and the protocol place a vault below any name match, so
