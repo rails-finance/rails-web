@@ -343,7 +343,7 @@ export function flowSegmentProv(
           formula: "Σ balance × price",
         }
       : s.basis
-        ? // A model's heldBasis reads on from a label ("Still owed: the …"); here it opens a sentence (ui-jobs 1056).
+        ? // A model's heldBasis opens in lower case; here it opens a sentence (ui-jobs 1056).
           { kind: "chain-derived", summary: `${s.label} at ${when}. ${s.basis[0].toUpperCase()}${s.basis.slice(1)}` }
         : daily
           ? {
