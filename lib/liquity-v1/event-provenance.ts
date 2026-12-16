@@ -555,7 +555,7 @@ const REDEMPTION_FEE_NOTE =
   "The redeemer receives it less the redemption fee, which TroveManager.redeemCollateral sends to LQTY staking.";
 const COLL_SURPLUS_POOL = { name: "Liquity V1 CollSurplusPool", address: LIQUITY_V1_ADDRESSES.COLL_SURPLUS_POOL };
 
-/** A redemption's ETH taken from the Trove, and what a full redemption left over. Once the CollSurplusPool read
+/** A redemption's ETH taken from the Trove and a full redemption's surplus. Once the CollSurplusPool read
  *  lands, the surplus is its credit and the ETH taken the collateral less it. */
 export const redemptionLegProv = (
   coords: LiquityV1Coords,
@@ -579,7 +579,7 @@ export const redemptionLegProv = (
       : {
           kind: "chain-derived",
           pclass: "oracle",
-          summary: `ETH taken from the Trove — the debt the redeemer's LUSD cancelled, divided by the PriceFeed price at this block. On a full redemption the last 200 LUSD of the debt is the reserve, which the GasPool burns, so the redeemer pays for the debt less 200. ${REDEMPTION_FEE_NOTE}`,
+          summary: `ETH taken from the Trove — the debt the redeemer's LUSD cancelled, divided by the PriceFeed price at this block. On a full redemption the last 200 LUSD of the debt is the reserve the GasPool burns, so the redeemer pays for the debt less 200. ${REDEMPTION_FEE_NOTE}`,
           formula: "LUSD redeemed ÷ price at block",
           inputs: [
             { label: "LUSD redeemed", value: opVal(vals.debt), kind: "chain" },
@@ -620,8 +620,8 @@ export const redemptionNetProv = (
   kind: "derived",
   summary:
     vals.when === "redemption"
-      ? "Net outcome at the redemption price — the debt cancelled, counted at $1 per LUSD, less the ETH the redeemer took, valued at the PriceFeed price at this block."
-      : "Net outcome at the latest block's price — the debt cancelled, counted at $1 per LUSD, less the ETH the redeemer took, valued at the PriceFeed price at the latest block.",
+      ? "Net outcome at the redemption price — the debt cancelled, counted at $1 per LUSD, less the ETH taken from the Trove, valued at the PriceFeed price at this block."
+      : "Net outcome at the latest block's price — the debt cancelled, counted at $1 per LUSD, less the ETH taken from the Trove, valued at the PriceFeed price at the latest block.",
   formula: "debt cancelled − ETH taken × price",
   inputs: [
     { label: "debt cancelled", value: opVal(vals.debt), kind: "chain" },

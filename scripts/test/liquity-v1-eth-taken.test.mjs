@@ -5,6 +5,8 @@
 // its credit, and the leg receipts carry the operands their formulas name (ui-jobs 1054). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
@@ -69,6 +71,10 @@ const FULL = {
 test("with the surplus read landed, a full redemption's ETH taken is the collateral less the pool's credit", () => {
   // The pool credited what 5678.123456789012345678 LUSD left at an in-transaction $2,499.50; the row's price is the
   // block-end $2,500, over which the quotient is 2.271249382715604938.
+  // The contract's floor at $2,499.50: ETHLot = LUSDLot × 10^18 ÷ price, in wei, and the pool credits the rest.
+  const lot = (BigInt("5678123456789012345678") * BigInt(10) ** BigInt(18)) / BigInt("2499500000000000000000");
+  assert.equal(lot, BigInt("2271703723460296997"));
+  assert.equal(BigInt("3506172839506172839") - lot, BigInt("1234469116045875842"));
   const split = redemptionSplit(redemption(FULL), "1234469116045875842");
   assert.equal(split.ethFrom, "surplus");
   assert.equal(split.ethSurplusExact, "1.234469116045875842");
@@ -168,4 +174,27 @@ test("the collateral, debt and redistribution operands print grouped, values unc
   assert.equal(inputOf(redist, "_debtIncreaseFromRedist"), "1,234.000000000000000001");
   const redistColl = redistProv(coords, { leg: "coll", amount: "0.5" });
   assert.equal(inputOf(redistColl, "_collIncreaseFromRedist"), "0.5");
+});
+
+test("no Liquity V1 string says the redeemer took or was paid the ETH a redemption takes from the Trove", () => {
+  // The figure is the ETH lot before the redemption fee: the redeemer receives it less the fee.
+  const BANNED = /redeemer took|paying the redeemer|paid (to )?the redeemer|to the redeemer/i;
+  const root = new URL("../../", import.meta.url).pathname;
+  const files = (dir, ext) =>
+    readdirSync(join(root, dir), { recursive: true })
+      .map(String)
+      .filter((f) => ext.test(f))
+      .map((f) => join(dir, f));
+  const scanned = [
+    ...files("content/liquity-v1", /\.ya?ml$/),
+    ...files("lib/liquity-v1", /\.tsx?$/),
+    ...files("components/protocol/liquity-v1", /\.tsx?$/),
+  ];
+  assert.ok(scanned.length > 10, `scanned ${scanned.length} files`);
+  const hits = scanned.flatMap((f) =>
+    readFileSync(join(root, f), "utf8")
+      .split("\n")
+      .flatMap((line, i) => (BANNED.test(line) ? [`${f}:${i + 1}: ${line.trim()}`] : [])),
+  );
+  assert.deepEqual(hits, []);
 });
