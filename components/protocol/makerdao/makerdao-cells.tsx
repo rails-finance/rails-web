@@ -44,7 +44,7 @@ import {
   ownerBeforeProv,
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
-import { formatExactDecimal, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatExactDecimal, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -451,7 +451,8 @@ function MakerAuctionNotes({
   if (seizedUsd != null)
     lines.push(
       <NoteLine key="seized" label="Seized">
-        <Prov info={dinkProv(collSym, coords)} value={formatNumber(seized)}>
+        {/* The exact figure the head's collateral delta registers. */}
+        <Prov info={dinkProv(collSym, coords)} value={formatExact(seized)} symbol={collSym}>
           {formatNumber(seized)} {collSym}
         </Prov>{" "}
         <span className="font-normal text-rb-500">

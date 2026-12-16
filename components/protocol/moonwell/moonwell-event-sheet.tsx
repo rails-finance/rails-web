@@ -18,6 +18,7 @@
 // their labels and tips, unread.
 
 import type { Provenance } from "@/components/shared/provenance";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import {
   SHEET_WORDS,
   type EventSheet,
@@ -128,7 +129,9 @@ function rowChange(
   if (exact == null || info == null) return null;
   const n = Number(exact);
   if (!Number.isFinite(n) || Math.abs(n - change) > Math.max(1e-6, Math.abs(change) * 1e-6)) return null;
-  return { info, value: exact.startsWith("-") ? `−${exact.slice(1)}` : `+${exact}` };
+  // The head's exact figure (chainTruthDeltaValue from the decimal string), which the transition cell's change
+  // states too.
+  return { info, value: chainTruthDeltaValue(n, false, exact) };
 }
 
 /** One side's panel. */

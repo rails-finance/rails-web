@@ -12,6 +12,7 @@ import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { KIND_RING, PendleTokenIcon, type PendleTokenKind } from "@/components/protocol/pendle/pendle-token-icon";
 import { pendleWalletHref } from "@/lib/pendle/routes";
 import type { EventCellSpec } from "@/components/shared/event-cells";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
 import { AssetPopover } from "@/components/shared/asset-popover";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -116,6 +117,9 @@ export function PendleEventCard({
   const cells: EventCellSpec[] = legs.map(({ l, tok }) => {
     const out = l.amount.startsWith("-");
     const raw = out ? l.amount.slice(1) : l.amount;
+    // The head's figure for the leg, every digit from the decimal string (chainTruthDeltaValue), so the head and
+    // the cell are one receipt.
+    const decimal = exact(raw, tok.decimals);
     return {
       kind: "stat",
       key: `${l.leg}:${tok.address}`,
@@ -126,7 +130,8 @@ export function PendleEventCard({
         after: {
           text: `${amountText(raw, tok.decimals)} ${symbolOf(tok)}`,
           info: legProv(row, tok, raw),
-          value: exact(raw, tok.decimals) ?? raw,
+          value: decimal != null ? chainTruthDeltaValue(Number(decimal), true, decimal) : raw,
+          symbol: tok.symbol ?? "",
         },
         chip: <TokenIcon tok={tok} kind={l.leg} tokens={tokens} />,
       },
@@ -231,6 +236,7 @@ export function PendleEventCard({
           : [
               {
                 value: n,
+                raw: exact(l.amount, tok.decimals) ?? undefined,
                 symbol: tok.symbol ?? "",
                 address: tok.address,
                 prov: legProv(row, tok, l.amount.replace(/^-/, "")),

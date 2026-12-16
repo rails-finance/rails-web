@@ -18,7 +18,11 @@
 
 import type { ReactNode } from "react";
 import type { FrankencoinContext } from "@/lib/shared/types/event-shape";
-import type { ChainTruthStat, ChainTruthTransition } from "@/components/shared/chain-truth-event";
+import {
+  chainTruthDeltaValue,
+  type ChainTruthStat,
+  type ChainTruthTransition,
+} from "@/components/shared/chain-truth-event";
 import {
   EventNotes,
   NoteLine,
@@ -184,7 +188,8 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.challengeSize != null)
         stats.push({
           label: "Collateral challenged",
-          value: fmtFcColl(num(ctx.challengeSize)),
+          // The head's exact figure (chainTruthDeltaValue), shown at the family's precision.
+          value: chainTruthDeltaValue(num(ctx.challengeSize), true),
           display: fmtFcColl(num(ctx.challengeSize)),
           symbol: sym,
           prov: challengeFigureProv("size", "started", sym, coords, ctx.raw?.size),
@@ -199,7 +204,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.challengeSize != null)
         stats.push({
           label: "Bought from the challenger",
-          value: fmtFcColl(num(ctx.challengeSize)),
+          value: chainTruthDeltaValue(num(ctx.challengeSize), true),
           display: fmtFcColl(num(ctx.challengeSize)),
           symbol: sym,
           prov: challengeFigureProv("size", "averted", sym, coords, ctx.raw?.size),
@@ -252,7 +257,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.acquiredCollateral != null)
         stats.push({
           label: "Collateral sold",
-          value: fmtFcColl(acquired),
+          value: chainTruthDeltaValue(acquired, true),
           display: fmtFcColl(acquired),
           symbol: sym,
           prov: challengeFigureProv("acquiredCollateral", "succeeded", sym, coords, ctx.raw?.acquiredCollateral),
@@ -261,7 +266,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.bid != null)
         stats.push({
           label: "Bid paid",
-          value: fmtZchf(bid),
+          value: chainTruthDeltaValue(bid, true),
           display: fmtZchf(bid),
           symbol: "ZCHF",
           prov: challengeFigureProv("bid", "succeeded", sym, coords, ctx.raw?.bid),
@@ -350,7 +355,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.forcedSaleAmount != null)
         stats.push({
           label: "Collateral sold",
-          value: fmtFcColl(sold),
+          value: chainTruthDeltaValue(sold, true),
           display: fmtFcColl(sold),
           symbol: sym,
           prov: forcedSaleProv(sym, coords, ctx.raw?.size),

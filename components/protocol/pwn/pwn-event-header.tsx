@@ -13,6 +13,7 @@ import type { PwnContext } from "@/lib/shared/types/event-shape";
 import type { ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import { extendedDeadlineProv, type PwnCoords } from "@/lib/pwn/event-provenance";
 import { Prov } from "@/components/shared/provenance";
+import { utcMinuteText } from "@/components/protocol/pwn/pwn-loan-clock";
 import { formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { PWN_HEAD_WORDS, pwnT1Words } from "@/lib/pwn/head-words";
@@ -45,7 +46,12 @@ export function usePwnHeadSpec({ ctx, txHash, blockNumber }: PwnEventHeaderProps
   const clause = words.clause ? (
     <span key="clause">{words.clause}</span>
   ) : to ? (
-    <Prov key="deadline" info={extendedDeadlineProv(coords)} value={String(ctx.extendedDefaultTimestamp)}>
+    // The deadline's exact moment, as the opened card's Deadline cell and the sheet register it.
+    <Prov
+      key="deadline"
+      info={extendedDeadlineProv(coords)}
+      value={utcMinuteText(Number(ctx.extendedDefaultTimestamp))}
+    >
       <span>
         {PWN_HEAD_WORDS.deadlineTo} {to}
       </span>

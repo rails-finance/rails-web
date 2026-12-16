@@ -11,7 +11,7 @@
 
 import type { MapleContext } from "@/lib/shared/types/event-shape";
 import { SHEET_NO_USD, SHEET_WORDS, type EventSheet, type SheetRow } from "@/components/shared/event-sheet";
-import type { ChainTruthTransition } from "@/components/shared/chain-truth-event";
+import { chainTruthDeltaValue, type ChainTruthTransition } from "@/components/shared/chain-truth-event";
 import type { Provenance } from "@/components/shared/provenance";
 import { formatNumber } from "@/lib/utils/format";
 import {
@@ -72,6 +72,9 @@ export interface MapleSheetArgs {
 
 const fmt = (n: number): string => formatNumber(n);
 const signed = (n: number): string => `${n < 0 ? "−" : "+"}${fmt(Math.abs(n))}`;
+/** The exact figure the head registers for a leg (maple-event-header.tsx, unlabelled), which an event row's
+ *  receipt keys on. */
+const headExact = (n: number): string => chainTruthDeltaValue(n, false);
 
 /** The sheet, or undefined where it has nothing to state (the cells stand). */
 export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArgs): EventSheet | undefined {
@@ -97,7 +100,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
       rows.push({
         key: "assets",
         label: kind === "deposit" ? WORDS.deposited : WORDS.paid,
-        amount: figure(signed(assets), asset, assetsDeltaProv(asset, kind, coords, raw?.assets), raw?.assets),
+        amount: figure(signed(assets), asset, assetsDeltaProv(asset, kind, coords, raw?.assets), headExact(assets)),
         tip: kind === "deposit" ? TIPS.deposited : TIPS.paid,
       });
     if (kind === "request_fill" ? queued !== 0 : shares !== 0)
@@ -110,7 +113,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
           kind === "request_fill"
             ? requestSharesProv(pool, "request_fill", coords, raw?.shares)
             : sharesDeltaProv(pool, kind, coords, raw?.shares),
-          raw?.shares,
+          headExact(kind === "request_fill" ? -queued : shares),
         ),
         tip: kind === "deposit" ? TIPS.sharesReceived : TIPS.sharesRedeemed,
       });
@@ -125,7 +128,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
           kind === "request_cancel"
             ? requestCancelSharesProv(pool, coords, raw?.shares)
             : requestSharesProv(pool, kind, coords, raw?.shares),
-          raw?.shares,
+          headExact(kind === "request" ? -queued : queued),
         ),
         tip: kind === "request" ? TIPS.queued : kind === "request_cancel" ? TIPS.returned : TIPS.dequeued,
       });
@@ -138,7 +141,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
           signed(shares),
           pool,
           transferAmountProv(pool, kind === "transfer_in" ? "in" : "out", coords, raw?.shares),
-          raw?.shares,
+          headExact(shares),
         ),
         tip: TIPS.sharesTransfer,
       });

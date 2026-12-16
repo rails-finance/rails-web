@@ -48,6 +48,9 @@ export interface LiquidationForensicsLeg {
    *  an ≈, so the token figure on the closed card and the valued one here read
    *  as one amount. */
   amount?: string;
+  /** The exact value the leg's receipt keys on, where the leg restates a head
+   *  figure (Morpho's cleared debt); default the formatted value. */
+  value?: string;
 }
 
 /** One at-block price the figures above derive from — the footnote pills. */
@@ -196,7 +199,7 @@ function LegStat({
   return (
     <StatCard label={label}>
       <StateTransition>
-        <Prov info={leg.usdProv} value={formatValue(leg.usd)} symbol={leg.symbol}>
+        <Prov info={leg.usdProv} value={leg.value ?? formatValue(leg.usd)} symbol={leg.symbol}>
           {leg.amount ? (
             <span className="text-sm tabular-nums">
               <span className="font-semibold">{leg.amount}</span>{" "}

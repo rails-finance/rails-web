@@ -243,7 +243,8 @@ export function useFxOpened({
             ) : null}
           </NoteLine>
           <NoteLine label="To · new holder">
-            <Prov info={transferPartyProv("to", coords)} value={short(ctx.transferTo)}>
+            {/* The full address the head's "to" chip registers. */}
+            <Prov info={transferPartyProv("to", coords)} value={ctx.transferTo}>
               {short(ctx.transferTo)}
             </Prov>
           </NoteLine>

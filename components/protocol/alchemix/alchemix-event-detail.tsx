@@ -284,7 +284,7 @@ function LogNotes({ stats, heading }: { stats: ChainTruthStat[]; heading: string
           <li key={i} className="flex flex-wrap items-baseline gap-x-1.5">
             <span>{s.label}</span>
             <span className={`font-semibold tabular-nums ${s.changed === false ? "" : "text-foreground"}`}>
-              <Prov info={s.prov} value={s.value}>
+              <Prov info={s.prov} value={s.value} symbol={s.symbol}>
                 <ExactTip always text={s.display ?? compactAmount(s.value)} exact={s.value} symbol={s.symbol} />
               </Prov>
             </span>

@@ -29,7 +29,6 @@ import {
   transferAmountProv,
   type MoonwellCoords,
 } from "@/lib/moonwell/event-provenance";
-import { formatNumber } from "@/lib/utils/format";
 
 export interface MoonwellEventExplainerProps {
   ctx: MoonwellContext;
@@ -56,7 +55,7 @@ function echoFor(key: MoonwellEchoKey, ctx: MoonwellContext, coords: MoonwellCoo
     case "amount":
       return {
         info: assetsDeltaProv(sym, ctx.eventType as "mint" | "redeem" | "borrow" | "repay", coords, ctx.raw?.amount),
-        value: chainTruthDeltaValue(Number(ctx.assetsDelta), false),
+        value: chainTruthDeltaValue(Number(ctx.assetsDelta), false, ctx.assetsDelta),
         symbol: sym,
       };
     case "mtokens":
@@ -72,7 +71,7 @@ function echoFor(key: MoonwellEchoKey, ctx: MoonwellContext, coords: MoonwellCoo
     case "repaid":
       return {
         info: liqDebtRepaidProv(sym, coords, ctx.raw?.amount),
-        value: formatNumber(Math.abs(Number(ctx.assetsDelta))),
+        value: chainTruthDeltaValue(Number(ctx.assetsDelta), true, ctx.assetsDelta),
         symbol: sym,
       };
     case "seized": {
@@ -80,7 +79,7 @@ function echoFor(key: MoonwellEchoKey, ctx: MoonwellContext, coords: MoonwellCoo
       const collMSym = `m${ctx.collateralSymbol}`;
       return {
         info: seizeTokensProv(collMSym, coords, ctx.raw?.seizeTokens),
-        value: formatNumber(Number(ctx.seizeTokens)),
+        value: chainTruthDeltaValue(Number(ctx.seizeTokens), true),
         symbol: collMSym,
       };
     }

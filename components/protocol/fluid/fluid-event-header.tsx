@@ -123,6 +123,7 @@ export function useFluidHeadSpec({
         symbol: supplySym,
         address: supplyAddr,
         prov: colDeltaProv(supplySym, coords, ctx.raw?.colAmt),
+        raw: ctx.colDelta,
       });
     const debt = Number(ctx.debtDelta ?? "0") || 0;
     if (debt !== 0)
@@ -131,6 +132,7 @@ export function useFluidHeadSpec({
         symbol: borrowSym,
         address: borrowAddr,
         prov: debtDeltaProv(borrowSym, coords, ctx.raw?.debtAmt),
+        raw: ctx.debtDelta,
       });
   }
 

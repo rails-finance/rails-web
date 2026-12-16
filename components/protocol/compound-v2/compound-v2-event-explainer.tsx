@@ -11,7 +11,6 @@ import type { CompoundV2Context } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
-import { formatNumber } from "@/lib/utils/format";
 import { COMPOUND_V2_MARKET_BY_KEY, compoundV2SeizeShareOf } from "@/lib/compound-v2/asset-catalog";
 import {
   assetsDeltaProv,
@@ -115,7 +114,7 @@ export function compoundV2EchoFor(
       return ctx.seizeTokens != null && collateralCSymbol
         ? {
             info: seizeTokensProv(collateralCSymbol, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx, legs)),
-            value: formatNumber(Number(ctx.seizeTokens)),
+            value: chainTruthDeltaValue(Number(ctx.seizeTokens), true),
             symbol: collateralCSymbol,
           }
         : null;

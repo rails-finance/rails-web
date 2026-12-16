@@ -284,6 +284,8 @@ export function polarisSheet(
           symbol: token === "coll" ? PETH.symbol : stable,
           address: token === "coll" ? PETH.address : stableAddr,
           info: liquidationFieldProv(f, coords, ctx.raw?.[f]),
+          // The exact figure the head's legs register.
+          value: formatExact(num(v)),
         },
         tip: W[`tip_liq_${key.replace(/-/g, "_")}` as keyof typeof W],
       };

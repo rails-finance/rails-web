@@ -68,7 +68,7 @@ import {
   useLiquityV1Surplus,
   type LiquityV1EventRead,
 } from "@/lib/liquity-v1/use-event-read";
-import { formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 
 const P = ({ info, value, children }: { info?: Provenance; value?: string; children: ReactNode }) =>
@@ -433,14 +433,18 @@ function RedemptionOutcome({
   return (
     <div className="mx-5 my-2 space-y-1 rounded-xl bg-[var(--event-cell,var(--background))] px-4 py-3">
       <Row label="ETH to the redeemer">
-        <P info={redemptionLegProv(coords, "redeemer", legVals)}>
+        {/* Each leg keys on the exact figure the head registers. */}
+        <P info={redemptionLegProv(coords, "redeemer", legVals)} value={formatExact(split.ethToRedeemer)}>
           {fmtEth(split.ethToRedeemer)} {COLLATERAL_SYMBOL}
         </P>{" "}
         for {fmtLusd(split.lusdRedeemed)} {DEBT_SYMBOL}
       </Row>
       {split.full && (
         <Row label="ETH left to the owner (surplus pool)">
-          <P info={redemptionLegProv(coords, "surplus", legVals)}>
+          <P
+            info={redemptionLegProv(coords, "surplus", legVals)}
+            value={formatExact(surplus?.surplus ?? split.ethSurplus)}
+          >
             {fmtEth(surplus?.surplus ?? split.ethSurplus)} {COLLATERAL_SYMBOL}
           </P>
           {surplus && (

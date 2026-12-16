@@ -106,7 +106,7 @@ function ForkNotes({ stats, children }: { stats: ChainTruthStat[]; children?: Re
             >
               <span className="text-rb-500">{s.label}</span>
               <span className="tabular-nums text-foreground">
-                <Prov info={s.prov} value={s.value}>
+                <Prov info={s.prov} value={s.value} symbol={s.symbol}>
                   {s.display ?? s.value}
                 </Prov>
                 {s.symbol ? ` ${s.symbol}` : ""}

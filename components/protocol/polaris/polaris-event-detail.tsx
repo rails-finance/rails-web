@@ -200,7 +200,15 @@ export function polarisEventBody(
   const liq = (field: PolarisLiquidationField, label: string, symbol: string, address: string): void => {
     const v = ctx[field];
     if (v == null || num(v) === 0) return;
-    stats.push({ label, value: fmt(v), symbol, address, prov: liquidationFieldProv(field, coords, ctx.raw?.[field]) });
+    // The exact figure the head's legs register (polarisLiquidationDeltas, the surplus clause), shown as before.
+    stats.push({
+      label,
+      value: formatExact(num(v)),
+      display: fmt(v),
+      symbol,
+      address,
+      prov: liquidationFieldProv(field, coords, ctx.raw?.[field]),
+    });
   };
 
   // The two resulting figures, with their transitions.

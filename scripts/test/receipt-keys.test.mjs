@@ -76,7 +76,7 @@ const CARDS = {
   "stat-cells": ["Amount repaid"],
   "stat-cell": ["Amount borrowed"],
   sheet: ["Collateral deposited"],
-  cow: ["Sold"],
+  cow: ["Sold", "Bought"],
 };
 
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1.

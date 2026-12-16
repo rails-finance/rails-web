@@ -21,6 +21,8 @@
 import type { MapleContext } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
 import {
+  chainTruthDeltaValue,
+  compactAmount,
   reconstructTransition,
   type ChainTruthStat,
   type ChainTruthTransition,
@@ -183,7 +185,9 @@ export function useMapleCells({
     if (paid)
       stats.push({
         label: "Paid to the wallet",
-        value: formatNumber(Math.abs(paid.value)),
+        // The head's exact figure (chainTruthDeltaValue), shown as before.
+        value: chainTruthDeltaValue(paid.value, true),
+        display: compactAmount(formatNumber(Math.abs(paid.value))),
         symbol: ctx.assetSymbol,
         prov: paid.prov,
       });
