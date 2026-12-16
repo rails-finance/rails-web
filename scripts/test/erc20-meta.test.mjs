@@ -142,7 +142,8 @@ test("during the build, an api that does not answer throws and nothing goes to t
   }
 });
 
-// storedErc20Names (ui-jobs 1053): the search's asset names, from the api alone.
+// storedErc20Names (ui-jobs 1053): the search's asset names, the stored name (token_meta, or a name()
+// this process already read), never a chain read.
 test("storedErc20Names returns the api's names and reads no chain", async () => {
   const a = addr(0x105301);
   const b = addr(0x105302);
@@ -170,4 +171,9 @@ test("storedErc20Names answers no names, without throwing, on a 4xx or a chain w
   stubApi({}, 400);
   assert.equal((await storedErc20Names([addr(0x105330)], 1)).size, 0);
   assert.equal((await storedErc20Names([addr(0x105331)], 10)).size, 0);
+});
+
+test("storedErc20Names throws on a 200 with a malformed body", async () => {
+  test.mock.method(globalThis, "fetch", async () => Response.json({ chainId: 1, rows: [] }));
+  await assert.rejects(storedErc20Names([addr(0x105340)], 1), /malformed body/);
 });

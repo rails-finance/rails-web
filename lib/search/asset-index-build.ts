@@ -4,11 +4,12 @@
 // order, that lists it: the page the resolver (app/api/asset-page) would send
 // a link to, named here so a row opens it with no redirect. Each chain also
 // carries the number of explorers listing the token there, so a row under
-// Focus counts the explorers on the chains it shows. The name is the one
-// `token_meta` stores for the token on the first of the row's chains it holds
-// rows for, read from the api alone; a failed name read fails the build. A
-// card no explorer has a page for on any chain is left out. Most explorers
-// first: the matcher's tie-break. SERVER-ONLY.
+// Focus counts the explorers on the chains it shows. The name is the stored
+// name (`token_meta`, or a name() this process already read) for the token on
+// the first token_meta-covered chain the row shows, never a chain read; a
+// failed name read fails the build. A card no explorer has a page for on any
+// chain is left out. Most explorers first: the matcher's tie-break.
+// SERVER-ONLY.
 
 import "server-only";
 import { fetchAssetExplorerServer } from "@/lib/api/fetch-asset-explorer-server";

@@ -98,7 +98,8 @@ export const isStoredErc20Chain = (chainId: number): boolean => STORED_CHAINS.ha
 /** The names `token_meta` stores for `addresses` (the search's assets,
  *  ui-jobs 1053): a token it holds no name for is left out, and nothing is
  *  read from the chain. A name the cache holds may be a chain `name()` (see
- *  `erc20NameOf`). Throws where the api timed out or answered 5xx or 429, so
+ *  `erc20NameOf`). Throws where the api timed out, answered 5xx or 429, or
+ *  answered a malformed body, so
  *  no list without names is kept for an hour; empty where the chain has no
  *  rows or the api is not set. */
 export async function storedErc20Names(
@@ -162,7 +163,7 @@ function storedMeta(addr: string, row: StoredRow): Erc20Meta {
 /** The api's rows for `addrs`, and the addresses it holds none for. Null where
  *  the api was not asked (another chain, no RAILS_API_URL) or did not answer:
  *  the caller then reads every address from the chain. `onTransient` hears a
- *  timeout, a network error, a 5xx or a 429 before the null. */
+ *  timeout, a network error, a 5xx, a 429 or a malformed body before the null. */
 async function readStored(
   addrs: string[],
   chainId: ChainId,
@@ -202,7 +203,10 @@ async function readStored(
         return null;
       }
       const body = got.body;
-      if (!body.tokens || !Array.isArray(body.missing)) return null;
+      if (!body.tokens || !Array.isArray(body.missing)) {
+        onTransient?.("malformed body");
+        return null;
+      }
       for (const addr of asked) {
         const row = body.tokens[addr];
         if (row) {
