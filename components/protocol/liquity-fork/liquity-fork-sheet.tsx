@@ -236,7 +236,7 @@ export function liquityForkSheet({
   const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
   const debtMoveProv: Provenance = {
     kind: "derived",
-    summary: `Debt (${debtSym}) this event moved, in US dollars. The ${debtSym} at its $1 face.`,
+    summary: `Debt (${debtSym}) this event moved, in US dollars. The debt at its $1 face.`,
     formula: `${debtSym} × $1`,
   };
 
@@ -312,7 +312,15 @@ export function liquityForkSheet({
     rows: collRows,
     total:
       collAfter === 0
-        ? { text: "$0", info: provs.collAfterProv(coords, ctx.origin?.coll), value: "0" }
+        ? {
+            text: "$0",
+            cents: 0,
+            info: {
+              kind: "derived",
+              summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
+              inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
+            },
+          }
         : collAfterUsd != null && price != null
           ? priceCell("Collateral after this event, in USD", collAt(collAfter), FORK_O)
           : { none: WORDS.unread },
@@ -354,7 +362,15 @@ export function liquityForkSheet({
         info: provs.upfrontFeeProv(coords, { fee: op!.debtUpfrontFee }),
         value: exactAbs(op!.debtUpfrontFee),
       },
-      usd: { ...faceParts(upfrontFee), info: faceUsdProv(debtSym, upfrontFee, "after") },
+      usd: {
+        ...faceParts(upfrontFee),
+        info: {
+          kind: "derived",
+          summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The debt at its $1 face.`,
+          formula: "upfront fee × $1",
+          inputs: faceRows(debtSym, upfrontFee, { label: "upfront fee" }),
+        },
+      },
       tip: TIP.debtUpfront,
     });
   if (redistDebt >= FORK_DEBT_DUST_FLOAT)
@@ -398,15 +414,15 @@ export function liquityForkSheet({
   // The interest's and the debt before's dollars at the $1 face, each under its own receipt.
   const accrualUsdProv: Provenance = {
     kind: "derived",
-    summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The ${debtSym} at its $1 face.`,
+    summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The debt at its $1 face.`,
     formula: `${debtSym} × $1`,
-    inputs: faceRows(debtSym, accrued, { label: noun }),
+    inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
   };
   const debtBeforeEventUsdProv: Provenance = {
     kind: "derived",
     summary: `Debt (${debtSym}) immediately before this event, in US dollars. The debt at its $1 face.`,
     formula: "debt × $1",
-    inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event" }),
+    inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event", kind: "derived" }),
   };
   const debtCarry: SheetSide["carry"] = [];
   if (hasPrev && debtBefore > 0) {

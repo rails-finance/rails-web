@@ -25,9 +25,12 @@ import {
   type FlowAssetHeld,
   type FlowGrowth,
   type FlowModel,
+  type FlowSegment,
   type FlowSide,
   type FlowUnit,
 } from "@/lib/shared/flows-timeline";
+import type { Provenance } from "@/components/shared/provenance";
+import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import { centsOf, faceAmount, shownUsd } from "@/lib/shared/shown-usd";
 
@@ -101,6 +104,35 @@ export interface FlowMoment {
     stopped?: number;
   } | null;
   sides: Record<FlowSide, MomentSide>;
+}
+
+/** A $1-face asset's figure as its dollar cell and total take it: its tokens, the dollars, or in a token unit
+ *  (FlowUnit) its row's grains, so the formatter scales them once (rails-ops ui-jobs 1055). */
+export const momentFaceUnits = (a: MomentAsset, unit: FlowUnit | undefined): number => (unit ? a.row.usd : a.tokens);
+
+/** The receipt of a side's held figure at the moment where no dollar rows state it: the chart's held segment. On a
+ *  $1-face side it states the model's words for the figure (its heldBasis, else its basis), since no oracle price
+ *  values it (ui-jobs 1055). `asset`: one asset's figure, on a face side of several. */
+export function momentHeldProv(
+  model: FlowModel,
+  moment: FlowMoment,
+  side: FlowSide,
+  when: string,
+  asset?: MomentAsset,
+): Provenance {
+  const unit = unitOf(model, side);
+  const basis = moment.sides[side].face ? (model.words.heldBasis?.[side] ?? model.words.basis?.[side]) : undefined;
+  const held = side === "collateral" ? "Held" : "Owed";
+  const value = asset ? momentFaceUnits(asset, unit) : moment.sides[side].held;
+  const seg: FlowSegment = {
+    key: `${side}-held`,
+    label: asset ? `${asset.symbol} ${held.toLowerCase()}` : held,
+    fill: "held",
+    width: value,
+    value,
+    ...(basis ? { basis } : {}),
+  };
+  return flowSegmentProv(seg, side, when, false, model.daily, unit);
 }
 
 /** The position at the close of the day `endTs` falls in, where that day has

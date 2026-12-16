@@ -78,6 +78,9 @@ export interface LiquityV1RedemptionSplit {
   ethToRedeemer: number;
   /** ETH left to the owner in the CollSurplusPool (full redemption only). */
   ethSurplus: number;
+  /** `ethSurplus` as a decimal string: the collateral taken less `ethToRedeemerExact`, so the two add up to the
+   *  collateral to the digit. Null where either has no decimal string. */
+  ethSurplusExact: string | null;
   /** The reserve the GasPool burned (full redemption only). */
   reserveBurned: number;
   price: number;
@@ -99,9 +102,6 @@ export function lessReserveExact(ctx: LiquityV1Context): string | null {
   const d = decimalSub(magnitude(ctx.debtDelta), String(LIQUITY_V1_RESERVE));
   return d == null ? null : d.startsWith("-") ? "0" : d;
 }
-
-/** A draw's parts read as adding up to its debt added within this many LUSD. */
-const DRAW_TOLERANCE = 0.01;
 
 /** The receipt read's figures an open or a draw divides its debt by (lib/sources/chain/liquity-v1-event.ts). */
 export interface LiquityV1DrawRead {
@@ -134,8 +134,8 @@ export function drawOf(ctx: LiquityV1Context, read?: LiquityV1DrawRead | null): 
     const lessReceived = decimalSub(ctx.debtDelta, read.lusdMintedToOwner);
     const lessFee = lessReceived == null ? null : decimalSub(lessReceived, fee);
     const rest = lessFee == null ? null : decimalSub(lessFee, isOpen ? String(LIQUITY_V1_RESERVE) : "0");
-    if (rest != null && Math.abs(Number(rest)) <= DRAW_TOLERANCE)
-      return { received: read.lusdMintedToOwner, fee, from: "read" };
+    // Every figure is whole wei carried as its decimal string: the parts add up to the debt added to the digit.
+    if (rest === "0") return { received: read.lusdMintedToOwner, fee, from: "read" };
   }
   if (ctx.lusdReceived == null || ctx.borrowingFee == null) return null;
   return { received: ctx.lusdReceived, fee: ctx.borrowingFee, from: "row" };
@@ -164,6 +164,7 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
       lusdRedeemed: debtCancelled,
       ethToRedeemer: collTaken,
       ethSurplus: 0,
+      ethSurplusExact: "0",
       reserveBurned: 0,
       price,
       lusdRedeemedExact: s.debtDelta < 0 ? magnitude(ctx.debtDelta) : "0",
@@ -181,11 +182,13 @@ export function redemptionSplit(ctx: LiquityV1Context): LiquityV1RedemptionSplit
   const ethToRedeemerExact = quotient == null ? null : capped ? collTakenExact : quotient;
   const ethToRedeemer =
     ethToRedeemerExact != null ? Number(ethToRedeemerExact) : Math.min(collTaken, lusdRedeemed / price);
+  const ethSurplusExact = ethToRedeemerExact == null ? null : decimalSub(collTakenExact, ethToRedeemerExact);
   return {
     full,
     lusdRedeemed,
     ethToRedeemer,
-    ethSurplus: Math.max(0, collTaken - ethToRedeemer),
+    ethSurplus: ethSurplusExact != null ? Number(ethSurplusExact) : Math.max(0, collTaken - ethToRedeemer),
+    ethSurplusExact,
     reserveBurned: LIQUITY_V1_RESERVE,
     price,
     lusdRedeemedExact,

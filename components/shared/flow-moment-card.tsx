@@ -23,13 +23,13 @@ import { fmtPositionAmount } from "@/components/shared/position-row";
 import { usdShown } from "@/lib/shared/usd-display";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { dayStamp, type LedgerProvs } from "@/components/shared/event-ledger";
-import { SHEET_NO_USD, type EventSheet, type SheetSide } from "@/components/shared/event-sheet";
+import { SHEET_NO_USD, type EventSheet, type SheetFigure, type SheetSide } from "@/components/shared/event-sheet";
 import { signedTokens, signedUsd, type Ledger, type LedgerRow } from "@/lib/shared/event-ledger";
 import { fmtTokens, tokenDecimals } from "@/lib/shared/flow-focus";
 import { wholeUsd } from "@/lib/shared/flows-sum";
-import type { FlowMoment, MomentAsset } from "@/lib/shared/flow-moment";
+import { momentFaceUnits, momentHeldProv, type FlowMoment, type MomentAsset } from "@/lib/shared/flow-moment";
 import { unitOf, type FlowGrowth, type FlowModel, type FlowSegment, type FlowSide } from "@/lib/shared/flows-timeline";
-import { flowSegmentProv, heldDayProv } from "@/lib/shared/flows-timeline-provenance";
+import { heldDayProv } from "@/lib/shared/flows-timeline-provenance";
 import { centsOf, roundAway } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
@@ -480,6 +480,18 @@ export function FlowMomentCard({
     const multi = s.assets.length > 1;
     const built = s.assets.map((a) => ({ a, ...assetLedger(side, a) }));
     const shownFor = (a: MomentAsset) => a.usd != null && usdShown(a.usd);
+    // A dollar cell keys on its dollar number to the cent (ui-jobs 1047), and its face is those cents in whole
+    // dollars, so the two agree; in a token unit (FlowUnit) the cell prints the token, and keys on the units it
+    // prints. `signed`: a row's figure, which leads a loss with "−".
+    const unit = unitOf(model, side);
+    const usdFig = (info: Provenance | undefined, v: number, signed = false): SheetFigure => {
+      if (unit) {
+        const text = signed ? signedUsd(v, unit) : wholeUsd(v, unit);
+        return { text, info, value: text.slice(0, -` ${unit.symbol}`.length), symbol: unit.symbol };
+      }
+      const cents = centsOf(v);
+      return { text: signed ? signedUsd(cents) : wholeUsd(cents), info, cents };
+    };
     // The side's total: each asset's shown product, summed (ui-jobs 743).
     const totalProv =
       usd != null
@@ -488,12 +500,19 @@ export function FlowMomentCard({
             when,
             s.assets.map((a) => a.row),
           )
-        : flowSegmentProv(heldSeg(side), side, when, false, model.daily);
+        : momentHeldProv(model, moment, side, when);
     const carry: SheetSide["carry"] = built.map(({ a, ledger: l, provs }) => {
       const held = l.rows.find((r) => r.role === "flow");
       const interest = l.rows.find((r) => r.role === "interest");
+      // The held row's dollars are the recorded balance's where interest grew it, as its face's are.
       const usdOf = (r: LedgerRow | undefined) =>
-        r?.usd && shownFor(a) ? { text: r.usd.text, info: provs.usd?.(r) } : undefined;
+        r?.usd && shownFor(a)
+          ? usdFig(
+              provs.usd?.(r),
+              r.role === "interest" ? a.interestUsd! : a.interestUsd != null ? a.heldUsd! : a.usd!,
+              true,
+            )
+          : undefined;
       return {
         key: `asset-${a.symbol}`,
         label: a.symbol,
@@ -501,9 +520,18 @@ export function FlowMomentCard({
         amount: { text: l.tokens?.after ?? fmtPositionAmount(a.tokens), symbol: a.symbol, info: provs.totalTokens },
         usd:
           l.usd && shownFor(a)
-            ? { text: l.usd.after, info: provs.totalUsd ?? totalProv }
+            ? usdFig(provs.totalUsd ?? totalProv, a.usd!)
             : s.face
-              ? { text: wholeUsd(a.tokens, unitOf(model, side)), info: provs.totalTokens }
+              ? // At a $1 face the dollars are the tokens: whole dollars under the amount's receipt, or in a unit
+                // the grains under the total's receipt (on a side of several assets, that asset's).
+                unit
+                ? usdFig(multi ? momentHeldProv(model, moment, side, when, a) : totalProv, momentFaceUnits(a, unit))
+                : {
+                    text: wholeUsd(centsOf(a.tokens)),
+                    info: provs.totalTokens,
+                    value: l.tokens?.after ?? fmtPositionAmount(a.tokens),
+                    symbol: a.symbol,
+                  }
               : undefined,
         sub: interest
           ? [
@@ -533,15 +561,15 @@ export function FlowMomentCard({
       };
     });
     // A side counted at its $1 face (a Liquity Trove's debt): its tokens are
-    // its dollars.
-    const faceUsd = s.face && built.length > 0 ? s.assets.reduce((t, a) => t + a.tokens, 0) : null;
+    // its dollars; in a unit, momentFaceUnits takes its rows' grains.
+    const faceUsd = s.face && built.length > 0 ? s.assets.reduce((t, a) => t + momentFaceUnits(a, unit), 0) : null;
     const total: SheetSide["total"] =
       built.length === 0
         ? { none: "none" }
         : faceUsd != null
-          ? { text: wholeUsd(faceUsd, unitOf(model, side)), info: totalProv }
+          ? usdFig(totalProv, faceUsd)
           : usd != null && (multi || shownFor(built[0].a))
-            ? { text: wholeUsd(usd, unitOf(model, side)), info: totalProv }
+            ? usdFig(totalProv, usd)
             : !multi
               ? SHEET_NO_USD
               : {

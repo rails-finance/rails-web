@@ -1,16 +1,22 @@
 // A Liquity V1 full redemption's ETH taken is LUSD redeemed ÷ price on the decimal strings, floored to the wei as
 // TroveManager._redeemCollateralFromTrove floors it; and the receipts' collateral, debt and redistribution operands
-// print grouped (ui-jobs 1052). Run: npm test
+// print grouped (ui-jobs 1052), the forks' liquidation legs too; the ETH taken and the surplus add up to the
+// collateral to the digit (ui-jobs 1051). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const { redemptionSplit } = await import("../../lib/liquity-v1/event-figures.ts");
+const { decimalSub } = await import("../../lib/utils/format.ts");
 const { collUsdAtBlockProv, ratioAtBlockProv, liqSeizedUsdProv, liqClearedFaceProv } = await import(
   "../../lib/liquity-v1/event-provenance.ts"
 );
-const { redistProv } = await import("../../lib/basedollar/event-provenance.ts");
+const {
+  redistProv,
+  liqSeizedUsdProv: forkSeizedUsdProv,
+  liqClearedFaceProv: forkClearedFaceProv,
+} = await import("../../lib/basedollar/event-provenance.ts");
 
 const redemption = (over) => ({
   eventType: "redemption",
@@ -42,6 +48,9 @@ test("a full redemption's ETH taken is the quotient floored at 18 decimals", () 
   assert.equal(split.lusdRedeemedExact, "5678.123456789012345678");
   // 5678.123456789012345678 ÷ 2500 = 2.2712493827156049382712: the wei's floor drops the 2712.
   assert.equal(split.ethToRedeemerExact, "2.271249382715604938");
+  // The ETH taken and the surplus add up to the collateral to the digit.
+  assert.equal(split.ethSurplusExact, "1.234923456790567901");
+  assert.equal(decimalSub(split.ethSurplusExact, `-${split.ethToRedeemerExact}`), "3.506172839506172839");
 });
 
 test("a full redemption whose quotient passes the Trove's collateral takes the collateral", () => {
@@ -83,6 +92,11 @@ test("the collateral, debt and redistribution operands print grouped, values unc
   assert.equal(inputOf(seized, "collateral"), "12,345.678901234567890123 ETH");
   const cleared = liqClearedFaceProv(coords, { amount: `${debt} LUSD` });
   assert.equal(inputOf(cleared, "debt cleared"), "9,876,543.21 LUSD");
+  // A fork's liquidation legs, as V1's.
+  const forkSeized = forkSeizedUsdProv(coords, { amount: `${coll} WETH`, priceUsd: 2500 });
+  assert.equal(inputOf(forkSeized, "collateral"), "12,345.678901234567890123 WETH");
+  const forkCleared = forkClearedFaceProv(coords, { amount: `${debt} BD` });
+  assert.equal(inputOf(forkCleared, "debt cleared"), "9,876,543.21 BD");
   const redist = redistProv(coords, { leg: "debt", amount: "1234.000000000000000001" });
   assert.equal(inputOf(redist, "_debtIncreaseFromRedist"), "1,234.000000000000000001");
   const redistColl = redistProv(coords, { leg: "coll", amount: "0.5" });
