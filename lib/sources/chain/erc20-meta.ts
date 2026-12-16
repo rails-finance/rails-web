@@ -83,16 +83,24 @@ const cacheKey = (chainId: ChainId, addr: string) => `${chainId}:${addr}`;
 // is unchanged.
 const nameCache = new Map<string, string>();
 
-/** The `name()` `resolveErc20Meta` read for this token, if it read one. Asked
- *  after a `resolveErc20Meta` call over the address; a caller that states a
- *  name reads `name()` itself where this is undefined. */
+/** The `name()` read for this token, if one was: the api's row, from
+ *  `resolveErc20Meta` or `storedErc20Names`, or the chain path's `name()`
+ *  pass over a symbol-less token, which the asset chips' `resolveErc20Meta`
+ *  calls can run. Asked after one of those calls over the address; a caller
+ *  that states a name reads `name()` itself where this is undefined. */
 export function erc20NameOf(address: string, chainId: ChainId = MAINNET_CHAIN_ID): string | undefined {
   return nameCache.get(cacheKey(chainId, address.toLowerCase()));
 }
 
-/** The names `token_meta` stores for `addresses`, from the api alone: a token
- *  it holds no name for is left out, and nothing is read from the chain
- *  (the search's assets, ui-jobs 1053). Empty where the api does not answer. */
+/** Whether `token_meta` holds rows for the chain. */
+export const isStoredErc20Chain = (chainId: number): boolean => STORED_CHAINS.has(chainId as ChainId);
+
+/** The names `token_meta` stores for `addresses` (the search's assets,
+ *  ui-jobs 1053): a token it holds no name for is left out, and nothing is
+ *  read from the chain. A name the cache holds may be a chain `name()` (see
+ *  `erc20NameOf`). Throws where the api timed out or answered 5xx or 429, so
+ *  no list without names is kept for an hour; empty where the chain has no
+ *  rows or the api is not set. */
 export async function storedErc20Names(
   addresses: string[],
   chainId: ChainId = MAINNET_CHAIN_ID,
@@ -104,8 +112,10 @@ export async function storedErc20Names(
     if (hit) out.set(a, hit);
     else want.push(a);
   }
-  if (want.length === 0) return out;
-  const stored = await readStored(want, chainId);
+  if (want.length === 0 || !process.env.RAILS_API_URL || !STORED_CHAINS.has(chainId)) return out;
+  let failure: string | null = null;
+  const stored = await readStored(want, chainId, (why) => (failure = why));
+  if (failure) throw new Error(`token_meta names not read (chain ${chainId}): ${failure}`);
   for (const [addr, meta] of stored?.metas ?? []) {
     cache.set(cacheKey(chainId, addr), meta);
     const name = nameCache.get(cacheKey(chainId, addr));
@@ -151,10 +161,12 @@ function storedMeta(addr: string, row: StoredRow): Erc20Meta {
 
 /** The api's rows for `addrs`, and the addresses it holds none for. Null where
  *  the api was not asked (another chain, no RAILS_API_URL) or did not answer:
- *  the caller then reads every address from the chain. */
+ *  the caller then reads every address from the chain. `onTransient` hears a
+ *  timeout, a network error, a 5xx or a 429 before the null. */
 async function readStored(
   addrs: string[],
   chainId: ChainId,
+  onTransient?: (why: string) => void,
 ): Promise<{ metas: Map<string, Erc20Meta>; missing: string[] } | null> {
   const api = process.env.RAILS_API_URL;
   if (!api || !STORED_CHAINS.has(chainId)) return null;
@@ -183,7 +195,10 @@ async function readStored(
         return { body: (await res.json()) as Stored };
       });
       if ("status" in got) {
-        if (got.status >= 500 || got.status === 429) throwAtBuild("reference/erc20", `status ${got.status}`);
+        if (got.status >= 500 || got.status === 429) {
+          throwAtBuild("reference/erc20", `status ${got.status}`);
+          onTransient?.(`status ${got.status}`);
+        }
         return null;
       }
       const body = got.body;
@@ -199,6 +214,7 @@ async function readStored(
   } catch (err) {
     // During the build a failed route fails the page (route-gate.ts, ui-jobs 686).
     throwAtBuild("reference/erc20", err);
+    onTransient?.(err instanceof Error ? err.message : String(err));
     return null;
   }
   return { metas, missing };

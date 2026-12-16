@@ -6,18 +6,11 @@
 // SERVER-ONLY.
 
 import "server-only";
-import { buildAssetPrices, fetchAssetRosterServer } from "@/lib/api/fetch-asset-prices-server";
+import { buildAssetPrices } from "@/lib/api/fetch-asset-prices-server";
 import { assetChips } from "@/lib/api/asset-explorer-chips";
 import { assetCardFigures } from "@/lib/api/asset-card-figures";
 import { assetCards, type AssetCard } from "@/lib/shared/asset-explorer";
-import {
-  priceRows,
-  rosterPages,
-  rowFor,
-  type AssetPriceList,
-  type AssetPriceRow,
-  type ChainPrice,
-} from "@/lib/shared/asset-prices";
+import { rowFor, type AssetPriceList, type AssetPriceRow, type ChainPrice } from "@/lib/shared/asset-prices";
 
 /** A row as a card holds it: the lines other explorers read are the icon
  *  popover's (`rowFor`'s `via`), and the cards do not draw them. */
@@ -45,20 +38,6 @@ async function buildCards(readerIp?: string | null) {
  *  both, ui-jobs 786). */
 export async function fetchAssetPricesAndCards(readerIp?: string | null) {
   return buildCards(readerIp);
-}
-
-/** The cards without their prices or figures (the search's assets, ui-jobs
- *  1053): the roster's pages and the explorers' chips alone, with no daily,
- *  rounds or figure read. Each card's symbol, short address, category, chains
- *  and chips are the full build's; the cards' order can differ, as no row is
- *  flagged without its prices. */
-export async function fetchAssetCardsUnpriced(): Promise<AssetCard[]> {
-  const roster = await fetchAssetRosterServer(null);
-  const pages = rosterPages(roster.assets, roster.readAt, roster.native);
-  const { chips, listed } = await assetChips(roster.assets);
-  const links = new Map(pages.map((p) => [p.page.token, { underlying: p.page.underlying, wrapped: p.page.wrapped }]));
-  const list = priceRows(pages, new Map(), Math.floor(Date.now() / 86_400_000));
-  return assetCards(list, links, chips, listed);
 }
 
 export async function fetchAssetExplorerServer(readerIp?: string | null): Promise<AssetExplorerData> {

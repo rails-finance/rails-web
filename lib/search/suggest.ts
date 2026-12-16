@@ -175,8 +175,8 @@ const vaultRow = (v: SearchVault): Suggestion => ({
 });
 
 /** An asset's row, opening its page on `at` (a chain of its, in focus),
- *  counting the explorers on the chains it shows. Matched by its name, the
- *  name leads the muted line, so the row says why it matched. */
+ *  counting the explorers on the chains it shows. A name match puts the name
+ *  first on the muted line, so the row shows why it matched. */
 function assetRow(a: SearchAsset, at: SearchAsset[4][number], chains: SearchAsset[4], byName = false): Suggestion {
   const n = chains.reduce((sum, c) => sum + c[3], 0);
   const explorers = `${n} explorer${n === 1 ? "" : "s"}`;
@@ -349,7 +349,9 @@ export function suggest(
       if (chains.length === 0) return;
       const byAddress = addressPrefix ? chains.find((c) => c[1].startsWith(q)) : undefined;
       const symbolTier = matchTier(a[0], q);
-      const nameTier = matchTier(a[3], q);
+      // A name equal to the query ranks as one starting with it, so an
+      // explorer of that name ("Compound") leads on kind.
+      const nameTier = Math.min(matchTier(a[3], q), 3);
       const tier = Math.max(symbolTier, nameTier, byAddress ? 1 : 0);
       if (tier >= 2 || byAddress)
         named.push({

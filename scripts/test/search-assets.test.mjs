@@ -12,7 +12,10 @@ const USDC_ETH = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 const index = {
   at: "2026-12-16T00:00:00Z",
-  explorers: [["Aave V3", "Ethereum", "/ethereum/aave-v3"]],
+  explorers: [
+    ["Aave V3", "Ethereum", "/ethereum/aave-v3"],
+    ["Compound V3", "Ethereum", "/ethereum/compound-v3"],
+  ],
   vaults: [["Steakhouse USDC", "steakUSDC", "USDC", "Morpho", "Ethereum", "0x" + "1".repeat(40), "/v/1"]],
   emptyFrom: 1,
   tokens: [["USDC", 4]],
@@ -31,6 +34,13 @@ const index = {
     ["USDT", "", "Stablecoin", "Tether USD", [["Ethereum", "0x" + "2".repeat(40), "/ethereum/aave-v3/assets/0x22", 9]]],
     ["FOO", "0x3333…3333", "Other", "", [["Ethereum", "0x" + "3".repeat(40), "/ethereum/morpho/assets/0x33", 1]]],
     ["FOO", "0x4444…4444", "Other", "", [["Base", "0x" + "4".repeat(40), "/base/morpho/assets/0x44", 1]]],
+    [
+      "COMP",
+      "",
+      "Governance",
+      "Compound",
+      [["Ethereum", "0x" + "6".repeat(40), "/ethereum/compound-v3/assets/0x66", 3]],
+    ],
     [
       "WETH",
       "",
@@ -95,6 +105,18 @@ test("a name finds the asset, the name leading the muted line; a symbol match sh
     suggest("ther", index, []).some((r) => r.kind === "Asset"),
     false,
   );
+});
+
+test("a name equal to the query does not outrank an explorer of that name", () => {
+  const rows = suggest("compound", index, []);
+  assert.deepEqual(
+    rows.map((r) => [r.kind, r.name]),
+    [
+      ["Explorer", "Compound V3"],
+      ["Asset", "COMP"],
+    ],
+  );
+  assert.equal(rows[1].detail, "Compound · Governance · Ethereum · 3 explorers");
 });
 
 test("Focus keeps an asset to its chains in focus, and drops one with none", () => {

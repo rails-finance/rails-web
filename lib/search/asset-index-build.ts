@@ -1,22 +1,22 @@
 // The search's assets (rails-ops ui-jobs 1045, 1053): one row per asset card
-// of the explorers' Assets tabs, built without prices
-// (`fetchAssetCardsUnpriced`, lib/api/fetch-asset-explorer-server.ts). Each
+// of the explorers' Assets tabs (lib/api/fetch-asset-explorer-server.ts). Each
 // chain opens the token's page under the first explorer, by the registry's
 // order, that lists it: the page the resolver (app/api/asset-page) would send
 // a link to, named here so a row opens it with no redirect. Each chain also
 // carries the number of explorers listing the token there, so a row under
-// Focus counts the chains it shows. The name is the one `token_meta` stores
-// for the card's first chain, read from the api alone. A card no explorer has
-// a page for on any chain is left out. Most explorers first: the matcher's
-// tie-break. SERVER-ONLY.
+// Focus counts the explorers on the chains it shows. The name is the one
+// `token_meta` stores for the token on the first of the row's chains it holds
+// rows for, read from the api alone; a failed name read fails the build. A
+// card no explorer has a page for on any chain is left out. Most explorers
+// first: the matcher's tie-break. SERVER-ONLY.
 
 import "server-only";
-import { fetchAssetCardsUnpriced } from "@/lib/api/fetch-asset-explorer-server";
+import { fetchAssetExplorerServer } from "@/lib/api/fetch-asset-explorer-server";
 import { ASSETS_SEGMENT, canonicalExplorer, protocolAssetsHref } from "@/lib/shared/assets-by-protocol";
 import { ASSET_CATEGORY_LABELS } from "@/lib/shared/asset-categories";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
-import { storedErc20Names } from "@/lib/sources/chain/erc20-meta";
+import { isStoredErc20Chain, storedErc20Names } from "@/lib/sources/chain/erc20-meta";
 import type { SearchAsset, SearchAssetsWire } from "@/lib/search/suggest";
 
 // An explorer on a chain in PAUSED_CHAINS (chains.ts) is never a destination.
@@ -26,15 +26,15 @@ const WITH_ASSETS = PROTOCOLS.filter(
 const ORDER = WITH_ASSETS.map((p) => p.id);
 
 export async function buildSearchAssets(): Promise<SearchAssetsWire> {
-  const cards = await fetchAssetCardsUnpriced();
+  const { cards } = await fetchAssetExplorerServer(null);
   const sized: {
     row: [symbol: string, short: string, category: string, chains: SearchAsset[4]];
-    first: { chain: number; token: string };
+    named: { chain: number; token: string } | null;
     explorers: number;
   }[] = [];
   for (const card of cards) {
     const chains: SearchAsset[4] = [];
-    let first: { chain: number; token: string } | null = null;
+    let named: { chain: number; token: string } | null = null;
     for (const c of card.chains) {
       const name = CHAINS[c.chain as ChainId]?.name;
       const id = name ? canonicalExplorer(card.chips, c.chain, ORDER) : null;
@@ -45,18 +45,19 @@ export async function buildSearchAssets(): Promise<SearchAssetsWire> {
       ).size;
       const token = c.token.toLowerCase();
       chains.push([name, token, protocolAssetsHref(entry.href, c.token), explorers]);
-      first ??= { chain: c.chain, token };
+      if (!named && isStoredErc20Chain(c.chain)) named = { chain: c.chain, token };
     }
-    if (!first) continue;
+    if (chains.length === 0) continue;
     sized.push({
       row: [card.symbol, card.short ?? "", ASSET_CATEGORY_LABELS[card.category], chains],
-      first,
+      named,
       explorers: chains.reduce((n, c) => n + c[3], 0),
     });
   }
-  // The names, one api read per chain; none where the api does not answer.
+  // The names, one api read per chain.
   const byChain = new Map<number, string[]>();
-  for (const s of sized) byChain.set(s.first.chain, [...(byChain.get(s.first.chain) ?? []), s.first.token]);
+  for (const { named } of sized)
+    if (named) byChain.set(named.chain, [...(byChain.get(named.chain) ?? []), named.token]);
   const names = new Map<string, string>();
   await Promise.all(
     [...byChain].map(async ([chain, tokens]) => {
@@ -68,8 +69,8 @@ export async function buildSearchAssets(): Promise<SearchAssetsWire> {
   return {
     v: 2,
     at: new Date().toISOString(),
-    assets: sized.map(({ row: [symbol, short, category, chains], first }) => {
-      const name = names.get(`${first.chain}:${first.token}`) ?? "";
+    assets: sized.map(({ row: [symbol, short, category, chains], named }) => {
+      const name = named ? (names.get(`${named.chain}:${named.token}`) ?? "") : "";
       // A name that only repeats the symbol says nothing more.
       return [symbol, short, category, name.toLowerCase() === symbol.toLowerCase() ? "" : name, chains];
     }),

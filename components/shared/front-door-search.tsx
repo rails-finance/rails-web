@@ -55,8 +55,8 @@ import { withSearchedName } from "@/lib/wallet/searched-name";
 
 /** What the field takes, said on the field (Arbitrum item 31). */
 export const SEARCH_PLACEHOLDER = "Wallet address or ENS name";
-/** The suggesting field's accessible name (ui-jobs 482, 1053); the home hero
- *  and the wallet panel draw no placeholder (Miles, 16 Dec 2026: "keep it blank"). */
+/** The suggesting field's accessible name (ui-jobs 482, 1053). The home hero
+ *  and the wallet panel draw no visible placeholder. */
 export const SUGGEST_PLACEHOLDER = "Search a wallet, protocol, vault or asset";
 /** The verb, everywhere the search appears (Arbitrum item 31). */
 export const LOOK_UP = "Look up";
