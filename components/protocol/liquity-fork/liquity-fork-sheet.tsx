@@ -34,12 +34,13 @@ import {
   forkCollMoveExact,
   forkDebtMove,
   forkDebtMoveExact,
+  forkCollMoveOps,
   forkDebtMoveOps,
   forkMcrAt,
   forkRedistArrival,
   type ForkMcrStep,
 } from "@/lib/shared/liquity-fork-ops";
-import { faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
+import { faceRows, faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
 import {
   SHEET_WORDS,
   type EventSheet,
@@ -230,8 +231,9 @@ export function liquityForkSheet({
 
   const collBeforeProv = provs.collBeforeProv(coords, ctx.originBefore?.coll);
   const debtBeforeProv = provs.debtBeforeProv(coords, ctx.originBefore?.debt, ctx.originBefore != null);
-  const collDeltaProv = (amount: number) =>
-    provs.collDeltaProv(coords, { after: ctx.collAfter, before: Number(ctx.collAfter) - amount }, ctx.origin?.coll);
+  // The collateral move's receipt, as the header and the explanation build it: the act's own field where a
+  // redistribution shares the touch, else the after and the before the chain logged.
+  const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
   const debtMoveProv: Provenance = {
     kind: "derived",
     summary: `Debt (${debtSym}) this event moved, in US dollars. The ${debtSym} at its $1 face.`,
@@ -248,7 +250,7 @@ export function liquityForkSheet({
         text: signed(opColl, forkCollAmount(Math.abs(opColl))),
         symbol: collSym,
         address: collAddr,
-        info: collDeltaProv(opColl),
+        info: collDeltaProv,
         value: exactAbs(forkCollMoveExact(ctx), opColl),
       },
       usd: price != null ? priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O) : undefined,
@@ -262,7 +264,7 @@ export function liquityForkSheet({
         text: forkCollAmount(redistColl),
         symbol: collSym,
         address: collAddr,
-        info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv(redistColl),
+        info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv,
         value: exactAbs(redist!.collText),
       },
       usd: price != null ? priceCell(`${collSym} redistributed, in USD`, collAt(redistColl), FORK_O) : undefined,
@@ -393,6 +395,19 @@ export function liquityForkSheet({
         : []),
     ],
   };
+  // The interest's and the debt before's dollars at the $1 face, each under its own receipt.
+  const accrualUsdProv: Provenance = {
+    kind: "derived",
+    summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The ${debtSym} at its $1 face.`,
+    formula: `${debtSym} × $1`,
+    inputs: faceRows(debtSym, accrued, { label: noun }),
+  };
+  const debtBeforeEventUsdProv: Provenance = {
+    kind: "derived",
+    summary: `Debt (${debtSym}) immediately before this event, in US dollars. The debt at its $1 face.`,
+    formula: "debt × $1",
+    inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event" }),
+  };
   const debtCarry: SheetSide["carry"] = [];
   if (hasPrev && debtBefore > 0) {
     debtCarry.push({
@@ -412,7 +427,7 @@ export function liquityForkSheet({
       debtCarry.push({
         key: "interest",
         label: SHEET_WORDS.interest,
-        usd: { ...faceParts(accrued), info: accrualProv },
+        usd: { ...faceParts(accrued), info: accrualUsdProv },
         tip: TIP.debtInterest,
         sub: [
           {
@@ -426,7 +441,7 @@ export function liquityForkSheet({
               info: accrualProv,
               value: exactAbs(op!.accruedInterest),
             },
-            usd: { ...faceParts(accrued), info: accrualProv },
+            usd: { ...faceParts(accrued), info: accrualUsdProv },
             tip: TIP.debtInterestAsset,
           },
         ],
@@ -447,7 +462,7 @@ export function liquityForkSheet({
               address: debtAddr,
               info: debtBeforeEventProv,
             },
-            usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventProv },
+            usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventUsdProv },
             tip: TIP.debtBefore,
           }
         : undefined,

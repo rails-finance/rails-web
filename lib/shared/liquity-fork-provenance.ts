@@ -29,7 +29,7 @@
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, formatExactFromString } from "@/lib/utils/format";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 
 /** Event/position coordinates a caller threads through to the receipts. */
@@ -112,12 +112,14 @@ export interface LiquityForkVocabularyConfig {
   redemptionEmitter?: (collateralType?: string) => { name: string; address: string };
 }
 
-/** Operand value a caller threads in (the same number the card renders);
- *  absent/non-numeric values leave the row label-only. */
+/** Operand value a caller threads in (the same figure the card renders): a
+ *  plain decimal string keeps its digits, grouped; a number prints as
+ *  formatExact. Absent/non-numeric values leave the row label-only. */
 const opVal = (v: number | string | null | undefined): string | undefined => {
   if (v == null) return undefined;
   const n = Number(v);
-  return Number.isFinite(n) ? formatExact(n) : undefined;
+  if (!Number.isFinite(n)) return undefined;
+  return typeof v === "string" ? formatExactFromString(v.trim(), n) : formatExact(n);
 };
 
 /** Log-anatomy via segment driven by the origin envelope — {event, param, raw,
@@ -500,7 +502,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "upfront fee",
-        value: formatExact(Number(vals.fee)),
+        value: opVal(vals.fee),
         kind: "chain",
         pclass: "emitted",
         note: `${cfg.stablecoin}, added to debt`,
@@ -532,27 +534,27 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "debt change",
-        value: formatExact(Number(vals.debtDelta)),
+        value: opVal(vals.debtDelta),
         kind: "chain-derived",
         note: "after − before",
       },
       {
         label: "borrower's move",
-        value: formatExact(Number(vals.fromOperation)),
+        value: opVal(vals.fromOperation),
         kind: "chain",
         pclass: "emitted",
         note: "_debtChangeFromOperation",
       },
       {
         label: "upfront fee",
-        value: formatExact(Number(vals.fee)),
+        value: opVal(vals.fee),
         kind: "chain",
         pclass: "emitted",
         note: "_debtIncreaseFromUpfrontFee",
       },
       {
         label: "redistribution",
-        value: formatExact(Number(vals.redist)),
+        value: opVal(vals.redist),
         kind: "chain",
         pclass: "emitted",
         note: "_debtIncreaseFromRedist",
@@ -574,7 +576,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "fee kept",
-        value: formatExact(Number(vals.fee)),
+        value: opVal(vals.fee),
         kind: "chain",
         pclass: "emitted",
         note: `${collSym(coords)}, into this Trove`,
@@ -594,14 +596,14 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: "redeemed",
-        value: formatExact(Number(vals.actual)),
+        value: opVal(vals.actual),
         kind: "chain",
         pclass: "emitted",
         note: `${cfg.stablecoin}, branch-wide`,
       },
       {
         label: "attempted",
-        value: formatExact(Number(vals.attempted)),
+        value: opVal(vals.attempted),
         kind: "chain",
         pclass: "emitted",
         note: `${cfg.stablecoin} asked of this branch`,

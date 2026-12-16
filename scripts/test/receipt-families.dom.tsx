@@ -47,7 +47,8 @@ import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-
 import { liquityV1HeadSpec } from "@/components/protocol/liquity-v1/liquity-v1-event-header";
 import { useLiquityV1Opened } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
 import { useLiquityV1Sheet } from "@/components/protocol/liquity-v1/liquity-v1-sheet";
-import { EventSheetView } from "@/components/shared/event-sheet";
+import { EventSheetView, sheetUsd, type EventSheet } from "@/components/shared/event-sheet";
+import { sheetSideBullets } from "@/components/shared/timeline-run-card";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
@@ -237,10 +238,18 @@ ANSWERS.push([
     ),
   }),
 ]);
-// Liquity V1's receipt read and its CollSurplusPool read, for a full redemption (TX(66)) and a draw (TX(67)); null
-// for every other transaction, which the card takes as a failed read.
+// Liquity V1's receipt read and its CollSurplusPool read, for a full redemption (TX(66)), a draw (TX(67)), a draw
+// whose row carries the received and the fee (TX(68)) and a draw in Recovery Mode, which logs no
+// LUSDBorrowingFeePaid (TX(69)), and the price for a surplus claim (TX(70)); null for every other transaction, which
+// the card takes as a failed read.
 const V1_FULL_REDEMPTION = TX(66);
 const V1_DRAW = TX(67);
+const V1_DRAW_CTX = TX(68);
+const V1_CTX_RECEIVED = "4321.987654321098765432";
+const V1_CTX_FEE = "21.609938271605493827";
+const V1_DRAW_RECOVERY = TX(69);
+const V1_RECOVERY_RECEIVED = "3456.789012345678901234";
+const V1_CLAIM = TX(70);
 const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
   txHash: tx,
   blockNumber: 20_000_066,
@@ -263,6 +272,9 @@ ANSWERS.push([
     if (tx === V1_FULL_REDEMPTION) return v1Read(tx, { reserveBurned: "200" });
     if (tx === V1_DRAW)
       return v1Read(tx, { borrowingFee: "25.123456789012345678", lusdMintedToOwner: "5000.123456789012345678" });
+    if (tx === V1_DRAW_CTX) return v1Read(tx, { borrowingFee: V1_CTX_FEE, lusdMintedToOwner: V1_CTX_RECEIVED });
+    if (tx === V1_DRAW_RECOVERY) return v1Read(tx, { lusdMintedToOwner: V1_RECOVERY_RECEIVED });
+    if (tx === V1_CLAIM) return v1Read(tx, {});
     return null;
   },
 ]);
@@ -739,6 +751,47 @@ function LedgerTodayCard() {
 }
 CARDS["ledger-today"] = () => h(TodayPricesProvider, null, h(TodayPrices, { children: h(LedgerTodayCard) }));
 
+/** A group's merged debt side in dollars alone, drawn with the explanation's "went from … to …" bullet
+ *  (sheetSideBullets): the bullet echoes the sheet's before and total on their cents. */
+const usdSide = (cents: number, what: string) => ({ text: sheetUsd(cents), cents, info: testProv(`${what}, in USD.`) });
+const RUN_USD_SHEET: EventSheet = {
+  sides: [
+    {
+      side: "debt",
+      icons: [],
+      carry: [
+        { key: "last", label: "Last event", usd: usdSide(1990.8, "Debt at the last event") },
+        { key: "interest", label: "Interest", usd: usdSide(10, "Interest since the last event") },
+      ],
+      before: { key: "before", label: "Before", usd: usdSide(2000.8, "Debt before these events") },
+      rows: [],
+      total: usdSide(2201.21, "Debt after these events"),
+    },
+  ],
+  panels: [],
+};
+function RunUsdCard() {
+  const slots: EventCardSlots = {
+    event: { id: "run-usd", family: "test", txHash: TX(80), blockNumber: 20_000_080, timestamp: 1_750_002_880 },
+    spine: { icon: "no-change", isLast: true },
+    head: { label: "Adjust", deltas: [] } as never,
+    caption: "Adjust",
+    ledgers: TEST_OFF,
+    cells: [],
+    explainer: {
+      body: h(
+        "div",
+        null,
+        h(EventSheetView, { sheet: RUN_USD_SHEET, breakdown: true }),
+        ...sheetSideBullets(RUN_USD_SHEET, new Set()),
+      ),
+    },
+    learnMore: TEST_OFF,
+  };
+  return h(EventCard, { slots, avatar: null, detailOpen: true });
+}
+CARDS["run-usd"] = () => h(RunUsdCard);
+
 CARDS["frankencoin-challenge"] = () =>
   h(FrankencoinEventCard, {
     event: ev(33, "frankencoin", {
@@ -789,8 +842,9 @@ CARDS["compound-v2-liquidation"] = () =>
     }),
   } as never);
 
-/** A liquidation's title-mode head (the event page's figures, which the page shell above stands in for) beside the
- *  card's cells, so the head's seized leg registers with the cell that repeats it. */
+/** A liquidation's title-mode head beside the card's cells, so the head's seized leg registers with the cell that
+ *  repeats it. It guards the title-mode spec, which no live page draws: the event page draws no T1, and timeline
+ *  rows use mode "row". */
 function TitleHeadCard({
   n,
   family,
@@ -963,6 +1017,48 @@ const forkData = (eventType: string) => ({
 });
 CARDS.asymmetry = () => h(AsymmetryEventCard, { event: ev(36, "asymmetry", forkData("adjust")) } as never);
 CARDS.basedollar = () => h(BasedollarEventCard, { event: ev(37, "basedollar", forkData("adjust")) } as never);
+// A Basedollar adjustment with TroveOperation's decomposition: the act's own moves, the upfront fee, a liquidated
+// neighbour's redistribution landing on the same touch and the accrued interest left over.
+CARDS["basedollar-operation"] = () =>
+  h(BasedollarEventCard, {
+    event: ev(71, "basedollar", {
+      ...forkData("adjust"),
+      collDelta: "2.234567900123456789",
+      collBefore: "1.5",
+      collAfter: "3.734567900123456789",
+      debtDelta: "1014.999999887888888877",
+      debtBefore: "2000.8",
+      debtAfter: "3015.799999887888888877",
+      operation: {
+        debtFromOperation: "1000.123456789012345678",
+        debtUpfrontFee: "1.987654321098765432",
+        debtFromRedist: "12.345678901234567891",
+        collFromOperation: "2.123456789012345678",
+        collFromRedist: "0.111111111111111111",
+        accruedInterest: "0.543209876543209876",
+      },
+    }),
+  } as never);
+// A Basedollar redemption with the branch's Redemption log and the fee the redeemer left in the Trove.
+CARDS["basedollar-redemption"] = () =>
+  h(BasedollarEventCard, {
+    event: ev(72, "basedollar", {
+      ...forkData("redeemCollateral"),
+      collDelta: "-0.493827156049382715",
+      collBefore: "2.5",
+      collAfter: "2.006172843950617285",
+      debtDelta: "-1234.567890123456789012",
+      debtBefore: "3000.8",
+      debtAfter: "1766.232109876543210988",
+      priceAtBlock: { usd: 2500, source: "oracle" },
+      redemption: {
+        feeKeptColl: "0.001234567890123456",
+        attempted: "5000.123456789012345678",
+        actual: "4000.987654321098765432",
+        collSent: "1.600395061728395061",
+      },
+    }),
+  } as never);
 CARDS.ebisu = () => h(EbisuEventCard, { event: ev(38, "ebisu", forkData("adjust")) } as never);
 
 CARDS.cow = () =>
@@ -1157,9 +1253,25 @@ CARDS["liquity-v1-full-redemption"] = () =>
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
     }),
   } as never);
-// The cells of that redemption and of a draw whose receipt read states the LUSD received and the borrowing fee. The
-// card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry.
-function LiquityV1CellsCard({ n, data }: { n: number; data: Record<string, unknown> }) {
+// A full redemption of a dust debt above the reserve: the redeemer's ETH (0.0002 LUSD at $2,500) is 8e-8, a float
+// with no decimal string behind it.
+CARDS["liquity-v1-dust-redemption"] = () =>
+  h(LiquityV1EventCard, {
+    event: ev(73, "liquity-v1", {
+      eventType: "redemption",
+      collDelta: "-1",
+      debtDelta: "-200.0002",
+      collBefore: "1",
+      collAfter: "0",
+      debtBefore: "200.0002",
+      debtAfter: "0",
+      priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    }),
+  } as never);
+// The cells of the full redemption above and of a draw whose receipt read states the LUSD received and the borrowing fee. The
+// card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry. `head`: the
+// head's title-mode spec and the explanation stand beside them too.
+function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string, unknown>; head?: boolean }) {
   const event = ev(n, "liquity-v1", data) as unknown as {
     id: string;
     txHash: string;
@@ -1170,15 +1282,19 @@ function LiquityV1CellsCard({ n, data }: { n: number; data: Record<string, unkno
   const args = { ctx: event.context.data, txHash: event.txHash, blockNumber: event.blockNumber, wallet: event.wallet };
   const opened = useLiquityV1Opened(args);
   const sheet = useLiquityV1Sheet({ ...args, active: true });
+  const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
+  const sheetView = sheet ? h(EventSheetView, { sheet, breakdown: true }) : null;
   const slots: EventCardSlots = {
     event: { id: event.id, family: "liquity-v1", txHash: event.txHash, blockNumber: event.blockNumber, timestamp: 1 },
     spine: { icon: "warning", isLast: true },
-    head: { label: "Event", deltas: [] } as never,
+    head: head ? liquityV1HeadSpec("Event", args.ctx, coords, "title") : ({ label: "Event", deltas: [] } as never),
     caption: "Event",
     ledgers: TEST_OFF,
     cells: opened.cells ?? [],
     notes: opened.notes,
-    explainer: { body: sheet ? h(EventSheetView, { sheet, breakdown: true }) : null },
+    explainer: {
+      body: head ? h("div", null, sheetView, h(LiquityV1EventExplainer, { ...args, ownerOutcome: null })) : sheetView,
+    },
     learnMore: TEST_OFF,
   };
   return h(EventCard, { slots, avatar: null, detailOpen: true });
@@ -1195,6 +1311,40 @@ CARDS["liquity-v1-full-redemption-cells"] = () =>
       debtBefore: "5878.123456789012345678",
       debtAfter: "0",
       priceAtBlock: { usd: 2500, source: "pricefeed-lastgoodprice" },
+    },
+  });
+// A draw whose row carries the LUSD received and the borrowing fee (`ctx.lusdReceived`, `ctx.borrowingFee`): the
+// head, the sheet and the explanation key on the row, the debt cell's notes on the receipt read of TX(68).
+CARDS["liquity-v1-draw-ctx-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 68,
+    head: true,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: "0",
+      debtDelta: "4343.597592592704259259",
+      collBefore: "3.5",
+      collAfter: "3.5",
+      debtBefore: "2000.8",
+      debtAfter: "6344.397592592704259259",
+      lusdReceived: V1_CTX_RECEIVED,
+      borrowingFee: V1_CTX_FEE,
+    },
+  });
+// A draw in Recovery Mode: no fee is charged and none logged, so the read's fee is null and the debt added is the
+// LUSD received.
+CARDS["liquity-v1-draw-recovery-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 69,
+    head: true,
+    data: {
+      eventType: "adjustTrove",
+      collDelta: "0",
+      debtDelta: V1_RECOVERY_RECEIVED,
+      collBefore: "3.5",
+      collAfter: "3.5",
+      debtBefore: "2000.8",
+      debtAfter: "5457.589012345678901234",
     },
   });
 CARDS["liquity-v1-draw-cells"] = () =>
@@ -1479,6 +1629,27 @@ CARDS["surplus-claim"] = () =>
     persistPrefix: "liquity-v2",
   } as never);
 
+// A Liquity V1 surplus claim, valued at the price its receipt read carries (TX(70)).
+CARDS["surplus-claim-v1"] = () =>
+  h(CollSurplusClaimCard, {
+    event: ev(70, "liquity-coll-surplus-claim", {
+      family: "liquity-v1",
+      protocolName: "Liquity V1",
+      symbol: "ETH",
+      decimals: 18,
+      pool: "0x" + "70".repeat(20),
+      owner: WALLET,
+      amount: Number("1.234567890123456789"),
+      amountRaw: "1234567890123456789",
+      paid: Number("1.358024679135802467"),
+      paidRaw: "1358024679135802467",
+      creditTx: TX(66),
+      creditKind: "redemption",
+      creditAt: 1_750_002_580,
+    }),
+    persistPrefix: "liquity-v1",
+  } as never);
+
 CARDS["cow-aave-swap"] = () =>
   h(CowAaveSwapCard, {
     family: "aave-v3",
@@ -1573,6 +1744,16 @@ flushSync(() =>
   ),
 );
 
+/** Where on the sheet a figure draws: its panel's `data-sheet-side` and its row's `data-sheet-row`, or a footnote's
+ *  `data-sheet-note`; null off the sheet. */
+function sheetSiteOf(el: HTMLElement | null): string | null {
+  const note = el?.closest("[data-sheet-note]")?.getAttribute("data-sheet-note");
+  if (note != null) return `note/${note}`;
+  const row = el?.closest("[data-sheet-row]")?.getAttribute("data-sheet-row");
+  const side = el?.closest("[data-sheet-side]")?.getAttribute("data-sheet-side");
+  return row != null ? `${side ?? "panel"}/${row}` : null;
+}
+
 (window as unknown as { probe: unknown }).probe = {
   cards: Object.keys(CARDS).flatMap((k) => [`${k}|page`, `${k}|timeline`]),
   notRendered: NOT_RENDERED,
@@ -1589,6 +1770,9 @@ flushSync(() =>
         id: e.id,
         label: receiptLabel(e.info),
         value: e.value,
+        // The figure as it reads, and the sheet row or footnote that draws it (`<side>/<row>`, `note/<key>`).
+        display: e.display,
+        sheet: sheetSiteOf(e.el),
         symbol: e.symbol,
         echo: !!e.echo,
         // The log field or read the figure comes from: two labels over one value and one source are one figure.

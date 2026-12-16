@@ -113,7 +113,7 @@ export function forkCollMoveOps(ctx: {
   const redist = Number(ctx.operation?.collFromRedist ?? 0);
   return {
     after: ctx.collAfter,
-    before: ctx.collAfter != null ? Number(ctx.collAfter) - net : null,
+    before: ctx.collAfter != null ? (decimalSub(ctx.collAfter, ctx.collDelta) ?? Number(ctx.collAfter) - net) : null,
     ...(redist > 0 ? { collFromOperation: ctx.operation!.collFromOperation } : {}),
   };
 }
@@ -277,7 +277,7 @@ export function forkDebtMoveOps(ctx: {
   const net = Number(ctx.debtDelta) || 0;
   return {
     after: ctx.debtAfter,
-    before: ctx.debtAfter != null ? Number(ctx.debtAfter) - net : null,
+    before: ctx.debtAfter != null ? (decimalSub(ctx.debtAfter, ctx.debtDelta) ?? Number(ctx.debtAfter) - net) : null,
     ...(m.fromOperation
       ? { fromOperation: ctx.operation!.debtFromOperation, redemption: ctx.eventType === "redeemCollateral" }
       : {}),

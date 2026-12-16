@@ -1,6 +1,6 @@
 "use client";
 
-import { SheetSkeleton } from "@/components/shared/event-sheet";
+import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
 import { exactNumber, formatExact } from "@/lib/utils/format";
 import { ExactTip } from "@/components/shared/amount-text";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
@@ -720,7 +720,7 @@ const boldFig = (n: ReactNode) => <strong className="font-semibold text-foregrou
 /** A sheet figure in an explanation bullet: bold, echoing the sheet's receipt. */
 export function sheetFig(f: SheetFigure, symbol?: string): ReactNode {
   return f.info ? (
-    <Prov echo info={f.info} value={f.value} symbol={symbol}>
+    <Prov echo info={f.info} value={sheetFigureValue(f)} symbol={symbol}>
       {boldFig(f.text)}
     </Prov>
   ) : (

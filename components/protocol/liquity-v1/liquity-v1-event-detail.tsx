@@ -467,7 +467,11 @@ function RedemptionOutcome({
   const netAtRedemption = split.lusdRedeemed - split.ethToRedeemer * split.price;
   const netToday =
     currentPrice != null && currentPrice > 0 ? split.lusdRedeemed - split.ethToRedeemer * currentPrice : null;
-  const legVals = { debt: String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore };
+  const legVals = {
+    debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+    priceUsd: split.price,
+    coll: ctx.collBefore,
+  };
   return (
     <div className="mx-5 my-2 space-y-1 rounded-xl bg-[var(--event-cell,var(--background))] px-4 py-3">
       <Row label="ETH to the redeemer">
@@ -508,8 +512,8 @@ function RedemptionOutcome({
       <Row label="Owner's net outcome">
         <P
           info={redemptionNetProv(coords, {
-            debt: String(split.lusdRedeemed),
-            eth: String(split.ethToRedeemer),
+            debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+            eth: split.ethToRedeemerExact ?? split.ethToRedeemer,
             priceUsd: split.price,
             when: "redemption",
           })}
@@ -522,8 +526,8 @@ function RedemptionOutcome({
             {" · "}
             <P
               info={redemptionNetProv(coords, {
-                debt: String(split.lusdRedeemed),
-                eth: String(split.ethToRedeemer),
+                debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+                eth: split.ethToRedeemerExact ?? split.ethToRedeemer,
                 priceUsd: currentPrice as number,
                 when: "today",
               })}

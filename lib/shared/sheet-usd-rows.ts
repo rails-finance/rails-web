@@ -45,7 +45,8 @@ export interface UsdCell {
   usd: number | null;
 }
 
-const signedCents = (v: number): string => `${v < 0 ? "−" : ""}${formatUsdValue(Math.abs(v))}`;
+/** A dollar figure to the cent, "−" leading a loss: the exact value a dollar cell keys on. */
+export const signedCents = (v: number): string => `${v < 0 ? "−" : ""}${formatUsdValue(Math.abs(v))}`;
 
 /** A cell as a sheet row's dollar figure, carrying its cents. */
 export const cellOf = (c: UsdCell): { text: string; info: Provenance; cents?: number } => ({

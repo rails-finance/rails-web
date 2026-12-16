@@ -44,12 +44,13 @@ import { useFlowFocus, useFlowMark } from "@/components/shared/flow-focus-contex
 import { ChangeSwapValue, type SwapFigure } from "@/components/shared/change-swap-value";
 import { ListChevronsIcon } from "@/components/shared/list-chevrons-icon";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
 /** A figure on the sheet, with its receipt. */
 export interface SheetFigure {
   text: ReactNode;
   info?: Provenance;
-  /** The exact value the receipt keys on. */
+  /** The exact value the receipt keys on; unset on a dollar figure with `cents`, which keys on them. */
   value?: string;
   /** The token the figure is in, which the receipt keys on with the value (an asset figure's symbol, whose icon
    *  follows it); unset on a dollar figure. */
@@ -226,9 +227,14 @@ const WORDS = {
 
 type Col = "tokens" | "usd";
 
+/** The value a sheet figure's receipt keys on: its exact value, else a dollar figure's cents, so two figures whose
+ *  whole dollars agree are two receipts. */
+export const sheetFigureValue = (f: SheetFigure): string | undefined =>
+  f.value ?? (f.cents != null ? signedCents(f.cents) : undefined);
+
 const Fig = ({ f }: { f: SheetFigure }) =>
   f.info ? (
-    <Prov info={f.info} value={f.value} symbol={f.symbol}>
+    <Prov info={f.info} value={sheetFigureValue(f)} symbol={f.symbol}>
       {f.text}
     </Prov>
   ) : (
