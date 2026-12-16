@@ -58,7 +58,8 @@ import {
   type FluidCoords,
 } from "@/lib/fluid/event-provenance";
 import { pairLabel, shortAddress } from "@/lib/fluid/asset-catalog";
-import { formatNumber } from "@/lib/utils/format";
+import { formatExactDecimal, formatNumber } from "@/lib/utils/format";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 import { LinkedAddress } from "@/components/shared/linked-address";
 
 /** The dust epsilon. Mirrors the DUST constant in lib/fluid/economics.ts — a
@@ -809,15 +810,20 @@ function valuedSentence(
 ): ClauseInput {
   const price = ctx.oraclePriceAtBlock;
   if (!price || !ctx.supplySymbol || !ctx.borrowSymbol) return null;
-  const seizedAmt = Number(ctx.liqSupplyBefore) - Number(ctx.liqSupplyAfter);
-  const clearedAmt = Number(ctx.liqBorrowBefore) - Number(ctx.liqBorrowAfter);
-  if (!Number.isFinite(seizedAmt) || !Number.isFinite(clearedAmt) || seizedAmt <= 0 || clearedAmt <= 0) return null;
+  const seized = settledImpact(ctx.liqSupplyBefore, ctx.liqSupplyAfter);
+  const cleared = settledImpact(ctx.liqBorrowBefore, ctx.liqBorrowAfter);
+  if (!seized || !cleared || seized.value <= 0 || cleared.value <= 0) return null;
+  const seizedAmt = seized.value;
+  const clearedAmt = cleared.value;
   const seizedValue = seizedAmt * price.debtPerCol;
   const inDebt = (n: number) => `${formatNumber(n)} ${debtSym}`;
   const seizedFig = (
     <Fig
       echo
-      info={liqSeizedValueProv(colSym, debtSym, coords, { amount: String(seizedAmt), price: price.debtPerCol })}
+      info={liqSeizedValueProv(colSym, debtSym, coords, {
+        amount: formatExactDecimal(seized.exact),
+        price: price.debtPerCol,
+      })}
       value={inDebt(seizedValue)}
       symbol={colSym}
     >
@@ -827,7 +833,7 @@ function valuedSentence(
   const clearedFig = (
     <Fig
       echo
-      info={liqClearedValueProv(debtSym, coords, { amount: String(clearedAmt) })}
+      info={liqClearedValueProv(debtSym, coords, { amount: formatExactDecimal(cleared.exact) })}
       value={inDebt(clearedAmt)}
       symbol={debtSym}
     >

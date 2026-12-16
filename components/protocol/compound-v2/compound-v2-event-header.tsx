@@ -105,6 +105,7 @@ export function compoundV2HeadSpec({
       const collCSym = collM?.cSymbol ?? `c${ctx.collateralSymbol}`;
       deltas.push({
         value: -seized,
+        raw: ctx.seizeTokens,
         symbol: collCSym,
         address: soleFlowAddress(flows, collCSym),
         prov: seizeTokensProv(collCSym, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx)),
