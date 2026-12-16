@@ -251,13 +251,9 @@ const V1_CTX_FEE = "21.609938271605493827";
 const V1_DRAW_RECOVERY = TX(69);
 const V1_RECOVERY_RECEIVED = "3456.789012345678901234";
 const V1_CLAIM = TX(70);
-// A draw that applied a liquidated Trove's redistribution in the same transaction (TX(74)): the row's debt added
-// holds the LUSD minted, the fee and the redistributed debt, so the row's received (debt added less the fee)
-// overstates the read's LUSD minted by the redistribution.
-const V1_DRAW_REDIST = TX(74);
-const V1_REDIST_MINTED = "3000.123456789012345678";
-const V1_REDIST_FEE = "15.000617283945061728";
-const V1_REDIST_DEBT = "12.345678901234567891";
+// An open and a draw in one transaction (TX(74), a proxy's open-then-adjust): the read sums the transaction's mints
+// and fees to the owner, and the index places no fee on either row (two draws in one transaction).
+const V1_TWO_DRAWS = TX(74);
 const v1Read = (tx: string | null, f: Record<string, unknown>) => ({
   txHash: tx,
   blockNumber: 20_000_066,
@@ -283,7 +279,12 @@ ANSWERS.push([
     if (tx === V1_DRAW_CTX) return v1Read(tx, { borrowingFee: V1_CTX_FEE, lusdMintedToOwner: V1_CTX_RECEIVED });
     if (tx === V1_DRAW_RECOVERY) return v1Read(tx, { lusdMintedToOwner: V1_RECOVERY_RECEIVED });
     if (tx === V1_CLAIM) return v1Read(tx, {});
-    if (tx === V1_DRAW_REDIST) return v1Read(tx, { borrowingFee: V1_REDIST_FEE, lusdMintedToOwner: V1_REDIST_MINTED });
+    if (tx === V1_TWO_DRAWS)
+      return v1Read(tx, {
+        borrowingFee: "15.005555555550555555",
+        lusdMintedToOwner: "3001.11111111011111111",
+        reserveMinted: "200",
+      });
     return null;
   },
 ]);
@@ -1317,8 +1318,24 @@ CARDS["liquity-v1-dust-redemption"] = () =>
 // The cells of the full redemption above and of a draw whose receipt read states the LUSD received and the borrowing fee. The
 // card draws the cells' notes where no sheet stands; here they stand beside the sheet, in one registry. `head`: the
 // head's title-mode spec and the explanation stand beside them too.
-function LiquityV1CellsCard({ n, data, head }: { n: number; data: Record<string, unknown>; head?: boolean }) {
-  const event = ev(n, "liquity-v1", data) as unknown as {
+function LiquityV1CellsCard({
+  n,
+  data,
+  head,
+  tx,
+}: {
+  n: number;
+  data: Record<string, unknown>;
+  head?: boolean;
+  /** The transaction, where another card's row shares it. */
+  tx?: number;
+}) {
+  const event = ev(
+    n,
+    "liquity-v1",
+    data,
+    tx == null ? {} : { id: `${TX(tx)}:${n}`, txHash: TX(tx), blockNumber: 20_000_000 + tx },
+  ) as unknown as {
     id: string;
     txHash: string;
     blockNumber: number;
@@ -1381,23 +1398,34 @@ CARDS["liquity-v1-draw-ctx-cells"] = () =>
       borrowingFee: V1_CTX_FEE,
     },
   });
-// A draw that applied a redistribution (TX(74)): the row's received is the debt added less the fee, the
-// redistributed debt in it; the read's LUSD minted is not. The head, the sheet, the explanation and the notes state
-// the read's, and the redistributed debt is the sheet's and the notes' Redistribution.
-CARDS["liquity-v1-draw-redist-cells"] = () =>
+// The two rows of TX(74): each card states its row's debt added, the read's sums dividing neither.
+CARDS["liquity-v1-two-draws-open-cells"] = () =>
   h(LiquityV1CellsCard, {
     n: 74,
     head: true,
     data: {
+      eventType: "openTrove",
+      collDelta: "3.5",
+      debtDelta: "2210.124074072957407406",
+      collBefore: "0",
+      collAfter: "3.5",
+      debtBefore: "0",
+      debtAfter: "2210.124074072957407406",
+    },
+  });
+CARDS["liquity-v1-two-draws-adjust-cells"] = () =>
+  h(LiquityV1CellsCard, {
+    n: 76,
+    tx: 74,
+    head: true,
+    data: {
       eventType: "adjustTrove",
       collDelta: "0",
-      debtDelta: "3027.469752974191975297",
+      debtDelta: "1005.992592592704259259",
       collBefore: "3.5",
       collAfter: "3.5",
-      debtBefore: "2000.8",
-      debtAfter: "5028.269752974191975297",
-      lusdReceived: "3012.469135690246913569",
-      borrowingFee: V1_REDIST_FEE,
+      debtBefore: "2210.124074072957407406",
+      debtAfter: "3216.116666665661666665",
     },
   });
 // A draw in Recovery Mode: no fee is charged and none logged, so the read's fee is null and the debt added is the

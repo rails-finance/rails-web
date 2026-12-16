@@ -30,7 +30,6 @@ import {
   debtAfterProv,
   debtBeforeProv,
   debtDeltaProv,
-  drawRedistributedProv,
   receivedProv,
   liqSeizedUsdProv,
   ratioAtBlockProv,
@@ -271,10 +270,9 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       tip,
     });
   };
-  // An open's or a draw's parts, as the head and the notes state them (`drawOf`): the LUSD received, the fee,
-  // the debt a redistribution applied in the same transaction and, on an open, the reserve.
+  // An open's or a draw's parts, as the head and the notes state them (`drawOf`): the LUSD received, the fee and,
+  // on an open, the reserve.
   const draw = drawOf(ctx, read);
-  const drawSplits = draw != null && draw.adds;
   if (isClose) {
     debtMove(
       "event",
@@ -306,7 +304,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     debtMove("reserve", V1_WORDS.sheet_reserve, -split.reserveBurned, V1_WORDS.tip_debt_reserve, splitProv);
   } else if (isRedemption) {
     debtMove("event", LIQUIDATION_DEBT_VERB, s.debtDelta, V1_WORDS.tip_debt_cleared, undefined, ctx.debtDelta);
-  } else if (draw && drawSplits) {
+  } else if (draw) {
     debtMove(
       "event",
       DEBT_VERB.borrow,
@@ -323,20 +321,6 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       borrowingFeeProv(coords, draw.fee),
       draw.fee,
     );
-    if (draw.redistributed)
-      debtMove(
-        "redistribution",
-        V1_WORDS.sheet_redistribution,
-        Number(draw.redistributed),
-        V1_WORDS.tip_debt_redistribution,
-        drawRedistributedProv(coords, {
-          debtAdded: ctx.debtDelta,
-          fee: draw.fee,
-          open: isOpen,
-          received: draw.received,
-        }),
-        draw.redistributed,
-      );
     if (isOpen)
       debtMove(
         "reserve",

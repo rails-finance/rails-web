@@ -39,9 +39,7 @@ import {
   collUsdAtBlockProv,
   ratioAtBlockProv,
   borrowingFeeProv,
-  lusdReceivedProv,
   receivedProv,
-  drawRedistributedProv,
   reserveProv,
   ownerRepaidProv,
   liqSeizedUsdProv,
@@ -257,17 +255,16 @@ export function useLiquityV1Opened({
   const fee = read?.borrowingFee != null ? Number(read.borrowingFee) : null;
   const received = read ? Number(read.lusdMintedToOwner) : null;
   const ownerBurned = read ? Number(read.lusdBurnedFromOwner) : null;
-  // The draw's parts as the head and the sheet state them, with the read in hand.
+  // The draw's parts as the head and the sheet state them, with the read in hand. The read sums the
+  // transaction's mints and fees to the owner: where they do not divide this row's debt added (two draws in one
+  // transaction), the notes leave them to the transaction's receipt.
   const draw = read ? drawOf(ctx, read) : null;
   const debtLines: ReactNode[] = [];
-  if (s.debtDelta > EPS && read) {
+  if (s.debtDelta > EPS && read && draw?.from === "read") {
     if (received != null && received > EPS)
       debtLines.push(
         <span key="recv">
-          <P
-            info={draw ? receivedProv(coords, ctx, draw) : lusdReceivedProv(coords, read.lusdMintedToOwner)}
-            value={exactAbs(read.lusdMintedToOwner)}
-          >
+          <P info={receivedProv(coords, ctx, draw)} value={exactAbs(read.lusdMintedToOwner)}>
             {fmtLusd(received)}
           </P>{" "}
           received
@@ -281,23 +278,6 @@ export function useLiquityV1Opened({
           </P>{" "}
           fee
           {received != null && received > EPS && fee > 0 && <> ({fmtPct(fee / received)})</>}
-        </span>,
-      );
-    if (draw?.redistributed)
-      debtLines.push(
-        <span key="redist">
-          <P
-            info={drawRedistributedProv(coords, {
-              debtAdded: ctx.debtDelta,
-              fee: draw.fee,
-              open: isOpen,
-              received: draw.received,
-            })}
-            value={exactAbs(draw.redistributed)}
-          >
-            {fmtLusd(Number(draw.redistributed))}
-          </P>{" "}
-          redistributed
         </span>,
       );
     if (isOpen && Number(read.reserveMinted) > EPS)
