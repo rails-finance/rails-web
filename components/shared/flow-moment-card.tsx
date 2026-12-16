@@ -523,7 +523,7 @@ export function FlowMomentCard({
             ? usdFig(provs.totalUsd ?? totalProv, a.usd!)
             : s.face
               ? // At a $1 face the dollars are the tokens: whole dollars under the amount's receipt, or in a unit
-                // the grains under the total's receipt (on a side of several assets, the asset's own).
+                // the grains under the total's receipt (on a side of several assets, that asset's).
                 unit
                 ? usdFig(multi ? momentHeldProv(model, moment, side, when, a) : totalProv, momentFaceUnits(a, unit))
                 : {
