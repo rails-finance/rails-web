@@ -68,8 +68,10 @@ function significantDigits(d) {
 /** Whether `a` (a plain decimal or a compact face) is `b` (a plain decimal with more decimals) printed shorter:
  *  a float's noise, or `b` rounded to `a`'s last place where the digits dropped are more than a millionth of that
  *  place. Noise is read only on a figure of 15 or more significant digits, a float's print: `a` within 1e-14 of
- *  `b` (a float's 15 digits against the decimal string's 22), or `b` a double's print within two of its steps of
- *  `a` (0.30000000000000004 against 0.3). 1000000 against 1000000.000000001 is neither. */
+ *  `b` (a float's 15 digits against the decimal string's 22), or `b` a double's print that rounds half-up onto `a`
+ *  with its tail past the 12th decimal (0.30000000000000004 against 0.3, 0.200000000000045 against 0.2). The cap
+ *  is where a double's noise on the balances these cards subtract lands (the last bit of 10,000 is 1.8e-12); a
+ *  tail at the 9th decimal is a token's figure (1000000 against 1000000.000000001). */
 export function roundingOf(a, b) {
   if (!PLAIN.test(b) || !(PLAIN.test(a) || COMPACT.test(a))) return false;
   const f = faceOf(a);
@@ -78,12 +80,10 @@ export function roundingOf(a, b) {
   if (f.n === 0 || (!f.compact && f.decimals >= db) || (f.compact && f.n === nb)) return false;
   const gap = Math.abs(f.n - nb);
   if (!f.compact && significantDigits(a) >= 15 && gap <= Math.abs(nb) * 1e-14) return true;
-  if (!f.compact && significantDigits(b) >= 15 && String(nb) === b && gap <= Math.abs(nb) * 2 * Number.EPSILON)
-    return true;
+  const onto = roundHalfUp(b, f.decimals - f.power) === BigInt(f.digits.replace(".", ""));
+  if (!f.compact && significantDigits(b) >= 15 && String(nb) === b && onto && gap < 1e-12) return true;
   const place = 10 ** (f.power - f.decimals);
-  return (
-    roundHalfUp(b, f.decimals - f.power) === BigInt(f.digits.replace(".", "")) && Math.abs(nb - f.n) > place * 1e-6
-  );
+  return onto && gap > place * 1e-6;
 }
 
 /** Each entry with its key, its value as the card compares it and its resolved token. */
@@ -262,6 +262,8 @@ const REPEATS = {
     ["LUSD the owner received", "4321.987654321098765432"],
     ["Borrowing fee", "21.609938271605493827"],
   ],
+  // Recovery Mode: no fee logged, the debt added is the LUSD received.
+  "liquity-v1-draw-recovery-cells": [["LUSD the owner received", "3456.789012345678901234"]],
   "liquity-v1-title|timeline": [
     ["The ETH collateral this operation moved", LONG],
     ["The LUSD debt this operation moved", LONG2],
@@ -280,6 +282,11 @@ const REPEATS = {
   "liquity-v2-redeemer|timeline": [["WETH paid out of the Trove", "2.271249382715604938"]],
   "liquity-v2-delegate-run": [["rate after the last adjustment", "6.25%"]],
   "surplus-claim": [
+    ["Collateral claimed for this Trove", "1.234567890123456789"],
+    ["Paid to the owner", "1.358024679135802467"],
+    ["Other Troves' surplus", "0.123456789012345678"],
+  ],
+  "surplus-claim-v1": [
     ["Collateral claimed for this Trove", "1.234567890123456789"],
     ["Paid to the owner", "1.358024679135802467"],
     ["Other Troves' surplus", "0.123456789012345678"],
@@ -368,11 +375,15 @@ test("the splitter flags a float tail, a rounded face and a symbol, and passes o
 test("a float's noise is read only on a figure of 15 or more significant digits", () => {
   // A small move on a large balance: neither figure is a float's print of the other.
   assert.equal(roundingOf("1000000", "1000000.000000001"), false);
+  // A subtraction's noise (1044's headline: 1000.2 − 1000) and an addition's, each a double's print of 15 or more
+  // significant digits that rounds half-up onto the figure.
+  assert.equal(roundingOf("0.2", "0.200000000000045"), true);
+  assert.equal(roundingOf("1", "1.000000000000001"), true);
   // A float's 15 digits against the decimal string's 19, and a sum's noise one double away from the figure.
   assert.equal(roundingOf("1234.56789012346", "1234.567890123456789"), true);
   assert.equal(roundingOf("0.8", "0.7999999999999999"), true);
-  // Each side of 15: a face within 1e-14 of the figure, its tail within a millionth of its last place, reads as noise at
-  // 15 significant digits and as two figures at 14. Leading zeros are no significant digits.
+  // Each side of 15: a face within 1e-14 of the figure, its tail within a millionth of its last place, reads as
+  // noise at 15 significant digits and as two figures at 14. Leading zeros are no significant digits.
   assert.equal(roundingOf("1000.00000000001", "1000.000000000010000000001"), true);
   assert.equal(roundingOf("1000.0000000001", "1000.000000000100000000001"), false);
   assert.equal(roundingOf("0.00100000000000001", "0.001000000000000010000000001"), true);
@@ -515,6 +526,76 @@ test("a Liquity V1 draw whose row carries the received and the fee states both a
         `Borrowing fee ${e.value}${e.echo ? " (echo)" : ""}: the fee its receipt states`,
       );
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+/** Receipt input rows that state an amount the card's figures are worked from: a fee, a debt, a balance before or
+ *  after, a redemption's legs. */
+const AMOUNT_INPUT =
+  /^(borrowing fee|fee|debt added|debt|collateral|(coll|debt) (after|before)|LUSD redeemed|debt cancelled|ETH paid)$/;
+/** Liquity V1's cards, its surplus claim and the forks' (their operands go through opVal). */
+const OPERAND_CARDS = /^(liquity-v1|surplus-claim-v1|asymmetry|basedollar|ebisu)(-|\||$)/;
+
+/** The messages for one card's amount inputs: each names its value, never "null", and no value is a rounding of
+ *  a figure the card states or another input carries (a float's print of the decimal string). */
+export function roundedInputs(entries) {
+  const plain = (v) => eventScopedValue(String(v)).replace(/^\$/, "");
+  const exact = new Set([
+    ...entries.map((e) => plain(e.value)),
+    ...entries.flatMap((e) => e.inputs.filter((i) => i.value != null).map((i) => plain(i.value))),
+  ]);
+  const out = [];
+  for (const e of entries)
+    for (const i of e.inputs) {
+      if (/null|undefined|NaN/.test(String(i.value))) out.push(`${e.label} :: ${i.label} = ${i.value}`);
+      if (!AMOUNT_INPUT.test(i.label) || i.value == null) continue;
+      for (const x of exact)
+        if (roundingOf(plain(i.value), x)) out.push(`${e.label} :: ${i.label} = ${i.value} is ${x} rounded`);
+    }
+  return out;
+}
+
+test("Liquity V1's and the forks' receipt inputs state each amount as its decimal string", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const cards = (await page.evaluate(() => window.probe.cards)).filter((c) => OPERAND_CARDS.test(c));
+    assert.ok(cards.some((c) => c.startsWith("asymmetry")) && cards.some((c) => c.startsWith("liquity-v1-draw")));
+    const failures = [];
+    const inputs = new Map();
+    for (const card of cards) {
+      const r = await collectFamilyCard(page, card);
+      for (const s of roundedInputs(r.entries)) failures.push(`${card}: ${s}`);
+      for (const e of r.entries) for (const i of e.inputs) inputs.set(`${card} :: ${e.label} :: ${i.label}`, i.value);
+    }
+    // The draws' fee and debt added, on every receipt that carries them; Recovery Mode's fee is zero.
+    const want = [
+      ["liquity-v1-draw-ctx-cells|timeline :: LUSD the owner received :: borrowing fee", "21.609938271605493827"],
+      ["liquity-v1-draw-ctx-cells|timeline :: LUSD the owner received :: debt added", "4343.597592592704259259"],
+      ["liquity-v1-draw-ctx-cells|timeline :: Borrowing fee :: fee", "21.609938271605493827"],
+      ["liquity-v1-draw-cells|timeline :: LUSD the owner received :: borrowing fee", "25.123456789012345678"],
+      ["liquity-v1-draw-cells|timeline :: Borrowing fee :: fee", "25.123456789012345678"],
+      ["liquity-v1-draw-recovery-cells|timeline :: LUSD the owner received :: borrowing fee", "0"],
+      ["liquity-v1-draw-recovery-cells|timeline :: LUSD the owner received :: debt added", "3456.789012345678901234"],
+      // A V1 claim's ETH, valued at its block's price.
+      ["surplus-claim-v1|page :: ETH the claim paid the owner, in USD :: ETH paid", "1.358024679135802467"],
+      // A fork's operands: the emitted after and the before it was diffed against.
+      ["asymmetry|timeline :: Collateral moved by this operation :: coll after", "1235.367890123456789012"],
+      ["asymmetry|timeline :: Collateral moved by this operation :: coll before", "0.8"],
+      ["asymmetry|timeline :: USDaf debt moved by this operation :: debt before", "2000.8"],
+    ];
+    for (const [k, v] of want) {
+      const got = inputs.get(k);
+      if (got == null || eventScopedValue(got) !== v) failures.push(`${k} = ${got ?? "absent"}, wanted ${v}`);
+    }
+    assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
   } finally {
     await browser.close();
   }

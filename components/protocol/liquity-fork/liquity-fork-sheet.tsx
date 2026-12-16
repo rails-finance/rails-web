@@ -25,7 +25,7 @@ import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { soleFlowAddress } from "@/lib/shared/format-event";
-import { exactAbs } from "@/lib/utils/format";
+import { decimalSub, exactAbs } from "@/lib/utils/format";
 import {
   FORK_DEBT_DUST_FLOAT,
   forkAmount,
@@ -230,8 +230,16 @@ export function liquityForkSheet({
 
   const collBeforeProv = provs.collBeforeProv(coords, ctx.originBefore?.coll);
   const debtBeforeProv = provs.debtBeforeProv(coords, ctx.originBefore?.debt, ctx.originBefore != null);
-  const collDeltaProv = (amount: number) =>
-    provs.collDeltaProv(coords, { after: ctx.collAfter, before: Number(ctx.collAfter) - amount }, ctx.origin?.coll);
+  // A move's receipt names the after and the before it was diffed against, each as its decimal string.
+  const collDeltaProv = (amount: number, exact: string | undefined) =>
+    provs.collDeltaProv(
+      coords,
+      {
+        after: ctx.collAfter,
+        before: (exact != null ? decimalSub(ctx.collAfter, exact) : null) ?? Number(ctx.collAfter) - amount,
+      },
+      ctx.origin?.coll,
+    );
   const debtMoveProv: Provenance = {
     kind: "derived",
     summary: `Debt (${debtSym}) this event moved, in US dollars. The ${debtSym} at its $1 face.`,
@@ -248,7 +256,7 @@ export function liquityForkSheet({
         text: signed(opColl, forkCollAmount(Math.abs(opColl))),
         symbol: collSym,
         address: collAddr,
-        info: collDeltaProv(opColl),
+        info: collDeltaProv(opColl, forkCollMoveExact(ctx)),
         value: exactAbs(forkCollMoveExact(ctx), opColl),
       },
       usd: price != null ? priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O) : undefined,
@@ -262,7 +270,9 @@ export function liquityForkSheet({
         text: forkCollAmount(redistColl),
         symbol: collSym,
         address: collAddr,
-        info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv(redistColl),
+        info:
+          provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ??
+          collDeltaProv(redistColl, redist!.collText),
         value: exactAbs(redist!.collText),
       },
       usd: price != null ? priceCell(`${collSym} redistributed, in USD`, collAt(redistColl), FORK_O) : undefined,

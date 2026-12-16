@@ -14,7 +14,7 @@
 // live-read vocabulary (ratio, price, queue) lives in ./position-provenance.
 
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, formatExactFromString } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
 import { ratioConstantProv } from "./position-provenance";
@@ -68,12 +68,14 @@ function eventInputs(coords: LiquityV1Coords | undefined): ProvInput[] {
 // deterministic arithmetic over two emitted values → "chain-derived" (survives the
 // on-chain-only view). openTrove's delta is the full opening amount (before = 0).
 
-/** Operand value a caller threads in (the same number the card renders);
- *  absent/non-numeric values leave the row label-only. */
+/** Operand value a caller threads in (the same figure the card renders): a
+ *  plain decimal string keeps its digits, grouped; a number prints as
+ *  formatExact. Absent/non-numeric values leave the row label-only. */
 const opVal = (v: number | string | null | undefined): string | undefined => {
   if (v == null) return undefined;
   const n = Number(v);
-  return Number.isFinite(n) ? formatExact(n) : undefined;
+  if (!Number.isFinite(n)) return undefined;
+  return typeof v === "string" ? formatExactFromString(v.trim(), n) : formatExact(n);
 };
 
 /** Operand values for the delta reconstructions — pass the emitted after and
@@ -351,15 +353,19 @@ export const collUsdAtBlockProv = (
   ],
 });
 
-/** What a surplus claim paid the owner, valued at the price at the claim's block. */
-export const claimPaidUsdProv = (coords: LiquityV1Coords, vals: { eth: number; priceUsd: number }): Provenance => ({
+/** What a surplus claim paid the owner, valued at the price at the claim's block. `ethExact`: the amount's decimal
+ *  string, where the read carries one. */
+export const claimPaidUsdProv = (
+  coords: LiquityV1Coords,
+  vals: { eth: number; ethExact?: string | null; priceUsd: number },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
   summary:
     "ETH the claim paid the owner, in USD — the amount the CollSurplusPool sent, times the PriceFeed price at the claim's block.",
   formula: "ETH paid × price at block",
   inputs: [
-    { label: "ETH paid", value: formatExact(vals.eth), kind: "chain" },
+    { label: "ETH paid", value: vals.ethExact ?? formatExact(vals.eth), kind: "chain" },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
     ...eventInputs(coords),
   ],

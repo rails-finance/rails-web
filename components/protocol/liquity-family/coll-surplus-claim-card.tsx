@@ -121,7 +121,11 @@ export function CollSurplusClaimCard({
                 ? {
                     value: d.paid * price,
                     prov: v1
-                      ? claimPaidUsdProv(at, { eth: d.paid, priceUsd: price })
+                      ? claimPaidUsdProv(at, {
+                          eth: d.paid,
+                          ethExact: d.paidRaw != null ? exactOf(d.paidRaw, d.decimals) : null,
+                          priceUsd: price,
+                        })
                       : claimPaidUsdAtBlockProv(d, price),
                   }
                 : undefined,

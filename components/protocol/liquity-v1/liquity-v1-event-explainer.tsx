@@ -56,7 +56,7 @@ function echoFor(key: LiquityV1EchoKey, ctx: LiquityV1Context, coords: LiquityV1
       return {
         info: collDeltaProv(coords, {
           after: ctx.collAfter,
-          before: ctx.collAfter != null ? Number(ctx.collAfter) - s.collDelta : null,
+          before: ctx.collBefore,
         }),
         value: chainTruthDeltaValue(s.collDelta, labeled, ctx.collDelta),
         symbol: COLLATERAL_SYMBOL,
@@ -65,7 +65,7 @@ function echoFor(key: LiquityV1EchoKey, ctx: LiquityV1Context, coords: LiquityV1
       return {
         info: debtDeltaProv(coords, {
           after: ctx.debtAfter,
-          before: ctx.debtAfter != null ? Number(ctx.debtAfter) - s.debtDelta : null,
+          before: ctx.debtBefore,
         }),
         value: chainTruthDeltaValue(s.debtDelta, labeled, ctx.debtDelta),
         symbol: DEBT_SYMBOL,

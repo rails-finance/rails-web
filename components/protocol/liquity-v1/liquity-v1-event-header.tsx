@@ -73,7 +73,11 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
   const split = redemptionSplit(ctx);
   const coll = Number(ctx.collDelta) || 0;
   if (coll !== 0 && split?.full) {
-    const legVals = { debt: String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore };
+    const legVals = {
+      debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed),
+      priceUsd: split.price,
+      coll: ctx.collBefore,
+    };
     deltas.push({
       value: -split.ethToRedeemer,
       raw: split.ethToRedeemerExact ?? undefined,
@@ -90,10 +94,10 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
       symbol: COLLATERAL_SYMBOL,
       address: COLLATERAL_ADDRESS,
       // Operand values ride into the receipt: the emitted after, and the
-      // previous event's value it was diffed against (after − delta).
+      // previous event's value it was diffed against, as the row states them.
       prov: collDeltaProv(coords, {
         after: ctx.collAfter,
-        before: ctx.collAfter != null ? Number(ctx.collAfter) - coll : null,
+        before: ctx.collBefore,
       }),
       ...(isRedemption
         ? { label: "Reduced", tone: "caution" as const }
@@ -137,7 +141,7 @@ function liquityV1Deltas(ctx: LiquityV1Context, coords: LiquityV1Coords): ChainT
       address: LIQUITY_V1_ADDRESSES.LUSD,
       prov: debtDeltaProv(coords, {
         after: ctx.debtAfter,
-        before: ctx.debtAfter != null ? Number(ctx.debtAfter) - debt : null,
+        before: ctx.debtBefore,
       }),
       ...(isRedemption
         ? { label: "Cleared", tone: "caution" as const }
@@ -175,7 +179,7 @@ function clauseNode(c: LiquityV1T1Clause, ctx: LiquityV1Context, coords: Liquity
   if ("text" in c) return <span key={c.text}>{c.text}</span>;
   const split = redemptionSplit(ctx);
   const legVals = split
-    ? { debt: String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore }
+    ? { debt: split.lusdRedeemedExact ?? String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore }
     : { debt: "0", priceUsd: 0, coll: ctx.collBefore };
   // A fragment: the figure, the icon and the word sit as the clause's own
   // flex items, on one line.
