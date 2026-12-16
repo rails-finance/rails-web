@@ -17,7 +17,7 @@ import { SCOPE_KEYS } from "@/lib/shared/asset-scope-tokens";
 import type { ScopedRows } from "@/components/shared/asset-scope-note";
 import { LAUNCHED_PROTOCOLS, type ProtocolEntry } from "@/lib/shared/protocols";
 import type { ChainId } from "@/lib/shared/chains";
-import { chainShownUnder } from "@/lib/shared/chains";
+import { chainShownUnder, shownUnderTestnets } from "@/lib/shared/chains";
 import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 
 export type ExplorerStatus = "lists" | "none" | "unknown";
@@ -112,9 +112,12 @@ export interface ScopedRoster extends ScopedRows<ProtocolEntry> {
  *  shows only on a focused chain (every chain when none is focused) and, with
  *  assets picked, only where it lists a key the focus reaches; a chain only
  *  where one of its explorers shows. Chain focus alone needs no asset list, so
- *  the explorers Rails has none for show on their chain. `rows` and `total`
- *  count explorers across every chain, for ScopeNote. */
-export function useScopedRoster(): ScopedRoster {
+ *  the explorers Rails has none for show on their chain. `rows`, `total` and
+ *  `unknown` count explorers across every chain the surface lists, for
+ *  ScopeNote: by default the chains "Include testnets" lets through (the home
+ *  directory, the chooser); `allChains` counts every chain (/start, which lists
+ *  testnets whatever the switch says). */
+export function useScopedRoster({ allChains = false }: { allChains?: boolean } = {}): ScopedRoster {
   const scope = useAssetScope();
   const ex = useExplorerScope();
   const [peek, setPeek] = useState(false);
@@ -126,6 +129,7 @@ export function useScopedRoster(): ScopedRoster {
   const judged = scope.on && (!assets || ex.on);
   const filtering = judged && !peek;
   return useMemo(() => {
+    const pool = allChains ? LAUNCHED_PROTOCOLS : shownUnderTestnets(testnets, LAUNCHED_PROTOCOLS);
     const listing = new Set(
       LAUNCHED_PROTOCOLS.filter((p) => scope.chainOk(p.chainId) && (!assets || ex.statusOf(p.id) === "lists")).map(
         (p) => p.id,
@@ -137,19 +141,16 @@ export function useScopedRoster(): ScopedRoster {
       shows: (id) => !filtering || listing.has(id),
       chainShows: (c) => !filtering || chains.has(c),
       chainListed: (c) => chainShownUnder(testnets, c) && (!filtering || chains.has(c)),
-      unknown:
-        assets && ex.on
-          ? LAUNCHED_PROTOCOLS.filter((p) => scope.chainOk(p.chainId) && ex.statusOf(p.id) === "unknown")
-          : [],
-      rows: filtering ? LAUNCHED_PROTOCOLS.filter((p) => listing.has(p.id)) : LAUNCHED_PROTOCOLS,
-      total: LAUNCHED_PROTOCOLS.length,
+      unknown: assets && ex.on ? pool.filter((p) => scope.chainOk(p.chainId) && ex.statusOf(p.id) === "unknown") : [],
+      rows: filtering ? pool.filter((p) => listing.has(p.id)) : pool,
+      total: pool.length,
       on: judged || (assets && ex.failed),
       failed: assets && ex.failed,
       peek,
       setPeek,
       listProps: { "data-scope-list": "", ...(ex.ready ? { "data-scope-ready": "" as const } : {}) },
     };
-  }, [ex, scope, assets, judged, filtering, peek, testnets]);
+  }, [ex, scope, assets, judged, filtering, peek, testnets, allChains]);
 }
 
 /** How a chain's explorers stand to `keys`: "lists" where one lists a key,

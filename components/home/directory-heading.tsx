@@ -6,9 +6,12 @@ import { countedChainNames } from "@/lib/home/counted-protocols";
 // column's left edge. N is the all-time position count (getCoveredPositions), drawn over
 // COUNTED_PROTOCOLS, which leaves testnet explorers out, so the scope phrase is true of it.
 // The count is all-or-nothing: when any roster fails to resolve it is null and the heading
-// drops the figure. N links to how the figures are counted (ui-jobs 785).
+// drops the figure. N links to how the figures are counted (ui-jobs 785): the figure is the
+// link's name, and "How the figures are counted" its description, in sr-only text outside the
+// h2 so the heading reads as one sentence.
 
 const COUNTED_SCOPE = countedChainNames();
+const FIGURES_NOTE = "directory-figures-note";
 
 /** The count in the logo's middle green: #52A83A in dark; in light a darker shade of it,
  *  3.77:1 on the off-white canvas where the logo value is 2.82:1. */
@@ -25,7 +28,7 @@ export function DirectoryHeading({ total }: { total: number | null }) {
             <Link
               href="/about/figures"
               className={`tip-underline rounded-sm tabular-nums focus-ring ${COUNT_GREEN}`}
-              aria-label={`${figure}: how the figures are counted`}
+              aria-describedby={FIGURES_NOTE}
               data-anatomy="S3.3"
             >
               {figure}
@@ -34,6 +37,11 @@ export function DirectoryHeading({ total }: { total: number | null }) {
         )}
         positions across {COUNTED_SCOPE} DeFi
       </h2>
+      {figure && (
+        <span id={FIGURES_NOTE} className="sr-only">
+          How the figures are counted
+        </span>
+      )}
     </div>
   );
 }

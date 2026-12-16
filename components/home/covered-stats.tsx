@@ -68,7 +68,7 @@ export function CoveredCaption({ covered, stats }: { covered: CoveredPositions; 
     <>
       <span className="tabular-nums text-foreground">{covered.openPositions.toLocaleString("en-US")}</span> open and{" "}
       <span className="tabular-nums text-foreground">{covered.closedPositions.toLocaleString("en-US")}</span> closed,
-      replayed from chain events in each protocol&rsquo;s own model of a position
+      replayed from chain events in each protocol&rsquo;s model of a position
       {walletClause && (
         <>
           , across{" "}

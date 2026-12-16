@@ -42,11 +42,19 @@ check("1. no 'How these are counted' line", (await page.getByText("How these are
 
 const count = (await link.textContent())?.trim() ?? "";
 const name = await link.getAttribute("aria-label");
+const described = await link.evaluate(
+  (a) => document.getElementById(a.getAttribute("aria-describedby") ?? "")?.textContent?.trim() ?? null,
+);
 check(
   "2. the count links to /about/figures",
   (await link.evaluate((a) => a.tagName)) === "A" && (await link.getAttribute("href")) === "/about/figures",
 );
-check("2. its name says where it goes", name === `${count}: how the figures are counted`, name ?? "none");
+check(
+  "2. its name is the figure, so the heading reads as one sentence",
+  name === null && /^\d/.test(count),
+  name ?? count,
+);
+check("2. its description says where it goes", described === "How the figures are counted", described ?? "none");
 const colours = await page.evaluate(() => {
   const a = document.querySelector('[data-anatomy="S3.3"]');
   const t = document.querySelector("[data-home-directory-heading]");

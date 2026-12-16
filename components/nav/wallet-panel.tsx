@@ -8,7 +8,8 @@
 // 504). The rail's magnifier, the
 // header bar's, ⌘K, and `/` on a page with no search of its own open it with
 // the field focused; `openWalletPanel(from, "chooser")` opens it with the
-// focus on the chooser's chain row instead.
+// focus on the chooser's list instead: the current page's explorer, else the
+// first (`chooserFocus`).
 //
 // From md it starts at the brand rail's right edge, so the rail stays in view
 // and the two read as one piece of chrome, on every page (the site's too,
@@ -37,6 +38,14 @@ import { ThemeSwitch } from "@/components/nav/theme-switch";
 
 let open = false;
 /** Where the focus lands as the panel opens: the field, or the chooser. */
+/** The chooser's focus target (ui-jobs 1040, one list): the current page's
+ *  explorer row, else the first row. */
+function chooserFocus(panel: HTMLElement): HTMLElement | null {
+  return (
+    panel.querySelector<HTMLElement>('[data-switcher-explorer][aria-current="page"]') ??
+    panel.querySelector<HTMLElement>("[data-switcher-explorer]")
+  );
+}
 let openAt: "search" | "chooser" = "search";
 let trigger: HTMLElement | null = null;
 /** The header launcher's top as the panel opens, so the panel's close lands
@@ -145,9 +154,10 @@ export function WalletPanel() {
     document.body.style.overflow = "hidden";
     document.documentElement.setAttribute("data-wallet-panel-open", "");
     const focusField = requestAnimationFrame(() =>
-      panelRef.current
-        ?.querySelector<HTMLElement>(openAt === "chooser" ? '[data-switcher-tabs] [aria-selected="true"]' : "input")
-        ?.focus(),
+      (
+        panelRef.current &&
+        (openAt === "chooser" ? chooserFocus(panelRef.current) : panelRef.current.querySelector<HTMLElement>("input"))
+      )?.focus(),
     );
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {

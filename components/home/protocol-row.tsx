@@ -97,7 +97,11 @@ export function ProtocolRow() {
       <div className="-mx-2 mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2" {...roster.listProps}>
         <ScopeNote scoped={roster} noun={["explorer", "explorers"]} className="px-2 py-1" />
         {!none && (
-          <Link href="/coverage" className={`ml-auto shrink-0 text-sm font-medium ${FOOT_LINK}`} data-home-coverage="">
+          <Link
+            href="/coverage/ethereum"
+            className={`ml-auto shrink-0 text-sm font-medium ${FOOT_LINK}`}
+            data-home-coverage=""
+          >
             See detailed coverage
           </Link>
         )}

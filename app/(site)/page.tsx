@@ -65,8 +65,7 @@ export default async function Home() {
             constant floor. */}
         {/* Its heading is the roster counted (ui-jobs 1040; until then S3, a
             band of its own above the directory). */}
-        {/* pt: the space under the live example doubles from sm (Miles, 15 Dec
-            2026), above the figures note so the note stays with the heading. */}
+        {/* pt: the space under the live example doubles from sm (Miles, 15 Dec 2026). */}
         <section className="pt-8 pb-16 sm:pt-16" data-anatomy="S5">
           <HomeFocusFiguresNote />
           <DirectoryHeading total={covered?.totalPositions ?? null} />
