@@ -346,6 +346,8 @@ const REPEATS = {
   "flow-moment-unit-face|page": [
     ["WETH held at the close", "3,086.4"],
     ["USDC owed at the close", "1,234.50"],
+    // The $1-face carry cell in its unit states the total's figure under the total's receipt.
+    ["Owed at the close", "1,234.5"],
   ],
   "liquity-v2-carry": [["Upfront Borrowing Fee (BOLD) added to the debt by this event", "$1.99"]],
   // The carry rows draw on the event page's sheet.
@@ -821,11 +823,12 @@ test("the quiet-day moment card keys each dollar cell on its cents, and a token-
     const unitFaces = (site) => [
       ...new Set(unitFace.entries.filter((e) => e.sheet === site && / USDC$/.test(e.display)).map((e) => e.display)),
     ];
-    assert.equal(unitFaces("debt/total").length, 1);
-    assert.deepEqual(unitFaces("debt/asset-USDC"), unitFaces("debt/total"));
+    // The tokens scaled once (ui-jobs 1055): the unit's 1 decimal reads 1,234.5 USDC (a second scaling read 123.4).
+    assert.deepEqual(unitFaces("debt/asset-USDC"), ["1,234.5 USDC"]);
+    assert.deepEqual(unitFaces("debt/total"), ["1,234.5 USDC"]);
     // No sheet figure offers the notation link: each face is its cents in whole dollars, its amount at a $1 face,
     // or its units with their ticker.
-    const linked = [...usd.entries, ...unit.entries]
+    const linked = [...usd.entries, ...unit.entries, ...unitFace.entries]
       .filter((e) => e.sheet && notationApplies(e.display, e.value, e.symbol))
       .map((e) => `${e.sheet} ${e.display} over ${e.value}`);
     assert.deepEqual(linked, []);

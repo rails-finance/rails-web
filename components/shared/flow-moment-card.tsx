@@ -27,7 +27,7 @@ import { SHEET_NO_USD, type EventSheet, type SheetFigure, type SheetSide } from 
 import { signedTokens, signedUsd, type Ledger, type LedgerRow } from "@/lib/shared/event-ledger";
 import { fmtTokens, tokenDecimals } from "@/lib/shared/flow-focus";
 import { wholeUsd } from "@/lib/shared/flows-sum";
-import type { FlowMoment, MomentAsset } from "@/lib/shared/flow-moment";
+import { momentFaceUnits, type FlowMoment, type MomentAsset } from "@/lib/shared/flow-moment";
 import { unitOf, type FlowGrowth, type FlowModel, type FlowSegment, type FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv, heldDayProv } from "@/lib/shared/flows-timeline-provenance";
 import { centsOf, roundAway } from "@/lib/shared/shown-usd";
@@ -522,14 +522,16 @@ export function FlowMomentCard({
           l.usd && shownFor(a)
             ? usdFig(provs.totalUsd ?? totalProv, a.usd!)
             : s.face
-              ? // At its $1 face the dollars are the tokens: the amount's figure under its receipt, in whole
-                // dollars from the cents as the total is.
-                {
-                  text: wholeUsd(unit ? a.tokens : centsOf(a.tokens), unit),
-                  info: provs.totalTokens,
-                  value: l.tokens?.after ?? fmtPositionAmount(a.tokens),
-                  symbol: a.symbol,
-                }
+              ? // At its $1 face the dollars are the tokens, printed as the total is: the cents in whole dollars
+                // under the amount's receipt, or in a unit the tokens in its grains under the total's receipt.
+                unit
+                ? usdFig(totalProv, momentFaceUnits(a.tokens, unit))
+                : {
+                    text: wholeUsd(centsOf(a.tokens)),
+                    info: provs.totalTokens,
+                    value: l.tokens?.after ?? fmtPositionAmount(a.tokens),
+                    symbol: a.symbol,
+                  }
               : undefined,
         sub: interest
           ? [
@@ -559,13 +561,14 @@ export function FlowMomentCard({
       };
     });
     // A side counted at its $1 face (a Liquity Trove's debt): its tokens are
-    // its dollars.
+    // its dollars, or in a unit its tokens, which momentFaceUnits takes to the
+    // unit's grains.
     const faceUsd = s.face && built.length > 0 ? s.assets.reduce((t, a) => t + a.tokens, 0) : null;
     const total: SheetSide["total"] =
       built.length === 0
         ? { none: "none" }
         : faceUsd != null
-          ? usdFig(totalProv, faceUsd)
+          ? usdFig(totalProv, momentFaceUnits(faceUsd, unit))
           : usd != null && (multi || shownFor(built[0].a))
             ? usdFig(totalProv, usd)
             : !multi

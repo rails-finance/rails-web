@@ -103,6 +103,11 @@ export interface FlowMoment {
   sides: Record<FlowSide, MomentSide>;
 }
 
+/** A $1-face side's tokens as its dollar cell and total take them: the dollars, or in a token unit (FlowUnit) the
+ *  unit's grains, so the formatter scales them once (rails-ops ui-jobs 1055). `tokens` is MomentAsset.tokens. */
+export const momentFaceUnits = (tokens: number, unit: FlowUnit | undefined): number =>
+  unit ? tokens * 10 ** unit.scale : tokens;
+
 /** The position at the close of the day `endTs` falls in, where that day has
  *  no events of its own and lies between the first event and today; null
  *  otherwise. `events` ascending (the page's focus events). */
