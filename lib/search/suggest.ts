@@ -6,7 +6,8 @@
 // identifier first, then bookmarks, then how well a name matches (the whole
 // name equal, the whole name starting with the query, a word starting with
 // it, the query anywhere), with the vault's stored size at its census block
-// as the tie-break only. No yield.
+// and the number of explorers listing an asset as the tie-breaks only. No
+// yield.
 
 /** One explorer: its name, chain and landing page. */
 export type SearchExplorer = [name: string, chain: string, href: string];
@@ -22,6 +23,25 @@ export type SearchVault = [
   address: string,
   href: string,
 ];
+/** One asset (ui-jobs 1045): an asset card of the explorers' Assets tabs
+ *  (lib/shared/asset-explorer.ts), served apart from the index by
+ *  app/api/search/assets/route.ts. `short` is its short address where
+ *  another card carries the same symbol, else "". Each chain names the token
+ *  there and its page under the first explorer that lists it. */
+export type SearchAsset = [
+  symbol: string,
+  short: string,
+  category: string,
+  explorers: number,
+  chains: [chain: string, token: string, href: string][],
+];
+/** The assets as the route sends them, most explorers first. */
+export interface SearchAssetsWire {
+  v: 1;
+  at: string;
+  assets: SearchAsset[];
+}
+
 /** One token: its symbol and how many index vaults hold it. */
 export type SearchToken = [symbol: string, vaults: number];
 /** One vault an app (a front) puts behind its product (ui-jobs 774): the
@@ -41,6 +61,8 @@ export interface SearchIndex {
   emptyFrom: number;
   tokens: SearchToken[];
   fronts: SearchFront[];
+  /** Absent until the asset list has arrived (it loads beside the index). */
+  assets?: SearchAsset[];
 }
 
 /** One roster on the wire: its protocol, chain, and the vault page's path
@@ -77,7 +99,7 @@ export function expandIndex(w: SearchIndexWire): SearchIndex {
   };
 }
 
-export type SuggestionKind = "Wallet" | "Bookmark" | "Chain" | "Explorer" | "Vault" | "Token" | "Vault front";
+export type SuggestionKind = "Wallet" | "Bookmark" | "Chain" | "Explorer" | "Vault" | "Token" | "Vault front" | "Asset";
 
 export interface Suggestion {
   /** Stable within one list: the row's DOM id is formed from it. */
@@ -116,6 +138,8 @@ export interface SuggestScope {
   token: (symbol: string) => boolean;
   vault: (v: SearchVault) => boolean;
   explorer: (href: string) => boolean;
+  /** An asset on one chain, by the index's chain name and the token's address. */
+  asset: (chain: string, token: string) => boolean;
 }
 
 export const SUGGESTION_LIMIT = 8;
@@ -149,6 +173,22 @@ const vaultRow = (v: SearchVault): Suggestion => ({
   href: v[6],
 });
 
+/** An asset's row, opening its page on `at` (a chain of its, in focus). */
+function assetRow(a: SearchAsset, at: SearchAsset[4][number], chains: SearchAsset[4]): Suggestion {
+  const explorers = `${a[3]} explorer${a[3] === 1 ? "" : "s"}`;
+  return {
+    key: `a:${a[4][0][0]}:${a[4][0][1]}`,
+    kind: "Asset",
+    name: a[0],
+    detail: [a[1], a[2], chains.map((c) => c[0]).join(", "), explorers].filter(Boolean).join(" · "),
+    href: at[2],
+  };
+}
+
+/** The asset's chains the scope lets through; all of them without one. */
+const assetChains = (a: SearchAsset, scope?: SuggestScope | null) =>
+  scope ? a[4].filter(([chain, token]) => scope.asset(chain, token)) : a[4];
+
 const bookmarkRow = (b: SuggestBookmark): Suggestion => ({
   key: `b:${b.address}`,
   kind: "Bookmark",
@@ -178,10 +218,16 @@ export function suggest(
   if (q === "") return emptySuggestions(bookmarks);
   const rows: Suggestion[] = [];
 
-  // 1. The exact identifier: a full address (a vault in the index first), or
-  //    a complete ENS name.
+  // 1. The exact identifier: a full address (a vault in the index first, then
+  //    an asset, opening its page on the chain where the token has that
+  //    address), or a complete ENS name.
   if (ADDRESS_RE.test(typed)) {
     for (const v of index?.vaults ?? []) if (v[5] === q && (!scope || scope.vault(v))) rows.push(vaultRow(v));
+    for (const a of index?.assets ?? []) {
+      const chains = assetChains(a, scope);
+      const at = chains.find((c) => c[1] === q);
+      if (at) rows.push(assetRow(a, at, chains));
+    }
     const marked = bookmarks.find((b) => b.address === q);
     rows.push(
       marked
@@ -230,9 +276,10 @@ export function suggest(
     rows.push(m.via && m.via !== m.b.label ? { ...row, detail: m.via } : row);
   }
 
-  // 3. Names: explorers, fronts, tokens and vaults by match quality; ties keep
-  //    the explorers, then a front's vaults, then the tokens, then the vaults
-  //    in their stored size order;
+  // 3. Names: explorers, fronts, assets, tokens and vaults by match quality;
+  //    ties keep the explorers, then a front's vaults, then the assets (most
+  //    explorers first), then the tokens, then the vaults in their stored size
+  //    order;
   //    a vault the census shows empty follows every funded match.
   if (index && q.length >= 2) {
     const named: { row: Suggestion; tier: number; kind: number; order: number; empty?: boolean }[] = [];
@@ -291,6 +338,15 @@ export function suggest(
         });
     });
     const addressPrefix = q.startsWith("0x") && q.length >= 6;
+    // An asset by its symbol, or by the first characters of an address it has.
+    (index.assets ?? []).forEach((a, i) => {
+      const chains = assetChains(a, scope);
+      if (chains.length === 0) return;
+      const byAddress = addressPrefix ? chains.find((c) => c[1].startsWith(q)) : undefined;
+      const tier = Math.max(matchTier(a[0], q), byAddress ? 1 : 0);
+      if (tier >= 2 || byAddress)
+        named.push({ row: assetRow(a, byAddress ?? chains[0], chains), tier, kind: 0.75, order: i });
+    });
     index.vaults.forEach((v, i) => {
       // The asset and the protocol place a vault below any name match, so
       // "usdc" lists the token row, then vaults named USDC, then the rest
