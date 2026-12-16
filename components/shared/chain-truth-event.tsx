@@ -1270,7 +1270,7 @@ export function chainTruthCells(
               ? usdAt({
                   price: s.usd.value / heldAmount,
                   symbol: s.symbol,
-                  before: t ? Number(t.beforeExact) : null,
+                  before: t ? exactNumber(t.beforeExact) : null,
                   after: heldAmount,
                 })
               : {}),

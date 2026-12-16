@@ -92,16 +92,16 @@ const impliedDebtBeforeProv = (coords: FxCoords): Provenance => ({
   formula: "implied debt after − debt change",
 });
 
-/** A before → after pair from the row read, as a grid stat. */
+/** formatExact's figure without its thousands separators: the form reconstructTransition parses. */
+const plainExact = (n: number): string => formatExact(n).replace(/,/g, "");
+
 /** Collateral worth less than this at the row's price is dust: what a
  *  liquidation leaves behind. A debt ratio over it (131.7% on 0.006 stETH
  *  against 21.3 fxUSD) says nothing about the position, so the tile says
  *  "dust left" in its place. */
-/** formatExact's figure without its thousands separators: the form reconstructTransition parses. */
-const plainExact = (n: number): string => formatExact(n).replace(/,/g, "");
-
 export const FX_DUST_USD = 100;
 
+/** A before → after pair from the row read, as a grid stat. */
 function readStat(
   label: string,
   side: "coll" | "debt" | "ratio",

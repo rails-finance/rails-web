@@ -107,6 +107,32 @@ test("f(x)'s cell path draws a move over 1,000 as a transition, keyed as the she
   }
 });
 
+test("a ledger cell with a before over 1,000 restates both dollar figures at today's price", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    const sec = page.locator('[data-family-card="ledger-today|timeline"]');
+    const usd = () => sec.locator("[data-ledger-closed-usd]").allInnerTexts();
+    // The event's price first: 10,000 → 12,000 WETH at $2,400.
+    assert.deepEqual(
+      (await usd()).map((s) => s.replace(/\s+/g, " ").trim()),
+      Array(2).fill("$24,000,000$28,800,000"),
+    );
+    await sec.locator("[data-price-basis-press]").first().click();
+    await page.waitForTimeout(100);
+    // At the latest block's $2,500, both cells (chainTruthCells and useChainTruthCells) state a before.
+    const today = (await usd()).map((s) => s.replace(/\s+/g, " ").trim());
+    assert.deepEqual(today, Array(2).fill("$25,000,000$30,000,000"));
+    assert.doesNotMatch(await sec.innerText(), /NaN/);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("every family's card registers one key per figure, on its event page and as a timeline row", async (t) => {
   const { bundle, launch, openPage } = await import("./dom-harness.mjs");
   const browser = await launch();

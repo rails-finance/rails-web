@@ -47,7 +47,7 @@ import {
   queueWaitProv,
   type MapleCoords,
 } from "@/lib/maple/event-provenance";
-import { formatNumber } from "@/lib/utils/format";
+import { exactNumber, formatNumber } from "@/lib/utils/format";
 import { formatWait } from "@/lib/maple/row-times";
 import { dayStamp } from "@/components/shared/event-ledger";
 import type { MapleHeld } from "./maple-ledger";
@@ -74,12 +74,11 @@ const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Nu
 
 /** One rounding rule, Polaris's: the opened grid states the before and the
  *  change in full to three decimals, as the row and the card do. */
-const num = (s: string): number => Number(s.replace(/,/g, ""));
 const full = (t: ChainTruthTransition | undefined): ChainTruthTransition | undefined =>
   t && {
     ...t,
-    before: formatNumber(num(t.beforeExact)),
-    change: `${t.change.charAt(0)}${formatNumber(Math.abs(num(t.changeExact.slice(1))))}`,
+    before: formatNumber(exactNumber(t.beforeExact)),
+    change: `${t.change.charAt(0)}${formatNumber(Math.abs(exactNumber(t.changeExact.slice(1))))}`,
   };
 
 /** What the row did, for the claim's "before → after this …" label. */

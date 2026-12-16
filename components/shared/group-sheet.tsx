@@ -516,7 +516,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
     : befores[0] && { ...befores[0], key: "before" };
   return {
     side,
-    icons: accs.filter((a) => Number(a.lastWithAfter?.after?.value ?? "1") > 0).map((a) => a.symbol),
+    icons: accs.filter((a) => exactNumber(a.lastWithAfter?.after?.value ?? "1") > 0).map((a) => a.symbol),
     // A lane the group opened (nothing held before it) states no line of its
     // own above the side's total before.
     carry: multi ? befores.filter((r) => exactNumber(r.amount?.value ?? "0") !== 0) : [],

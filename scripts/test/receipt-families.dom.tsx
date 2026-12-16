@@ -13,6 +13,16 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { EventPageContext } from "@/components/shared/event-page-aside";
+import { TodayPricesProvider, usePublishTodayPrices } from "@/components/shared/price-basis";
+import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
+import {
+  chainTruthCells,
+  reconstructTransition,
+  type ChainTruthRowSpec,
+  type ChainTruthStat,
+} from "@/components/shared/chain-truth-event";
+import { useChainTruthCells } from "@/components/shared/chain-truth-cells";
+import type { Provenance } from "@/components/shared/provenance";
 import { provInspector, receiptLabel } from "@/components/shared/provenance";
 import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
 import { AaveV4EventCard } from "@/components/protocol/aave-v4/aave-v4-event-card";
@@ -587,6 +597,79 @@ CARDS["fx-cells"] = () =>
       impliedDebtAfter: "1.1",
     }),
   } as never);
+
+/** The latest block's prices a page publishes, for a card turned to the today basis. */
+function TodayPrices({ children }: { children: ReactNode }) {
+  usePublishTodayPrices(
+    ["WETH", "ETH"]
+      .map((symbol) => ({ symbol, price: 2500 }))
+      .concat(["BOLD", "USDaf", "bvUSD", "ebUSD", "USDp", "fxUSD"].map((symbol) => ({ symbol, price: 1 }))),
+  );
+  return children;
+}
+// A fork's adjust whose debt is over 1,000 on both sides, for the today basis: the closed debt cell's dollars
+// before and after restate at the latest block's price.
+CARDS["asymmetry-today"] = () =>
+  h(
+    TodayPricesProvider,
+    null,
+    h(TodayPrices, {
+      children: h(AsymmetryEventCard, {
+        event: ev(47, "asymmetry", { ...forkData("adjust"), priceAtBlock: { usd: 2400, source: "oracle" } }),
+      } as never),
+    }),
+  );
+
+/** A ledger cell with a before of 1,000 or more, as the Liquity forks' grid builds it (liquity-fork-state-stats.tsx:
+ *  the value at the grid's grouped precision, the dollars at the event's price before and after, the transition from
+ *  the row's strings), drawn through both cell builders: chainTruthCells (the forks, chain-truth-event.tsx) and
+ *  useChainTruthCells (chain-truth-cells.tsx). The card's price row names WETH, so it turns to the today basis. */
+const testProv = (summary: string): Provenance => ({
+  kind: "chain",
+  pclass: "emitted",
+  summary,
+  contract: { name: "Test market" },
+  verify: { kind: "none", text: "a test figure" },
+});
+const ledgerStat = (key: string): ChainTruthStat & { key: string } => ({
+  key,
+  label: `Collateral (${key})`,
+  ledger: "collateral",
+  value: "12,000.00",
+  symbol: "WETH",
+  prov: testProv(`WETH collateral after this event (${key}).`),
+  usd: { value: 12_000 * 2400, prov: testProv(`Collateral after, in USD (${key}).`) },
+  usdBefore: { value: 10_000 * 2400, prov: testProv(`Collateral before, in USD (${key}).`) },
+  transition: reconstructTransition({
+    after: "12000",
+    change: "2000",
+    changeProv: testProv(`WETH collateral moved (${key}).`),
+    beforeProv: testProv(`WETH collateral before (${key}).`),
+  }),
+});
+const TEST_OFF = { off: "Not on this test card.", standard: "S129" } as const;
+function LedgerTodayCard() {
+  const hookCells = useChainTruthCells([ledgerStat("cells")]);
+  const cells = [...chainTruthCells([ledgerStat("event")]), ...hookCells];
+  const head: ChainTruthRowSpec = {
+    sameBlock: { off: "No same-block place on a test card.", standard: "S104" },
+    label: "Adjust",
+    deltas: [],
+  };
+  const slots: EventCardSlots = {
+    event: { id: "ledger-today", family: "test", txHash: TX(48), blockNumber: 20_000_048, timestamp: 1_750_002_880 },
+    spine: { icon: "no-change", isLast: true },
+    head,
+    caption: "Adjust",
+    ledgers: TEST_OFF,
+    explainer: { body: null },
+    learnMore: TEST_OFF,
+    cells,
+    price: { prices: [{ symbol: "WETH", usd: 2400 }] },
+  };
+  return h(EventCard, { slots, avatar: null, detailOpen: true });
+}
+CARDS["ledger-today"] = () => h(TodayPricesProvider, null, h(TodayPrices, { children: h(LedgerTodayCard) }));
 
 CARDS["frankencoin-challenge"] = () =>
   h(FrankencoinEventCard, {

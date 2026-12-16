@@ -89,7 +89,7 @@ import type { GroupLane } from "@/components/shared/group-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { exactLeg, exactUsd, reserveSymbol, statePricePills, type TouchedLeg } from "./aave-v3-position-state";
-import { formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
@@ -782,7 +782,7 @@ export function useAaveV3EventBody({
           {l.label ?? "Interest since previous event"}:{" "}
           <Prov info={l.prov} value={l.value} symbol={l.symbol}>
             <span title={l.value}>
-              <AmountText value={Number(l.value)} />
+              <AmountText value={exactNumber(l.value)} />
             </span>
           </Prov>{" "}
           {l.symbol}
@@ -1005,7 +1005,12 @@ function EventRowLines({ rows, anatomy }: { rows: ChainTruthStat[]; anatomy?: st
             icon={r.symbol ? <TokenChipIcon symbol={r.symbol} address={r.address} size={14} /> : undefined}
           >
             <span className="font-semibold tabular-nums text-foreground">
-              <ExactTip always text={r.display ?? formatCompact(Number(r.value))} exact={r.value} symbol={r.symbol} />
+              <ExactTip
+                always
+                text={r.display ?? formatCompact(exactNumber(r.value))}
+                exact={r.value}
+                symbol={r.symbol}
+              />
             </span>
           </Prov>
         </div>

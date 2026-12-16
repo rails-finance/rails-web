@@ -249,7 +249,7 @@ function statCell(
                 ? usdAt({
                     price: s.usd.value / held,
                     symbol: s.symbol,
-                    before: t ? Number(t.beforeExact) : null,
+                    before: t ? exactNumber(t.beforeExact) : null,
                     after: held,
                   })
                 : {}),

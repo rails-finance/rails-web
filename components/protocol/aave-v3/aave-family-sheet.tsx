@@ -33,6 +33,7 @@ import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount, type UsdCell } fr
 import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { aaveV3PriceNote } from "@/lib/aave-v3/price-notes";
+import { exactNumber } from "@/lib/utils/format";
 import type { GroupLane } from "@/components/shared/group-sheet";
 import {
   accountRatioProv,
@@ -664,7 +665,7 @@ export function aaveRowSheet({
       };
     });
     const assets: SheetRow[] = mine
-      .filter((b) => b.after && Number(b.after.value) > 0)
+      .filter((b) => b.after && exactNumber(b.after.value) > 0)
       .map((b) => ({
         key: `asset-${b.symbol}`,
         label: b.symbol,
@@ -680,7 +681,7 @@ export function aaveRowSheet({
             ? cellOf(
                 amountsUsd(
                   `The ${b.symbol} after this event, in USD`,
-                  [rowPriced(b.symbol, Number(b.after!.value), b.price, b.block)],
+                  [rowPriced(b.symbol, exactNumber(b.after!.value), b.price, b.block)],
                   { amountNote: "the balance the row states after the event", via: ROW_VIA },
                 ),
               )
@@ -689,7 +690,7 @@ export function aaveRowSheet({
       }));
     return {
       side,
-      icons: mine.filter((b) => b.after && Number(b.after.value) > 0).map((b) => b.symbol),
+      icons: mine.filter((b) => b.after && exactNumber(b.after.value) > 0).map((b) => b.symbol),
       carry: [],
       rows,
       assets,
