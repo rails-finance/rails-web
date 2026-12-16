@@ -226,6 +226,9 @@ const nextConfig: NextConfig = {
           "/ethereum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-rail-map/**"],
           "/base/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-base-rail-map/**"],
           "/arbitrum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-arbitrum-rail-map/**"],
+          // The Lido wallet page's `?fixture=`, a dev aid (lib/lido/history-fixture.ts).
+          "/ethereum/lido/[wallet]": ["./scripts/fixtures/lido-history/**"],
+          "/ethereum/lido/[wallet]/event/[eventId]": ["./scripts/fixtures/lido-history/**"],
           // The Liquity V2 map's `?fixture=`, a dev aid (ui-jobs 997).
           "/ethereum/liquity-v2/map/[address]": ["./scripts/fixtures/liquity-v2-rail-map/**"],
         },

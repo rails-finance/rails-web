@@ -28,6 +28,18 @@ export function railHoverRules() {
   return css.slice(at, end < 0 ? undefined : end);
 }
 
+/** A content .yaml file (content/<protocol>/*.yaml) as the module the app's loader makes of it. */
+const yamlContent = {
+  name: "yaml-content",
+  setup(build) {
+    const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+    build.onLoad({ filter: /\.yaml$/ }, (args) => ({
+      contents: `export default ${JSON.stringify(parseContent(readFileSync(args.path, "utf8")))};`,
+      loader: "js",
+    }));
+  },
+};
+
 /** The entry (a path under scripts/test) bundled for the browser. */
 export async function bundle(entry) {
   // tsx's own esbuild, found from tsx's real path (pnpm links it).
@@ -45,6 +57,7 @@ export async function bundle(entry) {
     // Next's modules read process.env beyond NODE_ENV; a page has none.
     banner: { js: 'var process = { env: { NODE_ENV: "production" } };' },
     logLevel: "silent",
+    plugins: [yamlContent],
   });
   return out.outputFiles[0].text;
 }
