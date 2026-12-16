@@ -29,7 +29,14 @@ import { changeText } from "@/components/shared/change-swap-value";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
-import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount, type UsdCell } from "@/lib/shared/sheet-usd-rows";
+import {
+  amountsUsd,
+  cellOf,
+  marketMoveUsd,
+  signedCents,
+  type PricedAmount,
+  type UsdCell,
+} from "@/lib/shared/sheet-usd-rows";
 import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { aaveV3PriceNote } from "@/lib/aave-v3/price-notes";
@@ -555,7 +562,7 @@ export function aaveFamilySheet({
         hasCollateral && roomPrev != null
           ? {
               text: changeText(roomUsd - roomPrev, (x) => sheetUsd(x)),
-              value: (roomUsd - roomPrev).toFixed(2),
+              value: signedCents(centsOf(roomUsd - roomPrev)),
               info: sinceProv("Still borrowable change"),
             }
           : null,

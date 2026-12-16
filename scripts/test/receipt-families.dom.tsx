@@ -78,6 +78,7 @@ import { LiquityV2RedemptionCard } from "@/components/protocol/liquity/redeemer-
 import { DelegateAdjustRunCard } from "@/components/protocol/liquity/delegate-adjust-run-card";
 import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
 import { CowAaveSwapCard } from "@/components/protocol/cow/cow-aave-swap-card";
+import { FlowMomentCard } from "@/components/shared/flow-moment-card";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 
@@ -303,11 +304,101 @@ ANSWERS.push([
         }
       : null,
 ]);
+// Aave V3's position-state read for an event (TX(90), TX(92)) and the transaction before it (TX(91), TX(93)), so the
+// sheet draws its Limits panel with each change since the previous event. The account's still-borrowable room is
+// $2,000.0987 after the event: $999.9013 down from the previous event's $3,000 (TX(90)), and no change from the same
+// room (TX(92)). Any other transaction's read is refused, as every Aave card's was before.
+const AAVE_PREV = { [TX(90)]: TX(91), [TX(92)]: TX(93) } as Record<string, string>;
+const WETH_ADDR = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+const USDC_ADDR = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+const aaveLeg = (before: string, after: string) => ({
+  before,
+  after,
+  scaledBefore: before,
+  scaledAfter: after,
+  index: "1" + "0".repeat(27),
+  rduBlock: 20_000_000,
+  rduTxHash: TX(1),
+  rduTimestamp: 1_750_000_000,
+  rate: "0",
+});
+const aaveAccount = (collateralBase: string) => {
+  // Debt $1,000 against the collateral at an 80% LTV and an 85% threshold.
+  const coll = Number(collateralBase) / 1e8;
+  return {
+    totalCollateralBase: collateralBase,
+    totalDebtBase: "100000000000",
+    ltvBps: 8000,
+    liquidationThresholdBps: 8500,
+    healthFactor: String(BigInt(Math.round(((coll * 0.85) / 1000) * 1e4)) * BigInt(10) ** BigInt(14)),
+  };
+};
+const aaveState = (tx: string, block: number, weth: [string, string], before: string, after: string) => ({
+  wallet: WALLET,
+  market: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+  marketKey: "core",
+  block,
+  txHash: tx,
+  txIndex: 0,
+  blockTimestamp: 1_750_000_000 + (block - 20_000_000) * 60,
+  complete: true,
+  reserves: [
+    {
+      reserve: WETH_ADDR,
+      symbol: "WETH",
+      decimals: 18,
+      supply: aaveLeg(...weth),
+      debt: aaveLeg("0", "0"),
+      collateral: { before: true, after: true },
+      priceBase: "250000000000",
+      ltvBps: 8000,
+      liquidationThresholdBps: 8500,
+      inEmode: false,
+    },
+    {
+      reserve: USDC_ADDR,
+      symbol: "USDC",
+      decimals: 6,
+      supply: aaveLeg("0", "0"),
+      debt: aaveLeg("1000000000", "1000000000"),
+      collateral: { before: false, after: false },
+      priceBase: "100000000",
+      ltvBps: 7500,
+      liquidationThresholdBps: 7800,
+      inEmode: false,
+    },
+  ],
+  emode: { before: 0, after: 0, categories: {} },
+  account: { before: aaveAccount(before), after: aaveAccount(after) },
+  sources: {
+    balances: "scaled-deltas",
+    settings: "pool-events",
+    market: "chain-read-at-block",
+    marketReadBlock: block,
+    poolRevision: null,
+  },
+  notes: [],
+});
+ANSWERS.push([
+  "/api/aave-v3/position-state",
+  (url) => {
+    const tx = url.searchParams.get("tx") ?? "";
+    const block = Number(url.searchParams.get("block"));
+    // The event withdraws 0.5 WETH; the previous transaction supplied the 2 WETH it starts from.
+    if (AAVE_PREV[tx]) return aaveState(tx, block, [wad("2"), wad("1.5")], "500000000000", "375012345678");
+    if (tx === TX(91)) return aaveState(tx, block, ["0", wad("2")], "0", "500000000000");
+    // The same room as the event leaves: the change is zero.
+    if (tx === TX(93)) return aaveState(tx, block, ["0", wad("2")], "0", "375012345678");
+    return undefined;
+  },
+]);
 window.fetch = async (input: RequestInfo | URL) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
   const hit = ANSWERS.find(([path]) => url.pathname === path);
-  return hit
-    ? new Response(JSON.stringify(hit[1](url)), { headers: { "content-type": "application/json" } })
+  // A handler with no answer for the request (undefined) refuses it as an unknown path does.
+  const body = hit?.[1](url);
+  return body !== undefined
+    ? new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
     : new Response("{}", { status: 404, headers: { "content-type": "application/json" } });
 };
 
@@ -327,6 +418,28 @@ export const CARDS: Record<string, () => ReactNode> = {
         supplyAfter: LONG2,
       }),
     } as never),
+  // A withdrawal read with the transaction before it: the sheet's Limits panel states each change since then.
+  ...Object.fromEntries(
+    [
+      ["aave-v3-prev", 90],
+      ["aave-v3-prev-flat", 92],
+    ].map(([key, n]) => [
+      key,
+      () =>
+        h(AaveV3CtEventCard, {
+          event: ev(n as number, "aave-v3", {
+            eventType: "withdraw",
+            amount: "0.5",
+            reserveSymbol: "WETH",
+            reserve: WETH_ADDR,
+            supplyBefore: "2",
+            supplyAfter: "1.5",
+          }),
+          market: "core",
+          previous: { blockNumber: 20_000_000 + (n as number) - 50, txHash: TX((n as number) + 1) },
+        } as never),
+    ]),
+  ),
   "aave-v3-liquidation": () =>
     h(AaveV3CtEventCard, {
       event: ev(2, "aave-v3", {
@@ -764,22 +877,27 @@ CARDS["ledger-today"] = () => h(TodayPricesProvider, null, h(TodayPrices, { chil
 /** A group's merged debt side in dollars alone, drawn with the explanation's "went from … to …" bullet
  *  (sheetSideBullets): the bullet echoes the sheet's before and total on their cents. */
 const usdSide = (cents: number, what: string) => ({ text: sheetUsd(cents), cents, info: testProv(`${what}, in USD.`) });
-const RUN_USD_SHEET: EventSheet = {
+const runUsdSheet = (before: number, after: number): EventSheet => ({
   sides: [
     {
       side: "debt",
       icons: [],
       carry: [
-        { key: "last", label: "Last event", usd: usdSide(1990.8, "Debt at the last event") },
+        {
+          key: "last",
+          label: "Last event",
+          usd: usdSide(Math.round((before - 10) * 100) / 100, "Debt at the last event"),
+        },
         { key: "interest", label: "Interest", usd: usdSide(10, "Interest since the last event") },
       ],
-      before: { key: "before", label: "Before", usd: usdSide(2000.8, "Debt before these events") },
+      before: { key: "before", label: "Before", usd: usdSide(before, "Debt before these events") },
       rows: [],
-      total: usdSide(2201.21, "Debt after these events"),
+      total: usdSide(after, "Debt after these events"),
     },
   ],
   panels: [],
-};
+});
+const RUN_USD_SHEET = runUsdSheet(2000.8, 2201.21);
 function RunUsdCard() {
   const slots: EventCardSlots = {
     event: { id: "run-usd", family: "test", txHash: TX(80), blockNumber: 20_000_080, timestamp: 1_750_002_880 },
@@ -801,6 +919,100 @@ function RunUsdCard() {
   return h(EventCard, { slots, avatar: null, detailOpen: true });
 }
 CARDS["run-usd"] = () => h(RunUsdCard);
+
+/** The quiet-day moment card (flow-moment-card.tsx) at the close of a day between events: two collateral assets at
+ *  the day's prices, WETH grown by its index (its held and interest rows), and a BOLD debt at its $1 face built at
+ *  its rate. Each dollar cell keys on its cents, the face cell on its token figure. `unit`: the model's figures are
+ *  USDC units (a FlowUnit), and the cells key on the units they print. */
+const MOMENT_DAY = 20_010;
+const momentRow = (side: "collateral" | "debt", symbol: string, amount: number, usd: number, price: number) => ({
+  side,
+  symbol,
+  amount,
+  usd,
+  priced: { day: MOMENT_DAY, series: true, price, block: 20_000_010 },
+});
+const momentAsset = (
+  side: "collateral" | "debt",
+  symbol: string,
+  f: { recorded: number; tokens: number; usd: number | null; price: number | null; rowUsd: number; rowPrice: number },
+  g?: { interest: number; interestUsd: number; heldUsd: number; anchor: number; index: number },
+) => ({
+  symbol,
+  recorded: f.recorded,
+  tokens: f.tokens,
+  usd: f.usd,
+  price: f.price,
+  row: momentRow(side, symbol, f.tokens, f.rowUsd, f.rowPrice),
+  grown: g
+    ? {
+        recorded: f.recorded,
+        recordedDay: MOMENT_DAY - 5,
+        anchor: g.anchor,
+        index: g.index,
+        indexDay: MOMENT_DAY,
+        basis: "reserve-data",
+      }
+    : null,
+  interest: g?.interest ?? null,
+  interestUsd: g?.interestUsd ?? null,
+  heldUsd: g ? g.heldUsd : f.usd,
+});
+function momentFixture(unit: boolean) {
+  // In a unit model every figure is the token in 10^-6 units.
+  const k = unit ? 1e6 : 1;
+  const weth = momentAsset(
+    "collateral",
+    "WETH",
+    { recorded: 1.2, tokens: 1.234567, usd: 3086.42 * k, price: 2500, rowUsd: 3086.42 * k, rowPrice: 2500 },
+    { interest: 0.034567, interestUsd: 86.42 * k, heldUsd: 3000 * k, anchor: 1, index: 1.028805833333 },
+  );
+  const wsteth = momentAsset("collateral", "wstETH", {
+    recorded: 0.8,
+    tokens: 0.8,
+    usd: 2320.1 * k,
+    price: 2900.125,
+    rowUsd: 2320.1 * k,
+    rowPrice: 2900.125,
+  });
+  const bold = momentAsset("debt", "BOLD", {
+    recorded: 2000.8,
+    tokens: 2001.123456,
+    usd: null,
+    price: null,
+    rowUsd: 2001.12,
+    rowPrice: 1.000161714,
+  });
+  const moment = {
+    endTs: (MOMENT_DAY + 1) * 86_400 - 1,
+    day: MOMENT_DAY,
+    stop: 10,
+    lastDay: MOMENT_DAY - 5,
+    nextDay: null,
+    last: null,
+    accrual: { rate: 5.9, seconds: 5 * 86_400, factor: 1.000161714 },
+    sides: {
+      collateral: { assets: [weth, wsteth], face: false, priced: true, held: 5406.52 * k },
+      debt: { assets: [bold], face: !unit, priced: true, held: 2001.123456 * k },
+    },
+  };
+  const model = {
+    ...(unit ? { unit: { symbol: "USDC", scale: 6 } } : {}),
+    buckets: [
+      { key: "supply", label: "Supplied", side: "collateral", dir: "in" },
+      { key: "borrow", label: "Borrowed", side: "debt", dir: "in" },
+    ],
+    start: (MOMENT_DAY - 10) * 86_400_000,
+    ticks: [],
+    daily: true,
+    labels: { collateral: "Collateral", debt: "Debt" },
+    words: { moment: unit ? {} : { face: ["debt"] } },
+  };
+  return { moment, model };
+}
+for (const unit of [false, true])
+  CARDS[unit ? "flow-moment-unit" : "flow-moment"] = () =>
+    h(FlowMomentCard, { ...momentFixture(unit), prev: null, next: null, today: MOMENT_DAY + 3, flash: false } as never);
 
 CARDS["frankencoin-challenge"] = () =>
   h(FrankencoinEventCard, {
@@ -1008,6 +1220,56 @@ CARDS["liquity-v2"] = () =>
           collChangeFromOperation: wad(LONG),
         },
       },
+    }),
+  } as never);
+
+// A Liquity V2 adjust after a batched event (its batch's management fee known), with an upfront fee: the sheet's carry
+// rows (the interest, its split into interest and fee, the debt before this event) and the upfront fee's row each
+// state their dollars under receipts in dollars.
+const LQ_FEE = "1.987654321098765432";
+const LQ_MOVE = "1000.123456789012345678";
+const lqOp = (move: string, fee: string) => ({
+  annualInterestRate: 5,
+  debtIncreaseFromRedist: 0,
+  debtIncreaseFromUpfrontFee: Number(fee),
+  debtChangeFromOperation: Number(move),
+  collIncreaseFromRedist: 0,
+  collChangeFromOperation: 0,
+  raw: {
+    annualInterestRate: "50000000000000000",
+    debtIncreaseFromRedist: "0",
+    debtIncreaseFromUpfrontFee: wad(fee),
+    debtChangeFromOperation: wad(move),
+    collIncreaseFromRedist: "0",
+    collChangeFromOperation: "0",
+  },
+});
+const lqTrove = (n: number, before: [string, string], after: [string, string], f: Record<string, unknown>) =>
+  ev(n, "liquity-v2-troves", {
+    eventType: "trove",
+    operation: "adjustTrove",
+    troveId: "1",
+    collateralType: "WETH",
+    collateralPrice: 2500,
+    protocolName: "liquity-v2",
+    assetType: "BOLD",
+    stateBefore: lqState(...before),
+    stateAfter: lqState(...after),
+    isInBatch: false,
+    isZombieTrove: false,
+    blockGrouping: { isGrouped: false, sameBlockCount: 1, sameBlockIndex: 1 },
+    ...f,
+  });
+CARDS["liquity-v2-carry"] = () =>
+  h(LiquityEventCard, {
+    // The debt after: 2,000.8 before, 0.6 accrued (0.5 interest, 0.1 fee at 5% and 1%), the move and the fee.
+    event: lqTrove(95, ["2000.8", "1.5"], ["3003.511111110111111110", "1.5"], {
+      troveOperation: lqOp(LQ_MOVE, LQ_FEE),
+    }),
+    previousEvent: lqTrove(94, ["1000", "1.5"], ["2000.8", "1.5"], {
+      isInBatch: true,
+      batchUpdate: { annualManagementFee: 1 },
+      troveOperation: lqOp("1000.8", "0"),
     }),
   } as never);
 
@@ -1853,9 +2115,17 @@ function sheetSiteOf(el: HTMLElement | null): string | null {
 
 (window as unknown as { probe: unknown }).probe = {
   cards: Object.keys(CARDS).flatMap((k) => [`${k}|page`, `${k}|timeline`]),
+  /** The "went from … to …" bullets a run's dollars-only debt side gives, from `before` to `after` (cents). */
+  runBullets(before: number, after: number) {
+    return sheetSideBullets(runUsdSheet(before, after), new Set()).length;
+  },
   notRendered: NOT_RENDERED,
   arm() {
     provInspector.setArmed(true);
+  },
+  /** The inspector off, so a click reaches the card (a value's swap to its change). */
+  disarm() {
+    provInspector.setArmed(false);
   },
   /** The pinned card registry's entries, and whether it keys event-scoped. */
   entries() {

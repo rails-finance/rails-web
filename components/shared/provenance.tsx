@@ -42,6 +42,7 @@ import { LinkedValue } from "@/components/shared/linked-value";
 import { explorerPageOf } from "@/lib/shared/chains";
 import { DustToggle } from "@/components/shared/dust-reserves";
 import { untracedInputs } from "@/lib/shared/prov-untraced";
+import { notationApplies } from "@/lib/shared/prov-notation";
 import { resolveClass, weakestClass } from "@/lib/shared/prov-class";
 import { entrySig } from "@/lib/shared/prov-signature";
 import { receiptKeyAmong, receiptKeysAmong, type KeyedFigure, type LocatedTargets } from "@/lib/shared/receipt-key";
@@ -631,13 +632,6 @@ function ProvModal({ ariaLabel, onClose, children }: { ariaLabel: string; onClos
   );
 }
 
-/** Whether a receipt's exact value is a figure (the notation modal's subject),
- *  not a name or an address. */
-function isFigure(value: string): boolean {
-  const t = value.replace(/[−+$,%\s]/g, "");
-  return t !== "" && !/x/i.test(t) && Number.isFinite(Number(t));
-}
-
 /** Names the ACTUAL adjustment the compact form made to this value — the
  *  direction and size of the rounding — not just the general rule. */
 function NotationModal({ display, exact, onClose }: { display: string; exact: string; onClose: () => void }) {
@@ -774,8 +768,9 @@ export function ProvReceipt({
   const compacted = Boolean(display && display !== value);
   // The notation (?) explains a figure's compact or rounded form; a name or an
   // address shown short is no figure, and its receipt's leaves say where the
-  // name comes from.
-  const figure = compacted && isFigure(value);
+  // name comes from. A dollar face in whole dollars has its cents printed
+  // beneath it, so it takes no link (lib/shared/prov-notation.ts).
+  const figure = notationApplies(display, value);
   // Dedup: the popover's head already carries the name, the value and
   // the ticker, so the summary sheds its leading name clause (the head's label),
   // and an "asset" leaf that just echoes the head's ticker drops.

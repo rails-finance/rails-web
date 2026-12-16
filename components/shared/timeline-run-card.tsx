@@ -733,10 +733,13 @@ export function sheetFig(f: SheetFigure, symbol?: string): ReactNode {
  *  side the group left where it found it says nothing. */
 export function sheetSideBullets(sheet: EventSheet | undefined, covered: Set<string>): ReactNode[] {
   const W = GROUP_EXPLANATION_WORDS;
+  // Dollar figures compare their cents: $2,000.80 and $2,001.10 both read $2,001.
   const same = (x: SheetFigure, y: SheetFigure) =>
     x.value != null && y.value != null
       ? exactNumber(x.value) === exactNumber(y.value)
-      : typeof x.text === "string" && x.text === y.text;
+      : x.cents != null && y.cents != null
+        ? x.cents === y.cents
+        : typeof x.text === "string" && x.text === y.text;
   const out: ReactNode[] = [];
   for (const s of sheet?.sides ?? []) {
     const key = s.id ?? s.side;

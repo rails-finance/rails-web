@@ -328,6 +328,24 @@ const REPEATS = {
     ["Paid to the owner", "1.358024679135802467"],
     ["Other Troves' surplus", "0.123456789012345678"],
   ],
+  // The sheet's dollar figures repeat in its phone column.
+  "aave-v3-prev": [["The WETH this transaction moved, in USD", "−$1,250.00"]],
+  "aave-v3-prev-flat": [["The WETH this transaction moved, in USD", "−$1,250.00"]],
+  "flow-moment|page": [
+    ["WETH held at the close", "$3,086.42"],
+    ["WETH interest to the close", "$86.42"],
+    // A $1-face debt's dollar cell is its amount's figure.
+    ["BOLD owed at the close", "2,001.12"],
+  ],
+  "flow-moment-unit|page": [["WETH held at the close", "3,086.420000"]],
+  "liquity-v2-carry": [["Upfront Borrowing Fee (BOLD) added to the debt by this event", "$1.99"]],
+  // The carry rows draw on the event page's sheet.
+  "liquity-v2-carry|page": [
+    ["Interest and batch management fee since the previous event, in US", "$0.60"],
+    ["Interest since the previous event, in US dollars", "$0.50"],
+    ["Batch management fee since the previous event, in US dollars", "$0.10"],
+    ["Debt (BOLD) immediately before this event, in US dollars", "$2,001.40"],
+  ],
   "cow-aave-swap|timeline": [
     ["Received beyond the limit signed", "12.35"],
     ["Fees in the trade's price", "2.35"],
@@ -357,6 +375,8 @@ const NO_REPEATS = {
   "cow-aave-swap|page": "the page's title is the sentence: each figure registers once, in its cell",
   "lido-": "the event page states each figure once (the row's amount repeats on its timeline row)",
   "ledger-today": "two ledger cells built from two stats: one site per label by construction",
+  "flow-moment|timeline": "the row's sheet states each side's total once, with no breakdown",
+  "flow-moment-unit|timeline": "as flow-moment|timeline",
 };
 
 /** The expected repeats for one drawn card, and whether it is named as stating none. */
@@ -725,6 +745,132 @@ test("MakerDAO's debt before and after the event, each $2,201 on the sheet, key 
     for (const e of total) assert.ok(!lastKeys.has(e.key), `${e.label} = ${e.value} keys as the debt before: ${e.key}`);
   } finally {
     await browser.close();
+  }
+});
+
+/** The browser page the families' cards draw on, armed. */
+async function familiesPage(t) {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) {
+    t.skip("no Chromium to launch");
+    return null;
+  }
+  const js = await bundle("receipt-families.dom.tsx");
+  const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+  const { page } = await openPage(browser, { html, js });
+  await page.evaluate(() => window.probe.arm());
+  return { browser, page };
+}
+
+/** Each sheet site's figures on one card, as `<site> <face> = <value> <symbol>`, sorted. */
+const sheetFigures = (entries, face) =>
+  [
+    ...new Set(
+      entries
+        .filter((e) => e.sheet && face.test(e.display))
+        .map((e) => `${e.sheet} ${e.display} = ${e.value}${e.symbol ? ` ${e.symbol}` : ""}`),
+    ),
+  ].sort();
+
+test("the quiet-day moment card keys each dollar cell on its cents, and a token-unit model's on its units", async (t) => {
+  const run = await familiesPage(t);
+  if (!run) return;
+  try {
+    const usd = await collectFamilyCard(run.page, "flow-moment|page");
+    assert.equal(usd.error, undefined);
+    assert.deepEqual(sheetFigures(usd.entries, /\$/), [
+      // A $1-face debt's dollars are its amount, under the amount's receipt.
+      "collateral/asset-WETH $3,086 = $3,086.42",
+      "collateral/asset-WETH-held $3,000 = $3,000.00",
+      "collateral/asset-WETH-interest $86 = $86.42",
+      "collateral/asset-wstETH $2,320 = $2,320.10",
+      "collateral/total $5,407 = $5,406.52",
+      "debt/asset-BOLD $2,001 = 2,001.12 BOLD",
+      "debt/total $2,001 = $2,001.12",
+    ]);
+    const unit = await collectFamilyCard(run.page, "flow-moment-unit|page");
+    assert.equal(unit.error, undefined);
+    assert.deepEqual(sheetFigures(unit.entries, / USDC$/), [
+      "collateral/asset-WETH 3,086.420000 USDC = 3,086.420000 USDC",
+      "collateral/asset-WETH-held 3,000.000000 USDC = 3,000.000000 USDC",
+      "collateral/asset-WETH-interest 86.420000 USDC = 86.420000 USDC",
+      "collateral/asset-wstETH 2,320.100000 USDC = 2,320.100000 USDC",
+      "collateral/total 5,406.520000 USDC = 5,406.520000 USDC",
+    ]);
+  } finally {
+    await run.browser.close();
+  }
+});
+
+test("a run's dollars-only side states its move where the cents differ, though the whole dollars agree", async (t) => {
+  const run = await familiesPage(t);
+  if (!run) return;
+  try {
+    const bullets = (before, after) => run.page.evaluate(([b, a]) => window.probe.runBullets(b, a), [before, after]);
+    // $2,000.80 and $2,001.10 both read $2,001.
+    assert.equal(await bullets(2000.8, 2001.1), 1);
+    assert.equal(await bullets(2000.8, 2201.21), 1);
+    assert.equal(await bullets(2000.8, 2000.8), 0);
+  } finally {
+    await run.browser.close();
+  }
+});
+
+test("Aave V3's still-borrowable change since the previous event keys on its signed cents", async (t) => {
+  const run = await familiesPage(t);
+  if (!run) return;
+  try {
+    const want = { "aave-v3-prev|page": ["▼ $1,000", "−$999.90"], "aave-v3-prev-flat|page": ["No change", "$0.00"] };
+    for (const [card, [face, value]] of Object.entries(want)) {
+      const sec = run.page.locator(`[data-family-card="${card}"]`);
+      const swap = sec.locator('button[aria-label="Still borrowable: show the change since the previous event"]');
+      await swap.waitFor({ state: "attached", timeout: 5000 });
+      // The inspector takes a click while armed: the swap is the card's.
+      await run.page.evaluate(() => window.probe.disarm());
+      await swap.click({ force: true });
+      await run.page.evaluate(() => window.probe.arm());
+      await sec.locator("[data-prov-pickable]").first().click({ force: true });
+      const r = await run.page.evaluate(() => window.probe.entries());
+      const got = r.entries
+        .filter((e) => e.label.startsWith("Still borrowable change"))
+        .map((e) => `${e.display} = ${e.value}`);
+      assert.deepEqual(got, [`${face} = ${value}`], card);
+    }
+  } finally {
+    await run.browser.close();
+  }
+});
+
+/** Liquity V2's and the forks' cards. */
+const LIQUITY_SHEETS = /^(liquity-v2|asymmetry|basedollar|ebisu)(-|\||$)/;
+
+test("Liquity V2's and the forks' sheets state each dollar figure under a dollar receipt, and the upfront fee under one named for it", async (t) => {
+  const run = await familiesPage(t);
+  if (!run) return;
+  try {
+    const cards = (await run.page.evaluate(() => window.probe.cards)).filter((c) => LIQUITY_SHEETS.test(c));
+    const failures = [];
+    const fees = new Set();
+    for (const card of cards) {
+      const r = await collectFamilyCard(run.page, card);
+      const sheet = r.entries.filter((e) => e.sheet && !e.sheet.startsWith("note/"));
+      // A receipt that names a token figure on the sheet states no dollar face.
+      const tokenLabels = new Set(sheet.filter((e) => !DOLLAR_FACE.test(e.display)).map((e) => e.label));
+      for (const e of sheet)
+        if (DOLLAR_FACE.test(e.display) && tokenLabels.has(e.label))
+          failures.push(`${card} ${e.sheet}: ${e.display} under the token receipt "${e.label}"`);
+      for (const e of sheet) if (e.sheet === "debt/upfront-fee" && DOLLAR_FACE.test(e.display)) fees.add(e.label);
+    }
+    assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
+    // The upfront fee's dollars on Liquity V2 (liquity-v2-carry) and a fork (basedollar-operation).
+    // A long label is cut at its width: each is read to its ", in US".
+    assert.deepEqual([...fees].map((l) => l.replace(/, in US.*$/, ", in US")).sort(), [
+      "Upfront Borrowing Fee (BD) added to the debt by this event, in US",
+      "Upfront Borrowing Fee (BOLD) added to the debt by this event, in US",
+    ]);
+  } finally {
+    await run.browser.close();
   }
 });
 

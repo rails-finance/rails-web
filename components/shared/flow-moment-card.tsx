@@ -23,7 +23,7 @@ import { fmtPositionAmount } from "@/components/shared/position-row";
 import { usdShown } from "@/lib/shared/usd-display";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { dayStamp, type LedgerProvs } from "@/components/shared/event-ledger";
-import { SHEET_NO_USD, type EventSheet, type SheetSide } from "@/components/shared/event-sheet";
+import { SHEET_NO_USD, type EventSheet, type SheetFigure, type SheetSide } from "@/components/shared/event-sheet";
 import { signedTokens, signedUsd, type Ledger, type LedgerRow } from "@/lib/shared/event-ledger";
 import { fmtTokens, tokenDecimals } from "@/lib/shared/flow-focus";
 import { wholeUsd } from "@/lib/shared/flows-sum";
@@ -480,6 +480,13 @@ export function FlowMomentCard({
     const multi = s.assets.length > 1;
     const built = s.assets.map((a) => ({ a, ...assetLedger(side, a) }));
     const shownFor = (a: MomentAsset) => a.usd != null && usdShown(a.usd);
+    // A dollar cell keys on its dollar number to the cent (ui-jobs 1047); in a token unit (FlowUnit) the cell prints
+    // the token, and keys on the units it prints.
+    const unit = unitOf(model, side);
+    const usdFig = (text: string, info: Provenance | undefined, v: number): SheetFigure =>
+      unit
+        ? { text, info, value: text.slice(0, -` ${unit.symbol}`.length), symbol: unit.symbol }
+        : { text, info, cents: centsOf(v) };
     // The side's total: each asset's shown product, summed (ui-jobs 743).
     const totalProv =
       usd != null
@@ -492,8 +499,15 @@ export function FlowMomentCard({
     const carry: SheetSide["carry"] = built.map(({ a, ledger: l, provs }) => {
       const held = l.rows.find((r) => r.role === "flow");
       const interest = l.rows.find((r) => r.role === "interest");
+      // The held row's dollars are the recorded balance's where interest grew it, as its face's are.
       const usdOf = (r: LedgerRow | undefined) =>
-        r?.usd && shownFor(a) ? { text: r.usd.text, info: provs.usd?.(r) } : undefined;
+        r?.usd && shownFor(a)
+          ? usdFig(
+              r.usd.text,
+              provs.usd?.(r),
+              r.role === "interest" ? a.interestUsd! : a.interestUsd != null ? a.heldUsd! : a.usd!,
+            )
+          : undefined;
       return {
         key: `asset-${a.symbol}`,
         label: a.symbol,
@@ -501,9 +515,15 @@ export function FlowMomentCard({
         amount: { text: l.tokens?.after ?? fmtPositionAmount(a.tokens), symbol: a.symbol, info: provs.totalTokens },
         usd:
           l.usd && shownFor(a)
-            ? { text: l.usd.after, info: provs.totalUsd ?? totalProv }
+            ? usdFig(l.usd.after, provs.totalUsd ?? totalProv, a.usd!)
             : s.face
-              ? { text: wholeUsd(a.tokens, unitOf(model, side)), info: provs.totalTokens }
+              ? // At its $1 face the dollars are the tokens: the amount's figure, under its receipt.
+                {
+                  text: wholeUsd(a.tokens, unit),
+                  info: provs.totalTokens,
+                  value: l.tokens?.after ?? fmtPositionAmount(a.tokens),
+                  symbol: a.symbol,
+                }
               : undefined,
         sub: interest
           ? [
@@ -539,9 +559,9 @@ export function FlowMomentCard({
       built.length === 0
         ? { none: "none" }
         : faceUsd != null
-          ? { text: wholeUsd(faceUsd, unitOf(model, side)), info: totalProv }
+          ? usdFig(wholeUsd(faceUsd, unit), totalProv, faceUsd)
           : usd != null && (multi || shownFor(built[0].a))
-            ? { text: wholeUsd(usd, unitOf(model, side)), info: totalProv }
+            ? usdFig(wholeUsd(usd, unit), totalProv, usd)
             : !multi
               ? SHEET_NO_USD
               : {

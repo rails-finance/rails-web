@@ -312,7 +312,15 @@ export function liquityForkSheet({
     rows: collRows,
     total:
       collAfter === 0
-        ? { text: "$0", info: provs.collAfterProv(coords, ctx.origin?.coll), value: "0" }
+        ? {
+            text: "$0",
+            cents: 0,
+            info: {
+              kind: "derived",
+              summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
+              inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
+            },
+          }
         : collAfterUsd != null && price != null
           ? priceCell("Collateral after this event, in USD", collAt(collAfter), FORK_O)
           : { none: WORDS.unread },
@@ -354,7 +362,15 @@ export function liquityForkSheet({
         info: provs.upfrontFeeProv(coords, { fee: op!.debtUpfrontFee }),
         value: exactAbs(op!.debtUpfrontFee),
       },
-      usd: { ...faceParts(upfrontFee), info: faceUsdProv(debtSym, upfrontFee, "after") },
+      usd: {
+        ...faceParts(upfrontFee),
+        info: {
+          kind: "derived",
+          summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The ${debtSym} at its $1 face.`,
+          formula: "upfront fee × $1",
+          inputs: faceRows(debtSym, upfrontFee, { label: "upfront fee" }),
+        },
+      },
       tip: TIP.debtUpfront,
     });
   if (redistDebt >= FORK_DEBT_DUST_FLOAT)
