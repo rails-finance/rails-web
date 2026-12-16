@@ -30,13 +30,17 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export interface LiquityV1EventPageInput extends EventPageSlot {
   wallet: string;
+  /** The CollSurplusPool credit in wei the event page holds for a full redemption: the card's read. */
+  surplusRaw?: string | null;
 }
 
 /** The event's title: T1's word and the amounts its head states (an open's and
  *  adjust's verbs on each axis, a redemption's cleared LUSD and reduced ETH, a
  *  liquidation's seized and cleared, a close's repaid debt). Also read on the
- *  server. */
-export function liquityV1EventTitle(event: BaseActivityEvent): EventTitle {
+ *  server. `surplusRaw`, the card's CollSurplusPool read, sets a full
+ *  redemption's ETH taken as the card's head states it; without it the figure
+ *  is the LUSD redeemed over the price at the block. */
+export function liquityV1EventTitle(event: BaseActivityEvent, surplusRaw?: string | null): EventTitle {
   if (!isLiquityV1Event(event)) return makeEventTitle(event, event.actionLabel, []);
   const ctx = event.context.data;
   const isRedemption = ctx.eventType === "redemption";
@@ -47,7 +51,7 @@ export function liquityV1EventTitle(event: BaseActivityEvent): EventTitle {
   const perAxis = isOpen || isAdjust;
   const coll = Number(ctx.collDelta) || 0;
   const debt = Number(ctx.debtDelta) || 0;
-  const split = redemptionSplit(ctx);
+  const split = redemptionSplit(ctx, surplusRaw);
 
   const collAmount: EventTitleAmount | null =
     coll === 0
@@ -122,9 +126,9 @@ export function liquityV1EventPageDescription(wallet: string, timestamp: number)
 }
 
 export const liquityV1Explorer: ExplorerAdapter<LiquityV1EventPageInput> = {
-  eventPage: ({ wallet, event, ...slot }) => ({
+  eventPage: ({ wallet, event, surplusRaw, ...slot }) => ({
     heading: liquityV1EventHeading(event),
-    title: liquityV1EventTitle(event),
+    title: liquityV1EventTitle(event, surplusRaw),
     facts: [
       { key: "market", label: WORDS.market, value: WORDS.market_value },
       {

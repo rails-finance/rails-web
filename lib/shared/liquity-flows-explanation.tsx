@@ -91,6 +91,9 @@ export interface LiquityV1FlowsNoteProps {
   life: { n: number; of: number } | null;
   /** The gas the owner's own transactions paid (lib/liquity-v1/flows.ts). */
   gas?: { eth: number; txs: number; unread: number };
+  /** The full redemption that closed the life has its surplus on the block price: no CollSurplusPool read
+   *  (lib/liquity-v1/flows.ts). */
+  surplusOnBlockPrice?: boolean;
 }
 
 const fmtGasEth = (eth: number): string => (eth < 0.001 ? eth.toFixed(6) : eth.toFixed(4));
@@ -103,6 +106,7 @@ export function LiquityV1FlowsNote({
   redistributions,
   life,
   gas,
+  surplusOnBlockPrice,
 }: LiquityV1FlowsNoteProps): ReactNode {
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
   return (
@@ -113,6 +117,8 @@ export function LiquityV1FlowsNote({
         Recovery Mode liquidation or a redemption that cancelled the last of the debt closed the Trove). Each flow is
         valued at Liquity&apos;s ETH price at its block, so the last line, Market move, is the change in ETH&apos;s
         price since each flow.
+        {surplusOnBlockPrice &&
+          " The surplus the closing redemption left is the collateral less the ETH taken from the Trove, which is the LUSD redeemed divided by the PriceFeed price at its block."}
       </p>
       <p>
         The debt side adds up to what the Trove owes, in LUSD at its $1 face: borrowed, plus the borrowing fees, the 200

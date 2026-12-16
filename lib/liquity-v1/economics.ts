@@ -4,7 +4,8 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLiquityV1Event } from "@/lib/shared/types/event-shape";
-import { redemptionSplit } from "@/lib/liquity-v1/event-figures";
+import type { Provenance } from "@/components/shared/provenance";
+import { fmtEth, fmtLusd, fmtUsd, redemptionSplit } from "@/lib/liquity-v1/event-figures";
 
 /** A Trove life's redemptions, from the rows that carry a price: the LUSD the
  *  redeemers paid in, the ETH they took, and that ETH's value at each
@@ -17,11 +18,23 @@ export interface LiquityV1RedemptionTotals {
   ethValueAtRedemption: number;
   /** Reserves burned by full redemptions (LUSD). */
   reserveBurned: number;
+  /** A full redemption's ETH taken is the LUSD redeemed over the PriceFeed price at its block: the page holds no
+   *  CollSurplusPool read for it. */
+  onBlockPrice: boolean;
 }
 
+/** The CollSurplusPool read the page holds for the life's closing transaction: its credit in wei. */
+export interface LiquityV1SurplusCredit {
+  tx: string;
+  raw: string;
+}
+
+/** `surplus`, the read the card takes for the same transaction: a full redemption's ETH taken is the collateral less
+ *  its credit, the split the card draws (`redemptionSplit`). */
 export function liquityV1RedemptionTotals(
   events: BaseActivityEvent[] | undefined,
   epoch: number | null,
+  surplus?: LiquityV1SurplusCredit | null,
 ): LiquityV1RedemptionTotals | null {
   if (!events) return null;
   const t: LiquityV1RedemptionTotals = {
@@ -30,14 +43,17 @@ export function liquityV1RedemptionTotals(
     ethTaken: 0,
     ethValueAtRedemption: 0,
     reserveBurned: 0,
+    onBlockPrice: false,
   };
   for (const ev of events) {
     if (!isLiquityV1Event(ev)) continue;
     const ctx = ev.context.data;
     if (ctx.eventType !== "redemption") continue;
     if (epoch != null && ctx.epoch != null && ctx.epoch !== epoch) continue;
-    const split = redemptionSplit(ctx);
+    const read = surplus && ev.txHash?.toLowerCase() === surplus.tx.toLowerCase() ? surplus.raw : null;
+    const split = redemptionSplit(ctx, read);
     if (!split) return null;
+    if (split.ethFrom === "price") t.onBlockPrice = true;
     t.count += 1;
     t.lusdRedeemed += split.lusdRedeemed;
     t.ethTaken += split.ethToRedeemer;
@@ -45,4 +61,52 @@ export function liquityV1RedemptionTotals(
     t.reserveBurned += split.reserveBurned;
   }
   return t.count > 0 ? t : null;
+}
+
+/** Where the page holds no CollSurplusPool read for a full redemption, its ETH taken is the price-path figure the
+ *  card's receipt states before the read lands (lib/liquity-v1/event-provenance.ts, `redemptionLegProv`). */
+export const ON_BLOCK_PRICE =
+  " The full redemption's ETH taken from the Trove is the LUSD redeemed divided by the PriceFeed price at its block.";
+
+/** The redemption net outcome's figures and receipts: the net at each redemption's price, and at the latest
+ *  block's price where the page has it (lib/liquity-v1/economics-explanation.tsx draws them). */
+export function liquityV1RedemptionOutcomeProvs(
+  t: LiquityV1RedemptionTotals,
+  priceNow?: number | null,
+): { netThen: number; netNow: number | null; thenProv: Provenance; nowProv: Provenance | null } {
+  const onBlock = t.onBlockPrice ? ON_BLOCK_PRICE : "";
+  const netThen = t.lusdRedeemed - t.ethValueAtRedemption;
+  const thenProv: Provenance = {
+    kind: "derived",
+    summary:
+      "Redemption net outcome — the LUSD the redeemers paid in, counted at $1, less the ETH they took valued at the PriceFeed price at each redemption's block." +
+      onBlock,
+    formula: "LUSD redeemed − ETH taken × price at each redemption",
+    inputs: [
+      { label: "LUSD redeemed", value: fmtLusd(t.lusdRedeemed), kind: "chain-derived" },
+      {
+        label: "ETH taken, at redemption prices",
+        value: fmtUsd(t.ethValueAtRedemption),
+        kind: "chain-derived",
+        pclass: "oracle",
+      },
+    ],
+  };
+  const netNow = priceNow != null && priceNow > 0 ? t.lusdRedeemed - t.ethTaken * priceNow : null;
+  const nowProv: Provenance | null =
+    netNow != null
+      ? {
+          kind: "derived",
+          summary:
+            "Redemption net outcome at the latest block's price — the LUSD the redeemers paid in, counted at $1, less the ETH they took valued at the PriceFeed price at the latest block." +
+            onBlock,
+          formula: "LUSD redeemed − ETH taken × price now",
+          inputs: [
+            { label: "LUSD redeemed", value: fmtLusd(t.lusdRedeemed), kind: "chain-derived" },
+            { label: "ETH taken", value: fmtEth(t.ethTaken), kind: "chain-derived" },
+            { label: "price now", value: fmtUsd(priceNow as number), kind: "chain", pclass: "oracle" },
+          ],
+        }
+      : null;
+  return { netThen, netNow, thenProv, nowProv };
 }
