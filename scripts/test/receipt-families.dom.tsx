@@ -47,7 +47,8 @@ import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-
 import { liquityV1HeadSpec } from "@/components/protocol/liquity-v1/liquity-v1-event-header";
 import { useLiquityV1Opened } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
 import { useLiquityV1Sheet } from "@/components/protocol/liquity-v1/liquity-v1-sheet";
-import { EventSheetView } from "@/components/shared/event-sheet";
+import { EventSheetView, sheetUsd, type EventSheet } from "@/components/shared/event-sheet";
+import { sheetSideBullets } from "@/components/shared/timeline-run-card";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
@@ -743,6 +744,47 @@ function LedgerTodayCard() {
   return h(EventCard, { slots, avatar: null, detailOpen: true });
 }
 CARDS["ledger-today"] = () => h(TodayPricesProvider, null, h(TodayPrices, { children: h(LedgerTodayCard) }));
+
+/** A group's merged debt side in dollars alone, drawn with the explanation's "went from … to …" bullet
+ *  (sheetSideBullets): the bullet echoes the sheet's before and total on their cents. */
+const usdSide = (cents: number, what: string) => ({ text: sheetUsd(cents), cents, info: testProv(`${what}, in USD.`) });
+const RUN_USD_SHEET: EventSheet = {
+  sides: [
+    {
+      side: "debt",
+      icons: [],
+      carry: [
+        { key: "last", label: "Last event", usd: usdSide(1990.8, "Debt at the last event") },
+        { key: "interest", label: "Interest", usd: usdSide(10, "Interest since the last event") },
+      ],
+      before: { key: "before", label: "Before", usd: usdSide(2000.8, "Debt before these events") },
+      rows: [],
+      total: usdSide(2201.21, "Debt after these events"),
+    },
+  ],
+  panels: [],
+};
+function RunUsdCard() {
+  const slots: EventCardSlots = {
+    event: { id: "run-usd", family: "test", txHash: TX(80), blockNumber: 20_000_080, timestamp: 1_750_002_880 },
+    spine: { icon: "no-change", isLast: true },
+    head: { label: "Adjust", deltas: [] } as never,
+    caption: "Adjust",
+    ledgers: TEST_OFF,
+    cells: [],
+    explainer: {
+      body: h(
+        "div",
+        null,
+        h(EventSheetView, { sheet: RUN_USD_SHEET, breakdown: true }),
+        ...sheetSideBullets(RUN_USD_SHEET, new Set()),
+      ),
+    },
+    learnMore: TEST_OFF,
+  };
+  return h(EventCard, { slots, avatar: null, detailOpen: true });
+}
+CARDS["run-usd"] = () => h(RunUsdCard);
 
 CARDS["frankencoin-challenge"] = () =>
   h(FrankencoinEventCard, {
@@ -1602,6 +1644,16 @@ flushSync(() =>
   ),
 );
 
+/** Where on the sheet a figure draws: its panel's `data-sheet-side` and its row's `data-sheet-row`, or a footnote's
+ *  `data-sheet-note`; null off the sheet. */
+function sheetSiteOf(el: HTMLElement | null): string | null {
+  const note = el?.closest("[data-sheet-note]")?.getAttribute("data-sheet-note");
+  if (note != null) return `note/${note}`;
+  const row = el?.closest("[data-sheet-row]")?.getAttribute("data-sheet-row");
+  const side = el?.closest("[data-sheet-side]")?.getAttribute("data-sheet-side");
+  return row != null ? `${side ?? "panel"}/${row}` : null;
+}
+
 (window as unknown as { probe: unknown }).probe = {
   cards: Object.keys(CARDS).flatMap((k) => [`${k}|page`, `${k}|timeline`]),
   notRendered: NOT_RENDERED,
@@ -1618,6 +1670,9 @@ flushSync(() =>
         id: e.id,
         label: receiptLabel(e.info),
         value: e.value,
+        // The figure as it reads, and the sheet row or footnote that draws it (`<side>/<row>`, `note/<key>`).
+        display: e.display,
+        sheet: sheetSiteOf(e.el),
         symbol: e.symbol,
         echo: !!e.echo,
         // The log field or read the figure comes from: two labels over one value and one source are one figure.

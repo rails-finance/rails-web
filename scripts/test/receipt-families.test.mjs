@@ -12,6 +12,8 @@
 // read) is one figure, so it registers under one label.
 // Each card names the figures it states more than once (REPEATS): each registers at least twice under one key with
 // its exact value, so a site that stops registering, or registers a rounded figure, fails.
+// A dollar figure on the sheet keys on its cents (or its exact value): two figures whose whole dollars agree are two
+// receipts (ui-jobs 1047).
 // A label that names different figures by design is exempt only through ALLOW, two labels over one source only
 // through ALLOW_LABELS, each with its reason.
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1. Run: npm test
@@ -28,10 +30,7 @@ const ALLOW = {};
 
 /** `<family>:<label> / <label>` (the labels sorted) → why two labels over one value and one source are two
  *  figures. */
-const ALLOW_LABELS = {
-  "makerdao:Debt after the previous event in US dollars: the amount times the price / Debt after this event in US dollars: the amount times the price":
-    "the debt before and after the event, each at the Vat's $1 par: two figures whose whole dollars agree",
-};
+const ALLOW_LABELS = {};
 
 const PLAIN = /^\d+(\.\d+)?$/;
 const COMPACT = /^(\d+(?:\.\d+)?)([KMBT])$/;
@@ -163,7 +162,13 @@ const REPEATS = {
     ["The USDC this operation moved", LONG],
     ["shares this operation burned", LONG2],
   ],
-  makerdao: [["Collateral (WETH) moved by this operation", LONG]],
+  makerdao: [
+    ["Collateral (WETH) moved by this operation", LONG],
+    ["Debt this event moved in US dollars", "$0.33"],
+  ],
+  // The debt before the event and after it, each $2,201 on the sheet: the carry row's figure repeats in the phone
+  // column under its cents.
+  "makerdao|page": [["Debt after the previous event in US dollars", "$2,200.88"]],
   frankencoin: [["collateral change this event made", LONG]],
   "frankencoin-challenge": [
     ["bidder paid for this slice", LONG],
@@ -179,6 +184,7 @@ const REPEATS = {
   "liquity-v1-redemption": [
     ["The ETH collateral this operation moved", LONG],
     ["The LUSD debt this operation moved", LONG2],
+    ["Cleared, in USD", "−$5,678.12"],
   ],
   polaris: [["pETH the holder moved in this touch", LONG]],
   "polaris-liquidation": [
@@ -211,6 +217,7 @@ const REPEATS = {
   "liquity-v2": [
     ["Debt (BOLD) change from this operation", "0.3"],
     ["Collateral (WETH) moved by this operation", LONG],
+    ["WETH this event moved, in US dollars", "$3,086,419.73"],
   ],
   asymmetry: [
     ["Collateral moved by this operation", LONG],
@@ -256,6 +263,7 @@ const REPEATS = {
   "liquity-v1-draw-cells": [
     ["LUSD the owner received", "5000.123456789012345678"],
     ["Borrowing fee", "25.123456789012345678"],
+    ["Borrowing fee, in USD", "$25.12"],
   ],
   // The head, the sheet and the explanation key the received on the row's ctx, the debt cell's notes on the read.
   "liquity-v1-draw-ctx-cells": [
@@ -283,6 +291,11 @@ const REPEATS = {
     ["Collateral claimed for this Trove", "1.234567890123456789"],
     ["Paid to the owner", "1.358024679135802467"],
     ["Other Troves' surplus", "0.123456789012345678"],
+  ],
+  // The explanation's bullet echoes the sheet's before and total.
+  "run-usd": [
+    ["Debt before these events", "$2,000.80"],
+    ["Debt after these events", "$2,201.21"],
   ],
   "cow-aave-swap|timeline": [
     ["Received beyond the limit signed", "12.35"],
@@ -342,6 +355,16 @@ export function missingRepeats(card, entries, eventScoped) {
   return out;
 }
 
+const DOLLAR_FACE = /^[+\u2212-]?\s*\$/;
+/** The messages for one card's sheet dollar figures that key on their face: a figure drawn on the sheet (`sheet`) whose
+ *  face is a non-zero dollar amount registers a value with two or more decimals (its cents, or the exact figure). */
+export function wholeDollarKeys(entries) {
+  return entries
+    .filter((e) => e.sheet && DOLLAR_FACE.test(e.display ?? "") && /[1-9]/.test(e.display))
+    .filter((e) => !/\.\d{2,}$/.test(e.value))
+    .map((e) => `${e.sheet}: "${e.label}" keys on ${e.value} (face ${e.display})`);
+}
+
 test("the splitter flags a float tail, a rounded face and a symbol, and passes one figure stated twice", () => {
   const e = (value, symbol = "WETH") => ({ label: "Moved", value, symbol });
   assert.deepEqual(splitsOf("t", [e("+1,234.50"), e("1234.5"), e("−1,234.5")], true), []);
@@ -377,6 +400,15 @@ test("a float's noise is read only on a figure of 15 or more significant digits"
   assert.equal(roundingOf("1000.0000000001", "1000.000000000100000000001"), false);
   assert.equal(roundingOf("0.00100000000000001", "0.001000000000000010000000001"), true);
   assert.equal(roundingOf("0.0010000000000001", "0.001000000000000100000000001"), false);
+});
+
+test("a sheet dollar figure that keys on its face is flagged; its cents or exact value pass", () => {
+  const e = (value, display, sheet = "debt/total") => ({ label: "Debt after, in USD", value, display, sheet });
+  assert.equal(wholeDollarKeys([e("$2,201", "$2,201")]).length, 1);
+  assert.equal(wholeDollarKeys([e("−$2,201", "−$2,201")]).length, 1);
+  assert.deepEqual(wholeDollarKeys([e("$2,201.21", "$2,201"), e("−$0.30", "−$0.30"), e("1235.3678", "$1,235")]), []);
+  // A zero, a figure off the sheet and an amount are no dollar cell.
+  assert.deepEqual(wholeDollarKeys([e("0", "$0"), e("$2,201", "$2,201", null), e("2201", "2,201")]), []);
 });
 
 test("one value from one source under two labels is flagged, and repeats are counted under one key", () => {
@@ -520,6 +552,35 @@ test("a Liquity V1 draw whose row carries the received and the fee states both a
   }
 });
 
+test("MakerDAO's debt before and after the event, each $2,201 on the sheet, key apart on their cents", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const r = await collectFamilyCard(page, "makerdao|page");
+    assert.equal(r.error, undefined);
+    const keys = receiptKeysAmong(r.entries, r.eventScoped);
+    // The carry row (2,201.21 − 0.33) and the total (the fixture's debtAfter), each drawn in both columns.
+    const at = (site) =>
+      r.entries.map((e, i) => ({ ...e, key: keys[i] })).filter((e) => e.sheet === site && DOLLAR_FACE.test(e.display));
+    const last = at("debt/last");
+    const total = at("debt/total");
+    assert.ok(last.length >= 1 && total.length >= 1, `debt/last ${last.length}, debt/total ${total.length}`);
+    for (const e of [...last, ...total]) assert.equal(e.display, "$2,201", `${e.sheet}: ${e.label}`);
+    assert.deepEqual([...new Set(last.map((e) => e.value))], ["$2,200.88"]);
+    assert.deepEqual([...new Set(total.map((e) => e.value))], ["$2,201.21"]);
+    const lastKeys = new Set(last.map((e) => e.key));
+    assert.equal(lastKeys.size, 1);
+    for (const e of total) assert.ok(!lastKeys.has(e.key), `${e.label} = ${e.value} keys as the debt before: ${e.key}`);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("every family's card registers one key per figure, on its event page and as a timeline row", async (t) => {
   const { bundle, launch, openPage } = await import("./dom-harness.mjs");
   const browser = await launch();
@@ -550,6 +611,7 @@ test("every family's card registers one key per figure, on its event page and as
       if (!list.length && !none)
         failures.push(`${card}: names no repeated figure (REPEATS) and no reason (NO_REPEATS)`);
       for (const s of missingRepeats(card, r.entries, r.eventScoped)) failures.push(`${card}: ${s}`);
+      for (const s of wholeDollarKeys(r.entries)) failures.push(`${card}: ${s}`);
     }
     assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
   } finally {
