@@ -2,6 +2,7 @@
 // explains a compact form (K, M, B). A whole-dollar face over its cents ("$2,201" over "$2,200.88") and a face in
 // words ("No change") take no link: the cents print beneath the face (rails-ops ui-jobs 1051). Pure, so a unit
 // test runs the same rule.
+import { centsOf } from "@/lib/shared/shown-usd";
 
 /** Whether a receipt's exact value is a figure, the notation modal's subject; a name or an address is none. */
 export function isFigure(value: string): boolean {
@@ -11,9 +12,6 @@ export function isFigure(value: string): boolean {
 
 const WHOLE_FACE = /^([+−-]?)\$(\d{1,3}(?:,\d{3})*)$/;
 const CENTS_VALUE = /^([−-]?)\$?((?:\d{1,3}(?:,\d{3})+|\d+)\.\d+)$/;
-/** A figure to the cent, half away from zero, float noise cleared first (lib/shared/shown-usd.ts centsOf). */
-// exponent-safe: the string goes back to a Number.
-const toCents = (n: number): number => Math.round(Number((n * 100).toPrecision(15))) / 100;
 
 /** Whether a dollar face is its value rounded to the cent, then to whole dollars ("$2,201" for "$2,200.88", or for
  *  a $1-face token's "2,200.88" grouped or not, or its "2,200.496"; "−$12" for "−$12.34", "▼ $1,000" for
@@ -23,7 +21,7 @@ export function isWholeDollarsOf(display: string, value: string): boolean {
   const v = CENTS_VALUE.exec(value);
   if (!d || !v) return false;
   const face = Number(d[2].replace(/,/g, ""));
-  if (Math.round(toCents(Number(v[2].replace(/,/g, "")))) !== face) return false;
+  if (Math.round(centsOf(Number(v[2].replace(/,/g, "")))) !== face) return false;
   return face === 0 || (d[1] === "−" || d[1] === "-") === (v[1] !== "");
 }
 

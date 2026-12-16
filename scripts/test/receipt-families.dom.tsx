@@ -958,9 +958,11 @@ const momentAsset = (
   interestUsd: g?.interestUsd ?? null,
   heldUsd: g ? g.heldUsd : f.usd,
 });
-function momentFixture(unit: boolean) {
-  // In a unit model every figure is the token in 10^-6 units.
-  const k = unit ? 1e6 : 1;
+function momentFixture(unit: boolean, face = false) {
+  // In a unit model every figure is the token in 10^-scale units: 6, or the 1 a peak of about 1,234 takes
+  // (unitScaleFor) where the debt is a $1-face side.
+  const scale = face ? 1 : 6;
+  const k = unit ? 10 ** scale : 1;
   const weth = momentAsset(
     "collateral",
     "WETH",
@@ -985,6 +987,15 @@ function momentFixture(unit: boolean) {
     rowUsd: 2000.5,
     rowPrice: 1.000161714,
   });
+  // A $1-face side in a token unit (PWN, Alchemix, Maple): 1,234.4951 USDC, to the cent 1,234.50.
+  const usdc = momentAsset("debt", "USDC", {
+    recorded: 1234.2,
+    tokens: 1234.4951,
+    usd: null,
+    price: null,
+    rowUsd: 1234.4951 * k,
+    rowPrice: 1,
+  });
   const moment = {
     endTs: (MOMENT_DAY + 1) * 86_400 - 1,
     day: MOMENT_DAY,
@@ -995,11 +1006,13 @@ function momentFixture(unit: boolean) {
     accrual: { rate: 5.9, seconds: 5 * 86_400, factor: 1.000161714 },
     sides: {
       collateral: { assets: [weth, wsteth], face: false, priced: true, held: 5406.916 * k },
-      debt: { assets: [bold], face: !unit, priced: true, held: 2000.496 * k },
+      debt: face
+        ? { assets: [usdc], face: true, priced: true, held: 1234.4951 * k }
+        : { assets: [bold], face: !unit, priced: true, held: 2000.496 * k },
     },
   };
   const model = {
-    ...(unit ? { unit: { symbol: "USDC", scale: 6 } } : {}),
+    ...(unit ? { unit: { symbol: "USDC", scale } } : {}),
     buckets: [
       { key: "supply", label: "Supplied", side: "collateral", dir: "in" },
       { key: "borrow", label: "Borrowed", side: "debt", dir: "in" },
@@ -1008,13 +1021,23 @@ function momentFixture(unit: boolean) {
     ticks: [],
     daily: true,
     labels: { collateral: "Collateral", debt: "Debt" },
-    words: { moment: unit ? {} : { face: ["debt"] } },
+    words: { moment: unit && !face ? {} : { face: ["debt"] } },
   };
   return { moment, model };
 }
-for (const unit of [false, true])
-  CARDS[unit ? "flow-moment-unit" : "flow-moment"] = () =>
-    h(FlowMomentCard, { ...momentFixture(unit), prev: null, next: null, today: MOMENT_DAY + 3, flash: false } as never);
+for (const [name, unit, face] of [
+  ["flow-moment", false, false],
+  ["flow-moment-unit", true, false],
+  ["flow-moment-unit-face", true, true],
+] as const)
+  CARDS[name] = () =>
+    h(FlowMomentCard, {
+      ...momentFixture(unit, face),
+      prev: null,
+      next: null,
+      today: MOMENT_DAY + 3,
+      flash: false,
+    } as never);
 
 CARDS["frankencoin-challenge"] = () =>
   h(FrankencoinEventCard, {

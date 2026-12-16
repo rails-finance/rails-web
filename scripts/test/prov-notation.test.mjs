@@ -3,7 +3,11 @@
 // keeps it. The rule is lib/shared/prov-notation.ts, the one the receipt runs. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isWholeDollarsOf, notationApplies } from "../../lib/shared/prov-notation.ts";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+
+const { isWholeDollarsOf, notationApplies } = await import("../../lib/shared/prov-notation.ts");
 
 test("a dollar face in whole dollars over its cents takes no notation link, a zero face included", () => {
   assert.equal(notationApplies("$2,201", "$2,200.88"), false);

@@ -21,8 +21,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { eventScopedValue, receiptKeysAmong } from "../../lib/shared/receipt-key.ts";
 import { formatExact } from "../../lib/utils/format.ts";
-import { notationApplies } from "../../lib/shared/prov-notation.ts";
 import { collectFamilyCard } from "./receipt-families.collect.mjs";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+
+const { notationApplies } = await import("../../lib/shared/prov-notation.ts");
 
 /** `<family>:<label>` → why the label's values are one prov stating different figures. Empty: a label whose
  *  entries state different values (PWN's deadline before, after and change; a transition's before and after; a
@@ -339,6 +343,10 @@ const REPEATS = {
     ["BOLD owed at the close", "2,000.50"],
   ],
   "flow-moment-unit|page": [["WETH held at the close", "3,086.420000"]],
+  "flow-moment-unit-face|page": [
+    ["WETH held at the close", "3,086.4"],
+    ["USDC owed at the close", "1,234.50"],
+  ],
   "liquity-v2-carry": [["Upfront Borrowing Fee (BOLD) added to the debt by this event", "$1.99"]],
   // The carry rows draw on the event page's sheet.
   "liquity-v2-carry|page": [
@@ -378,6 +386,7 @@ const NO_REPEATS = {
   "ledger-today": "two ledger cells built from two stats: one site per label by construction",
   "flow-moment|timeline": "the row's sheet states each side's total once, with no breakdown",
   "flow-moment-unit|timeline": "as flow-moment|timeline",
+  "flow-moment-unit-face|timeline": "as flow-moment|timeline",
 };
 
 /** The expected repeats for one drawn card, and whether it is named as stating none. */
@@ -791,8 +800,7 @@ test("the quiet-day moment card keys each dollar cell on its cents, and a token-
       "debt/asset-BOLD $2,001 = 2,000.50 BOLD",
       "debt/total $2,001 = $2,000.50",
     ]);
-    // A $1-face side of one asset: its carry cell and its total state one figure, so their faces agree (2,000.496
-    // BOLD reads $2,001 in both).
+    // A $1-face side of one asset: its carry cell and its total state one figure, so their faces agree.
     const faces = (site) => [
       ...new Set(usd.entries.filter((e) => e.sheet === site && /\$/.test(e.display)).map((e) => e.display)),
     ];
@@ -806,6 +814,15 @@ test("the quiet-day moment card keys each dollar cell on its cents, and a token-
       "collateral/asset-wstETH 2,320.496000 USDC = 2,320.496000 USDC",
       "collateral/total 5,406.916000 USDC = 5,406.916000 USDC",
     ]);
+    // A $1-face side in a token unit (PWN, Alchemix, Maple): 1,234.4951 USDC is 1,234.50 to the cent, and its
+    // carry cell and its total print one figure.
+    const unitFace = await collectFamilyCard(run.page, "flow-moment-unit-face|page");
+    assert.equal(unitFace.error, undefined);
+    const unitFaces = (site) => [
+      ...new Set(unitFace.entries.filter((e) => e.sheet === site && / USDC$/.test(e.display)).map((e) => e.display)),
+    ];
+    assert.equal(unitFaces("debt/total").length, 1);
+    assert.deepEqual(unitFaces("debt/asset-USDC"), unitFaces("debt/total"));
     // No sheet figure offers the notation link: each face is its cents in whole dollars, its amount at a $1 face,
     // or its units with their ticker.
     const linked = [...usd.entries, ...unit.entries]
