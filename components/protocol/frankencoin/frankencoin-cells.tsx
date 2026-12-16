@@ -276,8 +276,8 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
           sub:
             acquired > 0 ? (
               <Prov
-                info={challengeReceiptProv("clearedPrice", sym, coords, String(bid / acquired))}
-                value={fmtFcPrice(bid / acquired)}
+                info={challengeReceiptProv("clearedPrice", sym, coords, formatExact(bid / acquired))}
+                value={formatExact(bid / acquired)}
               >
                 <span className="tabular-nums">
                   {fmtFcPrice(bid / acquired)} ZCHF/{sym}
@@ -292,7 +292,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (ctx.challengeSize != null && Math.abs(num(ctx.challengeSize) - acquired) > 1e-12)
         stats.push({
           label: "Slice of challenge",
-          value: fmtFcColl(num(ctx.challengeSize)),
+          value: chainTruthDeltaValue(num(ctx.challengeSize), true, ctx.challengeSize),
           display: fmtFcColl(num(ctx.challengeSize)),
           symbol: sym,
           prov: challengeFigureProv("challengeSize", "succeeded", sym, coords, ctx.raw?.challengeSize),
@@ -301,7 +301,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
         const reward = Number(c.reward);
         stats.push({
           label: "Challenger's reward",
-          value: fmtZchf(reward),
+          value: groupExact(c.reward),
           display: fmtZchf(reward),
           symbol: "ZCHF",
           prov: challengeReceiptProv("reward", sym, coords, c.reward),
@@ -311,7 +311,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
         if (back > 0)
           stats.push({
             label: "Returned to the challenger",
-            value: fmtFcColl(back),
+            value: groupExact(formatUnitsExact(c.challengerReturnedRaw, dec)),
             display: fmtFcColl(back),
             symbol: sym,
             prov: challengeReceiptProv("challengerReturned", sym, coords, c.challengerReturnedRaw),
@@ -319,7 +319,8 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
           });
         stats.push({
           label: "Debt cleared",
-          value: fmtZchf(Number(c.debtCleared)),
+          // The receipt's decimal string, as the explanation's echo keys it.
+          value: groupExact(c.debtCleared),
           display: fmtZchf(Number(c.debtCleared)),
           symbol: "ZCHF",
           prov: challengeReceiptProv("debtCleared", sym, coords, c.debtCleared),
@@ -328,7 +329,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
         if (shortfall > 0)
           stats.push({
             label: "Shortfall",
-            value: fmtZchf(shortfall),
+            value: groupExact(c.shortfall),
             display: fmtZchf(shortfall),
             symbol: "ZCHF",
             prov: challengeReceiptProv("shortfall", sym, coords, c.shortfall),
@@ -343,7 +344,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
           });
         stats.push({
           label: "Owner received",
-          value: fmtZchf(Number(c.ownerReceived)),
+          value: groupExact(c.ownerReceived),
           display: fmtZchf(Number(c.ownerReceived)),
           symbol: "ZCHF",
           prov: challengeReceiptProv("ownerReceived", sym, coords, c.ownerReceived),

@@ -186,7 +186,7 @@ export function useMapleCells({
       stats.push({
         label: "Paid to the wallet",
         // The head's exact figure (chainTruthDeltaValue), shown as before.
-        value: chainTruthDeltaValue(paid.value, true),
+        value: chainTruthDeltaValue(paid.value, true, paid.raw),
         display: compactAmount(formatNumber(Math.abs(paid.value))),
         symbol: ctx.assetSymbol,
         prov: paid.prov,

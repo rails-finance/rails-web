@@ -11,6 +11,7 @@ import type { FrankencoinContext } from "@/lib/shared/types/event-shape";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
+import { formatExact } from "@/lib/utils/format";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import {
   changeProv,
@@ -141,7 +142,11 @@ function echoFor(
         symbol: "ZCHF",
       };
     case "cleared_price":
-      return { info: challengeReceiptProv("clearedPrice", sym, coords, String(n("unit"))), value: String(n("unit")) };
+      // A float quotient, at 15 significant digits as the cell's chip keys it.
+      return {
+        info: challengeReceiptProv("clearedPrice", sym, coords, formatExact(n("unit"))),
+        value: formatExact(n("unit")),
+      };
     case "shortfall":
       return c
         ? { info: challengeReceiptProv("shortfall", sym, coords, c.shortfall), value: c.shortfall, symbol: "ZCHF" }

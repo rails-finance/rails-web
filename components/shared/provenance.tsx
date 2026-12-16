@@ -1025,7 +1025,7 @@ export function pinnedTargets(
   const keys = receiptKeysAmong(keyed, registry.eventScoped);
   const key = receiptKeyAmong(keyedEntry(entry), keyed, registry.eventScoped);
   const entries = all.filter((_, i) => keys[i] === key);
-  return { key, ids: entries.map((e) => e.id), entries };
+  return { key, ids: entries.map((e) => `${e.id}|${entrySig(e)}`), nodes: entries.map((e) => e.el), entries };
 }
 
 // ── The locator pulse ────────────────────────────────────────────────────────
@@ -1048,10 +1048,10 @@ const meaningfullyVisible = (el: HTMLElement) => {
   return r.width > 0 && r.height > 0 && r.bottom > 32 && r.top < window.innerHeight - 32;
 };
 
-/** Turn the receipt's card instance(s) teal; returns the deactivator. The
- *  target list is a GETTER, re-read at collapse: an instance can mount while
- *  the receipt is open (the detail's delta toggled into view — it self-
- *  activates from <Prov>'s register effect), and the sweep must catch it. */
+/** Turn the receipt's card instance(s) teal; returns the deactivator, which
+ *  reads the target list again. An instance that mounts while the receipt is
+ *  open (the detail's delta toggled into view) registers, and the popover's
+ *  next locate (prov-inspector.tsx) activates it. */
 export function locateEntries(getTargets: () => ProvReceiptEntry[], opts: { scroll?: boolean } = {}): () => void {
   const els = getTargets()
     .map((e) => e.el)

@@ -18,6 +18,7 @@
 // curve's rate times ETH/USD), a GOLDp is one ounce, priced by XAU/USD.
 
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { SHEET_WORDS, sheetUsd, type EventSheet, type SheetRow, type SheetStat } from "@/components/shared/event-sheet";
 import { gasEscrowFootnote, type GasEscrowMove } from "@/lib/shared/liquity-gas-escrow";
@@ -249,7 +250,7 @@ export function polarisSheet(
     label: string,
     token: "coll" | "debt",
     tip: string,
-    opts: { lowers?: boolean; keyed?: boolean } = {},
+    opts: { lowers?: boolean } = {},
   ): SheetRow | null => {
     const v = ctx[field];
     if (v == null || num(v) === 0) return null;
@@ -262,7 +263,8 @@ export function polarisSheet(
         symbol: token === "coll" ? PETH.symbol : stable,
         address: token === "coll" ? PETH.address : stableAddr,
         info: ledgerFieldProv(field, coords, ctx.raw?.[field]),
-        value: opts.keyed ? fmtAmount(token)(Math.abs(num(v))) : undefined,
+        // The field's decimal string, as the grid and the explanation key it.
+        value: chainTruthDeltaValue(Math.abs(num(v)), true, v),
       },
       usd: usdOf(label, token, n),
       tip,
@@ -321,8 +323,8 @@ export function polarisSheet(
   // ── Collateral ──
   const collRows = [
     leg("collChange", "event", collWord, "coll", isLiq ? W.tip_coll_liquidated : W.tip_coll_event),
-    leg("bcTokenGain", "reward", W.sheet_reward, "coll", W.tip_coll_reward, { keyed: true }),
-    leg("mintRedeemCollGain", "psm", W.sheet_psm, "coll", W.tip_coll_psm, { keyed: true }),
+    leg("bcTokenGain", "reward", W.sheet_reward, "coll", W.tip_coll_reward),
+    leg("mintRedeemCollGain", "psm", W.sheet_psm, "coll", W.tip_coll_psm),
   ].filter((r): r is SheetRow => r != null);
 
   const collCarry: EventSheet["sides"][number]["carry"] = [];
@@ -364,7 +366,14 @@ export function polarisSheet(
     assets: isLiq ? liqSplit("coll") : undefined,
     total:
       collAfter === 0
-        ? { text: "$0", cents: 0, info: ledgerFieldProv("newColl", coords, ctx.raw?.newColl) }
+        ? // The emptied position's zero, keyed with the amount's: one receipt.
+          {
+            text: "$0",
+            cents: 0,
+            info: ledgerFieldProv("newColl", coords, ctx.raw?.newColl),
+            value: "0",
+            symbol: PETH.symbol,
+          }
         : (rowUsd("The collateral after this event", "coll", collAfter) ?? { none: W.sheet_no_price }),
     totalAmount: {
       text: formatPeth(collAfter),
@@ -403,9 +412,9 @@ export function polarisSheet(
   // ── Debt ──
   const debtRows = [
     leg("debtChange", "event", debtWord, "debt", isLiq ? W.tip_debt_liquidated : W.tip_debt_event),
-    leg("stableGain", "stability-gain", W.sheet_stability_gain, "debt", W.tip_debt_gain, { lowers: true, keyed: true }),
-    leg("mintRedeemDebtGain", "psm", W.sheet_psm, "debt", W.tip_debt_psm, { keyed: true }),
-    leg("stablesMintedToEnsureZeroDebt", "settled", W.sheet_settled, "debt", W.tip_debt_settled, { keyed: true }),
+    leg("stableGain", "stability-gain", W.sheet_stability_gain, "debt", W.tip_debt_gain, { lowers: true }),
+    leg("mintRedeemDebtGain", "psm", W.sheet_psm, "debt", W.tip_debt_psm),
+    leg("stablesMintedToEnsureZeroDebt", "settled", W.sheet_settled, "debt", W.tip_debt_settled),
   ].filter((r): r is SheetRow => r != null);
 
   const debtBeforeEvent = debtBefore + interest;
@@ -491,7 +500,13 @@ export function polarisSheet(
     assets: isLiq ? liqSplit("debt") : undefined,
     total:
       debtAfter === 0
-        ? { text: "$0", cents: 0, info: ledgerFieldProv("newDebt", coords, ctx.raw?.newDebt) }
+        ? {
+            text: "$0",
+            cents: 0,
+            info: ledgerFieldProv("newDebt", coords, ctx.raw?.newDebt),
+            value: "0",
+            symbol: stable,
+          }
         : (rowUsd("The debt after this event", "debt", debtAfter) ?? { none: W.sheet_no_price }),
     totalAmount: {
       text: formatNumber(debtAfter),

@@ -52,7 +52,7 @@ test("inside an event's registry trailing fractional zeros drop; a page's keeps 
   assert.notEqual(page("1000.50"), page("1000.5"));
 });
 
-test("every figure's key, the keyed list built once, matches each figure's own", () => {
+test("every figure's key, the keyed list built once, matches the figure's", () => {
   const all = [
     { label: "Collateral after", value: "12.5", symbol: "WETH" },
     { label: "Collateral after", value: "12.50", symbol: null },
@@ -71,6 +71,11 @@ test("a pinned receipt moves its pill only when its key or its instances change"
   assert.equal(sameTargets(at, { key: at.key, ids: ["a", "b"] }), true, "a live read's emit leaves it alone");
   assert.equal(sameTargets(at, { key: at.key, ids: ["a", "b", "c"] }), false, "a twin registered");
   assert.equal(sameTargets(at, { key: "Debt|1000.5|", ids: ["a", "b"] }), false, "the key changed");
+  const node = {};
+  const drawn = { key: at.key, ids: ["a|sig1"], nodes: [node] };
+  assert.equal(sameTargets(drawn, { key: at.key, ids: ["a|sig2"], nodes: [node] }), false, "re-registered content");
+  assert.equal(sameTargets(drawn, { key: at.key, ids: ["a|sig1"], nodes: [{}] }), false, "a new node draws it");
+  assert.equal(sameTargets(drawn, { key: at.key, ids: ["a|sig1"], nodes: [node] }), true);
 });
 
 test("a null symbol and an empty one agree, in either scope", () => {

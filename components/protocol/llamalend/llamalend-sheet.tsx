@@ -29,6 +29,7 @@ import {
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import {
+  exactAbs,
   fmtBandPrice,
   fmtColl,
   fmtHealth,
@@ -48,7 +49,7 @@ import {
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
 import { formatDayMonth } from "@/lib/date";
-import { formatExactDecimal, formatNumber } from "@/lib/utils/format";
+import { decimalSub, formatExactDecimal, formatNumber, formatUnitsExact } from "@/lib/utils/format";
 import { amountsUsd, cellOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 
@@ -168,6 +169,15 @@ export function llamalendSheet({
   const convBefore = f.convBefore ?? 0;
   const debtAfter = f.debtAfter ?? 0;
   const debtBefore = f.debtBefore ?? 0;
+  // The same amounts as decimal strings, which the receipts key: the row's
+  // after-image where it states one, else the read's raw scaled (0 with no loan).
+  const scaledRaw = (side: LlamalendEventState["after"], raw: string | null, decimals: number) =>
+    side.hasLoan && raw != null ? formatUnitsExact(raw, decimals) : "0";
+  const collAfterExact =
+    ctx.collateralAfter ?? scaledRaw(state.after, state.after.collateralRaw, ctx.collateralDecimals);
+  const collBeforeExact = scaledRaw(state.before, state.before.collateralRaw, ctx.collateralDecimals);
+  const debtAfterExact = ctx.debtAfter ?? scaledRaw(state.after, state.after.debtRaw, ctx.borrowedDecimals);
+  const debtBeforeExact = scaledRaw(state.before, state.before.debtRaw, ctx.borrowedDecimals);
 
   const collAmt = (text: string, info: Provenance, value?: string) => ({
     text,
@@ -239,7 +249,7 @@ export function llamalendSheet({
         emitted
           ? collateralDeltaProv(c, ctx.eventType, coords, ctx.raw?.collateralDelta)
           : stateChangeProv(`${c} collateral`, coords),
-        `${collMove < 0 ? "−" : "+"}${formatExactDecimal(String(Math.abs(collMove)))}`,
+        `${collMove < 0 ? "−" : "+"}${exactAbs(emitted ? ctx.collateralDelta : decimalSub(collAfterExact, collBeforeExact), collMove)}`,
       ),
       usd: usdMarket && p != null ? cellOf(usdOf(`The ${c} this transaction moved`, [collAt(collMove)])) : undefined,
       tip: TIPS.collEvent(c),
@@ -320,7 +330,7 @@ export function llamalendSheet({
                   coords,
                   state.before.collateralRaw,
                 ),
-                formatExactDecimal(String(collBefore)),
+                exactAbs(collBeforeExact, collBefore),
               ),
             }),
         usd:
@@ -376,7 +386,7 @@ export function llamalendSheet({
                   coords,
                   state.after.collateralRaw,
                 ),
-            formatExactDecimal(String(collAfter)),
+            exactAbs(collAfterExact, collAfter),
           ),
     totalTip: TIPS.collTotal(c, b),
   };
@@ -392,7 +402,7 @@ export function llamalendSheet({
       amount: borAmt(
         `${debtMove < 0 ? "−" : ""}${formatNumber(Math.abs(debtMove))}`,
         debtDeltaProv(b, ctx.eventType, coords, ctx.raw?.debtDelta),
-        `${debtMove < 0 ? "−" : "+"}${formatExactDecimal(String(Math.abs(debtMove)))}`,
+        `${debtMove < 0 ? "−" : "+"}${exactAbs(ctx.debtDelta, debtMove)}`,
       ),
       usd: usdMarket ? cellOf(usdOf(`The ${b} this transaction moved`, [crv(debtMove)])) : undefined,
       tip: TIPS.debtEvent(b),
@@ -455,14 +465,14 @@ export function llamalendSheet({
       ? {
           key: "before",
           label: SHEET_WORDS.before,
-          amount: borAmt(formatNumber(debtBefore), debtBeforeProv, formatExactDecimal(String(debtBefore))),
+          amount: borAmt(formatNumber(debtBefore), debtBeforeProv, exactAbs(debtBeforeExact, debtBefore)),
           usd: usdMarket ? cellOf(usdOf("The debt just before this transaction", [crv(debtBefore)])) : undefined,
           tip: TIPS.debtBefore(b),
         }
       : undefined,
     rows: debtRows,
     total: usdMarket ? cellOf(usdOf("The debt after this transaction", [crv(debtAfter)])) : SHEET_NO_USD,
-    totalAmount: borAmt(formatNumber(debtAfter), debtAfterProv, formatExactDecimal(String(debtAfter))),
+    totalAmount: borAmt(formatNumber(debtAfter), debtAfterProv, exactAbs(debtAfterExact, debtAfter)),
     totalTip: TIPS.debtTotal(b),
   };
 
@@ -569,7 +579,7 @@ export function llamalendSheet({
                         state.after.collateralRaw,
                       )
                 }
-                value={formatExactDecimal(String(collAfter))}
+                value={exactAbs(collAfterExact, collAfter)}
               >
                 {fmtColl(collAfter)}
               </Prov>{" "}

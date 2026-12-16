@@ -228,7 +228,12 @@ export function frankencoinSheet({
           : { none: UNREAD },
       change:
         !closed && liq != null && liqBefore != null && liqBefore > 0
-          ? { text: changeText(liq - liqBefore, zchfPrice), info: changeProv("price", sym, coords) }
+          ? {
+              text: changeText(liq - liqBefore, zchfPrice),
+              info: changeProv("price", sym, coords),
+              // The cell transition's change, from the same two decimal strings.
+              value: chainTruthDeltaValue(liq - liqBefore, false, movedExact(ctx.liqPrice, ctx.liqPriceBefore)),
+            }
           : null,
     },
     {

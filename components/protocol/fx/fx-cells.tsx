@@ -411,7 +411,8 @@ export function useFxOpened({
         collBefore != null
           ? reconstructTransition({
               after: String(collAfter),
-              change: String(collAfter - collBefore),
+              // The float difference at 15 significant digits, as the sheet's row keys it.
+              change: formatExact(collAfter - collBefore),
               changeProv: before
                 ? rowChangeProv("coll", normalizedSymbol, coords)
                 : chainChangeProv("coll", normalizedSymbol, coords),
@@ -437,7 +438,7 @@ export function useFxOpened({
         debtBefore != null
           ? reconstructTransition({
               after: String(debtAfter),
-              change: String(debtAfter - debtBefore),
+              change: formatExact(debtAfter - debtBefore),
               changeProv: before
                 ? rowChangeProv("debt", normalizedSymbol, coords)
                 : ctx.eventType === "liquidation"

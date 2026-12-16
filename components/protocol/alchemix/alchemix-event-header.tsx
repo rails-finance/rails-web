@@ -324,6 +324,7 @@ function legSpec(
       if (cleared?.status === "stated" && cleared.amountRaw != null && clearedN > 0) {
         deltas.push({
           value: clearedN,
+          raw: wadExact(cleared.amountRaw),
           symbol: sym,
           label: "Cleared",
           noSpineCounterpart: true,
@@ -339,6 +340,7 @@ function legSpec(
         if (taken != null && taken !== "0") {
           deltas.push({
             value: scaled(taken),
+            raw: wadExact(taken),
             symbol: mytSymbol,
             label: "Took",
             noSpineCounterpart: true,
@@ -355,6 +357,7 @@ function legSpec(
       } else {
         deltas.push({
           value: scaled(raw.amount),
+          raw: wadExact(raw.amount),
           symbol: sym,
           label: "Across the whole market",
           noSpineCounterpart: true,
@@ -368,6 +371,7 @@ function legSpec(
     case "batch_liquidated":
       deltas.push({
         value: scaled(raw.amount),
+        raw: wadExact(raw.amount),
         symbol: mytSymbol,
         label: "Across the whole batch",
         noSpineCounterpart: true,
@@ -379,6 +383,7 @@ function legSpec(
     case "fee_shortfall":
       deltas.push({
         value: scaled(raw.paid),
+        raw: wadExact(raw.paid),
         symbol: mytSymbol,
         label: "Paid to the liquidator",
         noSpineCounterpart: true,

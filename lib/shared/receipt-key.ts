@@ -37,15 +37,21 @@ export function receiptKeysAmong(all: readonly KeyedFigure[], eventScoped: boole
   return all.map((f) => receiptKeyAmong(f, all, eventScoped));
 }
 
-/** The instances a pinned receipt lights: its key and the ids of the entries holding it. */
+/** The instances a pinned receipt lights: its key, each entry's id with its signature, and each entry's node. */
 export interface LocatedTargets {
   key: string;
   ids: readonly string[];
+  nodes?: readonly unknown[];
 }
 
-/** A registry change moves the pill only where the key or the instances it names changed. */
+/** A registry change moves the pill only where the key or the instances it names changed: an entry added or
+ *  gone, re-registered with new content, or drawn by a new node. */
 export function sameTargets(a: LocatedTargets | null, b: LocatedTargets): boolean {
-  return a != null && a.key === b.key && a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i]);
+  if (a == null || a.key !== b.key || a.ids.length !== b.ids.length) return false;
+  if (!a.ids.every((id, i) => id === b.ids[i])) return false;
+  const an = a.nodes ?? [];
+  const bn = b.nodes ?? [];
+  return an.length === bn.length && an.every((n, i) => n === bn[i]);
 }
 
 /** `f`'s key among the figures registered beside it. In an event's registry a figure whose symbol is unset

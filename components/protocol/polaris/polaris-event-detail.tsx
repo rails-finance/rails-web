@@ -18,7 +18,12 @@
 
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
-import { chainTruthCells, type ChainTruthStat, type ChainTruthTransition } from "@/components/shared/chain-truth-event";
+import {
+  chainTruthCells,
+  chainTruthDeltaValue,
+  type ChainTruthStat,
+  type ChainTruthTransition,
+} from "@/components/shared/chain-truth-event";
 import type { EventCells } from "@/components/shared/event-cells";
 import type { EventPriceChip } from "@/components/shared/event-price-row";
 import { LinkedAddress } from "@/components/shared/linked-address";
@@ -190,7 +195,8 @@ export function polarisEventBody(
     const signedN = lowers ? -Math.abs(num(v)) : num(v);
     stats.push({
       label,
-      value: fmt(v),
+      // The field's decimal string, as the sheet and the explanation key it.
+      value: chainTruthDeltaValue(Math.abs(num(v)), true, v),
       display: `${signedN < 0 ? "−" : "+"}${fmt(v)}`,
       symbol,
       address,
