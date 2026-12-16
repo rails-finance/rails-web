@@ -1,7 +1,8 @@
 // A Liquity V1 full redemption's ETH taken is LUSD redeemed ÷ price on the decimal strings, floored to the wei as
 // TroveManager._redeemCollateralFromTrove floors it; and the receipts' collateral, debt and redistribution operands
 // print grouped (ui-jobs 1052), the forks' liquidation legs too; the ETH taken and the surplus add up to the
-// collateral to the digit (ui-jobs 1051). Run: npm test
+// collateral to the digit (ui-jobs 1051). Once the CollSurplusPool read lands, the ETH taken is the collateral less
+// its credit, and the leg receipts carry the operands their formulas name (ui-jobs 1054). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
@@ -9,9 +10,14 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 const { redemptionSplit } = await import("../../lib/liquity-v1/event-figures.ts");
 const { decimalSub } = await import("../../lib/utils/format.ts");
-const { collUsdAtBlockProv, ratioAtBlockProv, liqSeizedUsdProv, liqClearedFaceProv } = await import(
-  "../../lib/liquity-v1/event-provenance.ts"
-);
+const {
+  collUsdAtBlockProv,
+  ratioAtBlockProv,
+  liqSeizedUsdProv,
+  liqClearedFaceProv,
+  redemptionLegProv,
+  redemptionLegVals,
+} = await import("../../lib/liquity-v1/event-provenance.ts");
 const {
   redistProv,
   liqSeizedUsdProv: forkSeizedUsdProv,
@@ -51,6 +57,67 @@ test("a full redemption's ETH taken is the quotient floored at 18 decimals", () 
   // The ETH taken and the surplus add up to the collateral to the digit.
   assert.equal(split.ethSurplusExact, "1.234923456790567901");
   assert.equal(decimalSub(split.ethSurplusExact, `-${split.ethToRedeemerExact}`), "3.506172839506172839");
+});
+
+const FULL = {
+  collDelta: "-3.506172839506172839",
+  debtDelta: "-5878.123456789012345678",
+  collBefore: "3.506172839506172839",
+  debtBefore: "5878.123456789012345678",
+};
+
+test("with the surplus read landed, a full redemption's ETH taken is the collateral less the pool's credit", () => {
+  // The pool credited what 5678.123456789012345678 LUSD left at an in-transaction $2,499.50; the row's price is the
+  // block-end $2,500, over which the quotient is 2.271249382715604938.
+  const split = redemptionSplit(redemption(FULL), "1234469116045875842");
+  assert.equal(split.ethFrom, "surplus");
+  assert.equal(split.ethSurplusExact, "1.234469116045875842");
+  assert.equal(split.ethToRedeemerExact, "2.271703723460296997");
+  assert.equal(split.ethToRedeemer, 2.271703723460297);
+  assert.equal(decimalSub(split.ethSurplusExact, `-${split.ethToRedeemerExact}`), "3.506172839506172839");
+  // A credit above the collateral is no reading of this Trove: the quotient stands.
+  const over = redemptionSplit(redemption(FULL), "9000000000000000000");
+  assert.equal(over.ethFrom, "price");
+  assert.equal(over.ethToRedeemerExact, "2.271249382715604938");
+  // A partial redemption keeps the row's change whatever the caller passes.
+  const partial = redemptionSplit(
+    redemption({
+      collDelta: "-0.4",
+      debtDelta: "-1000",
+      collBefore: "2",
+      collAfter: "1.6",
+      debtBefore: "3000",
+      debtAfter: "2000",
+    }),
+    "1",
+  );
+  assert.equal(partial.ethToRedeemerExact, "0.4");
+});
+
+test("a redemption's leg receipts carry the operands their formulas name", () => {
+  const coords = { txHash: "0x" + "ab".repeat(32), blockNumber: 1 };
+  const labels = (p) => p.inputs.map((i) => i.label).filter((l) => !/^(block|tx)/.test(l));
+  // Before the read: ETH taken is LUSD ÷ price; the surplus is collateral − ETH taken, with no price among its inputs.
+  const ctx = redemption(FULL);
+  const before = redemptionLegVals(ctx, redemptionSplit(ctx));
+  const takenBy = redemptionLegProv(coords, "redeemer", before);
+  assert.match(takenBy.summary, /^ETH taken from the Trove — /);
+  assert.match(takenBy.summary, /less the redemption fee/);
+  assert.equal(takenBy.formula, "LUSD redeemed ÷ price at block");
+  assert.deepEqual(labels(takenBy), ["LUSD redeemed", "price at block"]);
+  const leftBy = redemptionLegProv(coords, "surplus", before);
+  assert.equal(leftBy.formula, "collateral − ETH taken");
+  assert.deepEqual(labels(leftBy), ["collateral", "ETH taken"]);
+  assert.equal(leftBy.inputs.find((i) => i.label === "ETH taken").value, "2.271249382715604938");
+  // With the read: ETH taken is collateral − surplus credited; the surplus is the pool's credit.
+  const after = redemptionLegVals(ctx, redemptionSplit(ctx, "1234469116045875842"));
+  const takenRead = redemptionLegProv(coords, "redeemer", after);
+  assert.equal(takenRead.formula, "collateral − surplus credited");
+  assert.deepEqual(labels(takenRead), ["collateral", "surplus credited"]);
+  assert.equal(takenRead.inputs.find((i) => i.label === "surplus credited").value, "1.234469116045875842");
+  const leftRead = redemptionLegProv(coords, "surplus", after);
+  assert.equal(leftRead.formula, undefined);
+  assert.equal(leftRead.contract.name, "Liquity V1 CollSurplusPool");
 });
 
 test("a full redemption whose quotient passes the Trove's collateral takes the collateral", () => {

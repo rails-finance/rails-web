@@ -22,6 +22,7 @@ import {
   closeRepaidProv,
   receivedProv,
   redemptionLegProv,
+  redemptionLegVals,
   type LiquityV1Coords,
 } from "@/lib/liquity-v1/event-provenance";
 import {
@@ -48,11 +49,14 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { formatDate } from "@/lib/date";
 
 /** Each side's signed change with its receipt, a redemption's legs debt
- *  first: the title's amounts, and the spine's warning legs. */
+ *  first: the title's amounts, and the spine's warning legs. `surplusRaw`, the
+ *  CollSurplusPool's credit once its read lands, sets a full redemption's ETH
+ *  taken (`redemptionSplit`). */
 function liquityV1Deltas(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
   read?: LiquityV1DrawRead | null,
+  surplusRaw?: string | null,
 ): ChainTruthDelta[] {
   const deltas: ChainTruthDelta[] = [];
 
@@ -76,20 +80,15 @@ function liquityV1Deltas(
   // for LUSD, and the surplus the order left behind is the head's clause, the
   // sheet's Surplus row and the Explanation's (Miles, 20 Oct 2026).
   const isLiq = ctx.eventType === "liquidation";
-  const split = redemptionSplit(ctx);
+  const split = redemptionSplit(ctx, surplusRaw);
   const coll = Number(ctx.collDelta) || 0;
   if (coll !== 0 && split?.full) {
-    const legVals = {
-      debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
-      priceUsd: split.price,
-      coll: ctx.collBefore,
-    };
     deltas.push({
       value: -split.ethToRedeemer,
       raw: split.ethToRedeemerExact ?? undefined,
       symbol: COLLATERAL_SYMBOL,
       address: COLLATERAL_ADDRESS,
-      prov: redemptionLegProv(coords, "redeemer", legVals),
+      prov: redemptionLegProv(coords, "redeemer", redemptionLegVals(ctx, split)),
       label: "Reduced",
       tone: "caution",
     });
@@ -167,9 +166,13 @@ function liquityV1Deltas(
 
 /** A redemption's or a liquidation's legs on the warning spine: the
  *  collateral below the debt. A full redemption's surplus is no leg. */
-export function liquityV1Legs(ctx: LiquityV1Context, coords: LiquityV1Coords): SpineWarningLeg[] {
+export function liquityV1Legs(
+  ctx: LiquityV1Context,
+  coords: LiquityV1Coords,
+  surplusRaw?: string | null,
+): SpineWarningLeg[] {
   const rank = (d: ChainTruthDelta) => (d.symbol === DEBT_SYMBOL ? 1 : 0);
-  return liquityV1Deltas(ctx, coords)
+  return liquityV1Deltas(ctx, coords, null, surplusRaw)
     .sort((a, b) => rank(a) - rank(b))
     .map((d) => ({
       label: d.label,
@@ -185,17 +188,16 @@ export function liquityV1Legs(ctx: LiquityV1Context, coords: LiquityV1Coords): S
  *  (the forks' liquidation clause, `liquity-fork-event-header.tsx`). */
 function clauseNode(c: LiquityV1T1Clause, ctx: LiquityV1Context, coords: LiquityV1Coords, surplusRaw?: string | null) {
   if ("text" in c) return <span key={c.text}>{c.text}</span>;
-  const split = redemptionSplit(ctx);
-  const legVals = split
-    ? { debt: split.lusdRedeemedExact ?? split.lusdRedeemed, priceUsd: split.price, coll: ctx.collBefore }
-    : { debt: "0", priceUsd: 0, coll: ctx.collBefore };
+  // The clause stands only on a full redemption, which always has a split.
+  const split = redemptionSplit(ctx, surplusRaw);
+  if (!split) return null;
   // A fragment: the figure, the icon and the word sit as the clause's own
   // flex items, on one line.
   return (
     <Fragment key="surplus">
       <Prov
-        info={redemptionLegProv(coords, "surplus", legVals)}
-        value={surplusValue(c.surplus, surplusRaw)}
+        info={redemptionLegProv(coords, "surplus", redemptionLegVals(ctx, split))}
+        value={surplusValue(split)}
         symbol={c.symbol}
       >
         <span className="font-bold text-foreground">{c.surplus.toFixed(4)}</span>
@@ -240,7 +242,7 @@ export function liquityV1HeadSpec(
       deltas: [],
     };
   }
-  const deltas = liquityV1Deltas(ctx, coords, opts.read);
+  const deltas = liquityV1Deltas(ctx, coords, opts.read, opts.surplusRaw);
   const isAdjust = ctx.eventType === "adjustTrove";
   return {
     sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
