@@ -12,6 +12,7 @@ export function isFigure(value: string): boolean {
 const WHOLE_FACE = /^([+−-]?)\$(\d{1,3}(?:,\d{3})*)$/;
 const CENTS_VALUE = /^([−-]?)\$?((?:\d{1,3}(?:,\d{3})+|\d+)\.\d+)$/;
 /** A figure to the cent, half away from zero, float noise cleared first (lib/shared/shown-usd.ts centsOf). */
+// exponent-safe: the string goes back to a Number.
 const toCents = (n: number): number => Math.round(Number((n * 100).toPrecision(15))) / 100;
 
 /** Whether a dollar face is its value rounded to the cent, then to whole dollars ("$2,201" for "$2,200.88", or for
