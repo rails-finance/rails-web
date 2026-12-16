@@ -31,7 +31,11 @@ import {
   LIQUITY_V1_COLL_COMPENSATION,
   LIQUITY_V1_RESERVE,
 } from "@/lib/liquity-v1/event-figures";
-import type { LiquityV1RedemptionTotals } from "@/lib/liquity-v1/economics";
+import {
+  liquityV1RedemptionOutcomeProvs,
+  ON_BLOCK_PRICE,
+  type LiquityV1RedemptionTotals,
+} from "@/lib/liquity-v1/economics";
 import { liquityV1Modal, positionWords, V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
@@ -331,9 +335,12 @@ export function LiquityV1ClosedEpochExplanation({
     add(
       "holdings",
       "taken",
-      positionNodes(redemptions.count === 1 ? "redemption_took" : "redemptions_took", {
-        eth_taken: eth(redemptions.ethTaken),
-      }),
+      <span>
+        {positionNodes(redemptions.count === 1 ? "redemption_took" : "redemptions_took", {
+          eth_taken: eth(redemptions.ethTaken),
+        })}
+        {redemptions.onBlockPrice && ON_BLOCK_PRICE}
+      </span>,
     );
   }
   if (!liquidated && !redeemed && ethBack != null && ethBack > DUST)
@@ -374,8 +381,8 @@ export function LiquityV1ClosedEpochExplanation({
 
   // ── History: the redemptions' net, the peaks, the life's span and counts ──
   if (!liquidated && redemptions) {
-    const netThen = redemptions.lusdRedeemed - redemptions.ethValueAtRedemption;
-    const netNow = priceNow != null && priceNow > 0 ? redemptions.lusdRedeemed - redemptions.ethTaken * priceNow : null;
+    // The figures the Lifetime flows outcome states, from one place (lib/liquity-v1/economics.ts).
+    const { netThen, netNow } = liquityV1RedemptionOutcomeProvs(redemptions, priceNow);
     const one = redemptions.count === 1;
     const then = fmtUsdSigned(Math.abs(netThen) < 0.005 ? 0 : netThen);
     add(

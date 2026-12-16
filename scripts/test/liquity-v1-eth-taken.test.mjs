@@ -178,7 +178,7 @@ test("the collateral, debt and redistribution operands print grouped, values unc
 
 test("no Liquity V1 string says the redeemer took or was paid the ETH a redemption takes from the Trove", () => {
   // The figure is the ETH lot before the redemption fee: the redeemer receives it less the fee.
-  const BANNED = /redeemer took|paying the redeemer|paid (to )?the redeemer|to the redeemer/i;
+  const BANNED = /redeemers? took|they took|paying the redeemer|paid (to )?the redeemer|to the redeemer/i;
   const root = new URL("../../", import.meta.url).pathname;
   const files = (dir, ext) =>
     readdirSync(join(root, dir), { recursive: true })
