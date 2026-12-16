@@ -8,7 +8,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { fmtEth, fmtLusd, fmtUsd, redemptionSplit } from "@/lib/liquity-v1/event-figures";
 
 /** A Trove life's redemptions, from the rows that carry a price: the LUSD the
- *  redeemers paid in, the ETH they took, and that ETH's value at each
+ *  redeemers paid in, the ETH taken from the Trove, and that ETH's value at each
  *  redemption's PriceFeed price. Null when there were none, or when a row is
  *  unpriced (a partial sum would state the wrong outcome). */
 export interface LiquityV1RedemptionTotals {
@@ -79,7 +79,7 @@ export function liquityV1RedemptionOutcomeProvs(
   const thenProv: Provenance = {
     kind: "derived",
     summary:
-      "Redemption net outcome — the LUSD the redeemers paid in, counted at $1, less the ETH they took valued at the PriceFeed price at each redemption's block." +
+      "Redemption net outcome — the LUSD the redeemers paid in, counted at $1, less the ETH taken from the Trove valued at the PriceFeed price at each redemption's block." +
       onBlock,
     formula: "LUSD redeemed − ETH taken × price at each redemption",
     inputs: [
@@ -98,7 +98,7 @@ export function liquityV1RedemptionOutcomeProvs(
       ? {
           kind: "derived",
           summary:
-            "Redemption net outcome at the latest block's price — the LUSD the redeemers paid in, counted at $1, less the ETH they took valued at the PriceFeed price at the latest block." +
+            "Redemption net outcome at the latest block's price — the LUSD the redeemers paid in, counted at $1, less the ETH taken from the Trove valued at the PriceFeed price at the latest block." +
             onBlock,
           formula: "LUSD redeemed − ETH taken × price now",
           inputs: [
