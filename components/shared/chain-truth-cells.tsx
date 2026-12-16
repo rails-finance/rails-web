@@ -185,6 +185,7 @@ function statCell(
             ),
             info: t.beforeProv,
             value: t.beforeExact,
+            symbol: s.symbol,
           },
           delta: {
             text: (
@@ -198,6 +199,7 @@ function statCell(
             ),
             info: t.changeProv,
             value: t.changeExact,
+            symbol: s.symbol,
           },
         }
       : {}),
@@ -214,6 +216,7 @@ function statCell(
       ),
       info: s.prov,
       value: s.value,
+      symbol: s.symbol,
       ...(s.echo ? { echo: { symbol: s.symbol } } : {}),
     },
     ...(s.symbol ? { icon: s.symbol, ...(s.address ? { iconAddress: s.address } : {}) } : {}),
@@ -298,13 +301,13 @@ export function StatNotes({ stats }: { stats: ChainTruthStat[] }) {
           <NoteLine key={`${s.label}-${i}`} label={s.label}>
             {t && (
               <span className="font-normal text-rb-500">
-                <Prov info={t.beforeProv} value={t.beforeExact}>
+                <Prov info={t.beforeProv} value={t.beforeExact} symbol={s.symbol}>
                   {t.shownAsIs ? t.before : transitionFigure(t.before, t.beforeExact, false)}
                 </Prov>{" "}
                 →{" "}
               </span>
             )}
-            <Prov info={s.prov} value={s.value}>
+            <Prov info={s.prov} value={s.value} symbol={s.symbol}>
               {shown}
             </Prov>
             {s.symbol && !shown.includes(s.symbol) ? (

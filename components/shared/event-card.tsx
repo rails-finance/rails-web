@@ -544,7 +544,9 @@ function EventCardView(props: EventCardProps) {
   // Every <Prov> value inside this card reports into a per-card registry; the
   // page-level inspector reads it to pin receipts at the values (the per-card
   // provenance tab retired in its favour).
-  const registry = useReceiptRegistry();
+  // One event's figures: a change stated signed in one place and bare in
+  // another is one receipt (lib/shared/receipt-key.ts).
+  const registry = useReceiptRegistry({ eventScoped: true });
   // The card's name on `data-prov-scope`: the event's id, read from its share
   // path; a card outside a timeline falls back to the card's key.
   const scopeId = eventIdFromShareHref(shareHref) ?? cardId;

@@ -71,6 +71,7 @@ export function useStatCells(stats: (ChainTruthStat & { key?: string })[]): Even
               ),
               info: t.beforeProv,
               value: t.beforeExact,
+              symbol: s.symbol,
             }
           : undefined,
         delta: t
@@ -85,12 +86,14 @@ export function useStatCells(stats: (ChainTruthStat & { key?: string })[]): Even
               ),
               info: t.changeProv,
               value: t.changeExact,
+              symbol: s.symbol,
             }
           : undefined,
         after: {
           text: <ExactTip always text={s.display ?? compactAmount(s.value)} exact={s.value} symbol={s.symbol} />,
           info: s.prov,
           value: s.value,
+          symbol: s.symbol,
         },
         icon: s.symbol || undefined,
         iconAddress: s.address,

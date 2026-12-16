@@ -32,11 +32,11 @@ import {
   CLASS_CSS,
   CLASS_META,
   classifyValue,
-  entryKey,
   LadderModal,
   locateEntries,
   provInspector,
   provTraced,
+  receiptKeyIn,
   ProvReceipt,
   receiptLabel,
   type ProvInspectorPin,
@@ -151,7 +151,7 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   // selection.
   useEffect(() => {
     const { registry, key } = pin;
-    return locateEntries(() => registry.getEntries().filter((x) => entryKey(x) === key));
+    return locateEntries(() => registry.getEntries().filter((x) => receiptKeyIn(registry, x) === key));
   }, [pin]);
 
   // Anchor to the clicked value; below it when there's room, above when not,

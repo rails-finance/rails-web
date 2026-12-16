@@ -228,7 +228,7 @@ export const dolomiteInterestSincePreviousProv = (sym: string, coords: DolomiteC
 /** The header's per-leg receipt for whichever lane this eventType renders — the
  *  SAME switch the header used to inline, extracted so the card's spine echo
  *  can call the identical builder with the identical args (byte-identical
- *  `info`, the entryKey's other half). */
+ *  `info`, the receipt key's other half). */
 export function movedDeltaProv(
   eventType: string,
   sym: string,

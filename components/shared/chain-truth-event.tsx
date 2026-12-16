@@ -162,6 +162,10 @@ export interface ChainTruthDelta {
    *  family's builder names it (Liquity V2's change receipts, which the spine
    *  echoes). Default: `chainTruthDeltaValue`. */
   exact?: string;
+  /** The amount as the decimal string it was read as, signed or not, where
+   *  the builder has it: the exact figure states its every digit, as a
+   *  transition's change does, where `value` holds 15. */
+  raw?: string;
   /** A labelled figure that keeps its sign ("Debt +1.4K" on a batch
    *  manager's rate change). */
   signed?: boolean;
@@ -485,10 +489,16 @@ export interface ChainTruthStat {
 /** The exact value string a ChainTruthRow delta registers with its receipt:
  *  labeled deltas (per-axis open/adjust verbs) register a BARE magnitude — the
  *  label carries the direction; unlabeled ones keep the sign (U+2212 minus).
- *  A second figure echoing that receipt builds its value through this helper,
- *  so the receipt entryKey matches byte-for-byte. */
-export function chainTruthDeltaValue(value: number, labeled: boolean): string {
-  return `${labeled ? "" : value < 0 ? "−" : "+"}${formatExact(Math.abs(value))}`;
+ *  The digits come from `raw`, the decimal string, where the caller has it
+ *  (formatExactFromString, as reconstructTransition's change), else from the
+ *  float. A second figure echoing that receipt builds its value through this
+ *  helper, so the receipt key matches. */
+export function chainTruthDeltaValue(value: number, labeled: boolean, raw?: string): string {
+  const digits =
+    raw != null
+      ? formatExactFromString(raw.trim().replace(/^[-+]/, ""), Math.abs(value))
+      : formatExact(Math.abs(value));
+  return `${labeled ? "" : value < 0 ? "−" : "+"}${digits}`;
 }
 
 /** Stamp the reconstruction's ACTUAL operand values into a transition prov.
@@ -863,7 +873,7 @@ export function ChainTruthRow({
     // The header shows the compact form; the exact figure — full pipeline
     // precision, no re-rounding — rides the trace. Number only: the token
     // rides as `symbol` (the receipt shows its icon).
-    const exact = d.exact ?? chainTruthDeltaValue(d.value, Boolean(d.label) || Boolean(spec.custody));
+    const exact = d.exact ?? chainTruthDeltaValue(d.value, Boolean(d.label) || Boolean(spec.custody), d.raw);
     // A delta the spine never draws has nothing to hand off TO, so it keeps
     // its value at every width — otherwise the figure disappears at ≥sm.
     // A custody row's spine is the badged token alone, no flank, so every
@@ -987,7 +997,7 @@ export function ChainTruthRow({
           <span className="text-tone-caution">{redist.label}</span>
           {!redist.wordsOnly &&
             redist.deltas.map((d, i) => {
-              const exact = d.exact ?? formatExact(Math.abs(d.value));
+              const exact = d.exact ?? chainTruthDeltaValue(d.value, true, d.raw);
               return (
                 <Fragment key={i}>
                   {i > 0 && <span className="text-tone-caution">{redist.and}</span>}
@@ -1301,6 +1311,7 @@ export function chainTruthCells(
               ),
               info: t.beforeProv,
               value: t.beforeExact,
+              symbol: s.symbol,
             }
           : undefined,
         delta: t
@@ -1317,6 +1328,7 @@ export function chainTruthCells(
               ),
               info: t.changeProv,
               value: t.changeExact,
+              symbol: s.symbol,
             }
           : undefined,
         after: {
@@ -1337,6 +1349,7 @@ export function chainTruthCells(
           ),
           info: s.prov,
           value: s.value,
+          symbol: s.symbol,
         },
         icon: symbol,
         iconAddress: s.address,
