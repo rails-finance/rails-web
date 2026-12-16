@@ -36,8 +36,6 @@ import {
 } from "@/components/shared/front-door-search";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 
-let open = false;
-/** Where the focus lands as the panel opens: the field, or the chooser. */
 /** The chooser's focus target (ui-jobs 1040, one list): the current page's
  *  explorer row, else the first row. */
 function chooserFocus(panel: HTMLElement): HTMLElement | null {
@@ -46,6 +44,9 @@ function chooserFocus(panel: HTMLElement): HTMLElement | null {
     panel.querySelector<HTMLElement>("[data-switcher-explorer]")
   );
 }
+
+let open = false;
+/** Where the focus lands as the panel opens: the field, or the chooser. */
 let openAt: "search" | "chooser" = "search";
 let trigger: HTMLElement | null = null;
 /** The header launcher's top as the panel opens, so the panel's close lands

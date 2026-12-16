@@ -115,8 +115,8 @@ export interface ScopedRoster extends ScopedRows<ProtocolEntry> {
  *  the explorers Rails has none for show on their chain. `rows`, `total` and
  *  `unknown` count explorers across every chain the surface lists, for
  *  ScopeNote: by default the chains "Include testnets" lets through (the home
- *  directory, the chooser); `allChains` counts every chain (/start, which lists
- *  testnets whatever the switch says). */
+ *  directory, the chooser); `allChains` counts every chain (/protocols and
+ *  /start, which list testnets whatever the switch says; decision 0070). */
 export function useScopedRoster({ allChains = false }: { allChains?: boolean } = {}): ScopedRoster {
   const scope = useAssetScope();
   const ex = useExplorerScope();

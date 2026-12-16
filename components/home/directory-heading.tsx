@@ -7,8 +7,9 @@ import { countedChainNames } from "@/lib/home/counted-protocols";
 // COUNTED_PROTOCOLS, which leaves testnet explorers out, so the scope phrase is true of it.
 // The count is all-or-nothing: when any roster fails to resolve it is null and the heading
 // drops the figure. N links to how the figures are counted (ui-jobs 785): the figure is the
-// link's name, and "How the figures are counted" its description, in sr-only text outside the
-// h2 so the heading reads as one sentence.
+// link's name, and "How the figures are counted" its description, a hidden span after the h2
+// (aria-describedby reads hidden text), so the heading reads as one sentence and a straight
+// read does not meet the description.
 
 const COUNTED_SCOPE = countedChainNames();
 const FIGURES_NOTE = "directory-figures-note";
@@ -38,7 +39,7 @@ export function DirectoryHeading({ total }: { total: number | null }) {
         positions across {COUNTED_SCOPE} DeFi
       </h2>
       {figure && (
-        <span id={FIGURES_NOTE} className="sr-only">
+        <span id={FIGURES_NOTE} hidden>
           How the figures are counted
         </span>
       )}

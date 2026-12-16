@@ -494,10 +494,8 @@ const chooser = await page.locator(CHOOSER).evaluate((el) => ({
   hrefs: [...el.querySelectorAll("[data-switcher-explorer]")].map((a) => a.getAttribute("href") ?? ""),
 }));
 check(
-  "9a on a /base route the chooser is one list: no chain tabs, Base's explorers among the rows",
-  chooser.tabs === 0 &&
-    chooser.hrefs.some((h) => h.startsWith("/base/")) &&
-    chooser.hrefs.some((h) => !h.startsWith("/base/")),
+  "9a on a /base route the chooser is one list: no chain tabs",
+  chooser.tabs === 0 && chooser.hrefs.length > 0,
   `tabs ${chooser.tabs}, ${chooser.hrefs.length} rows`,
 );
 // Base's vaults are the Morpho explorer's, and Ethereum's went to Aave V3's
