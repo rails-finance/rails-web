@@ -33,6 +33,8 @@ const ALLOW = {};
 const ALLOW_LABELS = {
   "liquity-v1-dust-redemption:Collateral before this event, in USD: the amount times the price, each … / ETH moved, in USD: the amount times the price, each price at the block …":
     "the collateral before and the ETH left over, a dust redemption apart: two figures whose dollars agree to the cent",
+  "liquity-v1-two-draws-open-cells:Collateral after this event, in USD: the amount times the price, each p… / ETH moved, in USD: the amount times the price, each price at the block …":
+    "an open's ETH deposited and the ETH the Trove holds after it: two figures, equal on an open",
 };
 
 const PLAIN = /^\d+(\.\d+)?$/;
@@ -276,13 +278,9 @@ const REPEATS = {
     ["LUSD the owner received", "4321.987654321098765432"],
     ["Borrowing fee", "21.609938271605493827"],
   ],
-  // A draw that applied a redistribution: the read's LUSD minted at every site, the redistributed debt on the sheet
-  // and in the notes.
-  "liquity-v1-draw-redist-cells": [
-    ["LUSD the owner received", "3000.123456789012345678"],
-    ["Borrowing fee", "15.000617283945061728"],
-    ["Debt redistributed to this Trove", "12.345678901234567891"],
-  ],
+  // An open and a draw in one transaction: each card's debt added at the head, the sheet and the explanation.
+  "liquity-v1-two-draws-open-cells": [["The LUSD debt this operation moved", "2210.124074072957407406"]],
+  "liquity-v1-two-draws-adjust-cells": [["The LUSD debt this operation moved", "1005.992592592704259259"]],
   // A close that applied a redistribution: the collateral's event row in dollars, in both of the sheet's columns.
   "liquity-v2-close-redist": [["WETH this event moved, in US dollars", "$4,058.64"]],
   // Recovery Mode: no fee logged, the debt added is the LUSD received.
@@ -597,7 +595,7 @@ test("a Liquity V1 draw whose row carries the received and the fee states both a
   }
 });
 
-test("a Liquity V1 draw that applied a redistribution states the LUSD minted as the received at every site", async (t) => {
+test("two Liquity V1 draws in one transaction: each card states its row's debt added, never the read's sum", async (t) => {
   const { bundle, launch, openPage } = await import("./dom-harness.mjs");
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
@@ -606,22 +604,31 @@ test("a Liquity V1 draw that applied a redistribution states the LUSD minted as 
     const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
     const { page } = await openPage(browser, { html, js });
     await page.evaluate(() => window.probe.arm());
-    const minted = "3000.123456789012345678";
-    const redistributed = "12.345678901234567891";
-    const r = await collectFamilyCard(page, "liquity-v1-draw-redist-cells|timeline");
-    assert.equal(r.error, undefined);
-    const of = (label) => r.entries.filter((e) => e.label === label);
-    // The head, the sheet's Borrow row, the explanation's echo and the debt cell's note: the read's LUSD minted,
-    // never the row's debt added less the fee (3012.469135690246913569, the redistribution in it).
-    const got = of("LUSD the owner received");
-    assert.equal(got.length, 4, got.map((e) => `${e.sheet ?? (e.echo ? "echo" : "head/note")} ${e.value}`).join(" | "));
-    for (const e of got) assert.equal(eventScopedValue(e.value), minted, `${e.sheet ?? "off the sheet"}: ${e.value}`);
-    assert.equal(new Set(receiptKeysAmong(got, r.eventScoped)).size, 1);
-    // The redistributed debt under its label: the sheet's Redistribution row and the note.
-    const redist = of("Debt redistributed to this Trove");
-    assert.equal(redist.length, 2, redist.map((e) => `${e.sheet} ${e.value}`).join(" | "));
-    for (const e of redist) assert.equal(eventScopedValue(e.value), redistributed);
-    assert.ok(redist.some((e) => e.sheet === "debt/redistribution"));
+    const sums = ["3001.11111111011111111", "15.005555555550555555"];
+    for (const [card, debtAdded] of [
+      ["liquity-v1-two-draws-open-cells", "2210.124074072957407406"],
+      ["liquity-v1-two-draws-adjust-cells", "1005.992592592704259259"],
+    ]) {
+      const r = await collectFamilyCard(page, `${card}|timeline`);
+      assert.equal(r.error, undefined);
+      // The head, the sheet's event row and the explanation's echo: the row's debt added, under one key.
+      const moved = r.entries.filter((e) => e.label.startsWith("The LUSD debt this operation moved"));
+      assert.ok(
+        moved.length >= 3,
+        `${card}: ${moved.map((e) => `${e.sheet ?? (e.echo ? "echo" : "head")} ${e.value}`)}`,
+      );
+      for (const e of moved)
+        assert.equal(eventScopedValue(e.value), debtAdded, `${card} ${e.sheet ?? "off the sheet"}`);
+      assert.equal(new Set(receiptKeysAmong(moved, r.eventScoped)).size, 1, card);
+      // No site states the transaction's sums as this row's received or fee.
+      for (const e of r.entries)
+        assert.ok(!sums.includes(eventScopedValue(e.value)), `${card}: ${e.label} = ${e.value}`);
+      assert.deepEqual(
+        r.entries.filter((e) => e.label === "LUSD the owner received").map((e) => e.value),
+        [],
+        card,
+      );
+    }
   } finally {
     await browser.close();
   }

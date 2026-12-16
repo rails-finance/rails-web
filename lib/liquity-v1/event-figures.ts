@@ -118,35 +118,27 @@ export interface LiquityV1Draw {
   /** Where the two come from: "read", the receipt's Transfer to the owner and its LUSDBorrowingFeePaid; "row",
    *  the row's debt added less its fee and, on an open, the reserve. */
   from: "read" | "row";
-  /** The debt the event added beyond the LUSD received, the fee and the reserve: a liquidated Trove's
-   *  redistribution, applied in the same transaction. Null where the parts add up to the debt added. */
-  redistributed: string | null;
-  /** The parts add up to no more than the debt added, so the sheet can list them as its rows. */
-  adds: boolean;
 }
 
-/** An open's or a draw's LUSD received and borrowing fee: the receipt read's once it lands (the LUSD minted to
- *  the owner, which excludes redistributed debt the event applied), the row's before. Head, sheet, explanation and
- *  notes take the received from here, so the card states one figure under that label. Null on any other event,
- *  or where neither source states the received. */
+/** An open's or a draw's LUSD received and borrowing fee: the receipt read's once it lands, where the LUSD minted,
+ *  the fee and, on an open, the reserve add up to the row's debt added; the row's otherwise. The read sums the
+ *  transaction's mints to the owner, so where one transaction holds two draws for the wallet, each row keys on
+ *  the row's figure.
+ *  Head, sheet, explanation and notes take the received from here, so the card states one figure under that label.
+ *  Null on any other event, or where neither source states the received. */
 export function drawOf(ctx: LiquityV1Context, read?: LiquityV1DrawRead | null): LiquityV1Draw | null {
   const isOpen = ctx.eventType === "openTrove";
   if (!(isOpen || ctx.eventType === "adjustTrove") || !(num(ctx.debtDelta) > EPS)) return null;
-  const fromRead = read != null && num(read.lusdMintedToOwner) > EPS;
-  if (!fromRead && (ctx.lusdReceived == null || ctx.borrowingFee == null)) return null;
-  const received = fromRead ? read.lusdMintedToOwner : (ctx.lusdReceived as string);
-  const fee = fromRead ? (read.borrowingFee ?? "0") : (ctx.borrowingFee as string);
-  const lessReceived = decimalSub(ctx.debtDelta, received);
-  const lessFee = lessReceived == null ? null : decimalSub(lessReceived, fee);
-  const rest = lessFee == null ? null : decimalSub(lessFee, isOpen ? String(LIQUITY_V1_RESERVE) : "0");
-  const restN = rest == null ? NaN : Number(rest);
-  return {
-    received,
-    fee,
-    from: fromRead ? "read" : "row",
-    redistributed: rest != null && restN > DRAW_TOLERANCE ? rest : null,
-    adds: Number.isFinite(restN) && restN >= -DRAW_TOLERANCE,
-  };
+  if (read != null && num(read.lusdMintedToOwner) > EPS) {
+    const fee = read.borrowingFee ?? "0";
+    const lessReceived = decimalSub(ctx.debtDelta, read.lusdMintedToOwner);
+    const lessFee = lessReceived == null ? null : decimalSub(lessReceived, fee);
+    const rest = lessFee == null ? null : decimalSub(lessFee, isOpen ? String(LIQUITY_V1_RESERVE) : "0");
+    if (rest != null && Math.abs(Number(rest)) <= DRAW_TOLERANCE)
+      return { received: read.lusdMintedToOwner, fee, from: "read" };
+  }
+  if (ctx.lusdReceived == null || ctx.borrowingFee == null) return null;
+  return { received: ctx.lusdReceived, fee: ctx.borrowingFee, from: "row" };
 }
 
 /** A full redemption's surplus as its receipt keys it: the CollSurplusPool read's credit (wei) once it lands, the

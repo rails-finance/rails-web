@@ -406,43 +406,12 @@ export const borrowingFeeProv = (coords: LiquityV1Coords, fee: string): Provenan
   inputs: [{ label: "fee", value: fee, kind: "chain", pclass: "emitted" }, ...eventInputs(coords)],
 });
 
-/** How an open's or a draw's debt added divides: the row's debt change, the receipt's fee and any redistributed
- *  debt the transaction applied (`drawOf`). */
+/** How an open's or a draw's debt added divides: the row's debt change and the receipt's fee (`drawOf`). */
 export interface DrawSplitOps {
   debtAdded: string;
   fee: string;
   open: boolean;
-  redistributed?: string | null;
 }
-
-/** The debt added and the fee as receipt inputs, and the redistributed debt where the transaction applied one. */
-const splitInputs = (v: DrawSplitOps): ProvInput[] => [
-  {
-    label: "debt added",
-    value: opVal(v.debtAdded),
-    kind: "chain-derived",
-    pclass: "indexed",
-    note: "TroveUpdated _debt after − before",
-  },
-  {
-    label: "borrowing fee",
-    value: opVal(v.fee),
-    kind: "chain",
-    pclass: "emitted",
-    note: "LUSDBorrowingFeePaid _LUSDFee",
-  },
-  ...(v.redistributed
-    ? [
-        {
-          label: "redistributed debt",
-          value: opVal(v.redistributed),
-          kind: "chain-derived" as const,
-          pclass: "indexed" as const,
-          note: "the debt added less the LUSD minted, the fee and the reserve",
-        },
-      ]
-    : []),
-];
 
 /** LUSD minted to the borrower on an open or a draw; `split`, where the card has the row beside the read, names
  *  how the debt added divides. */
@@ -450,37 +419,29 @@ export const lusdReceivedProv = (coords: LiquityV1Coords, amount: string, split?
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
-  summary: `LUSD the owner received — the LUSD minted to the borrower in this transaction, from the LUSD token's Transfer log out of the zero address. The debt added is this plus the borrowing fee (and on an open, the 200 LUSD reserve)${split?.redistributed ? ", plus the debt a liquidated Trove's redistribution passed to this Trove in the same transaction" : ""}.`,
+  summary: `LUSD the owner received — the LUSD minted to the borrower in this transaction, from the LUSD token's Transfer log out of the zero address. The debt added is this plus the borrowing fee (and on an open, the 200 LUSD reserve).`,
   contract: LUSD_TOKEN,
   via: `${RECEIPT_VIA} · Transfer(0x0 → borrower) · ÷10^18`,
   inputs: [
     { label: "minted", value: amount, kind: "chain", pclass: "emitted" },
-    ...(split ? splitInputs(split) : []),
-    ...eventInputs(coords),
-  ],
-});
-
-/** Debt a liquidated Trove's redistribution passed to this one, applied in the transaction of an open or a draw:
- *  what the debt added holds beyond the LUSD minted to the owner, the fee and the reserve. */
-export const drawRedistributedProv = (coords: LiquityV1Coords, v: DrawSplitOps & { received: string }): Provenance => ({
-  kind: "chain-derived",
-  pclass: "indexed",
-  verify: txVerify(coords),
-  summary: `Debt redistributed to this Trove — the debt a liquidated Trove's redistribution passed to this one, which the TroveManager applied in this transaction ahead of the ${v.open ? "open" : "draw"}: the debt added less the LUSD minted to the owner, the borrowing fee${v.open ? " and the 200 LUSD reserve" : ""}.`,
-  contract: TROVE_MANAGER,
-  via: `${RECEIPT_VIA} · TroveUpdated Δ_debt − Transfer(0x0 → borrower) − LUSDBorrowingFeePaid._LUSDFee${v.open ? " − 200" : ""} · ÷10^18`,
-  formula: v.open
-    ? "debt added − LUSD received − borrowing fee − 200 LUSD reserve"
-    : "debt added − LUSD received − borrowing fee",
-  inputs: [
-    ...splitInputs({ ...v, redistributed: null }),
-    {
-      label: "LUSD received",
-      value: opVal(v.received),
-      kind: "chain",
-      pclass: "emitted",
-      note: "Transfer(0x0 → borrower)",
-    },
+    ...(split
+      ? [
+          {
+            label: "debt added",
+            value: opVal(split.debtAdded),
+            kind: "chain-derived" as const,
+            pclass: "indexed" as const,
+            note: "TroveUpdated _debt after − before",
+          },
+          {
+            label: "borrowing fee",
+            value: opVal(split.fee),
+            kind: "chain" as const,
+            pclass: "emitted" as const,
+            note: "LUSDBorrowingFeePaid _LUSDFee",
+          },
+        ]
+      : []),
     ...eventInputs(coords),
   ],
 });
@@ -692,7 +653,6 @@ export function receivedProv(coords: LiquityV1Coords, ctx: LiquityV1Context, d: 
         debtAdded: ctx.debtDelta,
         fee: d.fee,
         open,
-        redistributed: d.redistributed,
       })
     : drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: d.fee, open });
 }
