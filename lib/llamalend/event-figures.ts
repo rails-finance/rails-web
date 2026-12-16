@@ -7,8 +7,7 @@ import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import { formatExactFromString } from "@/lib/utils/format";
 
 /** An amount's magnitude as the receipt keys it: the digits of its decimal string (the row's field, or a read's
- *  raw scaled), grouped; a float at 15 digits where no string is in hand. The sheet, the grid and the explanation
- *  all key the same figure through this. */
+ *  raw scaled), grouped; a float at 15 digits where no string is in hand. */
 export function exactAbs(s: string | null | undefined, fallback = Number(s ?? 0)): string {
   return formatExactFromString(s?.replace(/^[-+\u2212]/, ""), Math.abs(fallback));
 }

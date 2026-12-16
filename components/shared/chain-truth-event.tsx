@@ -48,6 +48,7 @@ import { usdShown } from "@/lib/shared/usd-display";
 import { fmtHeaderMagnitude, useHeaderValueHideClass } from "@/lib/shared/header-values";
 import {
   decimalSub,
+  exactNumber,
   formatExact,
   formatExactDecimal,
   formatExactFromString,
@@ -1250,7 +1251,7 @@ export function chainTruthCells(
     const word = opts.symbolText ? symbol : undefined;
     const t = s.transition;
     const readable = (exact: string) => (s.readableLabel && symbol ? readableExact(exact, s.symbol) : undefined);
-    const heldAmount = Number(s.value);
+    const heldAmount = exactNumber(s.value);
     const usd =
       s.ledger && s.usd && usdShown(s.usd.value)
         ? {
@@ -1286,7 +1287,7 @@ export function chainTruthCells(
                   <Prov info={isp.prov} value={isp.value} symbol={s.symbol}>
                     <ExactTip
                       always
-                      text={isp.display ?? transitionFigure(formatNumber(Number(isp.value)), isp.value)}
+                      text={isp.display ?? transitionFigure(formatNumber(exactNumber(isp.value)), isp.value)}
                       exact={isp.value}
                       symbol={s.symbol}
                     />
@@ -1350,8 +1351,8 @@ export function chainTruthCells(
               address={s.address}
               word={word}
               label={
-                s.readableLabel && Number.isFinite(Number(s.value))
-                  ? readableName(Number(s.value), s.symbol, false)
+                s.readableLabel && Number.isFinite(exactNumber(s.value))
+                  ? readableName(exactNumber(s.value), s.symbol, false)
                   : undefined
               }
             />

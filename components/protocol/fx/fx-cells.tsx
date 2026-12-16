@@ -97,6 +97,9 @@ const impliedDebtBeforeProv = (coords: FxCoords): Provenance => ({
  *  liquidation leaves behind. A debt ratio over it (131.7% on 0.006 stETH
  *  against 21.3 fxUSD) says nothing about the position, so the tile says
  *  "dust left" in its place. */
+/** formatExact's figure without its thousands separators: the form reconstructTransition parses. */
+const plainExact = (n: number): string => formatExact(n).replace(/,/g, "");
+
 export const FX_DUST_USD = 100;
 
 function readStat(
@@ -411,8 +414,9 @@ export function useFxOpened({
         collBefore != null
           ? reconstructTransition({
               after: String(collAfter),
-              // The float difference at 15 significant digits, as the sheet's row keys it.
-              change: formatExact(collAfter - collBefore),
+              // The float difference at 15 significant digits, ungrouped for the parse;
+              // the transition groups it again, as the sheet's row keys it.
+              change: plainExact(collAfter - collBefore),
               changeProv: before
                 ? rowChangeProv("coll", normalizedSymbol, coords)
                 : chainChangeProv("coll", normalizedSymbol, coords),
@@ -438,7 +442,7 @@ export function useFxOpened({
         debtBefore != null
           ? reconstructTransition({
               after: String(debtAfter),
-              change: formatExact(debtAfter - debtBefore),
+              change: plainExact(debtAfter - debtBefore),
               changeProv: before
                 ? rowChangeProv("debt", normalizedSymbol, coords)
                 : ctx.eventType === "liquidation"

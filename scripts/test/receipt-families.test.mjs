@@ -11,6 +11,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { eventScopedValue, receiptKeysAmong } from "../../lib/shared/receipt-key.ts";
+import { formatExact } from "../../lib/utils/format.ts";
 import { collectFamilyCard } from "./receipt-families.collect.mjs";
 
 /** `<family>:<label>` → why the label's values are one prov stating different figures. Empty: a label whose
@@ -70,6 +71,40 @@ test("the splitter flags a float tail, a rounded face and a symbol, and passes o
   assert.equal(splitsOf("t", [e("5", "WETH"), e("5", "USDC")], true).length, 1);
   // Two figures under one label (a before and an after) are no split.
   assert.deepEqual(splitsOf("t", [e("0.8"), e("1.1")], true), []);
+});
+
+test("f(x)'s cell path draws a move over 1,000 as a transition, keyed as the sheet keys it", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const r = await collectFamilyCard(page, "fx-cells|timeline");
+    assert.equal(r.error, undefined);
+    const text = await page.locator('[data-family-card="fx-cells|timeline"]').innerText();
+    assert.doesNotMatch(text, /NaN/);
+    const of = (re) => r.entries.filter((e) => !e.echo && re.test(e.label) && e.symbol === "stETH");
+    // Before, after and change all registered: the transition drew.
+    assert.deepEqual(
+      of(/just BEFORE/).map((e) => e.value),
+      ["0.8"],
+    );
+    assert.deepEqual(
+      of(/AFTER this event/).map((e) => e.value),
+      ["1001.1"],
+    );
+    const change = of(/moved$/);
+    assert.equal(change.length, 1);
+    // The sheet's form for the same move (fx-sheet.tsx: formatExact of the float difference).
+    assert.equal(eventScopedValue(change[0].value), eventScopedValue(formatExact(1001.1 - 0.8)));
+    const keys = receiptKeysAmong(r.entries, r.eventScoped);
+    assert.equal(new Set(keys.filter((_, i) => r.entries[i].label === change[0].label)).size, 1);
+  } finally {
+    await browser.close();
+  }
 });
 
 test("every family's card registers one key per figure, on its event page and as a timeline row", async (t) => {

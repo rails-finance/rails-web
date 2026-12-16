@@ -15,7 +15,7 @@ import { Prov } from "@/components/shared/provenance";
 import { TipLabel } from "@/components/shared/tip-label";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
-import { formatNumber } from "@/lib/utils/format";
+import { exactNumber, formatNumber } from "@/lib/utils/format";
 
 /** A stat's "Interest since previous event: 12.40 DAI" line. */
 export function InterestLine({ stat }: { stat: ChainTruthStat }) {
@@ -27,7 +27,7 @@ export function InterestLine({ stat }: { stat: ChainTruthStat }) {
       <Prov info={isp.prov} value={isp.value} symbol={stat.symbol}>
         <ExactTip
           always
-          text={isp.display ?? transitionFigure(formatNumber(Number(isp.value)), isp.value)}
+          text={isp.display ?? transitionFigure(formatNumber(exactNumber(isp.value)), isp.value)}
           exact={isp.value}
           symbol={stat.symbol}
         />

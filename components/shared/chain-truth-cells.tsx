@@ -19,7 +19,7 @@ import { EventLedgerContext, ledgerFigure } from "@/components/shared/event-ledg
 import { offPar, usdShown } from "@/lib/shared/usd-display";
 import { todayUsdProv, useTodayBasisPrices } from "@/components/shared/price-basis";
 import { OFF_PAR_BAND, OffParFigure } from "@/components/shared/usd-figure";
-import { formatNumber, formatUsdValue, widenPair } from "@/lib/utils/format";
+import { exactNumber, formatNumber, formatUsdValue, widenPair } from "@/lib/utils/format";
 import type { ChainTruthStat } from "@/components/shared/chain-truth-event";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -153,7 +153,7 @@ function statCell(
           <Prov info={i.prov} value={i.value} symbol={s.symbol}>
             <ExactTip
               always
-              text={i.display ?? transitionFigure(formatNumber(Number(i.value)), i.value)}
+              text={i.display ?? transitionFigure(formatNumber(exactNumber(i.value)), i.value)}
               exact={i.value}
               symbol={s.symbol}
             />
@@ -165,7 +165,7 @@ function statCell(
     });
   if (s.sub) sub.push({ content: s.sub, changed });
   const usdOn = s.usd != null && usdShown(s.usd.value);
-  const held = Number(s.value);
+  const held = exactNumber(s.value);
   // A before/after pair that prints alike widens to the decimals that differ.
   const shownAfter = s.display ?? compactAmount(s.value);
   const shownBefore = t ? (t.shownAsIs ? t.before : transitionFigure(t.before, t.beforeExact, false)) : null;

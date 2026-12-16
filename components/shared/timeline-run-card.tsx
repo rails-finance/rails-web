@@ -1,7 +1,7 @@
 "use client";
 
 import { SheetSkeleton } from "@/components/shared/event-sheet";
-import { formatExact } from "@/lib/utils/format";
+import { exactNumber, formatExact } from "@/lib/utils/format";
 import { ExactTip } from "@/components/shared/amount-text";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
@@ -735,7 +735,7 @@ export function sheetSideBullets(sheet: EventSheet | undefined, covered: Set<str
   const W = GROUP_EXPLANATION_WORDS;
   const same = (x: SheetFigure, y: SheetFigure) =>
     x.value != null && y.value != null
-      ? Number(x.value) === Number(y.value)
+      ? exactNumber(x.value) === exactNumber(y.value)
       : typeof x.text === "string" && x.text === y.text;
   const out: ReactNode[] = [];
   for (const s of sheet?.sides ?? []) {

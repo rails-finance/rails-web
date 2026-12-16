@@ -106,6 +106,8 @@ const ANSWERS: [string, (url: URL) => unknown][] = [
         ratio: "5" + "0".repeat(17),
         rate: null,
       });
+      // Position 2 reads nothing at its block: the card draws from the row's fields.
+      if (url.searchParams.get("id") === "2") return { pool: url.searchParams.get("pool"), id: "2", reads: {} };
       return {
         pool: url.searchParams.get("pool"),
         id: url.searchParams.get("id"),
@@ -566,6 +568,24 @@ CARDS.pendle = () =>
     meta: { ["0x" + "4f".repeat(20)]: { symbol: "WETH", decimals: 18 } },
     side: "wallet",
     isLast: true,
+  } as never);
+
+// f(x)'s cell path: the row states no debt before, so useFxSheet answers undefined and the cells draw, with a
+// collateral move over 1,000 whose float difference carries noise (1001.1 − 0.8).
+CARDS["fx-cells"] = () =>
+  h(FxEventCard, {
+    event: ev(46, "fx", {
+      eventType: "operate",
+      pool: "wsteth",
+      poolSymbol: "wstETH",
+      positionId: 2,
+      collDelta: "1000.3",
+      debtDelta: "0.3",
+      collBefore: "0.8",
+      collAfter: "1001.1",
+      debtAfter: "1.1",
+      impliedDebtAfter: "1.1",
+    }),
   } as never);
 
 CARDS["frankencoin-challenge"] = () =>
