@@ -607,8 +607,8 @@ function TodayPrices({ children }: { children: ReactNode }) {
   );
   return children;
 }
-// A fork's adjust whose debt is over 1,000 on both sides, for the today basis: the closed debt cell's dollars
-// before and after restate at the latest block's price.
+// A fork's adjust whose debt is over 1,000 on both sides, drawn with the latest block's prices published, for the
+// one-key check. The dollar restating is asserted on the "ledger-today" card.
 CARDS["asymmetry-today"] = () =>
   h(
     TodayPricesProvider,
