@@ -22,6 +22,8 @@ import type { FirstViewSlots } from "@/components/shared/first-view/slots";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
+import { calculateEconomicsFromEvents, isLiquityMinimal, type MinimalEvent } from "@/lib/liquity/economics";
+import { formatDate } from "@/lib/date";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -33,6 +35,33 @@ const usdCents = (v: number) => (
   <>${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>
 );
 const pct = (v: number, d = 1) => `${v.toFixed(d)}%`;
+const amount = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 });
+
+/** How long a Trove was open, on one scale: days to 90, months to two
+ *  years, then years. */
+function openFor(from: number, to: number): string {
+  const days = Math.max(0, Math.round((to - from) / 86400));
+  if (days < 90) return `${days} ${days === 1 ? "day" : "days"}`;
+  const months = Math.round(days / 30.44);
+  if (months < 24) return `${months} months`;
+  return `${(days / 365.25).toFixed(1)} years`;
+}
+
+/** The rate on the Trove's last event that carried one: a close sets it
+ *  to zero. */
+function lastRate(events: readonly MinimalEvent[]): number | null {
+  let at = -1;
+  let rate: number | null = null;
+  for (const e of events) {
+    if (!isLiquityMinimal(e) || e.timestamp < at) continue;
+    const r = e.context.data.stateAfter?.annualInterestRate;
+    if (r != null && r > 0) {
+      at = e.timestamp;
+      rate = r;
+    }
+  }
+  return rate;
+}
 
 /** The Trove's words on the map row. */
 export const TROVE_MAP_WORDS: FirstViewMapWords = {
@@ -56,6 +85,11 @@ export interface TroveFirstViewProps {
   flowTimeline: FlowTimeline | null;
   /** The block the page is read at, where the read names one. */
   readBlock: number | null;
+  /** The Trove's events as the page holds them, and whether they are its
+   *  whole history: a closed Trove's lifetime figures read them, and say
+   *  nothing over part of a history. */
+  events: readonly MinimalEvent[];
+  whole: boolean;
   /** The map's row (`FirstViewMapRow`): the Trove's map and its side
    *  panel; null draws the row with no map. */
   map: ReactNode;
@@ -73,6 +107,8 @@ export function TroveFirstView({
   readBlock,
   map,
   mapHref,
+  events,
+  whole,
 }: TroveFirstViewProps) {
   const branch = LIQUITY_V2_BRANCHES[trove.collateralType.toLowerCase()];
   const collSymbol = branch?.symbol ?? trove.collateralType;
@@ -93,6 +129,7 @@ export function TroveFirstView({
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
   const maxLtv = fmtMaxLtv(trove.collateralType);
   const collNow = coll.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const closed = closedSlots({ trove, events, whole, collSymbol, debtSymbol });
 
   const slots: FirstViewSlots = {
     hook: "trove-first-view",
@@ -185,6 +222,7 @@ export function TroveFirstView({
         tip: troveWords(fee > 0 ? "first_view_tip_yearly_fee" : "first_view_tip_yearly"),
       },
     ],
+    ...(closed ?? {}),
     foot: {
       readBlock,
       prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN["liquity-v2"] },
@@ -199,4 +237,127 @@ export function TroveFirstView({
   };
 
   return <FirstView slots={slots} />;
+}
+
+/** A closed or liquidated Trove's slots (Miles, 17 Dec 2026): its outcome in
+ *  the glance's place, its peaks as muted headlines, and four lifetime
+ *  facts in the open figures' places (Open for for LTV, Last rate for the
+ *  rate, Redemptions or Collateral seized for the drop, Interest paid for
+ *  the yearly interest). Null for an open Trove. */
+function closedSlots({
+  trove,
+  events,
+  whole,
+  collSymbol,
+  debtSymbol,
+}: {
+  trove: TroveSummary;
+  events: readonly MinimalEvent[];
+  whole: boolean;
+  collSymbol: string;
+  debtSymbol: string;
+}): Pick<FirstViewSlots, "glance" | "outcome" | "headlines" | "figures" | "summary"> | null {
+  if (trove.status === "open") return null;
+  const liquidated = trove.status === "liquidated";
+  const econ = whole ? calculateEconomicsFromEvents([...events]) : null;
+  const unread = troveWords("first_view_tip_unread_history");
+  const opened = trove.activity.createdAt;
+  const ended = trove.activity.lastActivityAt;
+  const collPeak = trove.collateral.peakAmount;
+  const debtPeak = trove.debt.peak;
+  const rate = whole ? lastRate(events) : null;
+  const redemptions = trove.activity.redemptionCount;
+  const cleared = econ?.redemption?.totalDebtCleared ?? null;
+  const seized = econ?.liquidation?.totalCollateralSeized ?? null;
+  const surplus = econ?.liquidation?.totalCollateralSurplus ?? 0;
+  const interest = econ ? econ.costs.totalInterestPaid + econ.costs.totalUpfrontFees : null;
+  return {
+    glance: null,
+    outcome: {
+      label: troveWords("first_view_outcome"),
+      word: troveWords(liquidated ? "first_view_outcome_liquidated" : "first_view_outcome_closed"),
+      tip: troveWords(liquidated ? "first_view_tip_outcome_liquidated" : "first_view_tip_outcome_closed"),
+      date: formatDate(ended),
+      tone: liquidated ? "danger" : "muted",
+    },
+    headlines: [
+      {
+        hook: "peak-collateral",
+        label: troveWords("first_view_peak_collateral"),
+        tip: troveWords("first_view_tip_peak_collateral", { coll_peak: amount(collPeak), coll_symbol: collSymbol }),
+        value: formatHeadlineAmount(collPeak, collSymbol),
+        said: `${formatHeadlineAmount(collPeak, collSymbol)} ${collSymbol}`,
+        assets: <TokenChipIcon symbol={collSymbol} size={28} filterable={false} />,
+        muted: true,
+      },
+      {
+        hook: "peak-debt",
+        label: troveWords("first_view_peak_debt"),
+        tip: troveWords("first_view_tip_peak_debt", { debt_peak: amount(debtPeak), debt_symbol: debtSymbol }),
+        value: formatHeadlineAmount(debtPeak, debtSymbol),
+        said: `${formatHeadlineAmount(debtPeak, debtSymbol)} ${debtSymbol}`,
+        assets: <TokenChipIcon symbol={debtSymbol} size={28} filterable={false} />,
+        muted: true,
+      },
+    ],
+    figures: [
+      {
+        label: troveWords("first_view_open_for"),
+        value: openFor(opened, ended),
+        tip: troveWords("first_view_tip_open_for", { opened: formatDate(opened), closed: formatDate(ended) }),
+      },
+      {
+        label: troveWords("first_view_last_rate"),
+        value: rate != null ? pct(rate) : "—",
+        tip: whole ? troveWords("first_view_tip_last_rate") : unread,
+      },
+      liquidated
+        ? {
+            label: troveWords("first_view_seized"),
+            value: seized != null ? `${amount(seized)} ${collSymbol}` : "—",
+            tip: !whole
+              ? unread
+              : surplus > 0
+                ? troveWords("first_view_tip_seized_surplus", { surplus: amount(surplus), coll_symbol: collSymbol })
+                : troveWords("first_view_tip_seized"),
+          }
+        : {
+            label: troveWords("first_view_redemptions"),
+            value:
+              redemptions === 0
+                ? troveWords("first_view_redemptions_none")
+                : cleared != null
+                  ? `${redemptions} · ${amount(cleared)} ${debtSymbol}`
+                  : String(redemptions),
+            tip: troveWords("first_view_tip_redemptions"),
+          },
+      {
+        label: troveWords("first_view_interest_paid"),
+        value: interest != null ? `${amount(interest)} ${debtSymbol}` : "—",
+        tip: econ
+          ? troveWords("first_view_tip_interest_paid", {
+              upfront: amount(econ.costs.totalUpfrontFees),
+              debt_symbol: debtSymbol,
+            })
+          : unread,
+      },
+    ],
+    summary: liquidated
+      ? troveWords("first_view_summary_liquidated", {
+          coll_symbol: collSymbol,
+          debt_symbol: debtSymbol,
+          coll_peak: amount(collPeak),
+          debt_peak: amount(debtPeak),
+          opened: formatDate(opened),
+          closed: formatDate(ended),
+        })
+      : troveWords("first_view_summary_closed", {
+          coll_symbol: collSymbol,
+          debt_symbol: debtSymbol,
+          coll_peak: amount(collPeak),
+          debt_peak: amount(debtPeak),
+          opened: formatDate(opened),
+          closed: formatDate(ended),
+        }),
+  };
 }

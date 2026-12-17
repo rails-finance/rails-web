@@ -1078,6 +1078,54 @@ trove_words:
     Open the full Liquity V2 map
   first_view_map_unread: |-
     This Trove’s activity could not be read.
+  first_view_outcome: |-
+    Outcome
+  first_view_outcome_closed: |-
+    Closed
+  first_view_outcome_liquidated: |-
+    Liquidated
+  first_view_tip_outcome_closed: |-
+    The owner closed the Trove and took back its collateral. A Trove closes once its debt is repaid or redeemed.
+  first_view_tip_outcome_liquidated: |-
+    The collateral ratio fell below the branch’s minimum and the Trove was liquidated: its debt was cleared and its collateral taken.
+  first_view_peak_collateral: |-
+    Peak collateral
+  first_view_tip_peak_collateral: |-
+    The most collateral the Trove held at any point: {coll_peak} {coll_symbol}.
+  first_view_peak_debt: |-
+    Peak debt
+  first_view_tip_peak_debt: |-
+    The most debt the Trove owed at any point: {debt_peak} {debt_symbol}.
+  first_view_open_for: |-
+    Open for
+  first_view_tip_open_for: |-
+    From its opening on {opened} to its last activity on {closed}.
+  first_view_last_rate: |-
+    Last rate
+  first_view_tip_last_rate: |-
+    The yearly interest rate the Trove paid before it closed.
+  first_view_redemptions: |-
+    Redemptions
+  first_view_redemptions_none: |-
+    None
+  first_view_tip_redemptions: |-
+    How many times BOLD was redeemed against this Trove, and the debt those redemptions cleared. A redemption swaps the Trove’s debt for collateral of the same value.
+  first_view_seized: |-
+    Collateral seized
+  first_view_tip_seized: |-
+    The collateral taken by the liquidation.
+  first_view_tip_seized_surplus: |-
+    The collateral taken by the liquidation. {surplus} {coll_symbol} over the debt’s value was left for the owner to claim.
+  first_view_interest_paid: |-
+    Interest paid
+  first_view_tip_interest_paid: |-
+    The interest added to the debt over the Trove’s life, including {upfront} {debt_symbol} of upfront fees charged when it borrowed.
+  first_view_tip_unread_history: |-
+    The page has not read the Trove’s whole history, so this figure is not shown.
+  first_view_summary_closed: |-
+    This Trove on Liquity V2 ({coll_symbol} branch) was open from {opened} to {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
+  first_view_summary_liquidated: |-
+    This Trove on Liquity V2 ({coll_symbol} branch) opened on {opened} and was liquidated on {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
 
 # ── Shared sentences: said by more than one template ──
 # Each has `when` (the condition under which the code says it) and `text`.

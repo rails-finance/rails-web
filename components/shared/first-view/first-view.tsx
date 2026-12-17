@@ -19,6 +19,7 @@ import { PlainSectionsContext } from "@/components/shared/position-card-edge";
 import type {
   FirstViewFigure,
   FirstViewGlance,
+  FirstViewOutcome,
   FirstViewHeadline,
   FirstViewSlots,
   FirstViewTipped,
@@ -93,6 +94,28 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
   );
 }
 
+const OUTCOME_INK: Record<FirstViewOutcome["tone"], string> = {
+  muted: "text-rb-500",
+  danger: "text-red-500",
+  caution: "text-tone-caution",
+};
+
+/** A closed position's outcome in the glance's place (Miles, 17 Dec 2026):
+ *  how it ended, the day under it. */
+function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
+  return (
+    <div className="col-span-2 shrink-0 sm:col-span-1" data-first-view-outcome={o.tone}>
+      <div className="text-sm text-rb-500">
+        <Tipped tip={o.tip} label={o.label}>
+          {o.label}
+        </Tipped>
+      </div>
+      <div className={`mt-1 text-3xl font-bold sm:text-4xl ${OUTCOME_INK[o.tone]}`}>{o.word}</div>
+      {o.date && <div className="mt-1 text-sm tabular-nums text-rb-500">{o.date}</div>}
+    </div>
+  );
+}
+
 /** A headline (Miles, 14 Dec 2026): the amount large with its asset, its
  *  dollar value under it. */
 function Headline({ headline: h }: { headline: FirstViewHeadline }) {
@@ -104,7 +127,11 @@ function Headline({ headline: h }: { headline: FirstViewHeadline }) {
         </Tipped>
       </div>
       <div className="mt-1 flex items-center gap-2.5">
-        <span className="text-3xl font-bold tabular-nums text-foreground/90 sm:text-4xl">{h.value}</span>
+        <span
+          className={`text-3xl font-bold tabular-nums sm:text-4xl ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
+        >
+          {h.value}
+        </span>
         {h.assets}
       </div>
       {h.usd != null && (
@@ -171,7 +198,7 @@ export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
 }
 
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
-  const { heading, glance, headlines, summary, figures, foot, map } = slots;
+  const { heading, glance, outcome, headlines, summary, figures, foot, map } = slots;
   return (
     <PlainSectionsContext.Provider value={true}>
       <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
@@ -207,7 +234,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
             the info bar. */}
         <div className="space-y-10">
           <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
-            {glance && <Glance glance={glance} />}
+            {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
             {headlines.map((h) => (
               <Headline key={h.hook} headline={h} />
             ))}

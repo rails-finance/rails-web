@@ -761,6 +761,8 @@ export default function TroveView({
               menu={menu}
               flowTimeline={flowTimeline}
               readBlock={readBlock}
+              events={tl.sortedEvents}
+              whole={totalEvents == null}
               map={mapOne ? <LiquityTroveOneMap data={mapOne} events={lineEvents} detailHref={detailHref} /> : null}
               mapHref={mapHref}
             />

@@ -49,6 +49,20 @@ export interface FirstViewGlance {
   mark: number | null;
 }
 
+/** A closed position's outcome, in the glance's place (Miles, 17 Dec 2026):
+ *  how it ended, large, and the day under it. The tone is the position
+ *  card's status tag's (`POSITION_TAG_TONE`): muted for an ending the owner
+ *  chose, danger for a forced exit, caution for a third party's ending. */
+export interface FirstViewOutcome {
+  label: string;
+  tip?: string;
+  /** "Closed", "Liquidated". */
+  word: string;
+  /** The day it ended, as the page says dates ("25 Sep 2025"). */
+  date: string | null;
+  tone: "muted" | "danger" | "caution";
+}
+
 /** A headline: the amount large, its asset beside it, its USD under it. */
 export interface FirstViewHeadline {
   /** `data-first-view-headline`, and the React key. */
@@ -62,6 +76,8 @@ export interface FirstViewHeadline {
   /** The amount as the summary says it, where `value` leaves its asset to
    *  the icon ("25.76 WETH"); absent, `value`. */
   said?: ReactNode;
+  /** Drawn in the muted ink: a closed position's peak, a past amount. */
+  muted?: boolean;
 }
 
 /** One of the figures beside the summary. */
@@ -88,6 +104,8 @@ export interface FirstViewSlots {
   heading: FirstViewHeading;
   /** `null` where a position has no two sides to compare. */
   glance: FirstViewGlance | null;
+  /** A closed position's outcome, drawn in the glance's place. */
+  outcome?: FirstViewOutcome | null;
   /** Up to three, the glance counted. */
   headlines: FirstViewHeadline[];
   /** The family's own summary, in place of the shared one
