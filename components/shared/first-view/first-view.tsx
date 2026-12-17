@@ -15,7 +15,8 @@ import { LatestPrices } from "@/components/shared/latest-prices";
 import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
-import { PlainSectionsContext } from "@/components/shared/position-card-edge";
+import { PlainSectionsContext, usePositionCardIdentity } from "@/components/shared/position-card-edge";
+import { FirstViewHueContext } from "@/components/shared/first-view/hue";
 import type {
   FirstViewFigure,
   FirstViewGlance,
@@ -199,97 +200,102 @@ export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
 
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
   const { heading, glance, outcome, headlines, summary, note, figures, foot, map } = slots;
+  // The position's hue for the events list's spine, read here: inside the
+  // plain sections the identity is null.
+  const hue = usePositionCardIdentity()?.hue ?? null;
   return (
     <PlainSectionsContext.Provider value={true}>
-      <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
-        {/* The heading (Miles, 15 Dec 2026): the protocol's icon as large
+      <FirstViewHueContext.Provider value={hue}>
+        <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
+          {/* The heading (Miles, 15 Dec 2026): the protocol's icon as large
             as the wallet's facehash above it and on its column, the
             protocol's name under the address, a chevron, the market and the
             ID's head, and the ⋯ menu after them. */}
-        <div className={FIRST_VIEW.heading} data-first-view-heading="">
-          <ProtocolIcon id={heading.protocol.icon} className={FIRST_VIEW.protocolIcon} />
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
-            <h1 className={FIRST_VIEW.title}>
-              <Said part={heading.protocol} />
-              {heading.market && (
-                <>
-                  <ChevronRight className="size-5 shrink-0 text-rb-500 sm:size-6" strokeWidth={1.25} aria-hidden />
-                  <Said part={heading.market} />
-                </>
-              )}
-              {heading.id && (
-                <Tipped tip={heading.id.tip} label={heading.id.label}>
-                  <span className="text-lg tabular-nums sm:text-xl">{heading.id.text}</span>
-                </Tipped>
-              )}
-            </h1>
-            <div className="flex shrink-0" data-first-view-menu="">
-              {heading.menu}
+          <div className={FIRST_VIEW.heading} data-first-view-heading="">
+            <ProtocolIcon id={heading.protocol.icon} className={FIRST_VIEW.protocolIcon} />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+              <h1 className={FIRST_VIEW.title}>
+                <Said part={heading.protocol} />
+                {heading.market && (
+                  <>
+                    <ChevronRight className="size-5 shrink-0 text-rb-500 sm:size-6" strokeWidth={1.25} aria-hidden />
+                    <Said part={heading.market} />
+                  </>
+                )}
+                {heading.id && (
+                  <Tipped tip={heading.id.tip} label={heading.id.label}>
+                    <span className="text-lg tabular-nums sm:text-xl">{heading.id.text}</span>
+                  </Tipped>
+                )}
+              </h1>
+              <div className="flex shrink-0" data-first-view-menu="">
+                {heading.menu}
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* The headline: the glance and the headlines large; under them the
+          {/* The headline: the glance and the headlines large; under them the
             summary with the figures at its right (Miles, 14 Dec 2026); then
             the info bar. */}
-        <div className="space-y-10">
-          <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
-            {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
-            {headlines.map((h) => (
-              <Headline key={h.hook} headline={h} />
-            ))}
-          </div>
-          <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
-            <div className="max-w-3xl">
-              <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
-                {summary ?? <FirstViewSummary slots={slots} />}
-              </p>
-              {note && (
-                <div className="mt-3" data-first-view-note="">
-                  {note}
-                </div>
-              )}
-            </div>
-            <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
-              {figures.map((f) => (
-                <Figure key={f.label} figure={f} />
+          <div className="space-y-10">
+            <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
+              {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
+              {headlines.map((h) => (
+                <Headline key={h.hook} headline={h} />
               ))}
             </div>
-          </div>
-          {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
+            <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
+              <div className="max-w-3xl">
+                <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+                  {summary ?? <FirstViewSummary slots={slots} />}
+                </p>
+                {note && (
+                  <div className="mt-3" data-first-view-note="">
+                    {note}
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
+                {figures.map((f) => (
+                  <Figure key={f.label} figure={f} />
+                ))}
+              </div>
+            </div>
+            {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
               read's block and the price strip at the left, the activity
               counters at the right. */}
-          <div
-            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
-            data-first-view-foot=""
-          >
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {foot.readBlock != null && (
-                <Tipped tip="The block this page is read at." label="Block">
-                  <span className="flex items-center gap-1.5 tabular-nums">
-                    <Box className="size-3.5" aria-hidden />
-                    {foot.readBlock.toLocaleString("en-US")}
-                  </span>
-                </Tipped>
-              )}
-              <span className="flex items-center" data-position-strip="">
-                <LatestPrices
-                  assets={foot.prices.assets}
-                  reason={foot.prices.reason}
-                  bare
-                  iconOnly
-                  subject={foot.prices.subject}
-                  {...(foot.prices.at ? { at: foot.prices.at } : {})}
-                />
+            <div
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
+              data-first-view-foot=""
+            >
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {foot.readBlock != null && (
+                  <Tipped tip="The block this page is read at." label="Block">
+                    <span className="flex items-center gap-1.5 tabular-nums">
+                      <Box className="size-3.5" aria-hidden />
+                      {foot.readBlock.toLocaleString("en-US")}
+                    </span>
+                  </Tipped>
+                )}
+                <span className="flex items-center" data-position-strip="">
+                  <LatestPrices
+                    assets={foot.prices.assets}
+                    reason={foot.prices.reason}
+                    bare
+                    iconOnly
+                    subject={foot.prices.subject}
+                    {...(foot.prices.at ? { at: foot.prices.at } : {})}
+                  />
+                </span>
               </span>
-            </span>
-            {foot.counters && <PositionCardMeta {...foot.counters} />}
+              {foot.counters && <PositionCardMeta {...foot.counters} />}
+            </div>
           </div>
-        </div>
 
-        {/* The map, with what is pressed on it at the right. */}
-        {map}
-      </div>
+          {/* The map, with what is pressed on it at the right. */}
+          {map}
+        </div>
+      </FirstViewHueContext.Provider>
     </PlainSectionsContext.Provider>
   );
 }

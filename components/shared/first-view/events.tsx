@@ -7,15 +7,25 @@
 // Event`: each event's lines on the map, its label, spine and date).
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
 import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
 import { CountChip } from "@/components/shared/count-chip";
-import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
+import {
+  PILL_SPINE_X,
+  PILL_TONE,
+  SPINE_COLORS,
+  SpineColumn,
+  spineMarkOf,
+  SPUR_R,
+  type SpineColumnProps,
+  type SpinePill,
+} from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
 import { SpineBreakMark } from "@/components/shared/spine-break";
+import { FirstViewHueContext } from "@/components/shared/first-view/hue";
 
 /** One of the position's events for the panel: its lines on the map (none
  *  where it is not mapped), and its label, spine and date as the timeline
@@ -26,6 +36,10 @@ export interface FirstViewLineEvent {
   label: string;
   /** Its spine column, as the timeline's card draws it. */
   spine: SpineColumnProps;
+  /** Its word as the timeline's row states it (the head's `chainTruthPill`):
+   *  the tone. Without it the label stands in the owner's tone, a warning's
+   *  in its own. */
+  pill?: SpinePill;
   /** As the timeline's events carry it (`lib/date`'s formatters read it). */
   timestamp: number;
   /** Its transaction: the group rule counts transactions. */
@@ -140,11 +154,13 @@ export function FirstViewEvents({
   );
 }
 
-/** The panel's events as a small timeline (Miles, 14 Dec 2026): each row's
- *  nodes are the timeline card's spine column (`SpineColumn`, bare, at the
- *  timeline's one size), on a line down the rows, then the label and the date. Its
- *  sides are cut to the amounts they hold (`[data-first-view-mini-timeline]`,
- *  app/globals.css), so the label has the room. */
+/** The panel's events as a small timeline, the main timeline's design at
+ *  its size (ui-jobs 1061): each row's flows on the timeline card's spine
+ *  column (`SpineColumn`, bare, with the row's word as its pill: junctions,
+ *  curved spurs, casings and marks), on one line down the rows in the
+ *  protocol's hue, then the word and the date, a hairline between rows. The
+ *  flanks' widths are the list's own (`[data-first-view-mini-timeline]`,
+ *  app/globals.css), so the word has the room. */
 function MiniTimeline({
   rows,
   room,
@@ -154,6 +170,7 @@ function MiniTimeline({
   room: number | null;
   gaps: ReadonlySet<string>;
 }) {
+  const hue = useContext(FirstViewHueContext);
   // The rows stand at their own height from the top, unstretched (Miles,
   // 17 Dec 2026). Beside the map, they are drawn once and measured before
   // paint; the ones past `room` are dropped. A new room or line remounts the list.
@@ -165,11 +182,20 @@ function MiniTimeline({
     const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room).length;
     setShown(Math.max(FIRST_VIEW_ROWS.min, n));
   }, [room]);
-  // A break mark halfway between two rows with events hidden between them.
+  // The line from the first row's line to the last row's node, and a break
+  // mark halfway between two rows with events hidden between them; both on
+  // the spine's x.
+  const [line, setLine] = useState<{ top: number; bottom: number } | null>(null);
   const [breaks, setBreaks] = useState<number[]>([]);
   useLayoutEffect(() => {
-    if (!list.current || gaps.size === 0) return setBreaks([]);
+    if (!list.current) return;
     const items = [...list.current.querySelectorAll<HTMLElement>(":scope > li")];
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (first && last) {
+      const foot = last.querySelector<HTMLElement>("[data-spine-junction]") ? ROW_LINE + SPUR_R : ROW_LINE;
+      setLine({ top: first.offsetTop + ROW_LINE, bottom: list.current.offsetHeight - (last.offsetTop + foot) });
+    }
     const at: number[] = [];
     items.forEach((li, i) => {
       const prev = items[i - 1];
@@ -184,51 +210,77 @@ function MiniTimeline({
       <ol
         ref={list}
         className="relative flex flex-col gap-3"
+        style={hue != null ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
+        {...(hue != null ? { "data-spine-brand": "" } : {})}
         data-first-view-mini-timeline=""
         data-prov-exempt="the timeline rows' spine amounts"
       >
-        <span
-          className="absolute bottom-6 left-[calc(3rem+33.5px)] top-6 w-px"
-          style={{ backgroundColor: SPINE_COLORS.default }}
-          aria-hidden="true"
-        />
+        {line && (
+          <span
+            className="first-view-spine absolute"
+            style={{
+              top: line.top,
+              bottom: line.bottom,
+              backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})`,
+            }}
+            aria-hidden="true"
+          />
+        )}
         {breaks.map((y) => (
           <SpineBreakMark
             key={y}
-            className="absolute left-[calc(3rem+34px)] -translate-x-1/2 -translate-y-1/2"
+            className="first-view-spine-x absolute -translate-x-1/2 -translate-y-1/2"
             style={{ top: y }}
             data-first-view-gap=""
           />
         ))}
-        {rows.slice(0, shown ?? rows.length).map((e) => (
-          <li
-            key={e.id}
-            className={`flex items-center gap-3 ${gaps.has(e.id) ? "mt-4" : ""}`}
-            data-first-view-line-event={e.lines.join(" ")}
-            data-first-view-event-id={e.id}
-          >
-            <span className="shrink-0 py-1">
-              {/* The receipts stay on the timeline's cards. */}
-              <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
-            </span>
-            {/* Beside the map below lg the panel has no room for the
-                  label: the row keeps its amounts and date. A panel with
-                  no map beside it keeps the label at every width. */}
-            <span className="hidden min-w-0 flex-1 truncate text-sm text-rb-400 max-md:block lg:block [[data-alone]_&]:block">
-              {e.label}
-              {e.group && <CountChip count={e.group.count} />}
-            </span>
-            <span
-              className="ml-auto shrink-0 text-xs tabular-nums text-rb-500"
-              title={e.group ? formatDateRange(e.group.since, e.timestamp) : formatDate(e.timestamp)}
+        {rows.slice(0, shown ?? rows.length).map((e) => {
+          const pill = pillOf(e);
+          return (
+            <li
+              key={e.id}
+              className={`relative flex items-start gap-3 ${gaps.has(e.id) ? "mt-4" : ""}`}
+              data-first-view-line-event={e.lines.join(" ")}
+              data-first-view-event-id={e.id}
             >
-              {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}
-            </span>
-          </li>
-        ))}
+              <span className="shrink-0">
+                {/* The receipts stay on the timeline's cards. */}
+                <SpineColumn {...e.spine} pill={pill} rateProv={undefined} bare tip={null} isLast={false} />
+              </span>
+              {/* Beside the map below lg the panel has no room for the
+                    word: the row keeps its amounts and date. A panel with
+                    no map beside it keeps the word at every width. */}
+              <span
+                className={`hidden h-7 min-w-0 flex-1 items-center gap-1.5 text-[length:var(--row-text)] max-md:flex lg:flex [[data-alone]_&]:flex ${PILL_TONE[pill.tone]}`}
+                data-first-view-word=""
+              >
+                <span className="shrink-0">{pill.words}</span>
+                {e.group && <CountChip count={e.group.count} />}
+              </span>
+              <span
+                className="ml-auto flex h-7 shrink-0 items-center text-[length:var(--row-text)] tabular-nums text-rb-500"
+                title={e.group ? formatDateRange(e.group.since, e.timestamp) : formatDate(e.timestamp)}
+              >
+                {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}
+              </span>
+            </li>
+          );
+        })}
       </ol>
     </SpineRowContext.Provider>
   );
+}
+
+/** A row's line from its top: the middle of the pill grid's first row. */
+const ROW_LINE = PILL_SPINE_X;
+
+/** The row's word: the family's pill, else its label in the owner's tone (a
+ *  warning's in its own), its setting mark from the spine. */
+function pillOf(e: FirstViewLineEvent): SpinePill {
+  const mark = spineMarkOf(e.spine);
+  if (e.pill) return { ...e.pill, ...(mark ? { mark } : {}) };
+  const tone = e.spine.icon === "warning" ? (e.spine.warningTone === "critical" ? "critical" : "caution") : "owner";
+  return { words: e.label, tone, ...(mark ? { mark } : {}) };
 }
 
 /** The rows with events hidden just above them: next to each other in the

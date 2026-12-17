@@ -51,10 +51,10 @@ import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-e
 import { formatDate } from "@/lib/date";
 import {
   SpineColumn,
+  spineMarkOf,
   SpineLegsContext,
   useSpineLegsState,
   type SpineColumnProps,
-  type SpineMark,
   type SpinePill,
 } from "@/components/shared/spine-column";
 import { useRowTarget } from "@/components/shared/row-target";
@@ -368,18 +368,7 @@ function drawnOf(
   // A row that changes a setting and moves nothing draws its mark in the
   // word's place (decision 0075): a rate or a delegate's join or leave from
   // the spine's icon, or the mark the card names.
-  const { spine } = slots;
-  const mark: SpineMark | undefined =
-    spine.mark ??
-    (spine.tokens?.length
-      ? undefined
-      : spine.icon === "rate-change"
-        ? "rate"
-        : spine.icon === "delegate"
-          ? spine.iconDirection === "down"
-            ? "delegate-leave"
-            : "delegate-join"
-          : undefined);
+  const mark = spineMarkOf(slots.spine);
   const markWords = word?.words || slots.caption || kindWord;
   const pill: SpinePill | null =
     slots.event && timelineRow && mark && markWords ? { words: markWords, tone: word?.tone ?? "owner", mark } : word;

@@ -79,6 +79,7 @@ import { LiquityTroveMapStrip } from "@/components/protocol/liquity/liquity-trov
 import type { LiquityTroveOne, LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
 import { LiquityTroveOneMap } from "@/components/protocol/liquity/liquity-trove-one-map";
 import { liquityFirstViewRuns } from "@/lib/liquity/timeline-runs";
+import { chainTruthPill } from "@/components/shared/chain-truth-event";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
@@ -592,14 +593,15 @@ export default function TroveView({
         .reverse()
         .map((e) => {
           const coords = { txHash: e.txHash, blockNumber: e.blockNumber };
+          const head = liquityHeadSpec(e.context.data, coords, null, "row");
           return {
             id: e.id,
             lines: troveEventLines(e),
             // A head with no kind word (a delegate's join: "Rate to
             // Summerstone") takes its clauses as the label.
-            label:
-              liquityHeadSpec(e.context.data, coords, null, "row").label ||
-              liquityT1Caption(liquityT1Words(e.context.data)),
+            label: head.label || liquityT1Caption(liquityT1Words(e.context.data)),
+            // The word's tone, as the timeline's row states it.
+            pill: chainTruthPill(head) ?? undefined,
             spine: liquitySpine(e, false),
             timestamp: e.timestamp,
             tx: e.txHash,

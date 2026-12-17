@@ -123,7 +123,7 @@ const MARK_DISC = 24;
 /** The event word's tones, text alone beside the spine (ui-jobs 1061): the
  *  owner's acts muted, Open positive, Close red, the warnings in their
  *  tones, a delegate's in party pink. */
-const PILL_TONE: Record<SpinePillTone, string> = {
+export const PILL_TONE: Record<SpinePillTone, string> = {
   owner: "text-rb-500 font-medium",
   open: "text-positive font-bold",
   close: "text-red-600 dark:text-red-400 font-bold",
@@ -136,6 +136,17 @@ const PILL_TONE: Record<SpinePillTone, string> = {
  *  row's node sits on one x whatever its pill's width. app/globals.css holds
  *  it as `--spine-inset`. */
 export const PILL_SPINE_X = 14;
+
+/** The setting mark a row draws in its word's place (decision 0075): the
+ *  one the spine names, else, where it moves no token, a rate or a
+ *  delegate's join or leave from its icon. */
+export function spineMarkOf(spine: SpineColumnProps): SpineMark | undefined {
+  if (spine.mark) return spine.mark;
+  if (spine.tokens?.length) return undefined;
+  if (spine.icon === "rate-change") return "rate";
+  if (spine.icon === "delegate") return spine.iconDirection === "down" ? "delegate-leave" : "delegate-join";
+  return undefined;
+}
 /** A flank's token icon beside a pill, and its notch, scaled as the 18px
  *  notch is with the 32px icon. */
 const PILL_ICON = 20;
@@ -1972,7 +1983,7 @@ function FlankLineEl({
  *  cell's edge, then bends through a quarter circle of `SPUR_R` down into
  *  the spine, meeting it at the junction. An SVG path, so the strand, the
  *  neutral line and the cased dashes all follow the bend. */
-const SPUR_R = 12;
+export const SPUR_R = 12;
 function FlankCurve({ side, line }: { side: "left" | "right"; line?: FlankLine }) {
   // The spine's centre (the junction's x) and the flank's level.
   const cx = PILL_SPINE_X + 0.5;
