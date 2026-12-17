@@ -89,7 +89,7 @@ test("an amountLink wraps the amount alone, and the rest of the spine is unchang
   const plain = html
     .replace(
       /<span class="(justify-self-(?:end|start) p[rl]-5)"><span data-reveal-tip=""[^>]*><a\b[^>]*>(.*?)<\/a><\/span><\/span>/,
-      (_, side, txt) => `<span class="text-base font-semibold whitespace-nowrap ${side}">${txt}</span>`,
+      (_, side, txt) => `<span class="text-sm font-semibold whitespace-nowrap ${side}">${txt}</span>`,
     )
     .replace(` max-sm:z-30 max-sm:pointer-events-none${OPEN_Z}`, "");
   assert.equal(plain, expected.liquityAdjust);

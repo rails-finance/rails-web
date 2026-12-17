@@ -11,7 +11,6 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
 import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDateShortYear } from "@/lib/date";
-import { SmallSpineScale, SPINE_SMALL_GRID } from "@/components/shared/activity-timeline";
 import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
 
@@ -92,7 +91,7 @@ export function FirstViewEvents({
 
 /** The panel's events as a small timeline (Miles, 14 Dec 2026): each row's
  *  nodes are the timeline card's spine column (`SpineColumn`, bare, at the
- *  small scale), on a line down the rows, then the label and the date. Its
+ *  timeline's one size), on a line down the rows, then the label and the date. Its
  *  sides are cut to the amounts they hold (`[data-first-view-mini-timeline]`,
  *  app/globals.css), so the label has the room. */
 function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; room: number | null }) {
@@ -109,38 +108,36 @@ function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; roo
   return (
     // The chips draw no filter press: the list filters nothing.
     <SpineRowContext.Provider value={MINI_ROW}>
-      <SmallSpineScale>
-        <ol
-          ref={list}
-          className="relative flex flex-col justify-between"
-          style={room != null ? { ...SPINE_SMALL_GRID, height: room } : SPINE_SMALL_GRID}
-          data-first-view-mini-timeline=""
-          data-prov-exempt="the timeline rows' spine amounts"
-        >
-          <span
-            className="absolute bottom-6 left-[calc(3rem+23px)] top-6 w-px"
-            style={{ backgroundColor: SPINE_COLORS.default }}
-            aria-hidden="true"
-          />
-          {rows.slice(0, shown ?? rows.length).map((e) => (
-            <li key={e.id} className="flex items-center gap-3" data-first-view-line-event={e.lines.join(" ")}>
-              <span className="shrink-0 py-2">
-                {/* The receipts stay on the timeline's cards. */}
-                <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
-              </span>
-              {/* Beside the map below lg the panel has no room for the
+      <ol
+        ref={list}
+        className="relative flex flex-col justify-between"
+        style={room != null ? { height: room } : undefined}
+        data-first-view-mini-timeline=""
+        data-prov-exempt="the timeline rows' spine amounts"
+      >
+        <span
+          className="absolute bottom-6 left-[calc(3rem+33.5px)] top-6 w-px"
+          style={{ backgroundColor: SPINE_COLORS.default }}
+          aria-hidden="true"
+        />
+        {rows.slice(0, shown ?? rows.length).map((e) => (
+          <li key={e.id} className="flex items-center gap-3" data-first-view-line-event={e.lines.join(" ")}>
+            <span className="shrink-0 py-2">
+              {/* The receipts stay on the timeline's cards. */}
+              <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
+            </span>
+            {/* Beside the map below lg the panel has no room for the
                   label: the row keeps its amounts and date. A panel with
                   no map beside it keeps the label at every width. */}
-              <span className="hidden min-w-0 flex-1 truncate text-sm text-rb-400 max-md:block lg:block [[data-alone]_&]:block">
-                {e.label}
-              </span>
-              <span className="ml-auto shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
-                {formatDateShortYear(e.timestamp)}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </SmallSpineScale>
+            <span className="hidden min-w-0 flex-1 truncate text-sm text-rb-400 max-md:block lg:block [[data-alone]_&]:block">
+              {e.label}
+            </span>
+            <span className="ml-auto shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
+              {formatDateShortYear(e.timestamp)}
+            </span>
+          </li>
+        ))}
+      </ol>
     </SpineRowContext.Provider>
   );
 }

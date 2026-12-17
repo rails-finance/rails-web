@@ -538,7 +538,7 @@ function SwapLegs({ legs }: { legs: SpineSwapLeg[] }) {
         // A leg whose decimals did not load keeps its token and states no figure.
         const txt = unreadOf(leg.address, leg.symbol) ? "" : fmtSpine(leg.value);
         return (
-          <span key={i} className="inline-flex items-center gap-2 text-base font-semibold whitespace-nowrap">
+          <span key={i} className="inline-flex items-center gap-2 text-sm font-semibold whitespace-nowrap">
             <TokenChipIcon symbol={leg.symbol} address={leg.address} size={20} />
             {txt}
           </span>
@@ -898,7 +898,7 @@ function WarningLegNodes({
         const left = leg.direction === "left";
         const figure = txt ? (
           <span
-            className={`text-base font-semibold whitespace-nowrap ${left ? "justify-self-end pr-5" : "justify-self-start pl-5"} ${WARNING_TONE_TEXT[tone]}`}
+            className={`text-sm font-semibold whitespace-nowrap ${left ? "justify-self-end pr-5" : "justify-self-start pl-5"} ${WARNING_TONE_TEXT[tone]}`}
             data-spine-leg-value=""
           >
             {txt}

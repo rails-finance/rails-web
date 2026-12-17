@@ -28,11 +28,14 @@ interface TimelineScale {
   cardRounded: string;
 }
 
+// One size for every spine (Miles, 17 Dec 2026): the timeline's cards and
+// the first view's mini timeline draw the same nodes. `.spine-grid`'s
+// columns (app/globals.css) match `arrowSize` and `tokenSize`.
 const TIMELINE_SCALE: TimelineScale = {
   avatarSize: 20,
-  tokenSize: 32,
-  arrowSize: 18,
-  gridCols: "1fr 18px 32px 18px 1fr",
+  tokenSize: 28,
+  arrowSize: 16,
+  gridCols: "1fr 16px 28px 16px 1fr",
   cardPad: 4,
   cardRounded: "rounded-xl",
 };
@@ -41,21 +44,6 @@ const TimelineScaleContext = createContext<TimelineScale>(TIMELINE_SCALE);
 
 export function useTimelineScale() {
   return useContext(TimelineScaleContext);
-}
-
-/** A smaller spine for a list beside other content (the Trove page's first
- *  view): the same nodes at a 22px glyph. Its container sets `.spine-grid`'s
- *  columns to match (`SPINE_SMALL_GRID`). */
-const SMALL_SCALE: TimelineScale = {
-  ...TIMELINE_SCALE,
-  tokenSize: 22,
-  arrowSize: 12,
-  gridCols: "1fr 12px 22px 12px 1fr",
-};
-export const SPINE_SMALL_GRID = { "--spine-arrow": "12px", "--spine-glyph": "22px" } as React.CSSProperties;
-
-export function SmallSpineScale({ children }: { children: React.ReactNode }) {
-  return <TimelineScaleContext.Provider value={SMALL_SCALE}>{children}</TimelineScaleContext.Provider>;
 }
 
 // ── Single-wallet suppression ───────────────────────────────────────────
@@ -135,12 +123,12 @@ export function SpineVal({
   );
   // The spine links Rails pages only: an outside link draws the plain amount.
   if (!link || link.external)
-    return <span className={`text-base font-semibold whitespace-nowrap ${sideClass}`}>{body}</span>;
+    return <span className={`text-sm font-semibold whitespace-nowrap ${sideClass}`}>{body}</span>;
   // The link sits inside the card's row: a press opens the page and leaves
   // the card as it was.
   const mark = link.marked ? " rounded-md border border-edge-raised px-1.5 -my-px" : "";
   const cls =
-    "text-base font-semibold whitespace-nowrap" +
+    "text-sm font-semibold whitespace-nowrap" +
     // Below 640px the spine node passes taps through to the row's phone
     // toggle (spine-column.tsx); a tap on the link opens the link.
     " pointer-events-auto" +
@@ -231,7 +219,7 @@ function SpineValEditable({
           if (e.key === "Escape") setEditing(false);
         }}
         onClick={(e) => e.stopPropagation()}
-        className="bg-sunken rounded px-1 py-0 text-base font-semibold tabular-nums w-24 outline-none ring-1 ring-blue-500/50 text-foreground"
+        className="bg-sunken rounded px-1 py-0 text-sm font-semibold tabular-nums w-24 outline-none ring-1 ring-blue-500/50 text-foreground"
       />
     );
   }
@@ -242,7 +230,7 @@ function SpineValEditable({
         e.stopPropagation();
         startEditing();
       }}
-      className={`text-base font-semibold whitespace-nowrap px-1 rounded hover:bg-rb-200 dark:hover:bg-rb-900 transition-colors ${INPLACE_TEXT}`}
+      className={`text-sm font-semibold whitespace-nowrap px-1 rounded hover:bg-rb-200 dark:hover:bg-rb-900 transition-colors ${INPLACE_TEXT}`}
       title="Edit simulated amount"
     >
       {display}
