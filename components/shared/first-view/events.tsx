@@ -43,6 +43,7 @@ export function FirstViewEvents({
   listKey,
   empty,
   detail,
+  from,
   children,
 }: {
   rows: readonly FirstViewLineEvent[];
@@ -54,6 +55,9 @@ export function FirstViewEvents({
   empty: string;
   /** The full timeline's address and name, for the ↓. */
   detail: { href: string; label: string };
+  /** The events the rows were chosen from, when a line is chosen: where
+   *  two rows are not next to each other in it, the line breaks between them. */
+  from?: readonly FirstViewLineEvent[];
   /** After the list (a chosen line's sheet). */
   children?: ReactNode;
 }) {
@@ -67,7 +71,7 @@ export function FirstViewEvents({
           {empty}
         </p>
       ) : (
-        <MiniTimeline key={listKey} rows={rows} room={room} />
+        <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} />
       )}
       {children}
       {/* The full timeline where the list holds any of it; stacked, centred
@@ -94,7 +98,15 @@ export function FirstViewEvents({
  *  timeline's one size), on a line down the rows, then the label and the date. Its
  *  sides are cut to the amounts they hold (`[data-first-view-mini-timeline]`,
  *  app/globals.css), so the label has the room. */
-function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; room: number | null }) {
+function MiniTimeline({
+  rows,
+  room,
+  gaps,
+}: {
+  rows: readonly FirstViewLineEvent[];
+  room: number | null;
+  gaps: ReadonlySet<string>;
+}) {
   // Beside the map, the rows are drawn once and measured before paint; the
   // ones past `room` are dropped. A new room or line remounts the list.
   const list = useRef<HTMLOListElement>(null);
@@ -105,6 +117,19 @@ function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; roo
     const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room).length;
     setShown(Math.max(FIRST_VIEW_ROWS.min, n));
   }, [room]);
+  // A break mark halfway between two rows with events hidden between them.
+  const [breaks, setBreaks] = useState<number[]>([]);
+  useLayoutEffect(() => {
+    if (!list.current || gaps.size === 0) return setBreaks([]);
+    const items = [...list.current.querySelectorAll<HTMLElement>(":scope > li")];
+    const at: number[] = [];
+    items.forEach((li, i) => {
+      const prev = items[i - 1];
+      if (prev && gaps.has(li.dataset.firstViewEventId ?? ""))
+        at.push((prev.offsetTop + prev.offsetHeight + li.offsetTop) / 2);
+    });
+    setBreaks(at);
+  }, [gaps, shown, room]);
   return (
     // The chips draw no filter press: the list filters nothing.
     <SpineRowContext.Provider value={MINI_ROW}>
@@ -120,8 +145,28 @@ function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; roo
           style={{ backgroundColor: SPINE_COLORS.default }}
           aria-hidden="true"
         />
+        {breaks.map((y) => (
+          <svg
+            key={y}
+            width="22"
+            height="14"
+            viewBox="0 0 22 14"
+            className="absolute left-[calc(3rem+34px-11px)] -translate-y-1/2"
+            style={{ top: y, color: SPINE_COLORS.default }}
+            aria-hidden="true"
+            data-first-view-gap=""
+          >
+            <rect x="0" y="2" width="22" height="10" fill="var(--spine-ground, var(--background))" />
+            <path d="M1 6 L21 1 M1 13 L21 8" stroke="currentColor" strokeWidth="1" fill="none" />
+          </svg>
+        ))}
         {rows.slice(0, shown ?? rows.length).map((e) => (
-          <li key={e.id} className="flex items-center gap-3" data-first-view-line-event={e.lines.join(" ")}>
+          <li
+            key={e.id}
+            className={`flex items-center gap-3 ${room == null && gaps.has(e.id) ? "mt-5" : ""}`}
+            data-first-view-line-event={e.lines.join(" ")}
+            data-first-view-event-id={e.id}
+          >
             <span className="shrink-0 py-2">
               {/* The receipts stay on the timeline's cards. */}
               <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
@@ -140,6 +185,20 @@ function MiniTimeline({ rows, room }: { rows: readonly FirstViewLineEvent[]; roo
       </ol>
     </SpineRowContext.Provider>
   );
+}
+
+/** The rows with events hidden just above them: next to each other in the
+ *  rows, not in `from`. */
+function gapsIn(rows: readonly FirstViewLineEvent[], from: readonly FirstViewLineEvent[] | undefined): Set<string> {
+  if (!from) return new Set();
+  const at = new Map(from.map((e, i) => [e.id, i]));
+  const out = new Set<string>();
+  rows.forEach((e, i) => {
+    const a = at.get(rows[i - 1]?.id ?? "");
+    const b = at.get(e.id);
+    if (a != null && b != null && b - a > 1) out.add(e.id);
+  });
+  return out;
 }
 
 const MINI_ROW: SpineRowSlot = { target: true, byOwner: true };

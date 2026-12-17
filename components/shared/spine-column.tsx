@@ -1428,7 +1428,7 @@ export function SpineColumn({
 
   return (
     <div
-      className={`flex max-w-full flex-col items-center relative px-1 ${bare ? "" : "pt-4 self-stretch"}`}
+      className={`flex max-w-full flex-col items-center relative px-1 ${bare ? "" : "pt-4 pb-3 self-stretch"}`}
       // The spine carries no receipts of its own (TO-DO-mobile-timeline
       // decision 13): its figures re-state the card's, which carries them.
       // The rate pill on a rate flank echoes the card's rate receipt.
