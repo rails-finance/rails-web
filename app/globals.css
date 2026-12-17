@@ -243,7 +243,9 @@
      then the node column, the line at a fixed inset from its left edge
      (`PILL_SPINE_X` in spine-column.tsx). `--spine-pill-w`, unset, leaves
      the node column its 28px. */
-  --spine-gutter: 0rem;
+  /* The label column sits left of the drawing (Miles, design round), in the
+     gutter. */
+  --spine-gutter: var(--spine-label-w);
   --spine-flank-l: 8rem;
   /* The right flank's fixed width and the label column after it. */
   --spine-flank-r: 8rem;
@@ -910,8 +912,16 @@ body {
     }
     .spine-pill-grid {
       width: auto;
-      padding-left: var(--spine-gutter);
-      grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r) auto;
+      grid-template-columns:
+        var(--spine-gutter) var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r)
+        auto;
+    }
+    .spine-pill-grid > :has(> .spine-label) {
+      order: -1;
+    }
+    .spine-pill-grid .spine-label {
+      padding-left: 0;
+      padding-right: 0.75rem;
     }
     /* A timeline event row: the head beside the cell, the opened body under
        both from the label column's x, so the drawing runs beside it. */
