@@ -701,6 +701,13 @@ body {
     background-color: var(--spine-band, var(--spine-ink));
     pointer-events: none;
   }
+  /* The event drawer's ⋮ (mobile-spine.tsx): the row's trigger, round and
+     the size of the drawer's arrows. */
+  .drawer-menu [data-event-menu] > button {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+    border-radius: 9999px !important;
+  }
   .spine-mark {
     display: flex;
     align-items: center;

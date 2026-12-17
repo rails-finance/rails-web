@@ -35,9 +35,10 @@ interface SpineViewState {
   /** Open `id` (closing any other) or close it if it is the open one. `anchor`
    *  is the tapped segment, which holds its place on screen. */
   toggle: (id: string, anchor: HTMLElement) => void;
-  /** The open drawer's body and title slots, which the open card draws its
-   *  panel and its word and date into; null while no drawer is open. */
-  drawer: { body: HTMLElement; title: HTMLElement } | null;
+  /** The open drawer's body, title and menu slots, which the open card draws
+   *  its panel, its word and date, and its ⋮ into; null while no drawer is
+   *  open. */
+  drawer: { body: HTMLElement; title: HTMLElement; menu: HTMLElement } | null;
 }
 
 const SpineViewContext = createContext<SpineViewState | null>(null);
@@ -63,6 +64,7 @@ export function SpineViewProvider({ children }: { children: ReactNode }) {
   const anchorRef = useRef<HTMLElement | null>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [title, setTitle] = useState<HTMLElement | null>(null);
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [ends, setEnds] = useState({ above: false, below: false });
   const closeRef = useRef<((after?: () => void) => void) | null>(null);
 
@@ -96,10 +98,14 @@ export function SpineViewProvider({ children }: { children: ReactNode }) {
     setOpenId(null);
     setBody(null);
     setTitle(null);
+    setMenu(null);
     back?.focus({ preventScroll: true });
   };
 
-  const drawer = useMemo(() => (openId && body && title ? { body, title } : null), [openId, body, title]);
+  const drawer = useMemo(
+    () => (openId && body && title && menu ? { body, title, menu } : null),
+    [openId, body, title, menu],
+  );
   const value = useMemo(() => ({ openId, toggle, drawer }), [openId, toggle, drawer]);
   const arrow =
     "inline-flex size-9 items-center justify-center rounded-md text-rb-500 hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rb-400";
@@ -136,6 +142,7 @@ export function SpineViewProvider({ children }: { children: ReactNode }) {
               >
                 <ChevronDown size={18} aria-hidden="true" />
               </button>
+              <div ref={setMenu} className="drawer-menu flex" data-drawer-menu="" />
               <button type="button" className={arrow} aria-label="Close" onClick={() => closeRef.current?.()}>
                 <X size={18} aria-hidden="true" />
               </button>

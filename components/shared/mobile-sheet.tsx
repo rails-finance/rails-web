@@ -218,7 +218,12 @@ export function MobileSheet({
     const onKeyDown = (e: KeyboardEvent) => {
       // A press already spent closing an (i) panel inside the sheet
       // (use-escape-close.ts) leaves the sheet open.
+      // Only the topmost sheet takes it: a sheet opened from inside another
+      // (the event drawer's ⋮) closes alone, and a second press closes the
+      // one under it.
       if (e.key === "Escape" && !e.defaultPrevented) {
+        if (openSheets[openSheets.length - 1] !== token.current) return;
+        e.preventDefault();
         close();
         return;
       }

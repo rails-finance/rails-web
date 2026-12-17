@@ -1141,6 +1141,7 @@ function EventCardView(props: EventCardProps) {
           <>
             {createPortal(panel, drawer.body)}
             {createPortal(drawerTitle, drawer.title)}
+            {headMenu && createPortal(headMenu, drawer.menu)}
           </>
         )
       ) : (
