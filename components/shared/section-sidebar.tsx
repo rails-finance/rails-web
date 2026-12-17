@@ -10,44 +10,29 @@
 // and content. Off the explorers (no roster entry for the page) it draws
 // nothing and adds no wrapper.
 //
-// The timeline's bar (`data-card-sidebar="timeline"`) is a positioned element
-// spanning the section's height, with the section's rows inside the same
-// positioned frame (`data-card-sidebar-frame`), so a row's top measured against
-// the bar's places anything hung on the bar beside that row.
+// The timeline draws no bar (ui-jobs 1061): its frame
+// (`data-card-sidebar-frame="timeline"`) sets the brand hue, and where the
+// protocol has one, `data-spine-brand`, so the spine runs in the hue
+// (spine-line.tsx) and ends on the protocol's disc (event-card.tsx).
 //
-// ── Whose bar a row stands beside (anatomy P3.1.1, P3.1.2) ──────────────────
-// The bar beside a row is the owner of the contract the row's transaction
+// ── A product's stretch (anatomy P3.1.1) ────────────────────────────────────
+// The subject of a row is the owner of the contract the row's transaction
 // entered: its `to`, or where `to` is the position's own account or an account
 // kind (a Safe, a DSProxy, the ERC-4337 EntryPoint, an EIP-7702 self-call) the
 // first contract that account called (`entry.contract`, read by the server
 // from the transaction's input, lib/shared/tx-entry.ts). A card declares it
 // with `useTimelineEntry`; where the registry or `bar-owners.ts` names a
-// product for that contract (Zerion's router, DeFi Saver's recipe executor),
-// the row's stretch of the bar takes the product's hue and, from md, its mark
-// at the stretch's top, which carries the receipt (lib/shared/bar-provenance.ts).
-// Every other row, and every row whose entry is unknown, stands beside the
-// protocol's bar. Adjacent rows with the same subject join into one stretch;
-// on each side of a stretch the page's background shows for `BREAK` (8px, a
-// row gap), so the bar reads as broken there, and every segment of the bar,
-// stretches and the protocol's bar between them, is a lozenge, all four
-// corners rounded at half the bar's width (20px from md, 6px below). The protocol's bar is
-// one span, so its cut ends are carved by
-// inverted-corner strips in the background colour, skipped between two
-// adjacent stretches. Each stretch is
-// measured against this frame: the row's box (`data-event-id`) from its top to
-// its bottom. Below md the stretch carries no mark.
-//
-// "Not yours" (P3.1.2): a row whose transaction the person did not send takes
-// a small pink dot on the bar level with its head, whatever the stretch. The
-// person sent it when the sender is the position, one of the account's owners
-// (the address-kind read: a Safe's owners, a DSProxy's owner), or the
-// transaction came in through the position's own account.
+// product for that contract (Zerion's router, DeFi Saver's recipe executor,
+// CoW's settlement), adjacent rows with that subject join into one stretch,
+// and a disc in the product's hue with its mark breaks into the spine above
+// the stretch's first row. The disc carries the receipt
+// (lib/shared/bar-provenance.ts). Every other row stands on the protocol's
+// spine.
 //
 // Colour: a product has no roster entry, so its hue is the registry's
-// `bar.hue` (read off its mark), drawn through the same `--brand-zone-*`
-// tokens as a protocol's, at the same weight; a product whose
-// mark is monochrome (`hue: null`) draws grey. A route's subject without its
-// glyph yet draws the `route` glyph.
+// `bar.hue` (read off its mark); a product whose mark is monochrome
+// (`hue: null`) draws grey. A route's subject without its glyph yet draws the
+// `route` glyph.
 
 import {
   createContext,
@@ -65,7 +50,7 @@ import {
 import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
 import { BarSubjectMark, barSubjectHue } from "@/components/shared/bar-subject-mark";
 import { barSubjectOf, type BarSubject } from "@/lib/shared/known-infrastructure";
-import { notTheirs, type TxEntry } from "@/lib/shared/tx-entry";
+import type { TxEntry } from "@/lib/shared/tx-entry";
 import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import type { ChainId } from "@/lib/shared/chains";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
@@ -73,9 +58,9 @@ import { barSubjectProv, type BarAccountKind, type CowTradeEvidence } from "@/li
 
 type Declared = TimelineEntryDeclaration & { wallet: string };
 
-/** What a row declares to the bar: the address whose owner names its stretch
- *  (`entry.contract ?? entry.to`, or the receipt's `to`), and the facts the
- *  "not yours" mark reads. */
+/** What a row declares to the timeline: the address whose owner names its
+ *  stretch (`entry.contract ?? entry.to`, or the receipt's `to`), and the
+ *  facts the stretch's receipt reads. */
 export interface TimelineEntryDeclaration {
   address?: string;
   entry?: TxEntry;
@@ -139,95 +124,62 @@ export function rowBarSubject(address: string | undefined, chainId: ChainId | un
 /** Two rows this close (the timeline's row gap is 8px) are adjacent. */
 const JOIN_GAP = 16;
 
-/** The background between a stretch and the bar beside it. */
-const BREAK = 8;
-
-/** The shortest run of the protocol's bar drawn at the bar's top or foot. */
-const MIN_RUN = 24;
-
-/** Half the bar's width, from md (40px) and below it (12px): round ends. */
-const RADIUS = 20;
-const RADIUS_NARROW = 6;
-
-/** Strips carving the two rounded corners into the protocol's bar at a cut
- *  end: in each, the quarter circle centred toward the bar's middle keeps the
- *  bar's colour, the rest is background, with a one-pixel ramp at the arc,
- *  matching the stretch's anti-aliased corner. `edge` is the cut end's side. */
-function cornerStrips(key: string, top: number, r: number, edge: "top" | "bottom", show: string) {
-  const y = edge === "top" ? "100%" : "0";
-  return (["left", "right"] as const).map((side) => (
-    <span
-      key={`${key}:${side}`}
-      className={`absolute ${side === "left" ? "left-0" : "right-0"} ${show}`}
-      style={{
-        top,
-        width: r,
-        height: r,
-        background: `radial-gradient(circle at ${side === "left" ? "100%" : "0"} ${y}, transparent ${r - 0.5}px, var(--background) ${r + 0.5}px)`,
-      }}
-    />
-  ));
-}
+/** The product disc's size, and how far above its stretch's first row its
+ *  centre stands: in the gap above the row, before the row's node. */
+const DISC = 24;
+const DISC_LIFT = 4;
 
 interface Stretch {
   top: number;
   bottom: number;
   subject: BarSubject;
-  /** The row at the stretch's head: its receipt sits on the mark. */
+  /** The row at the stretch's head: its receipt sits on the disc. */
   headId: string;
 }
 
-/** The subject stretches over the timeline's bar and the "not yours" marks,
- *  measured against the frame. */
-function SubjectStretches({
+/** The product stretches on the timeline's spine (ui-jobs 1061): where a run
+ *  of rows went through a product (CoW, Zerion), a disc in the product's hue
+ *  with its mark breaks into the line above the run's first row, measured
+ *  against the frame. The disc carries the receipt of what the head row's
+ *  transaction entered. */
+function SubjectDiscs({
   frameRef,
   subjects,
-  marked,
   entries,
   chainId,
   accountKind,
 }: {
   frameRef: RefObject<HTMLDivElement | null>;
   subjects: Map<string, BarSubject>;
-  marked: ReadonlySet<string>;
   entries: ReadonlyMap<string, Declared>;
   chainId: ChainId | undefined;
   accountKind: BarAccountKind | undefined;
 }) {
   const registry = useReceiptRegistry();
   const [measured, setStretches] = useState<Stretch[]>([]);
-  const [marks, setMarks] = useState<number[]>([]);
-  const [height, setHeight] = useState(0);
+  const [x, setX] = useState<number | null>(null);
   useLayoutEffect(() => {
     const frame = frameRef.current;
-    if (!frame || (subjects.size === 0 && marked.size === 0)) {
+    if (!frame || subjects.size === 0) {
       setStretches((prev) => (prev.length ? [] : prev));
-      setMarks((prev) => (prev.length ? [] : prev));
       return;
     }
     const measure = () => {
       const box = frame.getBoundingClientRect();
       const origin = box.top;
-      setHeight(box.height);
+      // The spine's x: the centre of a drawn stretch of the line.
+      const line = frame.querySelector<HTMLElement>("[data-spine-stretch]")?.getBoundingClientRect();
+      const lineX = line ? line.left + line.width / 2 - box.left : null;
+      setX((cur) => (cur === lineX ? cur : lineX));
       const rows: Stretch[] = [];
-      const tops: number[] = [];
       for (const el of frame.querySelectorAll<HTMLElement>("[data-event-id]")) {
         const id = el.dataset.eventId ?? "";
         const subject = subjects.get(id);
-        if (!subject && !marked.has(id)) continue;
+        if (!subject) continue;
         const r = el.getBoundingClientRect();
         if (r.height === 0) continue;
-        if (marked.has(id)) tops.push(r.top - origin);
-        if (subject)
-          rows.push({
-            top: r.top - origin,
-            bottom: r.bottom - origin,
-            subject,
-            headId: id,
-          });
+        rows.push({ top: r.top - origin, bottom: r.bottom - origin, subject, headId: id });
       }
-      tops.sort((a, b) => a - b);
-      setMarks((prev) => (prev.length === tops.length && prev.every((p, i) => p === tops[i]) ? prev : tops));
       rows.sort((a, b) => a.top - b.top);
       const joined: Stretch[] = [];
       for (const row of rows) {
@@ -266,81 +218,11 @@ function SubjectStretches({
       resize.disconnect();
       mutate.disconnect();
     };
-  }, [frameRef, subjects, marked]);
-  if (measured.length === 0 && marks.length === 0) return null;
-  // The box's padding leaves the protocol's bar a short run past the first and
-  // last rows; a run shorter than `MIN_RUN` would draw as a dot, so the stretch
-  // beside it reaches the bar's end instead.
-  // The mark and its receipt keep the head row's measured top.
-  const stretches = measured.map((s, i) => ({
-    ...s,
-    markTop: s.top + 12,
-    top: i === 0 && s.top - BREAK < MIN_RUN ? 0 : s.top,
-    bottom: i === measured.length - 1 && height - s.bottom - BREAK < MIN_RUN ? height : s.bottom,
-  }));
-  // The protocol's bar between and around the stretches: each cut end takes
-  // rounded corners, kept inside its segment (at most half a short segment) so a
-  // strip never reaches a stretch. The bar's own top and bottom are rounded by
-  // the bar; between two adjacent stretches there is no segment.
-  const strips: ReactNode[] = [];
-  for (let i = 0; i <= stretches.length; i++) {
-    const above = stretches[i - 1];
-    const below = stretches[i];
-    if (above && below && below.top - above.bottom <= JOIN_GAP) continue;
-    const top = above ? above.bottom + BREAK : 0;
-    const bottom = below ? below.top - BREAK : height;
-    const len = bottom - top;
-    if (len <= 0) continue;
-    for (const [radius, show] of [
-      [RADIUS, "hidden md:block"],
-      [RADIUS_NARROW, "md:hidden"],
-    ] as const) {
-      const r = Math.min(radius, above && below ? len / 2 : len);
-      if (above) strips.push(...cornerStrips(`a:${top}:${radius}`, top, r, "top", show));
-      if (below) strips.push(...cornerStrips(`b:${bottom}:${radius}`, bottom - r, r, "bottom", show));
-    }
-  }
+  }, [frameRef, subjects]);
+  if (measured.length === 0 || x == null) return null;
   return (
     <>
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-3 overflow-hidden md:w-10">
-        {/* The breaks first, so no cutout paints over a neighbouring stretch. */}
-        {stretches.map((s) => (
-          <span
-            key={`c:${s.top}:${s.subject.name}`}
-            className="absolute inset-x-0 bg-background"
-            style={{ top: s.top - BREAK, height: s.bottom - s.top + 2 * BREAK }}
-          />
-        ))}
-        {strips}
-        {stretches.map((s) => (
-          <span key={`${s.top}:${s.subject.name}`}>
-            <span
-              className="absolute inset-x-0 rounded-[6px] bg-brand-zone md:rounded-[20px]"
-              style={{ top: s.top, height: s.bottom - s.top, ...barSubjectHue(s.subject) }}
-              data-anatomy="P3.1.1"
-              data-bar-subject={s.subject.name}
-            >
-              <span className="absolute left-3 hidden md:block" style={{ top: s.markTop - s.top }}>
-                <BarSubjectMark subject={s.subject} className="block" />
-              </span>
-            </span>
-          </span>
-        ))}
-        {/* "Not yours": a row whose transaction the person did not send, in the
-          external actor's pink, level with the row's head and its "by" chip. */}
-        {marks.map((top, i) => (
-          <span
-            key={i}
-            className="absolute left-[3px] h-1.5 w-1.5 rounded-full bg-[var(--color-pink-500)] md:left-[30px]"
-            style={{ top: top + 17 }}
-            data-anatomy="P3.1.2"
-            data-bar-not-yours=""
-          />
-        ))}
-      </span>
-      {/* The bar's receipt, on the mark at each stretch's head (from md, where
-          the mark is drawn): what the head row's transaction entered. */}
-      {stretches.map((s) => {
+      {measured.map((s) => {
         const d = entries.get(s.headId);
         const info =
           d?.subjectInfo ??
@@ -355,21 +237,37 @@ function SubjectStretches({
                 cowTrade: d.cowTrade,
               })
             : null);
-        if (!info) return null;
-        return (
-          <ProvReceiptsScope key={`r:${s.headId}`} registry={registry} bounds={false}>
-            {/* The mark carries its receipt, picked while the inspector is
-                armed. */}
-            <span
-              className="absolute left-3 hidden h-4 w-4 rounded-sm md:block"
-              style={{ top: s.markTop }}
-              data-bar-receipt={s.subject.name}
-            >
-              <Prov info={info} value={s.subject.name} className="block h-4 w-4">
+        const disc = (
+          <span
+            className="spine-disc absolute z-30"
+            style={{
+              left: x - DISC / 2,
+              top: s.top - DISC_LIFT - DISC / 2,
+              width: DISC,
+              height: DISC,
+              ...barSubjectHue(s.subject),
+            }}
+            data-anatomy="P3.1.1"
+            data-bar-subject={s.subject.name}
+          >
+            {info ? (
+              // The disc carries its receipt, picked while the inspector is
+              // armed.
+              <Prov info={info} value={s.subject.name} className="flex h-full w-full items-center justify-center">
+                <BarSubjectMark subject={s.subject} className="!h-3.5 !w-3.5 !text-white" />
                 <span className="sr-only">{s.subject.name}</span>
               </Prov>
-            </span>
+            ) : (
+              <BarSubjectMark subject={s.subject} className="!h-3.5 !w-3.5 !text-white" />
+            )}
+          </span>
+        );
+        return info ? (
+          <ProvReceiptsScope key={`r:${s.headId}`} registry={registry} bounds={false}>
+            <span data-bar-receipt={s.subject.name}>{disc}</span>
           </ProvReceiptsScope>
+        ) : (
+          <span key={`r:${s.headId}`}>{disc}</span>
         );
       })}
     </>
@@ -426,36 +324,21 @@ export function SectionSidebar({
     }
     return { subjects, resolved };
   }, [entries, chainId]);
-  // The account's owners, read once per page with its kind (the wallet
-  // heading's read, cached): on a Safe the sender is never the position, so
-  // the "not yours" test reads the owners.
+  // The account's kind, read once per page (the wallet heading's read,
+  // cached): a stretch's receipt names a Safe as such.
   const wallet = entries.values().next().value?.wallet;
-  const [owners, setOwners] = useState<{
-    wallet: string;
-    list: string[] | null;
-    isContract: boolean;
-    kind: BarAccountKind;
-  } | null>(null);
+  const [owners, setOwners] = useState<{ wallet: string; kind: BarAccountKind } | null>(null);
   useEffect(() => {
     if (!wallet || chainId == null) return;
     let live = true;
     fetchAddressKind(wallet, chainId).then((k) => {
       if (!live || !k) return;
-      const isContract = k.kind === "safe" || k.kind === "contract";
-      const list = (k.kind === "safe" || k.kind === "contract") && k.owners ? k.owners : null;
-      setOwners({ wallet, list, isContract, kind: k.kind === "safe" ? "safe" : "account" });
+      setOwners({ wallet, kind: k.kind === "safe" ? "safe" : "account" });
     });
     return () => {
       live = false;
     };
   }, [wallet, chainId]);
-  const marked = useMemo(() => {
-    const out = new Set<string>();
-    if (!owners) return out;
-    for (const [eventId, d] of entries)
-      if (d.wallet === owners.wallet && notTheirs(d.entry, d.wallet, owners)) out.add(eventId);
-    return out;
-  }, [entries, owners]);
   if (!identity) return <>{children}</>;
   const style = {
     "--brand-hue": identity.hue ?? 0,
@@ -465,12 +348,13 @@ export function SectionSidebar({
   return (
     <div
       ref={frameRef}
-      className="relative pl-[18px] md:pl-12"
+      className={boxed ? "relative pl-[18px] md:pl-12" : "relative"}
       style={style}
       data-card-sidebar-frame={section}
-      // The timeline's spine takes the brand hue where the protocol has one
-      // (ui-jobs 1061, spine-line.tsx).
-      {...(section === "timeline" && identity.hue != null ? { "data-spine-brand": "" } : {})}
+      // The timeline draws no bar: its spine takes the brand hue (ui-jobs
+      // 1061), where the protocol has one.
+      {...(!boxed ? { "data-anatomy": ANATOMY.timeline } : {})}
+      {...(!boxed && identity.hue != null ? { "data-spine-brand": "" } : {})}
       hidden={hidden}
     >
       {boxed ? (
@@ -485,16 +369,9 @@ export function SectionSidebar({
         </>
       ) : (
         <>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-3 rounded-[6px] bg-brand-zone md:w-10 md:rounded-[20px]"
-            data-anatomy={ANATOMY[section]}
-            data-card-sidebar={section}
-          />
-          <SubjectStretches
+          <SubjectDiscs
             frameRef={frameRef}
             subjects={subjects}
-            marked={marked}
             entries={resolved}
             chainId={chainId}
             accountKind={owners?.wallet === wallet ? owners?.kind : undefined}
