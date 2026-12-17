@@ -275,6 +275,10 @@ const FRAMED_STRETCH_MAX = 1.6;
 /** The most the rows spread apart to hold the widest column's height in a
  *  narrower one. */
 const FRAMED_HOLD_MAX = 4;
+/** The least height the drawing holds beside the panel, in px: a map whose
+ *  frame is wide for its height spreads its rows to it (Miles, 17 Dec 2026,
+ *  "the map on the position page could be taller"). */
+const FRAMED_MIN_H = 320;
 /** The map column's width at the widest page, in px (the position column
  *  less the row's gap, three parts of five): the height the drawing holds
  *  beside the panel is the one it has here. */
@@ -345,7 +349,10 @@ export function PositionMapFramedStill({
   // The bars' height unstretched, which a stretch scales by `ky`.
   const barH = (framed.wall?.box ?? framed.hub.bar)?.h ?? frame.h;
   const zFull = zOf(FRAMED_FULL_W);
-  const holdH = barH * zFull * Math.min(FRAMED_STRETCH_MAX, FRAMED_Z_MAX / Math.max(zFull, 1e-6));
+  const holdH = Math.max(
+    FRAMED_MIN_H,
+    barH * zFull * Math.min(FRAMED_STRETCH_MAX, FRAMED_Z_MAX / Math.max(zFull, 1e-6)),
+  );
   const ky =
     stretch && beside && width != null
       ? Math.min(FRAMED_HOLD_MAX, Math.max(1, holdH / Math.max(barH * zOf(width), 1e-6)))

@@ -10,7 +10,7 @@
 // over the page: this segment beside its whole branch.
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { PositionMapFramedStill, PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
@@ -75,7 +75,12 @@ function Drawn({
   const toFull = lineName ? `${lineName} events in the full activity timeline` : "The full activity timeline";
   // Every line the chosen part's events moved on is lit, the rows past the
   // list's room included: the Trove's whole activity on its own.
-  const lit = useMemo(() => [...new Set(all.flatMap((e) => e.lines))], [all]);
+  // With nothing pressed the Trove's wheel is lit too, white in its dark
+  // rims (Miles, 17 Dec 2026), lighting nothing past itself.
+  const lit = useMemo(
+    () => [...new Set([...(line ? [] : [station]), ...all.flatMap((e) => e.lines)])],
+    [all, line, station],
+  );
   // The round button opens the expanded view over the page (`?map`, the
   // position map layer's history and focus rules); focus returns to it.
   const button = useRef<HTMLAnchorElement>(null);
@@ -161,6 +166,15 @@ function TroveSegment({
   onHeight?: (h: number | null) => void;
   pick?: { sel: string | null; choose: (sel: string | null) => void };
 }) {
+  // The Trove's wheel, marked, lights itself alone.
+  const lightsOf = useCallback(
+    (v: Parameters<typeof liquityOneLights>[0]) => {
+      const of = liquityOneLights(v);
+      const wheel = `station:troves:${one.branch}`;
+      return (sel: string, part: string) => sel !== wheel && of(sel, part);
+    },
+    [one.branch],
+  );
   return (
     <PositionMapFramedStill
       view={seg.framed}
@@ -168,7 +182,7 @@ function TroveSegment({
       band={one.branch}
       stretch={stretch}
       marked={marked ?? one.marked}
-      lightsOf={liquityOneLights}
+      lightsOf={lightsOf}
       holder={{ address: one.owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
       label={LIQUITY_V2_RAIL.words.mapLabel}
       onHeight={onHeight}

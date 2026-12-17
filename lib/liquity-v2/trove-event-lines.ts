@@ -17,9 +17,13 @@ export function liquityTroveSide(k: string, side: LiquityTroveSide): string {
   return `route:borrow:${k}:${side}`;
 }
 
+function hitOrLane(id: string, k: string): string[] {
+  return [`hit:${id}:${k}`, `lane:${id}:${k}`];
+}
+
 /** An operation's lines, for branch `k`; "borrow" for the owner's moves on
  *  Collateral and Debt, each side it moved. */
-const LINES: Record<string, "borrow" | ((k: string) => string)> = {
+const LINES: Record<string, "borrow" | ((k: string) => string | string[])> = {
   openTrove: "borrow",
   openTroveAndJoinBatch: "borrow",
   adjustTrove: "borrow",
@@ -32,10 +36,12 @@ const LINES: Record<string, "borrow" | ((k: string) => string)> = {
   setBatchManagerAnnualInterestRate: (k) => `mark:rate:${k}`,
   // Interest and redistributed debt added to the Trove.
   applyPendingDebt: (k) => `lane:interest:${k}`,
-  // Other addresses' acts on it.
-  redeemCollateral: (k) => `lane:from-redemptions:${k}`,
-  adjustUnredeemableZombieTrove: (k) => `lane:from-redemptions:${k}`,
-  liquidate: (k) => `lane:liquidations:${k}`,
+  // Other addresses' acts on it: the line's select is `hit:` where the
+  // branch was redeemed against or liquidated, `lane:` where not
+  // (`liquityOneMapView`), so an event carries both.
+  redeemCollateral: (k) => hitOrLane("from-redemptions", k),
+  adjustUnredeemableZombieTrove: (k) => hitOrLane("from-redemptions", k),
+  liquidate: (k) => hitOrLane("liquidations", k),
   // The NFT moved to another owner.
   transferTrove: () => "holder",
 };
@@ -51,7 +57,7 @@ export function liquityEventLines(
   const k = branch.toLowerCase();
   const f = operation ? LINES[operation] : undefined;
   if (!f) return [];
-  if (f !== "borrow") return [f(k)];
+  if (f !== "borrow") return ([] as string[]).concat(f(k));
   const sides = (["collateral", "debt"] as const).filter((s) => moved[s]);
   return (sides.length ? sides : (["collateral", "debt"] as const)).map((s) => liquityTroveSide(k, s));
 }
@@ -64,8 +70,8 @@ export function liquityLineName(sel: string): string | null {
   if (sel.endsWith(":debt")) return "Debt";
   if (sel.startsWith("mark:rate:")) return "Interest rate";
   if (sel.startsWith("lane:interest:")) return "Interest";
-  if (sel.startsWith("lane:from-redemptions:")) return "Redemption";
-  if (sel.startsWith("lane:liquidations:")) return "Liquidation";
+  if (/^(lane|hit):from-redemptions:/.test(sel)) return "Redemption";
+  if (/^(lane|hit):liquidations:/.test(sel)) return "Liquidation";
   if (sel === "holder") return "Transfer";
   return null;
 }

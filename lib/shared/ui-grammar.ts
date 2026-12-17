@@ -342,6 +342,10 @@ export const FIRST_VIEW = {
   mapSplit: "md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
   /** The map row's two headings, one size. */
   mapRowHeading: "text-base font-semibold text-rb-300",
+  /** The map's full-map button: small, always shown in the map's bottom
+   *  right corner, its dark disc on hover only (Miles, 17 Dec 2026). */
+  mapExpand:
+    "absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full text-rb-500 transition-colors hover:bg-black hover:text-white focus-ring",
 } as const;
 
 /** The position card's status tag tones (C6): muted for an ending the owner

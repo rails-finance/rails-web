@@ -1101,7 +1101,10 @@ test("each Trove event's lines (ui-jobs 1028): every event in both Trove fixture
     for (const e of t.timeline.events) {
       const lines = EL.liquityEventLines(e.context.data.operation, k);
       assert.ok(lines.length, `${trove}: ${e.context.data.operation} mapped`);
-      for (const line of lines) assert.ok(parts.has(line), `${trove}: ${line} on the segment`);
+      // A redemption or liquidation names its line's `hit:` and `lane:`
+      // selects; the segment draws one of them.
+      const twin = (l) => l.replace(/^(hit|lane):/, (_, p) => (p === "hit" ? "lane:" : "hit:"));
+      for (const line of lines) assert.ok(parts.has(line) || parts.has(twin(line)), `${trove}: ${line} on the segment`);
     }
   }
   for (const op of [
@@ -1122,6 +1125,12 @@ test("each Trove event's lines (ui-jobs 1028): every event in both Trove fixture
   ])
     assert.ok(EL.LIQUITY_EVENT_LINE_OPS.includes(op), op);
   assert.deepEqual(EL.liquityEventLines("somethingNew", "weth"), []);
+  // A redemption filters under the line's select redeemed or not.
+  assert.deepEqual(EL.liquityEventLines("redeemCollateral", "WETH"), [
+    "hit:from-redemptions:weth",
+    "lane:from-redemptions:weth",
+  ]);
+  assert.equal(EL.liquityLineName("hit:from-redemptions:weth"), "Redemption");
   // An adjust lands on the sides it moved; one that names neither, on both.
   assert.deepEqual(EL.liquityEventLines("adjustTrove", "WETH", { debt: true }), ["route:borrow:weth:debt"]);
   assert.deepEqual(EL.liquityEventLines("adjustTrove", "weth"), [

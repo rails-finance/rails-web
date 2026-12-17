@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { type ReactNode, type RefObject } from "react";
 import { Maximize } from "lucide-react";
-import { FIRST_VIEW, HOVER_ROW } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 import { Tipped } from "@/components/shared/first-view/first-view";
 
 /** The family's words on the map row. */
@@ -73,7 +73,7 @@ export function FirstViewMapRow({
         </Tipped>
       </h2>
       <div className="min-w-0 md:col-start-1 md:row-start-2">
-        <div className={`relative ${HOVER_ROW}`} data-first-view-map="">
+        <div className="relative" data-first-view-map="">
           {drawing}
           {mapHref && (
             <Link
@@ -86,12 +86,9 @@ export function FirstViewMapRow({
               }}
               aria-label={words.fullMap}
               title="Open the full map"
-              data-hover-tool=""
-              // Stacked, centred in its own row under the map (Miles, 14 Dec
-              // 2026); beside the list, on the map's foot at its right.
-              className="mx-auto mt-4 flex size-11 items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring md:absolute md:-bottom-5 md:right-4 md:mt-0"
+              className={FIRST_VIEW.mapExpand}
             >
-              <Maximize className="size-5" aria-hidden />
+              <Maximize className="size-4" aria-hidden />
             </Link>
           )}
         </div>

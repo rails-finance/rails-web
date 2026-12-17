@@ -6,7 +6,7 @@
 // page that draws only the still loads none of the map's gestures, sheets or
 // key. The map draws through the same `Drawing` and `Labels`.
 
-import { Fragment, useRef } from "react";
+import { Fragment, useRef, useState } from "react";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 import { UserGlyph } from "@/components/shared/rate-pill";
@@ -272,6 +272,22 @@ export const STILL_CSS = [
   `@media (min-width: 768px) { ${stillCrop("w")} }`,
 ].join("\n        ");
 
+/** The rim round a hovered part of a still that presses (Miles, 17 Dec
+ *  2026): a line, an interchange or the address's bar outlined in the
+ *  page's ink, a fixed width on screen at any zoom; its name underlined. */
+const HOVER_RIM = "calc(1.5px / var(--one-z, 1))";
+const STILL_HOVER_CSS = [
+  `[data-one-still] svg [data-one-part][data-hover] { filter: ${[
+    [HOVER_RIM, "0"],
+    [`calc(-1 * ${HOVER_RIM})`, "0"],
+    ["0", HOVER_RIM],
+    ["0", `calc(-1 * ${HOVER_RIM})`],
+  ]
+    .map(([x, y]) => `drop-shadow(${x} ${y} 0 var(--foreground))`)
+    .join(" ")}; }`,
+  `[data-one-still] [data-one-text][data-hover] { text-decoration: underline; text-underline-offset: 3px; }`,
+].join("\n");
+
 /** A still of the one map (ui-jobs 987): the drawing and its labels drawn
  *  once, at the phone's crop below md and the wide crop from md up (the
  *  switch is CSS), cut hard at the edges; no presses, sheets, key or zoom.
@@ -303,9 +319,17 @@ export function RailOneStill({
 }) {
   const none = useRef(null);
   const sel = pick?.sel ?? null;
+  // The part under the pointer, on a still that presses: its line, its
+  // name and its press area share the select, so a hover on any of them
+  // rims the drawn part (`STILL_HOVER_CSS`; Miles, 17 Dec 2026).
+  const [hover, setHover] = useState<string | null>(null);
   const lit = (s: string) =>
     sel != null ? s === sel || (lights?.(sel, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
-  const part: PartFn = (s) => ({ "data-one-part": s, ...(lit(s) ? { "data-on": "" } : {}) });
+  const part: PartFn = (s) => ({
+    "data-one-part": s,
+    ...(lit(s) ? { "data-on": "" } : {}),
+    ...(s === hover && !pick?.inert?.includes(s) ? { "data-hover": "" } : {}),
+  });
   const press: PressFn = pick
     ? (s) => ({
         "data-one-select": s,
@@ -344,6 +368,12 @@ export function RailOneStill({
         ? {
             role: "group",
             "aria-label": label,
+            onPointerOver: (e: React.PointerEvent) => {
+              if (e.pointerType !== "mouse") return;
+              const el = (e.target as Element).closest("[data-one-select]");
+              setHover(el?.getAttribute("data-one-select") ?? null);
+            },
+            onPointerLeave: () => setHover(null),
             onClick: (e: React.MouseEvent) => {
               const el = (e.target as Element).closest("[data-one-select]");
               const s = el?.getAttribute("data-one-select") ?? null;
@@ -355,7 +385,7 @@ export function RailOneStill({
     >
       <style>{STILL_CSS}</style>
       {pick && (
-        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }`}</style>
+        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}`}</style>
       )}
       <div className="relative shrink-0" data-one-still-box="">
         <Drawing
