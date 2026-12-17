@@ -193,7 +193,12 @@ async function readCodes(page, id) {
         return out;
       };
       const card = document.querySelector(sel);
-      return { page: [...codesIn(document.body)], card: [...codesIn(card)] };
+      // Below 640px the opened card's panel is in the event drawer, outside
+      // its row (mobile-spine.tsx, ui-jobs 1061): its codes are the card's.
+      const drawer = document.querySelector("[data-event-drawer]");
+      const own = codesIn(card);
+      for (const c of codesIn(drawer)) own.add(c);
+      return { page: [...codesIn(document.body)], card: [...own] };
     },
     [T4_SELECTOR, cardSelector(id)],
   );
@@ -247,7 +252,10 @@ async function openCard(page, id, expectLedger, sheetFamily) {
   }
   const opened = (await control.getAttribute("aria-expanded").catch(() => null)) === "true";
   if (!opened) return null;
-  await card
+  // Below 640px the panel opens in the event drawer (ui-jobs 1061).
+  const phone = (page.viewportSize()?.width ?? 1280) < 640;
+  const panel = phone ? page.locator("[data-event-drawer]").first() : card;
+  await panel
     .locator('[data-anatomy~="T2"]')
     .first()
     .waitFor({ timeout: 30_000 })
@@ -256,24 +264,24 @@ async function openCard(page, id, expectLedger, sheetFamily) {
   await page.waitForTimeout(4000);
   // The sheet and the cells stand under the Figures tab; Explanation is the
   // default, and a card with no strip draws both.
-  const figuresTab = await showCardTab(card, "figures");
+  const figuresTab = await showCardTab(panel, "figures");
   // A sheet family's T2 stands as cells placeholders until its read lands.
   if (sheetFamily)
-    await card
+    await panel
       .locator('[data-anatomy~="T2"] [data-sheet]')
       .first()
       .waitFor({ state: "attached", timeout: 60_000 })
       .catch(() => {});
-  const sheet = (await card.locator('[data-anatomy~="T2"] [data-sheet]').count()) > 0;
+  const sheet = (await panel.locator('[data-anatomy~="T2"] [data-sheet]').count()) > 0;
   if (sheet) expectLedger = false;
   // A ledger cell draws its toggle once the flows model arrives (10 to 40 s,
   // longer under load, ui-jobs 309 step 7); a family with no ledger draws none.
-  const ledger = card.locator("[data-ledger-toggle]").locator("visible=true").first();
+  const ledger = panel.locator("[data-ledger-toggle]").locator("visible=true").first();
   if (expectLedger) await ledger.waitFor({ timeout: 120_000 }).catch(() => {});
   for (let i = 0; i < 4 && (await ledger.count()); i++) {
     if ((await ledger.getAttribute("aria-expanded").catch(() => null)) === "true") break;
     await ledger.click({ timeout: 5000 }).catch(() => {});
-    await card
+    await panel
       .locator('[data-anatomy~="T2.1"]')
       .first()
       .waitFor({ timeout: 15_000 })
@@ -281,7 +289,7 @@ async function openCard(page, id, expectLedger, sheetFamily) {
   }
   // Read once with the ledger open, before the Explanation tab's press.
   const withLedger = await readCodes(page, id);
-  const explanationTab = await showCardTab(card, "explanation");
+  const explanationTab = await showCardTab(panel, "explanation");
   await page.waitForTimeout(1000);
   const withExplanation = await readCodes(page, id);
   return {

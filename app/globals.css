@@ -839,6 +839,12 @@ body {
     .spine-end > span {
       left: calc(50% + var(--spine-inset) - var(--spine-pill-w, 28px) / 2);
     }
+    /* A phone row states its date, not its numbers: a group's range and
+       its bracket give way to the group's span (ui-jobs 1061). */
+    .group-range,
+    .group-bracket {
+      display: none !important;
+    }
     /* At the row's right edge, 10px above the node's line, clear of a
        right flank value that reaches the edge. */
     .spine-num,

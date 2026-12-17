@@ -17,6 +17,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
+import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
@@ -546,6 +548,7 @@ function EventCardView(props: EventCardProps) {
   // The phone's one open card (components/shared/mobile-spine.tsx): null
   // outside a timeline and on a pinned page.
   const phoneOpen = useSpineView();
+  const phone = useMediaQuery(PHONE_QUERY);
   const captionCtx = useContext(EventCaptionContext);
   // A timeline row: one DOM at both widths (ui-jobs 304). Under 640px it draws
   // as the spine segment, the T1 row as the caption under the node, and the
@@ -786,6 +789,7 @@ function EventCardView(props: EventCardProps) {
   // date and time, the transaction, then the number. Display switches the
   // first two on; from 640px only. A group's row states its span and its
   // members' transactions.
+  const phoneDate = inTimeline ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
   const dateCol =
     inTimeline && showEventTimes ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
   const txs = columnTxs ?? (txHash ? [txHash] : null);
@@ -997,9 +1001,10 @@ function EventCardView(props: EventCardProps) {
         </div>
       </div>
       {inTimeline && (
-        // Under 640px: the caption centred on the spine, the ⋮ at the row's
-        // right edge.
-        <div className="relative flex justify-center px-7 pb-2.5 pt-1.5 sm:hidden" data-spine-caption="">
+        // The phone timeline states no words (ui-jobs 1061): the row is the
+        // drawing and its date, the word is the drawer's. The caption stays
+        // in the DOM for the row's spoken name.
+        <div className="relative hidden justify-center px-7 pb-2.5 pt-1.5" data-spine-caption="">
           {/* The caption wraps rather than clips: the date and time hold
               together and move to a second line whole (ui-jobs 620). With the
               day's mark the line breaks before the mark, whose 36px button
@@ -1030,14 +1035,14 @@ function EventCardView(props: EventCardProps) {
           )}
         </div>
       )}
-      {/* The ⋮, once: the T1 row's right end on desktop, the caption's right
-          on a timeline row under 640px. Its slot is the line box it sits on,
-          centred in it: the header row's first line (\`pt-4\`, 24px, the
-          \`evt-meta\` height), or the caption's (\`pb-2.5\`, 20px). */}
+      {/* The ⋮, once: the T1 row's right end on desktop, centred in the
+          header row's first line (\`pt-4\`, 24px, the \`evt-meta\` height).
+          A phone's timeline row carries none: the whole row opens the
+          drawer (ui-jobs 1061). */}
       {headMenu && (
         <div
           className={`pointer-events-auto absolute right-4 top-4 flex h-6 items-center${
-            inTimeline ? " max-sm:right-0 max-sm:top-auto max-sm:bottom-2.5 max-sm:h-5 gap-1" : ""
+            inTimeline ? " max-sm:hidden gap-1" : ""
           }`}
           {...(inTimeline ? { "data-row-tools": "", ...(showDetail ? { "data-row-open": "" } : {}) } : {})}
         >
@@ -1113,7 +1118,34 @@ function EventCardView(props: EventCardProps) {
     </div>
   );
 
-  const body = !inTimeline ? panel : showDetail && <div className="spine-body max-sm:mt-2">{panel}</div>;
+  // On a phone the open row's panel and its word and date go into the event
+  // drawer (mobile-spine.tsx), so the rows never move.
+  const drawer = inTimeline && phone && phoneOpen?.openId === cardId ? phoneOpen.drawer : undefined;
+  const drawerTitle =
+    phoneCaption ??
+    (captionCtx ? (
+      <>
+        <span className="text-foreground">{pillWord ?? kind}</span>{" "}
+        <span className="text-rb-500">
+          · {shortDate(captionCtx.ts)} {shortDateYear(captionCtx.ts)} {formatTimestamp(captionCtx.ts)}
+        </span>
+      </>
+    ) : (
+      kind
+    ));
+  const body = !inTimeline
+    ? panel
+    : showDetail &&
+      (drawer !== undefined ? (
+        drawer && (
+          <>
+            {createPortal(panel, drawer.body)}
+            {createPortal(drawerTitle, drawer.title)}
+          </>
+        )
+      ) : (
+        <div className="spine-body max-sm:mt-2">{panel}</div>
+      ));
 
   const card = (
     <SpineLegsContext.Provider value={spineLegs}>
@@ -1241,7 +1273,18 @@ function EventCardView(props: EventCardProps) {
                 data-number-column=""
                 data-spine-col="number"
               >
-                {numberSlot ?? numberNode}
+                {/* On a phone the date stands here, shown whatever Display
+                    says, and the number gives way to it (ui-jobs 1061). */}
+                {phoneDate && (
+                  <span className="sm:hidden" data-spine-phone-date="">
+                    {phoneDate}
+                  </span>
+                )}
+                {phoneDate ? (
+                  <span className="contents max-sm:hidden">{numberSlot ?? numberNode}</span>
+                ) : (
+                  (numberSlot ?? numberNode)
+                )}
               </div>
             )}
           </div>

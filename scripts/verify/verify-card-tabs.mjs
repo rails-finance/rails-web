@@ -258,28 +258,30 @@ for (const s of SUBJECTS) {
   await row.waitFor({ state: "attached", timeout: 120000 }).catch(() => {});
   const toggle = row.locator("[data-spine-toggle]").first();
   await toggle.waitFor({ state: "attached", timeout: 60000 }).catch(() => {});
-  for (let i = 0; i < 8 && (await row.locator(CARD_TAB_OPEN).count()) === 0; i++) {
+  // Below 640px the opened card's panel is in the event drawer (ui-jobs 1061).
+  const drawer = page.locator("[data-event-drawer]").first();
+  for (let i = 0; i < 8 && (await drawer.locator(CARD_TAB_OPEN).count()) === 0; i++) {
     await toggle.scrollIntoViewIfNeeded().catch(() => {});
     await toggle.tap({ timeout: 5000 }).catch(() => {});
-    await row
+    await drawer
       .locator(CARD_TAB_OPEN)
       .first()
       .waitFor({ state: "attached", timeout: 8000 })
       .catch(() => {});
   }
-  const st = await readStrip(row, LEARN_MORE, SHEET).catch(() => null);
+  const st = await readStrip(drawer, LEARN_MORE, SHEET).catch(() => null);
   check(
     `a. ${s.name} @390: a tap opens the card on the strip, open on Explanation`,
     stripOk(st, "explanation"),
     JSON.stringify(st && { tabs: st.tabs.map((t) => t.key), open: st.open }),
   );
-  await showCardTab(row, "figures");
-  await row
+  await showCardTab(drawer, "figures");
+  await drawer
     .locator('[role="tablist"] [data-sheet-switch]')
     .first()
     .waitFor({ state: "attached", timeout: 30000 })
     .catch(() => {});
-  const fig = await readStrip(row, LEARN_MORE, SHEET).catch(() => null);
+  const fig = await readStrip(drawer, LEARN_MORE, SHEET).catch(() => null);
   check(
     `h. ${s.name} @390: on Figures the strip holds the switch, none in the sheet`,
     !!fig && fig.open === "figures" && fig.switchInStrip === 1 && fig.switchInSheet === 0,

@@ -192,15 +192,16 @@ const SUBJECT_PARAMS = ["market", "epoch", "loan"] as const;
  *  already mounted by the time the landing runs, so writing `card-open-store`
  *  after the fact can't retroactively flip a mount effect that already ran.
  *  `[data-anatomy="T2"]` is the detail panel (`EventCard`), mounted exactly
- *  while it is open. */
+ *  while it is open, in the row from 640px and in the event drawer below. */
 function clickToOpenIfClosed(id: string): void {
   if (typeof document === "undefined") return;
   const wrapper = document.getElementById(`event-${id}`);
   if (!wrapper || wrapper.querySelector('[data-anatomy="T2"]')) return;
   // The row's controls: the phone segment's button, then the header. Either
-  // opens the card at the viewport's width.
+  // opens the card at the viewport's width. On a phone the open card's panel
+  // is in the event drawer, outside the row: the control says it is open.
   const toggle = wrapper.querySelector('[data-spine-toggle], [role="button"]');
-  if (toggle instanceof HTMLElement) toggle.click();
+  if (toggle instanceof HTMLElement && toggle.getAttribute("aria-expanded") !== "true") toggle.click();
 }
 
 /** The window's timers, for `restartTimer`. */

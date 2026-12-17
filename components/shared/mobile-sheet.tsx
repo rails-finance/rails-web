@@ -57,6 +57,12 @@ interface MobileSheetProps {
    *  URL on its way out (a filter pill's Apply) writes it after the entry has
    *  left. */
   closeRef?: MutableRefObject<((after?: () => void) => void) | null>;
+  /** "half" stops a reading sheet at half the viewport, as a live sheet
+   *  does, so the row it reads stays in view above it (a timeline event's
+   *  drawer, mobile-spine.tsx). */
+  height?: "half";
+  /** Data attributes for the dialog. */
+  data?: Record<string, string>;
   children: React.ReactNode;
 }
 
@@ -121,6 +127,8 @@ export function MobileSheet({
   dismiss = false,
   backCloses = false,
   closeRef,
+  height,
+  data,
   children,
 }: MobileSheetProps) {
   const [visible, setVisible] = useState(false);
@@ -290,6 +298,7 @@ export function MobileSheet({
         aria-modal={live ? undefined : "true"}
         aria-label={label}
         tabIndex={-1}
+        {...data}
         // The live sheet gets a hairline top edge: over its faint scrim, a
         // dark sheet over a dark page has nothing else to mark where
         // the list ends and the menu begins. In dark mode the live sheet wears
@@ -302,7 +311,7 @@ export function MobileSheet({
         className={`absolute inset-x-0 bottom-0 flex flex-col rounded-t-2xl bg-raised [&_.overlay-search]:bg-raised! p-6 shadow-xl transition-transform duration-300 focus:outline-none ${
           live
             ? "max-h-[50vh] border-t border-rb-300 dark:border-rb-700 dark:bg-rb-900 dark:[&_.overlay-search]:bg-rb-900!"
-            : "max-h-[75vh] dark:border-t dark:border-rb-600 dark:bg-rb-800 dark:[&_.overlay-search]:bg-rb-800!"
+            : `${height === "half" ? "max-h-[50vh]" : "max-h-[75vh]"} dark:border-t dark:border-rb-600 dark:bg-rb-800 dark:[&_.overlay-search]:bg-rb-800!`
         } ${visible ? "translate-y-0" : "translate-y-full"} ${dismiss ? "pt-2" : ""}`}
         style={{
           paddingBottom: "max(24px, env(safe-area-inset-bottom))",
