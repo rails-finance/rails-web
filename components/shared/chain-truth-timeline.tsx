@@ -115,6 +115,7 @@ import {
 } from "@/components/shared/timeline-toolbar";
 import { usePublishLifeCount, type LifeCount } from "@/lib/shared/life-count-store";
 import { NoteGap, noteRowHeight, type GapItem } from "@/components/shared/note-gap";
+import { SpineBreakRow } from "@/components/shared/spine-break";
 import { protocolChangeNotes, statingNote, type ProtocolChangeNote } from "@/lib/shared/protocol-change-note";
 import { lifeChanges } from "@/lib/shared/flows-combined";
 import { SpineLine } from "@/components/shared/spine-line";
@@ -1920,6 +1921,7 @@ function ChainTruthTimelineBody({
   }, [hasMore, events]);
 
   const windowed = hasMore ? rows.slice(0, windowSize) : rows;
+  const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
 
   // Each drawn row stamps its own moment as `data-row-at`, which lets a
   // check assert that every row of a loaded segment falls inside its month.
@@ -1950,6 +1952,15 @@ function ChainTruthTimelineBody({
   /** Whether a drawn row opens a new day, so its newest event carries the
    *  day's mark. A folder spanning days marks its newest day; a row on the
    *  day a folder above it ends does not open that day again. */
+  /** Whether a filter hides events between a drawn row and the one above
+   *  it: a served event falls strictly between the two rows' moments. The
+   *  line breaks there (`SpineBreakRow`). */
+  const hiddenAbove = (rowIdx: number): boolean => {
+    if (!tl.isFiltered || rowIdx === 0) return false;
+    const lo = rowSpan(windowed[rowIdx]).top;
+    const hi = rowSpan(windowed[rowIdx - 1]).bottom;
+    return hi - lo > 1 && anyServedBetween(servedTimes, lo, hi);
+  };
   const opensDay = (rowIdx: number): boolean =>
     dayMarks &&
     (rowIdx === 0 || utcDay(rowSpan(windowed[rowIdx - 1]).bottom) !== utcDay(rowSpan(windowed[rowIdx]).top));
@@ -2537,7 +2548,16 @@ function ChainTruthTimelineBody({
                           : row.kind === "folder"
                             ? `folderrow_${row.folder.responseId}`
                             : `runrow_${row.events[0].id}`;
-                      if (rowNotes.length === 0) return rowNode;
+                      const gap = hiddenAbove(rowIdx) ? <SpineBreakRow /> : null;
+                      if (rowNotes.length === 0)
+                        return gap ? (
+                          <Fragment key={rowKey}>
+                            {gap}
+                            {rowNode}
+                          </Fragment>
+                        ) : (
+                          rowNode
+                        );
                       // Below is older, so a note FOLLOWS the event it is known to
                       // have happened before. The row itself is untouched — this only
                       // wraps it.
@@ -2545,6 +2565,7 @@ function ChainTruthTimelineBody({
                       const noteRows = <NoteGap notes={rowNotes} datePrefixFor={(note) => noteDatePrefixAfter(note)} />;
                       return (
                         <Fragment key={rowKey}>
+                          {gap}
                           {rowNode}
                           {noteRows}
                         </Fragment>
@@ -2704,4 +2725,16 @@ function SyncChartButton({
       <span className="hidden sm:inline">{on ? "Follows chart" : "Sync to chart"}</span>
     </button>
   );
+}
+
+/** Whether any of `times` (ascending) falls strictly between `lo` and `hi`. */
+function anyServedBetween(times: readonly number[], lo: number, hi: number): boolean {
+  let a = 0;
+  let b = times.length;
+  while (a < b) {
+    const m = (a + b) >> 1;
+    if (times[m] <= lo) a = m + 1;
+    else b = m;
+  }
+  return a < times.length && times[a] < hi;
 }

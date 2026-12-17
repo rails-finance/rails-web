@@ -13,6 +13,7 @@ import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDateShortYear } from "@/lib/date";
 import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
+import { SpineBreakMark } from "@/components/shared/spine-break";
 
 /** One of the position's events for the panel: its lines on the map (none
  *  where it is not mapped), and its label, spine and date as the timeline
@@ -107,8 +108,9 @@ function MiniTimeline({
   room: number | null;
   gaps: ReadonlySet<string>;
 }) {
-  // Beside the map, the rows are drawn once and measured before paint; the
-  // ones past `room` are dropped. A new room or line remounts the list.
+  // The rows stand at their own height from the top, unstretched (Miles,
+  // 17 Dec 2026). Beside the map, they are drawn once and measured before
+  // paint; the ones past `room` are dropped. A new room or line remounts the list.
   const list = useRef<HTMLOListElement>(null);
   const [shown, setShown] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -135,8 +137,7 @@ function MiniTimeline({
     <SpineRowContext.Provider value={MINI_ROW}>
       <ol
         ref={list}
-        className="relative flex flex-col justify-between"
-        style={room != null ? { height: room } : undefined}
+        className="relative flex flex-col gap-3"
         data-first-view-mini-timeline=""
         data-prov-exempt="the timeline rows' spine amounts"
       >
@@ -146,28 +147,21 @@ function MiniTimeline({
           aria-hidden="true"
         />
         {breaks.map((y) => (
-          <svg
+          <SpineBreakMark
             key={y}
-            width="22"
-            height="14"
-            viewBox="0 0 22 14"
-            className="absolute left-[calc(3rem+34px-11px)] -translate-y-1/2"
-            style={{ top: y, color: SPINE_COLORS.default }}
-            aria-hidden="true"
+            className="absolute left-[calc(3rem+34px)] -translate-x-1/2 -translate-y-1/2"
+            style={{ top: y }}
             data-first-view-gap=""
-          >
-            <rect x="0" y="2" width="22" height="10" fill="var(--spine-ground, var(--background))" />
-            <path d="M1 6 L21 1 M1 13 L21 8" stroke="currentColor" strokeWidth="1" fill="none" />
-          </svg>
+          />
         ))}
         {rows.slice(0, shown ?? rows.length).map((e) => (
           <li
             key={e.id}
-            className={`flex items-center gap-3 ${room == null && gaps.has(e.id) ? "mt-5" : ""}`}
+            className={`flex items-center gap-3 ${gaps.has(e.id) ? "mt-4" : ""}`}
             data-first-view-line-event={e.lines.join(" ")}
             data-first-view-event-id={e.id}
           >
-            <span className="shrink-0 py-2">
+            <span className="shrink-0 py-1">
               {/* The receipts stay on the timeline's cards. */}
               <SpineColumn {...e.spine} rateProv={undefined} bare tip={null} isLast={false} />
             </span>

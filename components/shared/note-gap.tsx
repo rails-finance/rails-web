@@ -88,7 +88,7 @@ export const noteRowHeight = (cardPad: number) => 2 * cardPad + NOTE_HEADER;
 
 /** The spine's x in a row from 640px: the centre of the 2/5 column inside the
  *  row's `--card-pad`. */
-const SPINE_X = "calc(var(--card-pad) + (100% - 2 * var(--card-pad)) * 0.2)";
+export const SPINE_X = "calc(var(--card-pad) + (100% - 2 * var(--card-pad)) * 0.2)";
 
 /** The row's node on a phone, where the row's spine cell is hidden: the
  *  note glyph on the line. A rate note and a run are timeline rows at
