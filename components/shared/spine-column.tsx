@@ -2,7 +2,6 @@
 
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
 import { createContext, useContext, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import {
   ArrowRightToLine,
   ChartLine,
@@ -413,6 +412,9 @@ export interface SpineColumnProps {
    *  unbroken spine, the flows run out to the flanks on plain lines. Set by the event card
    *  for a row whose head states a word; a row with none keeps its glyph. */
   pill?: SpinePill | null;
+  /** Draw only the pill's word, with the actor's badge and the warning's
+   *  tip: the event card places it first on T1's line (ui-jobs 1061). */
+  wordOnly?: boolean;
 }
 
 export type SpineTip = "above";
@@ -424,10 +426,6 @@ export type SpineTip = "above";
  *  about the tip, so it reaches the column this way; a column with an explicit `tip`
  *  ignores the context. */
 export const SpineTipContext = createContext<SpineTip | null>(null);
-
-/** The opened bubble's title slot (event-card.tsx): the row's column draws
- *  its word there, with the actor's badge, while the row is open. */
-export const SpineWordSlotContext = createContext<HTMLElement | null>(null);
 
 /** A warning event's legs, published by the card's header for the card's
  *  spine: the header (ChainTruthRow, a family's own) holds the amounts, the
@@ -1098,10 +1096,10 @@ export function SpineColumn({
   bare,
   flankCaptions,
   pill,
+  wordOnly,
 }: SpineColumnProps) {
   const scale = useTimelineScale();
   const contextTip = useContext(SpineTipContext);
-  const wordSlot = useContext(SpineWordSlotContext);
   const effectiveTip: SpineTip | null = tip !== undefined ? tip : contextTip;
   const unreadOf = useUnreadTokenOf();
   // The row: its controls take the legs for their name, and where the whole
@@ -1479,19 +1477,17 @@ export function SpineColumn({
         {pill.words}
       </span>
     );
-    const labelEl = wordSlot
-      ? createPortal(
-          <>
-            {shownActor !== "owner" && (
-              <span className="relative inline-block shrink-0" style={{ width: 10, height: 10 }}>
-                <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: 0, left: 0 }} />
-              </span>
-            )}
-            {warningTip ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
-          </>,
-          wordSlot,
-        )
-      : null;
+    if (wordOnly)
+      return (
+        <>
+          {shownActor !== "owner" && (
+            <span className="relative inline-block shrink-0" style={{ width: 10, height: 10 }}>
+              <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: 0, left: 0 }} />
+            </span>
+          )}
+          {warningTip ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
+        </>
+      );
     const pillEl = (
       <div className="relative z-10 flex h-7 shrink-0 items-center justify-center" style={{ width: 2 * PILL_SPINE_X }}>
         <span
@@ -1563,7 +1559,6 @@ export function SpineColumn({
         data-spine-legs={effectiveIcon === "warning" && adverseLegs?.length ? adverseLegs.length : undefined}
       >
         <div className="spine-pill-grid">{cells}</div>
-        {labelEl}
         {!bare && <div className="relative flex-1 max-sm:min-h-9">{spineEl}</div>}
         {legsEl}
       </div>

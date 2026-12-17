@@ -9,15 +9,16 @@ import { useLayoutEffect } from "react";
 // `html[data-t1-variant="lines"]` rules in app/globals.css once he picks.
 export const T1_VARIANT_PARAM = "t1";
 
-/** Marks the document with the variant the URL asks for. */
+const MARK = `(function(){var r=document.documentElement;if(new URLSearchParams(location.search).get("${T1_VARIANT_PARAM}")==="lines"){r.dataset.t1Variant="lines"}else{delete r.dataset.t1Variant}})();`;
+
+/** Marks the document with the variant the URL asks for: the inline script
+ *  before the timeline's first paint (as ThemeScript does), the effect on a
+ *  client navigation. */
 export function T1VariantSwitch() {
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (new URLSearchParams(window.location.search).get(T1_VARIANT_PARAM) === "lines") {
-      root.dataset.t1Variant = "lines";
-    } else {
-      delete root.dataset.t1Variant;
-    }
+    if (new URLSearchParams(window.location.search).get(T1_VARIANT_PARAM) === "lines") root.dataset.t1Variant = "lines";
+    else delete root.dataset.t1Variant;
   });
-  return null;
+  return <script dangerouslySetInnerHTML={{ __html: MARK }} suppressHydrationWarning />;
 }

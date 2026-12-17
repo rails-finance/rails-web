@@ -54,7 +54,6 @@ import {
   SpineLegsContext,
   useSpineLegsState,
   type SpineColumnProps,
-  SpineWordSlotContext,
   type SpineMark,
   type SpinePill,
 } from "@/components/shared/spine-column";
@@ -311,6 +310,8 @@ interface EventCardFrame {
 /** A card's slots as the shell draws them. */
 interface EventCardDrawn {
   iconColumn: ReactNode;
+  /** The pill's word for T1's line, when the row has one. */
+  wordEl: ReactNode;
   header: ReactNode;
   band?: ReactNode;
   detail?: ReactNode;
@@ -393,6 +394,8 @@ function drawnOf(
     (slots.head.status === "open" || slots.head.status === "close");
   return {
     iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
+    // The word, first on T1's line from 640px (ui-jobs 1061).
+    wordEl: pill ? <SpineColumn {...slots.spine} pill={pill} wordOnly /> : null,
     pillWord: pill?.words,
     endBar,
     endDisc,
@@ -565,6 +568,7 @@ function EventCardView(props: EventCardProps) {
   const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind);
   const {
     iconColumn,
+    wordEl,
     header,
     band,
     detail,
@@ -801,7 +805,6 @@ function EventCardView(props: EventCardProps) {
     inTimeline && (showEventTimes || (bubble && !dayMark))
       ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null))
       : null;
-  const [wordSlot, setWordSlot] = useState<HTMLElement | null>(null);
   const txs = columnTxs ?? (txHash ? [txHash] : null);
   const txCol =
     inTimeline && showTxHashes && txs && txs.length > 0 ? (
@@ -986,11 +989,11 @@ function EventCardView(props: EventCardProps) {
           >
             <div className={`flex-1 min-w-0 ${headMenu ? "" : "pr-5"}${inTimeline ? " flex items-start" : ""}`}>
               {inTimeline && (
-                // The row's word, first on the bubble's line (ui-jobs 1061):
-                // the column draws it into this slot with the actor's badge.
-                // A group's or run's header states its own.
+                // The row's word, first on the bubble's line (ui-jobs 1061),
+                // with the actor's badge; a group's or run's header states
+                // its own.
                 <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-bubble-head="">
-                  <span ref={setWordSlot} className="contents" />
+                  {wordEl}
                 </span>
               )}
               <EventTxHashContext.Provider value={txHash ?? null}>
@@ -1229,9 +1232,7 @@ function EventCardView(props: EventCardProps) {
                     {spoken}
                   </span>
                 )}
-                <SpineWordSlotContext.Provider value={inTimeline && !phone ? wordSlot : null}>
-                  <SpineRowContext.Provider value={rowSlot}>{iconColumn}</SpineRowContext.Provider>
-                </SpineWordSlotContext.Provider>
+                <SpineRowContext.Provider value={rowSlot}>{iconColumn}</SpineRowContext.Provider>
                 {phoneToggles && (
                   // Under 640px the segment, its flank values and its caption
                   // are one button, laid over the column; the glyphs under it
