@@ -682,13 +682,18 @@ test("cased acts: the border's tone reaches 3:1 on the canvas and on a band, lig
     for (const c of [...L.RAIL_CANVAS.dark, band.dark]) assert.ok(L.railContrast(t.dark, c) >= 3, `${tone} on ${c}`);
   }
   // A border at least 1.5 at zoom 1, the whole about a line.
-  assert.match(src, /const CASED = \{ w: 5, edge: 1\.5, dash: "6 5" \}/);
+  assert.ok(L.RAIL_CASED.map.edge >= 1.5 && L.RAIL_CASED.map.w === 5);
 });
 
 test("strands: each side's ink reaches 3:1 on its canvas", () => {
-  for (const [side, ink] of Object.entries(L.RAIL_STRAND_INK)) {
-    assert.ok(L.railContrast(ink.light, L.RAIL_CANVAS.light[0]) >= 3, `${side} light`);
-    assert.ok(L.railContrast(ink.dark, L.RAIL_CANVAS.dark[0]) >= 3, `${side} dark`);
+  // The inks are app/globals.css's vars, light on :root then dark on .dark.
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  for (const [side, v] of Object.entries(L.RAIL_STRAND_INK)) {
+    const name = v.match(/^var\((--[a-z-]+)\)$/)[1];
+    const [light, dark] = [...css.matchAll(new RegExp(`${name}: (#[0-9a-fA-F]{6});`, "g"))].map((m) => m[1]);
+    assert.ok(light && dark, side);
+    assert.ok(L.railContrast(light, L.RAIL_CANVAS.light[0]) >= 3, `${side} light`);
+    assert.ok(L.railContrast(dark, L.RAIL_CANVAS.dark[0]) >= 3, `${side} dark`);
   }
 });
 

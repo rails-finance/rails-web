@@ -46,7 +46,7 @@ import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import type { Tone } from "@/lib/shared/tone";
 import type { RailStrandSide } from "@/lib/shared/rail-map/types";
-import { RAIL_STRAND } from "@/lib/shared/rail-map/layout";
+import { RAIL_CASED, RAIL_STRAND, RAIL_STRAND_INK } from "@/lib/shared/rail-map/layout";
 import type { ChangeGlyph } from "@/lib/shared/change-mark";
 import { SPINE_DISC } from "@/lib/shared/spine-metrics";
 
@@ -739,14 +739,15 @@ function TouchIcon({ size, color = "var(--color-rb-500)" }: { size: number; colo
 }
 
 function DirectionArrow({ direction, size }: { direction: "up" | "down"; size: number }) {
-  const color = direction === "up" ? "#22C55E" : "#EF4444";
+  // Down keeps #EF4444, a step off `--tone-critical` (Tailwind's red-500).
+  const color = direction === "up" ? "var(--color-positive)" : "#EF4444";
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
       fill="none"
-      stroke={color}
+      style={{ stroke: color }}
       strokeWidth="3"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -897,7 +898,7 @@ function CheckBadge({ size }: { size: number }) {
       style={{
         width: r,
         height: r,
-        backgroundColor: "#22C55E",
+        backgroundColor: "var(--color-positive)",
         boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
       }}
     >
@@ -1921,14 +1922,10 @@ function NodeRow({ left, glyph, right }: { left?: ReactNode; glyph: ReactNode; r
  *  the event's tone; anything else, a service line or a flow whose side the
  *  family does not state, the thin neutral line. */
 type FlankLine = { strand: RailStrandSide } | { cased: Tone };
-const STRAND_VAR: Record<RailStrandSide, string> = {
-  collateral: "var(--strand-collateral)",
-  debt: "var(--strand-debt)",
-  "paid-in": "var(--strand-paid-in)",
-};
-/** The map's casing (rail-one-drawing.tsx `CASED`): its width, the border
- *  either side, and the ground's dashes inside. */
-const FLANK_CASED = { w: 4, edge: 1, dash: 6, gap: 5 } as const;
+const STRAND_VAR: Record<RailStrandSide, string> = RAIL_STRAND_INK;
+/** The map's casing at the flanks' width (`RAIL_CASED`): its width, the
+ *  border either side, and the ground's dashes inside. */
+const FLANK_CASED = { ...RAIL_CASED.flank, dash: RAIL_CASED.dash, gap: RAIL_CASED.gap } as const;
 
 function FlankLineEl({
   line,

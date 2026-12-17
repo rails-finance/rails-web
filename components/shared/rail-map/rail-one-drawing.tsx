@@ -16,7 +16,7 @@ import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
 import { protocolBrand } from "@/lib/shared/protocols";
 import type { ChainId } from "@/lib/shared/chains";
-import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
+import { railPathD, railStrandPoints, RAIL_CASED, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_ONE_STATION,
   railOneGround,
@@ -38,9 +38,9 @@ export type RailOneHolder = { address: string; protocol: string; protocolName: s
 const FADE_DASH = "2 5 4 4 6 3 9 2 100000 0";
 
 export const ONE_VARS = [
-  "[--one-coll:#3B82F6] dark:[--one-coll:#60A5FA]",
-  "[--one-debt:#16A34A] dark:[--one-debt:#22C55E]",
-  "[--one-paid:#8B5CF6] dark:[--one-paid:#A78BFA]",
+  "[--one-coll:var(--strand-collateral)]",
+  "[--one-debt:var(--strand-debt)]",
+  "[--one-paid:var(--strand-paid-in)]",
   "[--one-lane:#6B7280] dark:[--one-lane:#8B93A1]",
   "[--one-caution:#EA580C] dark:[--one-caution:#FB923C]",
   "[--one-critical:#FB2C36] dark:[--one-critical:#FB2C36]",
@@ -1887,9 +1887,12 @@ export function railOneRateSwatch() {
  *  (ui-jobs 1000). */
 export const LANE_W = 5;
 
-/** A dashed act's casing: its width, its border either side at zoom 1,
- *  and the canvas dashes inside. */
-export const CASED = { w: 5, edge: 1.5, dash: "6 5" } as const;
+/** A dashed act's casing on the map (`RAIL_CASED`): its width, its border
+ *  either side at zoom 1, and the canvas dashes inside. */
+export const CASED = {
+  ...RAIL_CASED.map,
+  dash: `${RAIL_CASED.dash} ${RAIL_CASED.gap}`,
+} as const;
 
 /** A cased act's swatch, as the map draws one. */
 export function railOneCasedSwatch(ink: string) {
