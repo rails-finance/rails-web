@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  type CSSProperties,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -31,7 +32,7 @@ import { sentenceNamesParty } from "@/lib/shared/party-in-sentence";
 import { CardSidebarFrame } from "@/components/shared/position-card";
 import { SheetCollectContext, type CollectedCard, type GroupLane } from "@/components/shared/group-sheet";
 import { disclosureProps } from "@/components/shared/disclosure";
-import { EventHeadContext, EventTxHashContext, PlainNumber } from "@/components/shared/event-number-pill";
+import { EventHeadContext, EventTxHashContext, PlainNumber, TxHashCell } from "@/components/shared/event-number-pill";
 import { eventIdFromShareHref, useEventShareHref } from "@/components/shared/event-share-context";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
@@ -40,7 +41,7 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
-import { EventDateContext, EventDayMarkContext } from "@/components/shared/event-time";
+import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
 import type { FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
@@ -290,6 +291,11 @@ interface EventCardFrame {
   /** What the number column draws in place of the event's number: the
    *  boundary's count. */
   numberSlot?: ReactNode;
+  /** A group's closed row: what its date column states ("12–19 Aug"). */
+  columnDate?: ReactNode;
+  /** A group's closed row: its members' transactions, for the transaction
+   *  column (one hash, or a count). */
+  columnTxs?: string[] | null;
   /** The boundary card's controlled open. */
   detailOpen?: boolean;
   onDetailToggle?: (isOpen: boolean) => void;
@@ -475,6 +481,8 @@ function EventCardView(props: EventCardProps) {
     label,
     nameKey,
     numberSlot,
+    columnDate,
+    columnTxs,
     detailOpen: detailOpenProp,
     onDetailToggle,
   } = props;
@@ -566,7 +574,7 @@ function EventCardView(props: EventCardProps) {
   // The opened timeline card's tab (ui-jobs 370): each card keeps its own,
   // opening on the Display preference's default and reset to it when the
   // preference changes.
-  const { figuresFirst } = useTimelineDisplay();
+  const { figuresFirst, showEventTimes, showTxHashes } = useTimelineDisplay();
   const [openTab, setOpenTab] = useState<CardTab>(figuresFirst ? "figures" : "explanation");
   useEffect(() => {
     setOpenTab(figuresFirst ? "figures" : "explanation");
@@ -722,6 +730,31 @@ function EventCardView(props: EventCardProps) {
   // The number the timeline gives the row, else the one the header hands up.
   const rowNum = captionCtx?.n != null ? { number: captionCtx.n, last: captionCtx.nLast } : num;
   const numberNode = rowNum ? <PlainNumber number={rowNum.number} last={rowNum.last} /> : null;
+  // The row's columns at its right end, before the ⋮ (ui-jobs 1061): the
+  // date and time, the transaction, then the number. Display switches the
+  // first two on; from 640px only. A group's row states its span and its
+  // members' transactions.
+  const dateCol =
+    inTimeline && showEventTimes ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
+  const txs = columnTxs ?? (txHash ? [txHash] : null);
+  const txCol =
+    inTimeline && showTxHashes && txs && txs.length > 0 ? (
+      txs.length === 1 ? (
+        <TxHashCell txHash={txs[0]} />
+      ) : (
+        <span className="whitespace-nowrap text-xs text-rb-500" data-prov-exempt="">
+          {txs.length.toLocaleString("en-US")} transactions
+        </span>
+      )
+    ) : null;
+  // What the header leaves free at its right: the ⋮ and chevron, the number,
+  // and each column that is on.
+  const colsReserve = [
+    "var(--row-tools-w)",
+    "var(--col-num-w)",
+    ...(inTimeline && showEventTimes ? ["var(--col-date-w)", "var(--col-gap)"] : []),
+    ...(inTimeline && showTxHashes ? ["var(--col-tx-w)", "var(--col-gap)"] : []),
+  ].join(" + ");
   // The event menu (⋮) at the right end of the T1 row, at both widths: after
   // the header on desktop, at the caption's right on a phone. Every event row
   // carries Copy transaction hash (ui-jobs 535). A press on it stays with the menu (Escape
@@ -866,7 +899,8 @@ function EventCardView(props: EventCardProps) {
       }${inTimeline ? " spine-t1" : ""}`}
     >
       <div
-        className={`${headMenu ? (inTimeline ? "pr-[84px]" : "pr-[52px]") : ""}${inTimeline ? " max-sm:hidden" : ""}`}
+        className={`spine-head-pad${inTimeline ? " max-sm:hidden" : ""}${headMenu ? " max-sm:pr-[52px]" : ""}`}
+        style={{ "--row-cols-w": `calc(${colsReserve})` } as CSSProperties}
       >
         <div
           className={`${headerToggles ? "group/evt disc-row disc-row-slow cursor-pointer" : ""}`}
@@ -891,6 +925,7 @@ function EventCardView(props: EventCardProps) {
                     // A timeline row draws its chevron after the ⋮ (ui-jobs 1061).
                     chevron: inTimeline ? null : headChevron,
                     numberColumn: numberColumnOn ? setNum : undefined,
+                    columns: inTimeline,
                   }}
                 >
                   {header}
@@ -925,6 +960,22 @@ function EventCardView(props: EventCardProps) {
           >
             {captionText}
           </span>
+        </div>
+      )}
+      {/* The date and transaction columns, left of the number column
+          (\`.spine-cols\` in app/globals.css); hidden below 640px. */}
+      {(dateCol || txCol) && (
+        <div className="spine-cols" data-spine-cols="" data-prov-exempt="">
+          {dateCol && (
+            <span className="spine-col-date" data-spine-col="date" data-prov-exempt="">
+              {dateCol}
+            </span>
+          )}
+          {txCol && (
+            <span className="spine-col-tx" data-spine-col="tx">
+              {txCol}
+            </span>
+          )}
         </div>
       )}
       {/* The ⋮, once: the T1 row's right end on desktop, the caption's right
@@ -1106,17 +1157,18 @@ function EventCardView(props: EventCardProps) {
                 <span data-spine-node="" data-spine-end="" />
               </div>
             )}
-            {/* The number column, at the row's far left, level with the
-                first node: the event's number, or the boundary's count. After
-                the card in the DOM, so the keyboard reaches the header first.
-                Below 640px it stands above a node with a linked amount
-                (spine-column.tsx, max-sm:z-30), whose ground can reach the
-                row's left edge when its flanks are wide; it passes taps
-                through, so a tap on that amount opens its link. */}
+            {/* The number column, the right-most of the row's columns, before
+                the ⋮ (ui-jobs 1061): the event's number, or the boundary's
+                count. After the card in the DOM, so the keyboard reaches the
+                header first. Below 640px it stands at the row's right edge,
+                level with the first node, above a node with a linked amount
+                (spine-column.tsx, max-sm:z-30), and passes taps through, so a
+                tap on that amount opens its link. */}
             {!pageMode && (
               <div
-                className={`spine-num absolute z-20 max-sm:z-40 max-sm:pointer-events-none w-11 justify-center ${inTimeline ? "flex" : "hidden sm:flex"}`}
+                className={`spine-num absolute z-20 max-sm:z-40 max-sm:pointer-events-none ${inTimeline ? "flex" : "hidden sm:flex"}`}
                 data-number-column=""
+                data-spine-col="number"
               >
                 {numberSlot ?? numberNode}
               </div>

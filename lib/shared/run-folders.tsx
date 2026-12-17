@@ -11,7 +11,7 @@
 
 import type { ReactNode } from "react";
 import { RunLandingContext } from "@/components/shared/timeline-run-card";
-import { GroupNumbersContext } from "@/components/shared/group-frame";
+import { GroupNumbersContext, GroupTxContext } from "@/components/shared/group-frame";
 
 /** The lowest and highest of a folder's event numbers, where all are known. */
 function numberRange(ns: (number | null | undefined)[]): [number, number] | null {
@@ -93,7 +93,9 @@ export function renderRunFolders<E extends { id: string; txHash: string }>(
   return (
     <RunLandingContext.Provider key={key} value={meta.landingId != null && run.some((e) => e.id === meta.landingId)}>
       <GroupNumbersContext.Provider value={meta.eventNumbers ? numberRange(meta.eventNumbers) : null}>
-        {folderOf(run, { key, isLast: meta.isLast, children: meta.children })}
+        <GroupTxContext.Provider value={[...new Set(run.map((e) => e.txHash).filter(Boolean))]}>
+          {folderOf(run, { key, isLast: meta.isLast, children: meta.children })}
+        </GroupTxContext.Provider>
       </GroupNumbersContext.Provider>
     </RunLandingContext.Provider>
   );

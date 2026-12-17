@@ -6,7 +6,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OnChain, WithTxHashes } from "./shared-links.providers.tsx";
-import { EventHeadContext, EventNumberPill, EventTxHashContext } from "@/components/shared/event-number-pill";
+import { TxHashCell } from "@/components/shared/event-number-pill";
 import { BlockRef } from "@/components/shared/block-ref";
 import { LinkedAddress } from "@/components/shared/linked-address";
 import { LinkedTx } from "@/components/shared/linked-tx";
@@ -39,21 +39,9 @@ const txCellLines = () => ({
 const html = (el) => renderToStaticMarkup(el);
 const on = (chainId, el) => h(OnChain, { chainId }, el);
 
-const txHashLink = (chainId) =>
-  html(
-    on(
-      chainId,
-      h(
-        WithTxHashes,
-        null,
-        h(
-          EventHeadContext.Provider,
-          { value: { chevron: null, numberColumn: () => {} } },
-          h(EventTxHashContext.Provider, { value: TX }, h(EventNumberPill, { number: 7 })),
-        ),
-      ),
-    ),
-  );
+// The row's transaction column (ui-jobs 1061), Display's "Transaction
+// hashes" on.
+const txHashLink = (chainId) => html(on(chainId, h(WithTxHashes, null, h(TxHashCell, { txHash: TX }))));
 
 const prose = (segs) => ({ sentence_id: "s", text: segs.map((s) => s.text).join(""), uses: [], segs });
 const PROSE_PLAIN = prose([{ text: "The wallet repaid " }, { text: "1,200 BOLD", emph: "bold" }, { text: "." }]);

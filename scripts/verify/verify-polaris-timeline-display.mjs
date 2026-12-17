@@ -3,7 +3,7 @@
 // Scaffold of verify-polaris-equity.mjs. Checks (rails-ops
 // TO-DO-polaris-v2-parity §1.4 and §1.5):
 //
-//   (a) usdp/8's display menu offers Transaction hashes and the market-note
+//   (a) usdp/8's display menu offers Date and time, Transaction hashes and the market-note
 //       items, no "Collateral Ratio" (Miles, 18 Oct 2026: the ratio is the
 //       sheet's, never a row chip).
 //   (c) No row carries a ratio chip: none on usdp/8, none on usdp/175's
@@ -106,8 +106,9 @@ const pct1 = (pct) => {
   return `${fx(pct, d)}%`;
 };
 const pct2 = (pct) => `${pct.toFixed(2)}%`;
-// "Figures first" since ui-jobs 370 (FIGURES_FIRST_ITEM, timeline-toolbar.tsx).
-const MENU_LABELS = ["Transaction hashes", "Figures first"];
+// "Figures first" since ui-jobs 370, "Date and time" since 1061
+// (timeline-toolbar.tsx).
+const MENU_LABELS = ["Date and time", "Transaction hashes", "Figures first"];
 
 // ── the routes, read at run time ────────────────────────────────────────────
 const byTime = (a, b) => a.blockNumber - b.blockNumber || a.timestamp - b.timestamp;
@@ -283,7 +284,7 @@ try {
   // (ui-jobs 118; "Open all market notes" went with 14499408, ui-jobs 399).
   const NOTE_LABELS = ["market notes"];
   check(
-    "a. usdp/8's display menu offers Transaction hashes and Figures first, then Market notes and no Collateral Ratio",
+    "a. usdp/8's display menu offers Date and time, Transaction hashes and Figures first, then Market notes and no Collateral Ratio",
     menu.length === MENU_LABELS.length + NOTE_LABELS.length &&
       MENU_LABELS.every((l, i) => menu[i] === l.toLowerCase()) &&
       NOTE_LABELS.every((l, i) => menu[MENU_LABELS.length + i] === l) &&

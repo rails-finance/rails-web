@@ -228,12 +228,22 @@
   --card-pad: 4px;
   --node-y: calc(var(--card-pad) + 16px);
 
+  /* The row's columns at its right end (ui-jobs 1061, event-card.tsx): the
+     ⋮ and chevron's room from the head's right edge, then the number column,
+     and the date and transaction columns Display switches on (from 640px),
+     a gap between each. */
+  --row-tools-w: 72px;
+  --col-num-w: 3rem;
+  --col-tx-w: 6rem;
+  --col-date-w: 6.5rem;
+  --col-gap: 0.75rem;
+
   /* The spine's x from 640px (ui-jobs 1061), from the row's inner left edge:
-     the event numbers' gutter, the left flank, then the pills, the line at a
+     a gutter (none since the numbers moved to the right), the left flank, then the pills, the line at a
      fixed inset from their left edge (`PILL_SPINE_X` in spine-column.tsx).
      `--spine-pill-w`, the widest pill in a list, is set on the list by
      spine-line.tsx. */
-  --spine-gutter: 4rem;
+  --spine-gutter: 0rem;
   --spine-flank-l: 8rem;
   --spine-inset: 14px;
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
@@ -655,16 +665,34 @@ body {
   }
   .spine-num {
     top: var(--node-y);
+    width: 2.75rem;
+    justify-content: center;
+  }
+  /* The date and transaction columns (event-card.tsx), from 640px. */
+  .spine-cols {
+    display: none;
+  }
+  .spine-col-date,
+  .spine-col-tx {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .spine-col-date {
+    width: var(--col-date-w);
+  }
+  .spine-col-tx {
+    width: var(--col-tx-w);
   }
   /* A group's bracket and its range (components/shared/group-frame.tsx,
-     ui-jobs 331 point 4). The top edge runs through the centre of the
-     number column's box (`.spine-num`, 13px tall from `num-pill`), so the
-     closed group's high number and the open group's first member number
-     stand in one place. The range takes the column's box at its x: the high
-     number at the column's height, the low number centred on the bottom
-     edge. */
+     ui-jobs 331 point 4, 1061): at the number column's right edge, opening
+     leftwards. The top edge runs through the centre of the number column's
+     box, so the closed group's high number and the open group's first member
+     number stand in one place. The range takes the column's box at its x: the
+     high number at the column's height, the low number centred on the bottom
+     edge. Under an opened card, which paints over it. */
   .group-bracket {
     top: calc(var(--node-y) + 6.5px);
+    right: 5px;
   }
   .group-range {
     position: absolute;
@@ -740,9 +768,18 @@ body {
     .spine-end > span {
       left: calc(50% + var(--spine-inset) - var(--spine-pill-w, 28px) / 2);
     }
+    /* At the row's right edge, 10px above the node's line, clear of a
+       right flank value that reaches the edge. */
     .spine-num,
     .group-range {
-      left: 0;
+      right: 0;
+    }
+    .spine-num,
+    .group-range-hi {
+      top: calc(var(--node-y) - 10px);
+    }
+    .group-bracket {
+      top: calc(var(--node-y) - 3.5px);
     }
     /* Above a node with a linked amount (spine-column.tsx, max-sm:z-30),
        as `.spine-num` is (event-card.tsx, max-sm:z-40). */
@@ -811,9 +848,39 @@ body {
     .spine-end > span {
       left: var(--spine-node-x);
     }
+    /* The number column, right-aligned before the ⋮, on the head's 24px
+       line; the date and transaction columns left of it. */
     .spine-num,
     .group-range {
-      left: calc(var(--card-pad) + 6px);
+      right: calc(var(--card-pad) + var(--row-tools-w));
+      width: var(--col-num-w);
+      justify-content: flex-end;
+      padding-right: 4px;
+    }
+    .spine-num {
+      height: 24px;
+      align-items: center;
+    }
+    .group-range-hi {
+      top: calc(var(--node-y) + 5.5px);
+    }
+    .group-bracket {
+      top: calc(var(--node-y) + 12px);
+      right: calc(var(--card-pad) + var(--row-tools-w) - 12px);
+    }
+    /* The head keeps clear of the columns (event-card.tsx sets
+       `--row-cols-w` from the columns that are on). */
+    .spine-head-pad {
+      padding-right: var(--row-cols-w);
+    }
+    .spine-cols {
+      position: absolute;
+      top: 16px;
+      right: calc(var(--row-tools-w) + var(--col-num-w) + var(--col-gap));
+      display: flex;
+      align-items: center;
+      gap: var(--col-gap);
+      height: 24px;
     }
   }
   /* Canonical body copy — one treatment so body text stays in parity across

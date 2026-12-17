@@ -21,12 +21,19 @@ import { CountChip } from "@/components/shared/count-chip";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import { type SpineColumnProps, type SpineIcon, type SpineTokenRow } from "@/components/shared/spine-column";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
-import { GroupFrame, GroupNumbersContext, groupMenuWords, groupRangeText } from "@/components/shared/group-frame";
+import {
+  GroupFrame,
+  GroupHeadRange,
+  GroupNumbersContext,
+  GroupTxContext,
+  groupMenuWords,
+  groupRangeText,
+} from "@/components/shared/group-frame";
 import { fmtHeaderMagnitude, useHeaderValueHideClass } from "@/lib/shared/header-values";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { spokenAmount } from "@/components/shared/mobile-spine";
-import { formatDate } from "@/lib/date";
+import { formatDate, formatDaySpan } from "@/lib/date";
 import type { Tone } from "@/lib/shared/tone";
 
 /**
@@ -339,6 +346,7 @@ export function TimelineRunCard({
   // sub-line. The bracket carries the range at its ends, closed and open,
   // and the closed row's number column is empty (ui-jobs 331 point 4).
   const contextRange = useContext(GroupNumbersContext);
+  const groupTxs = useContext(GroupTxContext);
   const numberRange = eventRange ?? contextRange;
   const rangeText = groupRangeText(numberRange);
   const onToggle = () => !forceOpen && toggle();
@@ -589,9 +597,11 @@ export function TimelineRunCard({
       )}
       {sums(hideVal, false)}
       {extraHeader}
-      <span className="evt-meta ml-auto inline-flex items-center gap-2 whitespace-nowrap">
-        <span className="text-xs text-foreground">{range}</span>
-      </span>
+      <GroupHeadRange>
+        <span className="evt-meta ml-auto inline-flex items-center gap-2 whitespace-nowrap">
+          <span className="text-xs text-foreground">{range}</span>
+        </span>
+      </GroupHeadRange>
     </div>
   );
 
@@ -678,6 +688,12 @@ export function TimelineRunCard({
           group="summary"
           nameKey={nameKey}
           muted={muted}
+          columnDate={
+            <span className="whitespace-nowrap text-xs text-foreground" title={spokenRange}>
+              {formatDaySpan(fromTs, toTs)}
+            </span>
+          }
+          columnTxs={groupTxs}
         />
       }
       members={body}

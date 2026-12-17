@@ -2,9 +2,9 @@
 
 // The event's number, every family's (rails-ops TO-DO-ui-jobs 291, 250). A
 // header places `EventNumberPill` at the end of its right slot. In a timeline
-// card the number stands in the row's column at the far left, at both widths
-// (`PlainNumber`, no link), and the slot holds the transaction hash as an
-// explorer link where Display's "Transaction hashes" asks for it. On the
+// card the number stands in the row's number column, the right-most of the
+// row's columns (`PlainNumber`, no link, ui-jobs 1061), and the header draws
+// none; the transaction hash has a column of its own (`TxHashCell`). On the
 // event page the slot draws the pill, a link to the card in the timeline
 // (`?at=`). `data-event-number` carries the number (a range's first) for the
 // verifiers.
@@ -30,7 +30,16 @@ export const EventHeadContext = createContext<{
    *  spine (ui-jobs 250, the timeline's desktop row): the header's pill hands
    *  its number there and draws none in the header. */
   numberColumn?: (n: { number: number; last?: number } | null) => void;
+  /** Set where the row draws the date and transaction columns (a timeline
+   *  row): the header draws no time and no hash of its own. */
+  columns?: boolean;
 } | null>(null);
+
+/** True inside a header whose row draws the date column: the header's time
+ *  slot stays empty (`EventTime`, a group's range). */
+export function useRowColumns(): boolean {
+  return !!useContext(EventHeadContext)?.columns;
+}
 
 /** The card's chevron, after the header's action word; `className` sets
  *  its wrapper's spacing. Nothing where the card draws no chevron. */
@@ -77,42 +86,30 @@ export function EventNumberPill(props: { number: number; last?: number }) {
     toColumn({ number, last });
     return () => toColumn(null);
   }, [toColumn, number, last]);
-  return (
-    <>
-      {/* With the number in the card's column, its old slot holds the
-          transaction hash where Display asks for it (desktop only). */}
-      {toColumn && <TxHashLink />}
-      {/* In a timeline card the number stands in the row's column, at both
-          widths; the header draws it only outside one (the event page). */}
-      {!toColumn && <NumberPill {...props} />}
-    </>
-  );
+  // In a timeline card the number stands in the row's column, at both
+  // widths; the header draws it only outside one (the event page).
+  return toColumn ? null : <NumberPill {...props} />;
 }
 
-/** The transaction hash, abbreviated ("0x53e0…fac5"), as a link to the
- *  chain's explorer, pink on hover as a link that leaves Rails (ui-jobs 535): "Transaction hashes" in Display, off by default, at
- *  >=640px; below it the row's ⋮ menu carries the explorer link. It
- *  is a pointer and carries no receipt (TO-DO-mobile-timeline decision 13).
- *  A LinkedValue (anatomy L14): the tooltip reads "Transaction 0x53e0…fac5",
- *  then "View on Etherscan ↗", and the accessible name holds the whole hash. */
-function TxHashLink() {
-  const txHash = useContext(EventTxHashContext);
-  const { showTxHashes } = useTimelineDisplay();
+/** The row's transaction column (ui-jobs 1061): the hash, abbreviated
+ *  ("0x53e0…fac5"), as a link to the chain's explorer, pink on hover as a
+ *  link that leaves Rails (ui-jobs 535). It is a pointer and carries no
+ *  receipt (TO-DO-mobile-timeline decision 13). A LinkedValue (anatomy L14):
+ *  the tooltip reads "Transaction 0x53e0…fac5", then "View on Etherscan ↗",
+ *  and the accessible name holds the whole hash. */
+export function TxHashCell({ txHash }: { txHash: string }) {
   const chainId = useChainId();
-  if (!showTxHashes || !txHash) return null;
   return (
-    <span className="hidden sm:inline">
-      <LinkedValue
-        explorer={{ chainId, kind: "tx", value: txHash }}
-        context={`Transaction ${shortAddr(txHash)}`}
-        label={txHash}
-        align="end"
-        className="font-mono text-xs text-rb-500 transition-colors hover:text-[var(--text-external)]"
-        dataAttrs={{ "data-event-tx-hash": txHash, "data-prov-exempt": "" }}
-      >
-        {shortAddr(txHash)}
-      </LinkedValue>
-    </span>
+    <LinkedValue
+      explorer={{ chainId, kind: "tx", value: txHash }}
+      context={`Transaction ${shortAddr(txHash)}`}
+      label={txHash}
+      align="end"
+      className="font-mono text-xs text-rb-500 transition-colors hover:text-[var(--text-external)]"
+      dataAttrs={{ "data-event-tx-hash": txHash, "data-prov-exempt": "" }}
+    >
+      {shortAddr(txHash)}
+    </LinkedValue>
   );
 }
 

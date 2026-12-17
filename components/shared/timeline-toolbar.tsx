@@ -284,8 +284,10 @@ export const MARKET_NOTE_ITEMS: TimelineDisplayItem[] = [
   { key: "showMarketNotes", label: "Market notes", separatorBefore: true },
 ];
 
-/** "Transaction hashes": every family's number pill can show the short hash
- *  (event-number-pill.tsx, ui-jobs 294), so every preset carries it. */
+/** "Date and time" and "Transaction hashes": the timeline row's date and
+ *  transaction columns (event-card.tsx, ui-jobs 1061), which every family's
+ *  row draws, so every preset carries them, in the columns' order. */
+export const EVENT_TIME_ITEM: TimelineDisplayItem = { key: "showEventTimes", label: "Date and time" };
 export const TX_HASH_ITEM: TimelineDisplayItem = { key: "showTxHashes", label: "Transaction hashes" };
 
 /** "Figures first": the default tab of every family's opened card
@@ -294,10 +296,10 @@ export const FIGURES_FIRST_ITEM: TimelineDisplayItem = { key: "figuresFirst", la
 
 /** Display flags the chain-state timeline exposes: the ones with a render path
  *  on every family's cards (Morpho, MakerDAO, Aave V3 + Spark, the Liquity
- *  forks, Liquity V1, Polaris). USD, timestamps and the spine's values always show, so
- *  Transaction hashes and Figures first are the items. ChainTruthTimeline appends Collapse-runs
+ *  forks, Liquity V1, Polaris). USD and the spine's values always show, so
+ *  Date and time, Transaction hashes and Figures first are the items. ChainTruthTimeline appends Collapse-runs
  *  whenever the page passes `runs`. */
-export const CHAIN_TRUTH_DISPLAY_ITEMS: TimelineDisplayItem[] = [TX_HASH_ITEM, FIGURES_FIRST_ITEM];
+export const CHAIN_TRUTH_DISPLAY_ITEMS: TimelineDisplayItem[] = [EVENT_TIME_ITEM, TX_HASH_ITEM, FIGURES_FIRST_ITEM];
 
 /** "Mark pETH account links" (ui-jobs 872): adds or removes the hairline
  *  border on a Polaris position's amounts that moved pETH or fpETH with the
