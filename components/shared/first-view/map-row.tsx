@@ -11,6 +11,16 @@ import { Maximize } from "lucide-react";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 import { Tipped } from "@/components/shared/first-view/first-view";
 
+/** The panel heading's height inside the map's, in px
+ *  (`FIRST_VIEW.panelHeading`: a 20px line and its 12px margin). */
+const PANEL_HEAD_PX = 32;
+
+/** The room the panel's list has beside a map `mapH` tall: the map's
+ *  height less the panel's heading; null stacked. */
+export function firstViewPanelRoom(mapH: number | null): number | null {
+  return mapH == null ? null : Math.max(0, mapH - PANEL_HEAD_PX);
+}
+
 /** The family's words on the map row. */
 export interface FirstViewMapWords {
   /** The "Activity map" heading's tip. */
@@ -63,11 +73,12 @@ export function FirstViewMapRow({
     );
   }
   return (
-    // The two headings on one line over the map and the panel, which share
-    // its top and foot (Miles, 15 Dec 2026); stacked, the panel under the
-    // map.
+    // "Activity map" over the map and the panel, which share its top and
+    // foot; the panel's heading inside it, level with the map's top, as the
+    // list filters by what is pressed on the map (Miles, 17 Dec 2026);
+    // stacked, the panel under the map.
     <div className={`grid grid-cols-1 gap-x-12 pt-4 ${FIRST_VIEW.mapSplit}`}>
-      <h2 className={`${FIRST_VIEW.mapRowHeading} mb-3 md:col-start-1 md:row-start-1`}>
+      <h2 className={`${FIRST_VIEW.mapRowHeading} mb-3 md:col-span-2 md:row-start-1`}>
         <Tipped tip={words.mapTip} label="Activity map">
           Activity map
         </Tipped>
@@ -93,26 +104,21 @@ export function FirstViewMapRow({
           )}
         </div>
       </div>
-      {chosenHeading && (
-        <h3
-          className={`${FIRST_VIEW.mapRowHeading} mb-3 mt-8 md:col-start-2 md:row-start-1 md:mt-0`}
-          data-first-view-lines-heading=""
-        >
-          {chosenHeading}
-        </h3>
-      )}
-      <div
-        className={`flex flex-col md:col-start-2 md:row-start-2 ${chosenHeading ? "" : "mt-8 md:mt-0"}`}
-        data-first-view-map-panel=""
-        aria-live="polite"
-      >
-        {chosen ? (
-          <div className="flex-1" data-first-view-chosen="">
-            {chosen}
-          </div>
-        ) : (
-          <p className="text-[15px] leading-7 text-rb-500">{words.unread}</p>
+      <div className="mt-8 flex flex-col md:col-start-2 md:row-start-2 md:mt-0">
+        {chosenHeading && (
+          <h3 className={FIRST_VIEW.panelHeading} data-first-view-lines-heading="">
+            {chosenHeading}
+          </h3>
         )}
+        <div className="flex flex-1 flex-col" data-first-view-map-panel="" aria-live="polite">
+          {chosen ? (
+            <div className="flex-1" data-first-view-chosen="">
+              {chosen}
+            </div>
+          ) : (
+            <p className="text-[15px] leading-7 text-rb-500">{words.unread}</p>
+          )}
+        </div>
       </div>
     </div>
   );

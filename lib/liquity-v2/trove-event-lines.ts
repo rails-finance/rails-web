@@ -93,6 +93,10 @@ export function liquityLineOnWords(sel: string): string | null {
 /** Every operation the table maps, for its test. */
 export const LIQUITY_EVENT_LINE_OPS: readonly string[] = Object.keys(LINES);
 
+/** How far under the Trove's row the segment names "liquidations" and
+ *  "surplus", in the map's units (the full map's MID row is 54). */
+const LANE_NAME_DY = 36;
+
 /** The Trove's segment as the Trove page draws it (Miles, 14 Dec 2026):
  *  Collateral and Debt each its own press (`liquityTroveSide`), their icons
  *  with them, and no transaction counts, which the side panel's list
@@ -108,11 +112,23 @@ export function liquityTroveSegment(view: RailOneMapView, k: string): RailOneMap
     rows.set(t.points[0][1], select);
     return { ...t, select };
   });
+  // "liquidations" and "surplus" nearer the wheel than the full map sets
+  // them (Miles, 17 Dec 2026): the segment's rows stretch apart, which
+  // leaves room under the rate group that the full map does not have.
+  const T = view.stations.find((s) => s.select === `station:troves:${k}`)?.at[1];
+  const nearer = (id: string) => id === `liquidations:${k}` || id === `surplus:${k}`;
+  const lanes =
+    T == null
+      ? view.lanes
+      : view.lanes.map((l) =>
+          nearer(l.id) && l.labelAt ? { ...l, labelAt: [l.labelAt[0], T + LANE_NAME_DY] as [number, number] } : l,
+        );
   // The Trove's interchange as a wheel (Miles, 14 Dec 2026).
   return railOneWheel(
     {
       ...view,
       tracks,
+      lanes,
       icons: view.icons?.map((i) => {
         const select = i.select === borrow ? rows.get(i.at[1]) : undefined;
         return select ? { ...i, select, line: select } : i;

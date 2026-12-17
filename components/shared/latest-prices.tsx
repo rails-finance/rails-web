@@ -293,6 +293,7 @@ export function LatestPrices({
                         bare
                         figure={a.figure}
                         band={inBand(a)}
+                        past={at != null}
                       />
                     </AssetPageLink>
                   </li>

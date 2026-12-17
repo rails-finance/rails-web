@@ -11,7 +11,7 @@ import dynamic from "next/dynamic";
 import { useMemo, useRef, useState } from "react";
 import { PositionMapFramedStill, PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
 import { RailMapLayer, RailMapLayerWaiting, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
-import { FirstViewMapRow } from "@/components/shared/first-view/map-row";
+import { FirstViewMapRow, firstViewPanelRoom } from "@/components/shared/first-view/map-row";
 import { FirstViewEvents, firstViewRows, type FirstViewLineEvent } from "@/components/shared/first-view/events";
 import { aaveAccountStripLit } from "@/components/protocol/aave-v3/aave-account-map-strip";
 import { aaveV3MapWords } from "@/components/protocol/aave-v3/aave-v3-first-view";
@@ -162,7 +162,8 @@ function Drawn({
   const line = sel && /^route:(supply|borrow|atoken):/.test(sel) ? sel : null;
   const [mapH, setMapH] = useState<number | null>(null);
   const all = useMemo(() => (line ? events.filter((e) => e.lines.includes(line)) : events), [events, line]);
-  const rows = useMemo(() => firstViewRows(all, mapH), [all, mapH]);
+  const room = firstViewPanelRoom(mapH);
+  const rows = useMemo(() => firstViewRows(all, room), [all, room]);
   const lineWord = line?.startsWith("route:supply:")
     ? positionWords("first_view_supply_events")
     : line?.startsWith("route:borrow:")
@@ -197,8 +198,8 @@ function Drawn({
         chosen={
           <FirstViewEvents
             rows={rows}
-            room={mapH}
-            listKey={`${line}:${mapH}`}
+            room={room}
+            listKey={`${line}:${room}`}
             empty={line ? positionWords("first_view_line_none") : positionWords("first_view_events_none")}
             detail={{ href: detailHref, label: positionWords("first_view_full_timeline") }}
           />

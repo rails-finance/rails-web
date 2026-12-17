@@ -20,7 +20,7 @@ import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
 import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import { liquityLineName, liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
-import { FirstViewMapRow } from "@/components/shared/first-view/map-row";
+import { FirstViewMapRow, firstViewPanelRoom } from "@/components/shared/first-view/map-row";
 import { FirstViewEvents, firstViewRows, type FirstViewLineEvent } from "@/components/shared/first-view/events";
 import { TROVE_MAP_WORDS } from "@/components/trove/TroveFirstView";
 
@@ -65,9 +65,9 @@ function Drawn({
   // many rows as it holds.
   const [mapH, setMapH] = useState<number | null>(null);
   const all = line ? events.filter((e) => e.lines.includes(line)) : events;
-  const rows = useMemo(() => firstViewRows(all, mapH), [all, mapH]);
-  // Beside the map the list fills its height, first row to last.
-  const room = mapH;
+  // Beside the map the list fills its height under its heading.
+  const room = firstViewPanelRoom(mapH);
+  const rows = useMemo(() => firstViewRows(all, room), [all, room]);
   // The list's heading names the chosen line; the button under it opens
   // the full timeline filtered to it, or the whole of it.
   const lineName = line ? liquityLineName(line) : null;

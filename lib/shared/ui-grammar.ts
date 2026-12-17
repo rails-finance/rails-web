@@ -342,6 +342,10 @@ export const FIRST_VIEW = {
   mapSplit: "md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
   /** The map row's two headings, one size. */
   mapRowHeading: "text-base font-semibold text-rb-300",
+  /** The side panel's heading, inside the map row under "Activity map",
+   *  level with the map's top (Miles, 17 Dec 2026); its height is
+   *  `PANEL_HEAD_PX` in map-row.tsx. */
+  panelHeading: "mb-3 text-sm leading-5 font-semibold text-rb-400",
   /** The map's full-map button: small, always shown in the map's bottom
    *  right corner, its dark disc on hover only (Miles, 17 Dec 2026). */
   mapExpand:
