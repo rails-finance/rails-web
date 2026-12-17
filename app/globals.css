@@ -942,11 +942,34 @@ body {
       background-color: var(--surface-sunken);
       clip-path: polygon(100% 0, 0 50%, 100% 100%);
     }
-    /* A group's title is its word and count; the date column states its
-       range. */
-    .spine-t1 [data-bubble-title] [data-caption-sep],
-    .spine-t1 [data-bubble-title] [data-caption-tail] {
+    /* The `?t1=lines` comparison (components/shared/t1-variant.tsx, design
+       round, to go once Miles picks): T1 plain on the timeline's ground, a
+       1px divider in the edge-raised tone between events, from T1's x to
+       the row's right edge, so it crosses no part of the drawing. A group
+       takes one, at its head. */
+    html[data-t1-variant="lines"] .evt-row.spine-seg > .spine-content > .spine-t1 {
+      background-color: transparent;
+    }
+    html[data-t1-variant="lines"] .evt-row.spine-seg > .spine-content > .spine-t1::before {
       display: none;
+    }
+    html[data-t1-variant="lines"] .evt-row.spine-seg [data-anatomy="T2"] {
+      background-color: transparent !important;
+      --event-ground: var(--spine-ground, var(--background)) !important;
+      --event-cell: var(--timeline-cell, var(--surface-raised)) !important;
+    }
+    html[data-t1-variant="lines"] [data-filters-results] > div > [data-row-at] ~ [data-row-at] {
+      position: relative;
+    }
+    html[data-t1-variant="lines"] [data-filters-results] > div > [data-row-at] ~ [data-row-at]::before {
+      content: "";
+      position: absolute;
+      top: calc(-0.25rem - 0.5px);
+      left: calc(var(--card-pad) + var(--spine-node-x) + 10rem);
+      right: 0;
+      height: 1px;
+      background-color: var(--edge-raised);
+      pointer-events: none;
     }
     .spine-end {
       grid-row: 3;

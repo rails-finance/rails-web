@@ -987,15 +987,10 @@ function EventCardView(props: EventCardProps) {
             <div className={`flex-1 min-w-0 ${headMenu ? "" : "pr-5"}${inTimeline ? " flex items-start" : ""}`}>
               {inTimeline && (
                 // The row's word, first on the bubble's line (ui-jobs 1061):
-                // the column draws it into this slot with the actor's badge;
-                // a group or run states its word and count.
+                // the column draws it into this slot with the actor's badge.
+                // A group's or run's header states its own.
                 <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-bubble-head="">
                   <span ref={setWordSlot} className="contents" />
-                  {!pillWord && phoneCaption && (
-                    <span className="text-sm font-medium leading-5 text-rb-500" data-bubble-title="">
-                      {phoneCaption}
-                    </span>
-                  )}
                 </span>
               )}
               <EventTxHashContext.Provider value={txHash ?? null}>
