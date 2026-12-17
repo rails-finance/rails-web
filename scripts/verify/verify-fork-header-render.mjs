@@ -130,9 +130,13 @@ await run("fork delegate pill", async (page) => {
     .locator('[data-spine-rate-leg="third-party"] [data-spine-actor-badge="third-party"]')
     .count();
   assert(rateLegs > 0, `the % leg wears the delegate's third-party badge (${rateLegs})`);
-  const openNode = page.locator('[data-spine-node]:has([data-spine-rate-leg="third-party"])').first();
+  // The open's spine cell (its pill and flanks, ui-jobs 1061).
+  const openNode = page.locator('[data-anatomy="L3"]:has([data-spine-rate-leg="third-party"])').first();
   const discBadges = await openNode.locator("[data-spine-actor-badge]:not([data-spine-rate-leg] *)").count();
-  assert(discBadges === 0, `the open's token discs carry no actor badge (${discBadges})`);
+  assert(
+    (await openNode.count()) > 0 && discBadges === 0,
+    `the open's pill and token discs carry no actor badge (${discBadges})`,
+  );
   // Theme colours are oklch(L C H) — a pink pill is saturated (chroma ≳ 0.1); a
   // neutral individual pill is ~0 chroma. Assert the delegate colour is saturated.
   // A production build (`next build`) writes them as lab(L a b), where the

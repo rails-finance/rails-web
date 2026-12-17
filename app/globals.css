@@ -228,6 +228,19 @@
   --card-pad: 4px;
   --node-y: calc(var(--card-pad) + 16px);
 
+  /* The spine's x from 640px (ui-jobs 1061), from the row's inner left edge:
+     the event numbers' gutter, the left flank, then the pills, the line at a
+     fixed inset from their left edge (`PILL_SPINE_X` in spine-column.tsx).
+     `--spine-pill-w`, the widest pill in a list, is set on the list by
+     spine-line.tsx. */
+  --spine-gutter: 4rem;
+  --spine-flank-l: 8rem;
+  --spine-inset: 14px;
+  --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
+  /* The neutral line's ink (spine-column.tsx `SPINE_INK`); darker in dark
+     mode. */
+  --spine-ink: rgb(101 115 140);
+
   /* The two adverse tones (lib/shared/tone.ts): the glyph ink on the spine
      (`--tone-*`) and the text (`--tone-*-text`, the `text-tone-*` utilities),
      one place for both themes. */
@@ -303,6 +316,7 @@
 
 .dark {
   /* Dark mode colors (current theme as dark) */
+  --spine-ink: rgb(52 59 76);
   --text-link: #4b8df7; /* between blue-400 and -500: 4.92:1 on rb-600, AA on every dark ground */
   --foreground: #ffffff;
 
@@ -597,6 +611,33 @@ body {
     align-items: center;
     justify-items: center;
   }
+  /* The pill node's row (spine-column.tsx, ui-jobs 1061): the left flank,
+     the pill column, the right flank. Below 640px the line stays at the
+     row's centre, the pills starting `--spine-inset` left of it. */
+  .spine-pill-grid {
+    display: grid;
+    width: 100%;
+    grid-template-columns:
+      minmax(0, calc(50% - var(--spine-pill-w, 28px) / 2)) var(--spine-pill-w, max-content)
+      minmax(0, 1fr);
+    align-items: start;
+  }
+  /* The line's end bar under an opening or a closing that ends the list
+     (event-card.tsx): 24px across the line, below the row and its body. */
+  .spine-end {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 2.5rem;
+  }
+  .spine-end > span {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 24px;
+    height: 1px;
+    transform: translateX(-50%);
+    background-color: var(--spine-ink);
+  }
   /* Positioned, so the card paints over the list's line (spine-line.tsx). */
   .spine-content,
   .spine-body {
@@ -663,6 +704,33 @@ body {
       grid-row: 3;
       grid-column: 1;
     }
+    .spine-end {
+      grid-row: 4;
+    }
+    /* Below 640px the pill column stands centred, the line `--spine-inset`
+       inside it: a glyph node and a caption centred on the line take the
+       shift as padding on the right (ui-jobs 1061). With no pill in the list
+       the shift is nothing. */
+    .spine-row > .spine-cell:not(:has(.spine-pill-grid)),
+    .spine-seg:not(:has(.spine-pill-grid)) > .spine-content > .spine-t1,
+    [data-note-phone-node] {
+      padding-right: calc(var(--spine-pill-w, 28px) - 28px);
+    }
+    /* A long word wraps inside its pill, so the flanks keep their room. */
+    .spine-pill-word {
+      max-width: 8.5rem;
+      white-space: normal !important;
+      text-align: center;
+    }
+    /* A pill row's caption starts under the pill (over the utilities'
+       centring). */
+    .spine-seg:has(.spine-pill-grid) [data-spine-caption] {
+      justify-content: flex-start !important;
+      padding-left: calc(50% - var(--spine-pill-w, 28px) / 2) !important;
+    }
+    .spine-end > span {
+      left: calc(50% + var(--spine-inset) - var(--spine-pill-w, 28px) / 2);
+    }
     .spine-num,
     .group-range {
       left: 0;
@@ -674,11 +742,69 @@ body {
     }
   }
   @media (min-width: 640px) {
+    /* The spine at `--spine-node-x` (ui-jobs 1061): the cell holds the node
+       and its flanks from the row's left edge, the head follows it. A glyph
+       node's grid puts the glyph's centre on the line. */
     .spine-row {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      grid-template-columns: auto minmax(0, 1fr);
     }
     .spine-row-avatar {
-      grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr);
+      grid-template-columns: auto auto minmax(0, 1fr);
+    }
+    .spine-row > .spine-cell {
+      justify-content: flex-start;
+      min-width: calc(var(--spine-node-x) + 10rem);
+    }
+    /* The node column and its stacks start at the cell's left edge, so each
+       glyph lands on its grid's line (spine-column.tsx's root, the node, a
+       warning's legs). */
+    .spine-row > .spine-cell > div,
+    .spine-row > .spine-cell [data-spine-node],
+    .spine-row > .spine-cell [data-spine-legs] {
+      align-items: flex-start !important;
+    }
+    /* A glyph node's lead-in dot and its foot's dotted stretch, on the
+       glyph's centre: the node sits 4px in from the column (its `px-1`). */
+    .spine-row > .spine-cell [data-spine-node] > div:has(> [data-spine-tip]) {
+      left: calc(var(--spine-node-x) - 4px) !important;
+    }
+    .spine-row > .spine-cell > div > .flex-1 > div {
+      left: var(--spine-node-x) !important;
+    }
+    .spine-row > .spine-cell .spine-grid {
+      grid-template-columns:
+        calc(var(--spine-node-x) - 4px - var(--spine-arrow, 16px) - var(--spine-glyph, 28px) / 2)
+        var(--spine-arrow, 16px) var(--spine-glyph, 28px) var(--spine-arrow, 16px) auto;
+    }
+    .spine-pill-grid {
+      width: auto;
+      padding-left: var(--spine-gutter);
+      grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) auto;
+    }
+    /* A timeline event row: the head beside the cell, the opened body under
+       both, from the pill column inset 32px, so the line runs beside it. */
+    .evt-row.spine-seg > .spine-content {
+      display: contents;
+    }
+    .evt-row.spine-seg > .spine-content > .spine-t1 {
+      grid-row: 1;
+      grid-column: -2;
+      min-width: 0;
+    }
+    .evt-row.spine-seg > .spine-content > .spine-body {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      margin-left: calc(var(--spine-node-x) - var(--spine-inset) + 32px);
+    }
+    .spine-end {
+      grid-row: 3;
+    }
+    .spine-end > span {
+      left: var(--spine-node-x);
+    }
+    /* The row's hover marks its pill. */
+    .evt-row-target:hover:not(:has([data-anatomy="T2"]:hover)) .spine-pill-word {
+      box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
     }
     .spine-num,
     .group-range {

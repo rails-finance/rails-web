@@ -87,6 +87,46 @@ export const SPINE_COLORS: Record<SpineInk, string> = {
   critical: "var(--tone-critical)",
 };
 
+/** The neutral line's ink: rb-500 in light, a darker slate in dark mode
+ *  (`--spine-ink`, app/globals.css). The line, the flanks' lines, the end
+ *  bar and the break mark take it; the glyphs keep rb-500. */
+export const SPINE_INK = "var(--spine-ink)";
+
+// ── The pill node (ui-jobs 1061) ────────────────────────────────────────────
+
+/** The event's word on the spine as its node: the head's label (or its
+ *  per-axis verbs) in the pill's tone. */
+export type SpinePillTone = "owner" | "open" | "close" | "caution" | "critical" | "delegate";
+export interface SpinePill {
+  words: string;
+  tone: SpinePillTone;
+  /** A redemption or a liquidation: the word carries `data-adverse-word`. */
+  adverse?: boolean;
+}
+
+/** The pill's tones: the owner's acts muted, Open in the positive tint, Close
+ *  in its red soft tint, the warnings in their tones, a delegate's in party
+ *  pink. */
+const PILL_TONE: Record<SpinePillTone, string> = {
+  owner: "bg-rb-500/15 text-rb-500 font-medium",
+  open: "bg-positive/20 text-positive font-bold",
+  close: "bg-red-500/20 text-red-600 dark:text-red-400 font-bold",
+  caution: "bg-caution-500 text-white font-bold",
+  critical: "bg-red-500 text-white font-bold",
+  delegate: "bg-pink-500/20 text-pink-700 dark:text-pink-400 font-medium",
+};
+
+/** The spine's x inside the pill column, from the pills' left edge: every
+ *  row's node sits on one x whatever its pill's width. app/globals.css holds
+ *  it as `--spine-inset`. */
+export const PILL_SPINE_X = 14;
+/** A flank's token icon beside a pill, and its notch, scaled as the 18px
+ *  notch is with the 32px icon. */
+const PILL_ICON = 20;
+const PILL_NOTCH = Math.round((18 * PILL_ICON) / 32);
+/** The line between a flank's icon and the pill column. */
+const PILL_STUB = 24;
+
 /** The protocol-change node's glyph per family; `rate` draws the rate-change % mark. */
 const CHANGE_GLYPHS: Record<ChangeGlyph, LucideIcon | null> = {
   sliders: SlidersHorizontal,
@@ -337,6 +377,10 @@ export interface SpineColumnProps {
   /** The node alone, no padding above it and no stretch of line below: a
    *  phone note row's node, drawn above its card (note-gap.tsx). */
   bare?: boolean;
+  /** The event's word as the node (ui-jobs 1061): the pill sits on the spine,
+   *  the flows run out to the flanks on plain lines. Set by the event card
+   *  for a row whose head states a word; a row with none keeps its glyph. */
+  pill?: SpinePill | null;
 }
 
 export type SpineTip = "above";
@@ -530,10 +574,14 @@ function SwapIcon({ size, axis = "mixed" }: { size: number; axis?: SpineSwapAxis
 
 /** The swap's legs on the node's right flank, one row each, given first: the
  *  token, then the compact amount. */
-function SwapLegs({ legs }: { legs: SpineSwapLeg[] }) {
+function SwapLegs({ legs, tight }: { legs: SpineSwapLeg[]; tight?: boolean }) {
   const unreadOf = useUnreadTokenOf();
   return (
-    <span className="justify-self-start pl-1 flex flex-col gap-1" style={{ gridColumn: "4 / 6" }} data-swap-legs="">
+    <span
+      className={`justify-self-start pl-1 flex flex-col gap-1${tight ? " pt-1" : ""}`}
+      style={tight ? undefined : { gridColumn: "4 / 6" }}
+      data-swap-legs=""
+    >
       {legs.map((leg, i) => {
         // A leg whose decimals did not load keeps its token and states no figure.
         const txt = unreadOf(leg.address, leg.symbol) ? "" : fmtSpine(leg.value);
@@ -697,7 +745,15 @@ function UserIcon({ size, color = "var(--color-rb-500)" }: { size: number; color
  *  The top-left corner is the actor's alone; check / cross / send / swap keep
  *  the bottom-right. The badge sits off the node, 12px to the left and 2px
  *  up, so the node's own glyph stays whole under it. */
-function ActorBadge({ size, actor }: { size: number; actor: SpineActor }) {
+function ActorBadge({
+  size,
+  actor,
+  at = { top: -2, left: -12 },
+}: {
+  size: number;
+  actor: SpineActor;
+  at?: { top: number; left: number };
+}) {
   if (actor === "owner") return null;
   const r = Math.round(size * 0.5);
   const g = Math.round(r * 0.6);
@@ -705,8 +761,7 @@ function ActorBadge({ size, actor }: { size: number; actor: SpineActor }) {
     <div
       className="absolute rounded-full flex items-center justify-center text-white"
       style={{
-        top: -2,
-        left: -12,
+        ...at,
         width: r,
         height: r,
         backgroundColor: actor === "third-party" || actor === "governance" ? "#EC4899" : "var(--color-rb-500)",
@@ -985,6 +1040,7 @@ export function SpineColumn({
   tip,
   bare,
   flankCaptions,
+  pill,
 }: SpineColumnProps) {
   const scale = useTimelineScale();
   const contextTip = useContext(SpineTipContext);
@@ -1128,7 +1184,7 @@ export function SpineColumn({
    *  leg values' x (`SpineVal`'s pl-5); the arrow column points up or down
    *  where the rate moved from a prior rate, and stays empty with none.
    *  data-spine-rate carries the direction. */
-  const rateFlank = ([before, after]: [number, number]) => {
+  const rateFlank = ([before, after]: [number, number], tight = false) => {
     const delta = after - before;
     const moved = before > 0 && Math.abs(delta).toFixed(2) !== "0.00";
     const direction = rateMoves ?? (!moved ? "flat" : delta > 0 ? "up" : "down");
@@ -1145,7 +1201,7 @@ export function SpineColumn({
           <DirectionArrow direction={direction} size={Math.round(scale.arrowSize * 0.7)} />
         )}
         <span
-          className="justify-self-start whitespace-nowrap pl-5 leading-[0] tabular-nums"
+          className={`justify-self-start whitespace-nowrap leading-[0] tabular-nums ${tight ? "pl-1" : "pl-5"}`}
           data-spine-rate={direction}
         >
           {pill(
@@ -1161,6 +1217,235 @@ export function SpineColumn({
       </>
     );
   };
+  // ── The pill as the node (ui-jobs 1061) ─────────────────────────────────
+  // The word sits on the spine; each flow runs out to its flank on a plain
+  // line: what went to the wallet on the left, what went into the position on
+  // the right. The node is a 1px anchor at a fixed inset from the pill's left
+  // edge, so the list's line keeps one x whatever the pill's width.
+  if (pill) {
+    // The % leg wears the rate's actor unless the pill already wears it.
+    const rateLegBadgedOf = (a: SpineActor) => a !== "owner" && a !== shownActor;
+    const left: ReactNode[] = [];
+    const right: ReactNode[] = [];
+    const flowRows = !effectiveIcon || effectiveIcon === "market" ? (tokens ?? []) : [];
+    // Each flank top to bottom in the spine's order (`bottomUp`).
+    bottomUp(flowRows).forEach((row, i) => {
+      const side = row.direction === "left" ? "left" : "right";
+      const mark = (
+        <TokenChipIcon
+          symbol={row.symbol}
+          iconOverride={row.iconSymbol}
+          address={row.address}
+          size={row.ring ? kindRingInner(PILL_ICON) : PILL_ICON}
+          filterable={!rowTarget && !row.popover}
+          untitled={row.popover}
+        />
+      );
+      const ringed = row.ring ? (
+        <KindRing ring={row.ring} size={PILL_ICON}>
+          {mark}
+        </KindRing>
+      ) : (
+        mark
+      );
+      const chip = row.popover ? (
+        <AssetPopover
+          symbol={row.symbol || (row.address ? `${row.address.slice(0, 6)}…${row.address.slice(-4)}` : "Token")}
+          address={row.address}
+        >
+          {ringed}
+        </AssetPopover>
+      ) : (
+        ringed
+      );
+      const icon = row.badge ? (
+        <div className="relative">
+          {chip}
+          {row.badge === "check" ? (
+            <CheckBadge size={PILL_ICON} />
+          ) : row.badge === "cross" ? (
+            <CrossBadge size={PILL_ICON} />
+          ) : row.badge === "swap" ? (
+            <SwapBadge size={PILL_ICON} />
+          ) : (
+            <SendBadge size={PILL_ICON} />
+          )}
+        </div>
+      ) : (
+        chip
+      );
+      // A custody move names no direction: the token alone, no notch and no
+      // figure (the head states them).
+      const amount = row.direction ? (
+        <SpineVal
+          tight
+          value={!unreadOf(row.address, row.symbol) ? row.value : undefined}
+          side={side}
+          onChange={row.onValueChange}
+          decimals={row.valueDecimals}
+          max={row.valueMax}
+          unit={row.unit}
+          unitClass={row.ring && RING_UNIT_CLASS[row.ring]}
+          full={row.fullValue}
+          text={row.display}
+          link={row.amountLink}
+        />
+      ) : null;
+      (side === "left" ? left : right).push(
+        <PillFlank key={`t${i}`} side={side} amount={amount} icon={icon} notch={row.direction ? undefined : false} />,
+      );
+    });
+    // A warning's legs: the collateral taken on the left, the debt cleared on
+    // the right, each ringed and stated in the tone.
+    if (effectiveIcon === "warning")
+      (adverseLegs ?? []).forEach((leg, i) => {
+        const side = leg.direction === "left" ? "left" : "right";
+        const txt =
+          isFinite(leg.value) && leg.value !== 0 && !unreadOf(leg.address, leg.symbol)
+            ? fmtHeaderMagnitude(Math.abs(leg.value), leg.symbol)
+            : "";
+        const ring = 2;
+        const icon = (
+          <span
+            className="relative flex shrink-0 items-center justify-center rounded-full"
+            style={{ width: PILL_ICON, height: PILL_ICON, border: `${ring}px solid ${SPINE_COLORS[warningTone]}` }}
+            data-spine-ring={warningTone}
+          >
+            <TokenChipIcon
+              symbol={leg.symbol}
+              address={leg.address}
+              size={PILL_ICON - 2 * (ring + 1)}
+              filterable={!rowTarget}
+            />
+          </span>
+        );
+        const amount = txt ? (
+          <span
+            className={`text-base font-semibold whitespace-nowrap tabular-nums ${side === "left" ? "pr-1" : "pl-1"} ${WARNING_TONE_TEXT[warningTone]}`}
+            data-spine-leg-value=""
+          >
+            {txt}
+          </span>
+        ) : null;
+        (side === "left" ? left : right).push(
+          <PillFlank
+            key={`w${i}`}
+            side={side}
+            amount={amount}
+            icon={icon}
+            notch={SPINE_COLORS[warningTone]}
+            data={{ "data-spine-leg": side }}
+          />,
+        );
+      });
+    if (effectiveIcon === "swap" && swapLegs?.length)
+      right.push(
+        <span key="swap" className="flex min-h-7 items-start">
+          <span className="flex h-7 items-center">
+            <PillStub />
+            <SwapIcon size={PILL_ICON} axis={swapAxis} />
+          </span>
+          <SwapLegs legs={swapLegs} tight />
+        </span>,
+      );
+    // The rate after, where the row states one: a rate change, a delegate's
+    // join, or the rate an opening set beside its token rows.
+    const rateIcon = effectiveIcon === "rate-change" || effectiveIcon === "delegate";
+    if (rateSpan && (rateIcon || !effectiveIcon))
+      right.push(
+        <span key="rate" className="relative flex h-7 items-center" data-spine-rate-leg={rateActor}>
+          <PillStub />
+          {rateFlank(rateSpan, true)}
+          {!effectiveIcon && rateLegBadgedOf(rateActor) && (
+            <ActorBadge size={PILL_ICON} actor={rateActor} at={{ top: -2, left: PILL_STUB - 6 }} />
+          )}
+        </span>,
+      );
+    else if (effectiveIcon === "rate-change" && iconDirection)
+      right.push(
+        <span key="rate" className="flex h-7 items-center">
+          <PillStub />
+          <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+        </span>,
+      );
+    const rowsN = Math.max(1, left.length, right.length);
+    const leadInPill = effectiveTip === "above" && (
+      <div
+        className="absolute z-20 flex -translate-x-1/2 flex-col items-center"
+        style={{ left: PILL_SPINE_X, bottom: "100%", paddingBottom: 4 }}
+      >
+        <PulsingDot dotClass={dotClass} side="above" />
+        <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
+      </div>
+    );
+    const word = (
+      <span
+        aria-hidden="true"
+        className={`spine-pill-word inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs leading-4 ${PILL_TONE[pill.tone]}`}
+        {...(pill.adverse ? { "data-adverse-word": "" } : {})}
+      >
+        {pill.words}
+      </span>
+    );
+    const pillEl = (
+      <div
+        className="relative z-10 inline-flex shrink-0 rounded-full"
+        style={{ backgroundColor: ground }}
+        data-spine-pill={pill.tone}
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 w-px"
+          style={{ left: PILL_SPINE_X }}
+          data-spine-node=""
+          {...nodeAttrs}
+        />
+        {leadInPill}
+        {warningTip ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
+        {shownActor !== "owner" && <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: -6, left: -6 }} />}
+      </div>
+    );
+    const cells: ReactNode[] = [];
+    for (let k = 0; k < rowsN; k++) {
+      cells.push(
+        <div key={`l${k}`} className="flex min-w-0 justify-end">
+          {left[k]}
+        </div>,
+        <div key={`p${k}`} className="relative flex h-7 items-center">
+          {left[k] && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute left-0 top-1/2 h-px"
+              style={{ width: PILL_SPINE_X, backgroundColor: SPINE_INK }}
+            />
+          )}
+          {right[k] && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute right-0 top-1/2 h-px"
+              style={{ left: PILL_SPINE_X, backgroundColor: SPINE_INK }}
+            />
+          )}
+          {k === 0 && pillEl}
+        </div>,
+        <div key={`r${k}`} className="flex min-w-0 justify-start">
+          {right[k]}
+        </div>,
+      );
+    }
+    return (
+      <div
+        className={`relative flex w-full flex-col sm:w-auto ${bare ? "" : "pt-4 pb-3 self-stretch"}`}
+        data-prov-exempt=""
+        data-spine-legs={effectiveIcon === "warning" && adverseLegs?.length ? adverseLegs.length : undefined}
+      >
+        <div className="spine-pill-grid">{cells}</div>
+        {!bare && <div className="relative flex-1 max-sm:min-h-9">{spineEl}</div>}
+        {legsEl}
+      </div>
+    );
+  }
+
   // The node: a glyph that states why there is no flow, else the token rows.
   const node: ReactNode = (() => {
     switch (effectiveIcon) {
@@ -1486,5 +1771,55 @@ function NodeRow({ left, glyph, right }: { left?: ReactNode; glyph: ReactNode; r
         </>
       )}
     </div>
+  );
+}
+
+/** The line from a flank's icon to the pill column (hidden below 640px, where
+ *  the flanks sit against the column). */
+function PillStub() {
+  return (
+    <span
+      aria-hidden
+      className="h-px shrink-0 max-sm:hidden"
+      style={{ width: PILL_STUB, backgroundColor: SPINE_INK }}
+    />
+  );
+}
+
+/** A flow beside the pill: the figure, the notch pointing to it and the token
+ *  icon, then the line to the pill; mirrored on the right. `notch` false
+ *  draws none (a custody move), a colour draws it in a warning's tone. */
+function PillFlank({
+  side,
+  amount,
+  icon,
+  notch,
+  data,
+}: {
+  side: "left" | "right";
+  amount: ReactNode;
+  icon: ReactNode;
+  notch?: string | false;
+  data?: Record<string, string>;
+}) {
+  const arrow = notch === false ? null : <ArrowFromDot direction={side} size={PILL_NOTCH} color={notch} />;
+  return (
+    <span className="flex h-7 items-center" {...data}>
+      {side === "left" ? (
+        <>
+          {amount}
+          {arrow}
+          {icon}
+          <PillStub />
+        </>
+      ) : (
+        <>
+          <PillStub />
+          {icon}
+          {arrow}
+          {amount}
+        </>
+      )}
+    </span>
   );
 }

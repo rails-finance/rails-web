@@ -5,7 +5,7 @@
 // mark itself.
 
 import type { CSSProperties, SVGProps } from "react";
-import { SPINE_COLORS } from "@/components/shared/spine-column";
+import { SPINE_INK } from "@/components/shared/spine-column";
 import { SPINE_X } from "@/components/shared/note-gap";
 
 export const SPINE_BREAK = { width: 22, height: 14 } as const;
@@ -17,7 +17,7 @@ export function SpineBreakMark({ style, ...rest }: SVGProps<SVGSVGElement>) {
       width={SPINE_BREAK.width}
       height={SPINE_BREAK.height}
       viewBox="0 0 22 14"
-      style={{ color: SPINE_COLORS.default, ...style }}
+      style={{ color: SPINE_INK, ...style }}
       aria-hidden="true"
     >
       <rect x="0" y="2" width="22" height="10" fill="var(--spine-ground, var(--background))" />
@@ -36,7 +36,7 @@ export function SpineBreakRow() {
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-timeline-filter-gap=""
     >
-      <SpineBreakMark className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:left-[var(--spine-x)]" />
+      <SpineBreakMark className="absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] top-1/2 -translate-x-1/2 -translate-y-1/2 sm:left-[var(--spine-x)]" />
     </div>
   );
 }

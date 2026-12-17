@@ -88,7 +88,7 @@ export const noteRowHeight = (cardPad: number) => 2 * cardPad + NOTE_HEADER;
 
 /** The spine's x in a row from 640px: the centre of the 2/5 column inside the
  *  row's `--card-pad`. */
-export const SPINE_X = "calc(var(--card-pad) + (100% - 2 * var(--card-pad)) * 0.2)";
+export const SPINE_X = "calc(var(--card-pad) + var(--spine-node-x))";
 
 /** The row's node on a phone, where the row's spine cell is hidden: the
  *  note glyph on the line. A rate note and a run are timeline rows at
@@ -125,7 +125,10 @@ export function NoteGap({
       style={{ "--spine-x": SPINE_X, paddingTop: tip ? 22 : 0 } as CSSProperties}
     >
       {tip && (
-        <div aria-hidden className="absolute left-1/2 top-0 z-20 -translate-x-1/2 sm:left-[var(--spine-x)]">
+        <div
+          aria-hidden
+          className="absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] top-0 z-20 -translate-x-1/2 sm:left-[var(--spine-x)]"
+        >
           <PulsingDot side={tip} />
         </div>
       )}

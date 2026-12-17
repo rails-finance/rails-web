@@ -85,9 +85,13 @@ export function SpineVal({
   full,
   text,
   link,
+  tight,
 }: {
   value?: string | number;
   side: "left" | "right";
+  /** The pill node's flank (spine-column.tsx): the figure at text-base, 4px
+   *  from its notch. */
+  tight?: boolean;
   /** The amount opens this page: the figure keeps its look at rest and
    *  takes the link cue (underline, the focus ring) on hover and focus; on a
    *  screen without hover it rests on a dotted hairline underline. */
@@ -107,7 +111,12 @@ export function SpineVal({
   const compact = fmtSpine(value, full);
   const txt = compact && text != null ? text : compact;
   if (!txt) return <span />;
-  const sideClass = side === "left" ? "justify-self-end pr-5" : "justify-self-start pl-5";
+  const sideClass = tight
+    ? `${side === "left" ? "pr-1" : "pl-1"} tabular-nums`
+    : side === "left"
+      ? "justify-self-end pr-5"
+      : "justify-self-start pl-5";
+  const sizeClass = tight ? "text-base" : "text-sm";
   if (onChange && typeof value === "number") {
     return (
       <span className={sideClass}>
@@ -123,12 +132,12 @@ export function SpineVal({
   );
   // The spine links Rails pages only: an outside link draws the plain amount.
   if (!link || link.external)
-    return <span className={`text-sm font-semibold whitespace-nowrap ${sideClass}`}>{body}</span>;
+    return <span className={`${sizeClass} font-semibold whitespace-nowrap ${sideClass}`}>{body}</span>;
   // The link sits inside the card's row: a press opens the page and leaves
   // the card as it was.
   const mark = link.marked ? " rounded-md border border-edge-raised px-1.5 -my-px" : "";
   const cls =
-    "text-sm font-semibold whitespace-nowrap" +
+    `${sizeClass} font-semibold whitespace-nowrap` +
     // Below 640px the spine node passes taps through to the row's phone
     // toggle (spine-column.tsx); a tap on the link opens the link.
     " pointer-events-auto" +

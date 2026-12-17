@@ -10,9 +10,11 @@
 // the next node is dotted in the row's tone (mobile decision 18).
 // The last node of the list (`data-spine-end`, a row's `isLast`) ends the
 // line; a list drawn in part runs it on past its last drawn node.
+// The list's pill column takes its widest pill (`--spine-pill-w`, ui-jobs
+// 1061), so every row's right flank starts at one x.
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { SPINE_COLORS, type SpineInk } from "@/components/shared/spine-column";
+import { SPINE_COLORS, SPINE_INK, type SpineInk } from "@/components/shared/spine-column";
 
 /** How far the line runs out of the foot of a list drawn in part: the reach
  *  of the line into a next row's node (the list's 8px gap, the row's padding
@@ -52,6 +54,11 @@ export function SpineLine() {
       // live example draws the timeline at 0.65) scales every rect read here,
       // and the line is drawn in the list's own pixels.
       const k = list.offsetWidth > 0 ? base.width / list.offsetWidth : 1;
+      let pillW = 0;
+      for (const el of list.querySelectorAll<HTMLElement>("[data-spine-pill]"))
+        if (el.getClientRects().length > 0) pillW = Math.max(pillW, el.offsetWidth);
+      const pillVar = pillW > 0 ? `${pillW}px` : "";
+      if (list.style.getPropertyValue("--spine-pill-w") !== pillVar) list.style.setProperty("--spine-pill-w", pillVar);
       let tipBottom: number | null = null;
       let nodeX: number | null = null;
       const nodes: {
@@ -73,7 +80,13 @@ export function SpineLine() {
           tipBottom = Math.min(tipBottom ?? Infinity, (r.bottom - base.top) / k + TIP_GAP);
           continue;
         }
-        if (nodeX == null) nodeX = (r.left + r.width / 2 - base.left) / k;
+        // The x is the glyph's centre: a glyph node's grid runs on past it
+        // into its right flank (app/globals.css, `.spine-grid` from 640px);
+        // a pill's node is its 1px anchor.
+        if (nodeX == null) {
+          const g = el.querySelector<HTMLElement>(".spine-grid > :nth-child(3)")?.getBoundingClientRect() ?? r;
+          nodeX = (g.left + g.width / 2 - base.left) / k;
+        }
         nodes.push({
           cy: (r.top + r.height / 2 - base.top) / k,
           foot: (r.bottom - base.top) / k,
@@ -133,14 +146,16 @@ export function SpineLine() {
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
-  const ink = SPINE_COLORS.default;
+  // The neutral ink, solid or dotted, is the line's own (`--spine-ink`).
+  const ink = SPINE_INK;
+  const dottedInk = (d: SpineInk) => (d === "default" ? SPINE_INK : SPINE_COLORS[d]);
   return (
     <div ref={ref} aria-hidden data-spine-list-line="" className="contents">
       {stretches == null ? (
         // Until it is measured (the server's paint), the line runs from the
         // first row's node to near the list's foot, on the spine's x.
         <div
-          className="pointer-events-none absolute left-1/2 w-px -translate-x-1/2 sm:left-[calc(4px+(100%-8px)*0.2)]"
+          className="pointer-events-none absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] w-px -translate-x-1/2 sm:left-[calc(var(--card-pad)+var(--spine-node-x))]"
           style={{ top: 36, bottom: 24, backgroundColor: ink }}
         />
       ) : (
@@ -156,7 +171,7 @@ export function SpineLine() {
               height: s.height,
               ...(s.dotted
                 ? {
-                    backgroundImage: `linear-gradient(to bottom, ${SPINE_COLORS[s.dotted]} 50%, transparent 50%)`,
+                    backgroundImage: `linear-gradient(to bottom, ${dottedInk(s.dotted)} 50%, transparent 50%)`,
                     backgroundSize: "1px 6px",
                     backgroundPositionY: s.phase,
                   }
