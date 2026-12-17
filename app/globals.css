@@ -904,9 +904,8 @@ body {
       padding-left: var(--spine-gutter);
       grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r);
     }
-    /* A timeline event row: the head beside the cell; the opened body is the
-       speech bubble over the head, from the row's top to the row's right
-       edge, so the drawing runs on beside it. */
+    /* A timeline event row: the head beside the cell, the opened body under
+       the head, so the drawing runs on beside it. */
     .evt-row.spine-seg > .spine-content {
       display: contents;
     }
@@ -920,48 +919,19 @@ body {
       grid-column: -2;
       min-width: 0;
     }
-    /* T1 as a speech bubble (event-card.tsx): its own surface beside the
-       drawing, an 8 by 14px tail at the row's line; the opened body runs on
-       under it in the same bubble. */
-    .evt-row.spine-seg > .spine-content > .spine-t1 {
-      align-self: start;
-      border-radius: 0.75rem;
-      background-color: var(--surface-sunken);
-    }
-    .evt-row.spine-seg:has(> .spine-content > .spine-body) > .spine-content > .spine-t1 {
-      border-bottom-left-radius: 0;
-      border-bottom-right-radius: 0;
-    }
-    .evt-row.spine-seg > .spine-content > .spine-t1::before {
-      content: "";
-      position: absolute;
-      left: -8px;
-      top: calc(16px + 14px - 7px);
-      width: 8px;
-      height: 14px;
-      background-color: var(--surface-sunken);
-      clip-path: polygon(100% 0, 0 50%, 100% 100%);
-    }
-    /* The `?t1=lines` comparison (components/shared/t1-variant.tsx, design
-       round, to go once Miles picks): T1 plain on the timeline's ground, a
-       1px divider in the edge-raised tone between events, from T1's x to
-       the row's right edge, so it crosses no part of the drawing. A group
-       takes one, at its head. */
-    html[data-t1-variant="lines"] .evt-row.spine-seg > .spine-content > .spine-t1 {
-      background-color: transparent;
-    }
-    html[data-t1-variant="lines"] .evt-row.spine-seg > .spine-content > .spine-t1::before {
-      display: none;
-    }
-    html[data-t1-variant="lines"] .evt-row.spine-seg [data-anatomy="T2"] {
-      background-color: transparent !important;
-      --event-ground: var(--spine-ground, var(--background)) !important;
-      --event-cell: var(--timeline-cell, var(--surface-raised)) !important;
-    }
-    html[data-t1-variant="lines"] [data-filters-results] > div > [data-row-at] ~ [data-row-at] {
+    /* A 1px divider in the edge-raised tone between events, from T1's x to
+       the row's right edge, so it crosses no part of the drawing; a group
+       and a run of market notes take one each (ui-jobs 1061). */
+    [data-filters-results]
+      > div
+      > :is([data-row-at], [data-note-gap]:has(.spine-row))
+      ~ :is([data-row-at], [data-note-gap]:has(.spine-row)) {
       position: relative;
     }
-    html[data-t1-variant="lines"] [data-filters-results] > div > [data-row-at] ~ [data-row-at]::before {
+    [data-filters-results]
+      > div
+      > :is([data-row-at], [data-note-gap]:has(.spine-row))
+      ~ :is([data-row-at], [data-note-gap]:has(.spine-row))::before {
       content: "";
       position: absolute;
       top: calc(-0.25rem - 0.5px);

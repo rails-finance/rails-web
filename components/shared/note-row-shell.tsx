@@ -13,7 +13,9 @@
 // That geometry is EventCard's outer geometry, deliberately: the same
 // `--card-pad`, the same `.spine-row` shell and spine cell, the same header-
 // panel / body-panel surfaces and chevron, and the `bg-note` ground that reads
-// as a different KIND of row before the glyph does. The node then lands on the
+// as a different KIND of row before the glyph does. On a timeline (`seg`) the
+// row is plain on the timeline's ground between hairlines, as an event's is
+// (ui-jobs 1061). The node then lands on the
 // same vertical line as the cards' own, which is the whole point of giving
 // these rows a node at all.
 //
@@ -100,7 +102,7 @@ export function NoteRowShell({
         <div className="spine-content">
           {/* ── Header panel — what the row states at rest ──────────────── */}
           <div
-            className={`overflow-visible rounded-xl bg-note ${open ? "rounded-b-none" : ""}${seg ? " spine-t1 max-sm:bg-transparent" : ""}`}
+            className={`overflow-visible rounded-xl ${seg ? "spine-t1" : `bg-note ${open ? "rounded-b-none" : ""}`}`}
           >
             <div
               className={`group/evt cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-500${seg ? " disc-row disc-row-slow pointer-events-auto" : ""}`}
@@ -147,7 +149,7 @@ export function NoteRowShell({
           {open && (
             <div
               id={panelId}
-              className={`cursor-auto rounded-b-xl bg-note${seg ? " spine-body max-sm:mt-2 max-sm:rounded-t-xl" : ""}`}
+              className={`cursor-auto rounded-b-xl${seg ? " spine-body max-sm:mt-2 max-sm:rounded-t-xl" : " bg-note"}`}
               data-row-body=""
             >
               {children}

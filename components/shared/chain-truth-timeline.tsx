@@ -67,7 +67,6 @@
 // collapse. A folder opens when the reader opens it, when a date filter leaves
 // it standing, or when a permalink lands in it.
 
-import { T1VariantSwitch } from "@/components/shared/t1-variant";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { LedgerAssetFilterContext } from "@/components/shared/event-ledger";
 import { UnreadTokensProvider } from "@/components/shared/unread-tokens-context";
@@ -2288,7 +2287,6 @@ function ChainTruthTimelineBody({
         (`useTimelineEntry`) stands beside that contract's owner where the
         registry names one (P3.1.1, ui-jobs 439); the rule is in the sidebar. */}
       <SectionSidebar section="timeline">
-        <T1VariantSwitch />
         <div
           className={boxed ? "space-y-3 rounded-2xl bg-raised px-3 py-4 md:px-5" : "space-y-3"}
           style={

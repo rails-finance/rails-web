@@ -1465,13 +1465,13 @@ export function SpineColumn({
         </span>
       </RevealTip>
     );
-    // The word stands as the opened bubble's title (event-card.tsx sets the
-    // slot while the row is open), the actor's badge before it.
+    // The word, first on T1's line (event-card.tsx renders it there through
+    // `wordOnly`), the actor's badge before it.
     const word = (
       <span
         aria-hidden="true"
         className={`spine-pill-word text-sm font-medium leading-5 ${PILL_TONE[pill.tone]}`}
-        data-bubble-title=""
+        data-t1-word=""
         {...(pill.adverse ? { "data-adverse-word": "" } : {})}
       >
         {pill.words}
