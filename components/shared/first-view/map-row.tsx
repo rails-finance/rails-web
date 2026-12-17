@@ -78,12 +78,12 @@ export function FirstViewMapRow({
     // list filters by what is pressed on the map (Miles, 17 Dec 2026);
     // stacked, the panel under the map.
     <div className={`grid grid-cols-1 gap-x-12 pt-4 ${FIRST_VIEW.mapSplit}`}>
-      <h2 className={`${FIRST_VIEW.mapRowHeading} mb-3 md:col-span-2 md:row-start-1`}>
+      <h2 className={`${FIRST_VIEW.mapRowHeading} mb-3 split:col-span-2 split:row-start-1`}>
         <Tipped tip={words.mapTip} label="Activity map">
           Activity map
         </Tipped>
       </h2>
-      <div className="min-w-0 md:col-start-1 md:row-start-2">
+      <div className="min-w-0 split:col-start-1 split:row-start-2">
         <div className="relative" data-first-view-map="">
           {drawing}
           {mapHref && (
@@ -104,7 +104,7 @@ export function FirstViewMapRow({
           )}
         </div>
       </div>
-      <div className="mt-8 flex flex-col md:col-start-2 md:row-start-2 md:mt-0">
+      <div className="mt-8 flex flex-col split:col-start-2 split:row-start-2 split:mt-0">
         {chosenHeading && (
           <h3 className={FIRST_VIEW.panelHeading} data-first-view-lines-heading="">
             {chosenHeading}

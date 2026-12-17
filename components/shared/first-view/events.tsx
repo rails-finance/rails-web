@@ -126,7 +126,7 @@ export function FirstViewEvents({
     // The full timeline's button comes on hover over the list, as the
     // heading tools do, and stays shown on a touch screen (Miles, 15 Dec
     // 2026); the dates end on the info bar's content edge.
-    <div className={`relative flex h-full flex-col md:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
+    <div className={`relative flex h-full flex-col split:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
       {rows.length === 0 ? (
         <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
           {empty}
@@ -144,7 +144,7 @@ export function FirstViewEvents({
           aria-label={detail.label}
           title={detail.label}
           data-hover-tool=""
-          className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring md:absolute md:-bottom-14 md:right-4 md:mt-0 md:before:absolute md:before:inset-x-0 md:before:-top-2 md:before:h-2 md:before:content-['']"
+          className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring split:absolute split:-bottom-14 split:right-4 split:mt-0 split:before:absolute split:before:inset-x-0 split:before:-top-2 split:before:h-2 split:before:content-['']"
           data-first-view-detail=""
         >
           <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
@@ -247,11 +247,8 @@ function MiniTimeline({
                 {/* The receipts stay on the timeline's cards. */}
                 <SpineColumn {...e.spine} pill={pill} rateProv={undefined} bare tip={null} isLast={false} />
               </span>
-              {/* Beside the map below lg the panel has no room for the
-                    word: the row keeps its amounts and date. A panel with
-                    no map beside it keeps the word at every width. */}
               <span
-                className={`hidden h-7 min-w-0 flex-1 items-center gap-1.5 text-[length:var(--row-text)] max-md:flex lg:flex [[data-alone]_&]:flex ${PILL_TONE[pill.tone]}`}
+                className={`flex h-7 min-w-0 flex-1 items-center gap-1.5 text-[length:var(--row-text)] ${PILL_TONE[pill.tone]}`}
                 data-first-view-word=""
               >
                 <span className="shrink-0">{pill.words}</span>

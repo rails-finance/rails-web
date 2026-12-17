@@ -198,8 +198,11 @@ const iconed = (view: RailOneMapView, c: RailOneCount) =>
   (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
 export const swm = (w: number) => ({ strokeWidth: `calc(${w}px * ${KM})` });
 
-/** A label's size: `base` at zoom 1, between `floor` and `cap`. */
-export const fs = (base: number, floor = 10, cap = 15) => `clamp(${floor}px, calc(${base}px * var(--one-z)), ${cap}px)`;
+/** A label's size: `base` at zoom 1, between `floor` and `cap`, scaled by
+ *  the text's zoom `--one-t`, which is the drawing's `--one-z` unless a
+ *  still pins it (`RailOneStill`'s `textZ`). */
+export const fs = (base: number, floor = 10, cap = 15) =>
+  `clamp(${floor}px, calc(${base}px * var(--one-t, var(--one-z))), ${cap}px)`;
 
 /** A point on the label layer. */
 export const at = ([x, y]: Pt) => ({ left: `calc(${x}px * var(--one-z))`, top: `calc(${y}px * var(--one-z))` });
@@ -302,6 +305,7 @@ export function RailOneStill({
   holder,
   label,
   bright,
+  textZ,
   pick,
 }: {
   view: RailOneMapView;
@@ -312,6 +316,9 @@ export function RailOneStill({
   label: string;
   /** The position's bands: their heads stay in their own ink. */
   bright?: readonly string[];
+  /** The labels' zoom at every width (`--one-t`, read by `fs`); unset, the
+   *  labels scale with the crop's zoom. */
+  textZ?: number;
   /** A still whose parts press (the Trove page's first view, ui-jobs
    *  1028): a press chooses a part, which is lit in place of `marked`, and
    *  the page says what it is beside the map. Unset, the still is a picture. */
@@ -351,6 +358,7 @@ export function RailOneStill({
       style={{
         ...stillVars("p", crops.phone),
         ...stillVars("w", crops.wide),
+        ...(textZ != null ? { ["--one-t" as string]: String(textZ) } : {}),
         // What is out of focus takes an unused line's ink.
         ["--one-mute" as string]: "var(--rail-idle)",
         ...(holder

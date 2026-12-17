@@ -19,6 +19,7 @@ import { useRailMapLayer } from "@/components/shared/rail-map/position-map-layer
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { SectionCollapseScript, useSectionCollapse } from "@/components/shared/section-collapse";
 import { DiscChevron } from "@/components/shared/expand-chevron";
+import { firstViewSplitQuery } from "@/lib/shared/ui-grammar";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { railOneDrawIn, railOneStretch } from "@/lib/shared/rail-map/one-stretch";
 import {
@@ -286,17 +287,16 @@ const FRAMED_FULL_W = 710;
 /** The room on screen between the protocol's bar and the position's band,
  *  as between the bar and the card on the full page. */
 const FRAMED_BAR_GAP = 8;
-/** Tailwind's md, where the first view's panel moves beside the map
- *  (`FIRST_VIEW.mapSplit`). */
-const FRAMED_BESIDE = "(min-width: 48rem)";
 
 /** A position's band of the family's one map, framed for the first view's
  *  map row (ui-jobs 1028, 1033): `frame` (the family's box round the
  *  position) fills the slot's width up to `FRAMED_Z_MAX`, its left edge
  *  (the address's bar) on the slot's. With `stretch`, beside the panel
- *  (from md) it holds the height it has at the widest column
- *  (`FRAMED_FULL_W`) and a narrower slot spreads its rows apart
- *  (`railOneStretch`; Miles, 15 Dec 2026); stacked, it scales whole.
+ *  (`FIRST_VIEW.mapSplit`) it holds the height it has at the widest
+ *  column (`FRAMED_FULL_W`) and a narrower slot spreads its rows apart
+ *  (`railOneStretch`; Miles, 15 Dec 2026); stacked, it scales whole. Its
+ *  labels keep the size they have at the widest column at every width
+ *  (`textZ`; Miles, 17 Dec 2026: "the map should not scale its text").
  *  The band is drawn in to `FRAMED_BAR_GAP` right of the protocol's bar
  *  (`railOneDrawIn`), its zone and the drawing's top and foot are the
  *  bars' (Miles, 15 Dec 2026), and a wider slot shows more of the map at
@@ -324,7 +324,7 @@ export function PositionMapFramedStill({
   lightsOf: (view: RailOneMapView) => (sel: string, part: string) => boolean;
   holder?: { address: string; protocol: string; protocolName: string };
   label: string;
-  /** The drawing's height beside the panel (from md), null stacked. */
+  /** The drawing's height beside the panel (`FIRST_VIEW.mapSplit`), null stacked. */
   onHeight?: (h: number | null) => void;
   pick?: { sel: string | null; choose: (sel: string | null) => void; inert?: readonly string[] };
 }) {
@@ -336,7 +336,7 @@ export function PositionMapFramedStill({
     if (!el) return;
     const ro = new ResizeObserver(() => setWidth(el.clientWidth));
     ro.observe(el);
-    const mq = window.matchMedia(FRAMED_BESIDE);
+    const mq = window.matchMedia(firstViewSplitQuery());
     const onMq = () => setBeside(mq.matches);
     onMq();
     mq.addEventListener("change", onMq);
@@ -405,6 +405,7 @@ export function PositionMapFramedStill({
         holder={holder}
         label={label}
         bright={[bandKey]}
+        textZ={zFull}
         {...(pick ? { pick } : {})}
       />
     </div>

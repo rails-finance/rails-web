@@ -337,9 +337,9 @@ export const FIRST_VIEW = {
   headlines: "grid grid-cols-2 items-start gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(3,230px)] lg:gap-x-0",
   /** The summary beside the figures: three parts to two from lg. */
   split: "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
-  /** The map beside its list, three parts to two from md (Miles, 15 Dec
-   *  2026: stacked below 768px). */
-  mapSplit: "md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+  /** The map beside its list, three parts to two from the `split:` width
+   *  (`--breakpoint-split`, app/globals.css), stacked below it. */
+  mapSplit: "split:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
   /** The map row's two headings, one size. */
   mapRowHeading: "text-base font-semibold text-rb-300",
   /** The side panel's heading, inside the map row under "Activity map",
@@ -351,6 +351,17 @@ export const FIRST_VIEW = {
   mapExpand:
     "absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full text-rb-500 transition-colors hover:bg-black hover:text-white focus-ring",
 } as const;
+
+/** The token holding the first view's side-by-side width (app/globals.css,
+ *  `@theme static`), which the `split:` variants are built from. */
+export const FIRST_VIEW_SPLIT_VAR = "--breakpoint-split";
+
+/** The media query for the map row side by side, read from
+ *  `FIRST_VIEW_SPLIT_VAR` in the browser. */
+export function firstViewSplitQuery(): string {
+  const w = getComputedStyle(document.documentElement).getPropertyValue(FIRST_VIEW_SPLIT_VAR).trim();
+  return `(min-width: ${w})`;
+}
 
 /** The position card's status tag tones (C6): muted for an ending the owner
  *  chose, danger for a forced exit, caution for a third party's ending. A
