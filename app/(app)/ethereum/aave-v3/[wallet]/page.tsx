@@ -17,6 +17,8 @@ import {
 } from "@/lib/aave-v3/position-page-fixture";
 import { loadAaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import AaveV3PositionDetail from "./position-view";
+import { positionView } from "@/lib/shared/position-view";
+import { PositionViewScope } from "@/components/shared/first-view/default";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -101,7 +103,8 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // The first view (ui-jobs 1033) on `?view=first`, a layout under review:
   // the default page stays the full one until Miles rules. It draws the
   // account's market on the map, streamed.
-  const first = one(sp.view) === "first";
+  const view = positionView(sp.view, false);
+  const first = !view.detail;
   const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;
   const firstMap = first ? loadAaveAccountStrip(wallet, mapFixture, market) : undefined;
   const fullHref = `/ethereum/aave-v3/${wallet}?${new URLSearchParams({
@@ -115,25 +118,27 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
       key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
       read={tail.position ? read : null}
     >
-      <AaveV3PositionDetail
-        // Keyed on the account, its market AND the shape of its history: all
-        // three change what this page is about, so a client-side navigation to
-        // any of them remounts with the new server tail rather than holding the
-        // previous numbers — or the previous partition — under new props.
-        key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
-        wallet={wallet}
-        market={market}
-        initialPosition={tail.position}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialGrouped={tail.grouped}
-        initialLaneInterest={tail.laneInterest}
-        boxFilter={boxFilter}
-        boxAsked={boxAsked(sp)}
-        fixtureChain={fixture ? fixture.chain : undefined}
-        first={first ? { map: firstMap, fullHref } : undefined}
-      />
+      <PositionViewScope view={view}>
+        <AaveV3PositionDetail
+          // Keyed on the account, its market AND the shape of its history: all
+          // three change what this page is about, so a client-side navigation to
+          // any of them remounts with the new server tail rather than holding the
+          // previous numbers — or the previous partition — under new props.
+          key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
+          wallet={wallet}
+          market={market}
+          initialPosition={tail.position}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+          initialGrouped={tail.grouped}
+          initialLaneInterest={tail.laneInterest}
+          boxFilter={boxFilter}
+          boxAsked={boxAsked(sp)}
+          fixtureChain={fixture ? fixture.chain : undefined}
+          first={first ? { map: firstMap, fullHref } : undefined}
+        />
+      </PositionViewScope>
     </PositionReadProvider>
   );
 }

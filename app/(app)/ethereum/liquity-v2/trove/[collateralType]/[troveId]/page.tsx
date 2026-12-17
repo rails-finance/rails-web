@@ -8,6 +8,8 @@ import { PositionReadProvider } from "@/components/shared/position-read";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import TroveView from "./trove-view";
+import { positionView } from "@/lib/shared/position-view";
+import { PositionViewScope } from "@/components/shared/first-view/default";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
 import { loadLiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip-load";
@@ -93,7 +95,8 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   // The first view (ui-jobs 1028) unless `?view=detail` asks for the full
   // page; the first view draws the Trove's map, streamed.
-  const detail = (Array.isArray(query?.view) ? query.view[0] : query?.view) === "detail";
+  const view = positionView(query?.view, true);
+  const detail = view.detail;
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
   const mapOne = detail || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
@@ -110,30 +113,32 @@ export default async function TrovePage({ params, searchParams }: Props) {
       key={`${collateralType}:${troveId}`}
       read={tail.trove ? read : null}
     >
-      <TroveView
-        // Keyed on the trove so a client-side navigation to another position
-        // remounts with the new server tail as its initial state, rather than
-        // holding the previous trove's numbers in state under new props.
-        // A line's filter (`?line=`) remounts it too: the filter is read
-        // once, as a map route's is.
-        key={`${collateralType}:${troveId}:${line ?? ""}`}
-        collateralType={collateralType}
-        troveId={troveId}
-        initialTrove={tail.trove}
-        initialEvents={tail.events}
-        initialTotalEvents={tail.hasMore ? tail.totalEvents : null}
-        initialPrices={tail.prices}
-        renderedAt={Date.now() / 1000}
-        routeTxs={routeTxs}
-        routeName={liquityRouteName(box)}
-        routeOnWords={liquityBoxOnWords(box) ?? null}
-        detail={detail}
-        line={line}
-        mapHref={mapHref}
-        detailHref={detailHref}
-        mapOne={mapOne}
-        readBlock={read?.block ?? (fixture ? fixtureReadOf(fixture)?.block : null) ?? null}
-      />
+      <PositionViewScope view={view}>
+        <TroveView
+          // Keyed on the trove so a client-side navigation to another position
+          // remounts with the new server tail as its initial state, rather than
+          // holding the previous trove's numbers in state under new props.
+          // A line's filter (`?line=`) remounts it too: the filter is read
+          // once, as a map route's is.
+          key={`${collateralType}:${troveId}:${line ?? ""}`}
+          collateralType={collateralType}
+          troveId={troveId}
+          initialTrove={tail.trove}
+          initialEvents={tail.events}
+          initialTotalEvents={tail.hasMore ? tail.totalEvents : null}
+          initialPrices={tail.prices}
+          renderedAt={Date.now() / 1000}
+          routeTxs={routeTxs}
+          routeName={liquityRouteName(box)}
+          routeOnWords={liquityBoxOnWords(box) ?? null}
+          detail={detail}
+          line={line}
+          mapHref={mapHref}
+          detailHref={detailHref}
+          mapOne={mapOne}
+          readBlock={read?.block ?? (fixture ? fixtureReadOf(fixture)?.block : null) ?? null}
+        />
+      </PositionViewScope>
     </PositionReadProvider>
   );
 }

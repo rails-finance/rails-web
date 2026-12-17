@@ -32,6 +32,8 @@ import { skyDaysFromEvents } from "@/lib/sky-savings/flows";
 import { gateRefusal } from "@/lib/sky-savings/types";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
 import SkySavingsPositionView from "./position-view";
+import { positionView } from "@/lib/shared/position-view";
+import { PositionViewScope } from "@/components/shared/first-view/default";
 import { SkyGateRefusal } from "@/components/protocol/sky-savings/sky-savings-gate-refusal";
 
 export const dynamic = "force-dynamic";
@@ -74,7 +76,8 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
   const fixture = fixtureFile ? await readSkyFixture(fixtureFile, holder) : null;
   const data = fixture ?? (await loadSkyPosition(holder));
   if (!data) notFound();
-  const firstView = first(query?.view) === "first";
+  const view = positionView(query?.view, false);
+  const firstView = !view.detail;
   // The full page, from the first view's ↓: the same answers, the fixture kept.
   const detailHref =
     fixture && fixtureName ? `${skyPositionHref(holder)}?fixture=${fixtureName}` : skyPositionHref(holder);
@@ -93,20 +96,22 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
           : await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)
       }
     >
-      <SkySavingsPositionView
-        key={holder}
-        position={data.position.data}
-        asOf={data.asOf}
-        gate={data.position.gate!}
-        events={data.timeline.events}
-        totalEvents={data.timeline.total}
-        rateNotes={data.timeline.marketNotes}
-        days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
-        rates={data.rates}
-        firstAt={data.position.data.activity.firstTimestamp ?? data.firstAt}
-        todayDay={Math.floor(Date.now() / 86_400_000)}
-        firstView={firstView ? { detailHref } : undefined}
-      />
+      <PositionViewScope view={view}>
+        <SkySavingsPositionView
+          key={holder}
+          position={data.position.data}
+          asOf={data.asOf}
+          gate={data.position.gate!}
+          events={data.timeline.events}
+          totalEvents={data.timeline.total}
+          rateNotes={data.timeline.marketNotes}
+          days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
+          rates={data.rates}
+          firstAt={data.position.data.activity.firstTimestamp ?? data.firstAt}
+          todayDay={Math.floor(Date.now() / 86_400_000)}
+          firstView={firstView ? { detailHref } : undefined}
+        />
+      </PositionViewScope>
     </PositionReadProvider>
   );
 }

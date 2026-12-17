@@ -44,6 +44,7 @@
 // card the name links to the explorer's entry route (ui-jobs 430); a listing
 // card is one link, so its name stays text.
 
+import { useFirstViewDefault } from "@/components/shared/first-view/default";
 import { useContext, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { Ellipsis } from "lucide-react";
@@ -964,6 +965,7 @@ function overCap(slots: PositionCardSlots): string | null {
 export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const registry = useReceiptRegistry();
   const detail = slots.surface === "detail";
+  const firstViewDefault = useFirstViewDefault();
   // The wallet heading's trail names the position from here (H13.4).
   // The pill as the trail draws it: OPEN where the card has a lifecycle and
   // no status word.
@@ -1324,12 +1326,20 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     </div>
   );
 
-  // The detail page draws no position card (Miles, ui-jobs 1061): the
-  // overview states the latest position, the timeline's newest row and the
-  // flows chart the rest. The hooks above still publish the card's name and
-  // ⋮ to the heading's trail; the page's hue comes from its path
-  // (`usePositionCardIdentity`), not from the card.
-  return detail ? null : <ProvUnscoped>{frame}</ProvUnscoped>;
+  // The full page of a family whose first view is its default page draws no
+  // position card (Miles, ui-jobs 1061): the first view states the position.
+  // The hooks above still publish the card's name and ⋮ to the heading's
+  // trail; the page's hue comes from its path (`usePositionCardIdentity`).
+  // Every other family's full page keeps the card, its one view of the
+  // position.
+  if (detail && firstViewDefault) return null;
+  return detail ? (
+    // verify-unscoped-prov's tripwire: return `frame` bare from this branch and
+    // every detail card's figures report as unscoped.
+    <ProvReceiptsScope registry={registry}>{frame}</ProvReceiptsScope>
+  ) : (
+    <ProvUnscoped>{frame}</ProvUnscoped>
+  );
 }
 
 const CARD_ANATOMY = { explanation: "C3", learnMore: "C4" };
