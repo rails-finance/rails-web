@@ -116,7 +116,7 @@ export function SpineVal({
     : side === "left"
       ? "justify-self-end pr-5"
       : "justify-self-start pl-5";
-  const sizeClass = tight ? "text-base" : "text-sm";
+  const sizeClass = tight ? "text-[length:var(--row-text)]" : "text-sm";
   if (onChange && typeof value === "number") {
     return (
       <span className={sideClass}>

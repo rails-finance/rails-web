@@ -239,12 +239,18 @@
   --col-gap: 0.75rem;
 
   /* The spine's x from 640px (ui-jobs 1061), from the row's inner left edge:
-     a gutter (none since the numbers moved to the right), the left flank, then the pills, the line at a
-     fixed inset from their left edge (`PILL_SPINE_X` in spine-column.tsx).
-     `--spine-pill-w`, the widest pill in a list, is set on the list by
-     spine-line.tsx. */
+     a gutter (none since the numbers moved to the right), the left flank,
+     then the node column, the line at a fixed inset from its left edge
+     (`PILL_SPINE_X` in spine-column.tsx). `--spine-pill-w`, unset, leaves
+     the node column its 28px. */
   --spine-gutter: 0rem;
   --spine-flank-l: 8rem;
+  /* The right flank's fixed width and the label column after it. */
+  --spine-flank-r: 8rem;
+  --spine-label-w: 10rem;
+  /* One text size across a timeline row (ui-jobs 1061): the flank amounts,
+     the label column, the date, transaction and number columns. */
+  --row-text: 13px;
   --spine-inset: 14px;
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
   /* The neutral line's ink (spine-column.tsx `SPINE_INK`); darker in dark
@@ -609,6 +615,9 @@ body {
   .num-pill {
     @apply inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] leading-none tabular-nums text-rb-500;
   }
+  .spine-num .num-pill {
+    font-size: var(--row-text);
+  }
 
   /* A row on the spine, one DOM at both widths (ui-jobs 304): the spine cell
      (`.spine-cell`, the node and its flanks) and the card (`.spine-content`,
@@ -671,6 +680,27 @@ body {
   /* A setting mark (spine-column.tsx, decision 0075): a disc on the
      timeline's ground that cuts the spine as the pills do, its outline the
      spine's ink or band, its glyph muted. */
+  /* The label column (spine-column.tsx): the event's word after the right
+     flank, at one x down the list; hidden below 640px, where the caption
+     states it. */
+  .spine-label {
+    min-height: 1.75rem;
+    width: var(--spine-label-w);
+    padding-left: 0.75rem;
+  }
+  /* A junction node where a flow meets the spine: 10px, the band's colour,
+     else the spine ink. */
+  .spine-junction {
+    position: absolute;
+    top: 50%;
+    z-index: 11;
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    transform: translate(-50%, -50%);
+    background-color: var(--spine-band, var(--spine-ink));
+    pointer-events: none;
+  }
   .spine-mark {
     display: flex;
     align-items: center;
@@ -800,12 +830,6 @@ body {
     [data-note-phone-node] {
       padding-right: calc(var(--spine-pill-w, 28px) - 28px);
     }
-    /* A long word wraps inside its pill, so the flanks keep their room. */
-    .spine-pill-word {
-      max-width: 8.5rem;
-      white-space: normal !important;
-      text-align: center;
-    }
     /* A pill row's caption starts under the pill (over the utilities'
        centring). */
     .spine-seg:has(.spine-pill-grid) [data-spine-caption] {
@@ -872,10 +896,10 @@ body {
     .spine-pill-grid {
       width: auto;
       padding-left: var(--spine-gutter);
-      grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) auto;
+      grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r) auto;
     }
     /* A timeline event row: the head beside the cell, the opened body under
-       both, from the pill column inset 32px, so the line runs beside it. */
+       both from the label column's x, so the drawing runs beside it. */
     .evt-row.spine-seg > .spine-content {
       display: contents;
     }
@@ -887,7 +911,7 @@ body {
     .evt-row.spine-seg > .spine-content > .spine-body {
       grid-row: 2;
       grid-column: 1 / -1;
-      margin-left: calc(var(--spine-node-x) - var(--spine-inset) + 32px);
+      margin-left: calc(var(--spine-gutter) + var(--spine-flank-l) + 2 * var(--spine-inset) + var(--spine-flank-r));
     }
     .spine-end {
       grid-row: 3;

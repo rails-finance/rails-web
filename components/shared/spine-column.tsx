@@ -120,17 +120,15 @@ export type SpineMark = "rate" | "delegate-join" | "delegate-leave" | "emode" | 
  *  pill column's anchor. */
 const MARK_DISC = 24;
 
-/** The pill's tones: the owner's acts muted words on the timeline's ground
- *  (the pill's fill, which cuts the spine and the flank lines with its round
- *  ends, ui-jobs 1061), Open in the positive tint, Close in its red soft
- *  tint, the warnings in their tones, a delegate's in party pink on the
- *  ground. */
+/** The event word's tones, text alone beside the spine (ui-jobs 1061): the
+ *  owner's acts muted, Open positive, Close red, the warnings in their
+ *  tones, a delegate's in party pink. */
 const PILL_TONE: Record<SpinePillTone, string> = {
   owner: "text-rb-500 font-medium",
-  open: "bg-positive/20 text-positive font-bold",
-  close: "bg-red-500/20 text-red-600 dark:text-red-400 font-bold",
-  caution: "bg-caution-500 text-white font-bold",
-  critical: "bg-red-500 text-white font-bold",
+  open: "text-positive font-bold",
+  close: "text-red-600 dark:text-red-400 font-bold",
+  caution: "text-caution-600 dark:text-caution-400 font-bold",
+  critical: "text-red-600 dark:text-red-400 font-bold",
   delegate: "text-pink-700 dark:text-pink-400 font-medium",
 };
 
@@ -410,8 +408,8 @@ export interface SpineColumnProps {
    *  stands in the word's place (`SpinePill.mark`). Unset, a pure rate or
    *  delegate row (`icon`) takes its mark from the icon. */
   mark?: SpineMark;
-  /** The event's word as the node (ui-jobs 1061): the pill sits on the spine,
-   *  the flows run out to the flanks on plain lines. Set by the event card
+  /** The event's word beside the node (ui-jobs 1061): text right of an
+   *  unbroken spine, the flows run out to the flanks on plain lines. Set by the event card
    *  for a row whose head states a word; a row with none keeps its glyph. */
   pill?: SpinePill | null;
 }
@@ -1271,11 +1269,12 @@ export function SpineColumn({
       </>
     );
   };
-  // ── The pill as the node (ui-jobs 1061) ─────────────────────────────────
-  // The word sits on the spine; each flow runs out to its flank on a plain
-  // line: what went to the wallet on the left, what went into the position on
-  // the right. The node is a 1px anchor at a fixed inset from the pill's left
-  // edge, so the list's line keeps one x whatever the pill's width.
+  // ── A row with a word (ui-jobs 1061) ────────────────────────────────────
+  // Each flow runs out to its flank on a plain line from a junction node on
+  // the unbroken spine: what went to the wallet on the left, what went into
+  // the position on the right. The node is a 1px anchor at a fixed inset in
+  // the 28px node column; the word stands in the label column after the
+  // right flank.
   if (pill) {
     // The % leg wears the rate's actor unless the pill already wears it.
     const rateLegBadgedOf = (a: SpineActor) => a !== "owner" && a !== shownActor;
@@ -1387,7 +1386,7 @@ export function SpineColumn({
         );
         const amount = txt ? (
           <span
-            className={`text-base font-semibold whitespace-nowrap tabular-nums ${side === "left" ? "pr-1" : "pl-1"} ${WARNING_TONE_TEXT[warningTone]}`}
+            className={`text-[length:var(--row-text)] font-semibold whitespace-nowrap tabular-nums ${side === "left" ? "pr-1" : "pl-1"} ${WARNING_TONE_TEXT[warningTone]}`}
             data-spine-leg-value=""
           >
             {txt}
@@ -1446,10 +1445,11 @@ export function SpineColumn({
         <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
       </div>
     );
-    const word = pill.mark ? (
-      // The setting's mark in the word's place: the words are its tooltip
-      // and its name.
-      <RevealTip tip={pill.words} className="mx-[2px]">
+    // The spine area is drawing alone; the word stands in the label column
+    // after the right flank, at the row's line (ui-jobs 1061). A setting's
+    // mark takes the node and keeps the word as its tooltip too.
+    const markEl = pill.mark && (
+      <RevealTip tip={pill.words}>
         <span
           role="img"
           aria-label={pill.words}
@@ -1460,21 +1460,29 @@ export function SpineColumn({
           <SettingGlyph mark={pill.mark} />
         </span>
       </RevealTip>
-    ) : (
+    );
+    const word = (
       <span
         aria-hidden="true"
-        className={`spine-pill-word inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs leading-4 ${PILL_TONE[pill.tone]}`}
+        className={`spine-pill-word text-[length:var(--row-text)] leading-4 ${PILL_TONE[pill.tone]}`}
+        data-spine-pill={pill.tone}
         {...(pill.adverse ? { "data-adverse-word": "" } : {})}
       >
         {pill.words}
       </span>
     );
+    const labelEl = (
+      <div className="spine-label flex items-center gap-1.5" data-spine-col="label">
+        {shownActor !== "owner" && (
+          <span className="relative inline-block shrink-0" style={{ width: 10, height: 10 }}>
+            <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: 0, left: 0 }} />
+          </span>
+        )}
+        {warningTip ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
+      </div>
+    );
     const pillEl = (
-      <div
-        className="relative z-10 inline-flex shrink-0 rounded-full"
-        style={{ backgroundColor: ground }}
-        data-spine-pill={pill.tone}
-      >
+      <div className="relative z-10 flex h-7 shrink-0 items-center justify-center" style={{ width: 2 * PILL_SPINE_X }}>
         <span
           aria-hidden
           className="pointer-events-none absolute inset-y-0 w-px"
@@ -1483,8 +1491,7 @@ export function SpineColumn({
           {...nodeAttrs}
         />
         {leadInPill}
-        {warningTip && !pill.mark ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
-        {shownActor !== "owner" && <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: -6, left: -6 }} />}
+        {markEl}
       </div>
     );
     const cells: ReactNode[] = [];
@@ -1512,9 +1519,17 @@ export function SpineColumn({
             />
           )}
           {k === 0 && pillEl}
+          {/* A station where this row's flows meet the spine (ui-jobs 1061);
+              a setting's mark is the node already. */}
+          {(left[k] || right[k]) && !(k === 0 && pill.mark) && (
+            <span aria-hidden className="spine-junction" style={{ left: PILL_SPINE_X + 0.5 }} data-spine-junction="" />
+          )}
         </div>,
         <div key={`r${k}`} className="flex min-w-0 justify-start">
           {right[k]}
+        </div>,
+        <div key={`w${k}`} className="max-sm:hidden">
+          {k === 0 && labelEl}
         </div>,
       );
     }

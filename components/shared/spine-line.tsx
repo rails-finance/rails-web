@@ -14,8 +14,6 @@
 // (`--spine-band`, `--spine-band-w`, app/globals.css; ui-jobs 1061): solid in
 // the hue, a dotted stretch as dashes the band's width, in the row's tone or
 // the hue.
-// The list's pill column takes its widest pill (`--spine-pill-w`, ui-jobs
-// 1061), so every row's right flank starts at one x.
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { SPINE_COLORS, SPINE_INK, type SpineInk } from "@/components/shared/spine-column";
@@ -58,11 +56,6 @@ export function SpineLine() {
       // live example draws the timeline at 0.65) scales every rect read here,
       // and the line is drawn in the list's own pixels.
       const k = list.offsetWidth > 0 ? base.width / list.offsetWidth : 1;
-      let pillW = 0;
-      for (const el of list.querySelectorAll<HTMLElement>("[data-spine-pill]"))
-        if (el.getClientRects().length > 0) pillW = Math.max(pillW, el.offsetWidth);
-      const pillVar = pillW > 0 ? `${pillW}px` : "";
-      if (list.style.getPropertyValue("--spine-pill-w") !== pillVar) list.style.setProperty("--spine-pill-w", pillVar);
       let tipBottom: number | null = null;
       let nodeX: number | null = null;
       const nodes: {

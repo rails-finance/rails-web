@@ -327,8 +327,9 @@ interface EventCardDrawn {
   byOwner?: boolean;
   custody?: EventCardActor["custody"];
   sent?: SentFacts;
-  /** The head's word stands on the spine as the pill node (ui-jobs 1061). */
-  pilled?: boolean;
+  /** The head's word as the label column states it (ui-jobs 1061): the
+   *  phone caption, where that column is hidden, opens on it. */
+  pillWord?: string;
   /** The row ends the line with the end bar: an opening or a closing at the
    *  list's end, where nothing can follow. */
   endBar?: boolean;
@@ -389,8 +390,7 @@ function drawnOf(
     (slots.head.status === "open" || slots.head.status === "close");
   return {
     iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
-    // A mark leaves its words to the phone's caption.
-    pilled: !!pill && !pill.mark,
+    pillWord: pill?.words,
     endBar,
     endDisc,
     header: slots.event ? (
@@ -575,7 +575,7 @@ function EventCardView(props: EventCardProps) {
     byOwner,
     custody,
     sent,
-    pilled,
+    pillWord,
     endBar,
     endDisc,
   } = drawn;
@@ -838,9 +838,9 @@ function EventCardView(props: EventCardProps) {
   const kind = custody
     ? `${custody.dir === "to" ? "Sent to" : "Received from"} ${short(custody.address)}`
     : `${caption ?? captionCtx?.kind ?? ""}${by ? ` by ${short(by)}` : ""}`;
-  // A pill row's caption leaves the word to the pill above it: who acted, if
-  // not the owner, then the moment.
-  const captionKind = pilled && !custody ? (by ? `by ${short(by)}` : "") : kind;
+  // A row with a word opens its caption on the label column's word, then
+  // who acted if not the owner, then the moment.
+  const captionKind = pillWord && !custody ? `${pillWord}${by ? ` by ${short(by)}` : ""}` : kind;
   const capDate = captionCtx
     ? (datePrefix ?? (dayMark ? `${shortDate(captionCtx.ts)} ${shortDateYear(captionCtx.ts)}` : null))
     : null;
