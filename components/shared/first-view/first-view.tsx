@@ -198,7 +198,7 @@ export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
 }
 
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
-  const { heading, glance, outcome, headlines, summary, figures, foot, map } = slots;
+  const { heading, glance, outcome, headlines, summary, note, figures, foot, map } = slots;
   return (
     <PlainSectionsContext.Provider value={true}>
       <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
@@ -240,9 +240,16 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
             ))}
           </div>
           <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
-            <p className="max-w-3xl text-[15px] leading-7 text-rb-500" data-first-view-summary="">
-              {summary ?? <FirstViewSummary slots={slots} />}
-            </p>
+            <div className="max-w-3xl">
+              <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+                {summary ?? <FirstViewSummary slots={slots} />}
+              </p>
+              {note && (
+                <div className="mt-3" data-first-view-note="">
+                  {note}
+                </div>
+              )}
+            </div>
             <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
               {figures.map((f) => (
                 <Figure key={f.label} figure={f} />
@@ -272,6 +279,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                   bare
                   iconOnly
                   subject={foot.prices.subject}
+                  {...(foot.prices.at ? { at: foot.prices.at } : {})}
                 />
               </span>
             </span>

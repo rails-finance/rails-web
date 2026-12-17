@@ -6,7 +6,7 @@
 // builder and the card's receipts come across with its figures.
 
 import type { ReactNode } from "react";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardMetaProps } from "@/components/shared/position-card-meta";
 import type { PositionCardDetailSlots, PositionCardHead, PositionCardStatus } from "@/components/shared/position-card";
 import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
@@ -91,7 +91,8 @@ export interface FirstViewFigure {
  *  the left, the activity counters at the right. */
 export interface FirstViewFoot {
   readBlock: number | null;
-  prices: { assets: LatestPriceAsset[]; reason?: string; subject: string };
+  /** `at`: a closed position's prices at its closing row, drawn muted. */
+  prices: { assets: LatestPriceAsset[]; reason?: string; subject: string; at?: PricesAt };
   counters: PositionCardMetaProps | null;
 }
 
@@ -113,6 +114,8 @@ export interface FirstViewSlots {
   summary?: ReactNode;
   /** Up to four. */
   figures: FirstViewFigure[];
+  /** A line under the summary (the Trove's "Against holding"). */
+  note?: ReactNode;
   foot: FirstViewFoot;
   /** The map row (`FirstViewMapRow`). */
   map: ReactNode;

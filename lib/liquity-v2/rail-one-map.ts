@@ -781,7 +781,9 @@ export function liquityOneMapView(
         [GAS_X, gy],
       ],
       way: "two",
-      label: "",
+      // The docs' "liquidation reserve", as the flows pane says it (Miles,
+      // 17 Dec 2026: the line needs a name).
+      label: "liquidation reserve",
       labelAt: [TROVE_E + 68, gy - 8],
       anchor: "start",
       ...(crosses.length ? { bridges: crosses } : {}),

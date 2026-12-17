@@ -138,7 +138,10 @@ export function LatestPrices({
   // A dollar stablecoin beyond DEPEG_BAND off $1 takes the caution orange,
   // as its USD figures do on the cards (ui-jobs 746).
   const inBand = (a: LatestPriceAsset) => !a.unit && priced(a) && offPar(a.price, a.symbol)?.band === true;
-  const figureTone = (a: LatestPriceAsset) => (inBand(a) ? OFF_PAR_BAND : "text-green-400");
+  // A closed position's prices are its closing block's, not today's: muted
+  // (Miles, 17 Dec 2026: "when a value isn't current then it should show as
+  // muted").
+  const figureTone = (a: LatestPriceAsset) => (at ? "text-rb-500" : inBand(a) ? OFF_PAR_BAND : "text-green-400");
   // The reason answers "why is there no dollar figure here", so it belongs
   // under any list that is not wholly USD — a row with no price at all, and a
   // row quoted in the protocol's own unit alike — and in place of the generic

@@ -21,6 +21,11 @@ function hitOrLane(id: string, k: string): string[] {
   return [`hit:${id}:${k}`, `lane:${id}:${k}`];
 }
 
+/** The operations that move the Trove's liquidation reserve (the docs'
+ *  refundable gas deposit) on its lane to the Gas pool: paid in at opening, back to the owner at closing, to the liquidator
+ *  on a liquidation. */
+const GAS = new Set(["openTrove", "openTroveAndJoinBatch", "closeTrove", "liquidate"]);
+
 /** An operation's lines, for branch `k`; "borrow" for the owner's moves on
  *  Collateral and Debt, each side it moved. */
 const LINES: Record<string, "borrow" | ((k: string) => string | string[])> = {
@@ -57,9 +62,10 @@ export function liquityEventLines(
   const k = branch.toLowerCase();
   const f = operation ? LINES[operation] : undefined;
   if (!f) return [];
-  if (f !== "borrow") return ([] as string[]).concat(f(k));
+  const gas = GAS.has(operation!) ? [`lane:gas-deposit:${k}`] : [];
+  if (f !== "borrow") return ([] as string[]).concat(f(k), gas);
   const sides = (["collateral", "debt"] as const).filter((s) => moved[s]);
-  return (sides.length ? sides : (["collateral", "debt"] as const)).map((s) => liquityTroveSide(k, s));
+  return [...(sides.length ? sides : (["collateral", "debt"] as const)).map((s) => liquityTroveSide(k, s)), ...gas];
 }
 
 /** A line's name for the Trove page's list heading ("Collateral events")
@@ -73,6 +79,7 @@ export function liquityLineName(sel: string): string | null {
   if (/^(lane|hit):from-redemptions:/.test(sel)) return "Redemption";
   if (/^(lane|hit):liquidations:/.test(sel)) return "Liquidation";
   if (sel === "holder") return "Transfer";
+  if (sel.startsWith("lane:gas-deposit:")) return "Liquidation reserve";
   return null;
 }
 

@@ -27,6 +27,7 @@ import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
 import { TroveFirstView } from "@/components/trove/TroveFirstView";
+import { useTroveAgainstHolding } from "@/components/trove/use-trove-against-holding";
 import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove-one-map";
 import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/liquity-v2/trove-event-lines";
 import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
@@ -537,6 +538,21 @@ export default function TroveView({
     [flowReplayed, flowPace],
   );
 
+  // The first view's "Against holding" (the full page's panel reads the
+  // same figure through TroveBody).
+  const againstHolding = useTroveAgainstHolding({
+    holding,
+    flowsDone: flowsRead === "done",
+    prices,
+    collSymbol: troveData?.collateralType ?? collateralType,
+    debtSymbol: troveData?.assetType || "BOLD",
+    flowEvents,
+    closed: troveData != null && troveData.status !== "open",
+    liveState,
+    surplusClaimed: surplusState?.claimed != null,
+    batched: troveData?.batch?.isMember === true,
+  });
+
   const olderCount = totalEvents != null ? Math.max(0, totalEvents - liquityEvents.length) : 0;
   const sizeDims = useMemo(() => liquityV2TroveSizeDims(collateralType), [collateralType]);
   // A Liquity V2 map route's filter (ui-jobs 947): the other rows hide
@@ -756,7 +772,10 @@ export default function TroveView({
               trove={troveData}
               liveState={liveState}
               prices={prices}
-              priceAssets={stripAssets}
+              // A closed Trove's strip: its closing row's prices, muted.
+              againstHolding={againstHolding}
+              priceAssets={closing?.assets ?? stripAssets}
+              {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
               priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
               menu={menu}
               flowTimeline={flowTimeline}

@@ -774,9 +774,10 @@ test("one map: the redemption tap one curve from level to 45°; a flow meeting a
 });
 
 test("one map: names only on the surface; the gas trunk named along it, the facts in the sheets", () => {
-  // No explainer under Redemptions, none on the gas deposit's lane.
+  // No explainer under Redemptions; the gas deposit's lane carries its name,
+  // the docs' "liquidation reserve" (Miles, 17 Dec 2026).
   assert.ok(!one.texts.some((t) => /lowest rate first|for collateral at/.test(t.text)));
-  assert.ok(one.lanes.filter((l) => l.id.startsWith("gas-deposit:")).every((l) => l.label === ""));
+  assert.ok(one.lanes.filter((l) => l.id.startsWith("gas-deposit:")).every((l) => l.label === "liquidation reserve"));
   // A band's strand names on one centre column, each word by its strand.
   for (const r of ["borrow:weth", "earn:weth", "surplus:weth"]) {
     const t = one.tracks.find((x) => x.route === r);
@@ -1131,6 +1132,10 @@ test("each Trove event's lines (ui-jobs 1028): every event in both Trove fixture
     "lane:from-redemptions:weth",
   ]);
   assert.equal(EL.liquityLineName("hit:from-redemptions:weth"), "Redemption");
+  // Opening and closing move the gas deposit on its lane.
+  assert.ok(EL.liquityEventLines("openTrove", "weth").includes("lane:gas-deposit:weth"));
+  assert.ok(EL.liquityEventLines("closeTrove", "weth", { debt: true }).includes("lane:gas-deposit:weth"));
+  assert.ok(!EL.liquityEventLines("adjustTrove", "weth").includes("lane:gas-deposit:weth"));
   // An adjust lands on the sides it moved; one that names neither, on both.
   assert.deepEqual(EL.liquityEventLines("adjustTrove", "WETH", { debt: true }), ["route:borrow:weth:debt"]);
   assert.deepEqual(EL.liquityEventLines("adjustTrove", "weth"), [

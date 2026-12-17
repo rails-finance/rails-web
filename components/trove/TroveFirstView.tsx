@@ -14,7 +14,7 @@ import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { liquityV2Mcr, fmtMaxLtv } from "@/lib/liquity/ltv";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { FirstView } from "@/components/shared/first-view/first-view";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
@@ -24,6 +24,8 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import { calculateEconomicsFromEvents, isLiquityMinimal, type MinimalEvent } from "@/lib/liquity/economics";
 import { formatDate } from "@/lib/date";
+import type { AgainstHolding } from "@/lib/shared/against-holding";
+import { AgainstHoldingLine } from "@/components/shared/against-holding-line";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -79,6 +81,11 @@ export interface TroveFirstViewProps {
   priceAssets: LatestPriceAsset[];
   /** Why an asset has no price, for the strip. */
   priceReason?: string;
+  /** The Trove against keeping its tokens (`useTroveAgainstHolding`),
+   *  under the summary; null draws nothing. */
+  againstHolding?: AgainstHolding | null;
+  /** A closed Trove's prices are its closing row's, at this block. */
+  pricesAt?: PricesAt;
   /** The Trove's ⋯ menu, after its ID: its status, copy and save, the
    *  share rows and the exports. */
   menu: ReactNode;
@@ -103,6 +110,8 @@ export function TroveFirstView({
   prices,
   priceAssets,
   priceReason,
+  pricesAt,
+  againstHolding,
   menu,
   readBlock,
   map,
@@ -223,9 +232,15 @@ export function TroveFirstView({
       },
     ],
     ...(closed ?? {}),
+    note: againstHolding ? <AgainstHoldingLine result={againstHolding} className="!text-sm" /> : null,
     foot: {
       readBlock,
-      prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN["liquity-v2"] },
+      prices: {
+        assets: priceAssets,
+        reason: priceReason,
+        subject: POSITION_NOUN["liquity-v2"],
+        ...(pricesAt ? { at: pricesAt } : {}),
+      },
       counters: {
         lastActivityAt: trove.activity.lastActivityAt,
         eventCount: trove.activity.transactionCount - trove.activity.redemptionCount,
