@@ -1318,13 +1318,12 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     </div>
   );
 
-  return detail ? (
-    // verify-unscoped-prov's tripwire: return `frame` bare from this branch and
-    // every detail card's figures report as unscoped.
-    <ProvReceiptsScope registry={registry}>{frame}</ProvReceiptsScope>
-  ) : (
-    <ProvUnscoped>{frame}</ProvUnscoped>
-  );
+  // The detail page draws no position card (Miles, ui-jobs 1061): the
+  // overview states the latest position, the timeline's newest row and the
+  // flows chart the rest. The hooks above still publish the card's name and
+  // ⋮ to the heading's trail; the page's hue comes from its path
+  // (`usePositionCardIdentity`), not from the card.
+  return detail ? null : <ProvUnscoped>{frame}</ProvUnscoped>;
 }
 
 const CARD_ANATOMY = { explanation: "C3", learnMore: "C4" };

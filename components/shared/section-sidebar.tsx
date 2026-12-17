@@ -345,6 +345,14 @@ export function SectionSidebar({
     ...(identity.hue == null ? { "--brand-strength": 0 } : {}),
   } as CSSProperties;
   const boxed = section !== "timeline";
+  // Lifetime flows draws no bar either (Miles, ui-jobs 1061): its frame
+  // keeps the hue, its left edge lines up with the timeline's.
+  if (section === "flows")
+    return (
+      <div className="relative" style={style} data-card-sidebar-frame={section} hidden={hidden}>
+        {children}
+      </div>
+    );
   return (
     <div
       ref={frameRef}
