@@ -642,14 +642,26 @@ export function chainTruthCaption(spec: ChainTruthRowSpec): string | undefined {
   return verbs.length ? verbs.join(" + ") : undefined;
 }
 
+/** A pill drops "collateral" from Added and Withdrew: the flank's asset and
+ *  its strand carry it (ui-jobs 1061). Filters, headings and the panel keep
+ *  the full label. */
+const PILL_VERB: Record<string, string> = { "Added collateral": "Added", "Withdrew collateral": "Withdrew" };
+const pillVerb = (part: string) => PILL_VERB[part] ?? part;
+
+/** The pill's words in full: the label, or a combined adjust's per-axis
+ *  verbs. The row's screen-reader word reads them unshortened. */
+const pillWords = (spec: ChainTruthRowSpec) =>
+  spec.label || spec.deltas.flatMap((d) => (d.label && d.axisVerb ? [d.label] : [])).join(" · ");
+
 /** The row's word as the spine's pill node (ui-jobs 1061): the label, or a
  *  combined adjust's per-axis verbs, in the tone the head gives the word.
  *  Null where the row states no word (a custody move), which keeps its
  *  glyph node. */
 export function chainTruthPill(spec: ChainTruthRowSpec): SpinePill | null {
   if (spec.custody && !spec.custodyLabel) return null;
-  const words = spec.label || spec.deltas.flatMap((d) => (d.label && d.axisVerb ? [d.label] : [])).join(" · ");
-  if (!words) return null;
+  const full = pillWords(spec);
+  if (!full) return null;
+  const words = full.split(" · ").map(pillVerb).join(" · ");
   const adverse = !!spec.critical || !!spec.labelOnSpine;
   const tone: SpinePill["tone"] = spec.critical
     ? "critical"
@@ -818,7 +830,7 @@ export function ChainTruthRow({
 
   const onNode = !!labelOnNode && variant === "row";
   const labelNode = onNode ? (
-    <span className="sr-only">{chainTruthPill(spec)?.words}</span>
+    <span className="sr-only">{chainTruthPill(spec) && pillWords(spec)}</span>
   ) : adverse ? (
     // T1 reads the word in the event's tone (caution, or the critical red);
     // the legs follow it on a pinned page below sm.
