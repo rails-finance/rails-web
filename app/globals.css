@@ -665,7 +665,9 @@ body {
      line's oldest end and at a product's stretch is 40px and 24px. */
   [data-spine-brand] {
     --spine-band: oklch(var(--spine-band-l) var(--spine-band-c) var(--brand-hue));
-    --spine-band-w: 6px;
+    --spine-band-w: 3px;
+    /* The flank strands' width, thinner than the map's 4px (Miles, design round). */
+    --spine-strand-w: 2px;
   }
   .spine-disc {
     display: flex;
@@ -688,14 +690,14 @@ body {
     width: var(--spine-label-w);
     padding-left: 0.75rem;
   }
-  /* A junction node where a flow meets the spine: 10px, the band's colour,
+  /* A junction node where a flow meets the spine: 8px, the band's colour,
      else the spine ink. */
   .spine-junction {
     position: absolute;
     top: 50%;
     z-index: 11;
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 9999px;
     transform: translate(-50%, -50%);
     background-color: var(--spine-band, var(--spine-ink));

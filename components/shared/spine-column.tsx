@@ -1897,7 +1897,7 @@ const STRAND_VAR: Record<RailStrandSide, string> = {
 };
 /** The map's casing (rail-one-drawing.tsx `CASED`): its width, the border
  *  either side, and the ground's dashes inside. */
-const FLANK_CASED = { w: 5, edge: 1.5, dash: 6, gap: 5 } as const;
+const FLANK_CASED = { w: 4, edge: 1, dash: 6, gap: 5 } as const;
 
 function FlankLineEl({
   line,
@@ -1940,7 +1940,7 @@ function FlankLineEl({
       className={`block ${className}`}
       style={{
         ...style,
-        height: line ? RAIL_STRAND.w : 1,
+        height: line ? `var(--spine-strand-w, ${RAIL_STRAND.w}px)` : 1,
         backgroundColor: line ? STRAND_VAR[line.strand] : SPINE_INK,
       }}
       data-flank-line={line ? line.strand : "neutral"}
