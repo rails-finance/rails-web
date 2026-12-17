@@ -1451,9 +1451,9 @@ export function SpineColumn({
         <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
       </div>
     );
-    // The spine area is drawing alone; the word stands in the label column
-    // after the right flank, at the row's line (ui-jobs 1061). A setting's
-    // mark takes the node and keeps the word as its tooltip too.
+    // The spine area is drawing alone; the word stands first on T1's line
+    // (ui-jobs 1061). A setting's mark takes the node and keeps the word as
+    // its tooltip too.
     const markEl = pill.mark && (
       <RevealTip tip={pill.words}>
         <span
@@ -1515,26 +1515,41 @@ export function SpineColumn({
           {left[k]}
         </div>,
         <div key={`p${k}`} className="relative flex h-7 items-center">
-          {left[k] && (
-            <FlankLineEl
-              line={leftLines[k]}
-              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2"
-              style={{ width: PILL_SPINE_X }}
-            />
-          )}
-          {right[k] && (
-            <FlankLineEl
-              line={rightLines[k]}
-              className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2"
-              style={{ left: PILL_SPINE_X }}
-            />
+          {k === 0 && pill.mark ? (
+            // A setting's mark is the node: its lines run straight to it.
+            <>
+              {left[k] && (
+                <FlankLineEl
+                  line={leftLines[k]}
+                  className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2"
+                  style={{ width: PILL_SPINE_X }}
+                />
+              )}
+              {right[k] && (
+                <FlankLineEl
+                  line={rightLines[k]}
+                  className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2"
+                  style={{ left: PILL_SPINE_X }}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {left[k] && <FlankCurve side="left" line={leftLines[k]} />}
+              {right[k] && <FlankCurve side="right" line={rightLines[k]} />}
+              {/* A station where this row's flows meet the spine (ui-jobs
+                  1061), a curve's radius under the flank's level. */}
+              {(left[k] || right[k]) && (
+                <span
+                  aria-hidden
+                  className="spine-junction"
+                  style={{ left: PILL_SPINE_X + 0.5, top: `calc(50% + ${SPUR_R}px)` }}
+                  data-spine-junction=""
+                />
+              )}
+            </>
           )}
           {k === 0 && pillEl}
-          {/* A station where this row's flows meet the spine (ui-jobs 1061);
-              a setting's mark is the node already. */}
-          {(left[k] || right[k]) && !(k === 0 && pill.mark) && (
-            <span aria-hidden className="spine-junction" style={{ left: PILL_SPINE_X + 0.5 }} data-spine-junction="" />
-          )}
         </div>,
         <div key={`r${k}`} className="flex min-w-0 justify-start">
           {right[k]}
@@ -1955,6 +1970,51 @@ function FlankLineEl({
       data-flank-line={line ? line.strand : "neutral"}
       {...data}
     />
+  );
+}
+
+/** A spur's curve (ui-jobs 1061): the flank's line runs level from the
+ *  cell's edge, then bends through a quarter circle of `SPUR_R` down into
+ *  the spine, meeting it at the junction. An SVG path, so the strand, the
+ *  neutral line and the cased dashes all follow the bend. */
+const SPUR_R = 12;
+function FlankCurve({ side, line }: { side: "left" | "right"; line?: FlankLine }) {
+  // The spine's centre (the junction's x) and the flank's level.
+  const cx = PILL_SPINE_X + 0.5;
+  const y = 14;
+  const d =
+    side === "left"
+      ? `M 0 ${y} H ${cx - SPUR_R} A ${SPUR_R} ${SPUR_R} 0 0 1 ${cx} ${y + SPUR_R}`
+      : `M ${2 * PILL_SPINE_X} ${y} H ${cx + SPUR_R} A ${SPUR_R} ${SPUR_R} 0 0 0 ${cx} ${y + SPUR_R}`;
+  const cased = line && "cased" in line;
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute left-0 top-0 overflow-visible"
+      width={2 * PILL_SPINE_X}
+      height={28}
+      fill="none"
+      data-flank-line={cased ? "cased" : line ? line.strand : "neutral"}
+      data-flank-curve={side}
+    >
+      {cased ? (
+        <>
+          <path d={d} stroke={SPINE_COLORS[line.cased]} strokeWidth={FLANK_CASED.w} />
+          <path
+            d={d}
+            stroke="var(--spine-ground, var(--background))"
+            strokeWidth={FLANK_CASED.w - 2 * FLANK_CASED.edge}
+            strokeDasharray={`${FLANK_CASED.dash} ${FLANK_CASED.gap}`}
+          />
+        </>
+      ) : (
+        <path
+          d={d}
+          stroke={line ? STRAND_VAR[line.strand] : SPINE_INK}
+          style={{ strokeWidth: line ? `var(--spine-strand-w, ${RAIL_STRAND.w}px)` : 1 }}
+        />
+      )}
+    </svg>
   );
 }
 
