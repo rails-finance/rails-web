@@ -1064,7 +1064,17 @@ function EventCardView(props: EventCardProps) {
       role={inTimeline ? "region" : undefined}
       aria-labelledby={inTimeline ? labelId : undefined}
       data-spine-card={inTimeline ? cardId : undefined}
-      className={`flow-root ${inTimeline ? "bg-[var(--event-ground,var(--surface-raised))]" : "bg-raised"} ${pageMode || inTimeline ? "rounded-xl" : "rounded-b-xl"}`}
+      className={`flow-root ${inTimeline ? "" : "bg-raised"} ${pageMode || inTimeline ? "rounded-xl" : "rounded-b-xl"}`}
+      // In a timeline the panel draws no ground of its own: it sits on the
+      // timeline's, and its cells take the other surface so they stand off it.
+      style={
+        inTimeline
+          ? ({
+              "--event-ground": "var(--spine-ground, var(--background))",
+              "--event-cell": "var(--timeline-cell, var(--surface-raised))",
+            } as CSSProperties)
+          : undefined
+      }
       data-anatomy="T2"
       data-card-tab-open={tabbed ? openTab : undefined}
     >

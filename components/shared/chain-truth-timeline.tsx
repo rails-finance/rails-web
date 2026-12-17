@@ -2294,6 +2294,7 @@ function ChainTruthTimelineBody({
                   "--spine-ground": "var(--surface-raised)",
                   "--event-ground": "var(--background)",
                   "--event-cell": "var(--surface-raised)",
+                  "--timeline-cell": "var(--background)",
                   "--color-note": "var(--background)",
                 } as CSSProperties)
               : undefined
