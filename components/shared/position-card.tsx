@@ -1010,7 +1010,13 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     cardMenu && (
       <DetailMenu
         menu={cardMenu}
-        identityText={() => identityTextOf(headerRef.current)}
+        identityText={() =>
+          // The explorer and the position's name, as the trail and the first
+          // views' menus write it; a card with no name reads its header.
+          slots.name
+            ? [cardIdentity?.protocol.name, slots.name.text].filter(Boolean).join(" · ")
+            : identityTextOf(headerRef.current)
+        }
         name={slots.name?.text}
         ended={
           slots.outcome
