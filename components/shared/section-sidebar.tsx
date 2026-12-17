@@ -468,6 +468,9 @@ export function SectionSidebar({
       className="relative pl-[18px] md:pl-12"
       style={style}
       data-card-sidebar-frame={section}
+      // The timeline's spine takes the brand hue where the protocol has one
+      // (ui-jobs 1061, spine-line.tsx).
+      {...(section === "timeline" && identity.hue != null ? { "data-spine-brand": "" } : {})}
       hidden={hidden}
     >
       {boxed ? (

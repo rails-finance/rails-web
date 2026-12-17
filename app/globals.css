@@ -328,11 +328,21 @@
   --brand-zone-blue-c: 0.017;
   --brand-zone-text: color-mix(in oklch, var(--foreground) 25%, transparent);
   --brand-zone-mark: oklch(0.36 0.012 var(--paper-hue));
+
+  /* The timeline's spine in the protocol's brand hue (ui-jobs 1061,
+     spine-line.tsx): the line, and the disc at its oldest end and at a
+     product's stretch, a step darker so a white mark reads on it. */
+  --spine-band-l: 0.74;
+  --spine-band-c: 0.1;
+  --spine-disc-l: 0.6;
 }
 
 .dark {
   /* Dark mode colors (current theme as dark) */
   --spine-ink: rgb(52 59 76);
+  --spine-band-l: 0.46;
+  --spine-band-c: 0.1;
+  --spine-disc-l: 0.46;
   --strand-collateral: #60a5fa;
   --strand-debt: #22c55e;
   --strand-paid-in: #a78bfa;
@@ -641,6 +651,23 @@ body {
       minmax(0, 1fr);
     align-items: start;
   }
+  /* A timeline with a brand hue (section-sidebar.tsx sets the attribute and
+     `--brand-hue`): the spine is a 6px band in that hue; the disc at the
+     line's oldest end and at a product's stretch is 40px and 24px. */
+  [data-spine-brand] {
+    --spine-band: oklch(var(--spine-band-l) var(--spine-band-c) var(--brand-hue));
+    --spine-band-w: 6px;
+  }
+  .spine-disc {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    color: #fff;
+    background-color: oklch(
+      var(--spine-disc-l) calc(var(--spine-band-c) * var(--brand-strength, 1)) var(--brand-hue, 0)
+    );
+  }
   /* The line's end bar under an opening or a closing that ends the list
      (event-card.tsx): 24px across the line, below the row and its body. */
   .spine-end {
@@ -656,6 +683,15 @@ body {
     height: 1px;
     transform: translateX(-50%);
     background-color: var(--spine-ink);
+  }
+  /* In its place, the protocol's disc, its mark inside. */
+  .spine-end-disc {
+    height: 3.5rem;
+  }
+  .spine-end > span.spine-disc {
+    width: 40px;
+    height: 40px;
+    background-color: oklch(var(--spine-disc-l) var(--spine-band-c) var(--brand-hue, 0));
   }
   /* Positioned, so the card paints over the list's line (spine-line.tsx). */
   .spine-content,

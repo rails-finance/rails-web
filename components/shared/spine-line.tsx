@@ -10,6 +10,10 @@
 // the next node is dotted in the row's tone (mobile decision 18).
 // The last node of the list (`data-spine-end`, a row's `isLast`) ends the
 // line; a list drawn in part runs it on past its last drawn node.
+// A timeline in a protocol's brand hue draws the line as its band
+// (`--spine-band`, `--spine-band-w`, app/globals.css; ui-jobs 1061): solid in
+// the hue, a dotted stretch as dashes the band's width, in the row's tone or
+// the hue.
 // The list's pill column takes its widest pill (`--spine-pill-w`, ui-jobs
 // 1061), so every row's right flank starts at one x.
 
@@ -146,17 +150,18 @@ export function SpineLine() {
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
-  // The neutral ink, solid or dotted, is the line's own (`--spine-ink`).
-  const ink = SPINE_INK;
-  const dottedInk = (d: SpineInk) => (d === "default" ? SPINE_INK : SPINE_COLORS[d]);
+  // The neutral ink, solid or dotted, is the line's own (`--spine-ink`), or
+  // the protocol's band.
+  const ink = `var(--spine-band, ${SPINE_INK})`;
+  const dottedInk = (d: SpineInk) => (d === "default" ? ink : SPINE_COLORS[d]);
   return (
     <div ref={ref} aria-hidden data-spine-list-line="" className="contents">
       {stretches == null ? (
         // Until it is measured (the server's paint), the line runs from the
         // first row's node to near the list's foot, on the spine's x.
         <div
-          className="pointer-events-none absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] w-px -translate-x-1/2 sm:left-[calc(var(--card-pad)+var(--spine-node-x))]"
-          style={{ top: 36, bottom: 24, backgroundColor: ink }}
+          className="pointer-events-none absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] -translate-x-1/2 sm:left-[calc(var(--card-pad)+var(--spine-node-x))]"
+          style={{ top: 36, bottom: 24, width: "var(--spine-band-w, 1px)", backgroundColor: ink }}
         />
       ) : (
         x != null &&
@@ -164,15 +169,16 @@ export function SpineLine() {
           <div
             key={i}
             data-spine-stretch={s.dotted ? "dotted" : "solid"}
-            className="pointer-events-none absolute w-px -translate-x-1/2"
+            className="pointer-events-none absolute -translate-x-1/2"
             style={{
               left: x,
               top: s.top,
               height: s.height,
+              width: "var(--spine-band-w, 1px)",
               ...(s.dotted
                 ? {
                     backgroundImage: `linear-gradient(to bottom, ${dottedInk(s.dotted)} 50%, transparent 50%)`,
-                    backgroundSize: "1px 6px",
+                    backgroundSize: "100% 6px",
                     backgroundPositionY: s.phase,
                   }
                 : { backgroundColor: ink }),

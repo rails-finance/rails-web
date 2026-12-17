@@ -42,6 +42,8 @@ import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
 import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
+import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
+import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import type { FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
@@ -328,6 +330,9 @@ interface EventCardDrawn {
   /** The row ends the line with the end bar: an opening or a closing at the
    *  list's end, where nothing can follow. */
   endBar?: boolean;
+  /** The row ends the line with the protocol's disc (ui-jobs 1061): the
+   *  list's last row, on a timeline in a brand hue with the protocol's mark. */
+  endDisc?: boolean;
 }
 
 export type EventCardProps = EventCardFrame & { slots: EventCardSlots };
@@ -335,7 +340,14 @@ export type EventCardProps = EventCardFrame & { slots: EventCardSlots };
 /** The slots, as the shell draws them. `breakdown`: the sheet stands with its
  *  carry-forward layer and parameters and no switch (an event's page); else
  *  each opened sheet carries a switch. */
-function drawnOf(slots: EventCardSlots, pageMode: boolean, breakdown: boolean, timelineRow: boolean): EventCardDrawn {
+function drawnOf(
+  slots: EventCardSlots,
+  pageMode: boolean,
+  breakdown: boolean,
+  timelineRow: boolean,
+  /** The protocol whose disc ends the line, where the timeline has one. */
+  discOf: string | null = null,
+): EventCardDrawn {
   const { event, actor, explainer } = slots;
   // A stand-in card with nothing under its row (a run with no sums) opens
   // nothing.
@@ -343,12 +355,20 @@ function drawnOf(slots: EventCardSlots, pageMode: boolean, breakdown: boolean, t
   // A timeline row's word is its node (ui-jobs 1061); an opening or a closing
   // at the list's end closes the line with the end bar below the row.
   const pill = slots.event && timelineRow ? chainTruthPill(slots.head) : null;
+  // On a timeline in the protocol's hue the line's last row, whatever it is,
+  // ends on the protocol's disc.
+  const endDisc = !!pill && slots.spine.isLast && !!slots.event && discOf != null;
   const endBar =
-    !!pill && slots.spine.isLast && !!slots.event && (slots.head.status === "open" || slots.head.status === "close");
+    !endDisc &&
+    !!pill &&
+    slots.spine.isLast &&
+    !!slots.event &&
+    (slots.head.status === "open" || slots.head.status === "close");
   return {
-    iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar} />,
+    iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
     pilled: !!pill,
     endBar,
+    endDisc,
     header: slots.event ? (
       <ChainTruthRow
         spec={slots.head}
@@ -507,7 +527,14 @@ function EventCardView(props: EventCardProps) {
   // as the spine segment, the T1 row as the caption under the node, and the
   // body opens beneath it.
   const inTimeline = !pageMode && phoneOpen != null && (captionCtx != null || phoneCaption != null);
-  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline);
+  // The protocol's disc at the line's oldest end (ui-jobs 1061): a timeline
+  // row, on a page whose protocol has a brand hue and a mark.
+  const identity = usePositionCardIdentity();
+  const discOf =
+    inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
+      ? identity.protocol.id
+      : null;
+  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf);
   const {
     iconColumn,
     header,
@@ -526,6 +553,7 @@ function EventCardView(props: EventCardProps) {
     sent,
     pilled,
     endBar,
+    endDisc,
   } = drawn;
   const { ledgers, onIntent, onOpen } = props.slots;
   const scale = useTimelineScale();
@@ -1155,6 +1183,15 @@ function EventCardView(props: EventCardProps) {
               // any open body, which the line runs beside.
               <div aria-hidden className="spine-end">
                 <span data-spine-node="" data-spine-end="" />
+              </div>
+            )}
+            {endDisc && discOf && (
+              // On a timeline in the protocol's hue the line ends on the
+              // protocol's disc, its mark inside, in the bar's place.
+              <div aria-hidden className="spine-end spine-end-disc">
+                <span className="spine-disc" data-spine-node="" data-spine-end="" data-spine-end-disc={discOf}>
+                  <ProtocolGlyph id={discOf} className="h-6 w-6" />
+                </span>
               </div>
             )}
             {/* The number column, the right-most of the row's columns, before

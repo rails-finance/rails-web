@@ -106,16 +106,18 @@ export interface SpinePill {
   adverse?: boolean;
 }
 
-/** The pill's tones: the owner's acts muted, Open in the positive tint, Close
- *  in its red soft tint, the warnings in their tones, a delegate's in party
- *  pink. */
+/** The pill's tones: the owner's acts muted words on the timeline's ground
+ *  (the pill's fill, which cuts the spine and the flank lines with its round
+ *  ends, ui-jobs 1061), Open in the positive tint, Close in its red soft
+ *  tint, the warnings in their tones, a delegate's in party pink on the
+ *  ground. */
 const PILL_TONE: Record<SpinePillTone, string> = {
-  owner: "bg-rb-500/15 text-rb-500 font-medium",
+  owner: "text-rb-500 font-medium",
   open: "bg-positive/20 text-positive font-bold",
   close: "bg-red-500/20 text-red-600 dark:text-red-400 font-bold",
   caution: "bg-caution-500 text-white font-bold",
   critical: "bg-red-500 text-white font-bold",
-  delegate: "bg-pink-500/20 text-pink-700 dark:text-pink-400 font-medium",
+  delegate: "text-pink-700 dark:text-pink-400 font-medium",
 };
 
 /** The spine's x inside the pill column, from the pills' left edge: every
