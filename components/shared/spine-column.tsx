@@ -1406,20 +1406,23 @@ export function SpineColumn({
       </div>
     );
     const cells: ReactNode[] = [];
+    // Only a flank's first flow runs a line to the pill; the flows under it
+    // stack in its column, their stub kept as space so the icons align.
+    const stacked = "[&_[data-pill-stub]]:invisible";
     for (let k = 0; k < rowsN; k++) {
       cells.push(
-        <div key={`l${k}`} className="flex min-w-0 justify-end">
+        <div key={`l${k}`} className={`flex min-w-0 justify-end ${k > 0 ? stacked : ""}`}>
           {left[k]}
         </div>,
         <div key={`p${k}`} className="relative flex h-7 items-center">
-          {left[k] && (
+          {k === 0 && left[k] && (
             <span
               aria-hidden
               className="pointer-events-none absolute left-0 top-1/2 h-px"
               style={{ width: PILL_SPINE_X, backgroundColor: SPINE_INK }}
             />
           )}
-          {right[k] && (
+          {k === 0 && right[k] && (
             <span
               aria-hidden
               className="pointer-events-none absolute right-0 top-1/2 h-px"
@@ -1428,7 +1431,7 @@ export function SpineColumn({
           )}
           {k === 0 && pillEl}
         </div>,
-        <div key={`r${k}`} className="flex min-w-0 justify-start">
+        <div key={`r${k}`} className={`flex min-w-0 justify-start ${k > 0 ? stacked : ""}`}>
           {right[k]}
         </div>,
       );
@@ -1782,6 +1785,7 @@ function PillStub() {
       aria-hidden
       className="h-px shrink-0 max-sm:hidden"
       style={{ width: PILL_STUB, backgroundColor: SPINE_INK }}
+      data-pill-stub=""
     />
   );
 }

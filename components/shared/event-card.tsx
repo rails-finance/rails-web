@@ -865,7 +865,9 @@ function EventCardView(props: EventCardProps) {
         inTimeline ? "" : showDetail ? "rounded-b-none bg-raised" : showChevron ? "hover:bg-raised evt-t1-lit" : ""
       }${inTimeline ? " spine-t1" : ""}`}
     >
-      <div className={`${headMenu ? "pr-[52px]" : ""}${inTimeline ? " max-sm:hidden" : ""}`}>
+      <div
+        className={`${headMenu ? (inTimeline ? "pr-[84px]" : "pr-[52px]") : ""}${inTimeline ? " max-sm:hidden" : ""}`}
+      >
         <div
           className={`${headerToggles ? "group/evt disc-row disc-row-slow cursor-pointer" : ""}`}
           {...(showChevron
@@ -886,7 +888,8 @@ function EventCardView(props: EventCardProps) {
               <EventTxHashContext.Provider value={txHash ?? null}>
                 <EventHeadContext.Provider
                   value={{
-                    chevron: headChevron,
+                    // A timeline row draws its chevron after the ⋮ (ui-jobs 1061).
+                    chevron: inTimeline ? null : headChevron,
                     numberColumn: numberColumnOn ? setNum : undefined,
                   }}
                 >
@@ -894,7 +897,7 @@ function EventCardView(props: EventCardProps) {
                 </EventHeadContext.Provider>
               </EventTxHashContext.Provider>
             </div>
-            {showChevron && group !== "summary" && (
+            {showChevron && group !== "summary" && !inTimeline && (
               <div
                 className="evt-chev-end absolute right-0 top-0 mr-5 mt-[18px] flex items-center gap-1 sm:static"
                 data-anatomy="T5"
@@ -931,10 +934,18 @@ function EventCardView(props: EventCardProps) {
       {headMenu && (
         <div
           className={`pointer-events-auto absolute right-4 top-4 flex h-6 items-center${
-            inTimeline ? " max-sm:right-0 max-sm:top-auto max-sm:bottom-2.5 max-sm:h-5" : ""
+            inTimeline ? " max-sm:right-0 max-sm:top-auto max-sm:bottom-2.5 max-sm:h-5 gap-1" : ""
           }`}
+          {...(inTimeline ? { "data-row-tools": "", ...(showDetail ? { "data-row-open": "" } : {}) } : {})}
         >
           {headMenu}
+          {/* A timeline row's chevron, after the ⋮ (ui-jobs 1061); the row is
+              the click target, so a press on it opens the row. */}
+          {inTimeline && showChevron && group !== "summary" && (
+            <span className="inline-flex items-center" data-anatomy="T5" data-evt-head-chev="">
+              <DiscChevron isOpen={showDetail} />
+            </span>
+          )}
         </div>
       )}
     </div>

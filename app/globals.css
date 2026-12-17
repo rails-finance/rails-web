@@ -802,10 +802,6 @@ body {
     .spine-end > span {
       left: var(--spine-node-x);
     }
-    /* The row's hover marks its pill. */
-    .evt-row-target:hover:not(:has([data-anatomy="T2"]:hover)) .spine-pill-word {
-      box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
-    }
     .spine-num,
     .group-range {
       left: calc(var(--card-pad) + 6px);
@@ -2909,4 +2905,47 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    its labels keep their room at 390px. */
 [data-first-view-mini-timeline] .spine-grid {
   grid-template-columns: 3rem var(--spine-arrow, 16px) var(--spine-glyph, 28px) var(--spine-arrow, 16px) 4rem;
+}
+
+/* A timeline row's ⋮ and chevron (ui-jobs 1061): the ⋮ in a dark circle, the
+   chevron after it. On a pointer that hovers, both show while the row is
+   hovered, has keyboard focus or has its menu open. On a touch screen they always show, and the ⋮
+   takes its circle while the row is open or its menu is. */
+[data-row-tools] [data-event-menu] > button {
+  border-radius: 9999px;
+}
+[data-row-tools] .disc-chev {
+  opacity: 1;
+}
+@media (hover: hover) {
+  [data-row-tools] {
+    opacity: 0;
+    transition: opacity 150ms;
+  }
+  .evt-row-target:hover:not(:has([data-anatomy="T2"]:hover)) [data-row-tools],
+  [data-row-tools]:focus-within,
+  [data-row-tools]:has([aria-expanded="true"]) {
+    opacity: 1;
+  }
+  [data-row-tools] [data-event-menu] > button {
+    background-color: var(--color-rb-200);
+  }
+  .dark [data-row-tools] [data-event-menu] > button {
+    background-color: var(--color-rb-950);
+  }
+}
+@media (hover: none) {
+  [data-row-tools][data-row-open] [data-event-menu] > button,
+  [data-row-tools] [data-event-menu] > button[aria-expanded="true"] {
+    background-color: var(--color-rb-200);
+  }
+  .dark [data-row-tools][data-row-open] [data-event-menu] > button,
+  .dark [data-row-tools] [data-event-menu] > button[aria-expanded="true"] {
+    background-color: var(--color-rb-950);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-row-tools] {
+    transition: none;
+  }
 }
