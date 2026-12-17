@@ -243,15 +243,12 @@
      then the node column, the line at a fixed inset from its left edge
      (`PILL_SPINE_X` in spine-column.tsx). `--spine-pill-w`, unset, leaves
      the node column its 28px. */
-  /* The label column sits left of the drawing (Miles, design round), in the
-     gutter. */
-  --spine-gutter: var(--spine-label-w);
+  --spine-gutter: 0rem;
   --spine-flank-l: 8rem;
-  /* The right flank's fixed width and the label column after it. */
+  /* The right flank's fixed width. */
   --spine-flank-r: 8rem;
-  --spine-label-w: 10rem;
   /* One text size across a timeline row (ui-jobs 1061): the flank amounts,
-     the label column, the date, transaction and number columns. */
+     the date, transaction and number columns. */
   --row-text: 13px;
   --spine-inset: 14px;
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
@@ -684,14 +681,6 @@ body {
   /* A setting mark (spine-column.tsx, decision 0075): a disc on the
      timeline's ground that cuts the spine as the pills do, its outline the
      spine's ink or band, its glyph muted. */
-  /* The label column (spine-column.tsx): the event's word after the right
-     flank, at one x down the list; hidden below 640px, where the caption
-     states it. */
-  .spine-label {
-    min-height: 1.75rem;
-    width: var(--spine-label-w);
-    padding-left: 0.75rem;
-  }
   /* A junction node where a flow meets the spine: 8px, the band's colour,
      else the spine ink. */
   .spine-junction {
@@ -912,19 +901,12 @@ body {
     }
     .spine-pill-grid {
       width: auto;
-      grid-template-columns:
-        var(--spine-gutter) var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r)
-        auto;
+      padding-left: var(--spine-gutter);
+      grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r);
     }
-    .spine-pill-grid > :has(> .spine-label) {
-      order: -1;
-    }
-    .spine-pill-grid .spine-label {
-      padding-left: 0;
-      padding-right: 0.75rem;
-    }
-    /* A timeline event row: the head beside the cell, the opened body under
-       both from the label column's x, so the drawing runs beside it. */
+    /* A timeline event row: the head beside the cell; the opened body is the
+       speech bubble over the head, from the row's top to the row's right
+       edge, so the drawing runs on beside it. */
     .evt-row.spine-seg > .spine-content {
       display: contents;
     }
@@ -935,8 +917,36 @@ body {
     }
     .evt-row.spine-seg > .spine-content > .spine-body {
       grid-row: 2;
-      grid-column: 1 / -1;
-      margin-left: calc(var(--spine-gutter) + var(--spine-flank-l) + 2 * var(--spine-inset) + var(--spine-flank-r));
+      grid-column: -2;
+      min-width: 0;
+    }
+    /* T1 as a speech bubble (event-card.tsx): its own surface beside the
+       drawing, an 8 by 14px tail at the row's line; the opened body runs on
+       under it in the same bubble. */
+    .evt-row.spine-seg > .spine-content > .spine-t1 {
+      align-self: start;
+      border-radius: 0.75rem;
+      background-color: var(--surface-sunken);
+    }
+    .evt-row.spine-seg:has(> .spine-content > .spine-body) > .spine-content > .spine-t1 {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+    .evt-row.spine-seg > .spine-content > .spine-t1::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: calc(16px + 14px - 7px);
+      width: 8px;
+      height: 14px;
+      background-color: var(--surface-sunken);
+      clip-path: polygon(100% 0, 0 50%, 100% 100%);
+    }
+    /* A group's title is its word and count; the date column states its
+       range. */
+    .spine-t1 [data-bubble-title] [data-caption-sep],
+    .spine-t1 [data-bubble-title] [data-caption-tail] {
+      display: none;
     }
     .spine-end {
       grid-row: 3;
@@ -3096,7 +3106,8 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
   .evt-row-target:hover:not(:has([data-anatomy="T2"]:hover)) [data-row-tools],
   [data-row-tools]:focus-within,
-  [data-row-tools]:has([aria-expanded="true"]) {
+  [data-row-tools]:has([aria-expanded="true"]),
+  [data-row-tools][data-row-open] {
     opacity: 1;
   }
   [data-row-tools] [data-event-menu] > button {

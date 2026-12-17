@@ -54,6 +54,7 @@ import {
   SpineLegsContext,
   useSpineLegsState,
   type SpineColumnProps,
+  SpineWordSlotContext,
   type SpineMark,
   type SpinePill,
 } from "@/components/shared/spine-column";
@@ -790,8 +791,17 @@ function EventCardView(props: EventCardProps) {
   // first two on; from 640px only. A group's row states its span and its
   // members' transactions.
   const phoneDate = inTimeline ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
+  // From 640px a timeline row's T1 is a speech bubble beside the drawing
+  // (ui-jobs 1061), its tail at the row's line: the word, then the date, the
+  // number, the ⋮ and the chevron. Opened, the body runs on under it in the
+  // same bubble, and the date shows whatever Display says (unless the day's
+  // mark states it).
+  const bubble = inTimeline && !phone && showDetail;
   const dateCol =
-    inTimeline && showEventTimes ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
+    inTimeline && (showEventTimes || (bubble && !dayMark))
+      ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null))
+      : null;
+  const [wordSlot, setWordSlot] = useState<HTMLElement | null>(null);
   const txs = columnTxs ?? (txHash ? [txHash] : null);
   const txCol =
     inTimeline && showTxHashes && txs && txs.length > 0 ? (
@@ -974,7 +984,20 @@ function EventCardView(props: EventCardProps) {
           <div
             className={`relative flex items-start gap-2${showChevron && group !== "summary" ? " evt-has-chev" : ""}`}
           >
-            <div className={`flex-1 min-w-0 ${headMenu ? "" : "pr-5"}`}>
+            <div className={`flex-1 min-w-0 ${headMenu ? "" : "pr-5"}${inTimeline ? " flex items-start" : ""}`}>
+              {inTimeline && (
+                // The row's word, first on the bubble's line (ui-jobs 1061):
+                // the column draws it into this slot with the actor's badge;
+                // a group or run states its word and count.
+                <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-bubble-head="">
+                  <span ref={setWordSlot} className="contents" />
+                  {!pillWord && phoneCaption && (
+                    <span className="text-sm font-medium leading-5 text-rb-500" data-bubble-title="">
+                      {phoneCaption}
+                    </span>
+                  )}
+                </span>
+              )}
               <EventTxHashContext.Provider value={txHash ?? null}>
                 <EventHeadContext.Provider
                   value={{
@@ -1069,16 +1092,22 @@ function EventCardView(props: EventCardProps) {
       role={inTimeline ? "region" : undefined}
       aria-labelledby={inTimeline ? labelId : undefined}
       data-spine-card={inTimeline ? cardId : undefined}
-      className={`flow-root ${inTimeline ? "" : "bg-raised"} ${pageMode || inTimeline ? "rounded-xl" : "rounded-b-xl"}`}
-      // In a timeline the panel draws no ground of its own: it sits on the
-      // timeline's, and its cells take the other surface so they stand off it.
+      className={`flow-root ${bubble ? "bg-sunken" : inTimeline ? "" : "bg-raised"} ${pageMode || (inTimeline && !bubble) ? "rounded-xl" : "rounded-b-xl"}`}
+      // From 640px the opened body is the bubble's lower part (T1 is its
+      // head): the sunken surface, its cells on the timeline's ground so
+      // they stand off it. In the phone drawer the panel sits on the sheet's.
       style={
-        inTimeline
+        bubble
           ? ({
-              "--event-ground": "var(--spine-ground, var(--background))",
-              "--event-cell": "var(--timeline-cell, var(--surface-raised))",
+              "--event-ground": "var(--surface-sunken)",
+              "--event-cell": "var(--spine-ground, var(--surface-raised))",
             } as CSSProperties)
-          : undefined
+          : inTimeline
+            ? ({
+                "--event-ground": "var(--spine-ground, var(--background))",
+                "--event-cell": "var(--timeline-cell, var(--surface-raised))",
+              } as CSSProperties)
+            : undefined
       }
       data-anatomy="T2"
       data-card-tab-open={tabbed ? openTab : undefined}
@@ -1205,7 +1234,9 @@ function EventCardView(props: EventCardProps) {
                     {spoken}
                   </span>
                 )}
-                <SpineRowContext.Provider value={rowSlot}>{iconColumn}</SpineRowContext.Provider>
+                <SpineWordSlotContext.Provider value={inTimeline && !phone ? wordSlot : null}>
+                  <SpineRowContext.Provider value={rowSlot}>{iconColumn}</SpineRowContext.Provider>
+                </SpineWordSlotContext.Provider>
                 {phoneToggles && (
                   // Under 640px the segment, its flank values and its caption
                   // are one button, laid over the column; the glyphs under it

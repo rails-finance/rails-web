@@ -830,7 +830,10 @@ export function ChainTruthRow({
 
   const onNode = !!labelOnNode && variant === "row";
   const labelNode = onNode ? (
-    <span className="sr-only">{chainTruthPill(spec) && pillWords(spec)}</span>
+    // The row's word for screen readers; `data-spine-pill` names its tone.
+    <span className="sr-only" data-spine-pill={chainTruthPill(spec)?.tone}>
+      {chainTruthPill(spec) && pillWords(spec)}
+    </span>
   ) : adverse ? (
     // T1 reads the word in the event's tone (caution, or the critical red);
     // the legs follow it on a pinned page below sm.
