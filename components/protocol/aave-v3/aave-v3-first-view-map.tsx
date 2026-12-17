@@ -71,6 +71,7 @@ function eventSpine(e: AaveV3Event): SpineColumnProps {
         address: soleFlowAddress(e.flows, ctx.reserveSymbol),
         direction: right ? "right" : "left",
         value,
+        side: ctx.eventType === "borrow" || ctx.eventType === "repay" ? "debt" : "collateral",
       },
     ],
     isLast: false,

@@ -200,7 +200,10 @@ export function CollSurplusClaimCard({
       timestamp: event.timestamp,
       number: eventNumber,
     },
-    spine: { tokens: [{ symbol: d.symbol, direction: "left", value: d.amount, verb: "claimed" }], isLast: !!isLast },
+    spine: {
+      tokens: [{ symbol: d.symbol, direction: "left", value: d.amount, verb: "claimed", side: "collateral" }],
+      isLast: !!isLast,
+    },
     head: {
       sameBlock: {
         off: "No same-block place is stated for this family's events yet.",

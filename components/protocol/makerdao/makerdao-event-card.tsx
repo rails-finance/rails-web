@@ -79,6 +79,7 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
                 symbol: ctx.collateralSymbol,
                 direction: (dink > 0 ? "right" : "left") as "right" | "left",
                 value: Math.abs(dink),
+                side: "collateral" as const,
               },
             ]
           : []),
@@ -96,6 +97,7 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
                 address: soleFlowAddress(event.flows, ilkDebtSymbol(ctx.ilk)),
                 direction: (dart > 0 ? "left" : "right") as "right" | "left",
                 value: Math.abs(debt.value),
+                side: "debt" as const,
               },
             ]
           : []),

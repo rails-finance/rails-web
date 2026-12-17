@@ -73,7 +73,12 @@ function spineTokens(legs: TransmuterEvent[], mytSymbol: string): SpineTokenRow[
   const rows: SpineTokenRow[] = [];
   if (created) {
     const d = created.context.data;
-    rows.push({ symbol: d.syntheticSymbol, direction: "right", value: scaled(d.raw.amount_staked) });
+    rows.push({
+      symbol: d.syntheticSymbol,
+      direction: "right",
+      value: scaled(d.raw.amount_staked),
+      side: "collateral",
+    });
   }
   if (claimed) {
     const d = claimed.context.data;
@@ -82,10 +87,16 @@ function spineTokens(legs: TransmuterEvent[], mytSymbol: string): SpineTokenRow[
         symbol: claimShareSymbol(claimed, mytSymbol),
         direction: "left",
         value: scaled(d.raw.amount_claimed),
+        side: "collateral",
       });
     }
     if (positive(d.raw.amount_unclaimed)) {
-      rows.push({ symbol: d.syntheticSymbol, direction: "left", value: scaled(d.raw.amount_unclaimed) });
+      rows.push({
+        symbol: d.syntheticSymbol,
+        direction: "left",
+        value: scaled(d.raw.amount_unclaimed),
+        side: "collateral",
+      });
     }
   }
   return rows;

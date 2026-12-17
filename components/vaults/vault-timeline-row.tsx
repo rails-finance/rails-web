@@ -166,7 +166,7 @@ export function VaultTimelineRow({
   // actually put in or took out, in the token they think in.
   if (event.assets && (isDeposit || isWithdrawal) && !withheld) {
     const value = Number(event.assets) / Math.pow(10, ad);
-    tokens.push({ symbol: assetSymbol, direction: isDeposit ? "right" : "left", value });
+    tokens.push({ symbol: assetSymbol, direction: isDeposit ? "right" : "left", value, side: "collateral" });
   }
 
   if (movesShares)
@@ -175,6 +175,7 @@ export function VaultTimelineRow({
       address: vaultAddress,
       direction: deltaValue < 0 ? "right" : "left",
       value: Math.abs(deltaValue),
+      side: "collateral",
       ...(isTransfer
         ? {
             badge: "send" as const,

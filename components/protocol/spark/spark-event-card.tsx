@@ -118,6 +118,7 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
               unit: ctx.reserveSymbol,
               fullValue: true,
               verb: kind === "transfer_out" ? SPARK_HEAD_WORDS.legSent : SPARK_HEAD_WORDS.legReceived,
+              side: "collateral" as const,
             },
           ]
         : [
@@ -128,6 +129,10 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
               value: mag,
               unit: ctx.reserveSymbol,
               fullValue: true,
+              // A liquidation's fee to the treasury is a service line: neutral.
+              ...(feeOf
+                ? {}
+                : { side: kind === "borrow" || kind === "repay" ? ("debt" as const) : ("collateral" as const) }),
             },
           ];
 

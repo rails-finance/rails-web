@@ -1,7 +1,7 @@
 "use client";
 
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRightToLine,
   ChartLine,
@@ -44,6 +44,8 @@ import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import type { Tone } from "@/lib/shared/tone";
+import type { RailStrandSide } from "@/lib/shared/rail-map/types";
+import { RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import type { ChangeGlyph } from "@/lib/shared/change-mark";
 
 // ── Icon overrides ──────────────────────────────────────────────────────────
@@ -242,6 +244,12 @@ export interface SpineTokenRow {
    *  move): href, tooltip, and `marked` for the hairline border. Unset draws
    *  the plain amount. */
   amountLink?: SpineAmountLink;
+  /** The position side the flow moves (rails-ops decision 0075, points 6–7):
+   *  the flank's line draws the rail map's strand in that side's colour,
+   *  collateral or deposit blue, debt green, collateral paid in to a deposit
+   *  violet. Unset where the family's data does not state the side: the thin
+   *  neutral line. */
+  side?: RailStrandSide;
 }
 
 /** One leg of a position swap, stacked on the swap node's right flank: the
@@ -271,6 +279,11 @@ export interface SpineWarningLeg {
    *  "right" (the default) for the debt cleared (rails-ops TO-DO-ui-jobs.md
    *  item 408). */
   direction?: "left" | "right";
+  /** A service line's amount (interest applied, a redistribution's share):
+   *  the protocol moved it, no other address acted, so its flank keeps the
+   *  thin neutral line where another address's act draws the cased one
+   *  (rails-ops decision 0075, points 6 and 8). */
+  service?: boolean;
 }
 
 /** The words each flank's legs take in the phone spine view's spoken label,
@@ -1227,6 +1240,10 @@ export function SpineColumn({
     const rateLegBadgedOf = (a: SpineActor) => a !== "owner" && a !== shownActor;
     const left: ReactNode[] = [];
     const right: ReactNode[] = [];
+    // Each flank row's line, parallel to `left` and `right`: the first one's
+    // runs on through the pill cell to the spine.
+    const leftLines: (FlankLine | undefined)[] = [];
+    const rightLines: (FlankLine | undefined)[] = [];
     const flowRows = !effectiveIcon || effectiveIcon === "market" ? (tokens ?? []) : [];
     // Each flank top to bottom in the spine's order (`bottomUp`).
     bottomUp(flowRows).forEach((row, i) => {
@@ -1292,8 +1309,16 @@ export function SpineColumn({
         />
       ) : null;
       (side === "left" ? left : right).push(
-        <PillFlank key={`t${i}`} side={side} amount={amount} icon={icon} notch={row.direction ? undefined : false} />,
+        <PillFlank
+          key={`t${i}`}
+          side={side}
+          amount={amount}
+          icon={icon}
+          notch={row.direction ? undefined : false}
+          line={row.side && row.direction ? { strand: row.side } : undefined}
+        />,
       );
+      (side === "left" ? leftLines : rightLines).push(row.side && row.direction ? { strand: row.side } : undefined);
     });
     // A warning's legs: the collateral taken on the left, the debt cleared on
     // the right, each ringed and stated in the tone.
@@ -1335,8 +1360,10 @@ export function SpineColumn({
             icon={icon}
             notch={SPINE_COLORS[warningTone]}
             data={{ "data-spine-leg": side }}
+            line={leg.service ? undefined : { cased: warningTone }}
           />,
         );
+        (side === "left" ? leftLines : rightLines).push(leg.service ? undefined : { cased: warningTone });
       });
     if (effectiveIcon === "swap" && swapLegs?.length)
       right.push(
@@ -1406,32 +1433,32 @@ export function SpineColumn({
       </div>
     );
     const cells: ReactNode[] = [];
-    // Only a flank's first flow runs a line to the pill; the flows under it
-    // stack in its column, their stub kept as space so the icons align.
-    const stacked = "[&_[data-pill-stub]]:invisible";
+    // Every flow runs its own line to the spine at its row's height, in its
+    // side's strand, its warning casing or the neutral service line
+    // (rails-ops decision 0075, points 6-8).
     for (let k = 0; k < rowsN; k++) {
       cells.push(
-        <div key={`l${k}`} className={`flex min-w-0 justify-end ${k > 0 ? stacked : ""}`}>
+        <div key={`l${k}`} className="flex min-w-0 justify-end">
           {left[k]}
         </div>,
         <div key={`p${k}`} className="relative flex h-7 items-center">
-          {k === 0 && left[k] && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute left-0 top-1/2 h-px"
-              style={{ width: PILL_SPINE_X, backgroundColor: SPINE_INK }}
+          {left[k] && (
+            <FlankLineEl
+              line={leftLines[k]}
+              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2"
+              style={{ width: PILL_SPINE_X }}
             />
           )}
-          {k === 0 && right[k] && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute right-0 top-1/2 h-px"
-              style={{ left: PILL_SPINE_X, backgroundColor: SPINE_INK }}
+          {right[k] && (
+            <FlankLineEl
+              line={rightLines[k]}
+              className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2"
+              style={{ left: PILL_SPINE_X }}
             />
           )}
           {k === 0 && pillEl}
         </div>,
-        <div key={`r${k}`} className={`flex min-w-0 justify-start ${k > 0 ? stacked : ""}`}>
+        <div key={`r${k}`} className="flex min-w-0 justify-start">
           {right[k]}
         </div>,
       );
@@ -1777,15 +1804,80 @@ function NodeRow({ left, glyph, right }: { left?: ReactNode; glyph: ReactNode; r
   );
 }
 
-/** The line from a flank's icon to the pill column (hidden below 640px, where
- *  the flanks sit against the column). */
-function PillStub() {
+/** A flank's line (rails-ops decision 0075, points 6–8): the owner's flow on
+ *  one position side is the rail map's strand in that side's colour; another
+ *  address's act on the position (a warning leg) the map's cased dashes in
+ *  the event's tone; anything else, a service line or a flow whose side the
+ *  family does not state, the thin neutral line. */
+type FlankLine = { strand: RailStrandSide } | { cased: Tone };
+const STRAND_VAR: Record<RailStrandSide, string> = {
+  collateral: "var(--strand-collateral)",
+  debt: "var(--strand-debt)",
+  "paid-in": "var(--strand-paid-in)",
+};
+/** The map's casing (rail-one-drawing.tsx `CASED`): its width, the border
+ *  either side, and the ground's dashes inside. */
+const FLANK_CASED = { w: 5, edge: 1.5, dash: 6, gap: 5 } as const;
+
+function FlankLineEl({
+  line,
+  className = "",
+  style,
+  data,
+}: {
+  line?: FlankLine;
+  className?: string;
+  style?: CSSProperties;
+  data?: Record<string, string>;
+}) {
+  if (line && "cased" in line) {
+    const ink = SPINE_COLORS[line.cased];
+    return (
+      <span
+        aria-hidden
+        className={`block ${className.includes("absolute") ? "" : "relative"} ${className}`}
+        style={{ ...style, height: FLANK_CASED.w, backgroundColor: ink }}
+        data-flank-line="cased"
+        {...data}
+      >
+        <span
+          className="absolute inset-x-0"
+          style={{
+            top: FLANK_CASED.edge,
+            bottom: FLANK_CASED.edge,
+            backgroundImage: `repeating-linear-gradient(90deg, var(--spine-ground, var(--background)) 0 ${FLANK_CASED.dash}px, transparent ${FLANK_CASED.dash}px ${FLANK_CASED.dash + FLANK_CASED.gap}px)`,
+            // Anchored to the viewport, so the dashes run on unbroken from the
+            // stub through the pill cell.
+            backgroundAttachment: "fixed",
+          }}
+        />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden
-      className="h-px shrink-0 max-sm:hidden"
-      style={{ width: PILL_STUB, backgroundColor: SPINE_INK }}
-      data-pill-stub=""
+      className={`block ${className}`}
+      style={{
+        ...style,
+        height: line ? RAIL_STRAND.w : 1,
+        backgroundColor: line ? STRAND_VAR[line.strand] : SPINE_INK,
+      }}
+      data-flank-line={line ? line.strand : "neutral"}
+      {...data}
+    />
+  );
+}
+
+/** The line from a flank's icon to the pill column (hidden below 640px, where
+ *  the flanks sit against the column). */
+function PillStub({ line }: { line?: FlankLine }) {
+  return (
+    <FlankLineEl
+      line={line}
+      className="shrink-0 max-sm:hidden"
+      style={{ width: PILL_STUB }}
+      data={{ "data-pill-stub": "" }}
     />
   );
 }
@@ -1799,12 +1891,14 @@ function PillFlank({
   icon,
   notch,
   data,
+  line,
 }: {
   side: "left" | "right";
   amount: ReactNode;
   icon: ReactNode;
   notch?: string | false;
   data?: Record<string, string>;
+  line?: FlankLine;
 }) {
   const arrow = notch === false ? null : <ArrowFromDot direction={side} size={PILL_NOTCH} color={notch} />;
   return (
@@ -1814,11 +1908,11 @@ function PillFlank({
           {amount}
           {arrow}
           {icon}
-          <PillStub />
+          <PillStub line={line} />
         </>
       ) : (
         <>
-          <PillStub />
+          <PillStub line={line} />
           {icon}
           {arrow}
           {amount}

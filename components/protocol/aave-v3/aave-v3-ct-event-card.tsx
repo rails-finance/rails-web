@@ -206,10 +206,20 @@ export function AaveV3CtEventCard({
               direction: isSupplySwap ? ("right" as const) : ("left" as const),
               value: mag,
               badge: "swap" as const,
+              side: "collateral" as const,
             },
           ]
         : outFlow
-          ? [{ symbol: ctx.reserveSymbol ?? "?", address: reserveAddress, direction: "left" as const, value: mag }]
+          ? [
+              {
+                symbol: ctx.reserveSymbol ?? "?",
+                address: reserveAddress,
+                direction: "left" as const,
+                value: mag,
+                // A liquidation's fee to the treasury is a service line: neutral.
+                ...(feeOf ? {} : { side: "collateral" as const }),
+              },
+            ]
           : isTransfer
             ? [
                 {
@@ -219,6 +229,7 @@ export function AaveV3CtEventCard({
                   direction: kind === "transfer_out" ? ("left" as const) : ("right" as const),
                   value: mag,
                   verb: kind === "transfer_out" ? V3_HEAD_WORDS.legSent : V3_HEAD_WORDS.legReceived,
+                  side: "collateral" as const,
                 },
               ]
             : [
@@ -227,6 +238,10 @@ export function AaveV3CtEventCard({
                   address: reserveAddress,
                   direction: DIRECTION[kind as keyof typeof DIRECTION],
                   value: mag,
+                  side:
+                    kind === "borrow" || kind === "repay" || kind === "bad_debt_written_off"
+                      ? ("debt" as const)
+                      : ("collateral" as const),
                 },
               ];
 

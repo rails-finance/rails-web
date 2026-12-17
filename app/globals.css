@@ -240,6 +240,12 @@
   /* The neutral line's ink (spine-column.tsx `SPINE_INK`); darker in dark
      mode. */
   --spine-ink: rgb(101 115 140);
+  /* A flank's strand on the timeline, the rail map's line for the side the
+     flow moves (decision 0075, point 7; RAIL_STRAND_INK in
+     lib/shared/rail-map/layout.ts). */
+  --strand-collateral: #3b82f6;
+  --strand-debt: #16a34a;
+  --strand-paid-in: #8b5cf6;
 
   /* The two adverse tones (lib/shared/tone.ts): the glyph ink on the spine
      (`--tone-*`) and the text (`--tone-*-text`, the `text-tone-*` utilities),
@@ -317,6 +323,9 @@
 .dark {
   /* Dark mode colors (current theme as dark) */
   --spine-ink: rgb(52 59 76);
+  --strand-collateral: #60a5fa;
+  --strand-debt: #22c55e;
+  --strand-paid-in: #a78bfa;
   --text-link: #4b8df7; /* between blue-400 and -500: 4.92:1 on rb-600, AA on every dark ground */
   --foreground: #ffffff;
 

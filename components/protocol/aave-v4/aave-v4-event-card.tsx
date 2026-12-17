@@ -149,12 +149,29 @@ export function AaveV4EventCard({
           }
         : alsoToggled
           ? {
-              tokens: [{ symbol: sym, address: symAddress, badge: "check", direction: "right", value: amt }],
+              tokens: [
+                {
+                  symbol: sym,
+                  address: symAddress,
+                  badge: "check",
+                  direction: "right",
+                  value: amt,
+                  side: "collateral",
+                },
+              ],
               externalParty: !!extBy,
               isLast: !!isLast,
             }
           : {
-              tokens: [{ symbol: sym, address: symAddress, direction: isIncoming ? "left" : "right", value: amt }],
+              tokens: [
+                {
+                  symbol: sym,
+                  address: symAddress,
+                  direction: isIncoming ? "left" : "right",
+                  value: amt,
+                  side: ctx.eventType === "borrow" || ctx.eventType === "repay" ? "debt" : "collateral",
+                },
+              ],
               externalParty: !!extBy,
               isLast: !!isLast,
             };

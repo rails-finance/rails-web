@@ -77,6 +77,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
       if (debtCp && Math.abs(debtCp.change) >= 0.01)
         legs.push({
           label: L1_WORDS.spine_debt_added,
+          service: true,
           value: Math.abs(debtCp.change),
           symbol: debtSym,
           address: soleFlowAddress(event.flows, debtSym),
@@ -163,6 +164,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
               direction: collDir,
               verb: collDir === "left" ? "withdrawn" : "added",
               value: collVal,
+              side: "collateral" as const,
             },
           ]
         : []),
@@ -174,6 +176,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
               direction: boldDir,
               verb: boldDir === "left" ? "borrowed" : "repaid",
               value: debtVal,
+              side: "debt" as const,
             },
           ]
         : []),
@@ -204,6 +207,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
               direction: dir,
               value: coll,
               verb,
+              side: "collateral" as const,
             },
           ]
         : []),
@@ -216,6 +220,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
               direction: dir,
               value: debt,
               verb,
+              side: "debt" as const,
             },
           ]
         : []),

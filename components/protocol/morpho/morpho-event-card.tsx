@@ -115,6 +115,7 @@ export function MorphoEventCard({ event, isLast, eventNumber }: MorphoEventCardP
                   address: soleFlowAddress(event.flows, sym),
                   direction: DIRECTION[ctx.eventType],
                   value: mag,
+                  side: ctx.eventType === "borrow" || ctx.eventType === "repay" ? "debt" : "collateral",
                 },
               ],
         externalParty: !!extBy,

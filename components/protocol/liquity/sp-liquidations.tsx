@@ -373,7 +373,16 @@ export function LiquityV2DepositLiquidationsRow({ note }: { note: SpLiquidations
   // deposit, as a deposit's legs do.
   const tokens: SpineTokenRow[] =
     gained > ZERO
-      ? [{ symbol: c, address: collAddr, direction: "right", value: units(gained), display: collAmt(gained) }]
+      ? [
+          {
+            symbol: c,
+            address: collAddr,
+            direction: "right",
+            value: units(gained),
+            display: collAmt(gained),
+            side: "paid-in",
+          },
+        ]
       : [];
 
   return (

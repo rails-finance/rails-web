@@ -91,11 +91,13 @@ export function FluidEventCard({ event, isLast, eventNumber, siblings, openedBy 
     symbol: supplySym,
     address: soleFlowAddress(event.flows, ctx.supplySymbol),
     value: Math.abs(colD),
+    side: "collateral" as const,
   };
   const debtRow = {
     symbol: borrowSym,
     address: soleFlowAddress(event.flows, ctx.borrowSymbol),
     value: Math.abs(debtD),
+    side: "debt" as const,
   };
   const tokens =
     isLiq || isNftMove

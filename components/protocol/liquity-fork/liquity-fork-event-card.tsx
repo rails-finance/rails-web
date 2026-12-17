@@ -178,6 +178,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
       address: soleFlowAddress(event.flows, ctx.collateralSymbol),
       direction: collDelta > 0 ? "right" : "left",
       value: Math.abs(collDelta),
+      side: "collateral",
     });
   if (!isWarning && debtMoved)
     tokens.push({
@@ -185,6 +186,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
       address: soleFlowAddress(event.flows, debtSymbol),
       direction: debtDelta > 0 ? "left" : "right",
       value: Math.abs(debtDelta),
+      side: "debt",
     });
   // A redemption's or a liquidation's legs, drawn as nodes on the spine: the
   // collateral that left the Trove below the debt it cleared, on the same
@@ -257,6 +259,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
     if (redist && redist.coll > 0)
       legs.push({
         label: L1_WORDS.from_liquidation,
+        service: true,
         value: redist.coll,
         symbol: ctx.collateralSymbol,
         address: soleFlowAddress(event.flows, ctx.collateralSymbol),
@@ -265,6 +268,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
     if (added >= FORK_DEBT_DUST_FLOAT)
       legs.push({
         label: L1_WORDS.spine_debt_added,
+        service: true,
         value: added,
         symbol: debtSymbol,
         address: soleFlowAddress(event.flows, debtSymbol),
@@ -293,6 +297,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
               direction,
               value: coll,
               verb,
+              side: "collateral" as const,
             },
           ]
         : []),
@@ -305,6 +310,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
               direction,
               value: debt,
               verb,
+              side: "debt" as const,
             },
           ]
         : []),

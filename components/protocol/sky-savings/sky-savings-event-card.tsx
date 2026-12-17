@@ -100,12 +100,14 @@ export function skySpine(c: SkySavingsContext, isLast: boolean): SpineColumnProp
       address: USDS.address,
       direction: kind === "deposit" ? "right" : "left",
       value: units(t.usds),
+      side: "collateral",
     });
     tokens.push({
       symbol: SUSDS.symbol,
       address: SUSDS.address,
       direction: sharesMoved < 0 ? "right" : "left",
       value: Math.abs(sharesMoved),
+      side: "collateral",
     });
   } else if (kind === "received" || kind === "sent") {
     tokens.push({
@@ -115,6 +117,7 @@ export function skySpine(c: SkySavingsContext, isLast: boolean): SpineColumnProp
       direction: kind === "sent" ? "left" : "right",
       value: Math.abs(sharesMoved),
       verb: kind === "sent" ? SKY_T1.legSent : SKY_T1.legReceived,
+      side: "collateral",
     });
   }
   return kind === "self" || tokens.length === 0 ? { icon: "no-change", isLast } : { tokens, isLast };

@@ -843,14 +843,29 @@ const OUT_VERB = /^(withdr|borrow|received|paid out|claimed|redeemed|sent)/i;
 /** A verb on the debt side of an owner's leg. */
 const DEBT_SIDE_VERB = /^(borrow|repa|cleared|debt)/i;
 
+/** A verb on the collateral or deposit side of an owner's leg. */
+const COLL_SIDE_VERB = /^(add|deposit|suppl|withdr|stak|unstak)/i;
+
 /** Net each token's legs: into the position plus, to the wallet minus. The
- *  collateral comes first, so the spine draws it below the debt. */
+ *  collateral comes first, so the spine draws it below the debt. A token
+ *  whose verbs all sit on one side draws that side's strand (rails-ops
+ *  decision 0075, point 7); a claim's, a reward's or a mixed run's, none. */
 function netLegs(aggs: RunAggregate[]): SpineTokenRow[] {
-  const net = new Map<string, { value: number; iconSymbol?: string; debt: boolean }>();
+  const net = new Map<string, { value: number; iconSymbol?: string; debt: boolean; coll: boolean; other: boolean }>();
   for (const agg of aggs) {
-    const cur = net.get(agg.symbol) ?? { value: 0, iconSymbol: agg.iconSymbol, debt: false };
+    const cur = net.get(agg.symbol) ?? {
+      value: 0,
+      iconSymbol: agg.iconSymbol,
+      debt: false,
+      coll: false,
+      other: false,
+    };
     cur.value += OUT_VERB.test(agg.verb) ? -agg.value : agg.value;
-    cur.debt ||= DEBT_SIDE_VERB.test(agg.verb);
+    const debt = DEBT_SIDE_VERB.test(agg.verb);
+    const coll = !debt && COLL_SIDE_VERB.test(agg.verb);
+    cur.debt ||= debt;
+    cur.coll ||= coll;
+    cur.other ||= !debt && !coll;
     net.set(agg.symbol, cur);
   }
   return [...net.entries()]
@@ -861,5 +876,6 @@ function netLegs(aggs: RunAggregate[]): SpineTokenRow[] {
       iconSymbol: v.iconSymbol,
       direction: v.value > 0 ? ("right" as const) : ("left" as const),
       value: Math.abs(v.value),
+      ...(v.other || v.debt === v.coll ? {} : { side: v.debt ? ("debt" as const) : ("collateral" as const) }),
     }));
 }

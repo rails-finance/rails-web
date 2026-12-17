@@ -71,6 +71,7 @@ export function LiquityV1DepositEventCard({
       popover: true,
       value: units(change > ZERO ? change : -change),
       verb: change > ZERO ? "deposited" : "withdrawn",
+      side: "collateral",
     });
   if (eth > ZERO)
     tokens.push({
@@ -80,6 +81,7 @@ export function LiquityV1DepositEventCard({
       popover: true,
       value: units(eth),
       verb: row.operation === "withdrawETHGainToTrove" ? "to Trove" : "claimed",
+      side: "paid-in",
     });
   if (lqty > ZERO)
     tokens.push({

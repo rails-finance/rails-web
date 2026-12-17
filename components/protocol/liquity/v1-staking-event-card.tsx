@@ -70,6 +70,7 @@ export function LiquityV1StakeEventCard({
       popover: true,
       value: units(change > ZERO ? change : -change),
       verb: change > ZERO ? "staked" : "unstaked",
+      side: "collateral",
     });
   if (lusd > ZERO)
     tokens.push({
