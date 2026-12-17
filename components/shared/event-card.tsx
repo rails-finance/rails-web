@@ -52,6 +52,8 @@ import {
   SpineLegsContext,
   useSpineLegsState,
   type SpineColumnProps,
+  type SpineMark,
+  type SpinePill,
 } from "@/components/shared/spine-column";
 import { useRowTarget } from "@/components/shared/row-target";
 import {
@@ -347,6 +349,9 @@ function drawnOf(
   timelineRow: boolean,
   /** The protocol whose disc ends the line, where the timeline has one. */
   discOf: string | null = null,
+  /** The row's kind word, which a setting mark takes as its name where the
+   *  head states none ("Rate to …"). */
+  kindWord?: string,
 ): EventCardDrawn {
   const { event, actor, explainer } = slots;
   // A stand-in card with nothing under its row (a run with no sums) opens
@@ -354,7 +359,25 @@ function drawnOf(
   const bodyless = !event && !slots.sheet && "none" in slots.cells && slots.notes == null && !hasPriceRow(slots.price);
   // A timeline row's word is its node (ui-jobs 1061); an opening or a closing
   // at the list's end closes the line with the end bar below the row.
-  const pill = slots.event && timelineRow ? chainTruthPill(slots.head) : null;
+  const word = slots.event && timelineRow ? chainTruthPill(slots.head) : null;
+  // A row that changes a setting and moves nothing draws its mark in the
+  // word's place (decision 0075): a rate or a delegate's join or leave from
+  // the spine's icon, or the mark the card names.
+  const { spine } = slots;
+  const mark: SpineMark | undefined =
+    spine.mark ??
+    (spine.tokens?.length
+      ? undefined
+      : spine.icon === "rate-change"
+        ? "rate"
+        : spine.icon === "delegate"
+          ? spine.iconDirection === "down"
+            ? "delegate-leave"
+            : "delegate-join"
+          : undefined);
+  const markWords = word?.words || slots.caption || kindWord;
+  const pill: SpinePill | null =
+    slots.event && timelineRow && mark && markWords ? { words: markWords, tone: word?.tone ?? "owner", mark } : word;
   // On a timeline in the protocol's hue the line's last row, whatever it is,
   // ends on the protocol's disc.
   const endDisc = !!pill && slots.spine.isLast && !!slots.event && discOf != null;
@@ -366,7 +389,8 @@ function drawnOf(
     (slots.head.status === "open" || slots.head.status === "close");
   return {
     iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
-    pilled: !!pill,
+    // A mark leaves its words to the phone's caption.
+    pilled: !!pill && !pill.mark,
     endBar,
     endDisc,
     header: slots.event ? (
@@ -534,7 +558,7 @@ function EventCardView(props: EventCardProps) {
     inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
       ? identity.protocol.id
       : null;
-  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf);
+  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind);
   const {
     iconColumn,
     header,

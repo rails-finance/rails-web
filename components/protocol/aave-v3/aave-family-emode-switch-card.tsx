@@ -187,7 +187,8 @@ export function AaveFamilyEmodeSwitchCard({
       timestamp: event.timestamp,
       number: eventNumber,
     },
-    spine: { icon: "rate-change", iconDirection: entering ? "up" : "down", isLast: !!isLast },
+    // The e-mode stack, the switch's mark on the timeline (decision 0075).
+    spine: { icon: "emode", mark: "emode", iconDirection: entering ? "up" : "down", isLast: !!isLast },
     head: page
       ? {
           sameBlock: {

@@ -668,6 +668,17 @@ body {
       var(--spine-disc-l) calc(var(--spine-band-c) * var(--brand-strength, 1)) var(--brand-hue, 0)
     );
   }
+  /* A setting mark (spine-column.tsx, decision 0075): a disc on the
+     timeline's ground that cuts the spine as the pills do, its outline the
+     spine's ink or band, its glyph muted. */
+  .spine-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1.5px solid var(--spine-band, var(--spine-ink));
+    background-color: var(--spine-ground, var(--background));
+  }
   /* The line's end bar under an opening or a closing that ends the list
      (event-card.tsx): 24px across the line, below the row and its body. */
   .spine-end {

@@ -144,6 +144,9 @@ export function AaveV4EventCard({
           // spine and the header's "by …" chip carry that fact instead.
           {
             tokens: [{ symbol: sym, address: symAddress, badge: ctx.enabled ? "check" : "cross" }],
+            // The shield, the switch's mark on the timeline (decision 0075);
+            // the reserve's token stays on the flank.
+            mark: ctx.enabled ? "collateral-on" : "collateral-off",
             externalParty: !!extBy,
             isLast: !!isLast,
           }

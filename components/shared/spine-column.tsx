@@ -22,6 +22,7 @@ import {
   Settings2,
   Shield,
   ShieldAlert,
+  ShieldOff,
   SlidersHorizontal,
   Snowflake,
   Timer,
@@ -54,6 +55,7 @@ import type { ChangeGlyph } from "@/lib/shared/change-mark";
 export type SpineIcon =
   | "warning" // A change the owner did not make: redemption, liquidation (caution/critical tone via warningTone). Draws `warningLegs` as nodes; a triangle only where no leg is known
   | "rate-change" // Interest rate / parameter change (% with up/down arrow)
+  | "emode" // An Aave-family e-mode switch: lucide `layers`, the e-mode membership glyph, with the entering (up) or leaving (down) arrow
   | "delegate" // Delegation change: lucide `user-plus` for a batch-manager join, `user-minus` for a leave (iconDirection), neutral ink
   | "handover" // The position's ownership handed to another account (a MakerDAO give, a Fluid or f(x) NFT transfer, a Frankencoin ownership transfer): lucide `key-round`, neutral ink
   | "external" // Third-party action with nothing to draw (pink user icon) — the FALLBACK for `externalParty`; cards pass the flag, not this
@@ -104,7 +106,19 @@ export interface SpinePill {
   tone: SpinePillTone;
   /** A redemption or a liquidation: the word carries `data-adverse-word`. */
   adverse?: boolean;
+  /** A row that changes a setting and moves nothing draws its mark in the
+   *  word's place (rails-ops decision 0075, settings as marks; ui-jobs 1061):
+   *  the words stand as its tooltip and its name. */
+  mark?: SpineMark;
 }
+
+/** The setting marks: a rate or fee, a delegate's join or leave, an e-mode
+ *  switch, a reserve's collateral switch. */
+export type SpineMark = "rate" | "delegate-join" | "delegate-leave" | "emode" | "collateral-on" | "collateral-off";
+
+/** The setting mark's size: a disc on the timeline's ground, centred on the
+ *  pill column's anchor. */
+const MARK_DISC = 24;
 
 /** The pill's tones: the owner's acts muted words on the timeline's ground
  *  (the pill's fill, which cuts the spine and the flank lines with its round
@@ -392,6 +406,10 @@ export interface SpineColumnProps {
   /** The node alone, no padding above it and no stretch of line below: a
    *  phone note row's node, drawn above its card (note-gap.tsx). */
   bare?: boolean;
+  /** The setting this row changes, where it moves nothing else: its mark
+   *  stands in the word's place (`SpinePill.mark`). Unset, a pure rate or
+   *  delegate row (`icon`) takes its mark from the icon. */
+  mark?: SpineMark;
   /** The event's word as the node (ui-jobs 1061): the pill sits on the spine,
    *  the flows run out to the flanks on plain lines. Set by the event card
    *  for a row whose head states a word; a row with none keeps its glyph. */
@@ -458,6 +476,27 @@ function WarningIcon({ size, color = "var(--tone-caution)" }: { size: number; co
       <path d="M12 17h.01" />
     </svg>
   );
+}
+
+/** A setting mark's glyph, 14px in the muted ink: the % of a rate change,
+ *  the person with a plus or a minus, the e-mode stack, the shield (slashed
+ *  where the reserve stopped counting as collateral). */
+function SettingGlyph({ mark }: { mark: SpineMark }) {
+  const g = { size: 14, strokeWidth: 2, color: "var(--color-rb-500)", "aria-hidden": true } as const;
+  switch (mark) {
+    case "rate":
+      return <RateIcon size={13} />;
+    case "delegate-join":
+      return <UserPlus {...g} />;
+    case "delegate-leave":
+      return <UserMinus {...g} />;
+    case "emode":
+      return <Layers {...g} />;
+    case "collateral-on":
+      return <Shield {...g} />;
+    case "collateral-off":
+      return <ShieldOff {...g} />;
+  }
 }
 
 function RateIcon({ size, color = "var(--color-rb-500)" }: { size: number; color?: string }) {
@@ -1390,7 +1429,7 @@ export function SpineColumn({
           )}
         </span>,
       );
-    else if (effectiveIcon === "rate-change" && iconDirection)
+    else if ((effectiveIcon === "rate-change" || effectiveIcon === "emode") && iconDirection)
       right.push(
         <span key="rate" className="flex h-7 items-center">
           <PillStub />
@@ -1407,7 +1446,21 @@ export function SpineColumn({
         <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
       </div>
     );
-    const word = (
+    const word = pill.mark ? (
+      // The setting's mark in the word's place: the words are its tooltip
+      // and its name.
+      <RevealTip tip={pill.words} className="mx-[2px]">
+        <span
+          role="img"
+          aria-label={pill.words}
+          className="spine-mark"
+          style={{ width: MARK_DISC, height: MARK_DISC }}
+          data-spine-mark={pill.mark}
+        >
+          <SettingGlyph mark={pill.mark} />
+        </span>
+      </RevealTip>
+    ) : (
       <span
         aria-hidden="true"
         className={`spine-pill-word inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs leading-4 ${PILL_TONE[pill.tone]}`}
@@ -1430,7 +1483,7 @@ export function SpineColumn({
           {...nodeAttrs}
         />
         {leadInPill}
-        {warningTip ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
+        {warningTip && !pill.mark ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
         {shownActor !== "owner" && <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: -6, left: -6 }} />}
       </div>
     );
@@ -1504,6 +1557,16 @@ export function SpineColumn({
           ) : undefined,
         );
       }
+      case "emode":
+        return nodeRow(
+          <Layers size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
+          iconDirection ? (
+            <>
+              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+              <span />
+            </>
+          ) : undefined,
+        );
       case "delegate": {
         // A delegation is a people event, not a rate tweak: iconDirection up
         // = join (setInterestBatchManager), down = leave (removeFromBatch).
