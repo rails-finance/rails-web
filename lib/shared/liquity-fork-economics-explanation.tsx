@@ -35,7 +35,7 @@ export interface LiquityForkEconomicsParams {
   shutdown?: BranchShutdownState | null;
 }
 
-/** The Trove's redemptions as Liquity V2 states them: the debt they cleared at
+/** The trove's redemptions as Liquity V2 states them: the debt they cleared at
  *  $1 face against the collateral taken from the trove, valued at the price each
  *  Redemption log emitted, and again at today's branch price. Set by each
  *  fork's economics only when the lifetime flows reconcile. */
