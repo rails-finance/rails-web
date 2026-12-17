@@ -79,6 +79,7 @@ import { splitFirstSentence } from "@/lib/shared/explainer-prose";
 import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { SPINE_DISC } from "@/lib/shared/spine-metrics";
 
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
@@ -1264,7 +1265,7 @@ function EventCardView(props: EventCardProps) {
               // protocol's disc, its mark inside, in the bar's place.
               <div aria-hidden className="spine-end spine-end-disc">
                 <span className="spine-disc" data-spine-node="" data-spine-end="" data-spine-end-disc={discOf}>
-                  <ProtocolGlyph id={discOf} className="h-6 w-6" />
+                  <ProtocolGlyph id={discOf} style={{ width: SPINE_DISC, height: SPINE_DISC }} />
                 </span>
               </div>
             )}

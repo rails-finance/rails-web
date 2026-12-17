@@ -17,11 +17,12 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { SPINE_COLORS, SPINE_INK, type SpineInk } from "@/components/shared/spine-column";
+import { CARD_PAD, SPINE_CELL_TOP, TIMELINE_ROW_GAP } from "@/lib/shared/spine-metrics";
 
 /** How far the line runs out of the foot of a list drawn in part: the reach
- *  of the line into a next row's node (the list's 8px gap, the row's padding
- *  and its column's 16px top padding). */
-const TAIL = 28;
+ *  of the line into a next row's node (the list's gap, the row's padding
+ *  and its column's top padding). */
+const TAIL = TIMELINE_ROW_GAP + CARD_PAD + SPINE_CELL_TOP;
 
 /** The bare gap between the tip's pulsing dot and the line below it. */
 const TIP_GAP = 6;
@@ -153,7 +154,7 @@ export function SpineLine() {
         // Until it is measured (the server's paint), the line runs from the
         // first row's node to near the list's foot, on the spine's x.
         <div
-          className="pointer-events-none absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] -translate-x-1/2 sm:left-[calc(var(--card-pad)+var(--spine-node-x))]"
+          className="pointer-events-none absolute left-[var(--spine-phone-x)] -translate-x-1/2 sm:left-[calc(var(--card-pad)+var(--spine-node-x))]"
           style={{ top: 36, bottom: 24, width: "var(--spine-band-w, 1px)", backgroundColor: ink }}
         />
       ) : (

@@ -48,6 +48,7 @@ import type { Tone } from "@/lib/shared/tone";
 import type { RailStrandSide } from "@/lib/shared/rail-map/types";
 import { RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import type { ChangeGlyph } from "@/lib/shared/change-mark";
+import { SPINE_DISC } from "@/lib/shared/spine-metrics";
 
 // ── Icon overrides ──────────────────────────────────────────────────────────
 
@@ -118,7 +119,7 @@ export type SpineMark = "rate" | "delegate-join" | "delegate-leave" | "emode" | 
 
 /** The setting mark's size: a disc on the timeline's ground, centred on the
  *  pill column's anchor. */
-const MARK_DISC = 24;
+const MARK_DISC = SPINE_DISC;
 
 /** The event word's tones, text alone beside the spine (ui-jobs 1061): the
  *  owner's acts muted, Open positive, Close red, the warnings in their
@@ -133,8 +134,8 @@ export const PILL_TONE: Record<SpinePillTone, string> = {
 };
 
 /** The spine's x inside the pill column, from the pills' left edge: every
- *  row's node sits on one x whatever its pill's width. app/globals.css holds
- *  it as `--spine-inset`. */
+ *  row's node sits on one x whatever its pill's width. For the SVG maths
+ *  only; it mirrors `--spine-inset` (app/globals.css), the one to change. */
 export const PILL_SPINE_X = 14;
 
 /** The setting mark a row draws in its word's place (decision 0075): the

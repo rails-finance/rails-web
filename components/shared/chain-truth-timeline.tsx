@@ -167,6 +167,7 @@ import {
   monthStartTs,
   newestLifeDayBefore,
 } from "@/lib/shared/timeline-segments";
+import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -315,7 +316,7 @@ function SegmentSkeleton({ monthIdx, lifeDays }: { monthIdx: number; lifeDays: R
   const holds = eventsWithin(lifeDays, monthStartTs(monthIdx), monthEndTs(monthIdx));
   const count = Math.max(1, Math.min(SEGMENT_SKELETON_ROWS, holds));
   return (
-    <div data-segment-skeleton={monthIdx} aria-busy="true" className="flex flex-col gap-2">
+    <div data-segment-skeleton={monthIdx} aria-busy="true" className={`flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
       <div className="px-1 text-xs text-rb-500">{monthLabel(monthIdx)}</div>
       {Array.from({ length: count }, (_, i) => (
         <SkeletonBlock key={i} height={SEGMENT_SKELETON_ROW} />
@@ -2397,7 +2398,7 @@ function ChainTruthTimelineBody({
             ) : rows.length > 0 ? (
               <>
                 {segmentNotice && <div className="pb-2">{segmentNotice}</div>}
-                <div className="relative flex flex-col gap-2">
+                <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                   <SpineLine />
                   {/* The top is the NEWEST end, so the only omission that can stand
                 here is the TIP's — drawn when the newest events the page holds
@@ -2626,7 +2627,7 @@ function ChainTruthTimelineBody({
                 says so; the boundary card would state the window's opening,
                 a day after the cut. */}
                 {effectiveBoundary && !tl.isFiltered && !(cut != null && !segments) ? (
-                  <div className="relative flex flex-col gap-2">
+                  <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                     <SpineLine />
                     <TimelineBoundaryCard
                       boundary={effectiveBoundary}
@@ -2640,7 +2641,7 @@ function ChainTruthTimelineBody({
                     {/* The notes stay when a filter hides every event (item 118):
                     they describe the market, not the account. */}
                     {tl.isFiltered && topNotes.length > 0 && (
-                      <div className="relative flex flex-col gap-2">
+                      <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                         <SpineLine />
                         <NoteGap notes={topNotes} datePrefixFor={headDatePrefix} head={{ tip: null }} />
                       </div>

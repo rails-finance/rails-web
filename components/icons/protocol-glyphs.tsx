@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { protocolIconSrc } from "@/lib/shared/protocols";
 
 /**
@@ -1093,7 +1093,15 @@ export function ProtocolIcon({
   return <img src={protocolIconSrc(id)} alt="" className={`${className} rounded-[3px]`} />;
 }
 
-export function ProtocolGlyph({ id, className = "" }: { id: string; className?: string }): ReactNode {
+export function ProtocolGlyph({
+  id,
+  className = "",
+  style,
+}: {
+  id: string;
+  className?: string;
+  style?: CSSProperties;
+}): ReactNode {
   const glyph = GLYPHS[id];
   if (!glyph) return null;
   const geometry = (
@@ -1111,6 +1119,7 @@ export function ProtocolGlyph({ id, className = "" }: { id: string; className?: 
     <svg
       viewBox={glyph.viewBox}
       className={className}
+      style={style}
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"

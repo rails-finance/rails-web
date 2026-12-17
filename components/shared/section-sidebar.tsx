@@ -55,6 +55,7 @@ import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import type { ChainId } from "@/lib/shared/chains";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { barSubjectProv, type BarAccountKind, type CowTradeEvidence } from "@/lib/shared/bar-provenance";
+import { SPINE_DISC, TIMELINE_ROW_GAP } from "@/lib/shared/spine-metrics";
 
 type Declared = TimelineEntryDeclaration & { wallet: string };
 
@@ -121,12 +122,12 @@ export function rowBarSubject(address: string | undefined, chainId: ChainId | un
   return address && chainId != null ? barSubjectOf(address, chainId) : undefined;
 }
 
-/** Two rows this close (the timeline's row gap is 8px) are adjacent. */
-const JOIN_GAP = 16;
+/** Two rows this close (twice the timeline's row gap) are adjacent. */
+const JOIN_GAP = 2 * TIMELINE_ROW_GAP;
 
 /** The product disc's size, and how far above its stretch's first row its
  *  centre stands: in the gap above the row, before the row's node. */
-const DISC = 24;
+const DISC = SPINE_DISC;
 const DISC_LIFT = 4;
 
 interface Stretch {

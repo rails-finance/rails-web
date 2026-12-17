@@ -36,7 +36,7 @@ export function SpineBreakRow() {
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-timeline-filter-gap=""
     >
-      <SpineBreakMark className="absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] top-1/2 -translate-x-1/2 -translate-y-1/2 sm:left-[var(--spine-x)]" />
+      <SpineBreakMark className="absolute left-[var(--spine-phone-x)] top-1/2 -translate-x-1/2 -translate-y-1/2 sm:left-[var(--spine-x)]" />
     </div>
   );
 }

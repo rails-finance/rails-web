@@ -48,6 +48,7 @@ import {
   type MarketNote,
   type NoteRun,
 } from "@/lib/shared/market-note";
+import { SPINE_CELL_FOOT, SPINE_CELL_TOP } from "@/lib/shared/spine-metrics";
 
 /** What a gap holds: a note, the head slot's live notes as one card, a run
  *  of rate notes as one group row, or a protocol change (ui-jobs 448). */
@@ -80,10 +81,11 @@ function withRuns(items: readonly GapItem[]): GapItem[] {
   return out;
 }
 
-/** A note row's height at rest from 640px: the header panel (16px top
- *  padding, a 28px line, 12px bottom) inside the row's padding either side.
- *  The head slot reserves it while the live notes load. */
-const NOTE_HEADER = 16 + 28 + 12;
+/** A note row's height at rest from 640px: the header panel (the spine
+ *  column's top padding, a 28px line, its bottom padding) inside the row's
+ *  padding either side. The head slot reserves it while the live notes load. */
+const NOTE_LINE = 28;
+const NOTE_HEADER = SPINE_CELL_TOP + NOTE_LINE + SPINE_CELL_FOOT;
 export const noteRowHeight = (cardPad: number) => 2 * cardPad + NOTE_HEADER;
 
 /** The spine's x in a row from 640px: the centre of the 2/5 column inside the
@@ -127,7 +129,7 @@ export function NoteGap({
       {tip && (
         <div
           aria-hidden
-          className="absolute left-[calc(50%_+_14px_-_var(--spine-pill-w,28px)/2)] top-0 z-20 -translate-x-1/2 sm:left-[var(--spine-x)]"
+          className="absolute left-[var(--spine-phone-x)] top-0 z-20 -translate-x-1/2 sm:left-[var(--spine-x)]"
         >
           <PulsingDot side={tip} />
         </div>

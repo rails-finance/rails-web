@@ -77,6 +77,7 @@ import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { assetKey } from "@/lib/shared/asset-family";
 import { FocusCountNote } from "@/components/shared/asset-scope-note";
+import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 
 const PAGE = 50;
 /** The most tokens the trades route filters by at once. */
@@ -582,7 +583,7 @@ export function CowWalletView({
             <ProvReceiptsScope registry={registry}>
               <SpineViewProvider>
                 <div
-                  className={`relative flex flex-col gap-2 ${loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}`}
+                  className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS} ${loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}`}
                   data-cow-trades=""
                   // Held hidden until the focus is read and its trades are in, so the
                   // server's unfiltered page does not draw and then vanish.
