@@ -21,7 +21,12 @@ import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import { liquityLineName, liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { FirstViewMapRow, firstViewPanelRoom } from "@/components/shared/first-view/map-row";
-import { FirstViewEvents, firstViewRows, type FirstViewLineEvent } from "@/components/shared/first-view/events";
+import {
+  FirstViewEvents,
+  firstViewRows,
+  type FirstViewLineEvent,
+  type FirstViewRun,
+} from "@/components/shared/first-view/events";
 import { TROVE_MAP_WORDS } from "@/components/trove/TroveFirstView";
 
 /** One of the Trove's events for the side panel (`FirstViewLineEvent`):
@@ -32,16 +37,19 @@ export type TroveLineEvent = FirstViewLineEvent;
 export function LiquityTroveOneMap({
   data,
   events,
+  runs,
   detailHref,
 }: {
   data: Promise<LiquityTroveOne | null>;
   events: readonly TroveLineEvent[];
+  /** The runs the panel groups, as the timeline does. */
+  runs?: readonly FirstViewRun[];
   /** The Trove's whole activity and lifetime flows (`?view=detail`). */
   detailHref: string;
 }) {
   return (
     <PositionMapStripReading data={data}>
-      {(d) => <Drawn one={d} events={events} detailHref={detailHref} />}
+      {(d) => <Drawn one={d} events={events} runs={runs} detailHref={detailHref} />}
     </PositionMapStripReading>
   );
 }
@@ -49,10 +57,12 @@ export function LiquityTroveOneMap({
 function Drawn({
   one,
   events,
+  runs,
   detailHref,
 }: {
   one: LiquityTroveOne;
   events: readonly TroveLineEvent[];
+  runs?: readonly FirstViewRun[];
   detailHref: string;
 }) {
   // Null: the Trove's interchange, chosen by default (a press on it comes
@@ -67,7 +77,7 @@ function Drawn({
   const all = line ? events.filter((e) => e.lines.includes(line)) : events;
   // Beside the map the list fills its height under its heading.
   const room = firstViewPanelRoom(mapH);
-  const rows = useMemo(() => firstViewRows(all, room), [all, room]);
+  const rows = useMemo(() => firstViewRows(all, room, runs), [all, room, runs]);
   // The list's heading names the chosen line; the button under it opens
   // the full timeline filtered to it, or the whole of it.
   const lineName = line ? liquityLineName(line) : null;

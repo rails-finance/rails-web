@@ -10,7 +10,9 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
 import { HOVER_ROW } from "@/lib/shared/ui-grammar";
-import { formatDate, formatDateShortYear } from "@/lib/date";
+import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
+import { settleRunRows } from "@/lib/shared/timeline-chunks";
+import { CountChip } from "@/components/shared/count-chip";
 import { SPINE_COLORS, SpineColumn, type SpineColumnProps } from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
 import { SpineBreakMark } from "@/components/shared/spine-break";
@@ -26,6 +28,21 @@ export interface FirstViewLineEvent {
   spine: SpineColumnProps;
   /** As the timeline's events carry it (`lib/date`'s formatters read it). */
   timestamp: number;
+  /** Its transaction: the group rule counts transactions. */
+  tx?: string;
+  /** Set on a group's row: how many events it holds, the oldest one's
+   *  moment, and the members' ids, newest first. */
+  group?: { count: number; since: number; ids: readonly string[] };
+}
+
+/** A run of like events the panel draws as one row, as the timeline groups
+ *  them (`TimelineRunSpec`, the group rule of rails-ops decision 0039): the
+ *  events it takes, what counts as one act toward the floor, and the row's
+ *  label and spine from its members, newest first. */
+export interface FirstViewRun {
+  match: (e: FirstViewLineEvent) => boolean;
+  actKeyOf?: (e: FirstViewLineEvent) => string;
+  row: (members: readonly FirstViewLineEvent[]) => Pick<FirstViewLineEvent, "label" | "spine">;
 }
 
 /** The panel's rows beside the map: as many of the first `max` as the map's
@@ -33,10 +50,39 @@ export interface FirstViewLineEvent {
  *  `stacked`. */
 export const FIRST_VIEW_ROWS = { min: 3, max: 12, stacked: 5 } as const;
 
-/** The rows the panel takes from `all`: beside the map (`room` set) up to
+/** The rows the panel takes from `all`: its runs grouped as the timeline
+ *  groups them (Miles, 17 Dec 2026), then beside the map (`room` set) up to
  *  `max`, stacked `stacked`. */
-export const firstViewRows = <T,>(all: readonly T[], room: number | null): T[] =>
-  all.slice(0, room == null ? FIRST_VIEW_ROWS.stacked : FIRST_VIEW_ROWS.max);
+export function firstViewRows(
+  all: readonly FirstViewLineEvent[],
+  room: number | null,
+  runs: readonly FirstViewRun[] = [],
+): FirstViewLineEvent[] {
+  const rows = runs.length === 0 ? [...all] : groupRuns(all, runs);
+  return rows.slice(0, room == null ? FIRST_VIEW_ROWS.stacked : FIRST_VIEW_ROWS.max);
+}
+
+function groupRuns(all: readonly FirstViewLineEvent[], runs: readonly FirstViewRun[]): FirstViewLineEvent[] {
+  type Item = { txHash: string; timestamp: number; e: FirstViewLineEvent };
+  const specs = runs.map((run) => ({
+    run,
+    match: (w: Item) => run.match(w.e),
+    actKeyOf: run.actKeyOf ? (w: Item) => run.actKeyOf!(w.e) : undefined,
+  }));
+  const items: Item[] = all.map((e) => ({ txHash: e.tx ?? e.id, timestamp: e.timestamp, e }));
+  return settleRunRows(items, specs, () => true).map((r) => {
+    if (r.kind === "event") return r.event.e;
+    const members = r.events.map((w) => w.e);
+    const newest = members[0];
+    return {
+      ...r.spec.run.row(members),
+      id: `run:${newest.id}`,
+      lines: [...new Set(members.flatMap((m) => m.lines))],
+      timestamp: newest.timestamp,
+      group: { count: members.length, since: members[members.length - 1].timestamp, ids: members.map((m) => m.id) },
+    };
+  });
+}
 
 export function FirstViewEvents({
   rows,
@@ -170,9 +216,13 @@ function MiniTimeline({
                   no map beside it keeps the label at every width. */}
             <span className="hidden min-w-0 flex-1 truncate text-sm text-rb-400 max-md:block lg:block [[data-alone]_&]:block">
               {e.label}
+              {e.group && <CountChip count={e.group.count} />}
             </span>
-            <span className="ml-auto shrink-0 text-xs tabular-nums text-rb-500" title={formatDate(e.timestamp)}>
-              {formatDateShortYear(e.timestamp)}
+            <span
+              className="ml-auto shrink-0 text-xs tabular-nums text-rb-500"
+              title={e.group ? formatDateRange(e.group.since, e.timestamp) : formatDate(e.timestamp)}
+            >
+              {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}
             </span>
           </li>
         ))}
@@ -186,13 +236,23 @@ function MiniTimeline({
 function gapsIn(rows: readonly FirstViewLineEvent[], from: readonly FirstViewLineEvent[] | undefined): Set<string> {
   if (!from) return new Set();
   const at = new Map(from.map((e, i) => [e.id, i]));
+  // A group's row spans its members: newest at its top, oldest at its foot.
+  const top = (e: FirstViewLineEvent) => at.get(e.group ? e.group.ids[0] : e.id);
+  const foot = (e: FirstViewLineEvent) => at.get(e.group ? e.group.ids[e.group.ids.length - 1] : e.id);
   const out = new Set<string>();
   rows.forEach((e, i) => {
-    const a = at.get(rows[i - 1]?.id ?? "");
-    const b = at.get(e.id);
+    const a = i > 0 ? foot(rows[i - 1]) : undefined;
+    const b = top(e);
     if (a != null && b != null && b - a > 1) out.add(e.id);
   });
   return out;
+}
+
+/** A group's days in the date column: "29 Oct – 5 Dec '26", the year on
+ *  both ends where they differ. */
+function shortRange(since: number, until: number): string {
+  const sameYear = new Date(since * 1000).getUTCFullYear() === new Date(until * 1000).getUTCFullYear();
+  return `${sameYear ? formatDayMonth(since) : formatDateShortYear(since)} – ${formatDateShortYear(until)}`;
 }
 
 const MINI_ROW: SpineRowSlot = { target: true, byOwner: true };

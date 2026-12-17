@@ -32,6 +32,7 @@ import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove
 import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/liquity-v2/trove-event-lines";
 import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
+import { liquityT1Caption, liquityT1Words } from "@/lib/liquity/event-prose";
 import { DetailMenu } from "@/components/shared/position-card";
 import { TroveHeadingMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
@@ -77,6 +78,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { LiquityTroveMapStrip } from "@/components/protocol/liquity/liquity-trove-map-strip";
 import type { LiquityTroveOne, LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
 import { LiquityTroveOneMap } from "@/components/protocol/liquity/liquity-trove-one-map";
+import { liquityFirstViewRuns } from "@/lib/liquity/timeline-runs";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
@@ -593,13 +595,20 @@ export default function TroveView({
           return {
             id: e.id,
             lines: troveEventLines(e),
-            label: liquityHeadSpec(e.context.data, coords, null, "row").label,
+            // A head with no kind word (a delegate's join: "Rate to
+            // Summerstone") takes its clauses as the label.
+            label:
+              liquityHeadSpec(e.context.data, coords, null, "row").label ||
+              liquityT1Caption(liquityT1Words(e.context.data)),
             spine: liquitySpine(e, false),
             timestamp: e.timestamp,
+            tx: e.txHash,
           };
         }),
     [liquityEvents],
   );
+  // The panel groups the runs the timeline groups.
+  const lineRuns = useMemo(() => liquityFirstViewRuns(new Map(liquityEvents.map((e) => [e.id, e]))), [liquityEvents]);
   const boundary = useMemo(() => {
     const oldest = tl.sortedEvents[0];
     if (olderCount === 0 || totalEvents == null || !oldest) return null;
@@ -782,7 +791,11 @@ export default function TroveView({
               readBlock={readBlock}
               events={tl.sortedEvents}
               whole={totalEvents == null}
-              map={mapOne ? <LiquityTroveOneMap data={mapOne} events={lineEvents} detailHref={detailHref} /> : null}
+              map={
+                mapOne ? (
+                  <LiquityTroveOneMap data={mapOne} events={lineEvents} runs={lineRuns} detailHref={detailHref} />
+                ) : null
+              }
               mapHref={mapHref}
             />
           </div>
