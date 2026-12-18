@@ -1,4 +1,4 @@
-// LlamaLend market identity from rails-server's roster (ui-jobs 1068).
+// LlamaLend market identity from rails-server's roster.
 // ----------------------------------------------------------------------------
 // GET /api/llamalend/markets serves llamalend_markets: every market the three
 // factories (V1 lend, V1 mint, V2) list, with token identities and chain-read
