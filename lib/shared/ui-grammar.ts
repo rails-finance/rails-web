@@ -577,7 +577,7 @@ export const FIRST_VIEW = {
    *  right from lg, on `split`'s columns, so the glance takes the figures'
    *  edges (Miles, 18 Dec 2026); below lg the glance under the headlines. */
   headlines: "grid grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
-  /** The headlines' own columns: two equal halves of the summary's width,
+  /** The headlines' columns: two equal halves of the summary's width,
    *  so the second starts at the summary's midpoint (Miles, 18 Dec 2026). */
   headlinePair: "grid max-w-3xl grid-cols-2 items-start [&>*]:pr-6",
   /** The glance's cell: under the headlines below lg, the right column from lg. */

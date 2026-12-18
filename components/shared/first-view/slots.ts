@@ -12,9 +12,9 @@ import type { PositionCardDetailSlots, PositionCardHead, PositionCardStatus } fr
 import type { PositionName } from "@/lib/shared/position-name";
 import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
 
-/** The headline row holds three: the glance and two headlines, or three
- *  headlines where a family has no glance. */
-export const FIRST_VIEW_MAX_HEADLINES = 3;
+/** The headline row is the glance and a two-column pair of headlines; a
+ *  family with no glance still draws two. */
+export const FIRST_VIEW_MAX_HEADLINES = 2;
 export const FIRST_VIEW_MAX_FIGURES = 4;
 
 /** The families' units that are names, capitalised in a sentence. */
@@ -155,10 +155,9 @@ const shown = (v: ReactNode | null, unavailable?: true | string): ReactNode =>
  *  and its counters end the info bar. */
 export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstViewFromCard): FirstViewSlots {
   const { headlines: leadIds, figures: figureIds, heading, foot, ...own } = rest;
-  const room = FIRST_VIEW_MAX_HEADLINES - (rest.glance ? 1 : 0);
   const lead = (leadIds ? card.heads.filter((h) => leadIds.includes(h.id)) : card.heads.filter(isAmount)).slice(
     0,
-    room,
+    FIRST_VIEW_MAX_HEADLINES,
   );
   const pool: { id: string; figure: FirstViewFigure }[] = [
     ...card.heads
