@@ -5,7 +5,8 @@
 // (lib/shared/rail-map/shapes/), stacked under headings as stills, each
 // opening the one map for it (`?shape=<key>`). A press on a line opens its
 // sheet, which links to the timeline filtered to it; the page draws no
-// timeline (standard section 3). Made-up wallets only: it reads no route, no
+// timeline (standard section 3). A split route's flush stretch, or its
+// station, lights its rails with it. Made-up wallets only: it reads no route, no
 // chain and no server.
 
 import { useMemo } from "react";
@@ -19,10 +20,11 @@ import {
 } from "@/components/shared/rail-map/rail-one-drawing";
 import { railOneLit } from "@/lib/shared/rail-map/one-map";
 import { railShapeMap } from "@/lib/shared/rail-map/shapes";
-import { railShapeTimelineBox, railShapeTimelineHref } from "@/lib/shared/rail-map/shapes/timeline";
+import { railShapeTimelineBox, railShapeTimelineHref, railShapeTitle } from "@/lib/shared/rail-map/shapes/timeline";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { RAIL_SHAPE_FIXTURES } from "@/lib/shared/rail-map/shapes/fixtures";
 import type { RailShapeFixture } from "@/lib/shared/rail-map/shapes/fixtures/fixture";
+import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 const PATH = "/dev/map-shapes";
@@ -35,6 +37,20 @@ const crop = (size: { w: number; h: number }, w: number) => {
   const z = Math.min(1, w / size.w);
   return { z, place: { w, x: 0, y: 0 }, h: Math.ceil(size.h * z) };
 };
+
+/** What a selection lights: the one map's set, and with a split route's
+ *  flush stretch (chosen, or lit by its station) its rails and their
+ *  icons. */
+function litBy(view: RailOneMapView, sel: string): Set<string> {
+  const lit = railOneLit(view, sel);
+  const flush = [sel, ...lit].filter((x) => x.startsWith("route:"));
+  for (const f of flush)
+    for (const t of view.tracks)
+      if (t.select.startsWith(`${f}:`) && t.select.split(":").length === f.split(":").length + 1) lit.add(t.select);
+  for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
+  lit.delete(sel);
+  return lit;
+}
 
 function Answer({ f }: { f: RailShapeFixture }) {
   const rows: [string, string[]][] = [
@@ -62,6 +78,7 @@ function Key() {
         [railOneLineSwatch("var(--one-debt)", 4), "Debt"],
         [railOneLineSwatch("var(--one-paid)", 4), "Paid in"],
         [railOneLineSwatch("var(--one-lane)", 5), "What the protocol moves"],
+        [railOneLineSwatch("var(--one-lane)", 2), "A service line: settings, interest, fees, a reserve"],
         [railOneCasedSwatch("var(--one-caution)"), "Another address redeemed"],
         [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated"],
         [railOneLineSwatch("var(--one-lane)", 4, "0.1 9", "round"), "Rails cannot see it"],
@@ -82,12 +99,12 @@ export function MapShapesView({ shape }: { shape: string | null }) {
         <RailOneMap
           view={view}
           holder={{ address: f.address, protocol: f.facts.protocol, protocolName: f.facts.protocolName }}
-          lights={(sel, part) => railOneLit(view, sel).has(part)}
+          lights={(sel, part) => litBy(view, sel).has(part)}
           chosen={(sel) => {
             const box = f.facts.timeline ? railShapeTimelineBox(f.facts, sel) : null;
             return (
               <div data-one-chosen={sel}>
-                <RailOneSheetHead title={nameOf(view, sel)} />
+                <RailOneSheetHead title={nameOf(view, sel, railShapeTitle(f.facts, view, sel))} />
                 <p className="text-sm text-rb-500">{f.words}</p>
                 {box && (
                   // A plain link: the fixture's placeholder page, no prefetch.

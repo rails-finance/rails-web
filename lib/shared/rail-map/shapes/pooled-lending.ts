@@ -2,7 +2,7 @@
 // 4.2): a band per account under one health factor; Supply above Debt, joined
 // as one account; Supply, Borrow (two strands, ending on Debt) and repay with
 // aTokens between them; interest from Debt to a split, on to Supply and the
-// treasury; a liquidator repaying Debt and taking Supply through its trunk;
+// treasury, as service lines; a liquidator repaying Debt and taking Supply through its trunk;
 // rewards dotted from Supply. Pure, and imports only types.
 
 import type { RailShapeBand, RailShapeTemplate } from "./types";
@@ -21,9 +21,9 @@ export function railPooledTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     split: "debt",
     flows: [
-      { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "interest" },
-      { id: "to-suppliers", from: { split: true }, to: { slot: "supply" }, label: "to suppliers" },
-      { id: "reserve-factor", from: { split: true }, to: { trunk: "treasury" }, label: "" },
+      { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "interest", service: true },
+      { id: "to-suppliers", from: { split: true }, to: { slot: "supply" }, label: "to suppliers", service: true },
+      { id: "reserve-factor", from: { split: true }, to: { trunk: "treasury" }, label: "", service: true },
       { id: "rewards", from: { slot: "supply" }, to: { trunk: "rewards" }, label: "", dotted: true },
     ],
     taps: [

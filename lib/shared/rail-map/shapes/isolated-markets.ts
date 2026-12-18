@@ -3,7 +3,7 @@
 // Debt, the collateral and Debt joined as one account; Supply, a collateral
 // route per asset and Borrow (two strands, ending on Debt); interest from
 // Debt to a split, back to Supply and on to the market's Reserves where it
-// keeps them. An absorb (Compound V3) takes the collateral into Reserves,
+// keeps them, as service lines. An absorb (Compound V3) takes the collateral into Reserves,
 // which clear the debt, the Absorbers' thin trunk tapping each collateral; a
 // liquidation (Morpho, Lido Lend) moves value between the stations and the
 // Liquidators' trunk. Pure, and imports only types.
@@ -19,12 +19,12 @@ export function railIsolatedTemplate(band: RailShapeBand, section: RailShapeSect
     account: "account",
   }));
   const flows: RailShapeFlowDef[] = [
-    { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "interest" },
-    { id: "supply-rate", from: { split: true }, to: { slot: "supply" }, label: "supply rate" },
+    { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "interest", service: true },
+    { id: "supply-rate", from: { split: true }, to: { slot: "supply" }, label: "supply rate", service: true },
   ];
   const taps: RailShapeTapDef[] = [];
   if (reserves) {
-    flows.push({ id: "spread", from: { split: true }, to: { mech: "reserves" }, label: "" });
+    flows.push({ id: "spread", from: { split: true }, to: { mech: "reserves" }, label: "", service: true });
     for (const c of coll)
       flows.push({ id: `seized-${c.id}`, from: { slot: c.id }, to: { mech: "reserves" }, label: "", act: "absorber" });
     flows.push({

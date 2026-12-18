@@ -2,11 +2,22 @@
 // section 3, "Counts, and where a line leads"): a press opens the line's
 // sheet, which links to the timeline filtered to the line's transactions,
 // in the query the live family pages read (`?box=route:<id>&by=<address>`,
-// lib/liquity-v2/rail-map.ts `liquityRouteTimelineHref`). A line the wallet
-// never used, a flow the protocol moves on its own and a part Rails does not
-// count lead nowhere. Pure, and imports only types.
+// lib/liquity-v2/rail-map.ts `liquityRouteTimelineHref`). A split route's
+// flush stretch leads to both sides, each rail to its own side; a station's
+// settings line to the settings changed there; a dedicated service line to
+// its own transactions. A line the wallet never used, a flow the protocol
+// moves on its own and a part Rails does not count lead nowhere. Pure, and
+// imports only types.
 
-import type { RailShapeFacts } from "./types";
+import type { RailOneMapView } from "../one-map";
+import type { RailShapeBand, RailShapeFacts } from "./types";
+
+const SIDES = new Set(["collateral", "debt", "paid-in"]);
+
+/** The settings the wallet changed on a band's station. */
+const settingsAt = (band: RailShapeBand | undefined, slot: string): string[] => [
+  ...new Set((band?.marks ?? []).filter((m) => m.station === slot).map((m) => m.setting)),
+];
 
 /** The filter a selection names on the timeline ("borrow:weth"), or null
  *  where the line has no transaction of the wallet's to show. */
@@ -18,18 +29,26 @@ export function railShapeTimelineBox(facts: RailShapeFacts, sel: string): string
   if (kind === "route") {
     if (id === "transfers") return facts.outside?.transfers?.used ? id : null;
     if (id === "redeem") return facts.sections.some((s) => s.redeem?.used) ? id : null;
-    const [route, band] = [rest.slice(0, -1).join(":"), rest[rest.length - 1]];
+    // A rail of a split route ends in its side: "borrow:weth:debt".
+    const side = rest.length > 2 && SIDES.has(rest[rest.length - 1]) ? rest[rest.length - 1] : null;
+    const head = side ? rest.slice(0, -1) : rest;
+    const [route, band] = [head.slice(0, -1).join(":"), head[head.length - 1]];
     const r = bandOf(band)?.routes.find((x) => x.kind === route);
-    return r?.used && r.counted !== "not-counted" ? id : null;
+    if (!r?.used || r.counted === "not-counted") return null;
+    if (side && r.assets && !r.assets[side as keyof typeof r.assets]?.length) return null;
+    return id;
   }
   if (kind === "hit") {
     const [actor, band] = rest;
     return bandOf(band)?.acts?.some((a) => a.actor === actor) ? id : null;
   }
-  if (kind === "mark") {
-    const band = rest[rest.length - 1];
-    const setting = rest.slice(0, -1).join(":");
-    return bandOf(band)?.marks?.some((m) => m.setting === setting) ? id : null;
+  if (kind === "setting") {
+    const [slot, band] = rest;
+    return settingsAt(bandOf(band), slot).length ? id : null;
+  }
+  if (kind === "service") {
+    const [svc, band] = rest;
+    return bandOf(band)?.services?.some((x) => x.kind === svc && x.used) ? id : null;
   }
   if (kind === "party") {
     const band = rest[rest.length - 1];
@@ -44,4 +63,20 @@ export function railShapeTimelineBox(facts: RailShapeFacts, sel: string): string
 export function railShapeTimelineHref(place: string, box: string, address: string): string {
   const join = place.includes("?") ? "&" : "?";
   return `${place}${join}box=${encodeURIComponent(`route:${box}`)}&by=${address.toLowerCase()}`;
+}
+
+/** A service line's sheet title: a station's settings line named for the
+ *  settings changed there ("E-Mode and collateral switch"), a dedicated
+ *  line by its name; undefined for any other line. */
+export function railShapeTitle(facts: RailShapeFacts, view: RailOneMapView, sel: string): string | undefined {
+  const [kind, ...rest] = sel.split(":");
+  if (kind === "setting") {
+    const band = facts.sections.flatMap((s) => s.bands).find((b) => b.key === rest[1]);
+    const names = settingsAt(band, rest[0]);
+    const lower = (w: string) => (/^.[a-z]/.test(w) ? w.charAt(0).toLowerCase() + w.slice(1) : w);
+    const words = names.map((w, i) => (i ? lower(w) : w));
+    return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0];
+  }
+  if (kind === "service") return view.lanes.find((l) => l.select === sel)?.label || undefined;
+  return undefined;
 }

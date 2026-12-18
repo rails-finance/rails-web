@@ -30,7 +30,7 @@ export const MORPHO_FIXTURE: RailShapeFixture = {
               { kind: "collateral-wsteth", used: true, assets: { collateral: ["wstETH"] } },
               { kind: "borrow", used: true, assets: { debt: ["WETH"] } },
             ],
-            acts: [{ actor: "liquidator", station: "coll-wsteth" }],
+            acts: [{ actor: "liquidator", station: "coll-wsteth", assets: ["wstETH"] }],
             parties: [
               {
                 role: "Authorized address",
@@ -66,7 +66,7 @@ export const MORPHO_FIXTURE: RailShapeFixture = {
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", used: true } },
+    outside: { transfers: { kind: "transfers", used: true, assets: { own: ["steakUSDC"] } } },
     timeline: "/dev/map-shapes?shape=morpho",
   },
   answer: {
@@ -77,7 +77,10 @@ export const MORPHO_FIXTURE: RailShapeFixture = {
       "deposited USDC in Steakhouse USDC",
       "sent vault shares to another address",
     ],
-    others: ["a liquidator liquidated the wstETH / WETH position", "an authorized address (not counted)"],
+    others: [
+      "a liquidator liquidated the wstETH / WETH position, seizing wstETH",
+      "an authorized address (not counted)",
+    ],
   },
 };
 

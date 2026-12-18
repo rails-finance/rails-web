@@ -40,6 +40,16 @@ export const RAIL_MAP_GRAMMAR = {
    *  icons on a strand, the first `most - 1` and a "+N" pill `more` wide,
    *  its centre `morePast` past the last icon's. */
   crossing: { first: -9, step: 20, icon: 18, most: 3, more: 26, morePast: 24 },
+  /** Two sides leave together, then split (standard section 3): a
+   *  two-strand route leaves its station flush for `flush` west of the
+   *  station column, bends over `bend` and runs to the wallet as one rail
+   *  per side, the rails' edges `gap` apart. */
+  split: { flush: 112, bend: 12, gap: 20 },
+  /** A service line (standard section 3): a station's settings line on a
+   *  row `row` under the station, meeting its node at 45 degrees; a
+   *  dedicated line (Liquity's liquidation reserve) `row` under the band's
+   *  last row; each line's name `label` under it. */
+  service: { row: 26, label: 11 },
   /** Where an actor's line meets a station: a node `node` east of the one
    *  before, its tap's level run `tapRise` above the station's row per
    *  node. */
@@ -52,7 +62,7 @@ export const RAIL_MAP_GRAMMAR = {
    *  how far a name stands off its centre. */
   station: { r: 5, ring: 2, link: 8, edge: 7 },
   /** Strokes: a strand and the step between strands, a flow, an actor's
-   *  thin trunk, a cased act's line. */
+   *  thin trunk and a service line, a cased act's line. */
   stroke: { strand: 4, strandStep: 4, flow: 5, thin: 2, cased: { w: 5, edge: 1.5, dash: "6 5" } },
   /** Arrowheads (length, half width) and a pip's tick. */
   head: { route: [10, 6], flow: [8, 5] },

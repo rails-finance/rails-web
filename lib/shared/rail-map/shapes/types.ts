@@ -36,12 +36,16 @@ export interface RailShapeAct {
   actor: RailShapeActor;
   /** The station it took from (a slot id of the shape). */
   station: string;
+  /** The assets it took out to the other address: the icons on its line. */
+  assets?: string[];
 }
 
-/** A setting that changes a holding's terms. */
+/** A setting the wallet changed on a holding's terms: it rides the
+ *  station's service line (standard section 3, service lines). */
 export interface RailShapeMark {
   setting: string;
-  /** The slot it is set on, or "band" for the band's head. */
+  /** The slot it is set on; an account-wide setting (E-Mode) on the
+   *  account's first slot. */
   station: string;
   on: boolean;
   /** The asset it is set on, where one station holds several. */
@@ -57,9 +61,16 @@ export interface RailShapeParty {
   counted: boolean;
   /** What it can do: "sets this Trove's interest rate". */
   does: string;
-  /** The setting it acts through, where it sets one (its symbol joins
-   *  that setting's group). */
+  /** The setting it acts through, where it sets one. */
   setting?: string;
+}
+
+/** A dedicated service line the band has (Liquity's liquidation reserve):
+ *  whether the wallet used it and the assets that passed. */
+export interface RailShapeService {
+  kind: string;
+  used: boolean;
+  assets?: string[];
 }
 
 /** A band: the unit the protocol keeps apart for the wallet. */
@@ -80,6 +91,7 @@ export interface RailShapeBand {
   acts?: RailShapeAct[];
   marks?: RailShapeMark[];
   parties?: RailShapeParty[];
+  services?: RailShapeService[];
   /** Station names in the protocol's words, by slot id ("Troves"). */
   words?: Record<string, string>;
 }
@@ -159,6 +171,18 @@ export interface RailShapeFlowDef {
   dotted?: true;
   /** Returns under the row into the station it left from (yield back in). */
   under?: true;
+  /** A service line (interest, fees, a reserve factor): thin and muted. */
+  service?: true;
+}
+
+/** A dedicated service line: from the wallet across the protocol bar to a
+ *  trunk, a small icon of the asset at its crossing; where an act takes
+ *  what it carries, on from that trunk to the actor's. */
+export interface RailShapeServiceDef {
+  kind: string;
+  label: string;
+  trunk: string;
+  act?: { actor: RailShapeActor; label: string };
 }
 
 /** An actor's line onto a station, from above, on a node of its own:
@@ -173,6 +197,9 @@ export interface RailShapeTapDef {
   label: string;
   /** Value moves from the trunk into the station (debt repaid). */
   inward?: true;
+  /** What it takes is service-level (a liquidator's compensation): its
+   *  icon small. */
+  small?: true;
 }
 
 /** A band as a shape lays it out: its slots, routes, mechanics and taps. */
@@ -184,6 +211,8 @@ export interface RailShapeTemplate {
   /** The interest split's row, where the band has one. */
   split?: string;
   flows: RailShapeFlowDef[];
+  /** Dedicated service lines, each on a row under the band's last. */
+  services?: RailShapeServiceDef[];
   taps: RailShapeTapDef[];
   /** The actor trunk each act kind meets. */
   actors: Partial<Record<RailShapeActor, string>>;

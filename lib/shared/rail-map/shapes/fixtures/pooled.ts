@@ -36,10 +36,10 @@ export const POOLED_FIXTURE: RailShapeFixture = {
               { kind: "borrow", used: true, assets: { debt: ["USDC"] } },
               { kind: "repay-atokens", used: true },
             ],
-            acts: [{ actor: "liquidator", station: "supply" }],
+            acts: [{ actor: "liquidator", station: "supply", assets: ["WETH"] }],
             marks: [
-              { setting: "E-Mode", station: "band", on: true },
-              { setting: "Collateral", station: "supply", on: true, asset: "WETH" },
+              { setting: "E-Mode", station: "supply", on: true },
+              { setting: "Collateral switch", station: "supply", on: true, asset: "WETH" },
             ],
             parties: [
               {
@@ -56,12 +56,12 @@ export const POOLED_FIXTURE: RailShapeFixture = {
             name: "Prime",
             used: true,
             routes: [{ kind: "supply", used: true, assets: { collateral: ["wstETH"] } }],
-            marks: [{ setting: "E-Mode", station: "band", on: false }],
+            marks: [{ setting: "E-Mode", station: "supply", on: false }],
           },
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", used: true } },
+    outside: { transfers: { kind: "transfers", used: true, assets: { own: ["aEthWETH"] } } },
     timeline: "/dev/map-shapes?shape=pooled",
   },
   answer: {
@@ -70,10 +70,13 @@ export const POOLED_FIXTURE: RailShapeFixture = {
       "supplied four reserves in Core and wstETH in Prime",
       "borrowed USDC in Core",
       "repaid with aTokens",
-      "turned E-Mode on in Core",
-      "uses WETH as collateral",
+      "turned E-Mode on in Core and off in Prime",
+      "switched WETH on as collateral",
       "sent aTokens to another address",
     ],
-    others: ["a liquidator liquidated the Core account", "a credit delegate borrows against this address's supply"],
+    others: [
+      "a liquidator liquidated the Core account, seizing WETH",
+      "a credit delegate borrows against this address's supply",
+    ],
   },
 };

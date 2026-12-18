@@ -1,9 +1,10 @@
 // The CDP shape (rails-ops standards/rail-map-shapes.md section 4.1): a band
 // per collateral branch; the position (one station, both sides), the earning
 // pool, the leftover collateral; Borrow, Earn and the surplus claim; the
-// liquidation offset, the surplus and the interest split east of them;
-// Redemptions and Liquidators tapping the position. Pure, and imports only
-// types.
+// liquidation offset, the surplus and the interest split east of them, the
+// interest's lines service lines; the liquidation reserve's service line to
+// the gas pool, on to the liquidator where one took it; Redemptions and
+// Liquidators tapping the position. Pure, and imports only types.
 
 import type { RailShapeBand, RailShapeSlot, RailShapeTemplate } from "./types";
 
@@ -24,15 +25,24 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     split: "position",
     flows: [
-      { id: "interest", from: { slot: "position" }, to: { split: true }, label: "interest" },
-      { id: "pool-share", from: { split: true }, to: { slot: "pool" }, label: "" },
-      { id: "fee-share", from: { split: true }, to: { trunk: "fees" }, label: "" },
+      { id: "interest", from: { slot: "position" }, to: { split: true }, label: "interest", service: true },
+      { id: "pool-share", from: { split: true }, to: { slot: "pool" }, label: "", service: true },
+      { id: "fee-share", from: { split: true }, to: { trunk: "fees" }, label: "", service: true },
       { id: "offset", from: { slot: "position" }, to: { slot: "pool" }, label: "liquidations", act: "liquidator" },
       { id: "surplus", from: { slot: "position" }, to: { slot: "surplus" }, label: "surplus" },
     ],
+    services: [
+      {
+        kind: "reserve",
+        label: "Liquidation reserve",
+        trunk: "gas-pool",
+        act: { actor: "liquidator", label: "gas compensation" },
+      },
+    ],
     taps: [
       { actor: "redeemer", slot: "position", cased: true, label: "redeemed" },
-      { actor: "liquidator", slot: "position", cased: false, label: "" },
+      // The collateral part of the liquidator's compensation.
+      { actor: "liquidator", slot: "position", cased: true, label: "", small: true },
     ],
     actors: { redeemer: "redemptions", liquidator: "liquidators" },
   };

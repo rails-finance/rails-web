@@ -1,13 +1,14 @@
 // The CDP shape's fixture: a made-up Liquity V2 wallet with three
-// branches, one unused, a redemption against it, a liquidation and a rate
-// delegate. Pure, and imports only types.
+// branches, one unused, a redemption against it, a liquidation that took the
+// liquidation reserve, and a rate delegate. Pure, and imports only types.
 
 import type { RailShapeFixture } from "./fixture";
 
 export const CDP_FIXTURE: RailShapeFixture = {
   key: "cdp",
   name: "CDP · Liquity V2",
-  words: "Three branches, rETH unused; a redemption on WETH, a liquidation on wstETH, a rate delegate on WETH.",
+  words:
+    "Three branches, rETH unused; a redemption on WETH, a liquidation on wstETH that took its liquidation reserve, a rate delegate on WETH.",
   address: "0x9630000000000000000000000000000000000001",
   facts: {
     protocol: "liquity",
@@ -15,6 +16,7 @@ export const CDP_FIXTURE: RailShapeFixture = {
     chainId: 1,
     trunks: [
       { id: "fees", label: "PIL", role: "sink" },
+      { id: "gas-pool", label: "Gas pool", role: "sink" },
       { id: "redemptions", label: "Redemptions", role: "actor" },
       { id: "liquidators", label: "Liquidators", role: "actor" },
     ],
@@ -22,7 +24,7 @@ export const CDP_FIXTURE: RailShapeFixture = {
       {
         shape: "cdp",
         heading: "Branches",
-        trunks: ["fees", "redemptions", "liquidators"],
+        trunks: ["fees", "gas-pool", "redemptions", "liquidators"],
         redeem: { kind: "redeem", used: false },
         bands: [
           {
@@ -33,8 +35,9 @@ export const CDP_FIXTURE: RailShapeFixture = {
               { kind: "borrow", used: true, assets: { collateral: ["WETH"], debt: ["BOLD"] } },
               { kind: "earn", used: true, assets: { collateral: ["WETH"], "paid-in": ["BOLD"] } },
             ],
-            acts: [{ actor: "redeemer", station: "position" }],
+            acts: [{ actor: "redeemer", station: "position", assets: ["WETH"] }],
             marks: [{ setting: "Interest rate", station: "position", on: true }],
+            services: [{ kind: "reserve", used: true, assets: ["WETH"] }],
             parties: [
               {
                 role: "Rate delegate",
@@ -53,14 +56,15 @@ export const CDP_FIXTURE: RailShapeFixture = {
               { kind: "borrow", used: true, assets: { collateral: ["wstETH"], debt: ["BOLD"] } },
               { kind: "claim", used: true, assets: { collateral: ["wstETH"] } },
             ],
-            acts: [{ actor: "liquidator", station: "position" }],
+            acts: [{ actor: "liquidator", station: "position", assets: ["wstETH"] }],
             marks: [{ setting: "Interest rate", station: "position", on: true }],
+            services: [{ kind: "reserve", used: true, assets: ["WETH"] }],
           },
           { key: "reth", symbol: "rETH", used: false, routes: [] },
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", used: true } },
+    outside: { transfers: { kind: "transfers", used: true, assets: { own: ["BOLD"] } } },
     timeline: "/dev/map-shapes?shape=cdp",
   },
   answer: {
@@ -70,11 +74,12 @@ export const CDP_FIXTURE: RailShapeFixture = {
       "deposited BOLD in WETH's Stability Pool, its gains in WETH",
       "claimed wstETH collateral surplus",
       "set an interest rate on both Troves",
+      "put up a WETH liquidation reserve on both Troves",
       "sent BOLD to other addresses",
     ],
     others: [
       "a redeemer redeemed against the WETH Trove",
-      "a liquidator liquidated the wstETH Trove",
+      "a liquidator liquidated the wstETH Trove, taking its liquidation reserve and a share of its wstETH as compensation",
       "a rate delegate sets the WETH Trove's rate",
     ],
   },

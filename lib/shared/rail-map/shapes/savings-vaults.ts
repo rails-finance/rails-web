@@ -1,8 +1,8 @@
 // The savings vaults shape (rails-ops standards/rail-map-shapes.md section
 // 4.4): a band per vault; the shares; Deposit both ways; allocation out to
 // the vault's markets, dotted where Rails does not count it, yield back in
-// and fees out to the curator (or a fee trunk the vaults share). Pure, and
-// imports only types.
+// and fees out to the curator (or a fee trunk the vaults share), the yield
+// and fees as service lines. Pure, and imports only types.
 
 import type { RailShapeBand, RailShapeSection, RailShapeTemplate } from "./types";
 
@@ -17,8 +17,14 @@ export function railVaultsTemplate(band: RailShapeBand, section: RailShapeSectio
     ],
     flows: [
       { id: "allocation", from: { slot: "shares" }, to: { mech: "markets" }, label: "allocation", dotted: true },
-      { id: "yield", from: { mech: "markets" }, to: { slot: "shares" }, label: "yield", under: true },
-      { id: "fees", from: { mech: "markets" }, to: shared ? { trunk: "fees" } : { mech: "curator" }, label: "fees" },
+      { id: "yield", from: { mech: "markets" }, to: { slot: "shares" }, label: "yield", under: true, service: true },
+      {
+        id: "fees",
+        from: { mech: "markets" },
+        to: shared ? { trunk: "fees" } : { mech: "curator" },
+        label: "fees",
+        service: true,
+      },
     ],
     taps: [],
     actors: {},
