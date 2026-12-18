@@ -112,6 +112,10 @@ export interface SpinePill {
    *  word's place (rails-ops decision 0075, settings as marks; ui-jobs 1061):
    *  the words stand as its tooltip and its name. */
   mark?: SpineMark;
+  /** The mark's name where the row's word says more than the setting (a
+   *  supply that also enabled the collateral): the word drops it, the mark
+   *  takes it as its tooltip. */
+  markTip?: string;
 }
 
 /** The setting marks: a rate or fee, a delegate's join or leave, an e-mode
@@ -419,8 +423,13 @@ export interface SpineColumnProps {
   bare?: boolean;
   /** The setting this row changes, where it moves nothing else: its mark
    *  stands in the word's place (`SpinePill.mark`). Unset, a pure rate or
-   *  delegate row (`icon`) takes its mark from the icon. */
+   *  delegate row (`icon`) takes its mark from the icon. A row that also
+   *  moves a token names the setting's part of its word in `markWord`. */
   mark?: SpineMark;
+  /** The part of the row's word the mark stands for ("Enabled as
+   *  collateral" on "Supplied · Enabled as collateral"): the word drops it
+   *  and the mark takes it as its tooltip. */
+  markWord?: string;
   /** The event's word beside the node (ui-jobs 1061): text right of an
    *  unbroken spine, the flows run out to the flanks on plain lines. Set by the event card
    *  for a row whose head states a word; a row with none keeps its glyph. */
@@ -1467,10 +1476,10 @@ export function SpineColumn({
     // (ui-jobs 1061). A setting's mark takes the node and keeps the word as
     // its tooltip too.
     const markEl = pill.mark && (
-      <RevealTip tip={pill.words}>
+      <RevealTip tip={pill.markTip ?? pill.words}>
         <span
           role="img"
-          aria-label={pill.words}
+          aria-label={pill.markTip ?? pill.words}
           className="spine-mark"
           style={{ width: MARK_DISC, height: MARK_DISC }}
           data-spine-mark={pill.mark}

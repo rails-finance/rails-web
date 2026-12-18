@@ -162,6 +162,10 @@ export function AaveV4EventCard({
                   side: "collateral",
                 },
               ],
+              // The supply keeps its word; the shield names the switch
+              // (decision 0075, Miles 18 Dec 2026).
+              mark: "collateral-on",
+              markWord: AAVE_V4_HEAD_WORDS.enabled,
               externalParty: !!extBy,
               isLast: !!isLast,
             }

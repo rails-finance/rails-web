@@ -643,10 +643,15 @@ export function chainTruthCaption(spec: ChainTruthRowSpec): string | undefined {
   return verbs.length ? verbs.join(" + ") : undefined;
 }
 
-/** A pill drops "collateral" from Added and Withdrew: the flank's asset and
- *  its strand carry it (ui-jobs 1061). Filters, headings and the panel keep
- *  the full label. */
-const PILL_VERB: Record<string, string> = { "Added collateral": "Added", "Withdrew collateral": "Withdrew" };
+/** A pill drops "collateral" from Added and Withdrew, and LlamaLend's
+ *  "Removed collateral" reads "Withdrew": the flank's asset and its strand
+ *  carry it (ui-jobs 1061). Filters, headings and the panel keep the full
+ *  label. */
+const PILL_VERB: Record<string, string> = {
+  "Added collateral": "Added",
+  "Withdrew collateral": "Withdrew",
+  "Removed collateral": "Withdrew",
+};
 const pillVerb = (part: string) => PILL_VERB[part] ?? part;
 
 /** The pill's words in full: the label, or a combined adjust's per-axis

@@ -371,8 +371,21 @@ function drawnOf(
   // the spine's icon, or the mark the card names.
   const mark = spineMarkOf(slots.spine);
   const markWords = word?.words || slots.caption || kindWord;
+  // A row that also moves a token keeps its word less the setting's part,
+  // which the mark names.
+  const { markWord } = slots.spine;
+  const restWords =
+    markWord &&
+    markWords
+      ?.split(" · ")
+      .filter((w) => w !== markWord)
+      .join(" · ");
   const pill: SpinePill | null =
-    slots.event && timelineRow && mark && markWords ? { words: markWords, tone: word?.tone ?? "owner", mark } : word;
+    slots.event && timelineRow && mark && markWords
+      ? markWord && restWords
+        ? { words: restWords, tone: word?.tone ?? "owner", mark, markTip: markWord }
+        : { words: markWords, tone: word?.tone ?? "owner", mark }
+      : word;
   // On a timeline in the protocol's hue the line's last row, whatever it is,
   // ends on the protocol's disc.
   const endDisc = !!pill && slots.spine.isLast && !!slots.event && discOf != null;
