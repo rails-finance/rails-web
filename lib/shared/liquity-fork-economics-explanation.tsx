@@ -80,16 +80,23 @@ export function liquityForkEconomicsExplanation(
   const debtSym = sideSymbol(debt, debtSymbol);
   const bullets: ReactNode[] = [];
 
-  if (collateral.lifetimeInflow > DUST || exitedTotal(collateral, valued).amount > DUST) {
+  const redistGain = collateral.received?.[0];
+  if (collateral.lifetimeInflow > DUST || redistGain || exitedTotal(collateral, valued).amount > DUST) {
     const { amount: withdrawnAmt, usd: withdrawnUsd } = exitedTotal(collateral, valued);
     bullets.push(
       <span key="coll-flow">
         {collateral.lifetimeInflow > DUST && (
           <>{fig(collateral.lifetimeInflow, valued ? collateral.lifetimeInflow : null, valued, collSym)} deposited</>
         )}
-        {withdrawnAmt > DUST && (
+        {redistGain && (
           <>
             {collateral.lifetimeInflow > DUST ? ", " : ""}
+            {fig(redistGain.amount, redistGain.usd, valued, collSym)} in redistribution gains
+          </>
+        )}
+        {withdrawnAmt > DUST && (
+          <>
+            {collateral.lifetimeInflow > DUST || redistGain ? ", " : ""}
             {fig(withdrawnAmt, withdrawnUsd, valued, collSym)} withdrawn
           </>
         )}

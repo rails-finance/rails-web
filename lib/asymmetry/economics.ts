@@ -14,13 +14,14 @@
 // Lifetime flows replay the same timeline the page renders below the tower:
 // TroveUpdated emits absolutes, so each event's signed delta is exact
 // arithmetic over two consecutive recorded balances, with redemptions and
-// liquidations kept apart from the voluntary flows. The sums render only when
+// liquidations kept apart from the voluntary flows, and collateral a
+// redistribution added on a touch kept apart from the act's move. The sums render only when
 // the full replay reconciles to the latest recorded balances on both sides —
 // a partial capture must not pose as an all-time history. Positive debt
 // deltas include upfront fees and interest applied at each touch (the
 // V2-family anatomy); the receipts and the note say so.
 
-import { forkDebtMove } from "@/lib/shared/liquity-fork-ops";
+import { forkCollMove, forkDebtMove } from "@/lib/shared/liquity-fork-ops";
 import type { AsymmetryTroveView } from "@/components/protocol/asymmetry/asymmetry-position-card";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAsymmetryEvent } from "@/lib/shared/types/event-shape";
@@ -43,6 +44,7 @@ interface TroveFlows {
   withdrawn: number; // collateral out, voluntary (adjust / close)
   collLiquidated: number; // collateral seized by liquidation
   collRedeemed: number; // collateral exchanged away by redemptions
+  collFromRedist: number; // collateral passed in by redistributions (TroveOperation _collIncreaseFromRedist)
   borrowed: number; // USDaf debt added (draws + upfront fees + applied interest)
   repaid: number; // USDaf repaid, voluntary
   debtLiquidated: number; // USDaf cleared by liquidation
@@ -59,6 +61,7 @@ function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
     withdrawn: 0,
     collLiquidated: 0,
     collRedeemed: 0,
+    collFromRedist: 0,
     borrowed: 0,
     repaid: 0,
     debtLiquidated: 0,
@@ -69,7 +72,11 @@ function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
   for (const ev of events) {
     if (!isAsymmetryEvent(ev)) continue;
     const ctx = ev.context.data;
-    const collDelta = Number(ctx.collDelta) || 0;
+    // The act's collateral move is the net change less what a redistribution
+    // added on the same touch (forkCollMove). That gain is its own leg, so the
+    // flows still reconcile to the recorded balance.
+    const collMove = forkCollMove(ctx);
+    f.collFromRedist += (Number(ctx.collDelta) || 0) - collMove;
     // The act's own debt move (TroveOperation) is what was repaid, redeemed or
     // liquidated; the rest of the net change (upfront fee, interest accrued
     // since the last touch, redistributed debt) is debt added, so the flows
@@ -77,12 +84,12 @@ function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
     const debtMove = forkDebtMove(ctx).value;
     f.borrowed += (Number(ctx.debtDelta) || 0) - debtMove;
     if (ctx.eventType === "liquidate") {
-      f.collLiquidated += Math.abs(Math.min(collDelta, 0));
+      f.collLiquidated += Math.abs(Math.min(collMove, 0));
       f.debtLiquidated += Math.abs(Math.min(debtMove, 0));
       continue;
     }
     if (ctx.eventType === "redeemCollateral") {
-      const taken = Math.abs(Math.min(collDelta, 0));
+      const taken = Math.abs(Math.min(collMove, 0));
       f.collRedeemed += taken;
       f.debtRedeemed += Math.abs(Math.min(debtMove, 0));
       const px = ctx.priceAtBlock?.usd;
@@ -92,8 +99,8 @@ function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
       }
       continue;
     }
-    if (collDelta > 0) f.deposited += collDelta;
-    else f.withdrawn += -collDelta;
+    if (collMove > 0) f.deposited += collMove;
+    else f.withdrawn += -collMove;
     if (debtMove > 0) f.borrowed += debtMove;
     else f.repaid += -debtMove;
   }
@@ -197,9 +204,9 @@ export function computeAsymmetryEconomics(
   const reconciles =
     f != null &&
     flowsReconcile(
-      f.deposited - f.withdrawn - f.collLiquidated - f.collRedeemed,
+      f.deposited + f.collFromRedist - f.withdrawn - f.collLiquidated - f.collRedeemed,
       view.collateral,
-      f.deposited + f.withdrawn + f.collLiquidated + f.collRedeemed,
+      f.deposited + f.collFromRedist + f.withdrawn + f.collLiquidated + f.collRedeemed,
     ) &&
     flowsReconcile(
       f.borrowed - f.repaid - f.debtLiquidated - f.debtRedeemed,
@@ -218,6 +225,13 @@ export function computeAsymmetryEconomics(
     reconciles && amount > DUST ? [line(key, symbol, amount, lifetimeFlowProv(flow, coords), label, flowKind)] : [];
 
   const collExited = flowLine(f?.withdrawn ?? 0, view.collateralType, "coll-withdrawn", "withdrawn");
+  const collReceived = flowLine(
+    f?.collFromRedist ?? 0,
+    view.collateralType,
+    "coll-redist",
+    "redistribution gains",
+    "Redistribution gains",
+  );
   const collLiquidated = [
     ...flowLine(f?.collLiquidated ?? 0, view.collateralType, "coll-liq", "liquidated collateral"),
     ...flowLine(
@@ -235,7 +249,15 @@ export function computeAsymmetryEconomics(
     ...flowLine(f?.debtRedeemed ?? 0, DEBT_SYMBOL, "debt-redeemed", "redeemed debt", "Redeemed", "redeemed"),
   ];
 
-  const contributing = [...collateral, ...debt, ...collExited, ...collLiquidated, ...debtExited, ...debtLiquidated];
+  const contributing = [
+    ...collateral,
+    ...debt,
+    ...collExited,
+    ...collReceived,
+    ...collLiquidated,
+    ...debtExited,
+    ...debtLiquidated,
+  ];
   const valued = contributing.length > 0 && contributing.every((l) => l.usd != null);
 
   const inflow = (amount: number, symbol: string): number => {
@@ -264,6 +286,7 @@ export function computeAsymmetryEconomics(
       interest: null,
       exited: collExited,
       liquidated: collLiquidated,
+      received: collReceived,
       lifetimeInflow: inflow(f?.deposited ?? 0, view.collateralType),
     },
     debt: {
