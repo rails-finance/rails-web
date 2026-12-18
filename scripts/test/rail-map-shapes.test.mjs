@@ -746,3 +746,101 @@ test("the full map's zoom stays inside its floor and cap", async () => {
   const live = railOneZoomBounds({ w: 1700, h: 2500 }, { w: 1400, h: 800 }, true, 1.6, 2.4);
   assert.deepEqual(live, { min: 800 / 2500, max: 2.4 }, "without limits the fitted floor and shared cap stand");
 });
+
+// ── The labels clear of each other at every zoom from the floor to the cap ──
+// Each label's box on the map, as components/shared/rail-map/rail-one-drawing.tsx
+// draws it on the label layer at zoom z. A label's font is `fs(base, floor,
+// cap)` = clamp(floor, base × z, cap) screen px, so on the map it is that
+// over z: under about zoom 0.8 every label sits on its floor and grows as 1/z
+// against the map (`--one-k` = 1/√z scales strokes and stations only). Its
+// width is the layout's per-letter estimate in ems (DM Sans,
+// `railShapeLabelEm`), scaled by 1.1; checked
+// against the page's own text ranges at every shape's opening zoom, it never
+// came out narrower than the drawn text (from 1.02 to 1.36 of it). Its height
+// is 1 em, centred on its line box. The dev page's window names are drawn
+// too (map-shapes-view.tsx): 12 px at any zoom, ending 6 px west of the
+// window's top corner, their baseline 14 px under it.
+const { RAIL_ONE_STATION } = await import("../../lib/shared/rail-map/one-map.ts");
+const { readFileSync } = await import("node:fs");
+const DRAWING = readFileSync(new URL("../../components/shared/rail-map/rail-one-drawing.tsx", import.meta.url), "utf8");
+const NEAR_Z = Number(/export const NEAR_Z = ([\d.]+);/.exec(DRAWING)[1]);
+
+const { railShapeLabelEm: ems } = await import("../../lib/shared/rail-map/shapes/frame.ts");
+
+/** Every label shown at zoom `z`, as a box on the map. */
+function labelBoxes(view, windows, z) {
+  const T = RAIL_MAP_GRAMMAR.type;
+  const em = (t) => Math.min(t.cap, Math.max(t.floor, t.base * z)) / z;
+  const near = z >= NEAR_Z;
+  const out = [];
+  // `x` the anchor, `cy` the line box's centre, `f` the font on the map.
+  const add = (text, x, cy, anchor, f, { bold = false, track = 0 } = {}) => {
+    const w = ems(text, bold) * f + text.length * track * f;
+    const x0 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
+    out.push({ text, x0, x1: x0 + w, y0: cy - f / 2, y1: cy + f / 2 });
+  };
+  const k = 1 / Math.sqrt(z);
+  for (const s of view.stations) {
+    if (!s.label) continue;
+    const f = em(T.name);
+    assert.ok(!s.note, `${s.id}: a station's note is not modelled`);
+    if (s.name) {
+      assert.equal(s.name.side, "above", `${s.id}: only names above are modelled`);
+      // `beside`: its foot the station's edge (× max(1, k)) and 3 px over the point.
+      const foot = s.name.at[1] - RAIL_ONE_STATION.edge * Math.max(1, k) - 3 / z;
+      add(s.label, s.name.at[0], foot - (1.25 * f) / 2, s.name.align ?? "middle", f, { bold: true });
+    } else add(s.label, (s.labelAt ?? s.at)[0], (s.labelAt ?? s.at)[1], s.anchor ?? "middle", f, { bold: true });
+  }
+  for (const b of view.bands) {
+    if (b.bare) continue;
+    assert.ok(b.plain && !b.names, `${b.key}: only a plain band's title is modelled`);
+    add(b.title ?? b.symbol, b.head[0], b.head[1] + 12, "start", em(T.holder), { bold: true });
+  }
+  assert.ok(!view.tracks.some((t) => t.name), "a track's name is not modelled");
+  for (const l of view.lanes)
+    if (l.label && (near || !l.labelNear)) add(l.label, l.labelAt[0], l.labelAt[1], l.anchor ?? "start", em(T.caption));
+  for (const t of view.texts) {
+    assert.ok(!t.along && !t.after && !t.mark && !t.link, `${t.text}: only plain words are modelled`);
+    if (t.near && !near) continue;
+    const caps = t.kind === "caps";
+    add(t.text, t.at[0], t.at[1], t.anchor ?? "middle", caps ? em(T.caps) : em(T.caption), {
+      bold: caps,
+      track: caps ? 0.05 : 0,
+    });
+  }
+  for (const w of windows) {
+    const f = 12 / z;
+    add(w.label, w.box.x - 6 / z, w.box.y + 14 / z - 0.25 * f, "end", f, { bold: true });
+  }
+  return out;
+}
+
+const at = (b) => `[${[b.x0, b.x1, b.y0, b.y1].map(Math.round).join(" ")}]`;
+
+/** The zooms checked: the floor, the near zoom's first step, each tenth
+ *  between, and the cap. */
+const ZOOMS = (() => {
+  const { min, max } = RAIL_MAP_GRAMMAR.zoom;
+  const zs = [min, NEAR_Z + 0.001, max];
+  for (let z = Math.ceil(min * 10) / 10; z < max; z += 0.1) zs.push(Math.round(z * 100) / 100);
+  return [...new Set(zs)].sort((a, b) => a - b);
+})();
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const { view, windows } = railShapeLayout(f.facts);
+  test(`${f.key}: no two labels overlap at any zoom from the floor to the cap`, () => {
+    const hits = [];
+    for (const z of ZOOMS) {
+      // 2 px clear between any two, on screen.
+      const gap = 2 / z;
+      const bs = labelBoxes(view, windows, z);
+      for (let i = 0; i < bs.length; i++)
+        for (let j = i + 1; j < bs.length; j++) {
+          const [a, b] = [bs[i], bs[j]];
+          if (a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.y0 < b.y1 + gap && b.y0 < a.y1 + gap)
+            hits.push(`z ${z}: "${a.text}" ${at(a)} × "${b.text}" ${at(b)}`);
+        }
+    }
+    assert.deepEqual(hits, []);
+  });
+}

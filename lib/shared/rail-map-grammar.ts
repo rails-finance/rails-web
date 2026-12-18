@@ -60,7 +60,8 @@ export const RAIL_MAP_GRAMMAR = {
   /** A wheel (standard section 3, the wheel): one station's hole `r` in
    *  radius, centred on the station column; an account's holdings a row
    *  `gap` apart inside one hoop, closer where more than two would span
-   *  past `span`; each actor's line `tap` from the next where it comes down
+   *  past `span`, farther where their names need the room at the zoom
+   *  floor; each actor's line `tap` from the next where it comes down
    *  into the rim. An isolated market's account draws as one where `lines`
    *  lines meet it, as many as meet Liquity's Troves. */
   wheel: { r: 22, gap: 80, span: 112, tap: 14, lines: 8 },
@@ -88,7 +89,7 @@ export const RAIL_MAP_GRAMMAR = {
   /** The full map's zoom range: never smaller than `min`, never larger than
    *  `max` (Miles, 18 Dec 2026: "stop the zoom from getting too small, so it
    *  fixes at a certain level of small and the same getting larger"). */
-  zoom: { min: 0.4, max: 1.6 },
+  zoom: { min: 0.32, max: 1.6 },
   window: {
     w: 720,
     h: 480,

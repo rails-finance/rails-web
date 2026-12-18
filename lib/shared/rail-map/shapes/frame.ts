@@ -38,7 +38,7 @@ import type {
 } from "../one-map";
 import { railOneDotted, railOneFinish, railOneShift } from "../one-map";
 import { railOneWheel } from "../one-map-wheel";
-import { RAIL_MAP_GRAMMAR as G } from "../../rail-map-grammar";
+import { RAIL_MAP_GRAMMAR as G, type RailMapType } from "../../rail-map-grammar";
 import type {
   RailShapeActor,
   RailShapeAssets,
@@ -108,6 +108,75 @@ const WEST = BAR_E - DX;
 const UNDER = 22;
 /** A route between two stations: its upright this far west of the column. */
 const BACK = 34;
+
+// ── The labels' room at the zoom floor (standard section 3, set in stone).
+// The renderer (components/shared/rail-map/rail-one-drawing.tsx, `fs`) draws
+// a label clamp(floor, base × z, cap) screen px tall, so on the map it is
+// that over z, largest at the floor `G.zoom.min`; the layout keeps every
+// label's room at that size ──
+const ZMIN = G.zoom.min;
+/** A label's size on the map at the floor. */
+const floorSize = (t: RailMapType) => Math.min(t.cap, Math.max(t.floor, t.base * ZMIN)) / ZMIN;
+const NAME = floorSize(G.type.name);
+const CAPTION = floorSize(G.type.caption);
+const HOLDER = floorSize(G.type.holder);
+/** 2 px clear between two labels on screen, at the floor. */
+const CLEAR = 2 / ZMIN;
+/** A station name's foot over its point at the floor (`beside`): the
+ *  station's edge, scaled as a station is (× max(1, 1/√z)), and 3 px. */
+const NAME_FOOT = G.station.edge * Math.max(1, 1 / Math.sqrt(ZMIN)) + 3 / ZMIN;
+/** A station name's line box (`leading-tight`). */
+const NAME_H = 1.25 * NAME;
+/** A route's words: under its line, or a split route's over its upper rail
+ *  and under its lower. */
+const WORD_UNDER = 13;
+const WORD_OVER = 9;
+/** A split route's rails' centres off its row. */
+const APART = G.split.gap / 2 + G.stroke.strand / 2;
+/** How far a station's name rises where a split route comes into it, so
+ *  its foot clears the upper rail's word at the floor. */
+const LIFT = Math.max(0, APART + WORD_OVER + CAPTION / 2 + CLEAR - NAME_FOOT);
+
+/** A label's width in ems in the map's face (DM Sans), letter by letter,
+ *  bold or not, set a tenth wide: never narrower than the page draws it. */
+export function railShapeLabelEm(text: string, bold = false): number {
+  let w = 0;
+  for (const ch of text)
+    w += /[MW]/.test(ch)
+      ? 0.95
+      : /[mw]/.test(ch)
+        ? 0.82
+        : /[Iijl]/.test(ch)
+          ? 0.3
+          : /[ftr]/.test(ch)
+            ? 0.38
+            : /[A-Z]/.test(ch)
+              ? bold
+                ? 0.74
+                : 0.7
+              : /[a-z]/.test(ch)
+                ? bold
+                  ? 0.58
+                  : 0.55
+                : ch === " "
+                  ? 0.25
+                  : 0.6;
+  return 1.1 * w;
+}
+
+/** The wallet's route into a station (a route between two stations aside). */
+const ownRoute = (tpl: RailShapeTemplate, id: string) => tpl.routes.find((r) => r.to === id && !r.back);
+/** Whether a two-strand route comes into the station, split into rails. */
+const splitInto = (tpl: RailShapeTemplate, id: string) => {
+  const r = ownRoute(tpl, id);
+  return !!r && r.sides.length > 1 && !r.toWallet;
+};
+/** How far a station's name reaches over its row at the floor. */
+const nameTop = (tpl: RailShapeTemplate, id: string) =>
+  tpl.slots.find((s) => s.id === id)?.label ? NAME_FOOT + NAME_H + (splitInto(tpl, id) ? LIFT : 0) : 0;
+/** How far its route's words reach under its row at the floor. */
+const wordFoot = (tpl: RailShapeTemplate, id: string) =>
+  ownRoute(tpl, id) ? (splitInto(tpl, id) ? APART : 0) + WORD_UNDER + CAPTION / 2 : 0;
 
 interface SlotAt {
   slot: RailShapeSlot;
@@ -424,6 +493,18 @@ export function railShapeFrame(
       // of its centre. Its actors' lines meet the wheel's rim.
       const wheelDefs = wheelsOf(tpl);
       const wheelOfSlot = (id: string) => wheelDefs.find((w) => w.slots.includes(id));
+      // One holding of a wheel to the next: a wheel step, or room for the
+      // first's words, a route between the two on a line of its own, and
+      // the next one's name, at the floor.
+      const holdStep = (wd: { slots: string[] }, i: number) => {
+        const [a, b] = [wd.slots[i], wd.slots[i + 1]];
+        const back = tpl.routes.some((r) => r.back && [r.to, r.back].includes(a) && [r.to, r.back].includes(b));
+        return Math.max(
+          Math.min(G.wheel.gap, G.wheel.span / (wd.slots.length - 1)),
+          wordFoot(tpl, a) + CLEAR + (back ? CAPTION + CLEAR : 0) + nameTop(tpl, b),
+        );
+      };
+      const spread = (wd: { slots: string[] }) => wd.slots.slice(1).reduce((s, _, i) => s + holdStep(wd, i), 0);
       // How far a slot's lines and names reach above its row: an actor's
       // line per tap (over a wheel's rim), else a split route's upper rail
       // and its name.
@@ -434,32 +515,32 @@ export function railShapeFrame(
             .filter((t) => (wd ? wd.slots : [id]).includes(t.slot) && trunks.has(trunkOf(t) ?? ""))
             .map((t) => t.actor),
         ).size;
-        if (wd)
-          return (
-            Math.min((wd.slots.length - 1) * G.wheel.gap, G.wheel.span) / 2 +
-            2 * G.station.ring +
-            G.station.r +
-            G.tap.rise * actors +
-            20
-          );
+        if (wd) return spread(wd) / 2 + 2 * G.station.ring + G.station.r + G.tap.rise * actors + 20;
         return actors ? G.tap.rise * actors + 20 : 30;
       };
       // A row's step: room for the row's lines under it, and set so the
       // next row's window takes none of this row's lines and this row's
       // window none of the next row's (standard section 3, the cut-outs).
       const posOf = (id: string) => (tpl.positions ?? []).findIndex((p) => p.slots.includes(id));
+      // Never under the room a row's words (or its service lines' names)
+      // and the next row's name take at the floor.
       const step = (i: number, below: number) => {
         const next = tpl.slots[i + 1];
+        const foot = Math.max(wordFoot(tpl, tpl.slots[i].id), below ? below + S.label + CAPTION / 2 : 0);
+        const room = next ? foot + CLEAR + nameTop(tpl, next.id) : 0;
         const [a, z] = [posOf(tpl.slots[i].id), next ? posOf(next.id) : -1];
-        if (a < 0 || z < 0 || a === z) return B.row + below;
-        return Math.max(B.row + below, G.window.h / 2 + Math.max(below + 24, above(next.id)));
+        if (a < 0 || z < 0 || a === z) return Math.max(B.row + below, room);
+        return Math.max(B.row + below, room, G.window.h / 2 + Math.max(below + 24, above(next.id)));
       };
+      // The first row under the band's name, its own name clear of it at
+      // the floor.
+      const first = Math.max(B.first, B.head + 12 + HOLDER / 2 + CLEAR + nameTop(tpl, tpl.slots[0].id));
       // The same between two bands' windows: the band starts low enough that
       // the last window takes none of its lines, and its window none of the
       // last band's.
       if (prev && posOf(tpl.slots[0].id) >= 0) {
         const need =
-          Math.max(prev.centre + G.window.h / 2 + above(tpl.slots[0].id), prev.low + 24 + G.window.h / 2) - B.first;
+          Math.max(prev.centre + G.window.h / 2 + above(tpl.slots[0].id), prev.low + 24 + G.window.h / 2) - first;
         if (need > y) {
           // A section's first band takes its heading (and Redeem row) down with it.
           if (band === section.bands[0]) {
@@ -471,14 +552,14 @@ export function railShapeFrame(
         }
       }
       const Z = y;
-      let sy = Z + B.first;
+      let sy = Z + first;
       const slots: SlotAt[] = tpl.slots.map((slot, i) => {
         const wd = wheelOfSlot(slot.id);
         const taps = wd ? [] : tpl.taps.filter((t) => t.slot === slot.id && trunks.has(trunkOf(t) ?? ""));
         const at = sy;
         if (wd && wd.slots.length > 1) {
           if (slot.id !== wd.slots[wd.slots.length - 1]) {
-            sy = at + Math.min(G.wheel.gap, G.wheel.span / (wd.slots.length - 1));
+            sy = at + holdStep(wd, wd.slots.indexOf(slot.id));
             return { slot, y: at, nodes: [SX], taps };
           }
           let below = 0;
@@ -646,14 +727,21 @@ export function railShapeFrame(
   // ── The trunks' places, east of the bands in rule 9's order ──
   const used = new Set(facts.sections.flatMap((s) => [...sectionTrunks(s)]));
   const order = railShapeTrunkOrder(facts.trunks.filter((t) => used.has(t.id)));
-  // Each further trunk a step on, wider where the two names need it (a
-  // name 7 a letter at zoom 1).
+  // Each trunk's top: Redemptions' at the Redeem row, else its first
+  // band's.
+  const topOf = (id: string) => {
+    const first = list.find((b) => sectionTrunks(b.section).has(id))!;
+    return (id === "redemptions" ? redeemRows.get(first.section) : undefined) ?? first.Z;
+  };
+  // Each further trunk a step on, wider where its name, over its top, would
+  // meet an earlier one's at the floor.
   const TX = new Map<string, number>();
+  const nameW = (t: RailShapeTrunk) => railShapeLabelEm(t.label, true) * NAME;
   order.forEach((t, i) => {
-    const prev = order[i - 1];
-    const x = prev
-      ? TX.get(prev.id)! + Math.max(C.trunkStep, ((prev.label.length + t.label.length) / 2) * 7.5 + 14)
-      : BAND_W + C.trunk;
+    let x = i ? TX.get(order[i - 1].id)! + C.trunkStep : BAND_W + C.trunk;
+    for (const e of order.slice(0, i))
+      if (Math.abs(topOf(e.id) - topOf(t.id)) < NAME_H + CLEAR)
+        x = Math.max(x, TX.get(e.id)! + (nameW(e) + nameW(t)) / 2 + CLEAR);
     TX.set(t.id, x);
   });
 
@@ -760,7 +848,12 @@ export function railShapeFrame(
         shape: "pill",
         ...(stops ? { stops } : {}),
         label: s.slot.label,
-        name: { side: "above", at: [(w ? w.c[0] - w.R - 6 : SX - 12) - room, s.y], align: "end" },
+        // Over a split route's upper rail's word where the route comes in.
+        name: {
+          side: "above",
+          at: [(w ? w.c[0] - w.R - 6 : SX - 12) - room, s.y - (splitInto(tpl, s.slot.id) ? LIFT : 0)],
+          align: "end",
+        },
         symbols: "after",
         ...(idle ? { idle: true as const } : {}),
       });
@@ -825,8 +918,11 @@ export function railShapeFrame(
           ...(w ? { via: stationSel(r.to) } : {}),
         });
         // Its name below the middle, clear of a settings line under `to`;
-        // a wheel's beside the loop.
-        texts.push({ text: r.label, at: [ux - 8, (y0 + y1) / 2 + (w ? -6 : 6)], anchor: "end", group: g, select });
+        // a wheel's beside the loop, on a line of its own under the upper
+        // holding's words.
+        const up = s.y < o.y ? s : o;
+        const ny = w ? up.y + wordFoot(tpl, up.slot.id) + CLEAR + CAPTION / 2 : (y0 + y1) / 2 + 6;
+        texts.push({ text: r.label, at: [ux - 8, ny], anchor: "end", group: g, select });
         continue;
       }
       walletEnds.push({ y: s.y, band: k, select });
@@ -840,7 +936,7 @@ export function railShapeFrame(
         const xf = SX - P.flush;
         const xs = xf - P.bend;
         const xj = P.join;
-        const apart = P.gap / 2 + G.stroke.strand / 2;
+        const apart = APART;
         const both = railStrands(r.sides);
         const look: RailOneLook = state === "used" ? "own" : "idle";
         const dot = railOneDotted(state, rt.counted === "gap");
@@ -906,13 +1002,13 @@ export function railShapeFrame(
           if (word)
             texts.push({
               text: word,
-              at: [xj + P.bend + P.icon + X.icon / 2 + X.name, st.offset < 0 ? yc - 9 : yc + 13],
+              at: [xj + P.bend + P.icon + X.icon / 2 + X.name, st.offset < 0 ? yc - WORD_OVER : yc + WORD_UNDER],
               anchor: "start",
               group: g,
               select: rsel,
             });
         }
-        texts.push({ text: r.label, at: [xf + 6, s.y + 13], anchor: "start", group: g, select });
+        texts.push({ text: r.label, at: [xf + 6, s.y + WORD_UNDER], anchor: "start", group: g, select });
         continue;
       }
       const t: RailOneTrack = {
@@ -936,7 +1032,7 @@ export function railShapeFrame(
       tracks.push(t);
       if (state === "used")
         crossing(icons, rt.assets, r.sides, s.y, { select, group: g, label: r.label, flip: r.toWallet });
-      texts.push({ text: r.label, at: [NAME_X, s.y + 13], anchor: "start", group: g, select });
+      texts.push({ text: r.label, at: [NAME_X, s.y + WORD_UNDER], anchor: "start", group: g, select });
     }
 
     // The service lines from the wallet (standard section 3). Each station
