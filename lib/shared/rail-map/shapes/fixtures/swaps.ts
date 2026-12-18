@@ -14,7 +14,8 @@ const COW: Omit<RailShapeFacts, "sections"> = {
     { id: "settlement", label: "Settlement", role: "sink" },
     { id: "solvers", label: "Solvers", role: "actor", dotted: true },
   ],
-  outside: { uncounted: "Pools and DEX swaps" },
+  // An order paying another address (COW_NOT_COUNTED "to-other-direct").
+  outside: { uncounted: "Pools, DEX swaps and orders paying another address" },
 };
 
 export const SWAPS_FIXTURE: RailShapeFixture = {
@@ -47,7 +48,8 @@ export const SWAPS_FIXTURE: RailShapeFixture = {
             stations: ["direct", "aave"],
             routes: [
               { kind: "trade-direct", used: true, assets: { own: ["USDC"] } },
-              { kind: "trade-aave", used: true, assets: { own: ["USDC"] } },
+              // Aave V4's swap contracts own their orders (COW_NOT_COUNTED "aave-v4").
+              { kind: "trade-aave", used: false, counted: "not-counted" },
             ],
           },
         ],
@@ -57,7 +59,7 @@ export const SWAPS_FIXTURE: RailShapeFixture = {
   },
   answer: {
     holds: ["nothing between trades"],
-    did: ["traded WETH directly", "sold ETH", "traded USDC directly", "traded USDC for Aave"],
+    did: ["traded WETH directly", "sold ETH", "traded USDC directly", "traded USDC for Aave (not counted)"],
     others: ["solvers settled every trade (not counted)"],
   },
 };

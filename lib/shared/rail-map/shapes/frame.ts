@@ -289,6 +289,17 @@ function wheelsOf(tpl: RailShapeTemplate): { id: string; slots: string[] }[] {
     .filter((w) => w.slots.length > 0);
 }
 
+/** A mechanic's end at a station: the node or wheel centre it meets, the
+ *  end of its fan stretch, the wheel's outer radius, where it meets the
+ *  wheel's hole, and the holding it serves inside an account's wheel. */
+interface Fan {
+  node: Pt;
+  at: Pt;
+  r: number;
+  entry?: Pt;
+  via?: string;
+}
+
 interface BandAt {
   section: RailShapeSection;
   band: RailShapeBand;
@@ -315,7 +326,7 @@ interface BandAt {
   /** Each mechanic's end at a station, by `<flow>:<from|to>`: the node or
    *  wheel centre it meets, the end of its fan stretch, and the holding it
    *  serves inside an account's wheel. */
-  fan: Map<string, { node: Pt; at: Pt; r: number; via?: string }>;
+  fan: Map<string, Fan>;
   /** Each dedicated service line's row, by kind. */
   serviceRows: Map<string, number>;
 }
@@ -658,10 +669,16 @@ export function railShapeFrame(
       });
       const wheels: WheelAt[] = wheelDefs.map((wd) => {
         const ys = slots.filter((s) => wd.slots.includes(s.slot.id)).map((s) => s.y);
-        const lone = wd.slots.length === 1;
-        const half = lone ? G.wheel.r : (Math.max(...ys) - Math.min(...ys)) / 2;
-        const c: Pt = [SX, (Math.min(...ys) + Math.max(...ys)) / 2];
+        // Every wheel the Troves' size; an account's holdings keep their
+        // rows round it and bend into its rim.
+        const half = G.wheel.r;
+        // An account's on a whole unit, so its hole's edge stops stand
+        // evenly round it.
+        const mid = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const c: Pt = [SX, wd.slots.length > 1 ? Math.round(mid) : mid];
         const R = half + 2 * G.station.ring + G.station.r;
+        // The actors' rows over the rim and over the highest holding's row.
+        const top = Math.min(c[1] - R, Math.min(...ys) - (2 * G.station.ring + G.station.r));
         // One line per actor, down into the rim side by side.
         const byActor = new Map<RailShapeActor, RailShapeTapDef[]>();
         for (const t of tpl.taps)
@@ -677,7 +694,7 @@ export function railShapeFrame(
             actor,
             defs,
             x: c[0] + (j - (m - 1) / 2) * G.wheel.tap,
-            ty: c[1] - R - G.tap.rise * (m - j),
+            ty: top - G.tap.rise * (m - j),
           })),
         };
       });
@@ -697,7 +714,7 @@ export function railShapeFrame(
       // stub, so a window names each on the stretch it holds; they turn and
       // meet their mechanics only east of every window (standard section 3,
       // the cut-outs).
-      const fan = new Map<string, { node: Pt; at: Pt; r: number; via?: string }>();
+      const fan = new Map<string, Fan>();
       const anchors = new Map<string, { node: Pt; r: number; ends: string[] }>();
       for (const f of flows) {
         if (f.under) continue;
@@ -720,12 +737,23 @@ export function railShapeFrame(
       }
       for (const [id, a] of anchors)
         a.ends.forEach((key, i) => {
-          const dy = (i - (a.ends.length - 1) / 2) * C.fan;
+          const n = a.ends.length;
+          const dy = (i - (n - 1) / 2) * C.fan;
           const slot = key.split(":").slice(2).join(":");
+          // Into a wheel, each at its own point on the hole's east side,
+          // spread over `G.wheel.east` degrees either side of level, the
+          // last run 45 degrees from its row (standard section 3, the wheel).
+          const phi = n > 1 ? ((((2 * i) / (n - 1) - 1) * G.wheel.east) / 180) * Math.PI : 0;
+          const entry: Pt | null = a.r
+            ? [a.node[0] + G.wheel.r * Math.cos(phi), a.node[1] + G.wheel.r * Math.sin(phi)]
+            : null;
           fan.set(key.split(":").slice(0, 2).join(":"), {
             node: a.node,
             r: a.r,
-            at: [a.node[0] + Math.abs(dy), a.node[1] + dy],
+            at: entry
+              ? [entry[0] + Math.abs(a.node[1] + dy - entry[1]), a.node[1] + dy]
+              : [a.node[0] + Math.abs(dy), a.node[1] + dy],
+            ...(entry ? { entry } : {}),
             // An account's holding inside a wheel: its lines name it.
             ...(id.startsWith("wheel:") && wheels.find((w) => `wheel:${w.id}` === id)!.slots.length > 1
               ? { via: slot }
@@ -884,6 +912,25 @@ export function railShapeFrame(
     const slotAt = (id: string) => slots.find((s) => s.slot.id === id)!;
     const stationSel = (id: string) => `station:${id}:${k}`;
     const wheelOf = (id: string) => b.wheels.find((w) => w.slots.includes(id));
+    const accountOf = (id: string) => {
+      const w = wheelOf(id);
+      return w && w.slots.length > 1 ? w : undefined;
+    };
+    // An account's holding comes in on its row and turns for the wheel's
+    // centre at 45 degrees, so it meets the rim on the diagonal (standard
+    // section 3, the wheel); a holding on the centre's row comes straight in.
+    const into = (id: string, y: number): Pt[] => {
+      const w = accountOf(id);
+      if (!w) return [[SX, y]];
+      const run = Math.abs(y - w.c[1]);
+      return run ? [[w.c[0] - run, y], w.c] : [w.c];
+    };
+    /** A wheel's diagonals, from each holding's row to its centre. */
+    const diagonals = (w: WheelAt): [Pt, Pt][] =>
+      w.slots
+        .map((id) => slotAt(id).y)
+        .filter((y) => y !== w.c[1])
+        .map((y) => [[w.c[0] - Math.abs(y - w.c[1]), y], w.c]);
 
     // The stations, in side order, each named before it with its third
     // parties' symbols after the name. A setting draws no symbol: it rides
@@ -919,7 +966,22 @@ export function railShapeFrame(
         if (!wh) return SX - Math.max(12, (G.station.link / 2) * F.km + F.gap + 1);
         const loop = tpl.routes.some((r) => r.back && wh.slots.includes(r.to) && wh.slots.length > 1);
         const ux = wh.c[0] - wh.R - G.wheel.tap - 2;
-        return Math.min(wh.c[0] - rimAt(wh.half) - F.gap - 1, loop ? ux - F.pair - F.gap - 1 : Infinity);
+        let xe = Math.min(wh.c[0] - rimAt(wh.half) - F.gap - 1, loop ? ux - F.pair - F.gap - 1 : Infinity);
+        if (wh.slots.length < 2) return xe;
+        // And clear of the diagonals into the rim at the floor.
+        const yb = slotAt(id).y - liftOf(tpl, id) - NAME_FOOT;
+        const yt = yb - NAME_H;
+        const clear = (x: number) =>
+          diagonals(wh).every(([a, z]) => {
+            const n = Math.ceil(Math.hypot(z[0] - a[0], z[1] - a[1]));
+            for (let i = 0; i <= n; i++) {
+              const q: Pt = [a[0] + ((z[0] - a[0]) * i) / n, a[1] + ((z[1] - a[1]) * i) / n];
+              if (Math.hypot(Math.max(0, q[0] - x), Math.max(0, yt - q[1], q[1] - yb)) < F.gap + F.pair) return false;
+            }
+            return true;
+          });
+        while (!clear(xe)) xe -= 1;
+        return xe;
       };
       const room = ps.length * 18 + back;
       const stops: Pt[] | null =
@@ -932,8 +994,11 @@ export function railShapeFrame(
         id: `${s.slot.id}:${k}`,
         select: sel,
         group: g,
-        at:
-          w && !inAccount
+        // An account's holdings on its column inside the hole, under the
+        // tyre, first to last.
+        at: inAccount
+          ? [SX, w.c[1] + (w.slots.indexOf(s.slot.id) / (w.slots.length - 1) - 0.5) * 2 * w.half]
+          : w
             ? w.c
             : s.nodes.length > 1
               ? [(s.nodes[0] + s.nodes[s.nodes.length - 1]) / 2, s.y]
@@ -961,15 +1026,14 @@ export function railShapeFrame(
           id: `${acc}:${k}`,
           select: `station:${acc}:${k}`,
           group: g,
-          at: [SX, (ss[0].y + ss[ss.length - 1].y) / 2],
+          at: b.wheels.find((w) => w.id === acc)?.c ?? [SX, (ss[0].y + ss[ss.length - 1].y) / 2],
           shape: "pill",
-          // A wheel's: its centre a stop between the first and the last.
+          // A wheel's: its centre a stop between two on the hole's edge.
           stops: b.wheels.some((w) => w.id === acc)
-            ? [
-                [SX, ss[0].y],
-                [SX, (ss[0].y + ss[ss.length - 1].y) / 2],
-                [SX, ss[ss.length - 1].y],
-              ]
+            ? (() => {
+                const w = b.wheels.find((x) => x.id === acc)!;
+                return [[SX, w.c[1] - w.half], w.c, [SX, w.c[1] + w.half]] as Pt[];
+              })()
             : ss.map((s): Pt => [SX, s.y]),
           label: "",
           title: `${ss.map((s) => s.slot.label).join(" and ")}, checked together`,
@@ -992,9 +1056,9 @@ export function railShapeFrame(
         const o = slotAt(r.back);
         const w = wheelOf(r.to);
         // Inside a wheel: a loop hugging its rim's west side, out of it and
-        // back in either side of its centre.
+        // back in either side of its centre, between the diagonals.
         const ux = w ? w.c[0] - w.R - G.wheel.tap - 2 : SX - BACK;
-        const [y0, y1] = w ? [w.c[1] - G.wheel.tap, w.c[1] + G.wheel.tap] : [s.y, o.y];
+        const [y0, y1] = w ? [w.c[1] - w.half / 2, w.c[1] + w.half / 2] : [s.y, o.y];
         tracks.push({
           route: id,
           select,
@@ -1019,6 +1083,8 @@ export function railShapeFrame(
         continue;
       }
       walletEnds.push({ y: s.y, band: k, select });
+      // A line into an account's wheel names the holding it serves.
+      const held = accountOf(r.to) ? { via: stationSel(r.to) } : {};
       if (r.sides.length > 1 && !r.toWallet) {
         // Two sides leave together, then split (standard section 3): one
         // line of both strands from the wallet across the protocol bar,
@@ -1026,7 +1092,10 @@ export function railShapeFrame(
         // icon at its west end, nearest the bar; the flush stretch into the
         // station, pressed for both sides.
         const P = G.split;
-        const xf = SX - P.flush;
+        // Into an account's wheel, flush from where its diagonal starts at
+        // the latest.
+        const turn = into(r.to, s.y);
+        const xf = Math.min(SX - P.flush, turn[0][0]);
         const xs = xf - P.bend;
         const xj = P.join;
         const apart = APART;
@@ -1051,12 +1120,10 @@ export function railShapeFrame(
           select,
           group: g,
           look,
-          points: [
-            [xf, s.y],
-            [SX, s.y],
-          ],
+          points: turn[0][0] === xf ? (turn.length > 1 ? turn : [[xf, s.y], ...turn]) : [[xf, s.y], ...turn],
           strands: both,
           ...dot,
+          ...held,
         });
         for (const st of both) {
           const side = st.side;
@@ -1101,6 +1168,7 @@ export function railShapeFrame(
               group: g,
               select: rsel,
               near: true,
+              ...(lit ? { ink: side } : {}),
             });
         }
         // The route's name between its rails, past their icons' room: clear
@@ -1120,23 +1188,26 @@ export function railShapeFrame(
         select,
         group: g,
         look: state === "used" ? "own" : "idle",
-        points: r.toWallet
-          ? [
-              [SX, s.y],
-              [WEST, s.y],
-            ]
-          : [
-              [WEST, s.y],
-              [SX, s.y],
-            ],
+        points: r.toWallet ? [...into(r.to, s.y)].reverse().concat([[WEST, s.y]]) : [[WEST, s.y], ...into(r.to, s.y)],
         ...strands,
         pill: [X.first, s.y],
         ...railOneDotted(state, rt.counted === "gap"),
+        ...held,
       };
       tracks.push(t);
       if (state === "used")
         crossing(icons, rt.assets, r.sides, s.y, { select, group: g, label: r.label, flip: r.toWallet });
-      texts.push({ text: r.label, at: [NAME_X, s.y + WORD_UNDER], anchor: "start", group: g, select, near: true });
+      // A used one-side line's name in its side's ink (Miles, 18 Dec 2026).
+      const ink = state === "used" && r.sides.length === 1 ? { ink: r.sides[0] } : {};
+      texts.push({
+        text: r.label,
+        at: [NAME_X, s.y + WORD_UNDER],
+        anchor: "start",
+        group: g,
+        select,
+        near: true,
+        ...ink,
+      });
     }
 
     // The service lines from the wallet (standard section 3). Each station
@@ -1339,8 +1410,9 @@ export function railShapeFrame(
         ) as Pt[];
       }
       const same = (u: Pt, v: Pt) => u[0] === v[0] && u[1] === v[1];
-      if (fa && !same(fa.node, points[0])) points = [fa.node, ...points];
-      if (fz && !same(fz.node, points[points.length - 1])) points = [...points, fz.node];
+      const inner = (e: Fan) => e.entry ?? e.node;
+      if (fa && !same(inner(fa), points[0])) points = [inner(fa), ...points];
+      if (fz && !same(inner(fz), points[points.length - 1])) points = [...points, inner(fz)];
       const viaSlot = fa?.via ?? fz?.via;
       const trunk = "trunk" in f.to ? f.to.trunk : "trunk" in f.from ? f.from.trunk : null;
       if (trunk) meet(trunk, "trunk" in f.to ? points[points.length - 1][1] : points[0][1], band.used);
@@ -1423,9 +1495,19 @@ export function railShapeFrame(
         anchor: cap.anchor,
         labelNear: true,
         ...(f.act && hit && tpl.actors[f.act] ? { via: `station:trunk:${tpl.actors[f.act]}` } : via),
+        ...(f.act && hit ? { labelInk: TONE[f.act] } : {}),
       };
       (f.act ? actLanes : trunk ? intoTrunks : service).push(lane);
     }
+
+    // An act's icons by the position (Miles, 18 Dec 2026): on its line's
+    // level run just past its name, which stands over the run from `x`.
+    const afterName = (x: number, label: string, small: boolean, i: number) =>
+      x +
+      8 +
+      (label ? railShapeLabelEm(label, true) * N.caption + N.gap : 0) +
+      (small ? 6 : G.crossing.icon / 2) * N.km +
+      i * G.crossing.step;
 
     // The actors' lines: each from its trunk along a row above the station,
     // down onto a node of its own; thin where it carries no value, cased
@@ -1461,7 +1543,7 @@ export function railShapeFrame(
           labelAt: [x + 8, ty - 9],
           anchor: "start",
           labelNear: true,
-          ...(n ? { via: `station:trunk:${trunk}` } : {}),
+          ...(n ? { via: `station:trunk:${trunk}`, labelInk: TONE[t.actor] } : {}),
         });
         // What the act took out to the other address, its icons on the
         // line short of the trunk (small where it is service-level).
@@ -1474,7 +1556,7 @@ export function railShapeFrame(
               select: hitSel(t.actor),
               group: g,
               line: hitSel(t.actor),
-              at: [tx - (t.small ? 16 : 22) - i * G.crossing.step, ty],
+              at: [afterName(x, t.label, !!t.small, i), ty],
               symbol,
               words: `${symbol}, ${t.label || t.actor}`,
               ...(t.small ? { small: true as const, art: true as const } : {}),
@@ -1513,7 +1595,7 @@ export function railShapeFrame(
           labelAt: [wt.x + 8, wt.ty - 9],
           anchor: "start",
           labelNear: true,
-          ...(n ? { via: `station:trunk:${trunk}` } : {}),
+          ...(n ? { via: `station:trunk:${trunk}`, labelInk: TONE[wt.actor] } : {}),
         });
         if (n && !inwardOnly)
           acts
@@ -1523,7 +1605,7 @@ export function railShapeFrame(
                 select: hitSel(wt.actor),
                 group: g,
                 line: hitSel(wt.actor),
-                at: [tx - (small ? 16 : 22) - i * G.crossing.step, wt.ty],
+                at: [afterName(wt.x, label, small, i), wt.ty],
                 symbol,
                 words: `${symbol}, ${label || wt.actor}`,
                 ...(small ? { small: true as const, art: true as const } : {}),
@@ -1783,7 +1865,8 @@ export function railShapeFrame(
   let annex: Pt | undefined;
   if (out?.uncounted && annexY != null) {
     annex = [BAR_X - H.out, annexY];
-    texts.push({ text: out.uncounted, at: [annex[0] - 12, annex[1]], anchor: "end", group: null });
+    // Clear of the dotted link's end at the floor.
+    texts.push({ text: out.uncounted, at: [annex[0] - 14, annex[1]], anchor: "end", group: null });
   }
   const tr = out?.transfers;
   if (tr && trY != null) {

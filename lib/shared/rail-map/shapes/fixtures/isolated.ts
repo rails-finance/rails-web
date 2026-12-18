@@ -13,12 +13,16 @@ export const ISOLATED_FIXTURE: RailShapeFixture = {
     protocol: "compound",
     protocolName: "Compound",
     chainId: 1,
-    trunks: [{ id: "absorbers", label: "Absorbers", role: "actor" }],
+    trunks: [
+      { id: "absorbers", label: "Absorbers", role: "actor" },
+      // Reward claims are not counted (COMPOUND_NOT_COUNTED): dotted.
+      { id: "rewards", label: "Rewards", role: "rewards", dotted: true },
+    ],
     sections: [
       {
         shape: "isolated",
         heading: "Ethereum",
-        trunks: ["absorbers"],
+        trunks: ["absorbers", "rewards"],
         bands: [
           {
             key: "cusdcv3",
@@ -47,7 +51,11 @@ export const ISOLATED_FIXTURE: RailShapeFixture = {
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", used: false } },
+    outside: {
+      transfers: { kind: "transfers", used: false },
+      // Absorbing other accounts (COMPOUND_NOT_COUNTED).
+      uncounted: "Absorbing other accounts",
+    },
     timeline: "/dev/map-shapes?shape=isolated",
   },
   answer: {

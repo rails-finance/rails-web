@@ -436,10 +436,13 @@ test("value leaving for another address has a line to flow to, with its icons", 
   // Off the wallet bar's west side, to Other addresses.
   assert.equal(line.points[0][0], cdp.hub.bar.x);
   assert.ok(line.points.at(-1)[0] < cdp.hub.bar.x && tr.at[0] < cdp.hub.bar.x);
-  // A redeemer's take, on its line to Redemptions.
+  // A redeemer's take, on its line to Redemptions, by the Troves past the
+  // line's name (Miles, 18 Dec 2026).
   const red = icon(cdp, "hit:redeemer:weth", "WETH");
-  const redX = cdp.stations.find((s) => s.select === "station:trunk:redemptions").at[0];
-  assert.ok(red && !red.small && red.at[0] < redX && redX - red.at[0] < 40);
+  const troves = cdp.stations.find((s) => s.select === "station:position:weth").at[0];
+  const tap = cdp.lanes.find((l) => l.id === "tap:redeemer:position:weth");
+  assert.ok(red && !red.small && red.at[0] > tap.labelAt[0] && red.at[0] - troves < 200);
+  assert.ok(tap.points.some((p) => p[1] === red.at[1]));
   // A liquidator's collateral compensation: small, on its line to Liquidators.
   assert.ok(icon(cdp, "hit:liquidator:wsteth", "wstETH").small);
   // Pooled and Morpho: the seized collateral on the liquidator's line.
@@ -454,19 +457,35 @@ test("pooled lending: Supply above Debt, joined as one account; Borrow two stran
   const sup = view.stations.find((x) => x.select === "station:supply:core");
   const debt = view.stations.find((x) => x.select === "station:debt:core");
   assert.ok(sup.at[1] < debt.at[1]);
-  // The account is one wheel: a stop on each holding's row and one at its
-  // centre between them.
+  // The account is one wheel the Troves' size: its centre a stop between two
+  // on the hole's edge, Supply and Debt on its column inside.
   const acc = view.stations.find((x) => x.select === "station:account:core");
   assert.ok(acc.wheel);
-  assert.deepEqual(acc.stops, [sup.at, [sup.at[0], (sup.at[1] + debt.at[1]) / 2], debt.at]);
+  const [cx, cy] = acc.at;
+  const { r } = RAIL_MAP_GRAMMAR.wheel;
+  assert.deepEqual(acc.stops, [[cx, cy - r], acc.at, [cx, cy + r]]);
+  for (const st of [sup, debt]) assert.ok(st.at[0] === cx && Math.abs(st.at[1] - cy) <= r);
   const borrow = view.tracks.find((t) => t.route === "borrow:core");
   assert.deepEqual(
     borrow.strands.map((s) => s.side),
     ["collateral", "debt"],
   );
-  // Into the wheel on Debt's row, then on to its centre.
-  assert.equal(borrow.points.at(-2)[1], debt.at[1]);
-  assert.deepEqual(borrow.points.at(-1), acc.at);
+  // Supply in on its row above the wheel, Borrow on Debt's under it, each
+  // turning for the centre at 45 degrees outside the rim.
+  const rim = r + 2 * RAIL_MAP_GRAMMAR.station.ring + RAIL_MAP_GRAMMAR.station.r;
+  const supply = view.tracks.find((t) => t.route === "supply:core");
+  for (const [t, side] of [
+    [supply, -1],
+    [borrow, 1],
+  ]) {
+    const [a, b, z] = t.points.slice(-3);
+    assert.deepEqual(z, acc.at, `${t.route}: on to the centre`);
+    assert.equal(a[1], b[1], `${t.route}: level on its row`);
+    assert.equal(Math.sign(b[1] - cy), side, `${t.route}: its row`);
+    assert.ok(Math.abs(Math.abs(z[0] - b[0]) - Math.abs(z[1] - b[1])) < 1e-9, `${t.route}: 45 degrees`);
+    assert.ok(Math.hypot(b[0] - cx, b[1] - cy) > rim, `${t.route}: the turn outside the rim`);
+    assert.equal(t.via, `station:${side < 0 ? "supply" : "debt"}:core`);
+  }
   assert.ok(view.parties.some((p) => p.station === "station:debt:core" && p.role === "Credit delegate"));
 });
 
@@ -478,9 +497,22 @@ test("isolated markets: collateral between Supply and Debt, joined to Debt; Supp
   // Trove) is a wheel; Supply stands apart from it.
   const acc = view.stations.find((x) => x.select === "station:account:cusdcv3");
   assert.ok(acc.wheel);
-  assert.equal(acc.stops[0][1], y("coll-weth"));
-  assert.equal(acc.stops.at(-1)[1], y("debt"));
-  assert.ok(!acc.stops.some((p) => p[1] === y("supply")));
+  const [cx, cy] = acc.at;
+  const { r } = RAIL_MAP_GRAMMAR.wheel;
+  assert.deepEqual(acc.stops, [[cx, cy - r], acc.at, [cx, cy + r]]);
+  // Each holding's route in on its own row, in slot order, on to the
+  // centre; Supply's ends on its own station.
+  const rows = ["collateral-weth", "collateral-wsteth", "borrow"].map((kind) => {
+    const t = view.tracks.find((x) => x.route === `${kind}:cusdcv3`);
+    assert.deepEqual(t.points.at(-1), acc.at, `${kind}: on to the centre`);
+    return t.points.at(-2)[1];
+  });
+  assert.deepEqual(
+    rows,
+    [...rows].sort((a, b) => a - b),
+  );
+  assert.equal(new Set(rows).size, 3);
+  assert.ok(!view.tracks.find((x) => x.route === "supply:cusdcv3").points.some((p) => p.join() === acc.at.join()));
 });
 
 test("Morpho's stack: MARKETS above VAULTS, the Liquidators trunk beside MARKETS only", () => {
@@ -596,7 +628,9 @@ for (const f of RAIL_SHAPE_FIXTURES) {
           b.x + Math.round(W.at * W.w),
           `${w.id}: ${x.select} at the set share of its width`,
         );
-      const ys = st.map((x) => x.at[1]);
+      // A holding inside a wheel by the row its route comes in on.
+      const row = (x) => view.tracks.find((t) => t.via === x.select && !t.of)?.points.at(-2)[1] ?? x.at[1];
+      const ys = st.map(row);
       assert.equal(b.y + b.h / 2, (Math.min(...ys) + Math.max(...ys)) / 2, `${w.id}: centred on its rows`);
     }
   });
@@ -715,12 +749,35 @@ for (const f of RAIL_SHAPE_FIXTURES) {
           [l.points[0], l.points.at(-1)].some((p) => wheelAt(view, band, p)?.c.join() === w.c.join()),
       );
       assert.ok(ends.length > 0, `${s.select}: lines meet it`);
-      // Each such line crosses the rim: one end inside, the line reaching outside.
+      // Each such line's last run crosses the rim: one end inside, the
+      // point before it outside; and no two lines come in at one place.
+      const hole = RAIL_MAP_GRAMMAR.wheel.r;
+      const rim = hole + 2 * RAIL_MAP_GRAMMAR.station.ring + RAIL_MAP_GRAMMAR.station.r;
+      const d = (p) => Math.hypot(p[0] - w.c[0], p[1] - w.c[1]);
+      const entries = [];
       for (const l of ends)
-        assert.ok(
-          l.points.some((p) => Math.hypot(p[0] - w.c[0], p[1] - w.c[1]) > w.R - 0.5),
-          `${s.select}: ${l.select} reaches the rim`,
-        );
+        for (const pts of [l.points, [...l.points].reverse()]) {
+          if (d(pts[0]) > w.R) continue;
+          const i = pts.findIndex((x) => d(x) > w.R - 0.5);
+          assert.ok(i > 0, `${s.select}: ${l.select} reaches the rim`);
+          const [p, q] = [pts[i - 1], pts[i]];
+          // Where the run meets the rim.
+          let [lo, hi] = [0, 1];
+          for (let i = 0; i < 40; i++) {
+            const m = (lo + hi) / 2;
+            if (d([p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m]) < rim) lo = m;
+            else hi = m;
+          }
+          entries.push({ sel: l.select, at: [p[0] + (q[0] - p[0]) * lo, p[1] + (q[1] - p[1]) * lo] });
+        }
+      for (let i = 0; i < entries.length; i++)
+        for (let j = i + 1; j < entries.length; j++) {
+          const [a, b] = [entries[i], entries[j]];
+          assert.ok(
+            Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) >= 8,
+            `${s.select}: ${a.sel} and ${b.sel} come in apart`,
+          );
+        }
       const taps = ends.filter((l) => l.id?.startsWith("tap:"));
       const actors = taps.map((l) => l.select);
       assert.equal(new Set(actors).size, actors.length, `${s.select}: one line per actor`);
@@ -807,13 +864,16 @@ function labelBoxes(view, windows, z) {
   assert.ok(!view.tracks.some((t) => t.name), "a track's name is not modelled");
   for (const l of view.lanes)
     if (l.label && (near || !l.labelNear))
-      add(l.label, l.labelAt[0], l.labelAt[1], l.anchor ?? "start", em(T.caption), { sel: l.select });
+      add(l.label, l.labelAt[0], l.labelAt[1], l.anchor ?? "start", em(T.caption), {
+        sel: l.select,
+        bold: !!l.labelInk,
+      });
   for (const t of view.texts) {
     assert.ok(!t.along && !t.after && !t.mark && !t.link, `${t.text}: only plain words are modelled`);
     if (t.near && !near) continue;
     const caps = t.kind === "caps";
     add(t.text, t.at[0], t.at[1], t.anchor ?? "middle", caps ? em(T.caps) : em(T.caption), {
-      bold: caps,
+      bold: caps || !!t.ink,
       track: caps ? 0.05 : 0,
       sel: t.select ?? null,
     });
@@ -1038,5 +1098,177 @@ for (const f of RAIL_SHAPE_FIXTURES) {
       [...hits].map(([k, z]) => `${k} (z ${z})`),
       [],
     );
+  });
+}
+
+// ── Room for assets by the nucleus (Miles, 18 Dec 2026) ──
+// Every line that meets a position's station or wheel has room, on its
+// first level or upright run out of it, for an asset's icon (two side by
+// side on a line that carries value; one on a thin service line), clear of
+// every other line, icon and mark and of every label, from the open zoom
+// up. On an act's line, its name and its icons stand inside the window.
+const boxGap = (a, b) => Math.hypot(Math.max(a.x0 - b.x1, 0, b.x0 - a.x1), Math.max(a.y0 - b.y1, 0, b.y0 - a.y1));
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const { view, windows } = railShapeLayout(f.facts);
+  test(`${f.key}: every line by a position has room for its icons by the nucleus`, () => {
+    const misses = new Set();
+    const Z = RAIL_MAP_GRAMMAR.zoom;
+    for (const z of [Z.open, Z.max]) {
+      const KM = Math.max(1, 1 / Math.sqrt(z));
+      const clear = 3 / z;
+      const marks = markList(view, z);
+      const labels = labelBoxes(view, windows, z);
+      for (const w of windows) {
+        const st = w.stations.map((sel) => view.stations.find((x) => x.select === sel));
+        const on = (p) => st.some((s) => endsOn(view, w.band, s, p));
+        // How far from a point the nucleus reaches: a wheel's rim, else a station's disc.
+        const reach = (p) => {
+          const wh = wheelAt(view, w.band, p);
+          return wh ? { c: wh.c, r: wh.R } : { c: p, r: STATION_DISC * KM };
+        };
+        for (const l of [...view.tracks, ...view.lanes]) {
+          if (l.group !== w.band || !w.lines.includes(l.select)) continue;
+          // A split route's icons ride its rails, where the marks test holds them.
+          if (view.tracks.some((t) => t.of === l.select)) continue;
+          const [a0, a1] = [on(l.points[0]), on(l.points.at(-1))];
+          if (a0 === a1) continue;
+          const pts = a0 ? l.points : [...l.points].reverse();
+          const { c, r } = reach(pts[0]);
+          const own = new Set([l.select, ...(l.of ? [l.of] : [])]);
+          const n = l.thin ? 1 : 2;
+          const fits = (box) =>
+            marks.every((m) => {
+              if (m.own.some((s) => own.has(s))) return true;
+              if (m.what.startsWith("icon") && [...own].some((s) => m.what.endsWith(` on ${s}`))) return true;
+              return m.gap(box) >= clear;
+            }) && labels.every((b) => boxGap(box, b) >= (b.sel && own.has(b.sel) ? 0 : clear));
+          let found = null;
+          // Along a level, upright or 45 degree run, `n` icons a crossing
+          // step apart.
+          const step = RAIL_MAP_GRAMMAR.crossing.step;
+          for (let i = 1; i < pts.length && !found; i++) {
+            const [p, q] = [pts[i - 1], pts[i]];
+            const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+            if (dx && dy && Math.abs(Math.abs(dx) - Math.abs(dy)) > 1e-6) continue;
+            const L = Math.hypot(dx, dy);
+            const u = [dx / L, dy / L];
+            const h = 9 * KM * (dx && dy ? Math.SQRT2 : 1);
+            const len = 2 * h + (n - 1) * step;
+            for (let t = 0; t + len <= L && !found; t += 2) {
+              const boxes = Array.from({ length: n }, (_, j) => {
+                const m = [p[0] + u[0] * (t + h + j * step), p[1] + u[1] * (t + h + j * step)];
+                return { x0: m[0] - 9 * KM, x1: m[0] + 9 * KM, y0: m[1] - 9 * KM, y1: m[1] + 9 * KM };
+              });
+              if (boxes.some((box) => toBox(box, c) < r + clear)) continue;
+              if (boxes.every(fits))
+                found = { x0: Math.min(...boxes.map((b) => b.x0)), x1: Math.max(...boxes.map((b) => b.x1)) };
+            }
+          }
+          if (!found) misses.add(`${w.id}: ${l.select} (${l.id ?? l.route}) has no room at z ${z}`);
+          else if (l.dashed && (found.x0 < w.box.x || found.x1 > w.box.x + w.box.w))
+            misses.add(`${w.id}: ${l.select} (${l.id}) has its room outside the window at z ${z}`);
+        }
+        // An act's line: its name and icons inside the window.
+        for (const l of view.lanes) {
+          if (l.group !== w.band || !l.dashed || !w.lines.includes(l.select)) continue;
+          if (!on(l.points[0]) && !on(l.points.at(-1))) continue;
+          // Inside this window, or another that holds the line.
+          const inside = (p) =>
+            windows.some(
+              (v) =>
+                v.lines.includes(l.select) &&
+                p[0] >= v.box.x &&
+                p[0] <= v.box.x + v.box.w &&
+                p[1] >= v.box.y &&
+                p[1] <= v.box.y + v.box.h,
+            );
+          if (l.label && !inside(l.labelAt)) misses.add(`${w.id}: ${l.id}'s name outside the window`);
+          for (const i of view.icons ?? [])
+            if (i.line === l.select && l.points.some((p) => p[1] === i.at[1]) && !inside(i.at))
+              misses.add(`${w.id}: ${i.symbol} on ${l.id} outside the window`);
+        }
+      }
+    }
+    assert.deepEqual([...misses], []);
+  });
+}
+
+// ── Every line state shows: used, unused and not read by Rails (Miles,
+// 18 Dec 2026). Each family's not-counted rules, read from its live map,
+// and how the shape draws each: dotted lines (a pattern on their part) or
+// words on the outside block's dotted link. A rule that holds only while a
+// vault is not served is left out. A vault's allocations and CoW's solvers
+// are dotted by their shapes (standard section 4). ──
+const { liquityNotCounted } = await import("../../lib/liquity-fork/rail-map-family.ts");
+const { AAVE_NOT_COUNTED } = await import("../../lib/aave-v3/rail-map-family.ts");
+const { COMPOUND_NOT_COUNTED } = await import("../../lib/compound-v3/rail-map-family.ts");
+const { MORPHO_NOT_COUNTED } = await import("../../lib/morpho/rail-map-family.ts");
+const { COW_NOT_COUNTED } = await import("../../lib/cow/rail-map.ts");
+
+const MORPHO_DRAWN = { "flash-loans": "Flash loans", transfers: /^route:transfers$/ };
+const COW_DRAWN = { "to-other-direct": "orders paying another address", "aave-v4": /^route:trade-aave:/ };
+const NOT_COUNTED = {
+  cdp: [
+    liquityNotCounted({ staking: "LQTY staking" }),
+    { surplus: /^route:claim:/, "stake-vote": "LQTY staking", pools: "pools", "dex-swaps": "DEX swaps" },
+  ],
+  pooled: [
+    AAVE_NOT_COUNTED,
+    {
+      rewards: /^(lane:rewards:|station:trunk:rewards$)/,
+      "as-liquidator": "liquidating others",
+      "flash-loans": "Flash loans",
+    },
+  ],
+  isolated: [
+    COMPOUND_NOT_COUNTED,
+    { rewards: /^(lane:rewards:|station:trunk:rewards$)/, "as-absorber": "Absorbing other accounts" },
+  ],
+  vaults: [MORPHO_NOT_COUNTED, MORPHO_DRAWN],
+  morpho: [MORPHO_NOT_COUNTED, MORPHO_DRAWN],
+  "lido-lend": [MORPHO_NOT_COUNTED, MORPHO_DRAWN],
+  swaps: [COW_NOT_COUNTED, COW_DRAWN],
+  cow: [COW_NOT_COUNTED, COW_DRAWN],
+};
+const SHAPE_DOTTED = [/^lane:allocation:/, /^station:trunk:solvers$/];
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const view = railShapeMap(f.facts);
+  test(`${f.key}: its family's not-counted lines are dotted, and all three line states show`, () => {
+    const [rules, drawn] = NOT_COUNTED[f.key];
+    const lines = [...view.tracks, ...view.lanes];
+    const words = f.facts.outside?.uncounted ?? "";
+    const patterns = [];
+    for (const [kind, rule] of Object.entries(rules)) {
+      if (rule.when !== "always") continue;
+      const d = drawn[kind];
+      assert.ok(d, `${kind}: drawn on the shape`);
+      if (typeof d === "string") assert.ok(words.includes(d), `${kind}: on the outside link ("${words}")`);
+      else {
+        patterns.push(d);
+        // Where the shape draws a station for it (CoW's paths are per band).
+        const hit = lines.filter((l) => d.test(l.select));
+        if (kind !== "aave-v4" || view.stations.some((s) => s.select.startsWith("station:aave:")))
+          assert.ok(hit.length > 0, `${kind}: a line for it`);
+        for (const l of hit) assert.ok(l.dotted, `${kind}: ${l.select} dotted`);
+      }
+    }
+    // Every dotted line is one of them.
+    for (const l of lines.filter((x) => x.dotted))
+      assert.ok(
+        [...patterns, ...SHAPE_DOTTED].some((p) => p.test(l.select)),
+        `${l.select}: dotted for a reason`,
+      );
+    // Used: coloured; unused: muted solid; not read: dotted.
+    assert.ok(
+      lines.some((l) => !l.dotted && l.look !== "idle"),
+      "a used line",
+    );
+    assert.ok(
+      lines.some((l) => !l.dotted && l.look === "idle"),
+      "an unused line",
+    );
+    assert.ok(lines.some((l) => l.dotted) || words, "a line Rails does not read");
   });
 }

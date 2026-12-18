@@ -39,6 +39,8 @@ export const VAULTS_FIXTURE: RailShapeFixture = {
         ],
       },
     ],
+    // Vault share transfers and flash loans are not counted (MORPHO_NOT_COUNTED).
+    outside: { transfers: { kind: "transfers", used: false, counted: "not-counted" }, uncounted: "Flash loans" },
     timeline: "/dev/map-shapes?shape=vaults",
   },
   answer: {

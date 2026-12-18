@@ -61,7 +61,11 @@ export const POOLED_FIXTURE: RailShapeFixture = {
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", used: true, assets: { own: ["aEthWETH"] } } },
+    outside: {
+      transfers: { kind: "transfers", used: true, assets: { own: ["aEthWETH"] } },
+      // Flash loans and liquidating others (AAVE_NOT_COUNTED).
+      uncounted: "Flash loans and liquidating others",
+    },
     timeline: "/dev/map-shapes?shape=pooled",
   },
   answer: {

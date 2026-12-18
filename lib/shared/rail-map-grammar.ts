@@ -37,7 +37,7 @@ export const RAIL_MAP_GRAMMAR = {
    *  mechanic's turn `lane` past the one before, the first trunk `trunk`
    *  past the bands' east edge and each further one `trunkStep` on. A
    *  station's mechanics leave it east `fan` apart, centred on its row. */
-  column: { pip: 26, station: 360, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84, fan: 44 },
+  column: { pip: 26, station: 298, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84, fan: 44 },
   /** A route's crossing (standard section 3): its first icon's centre
    *  `first` from the bands' west edge (in the gap east of the protocol
    *  bar), each further icon `step` on, an icon `icon` wide; past `most`
@@ -51,7 +51,7 @@ export const RAIL_MAP_GRAMMAR = {
    *  edges `gap` apart, and bends back to one two-strand line `join` east
    *  of the bands' west edge, which crosses the protocol bar to the
    *  wallet. Each rail's icon stands `icon` past the west bend's end. */
-  split: { flush: 120, bend: 20, gap: 44, join: 44, icon: 18 },
+  split: { flush: 60, bend: 20, gap: 44, join: 16, icon: 18 },
   /** A service line (standard section 3): a station's settings line on a
    *  row `row` under the station, meeting its node at 45 degrees; a
    *  dedicated line (Liquity's liquidation reserve) `row` under the band's
@@ -62,13 +62,14 @@ export const RAIL_MAP_GRAMMAR = {
    *  `gap` apart inside one hoop, closer where more than two would span
    *  past `span`, farther where their names need the room at the zoom
    *  floor; each actor's line `tap` from the next where it comes down
-   *  into the rim. An isolated market's account draws as one where `lines`
-   *  lines meet it, as many as meet Liquity's Troves. */
-  wheel: { r: 22, gap: 80, span: 112, tap: 14, lines: 8 },
+   *  into the rim; the stubs east meeting the hole within `east` degrees
+   *  either side of level. An isolated market's account draws as one where
+   *  `lines` lines meet it, as many as meet Liquity's Troves. */
+  wheel: { r: 22, gap: 80, span: 112, tap: 14, lines: 8, east: 50 },
   /** Where an actor's line meets a station: a node `node` east of the one
-   *  before, its tap's level run `tapRise` above the station's row per
-   *  node. */
-  tap: { node: 20, rise: 20 },
+   *  before, its tap's level run `rise` above the station's row per node,
+   *  room for its icons beside the next one's name. */
+  tap: { node: 20, rise: 32 },
   /** The wallet (standard section 3, the wallet's drawing): an upright bar
    *  `wall` wide, its west edge at `x`, `barGap` west of the protocol bar,
    *  which is as wide and stands `wallGap` west of the bands. Off the
@@ -78,7 +79,9 @@ export const RAIL_MAP_GRAMMAR = {
   hub: { x: 230, wall: 40, barGap: 10, wallGap: 22, out: 84, foot: 30, outStep: 34 },
   /** A position's window (standard section 3, the cut-outs; Miles, 18 Dec
    *  2026: "a single map cut-out shape ... a more postcard proportioned
-   *  shape"): every window `w` by `h` (3:2), its west edge `pad` west of the
+   *  shape"): every window `w` by `h` (3:2), as narrow as the position's
+   *  words and icons let it stand at the open zoom (Miles, 18 Dec 2026:
+   *  "we can optimise space for sure"), its west edge `pad` west of the
    *  wallet bar, the position's station (or wheel) at `at` of its width,
    *  centred on the station's row (an account's middle). Its pills span the
    *  rows they serve, from `top` above the highest to `foot` under the
@@ -95,9 +98,9 @@ export const RAIL_MAP_GRAMMAR = {
    *  and the line words show from `near`, just under it. */
   zoom: { min: 0.32, max: 1.6, open: 1.1, near: 1.09 },
   window: {
-    w: 720,
-    h: 480,
-    at: 0.7,
+    w: 624,
+    h: 416,
+    at: 0.708,
     pad: 32,
     top: 36,
     foot: 40,

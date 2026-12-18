@@ -66,7 +66,11 @@ export const MORPHO_FIXTURE: RailShapeFixture = {
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", used: true, assets: { own: ["steakUSDC"] } } },
+    // Vault share transfers and flash loans are not counted (MORPHO_NOT_COUNTED).
+    outside: {
+      transfers: { kind: "transfers", used: false, counted: "not-counted" },
+      uncounted: "Flash loans",
+    },
     timeline: "/dev/map-shapes?shape=morpho",
   },
   answer: {
@@ -75,7 +79,7 @@ export const MORPHO_FIXTURE: RailShapeFixture = {
       "added wstETH collateral",
       "borrowed WETH",
       "deposited USDC in Steakhouse USDC",
-      "sent vault shares to another address",
+      "sent vault shares to another address (not counted)",
     ],
     others: [
       "a liquidator liquidated the wstETH / WETH position, seizing wstETH",
@@ -115,6 +119,9 @@ export const LIDO_LEND_FIXTURE: RailShapeFixture = {
         ],
       },
     ],
+    // Vault share transfers and flash loans are not counted (Morpho's
+    // MORPHO_NOT_COUNTED, which Lido Lend's map reads).
+    outside: { transfers: { kind: "transfers", used: false, counted: "not-counted" }, uncounted: "Flash loans" },
     timeline: "/dev/map-shapes?shape=lido-lend",
   },
   answer: {

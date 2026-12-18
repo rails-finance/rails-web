@@ -34,6 +34,8 @@ export const CDP_FIXTURE: RailShapeFixture = {
             routes: [
               { kind: "borrow", used: true, assets: { collateral: ["WETH"], debt: ["BOLD"] } },
               { kind: "earn", used: true, assets: { collateral: ["WETH"], "paid-in": ["BOLD"] } },
+              // Liquity's surplus claims are never counted (liquityNotCounted).
+              { kind: "claim", used: false, counted: "not-counted" },
             ],
             acts: [{ actor: "redeemer", station: "position", assets: ["WETH"] }],
             marks: [{ setting: "Interest rate", station: "position", on: true }],
@@ -54,17 +56,26 @@ export const CDP_FIXTURE: RailShapeFixture = {
             used: true,
             routes: [
               { kind: "borrow", used: true, assets: { collateral: ["wstETH"], debt: ["BOLD"] } },
-              { kind: "claim", used: true, assets: { collateral: ["wstETH"] } },
+              { kind: "claim", used: false, counted: "not-counted" },
             ],
             acts: [{ actor: "liquidator", station: "position", assets: ["wstETH"] }],
             marks: [{ setting: "Interest rate", station: "position", on: true }],
             services: [{ kind: "reserve", used: true, assets: ["WETH"] }],
           },
-          { key: "reth", symbol: "rETH", used: false, routes: [] },
+          {
+            key: "reth",
+            symbol: "rETH",
+            used: false,
+            routes: [{ kind: "claim", used: false, counted: "not-counted" }],
+          },
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", used: true, assets: { own: ["BOLD"] } } },
+    outside: {
+      transfers: { kind: "transfers", used: true, assets: { own: ["BOLD"] } },
+      // Staking and votes, pools and DEX swaps (liquityNotCounted).
+      uncounted: "LQTY staking, pools and DEX swaps",
+    },
     timeline: "/dev/map-shapes?shape=cdp",
   },
   answer: {
@@ -72,7 +83,7 @@ export const CDP_FIXTURE: RailShapeFixture = {
     did: [
       "borrowed BOLD against WETH and against wstETH",
       "deposited BOLD in WETH's Stability Pool, its gains in WETH",
-      "claimed wstETH collateral surplus",
+      "claimed wstETH collateral surplus (not counted)",
       "set an interest rate on both Troves",
       "put up a WETH liquidation reserve on both Troves",
       "sent BOLD to other addresses",

@@ -22,6 +22,10 @@ export function railIsolatedTemplate(band: RailShapeBand, section: RailShapeSect
     { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "interest", service: true },
     { id: "supply-rate", from: { split: true }, to: { slot: "supply" }, label: "supply rate", service: true },
   ];
+  // Rewards where the section draws their trunk: dotted, Rails does not
+  // count reward claims (Compound V3's COMPOUND_NOT_COUNTED).
+  if (section.trunks.includes("rewards"))
+    flows.push({ id: "rewards", from: { slot: "supply" }, to: { trunk: "rewards" }, label: "rewards", dotted: true });
   const taps: RailShapeTapDef[] = [];
   if (reserves) {
     flows.push({ id: "spread", from: { split: true }, to: { mech: "reserves" }, label: "", service: true });
