@@ -34,7 +34,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { railShapeMap, railShapeLayout, RAIL_SHAPE_TEMPLATES } = await import(
   "../../lib/shared/rail-map/shapes/index.ts"
 );
-const { railShapeTrunkOrder, railShapeFits, railShapeEnters, railShapeLabelEm } = await import(
+const { railShapeTrunkOrder, railShapeFits, railShapeEnters, railShapeLabelEm, railShapeLights } = await import(
   "../../lib/shared/rail-map/shapes/frame.ts"
 );
 const { RAIL_SHAPE_FIXTURES } = await import("../../lib/shared/rail-map/shapes/fixtures/index.ts");
@@ -1450,3 +1450,27 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     assert.ok(lines.some((l) => l.dotted) || words, "a line Rails does not read");
   });
 }
+
+test("a window's lit route lights the stations it reaches, so their names take full ink", () => {
+  for (const f of RAIL_SHAPE_FIXTURES) {
+    const layout = railShapeLayout(f.facts);
+    for (const win of layout.windows) {
+      const lights = railShapeLights(layout, win);
+      for (const sel of win.lines) {
+        const route = layout.view.tracks.find((t) => t.select === sel)?.of ?? sel;
+        for (const st of layout.reaches[route] ?? [])
+          assert.ok(lights(sel, st), `${f.key} ${win.id}: ${sel} leaves ${st} unlit`);
+      }
+    }
+  }
+  // Pooled: Supply lights the Supply holding, Borrow's Debt rail the Debt
+  // holding, and the Debt holding is no part of Supply.
+  const layout = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  const lights = railShapeLights(
+    layout,
+    layout.windows.find((w) => w.id === "account:prime"),
+  );
+  assert.ok(lights("route:supply:prime", "station:supply:prime"));
+  assert.ok(lights("route:borrow:prime:debt", "station:debt:prime"));
+  assert.ok(!lights("route:supply:prime", "station:debt:prime"));
+});

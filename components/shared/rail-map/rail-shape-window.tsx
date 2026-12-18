@@ -10,9 +10,8 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
-import { railOneLit, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import { RAIL_MAP_GRAMMAR } from "@/lib/shared/rail-map-grammar";
-import type { RailShapeLayout } from "@/lib/shared/rail-map/shapes/frame";
+import { railShapeLights, type RailShapeLayout } from "@/lib/shared/rail-map/shapes/frame";
 import type { RailShapeWindow } from "@/lib/shared/rail-map/shapes/types";
 
 /** The whole map at zoom `z`, from its corner: a still's crop. */
@@ -89,7 +88,7 @@ export function RailShapeWindowStill({
   useEffect(() => onHeight?.(win ? Math.round(h * k) : null), [onHeight, win, h, k]);
   // The window's station lights nothing more: chosen, it stands for the
   // whole list.
-  const lights = useMemo(() => lightsIn(view, win), [view, win]);
+  const lights = useMemo(() => railShapeLights(layout, win), [layout, win]);
   // Only the window's parts press.
   const inert = useMemo(() => {
     if (!win) return [];
@@ -120,19 +119,4 @@ export function RailShapeWindowStill({
       </div>
     </div>
   );
-}
-
-/** What a selection lights besides itself (`railOneLit`), each set read
- *  once; a split route's rail its route's stretches either side, which
- *  both rails share; the window's own station nothing more. */
-function lightsIn(view: RailOneMapView, win: RailShapeWindow | undefined): (sel: string, part: string) => boolean {
-  const sets = new Map<string, Set<string>>();
-  const own = new Set(win?.stations ?? []);
-  const of = new Map(view.tracks.flatMap((t) => (t.of ? [[t.select, t.of] as const] : [])));
-  return (sel, part) => {
-    if (own.has(sel)) return false;
-    if (of.get(sel) === part) return true;
-    if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
-    return sets.get(sel)!.has(part);
-  };
 }

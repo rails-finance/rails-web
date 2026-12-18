@@ -37,7 +37,7 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../one-map";
-import { railOneDotted, railOneFinish, railOneShift } from "../one-map";
+import { railOneDotted, railOneFinish, railOneLit, railOneShift } from "../one-map";
 import { railOneWheel } from "../one-map-wheel";
 import { RAIL_MAP_GRAMMAR as G, type RailMapType } from "../../rail-map-grammar";
 import type {
@@ -77,6 +77,9 @@ export interface RailShapeLayout {
   view: RailOneMapView;
   windows: RailShapeWindow[];
   wallet: { x: number; w: number; pills: RailShapePill[] };
+  /** The stations each of the wallet's routes reaches, by its select: its
+   *  `to`, and its `back` where it runs between two. */
+  reaches: Record<string, string[]>;
 }
 
 /** An act's tone (decision 0075 point 6). */
@@ -1017,6 +1020,7 @@ export function railShapeFrame(
   /** Always empty: a setting rides its station's service line. */
   const rates: RailOneRate[] = [];
   const parties: RailOneParty[] = [];
+  const reaches: Record<string, string[]> = {};
   // Lanes by layer: the bands' service lines, the trunks, the lines into
   // trunks, the acts' lines, the actors' lines.
   const service: RailOneLane[] = [];
@@ -1184,6 +1188,7 @@ export function railShapeFrame(
       const rt = routeOf(band, r.kind);
       const state = stateOf(rt);
       const select = `route:${id}`;
+      reaches[select] = [stationSel(r.to), ...(r.back ? [stationSel(r.back)] : [])];
       const strands = r.sides.length ? { strands: railStrands(r.sides) } : {};
       if (r.back) {
         // Between two stations, west of the column: a U; west of the rim
@@ -2187,5 +2192,32 @@ export function railShapeFrame(
       w: H.wall,
       pills: [...pills, ...(outPill ? [outPill] : [])],
     },
+    reaches,
+  };
+}
+
+/** What a lit or chosen part lights besides itself in window `win` of
+ *  `layout` (`railOneLit`), each set read once: a split route's rail its
+ *  route's stretches either side, which both rails share; a route, or a
+ *  line serving a station (`via`), the stations it reaches, so a station a
+ *  used line comes into is named in full ink (standard section 3, the
+ *  three line states); the window's station nothing more. */
+export function railShapeLights(
+  layout: RailShapeLayout,
+  win: RailShapeWindow | undefined,
+): (sel: string, part: string) => boolean {
+  const { view } = layout;
+  const sets = new Map<string, Set<string>>();
+  const own = new Set(win?.stations ?? []);
+  const of = new Map(view.tracks.flatMap((t) => (t.of ? [[t.select, t.of] as const] : [])));
+  const reach = new Map(Object.entries(layout.reaches).map(([sel, st]) => [sel, new Set(st)]));
+  for (const l of [...view.tracks, ...view.lanes])
+    if (l.via) reach.set(l.select, (reach.get(l.select) ?? new Set()).add(l.via));
+  return (sel, part) => {
+    if (own.has(sel)) return false;
+    if (of.get(sel) === part) return true;
+    if (reach.get(sel)?.has(part) || reach.get(of.get(sel) ?? "")?.has(part)) return true;
+    if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
+    return sets.get(sel)!.has(part);
   };
 }
