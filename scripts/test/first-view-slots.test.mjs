@@ -88,8 +88,9 @@ test("the shell draws the slots under the family's hook", () => {
   assert.equal((got.html.match(/data-first-view-headline=/g) ?? []).length, 2);
   assert.equal((got.html.match(/data-first-view-figure=/g) ?? []).length, 4);
   assert.match(got.html, /data-first-view-eyeball=""/);
-  // A market with no tip draws its words untipped.
-  assert.match(got.html, /<\/svg>Prime<\/h1>/);
+  // The heading's words go to the protocol row (ui-jobs 1066): the shell
+  // draws none.
+  assert.doesNotMatch(got.html, /data-first-view-heading|<h1/);
 });
 
 test("the shared summary says the position from its slots", () => {

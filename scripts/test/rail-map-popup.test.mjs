@@ -169,6 +169,8 @@ test("a route out of the map: a press on its arrow opens its pop-up, and keyboar
     const ring = () =>
       page.evaluate((s) => getComputedStyle(document.querySelector(`${s} [data-rail-arrow-ring]`)).stroke, sel);
     assert.equal(await ring(), "none", "no ring at rest");
+    // Unstyled, the heading's protocol row can push the map below the fold.
+    await page.locator(`${sel} [data-rail-arrow]`).scrollIntoViewIfNeeded();
     const box = await page.locator(`${sel} [data-rail-arrow]`).boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForSelector('[data-rail-popup="station:other-addresses"]');
