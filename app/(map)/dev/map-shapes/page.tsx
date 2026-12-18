@@ -1,5 +1,5 @@
 // The rail map shape page: /dev/map-shapes (rails-ops
-// standards/rail-map-shapes.md section 7, step 4; ui-jobs 1072). Every shape
+// standards/rail-map-shapes.md section 7, step 4). Every shape
 // drawn on made-up wallets by its shape layout, for a look once per shape and
 // as the preview for every later amendment; `?shape=<key>` opens one as the
 // one map, its position windows drawn unless `&windows=0`. Only on a Vercel

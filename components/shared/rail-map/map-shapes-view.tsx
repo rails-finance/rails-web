@@ -1,7 +1,7 @@
 "use client";
 
-// The shape page (rails-ops standards/rail-map-shapes.md section 7, step 4;
-// ui-jobs 1072): every shape's fixture drawn by its shape layout
+// The shape page (rails-ops standards/rail-map-shapes.md section 7, step 4):
+// every shape's fixture drawn by its shape layout
 // (lib/shared/rail-map/shapes/), stacked under headings as stills, each
 // opening the one map for it (`?shape=<key>`); a still is a postcard of
 // the shape's first position window at the open zoom. On the open map a part
@@ -77,7 +77,7 @@ const whole = (size: { w: number; h: number }, z: number) => ({
   h: Math.ceil(size.h * z),
 });
 
-/** The shape page's own look over the renderer's: the protocol bar
+/** The shape page's look over the renderer's: the protocol bar
  *  slightly clear, so the lines read beneath it. */
 const SHAPE_CSS = `[data-map-shapes-full] [data-one-wall] rect { fill-opacity: 0.55; }`;
 

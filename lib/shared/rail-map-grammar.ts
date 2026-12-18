@@ -1,5 +1,5 @@
 // The rail maps' tokens (rails-ops standards/rail-map-shapes.md section 7,
-// step 1; ui-jobs 1072): every gap, step, stroke, radius, type size and
+// step 1): every gap, step, stroke, radius, type size and
 // colour role a map draws with, set once. The shape layouts
 // (lib/shared/rail-map/shapes/) read it. The values are seeded from the
 // constants the existing one map draws with (RAIL_ONE_COMPACT,
@@ -90,7 +90,7 @@ export const RAIL_MAP_GRAMMAR = {
    *  centred on the station's row (an account's middle). Its pills span the
    *  rows they serve, from `top` above the highest to `foot` under the
    *  lowest, `gap` between one pill and the next; a protocol pill under
-   *  `mark` tall draws no mark. A line's name the window places itself
+   *  `mark` tall draws no mark. A line's name the window places
    *  stands `caption` under the line and `inset` short of the turn it ends
    *  at; a name taken as `letter` a letter wide and `line` tall. */
   /** The full map's zoom range: never smaller than `min`, never larger than
@@ -126,7 +126,7 @@ export const RAIL_MAP_GRAMMAR = {
   pip: { tick: 9 },
   /** A band's name as a watermark at its head (standard section 3, the
    *  band's ground and name): bold, in `ink` at `opacity` on each canvas,
-   *  lighter than the Trove page's (ui-jobs 1061), so it reads at a glance
+   *  lighter than the Trove page's, so it reads at a glance
    *  and stays behind the lines. */
   watermark: { ink: "var(--foreground)", opacity: { light: 0.2, dark: 0.24 } },
   /** Label sizes, base / floor / cap. */
