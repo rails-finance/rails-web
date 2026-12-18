@@ -104,7 +104,7 @@ function CowTradeRow({
   ringed: boolean;
   children: ReactNode;
 }) {
-  // A trade that served Aave stands in Aave's hue on the bar (P3.1.1); a plain trade declares nothing.
+  // A trade that served Aave takes Aave's disc on the spine (P3.1.1); a plain trade declares nothing.
   const family = cowTradeAaveFamily(trade);
   const subjectInfo = useMemo(() => (family ? cowAaveSubjectProv(trade, family) : undefined), [trade, family]);
   useTimelineEntry(family ? trade.id : undefined, {

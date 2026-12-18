@@ -399,19 +399,6 @@ export const HEADING_PROTOCOL = {
   icon: "size-4 shrink-0 md:size-6",
   /** The compact header's mark: a step smaller with the line. */
   iconCompact: "size-4 shrink-0 md:size-5",
-  /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
-   *  and while open, its chevron shown on hover and focus alone. */
-  crumb:
-    "group/crumb relative flex min-w-0 cursor-pointer items-center gap-x-1 rounded-md text-left transition-colors focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
-  crumbIdle: "text-rb-400 group-hover/crumb:text-foreground",
-  crumbOpen: "text-foreground",
-  chevron:
-    "size-4 shrink-0 text-rb-500 opacity-0 transition-opacity group-hover/crumb:opacity-100 group-focus-visible/crumb:opacity-100",
-  link: "rounded-md transition-colors hover:text-foreground focus-ring",
-  /** The protocol name opens no menu of the protocol's positions and links
-   *  nowhere (Miles, 18 Dec 2026: the wallet page and the profile's
-   *  favourites list them). */
-  protocolMenu: false,
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
    *  2026), at the protocol name's size, its ⋯ at the line's end. */
   titleGap: "mt-12",
@@ -425,8 +412,6 @@ export const HEADING_PROTOCOL = {
   menuSection: `${OVERLAY_SUBHEADING} px-4 pb-1 pt-2`,
   menuRule: "mx-3 my-1 border-t border-rb-300 dark:border-rb-700",
   menuSectionWord: "Positions",
-  /** The dot's word for a live position with no status word. */
-  openWord: "Open",
 } as const;
 
 /** The ⋯ pill (components/shared/tools-menu.tsx, a `card` menu with a

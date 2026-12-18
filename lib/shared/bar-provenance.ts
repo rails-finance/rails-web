@@ -1,4 +1,4 @@
-// The receipt behind a stretch of the timeline's side bar (anatomy P3.1.1):
+// The receipt behind a product's disc on the timeline's spine (anatomy P3.1.1):
 // which contract the row's transaction entered, and whose it is. The chain
 // leaf is the transaction's `to` and, past a smart account, the first call
 // that account made (rails-server services/tx-entry-decode.ts reads it from

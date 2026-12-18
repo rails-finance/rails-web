@@ -6,7 +6,7 @@
 // (`PositionTitle`). Sizes and words are `HEADING_PROTOCOL`
 // (lib/shared/ui-grammar.ts).
 //
-// The protocol's name is plain text (HEADING_PROTOCOL.protocolMenu). The
+// The protocol's name is plain text, with no menu and no link. The
 // heading is the position's name, with no status dot, and its ⋯ (the card's
 // ⋮, or the first view's ⋯) at the line's end. An event page's heading is its
 // position's name, linking back to it; a map page's is the map's title, with
@@ -21,7 +21,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
 import {
   HEADER_FADE,
   HEADER_STAGES,
@@ -30,11 +29,9 @@ import {
   type HeaderStageValues,
 } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
-import { ToolsMenu } from "@/components/shared/tools-menu";
 import { Tipped } from "@/components/shared/first-view/first-view";
 import { usePositionCardMenu, usePositionCardName, useProtocolRowWords } from "@/components/shared/position-card-strip";
 import {
-  ProtocolPositionRows,
   WalletProtocolRows,
   useWalletTrail,
   type TrailInput,
@@ -207,41 +204,13 @@ export function ProtocolName({
   const { t, icon, label, name } = h;
   if (!icon || !label) return null;
   const row = t.crumb?.row ?? null;
-  const crumb =
-    HEADING_PROTOCOL.protocolMenu && t.protocolMenu && row ? (
-      <ToolsMenu
-        variant="crumb"
-        triggerClass={HEADING_PROTOCOL.crumb}
-        label={`${row.name} positions`}
-        heading={`${row.name} positions`}
-        current={t.crumb?.current}
-        hooks={{
-          "data-anatomy": "H13.5",
-          "data-wallet-trail-protocol": row.key,
-          "data-wallet-protocol-menu": "",
-        }}
-        leading={(close) => <ProtocolPositionRows t={t} close={close} />}
-        trigger={(open) => (
-          <>
-            <span className={open ? HEADING_PROTOCOL.crumbOpen : HEADING_PROTOCOL.crumbIdle}>{name}</span>
-            <ChevronDown className={HEADING_PROTOCOL.chevron} aria-hidden="true" />
-          </>
-        )}
-      />
-    ) : HEADING_PROTOCOL.protocolMenu && t.crumb && !t.crumb.current ? (
-      <Link
-        href={t.keep(t.crumb.href)}
-        prefetch={false}
-        className={HEADING_PROTOCOL.link}
-        data-wallet-trail-protocol={row?.key ?? ""}
-      >
-        {name}
-      </Link>
-    ) : (
-      <span aria-current={t.crumb?.current ? "page" : undefined} data-wallet-trail-protocol={row?.key ?? ""}>
-        {name}
-      </span>
-    );
+  // The protocol's name is plain text: no menu and no link (Miles, 18 Dec
+  // 2026; the wallet page and the profile's favourites list its positions).
+  const crumb = (
+    <span aria-current={t.crumb?.current ? "page" : undefined} data-wallet-trail-protocol={row?.key ?? ""}>
+      {name}
+    </span>
+  );
   const title = h.title;
   const shown = stage.small === "shown";
   const fade = HEADER_FADE[stage.small];

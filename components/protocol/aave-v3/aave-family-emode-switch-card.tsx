@@ -93,8 +93,8 @@ export function AaveFamilyEmodeSwitchCard({
    *  four decimals below 1.1); SparkLend's by default. */
   hfFormat?: (hf: number | null) => string;
 }) {
-  // The switch's log carries no entry of its own: the bar takes the entry its
-  // transaction's other rows declare (anatomy P3.1.1).
+  // The switch's log carries no entry of its own: the product disc takes the
+  // entry its transaction's other rows declare (anatomy P3.1.1).
   useTimelineEntry(event.id, { wallet: event.wallet, txHash: event.txHash });
   const here = useAaveV3PositionState({ wallet: event.wallet, market, block: event.blockNumber, txHash: event.txHash });
   const read =

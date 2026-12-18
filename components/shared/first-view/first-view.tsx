@@ -11,7 +11,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { Box } from "lucide-react";
-import { FIRST_VIEW, HEADING_PROTOCOL, TONE } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
 import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -195,18 +195,12 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const hue = usePositionCardIdentity()?.hue ?? null;
-  // The heading's words to the position heading; the dot's status from the
-  // menu's, else the outcome's, else a live position's.
+  // The heading's words to the position heading.
   usePublishProtocolRowWords({
     protocol: heading.protocol,
     market: heading.market,
     id: heading.id,
     name: heading.name,
-    status: heading.status
-      ? { word: heading.status.word, tone: heading.status.tone, tip: heading.status.tip }
-      : outcome
-        ? { word: outcome.word, tone: outcome.tone }
-        : { word: HEADING_PROTOCOL.openWord, tone: "open" },
     menu: heading.menu,
   });
   return (

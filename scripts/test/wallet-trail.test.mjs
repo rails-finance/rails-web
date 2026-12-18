@@ -1,6 +1,6 @@
 // The wallet heading's protocol row (ui-jobs 1066) is shared by every
 // family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
-// with no protocol menu (H13.5, off by HEADING_PROTOCOL.protocolMenu) and
+// with no protocol menu (H13.5: the name is plain text) and
 // the ⋯ pill's positions (H13.2), drawn in a
 // browser (dom-harness.mjs) from one summary answer, match the snapshot.
 // UPDATE_SNAPSHOTS=1 writes the snapshot. Skipped without a launchable
@@ -61,7 +61,7 @@ test("the Liquity V2 and Aave V3 headings, their wallet group, position heading 
     });
     const got = { liquity: await capture(page, "liquity"), aave: await capture(page, "aave") };
     assert.match(got.liquity.heading, /data-position-heading="position"/);
-    // The protocol name opens no menu (HEADING_PROTOCOL.protocolMenu).
+    // The protocol name opens no menu: it is plain text.
     assert.equal(got.liquity.protocolMenu, null);
     if (process.env.UPDATE_SNAPSHOTS === "1" || !existsSync(SNAPSHOT)) {
       writeFileSync(SNAPSHOT, `${JSON.stringify(got, null, 2)}\n`);

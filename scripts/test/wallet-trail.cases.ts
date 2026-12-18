@@ -70,13 +70,13 @@ export const WALLET_TRAIL_CASES = {
     session: "liquity-v2",
     pathname: `/ethereum/liquity-v2/trove/weth/${TROVE}`,
     owner: { wallet: TRAIL_WALLET, pending: false },
-    card: { market: "WETH", noun: "Trove", id: TROVE, status: { word: "Open", tone: "open" } },
+    card: { market: "WETH", noun: "Trove", id: TROVE },
   },
   aave: {
     session: "aave-v3",
     pathname: `/ethereum/aave-v3/${TRAIL_WALLET}`,
     owner: { wallet: TRAIL_WALLET },
-    card: { market: "Core", noun: "Position", id: TRAIL_WALLET, status: { word: "Open", tone: "open" } },
+    card: { market: "Core", noun: "Position", id: TRAIL_WALLET },
   },
   // A first view's words for the same positions: the row reads its name
   // into the same segments as a card's (ui-jobs 1066).
@@ -91,7 +91,6 @@ export const WALLET_TRAIL_CASES = {
       noun: "Trove",
       id: TROVE,
       idText: `${TROVE.slice(0, 6)}…`,
-      status: { word: "Open", tone: "open" },
     },
   },
   "aave-first": {
@@ -104,7 +103,6 @@ export const WALLET_TRAIL_CASES = {
       market: "Core",
       noun: "Position",
       id: TRAIL_WALLET,
-      status: { word: "Open", tone: "open" },
     },
   },
   sky: {
@@ -115,7 +113,6 @@ export const WALLET_TRAIL_CASES = {
       market: "sUSDS",
       noun: "Position",
       id: TRAIL_WALLET,
-      status: { word: "Open", tone: "open" },
       chainName: "Ethereum",
     },
   },
@@ -129,7 +126,6 @@ export const WALLET_TRAIL_CASES = {
       market: "sUSDS",
       noun: "Position",
       id: TRAIL_WALLET,
-      status: { word: "Open", tone: "open" },
     },
   },
   "polaris-cdp": {
@@ -137,14 +133,14 @@ export const WALLET_TRAIL_CASES = {
     pathname: "/sepolia/polaris/goldp/93277",
     owner: { wallet: TRAIL_WALLET, pending: false },
     polaris: true,
-    card: { market: "GOLDp", noun: "Position", id: "93277", status: { word: "Open", tone: "open" } },
+    card: { market: "GOLDp", noun: "Position", id: "93277" },
   },
   "polaris-peth": {
     session: "polaris",
     pathname: `/sepolia/polaris/peth/${TRAIL_WALLET}`,
     owner: { wallet: TRAIL_WALLET, pending: false },
     polaris: true,
-    card: { noun: "pETH account", id: TRAIL_WALLET, status: null },
+    card: { noun: "pETH account", id: TRAIL_WALLET },
   },
   "polaris-map": {
     session: "polaris",

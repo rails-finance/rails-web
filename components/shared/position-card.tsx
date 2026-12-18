@@ -970,17 +970,10 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const registry = useReceiptRegistry();
   const detail = slots.surface === "detail";
   const firstViewDefault = useFirstViewDefault();
-  // The wallet heading names the position from here (ui-jobs
-  // 1066), its dot the pill's: OPEN where the card has a lifecycle and no
-  // status word.
+  // The wallet heading names the position from here (ui-jobs 1066).
   const cardIdentity = usePositionCardIdentity();
   const cardId = usePublishPositionCardName(
     detail ? slots.name : undefined,
-    slots.status
-      ? { word: slots.status.word, tone: slots.status.tone, tip: slots.status.tip, prov: slots.status.prov }
-      : slots.lifecycle !== false
-        ? { word: "Open", tone: "open" }
-        : null,
     // A card with a sidebar hands the trail its phone mark (C20.1, C20.2).
     cardIdentity && slots.sidebar !== false
       ? {

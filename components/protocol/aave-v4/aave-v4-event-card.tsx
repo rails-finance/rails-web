@@ -220,7 +220,7 @@ export function AaveV4EventCard({
   });
 
   const cow = ctx.swap ? aaveV4CowView(ctx.swap) : null;
-  // A swap row names CoW's settlement on the timeline's side bar, its Trade log the evidence (anatomy P3.1.1).
+  // A swap row names CoW's settlement, whose disc heads its run on the spine, its Trade log the evidence (anatomy P3.1.1).
   // Other V4 rows declare no entry: the V4 timeline serves none.
   useTimelineEntry(ctx.swap ? event.id : undefined, {
     address: GPV2_SETTLEMENT,

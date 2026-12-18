@@ -103,9 +103,9 @@ export function AaveV3CtEventCard({
     wallet: event.wallet,
     counterparty: indexed.counterparty,
   });
-  // The contract the transaction entered names the row's stretch of the
-  // timeline's side bar: the server's entry contract or `to`, else the sale
-  // read's receipt `to` (anatomy P3.1.1).
+  // The contract the transaction entered names the product whose disc
+  // heads the row's run on the spine: the server's entry contract or `to`,
+  // else the sale read's receipt `to` (anatomy P3.1.1).
   // A swap paired on a CoW Trade log names CoW's settlement, whatever contract the transaction entered (a
   // flash-loan router, a solver contract): the Trade log is the evidence.
   const cowSwap = indexed.swap && indexed.swap.route !== "paraswap" && indexed.swap.orderUid ? indexed.swap : undefined;

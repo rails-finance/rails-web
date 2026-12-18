@@ -17,7 +17,6 @@ import {
   PositionCardStripProvider,
   usePublishPositionCardName,
   usePublishProtocolRowWords,
-  type TrailStatus,
 } from "@/components/shared/position-card-strip";
 import type { PositionOwner } from "@/components/shared/wallet-heading";
 import { positionName, type PositionName } from "@/lib/shared/position-name";
@@ -35,16 +34,8 @@ const router = {
   prefetch() {},
 };
 
-function ProbeCard({
-  name,
-  status,
-  chainName,
-}: {
-  name: PositionName;
-  status: TrailStatus | null;
-  chainName?: string;
-}) {
-  usePublishPositionCardName(name, status, null, chainName);
+function ProbeCard({ name, chainName }: { name: PositionName; chainName?: string }) {
+  usePublishPositionCardName(name, null, chainName);
   return null;
 }
 
@@ -60,7 +51,6 @@ interface FirstViewCase {
   id: string;
   /** The ID's words, as the family writes them. */
   idText?: string;
-  status: TrailStatus | null;
 }
 
 function ProbeFirstView({ f }: { f: FirstViewCase }) {
@@ -70,7 +60,6 @@ function ProbeFirstView({ f }: { f: FirstViewCase }) {
     market: market ? { text: market, label: market, tip: `${market}, explained` } : null,
     id: f.idText ? { text: f.idText, label: "ID", tip: "The ID, explained" } : null,
     name: positionName({ market: f.market, noun: f.noun, id: f.id }),
-    status: f.status,
     menu: null,
   });
   return null;
@@ -83,8 +72,8 @@ export interface TrailCase {
   owner: PositionOwner;
   /** A Polaris page: the owner takes Polaris's trail inputs (ui-jobs 944). */
   polaris?: boolean;
-  /** The probe card's name and status; none on a page with no card. */
-  card?: { market?: string; noun: string; id: string; status: TrailStatus | null; chainName?: string };
+  /** The probe card's name; none on a page with no card. */
+  card?: { market?: string; noun: string; id: string; chainName?: string };
   /** A first view's words in the card's place. */
   firstView?: FirstViewCase;
 }
@@ -111,7 +100,6 @@ function Page({ c, extra }: { c: TrailCase; extra?: ReactNode }) {
             c.card
               ? h(ProbeCard, {
                   name: positionName({ market: c.card.market, noun: c.card.noun, id: c.card.id }),
-                  status: c.card.status,
                   chainName: c.card.chainName,
                 })
               : null,

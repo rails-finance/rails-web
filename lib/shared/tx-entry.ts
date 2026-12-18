@@ -2,9 +2,9 @@
 // the envelope `to`, and where `to` is the position's account or an account
 // kind (a Safe, a DSProxy or DPM account, the ERC-4337 EntryPoint, an EIP-7702
 // self-call), the first contract that account called and the account it went
-// through. The timeline's side bar names the owner of `contract ?? to`
-// (components/shared/section-sidebar.tsx, anatomy P3.1.1). Pure: the unit
-// tests import it.
+// through. The product disc on the timeline's spine names the owner of
+// `contract ?? to` (components/shared/section-sidebar.tsx, anatomy P3.1.1).
+// Pure: the unit tests import it.
 
 export interface TxEntry {
   /** The transaction's `to`, lowercase. */
@@ -51,7 +51,17 @@ export function entryAddress(e: TxEntry | undefined): string | undefined {
  *  position's own account (a Safe's `execTransaction` checks its owners'
  *  signatures, a user operation the account's own validation, whoever relayed
  *  it). False where the sender is unknown, and on a contract account whose
- *  owners are not read yet. */
+ *  owners are not read yet.
+ *
+ *  No page calls it since the timeline's "not yours" dots went (anatomy
+ *  P3.1.2, ui-jobs 1061). The spine's actor badge (`externalParty`, from
+ *  `externalActor` in lib/shared/external-actor.ts) marks most of the same
+ *  rows. The case this covers and `externalActor` does not: a contract
+ *  account whose Pool call comes from the account while the sender is not
+ *  one of its owners and did not come in through the account's own entry (a
+ *  Safe module, say). `externalActor` reads that as the owner's; marking it
+ *  needs the account's owners read on the page (`fetch-address-kind.ts`).
+ *  Kept for that (Miles, 18 Dec 2026: "leave it"). */
 export function notTheirs(
   e: TxEntry | undefined,
   wallet: string,
