@@ -82,7 +82,8 @@ export type LiquityForkLifetimeFlow =
   | "liquidated collateral"
   | "liquidated debt"
   | "redeemed collateral"
-  | "redeemed debt";
+  | "redeemed debt"
+  | "redistribution gains";
 
 export interface LiquityForkVocabularyConfig {
   /** Display name — "Ebisu", "Asymmetry". */
@@ -891,13 +892,15 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   // Replayed from the Trove's signed deltas (lib/<fork>/economics.ts
   // replayLifetime): liquidation and redemption rows go to their own flows,
   // every other positive delta to deposited / borrowed and every negative one
-  // to withdrawn / repaid — so a redistribution share, an upfront fee and
-  // applied interest ride the positive deltas, and the stories say so.
+  // to withdrawn / repaid. On the collateral side each figure is the act's
+  // move, and a redistribution share is its own flow; on the debt side a
+  // redistribution share, an upfront fee and applied interest ride the
+  // positive deltas, and the stories say so.
 
   const flowStory = (flow: LiquityForkLifetimeFlow, c: string): string => {
     switch (flow) {
       case "deposited":
-        return `${c} added to the Trove: the opening deposit, every top-up, and any share of a liquidated Trove's collateral passed to it`;
+        return `${c} the owner added to the Trove: the opening deposit and every top-up`;
       case "withdrawn":
         return `${c} the owner took out, closing the Trove included`;
       case "borrowed":
@@ -912,6 +915,8 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
         return `${c} paid out to ${cfg.stablecoin} holders who redeemed against the Trove`;
       case "redeemed debt":
         return `${cfg.stablecoin} debt paid off by redemptions`;
+      case "redistribution gains":
+        return `${c} passed to the Trove from liquidated Troves whose debt the Stability Pool could not cover`;
     }
   };
 
@@ -924,15 +929,29 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
 
   const lifetimeFlowProv = (flow: LiquityForkLifetimeFlow, coords?: LiquityForkCoords): Provenance => {
     const debt = DEBT_FLOWS.has(flow);
+    if (flow === "redistribution gains") {
+      return {
+        kind: "chain-derived",
+        pclass: "indexed",
+        summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. Each change counts the collateral its TroveOperation log says a redistribution added on that touch. The figure shows only when all the flows add up to the Trove's latest balances.`,
+        contract: troveManagerContract(coords),
+        via: `${streamVia()} · Σ TroveOperation _collIncreaseFromRedist · ÷10^${collDecimals(coords)}`,
+        formula: "Σ collIncreaseFromRedist over the Trove's changes",
+      };
+    }
     return {
       kind: "chain-derived",
       pclass: "indexed",
       summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. Each change counts the balance after it minus the balance before${
-        debt ? "; while the Trove was in a batch, its debt is its shares of the batch's debt" : ""
+        debt
+          ? "; while the Trove was in a batch, its debt is its shares of the batch's debt"
+          : ", less any collateral a redistribution added on the same touch"
       }. The figure shows only when all the flows add up to the Trove's latest balances.`,
       contract: troveManagerContract(coords),
       via: `${streamVia()} · Σ TroveUpdated deltas (${flow}) · ÷10^${debt ? 18 : collDecimals(coords)}`,
-      formula: "Σ (after − before) over this flow's events",
+      formula: debt
+        ? "Σ (after − before) over this flow's events"
+        : "Σ (after − before − collIncreaseFromRedist) over this flow's events",
     };
   };
 

@@ -7,7 +7,7 @@ import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache"
 import { buildLlamalendPositionRows, type RawLlamalendPositionRow } from "@/lib/sources/api/llamalend-positions";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import { buildLlamalendTimeline, type LlamalendMvRow } from "@/lib/sources/api/llamalend-timeline";
-import { discoverLlamalendMarkets } from "@/lib/sources/chain/llamalend-markets";
+import { llamalendTimelineMarkets } from "@/lib/sources/api/llamalend-roster";
 import { normalizeAddressParam } from "@/lib/llamalend/asset-catalog";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -115,11 +115,11 @@ export async function readLlamalendTimeline(sp: URLSearchParams, hop: SsrHop): P
   // row-ceiling disclosure states it rather than a cut list passing as whole.
   let stoppedShort = false;
 
-  // Market identity is NOT on the rows — resolve it from the factories' own
-  // roster at head, concurrently with the first backend page. Rows whose
-  // market can't be resolved degrade to raw integers rather than a
-  // mis-scaled figure.
-  const marketsPromise = discoverLlamalendMarkets();
+  // Market identity is NOT on the rows — resolve it from rails-server's
+  // roster, concurrently with the first backend page, falling back to the
+  // factories' chain sweep (llamalend-roster.ts). Rows whose market can't be
+  // resolved degrade to raw integers rather than a mis-scaled figure.
+  const marketsPromise = llamalendTimelineMarkets(controller, hop);
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const qs = new URLSearchParams({ controller, user, limit: String(PAGE_LIMIT) });

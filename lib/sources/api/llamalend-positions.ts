@@ -39,6 +39,7 @@ import { parseAbi } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { scaleRaw } from "@/lib/sources/chain/erc20-meta";
 import { resolveLlamalendMarketState, type LlamalendMarketStateMap } from "@/lib/sources/chain/llamalend-markets";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import {
   marketPairLabel,
@@ -60,6 +61,10 @@ const CONTROLLER_ABI = parseAbi([
   "function health(address,bool) view returns (int256)",
 ]);
 type Res = { status: string; result?: unknown };
+// The prices wait on a cold three-factory sweep; past this the rows return
+// with null prices, leaving the backend page and the overlay most of the
+// position tail's 8 s budget (position-tail-page-data.ts).
+const PRICE_BUDGET_MS = 3_000;
 
 export interface LlamalendPositionSummary {
   /** The isolated market's key. */
@@ -190,10 +195,12 @@ function statusOf(s: string): LlamalendPositionStatus {
  * Assemble the listing rows from the rails route's raw page slice. Filtering,
  * sorting and pagination already happened server-side — order is preserved.
  * `stateMap` is injectable for the proxy to share one resolution per request.
+ * `priceBudgetMs` bounds the price resolution when no `stateMap` is given.
  */
 export async function buildLlamalendPositionRows(
   raw: RawLlamalendPositionRow[],
   stateMap?: LlamalendMarketStateMap,
+  priceBudgetMs: number = PRICE_BUDGET_MS,
 ): Promise<LlamalendPositionSummary[]> {
   // The AMM oracle prices (per controller) for the USD figures — identity
   // itself now rides on the rows.
@@ -202,9 +209,11 @@ export async function buildLlamalendPositionRows(
   if (stateMap) state = stateMap;
   else if (raw.length > 0) {
     try {
-      const resolved = await resolveLlamalendMarketState();
-      state = resolved.state;
-      priceBlock = resolved.blockNumber;
+      const resolved = await withReadDeadline(priceBudgetMs, resolveLlamalendMarketState, () => null);
+      if (resolved) {
+        state = resolved.state;
+        priceBlock = resolved.blockNumber;
+      }
     } catch {
       // Prices stay null; token identity is on the rows.
     }
