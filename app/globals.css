@@ -3188,6 +3188,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
     transition: opacity 150ms;
   }
   .evt-row-target:hover:not(:has([data-anatomy="T2"]:hover)) [data-row-tools],
+  [data-anatomy="T1"]:has(:focus-visible) [data-row-tools],
   [data-row-tools]:focus-within,
   [data-row-tools]:has([aria-expanded="true"]),
   [data-row-tools][data-row-open] {
