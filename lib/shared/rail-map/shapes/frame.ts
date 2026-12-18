@@ -1001,6 +1001,10 @@ export function railShapeFrame(
     }
   });
   if (grow && pass < 4) return railShapeFrame(facts, templates, more, pass + 1);
+  if (grow && process.env.NODE_ENV !== "production")
+    console.warn(
+      "railShapeFrame: the names still reach over a section after the last relayout pass; some overlap is left",
+    );
 
   const zones: RailZone[] = [];
   const bands: RailOneBand[] = [];

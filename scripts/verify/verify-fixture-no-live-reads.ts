@@ -158,7 +158,7 @@ const pages: FixturePage[] = [
     positionPages("aave-v3", "aave-v3-position-page", n, "/ethereum/aave-v3", "wallet", (j) => `&market=${j.market}`),
   ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
-  // The rail map shape page (ui-jobs 1072): every shape, then each opened.
+  // The rail map shape page: every shape, then each opened.
   { family: "map-shapes", url: "/dev/map-shapes" },
   ...RAIL_SHAPE_FIXTURES.map((f) => ({ family: "map-shapes", url: `/dev/map-shapes?shape=${f.key}` })),
   ...(LIDO_LEND

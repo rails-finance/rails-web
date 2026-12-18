@@ -101,7 +101,7 @@ export interface RailOneLane extends RailLane {
    *  solid, no markers. Compound V3's absorber to the absorb's △. */
   thin?: true;
   /** A thin line Rails does not read: dotted (a shape map's third party
-   *  whose acts Rails does not count, ui-jobs 1072). */
+   *  whose acts Rails does not count). */
   dotted?: true;
 }
 
@@ -302,7 +302,7 @@ export interface RailOneText {
   /** Muted words after it ("market" after a market's name). */
   after?: string;
   /** A caption shown only from the near zoom, as a flow's `labelNear`
-   *  (the shape maps' window names, ui-jobs 1072). */
+   *  (the shape maps' window names). */
   near?: true;
   /** Bold, in its line's ink. */
   ink?: RailOneInk;
@@ -360,7 +360,7 @@ export interface RailOneBand {
    *  assets' icons (Liquity V2's bars map, Miles 14 Dec 2026). */
   plain?: true;
   /** With `plain`: the title a watermark, bold, in the grammar's
-   *  watermark ink (`RAIL_MAP_GRAMMAR.watermark`; ui-jobs 1072). */
+   *  watermark ink (`RAIL_MAP_GRAMMAR.watermark`). */
   mark?: true;
 }
 
@@ -390,7 +390,7 @@ export interface RailOneParty {
    *  assets (Aave, ui-jobs 998). */
   icon?: string;
   /** Its symbol stands at `at`, the start of its own line, and none after
-   *  the station's name (a shape map's third party, ui-jobs 1072). */
+   *  the station's name (a shape map's third party). */
   on?: true;
   /** No such party has a say here: its symbol in an unused line's ink. */
   idle?: true;
@@ -436,7 +436,7 @@ export interface RailOneIcon {
   small?: true;
   /** With `small`: the asset's artwork at the small size in place of the
    *  ink dot (Miles, 18 Dec 2026: "smaller lines can have smaller asset
-   *  icons"; ui-jobs 1072). */
+   *  icons"). */
   art?: true;
   /** A pill naming how many more assets the line carries past its icons
    *  (Miles, 12 Dec 2026); its sheet lists them. */
@@ -451,7 +451,7 @@ export interface RailOneMapView {
   /** The bands' boxes, `dim` where not used. */
   zones: RailZone[];
   /** `raised`: the bands on the raised ground the Trove page's map uses
-   *  (`--surface-raised`, ui-jobs 1061) in place of `--one-band`. */
+   *  (`--surface-raised`) in place of `--one-band`. */
   ground?: "raised";
   bands: RailOneBand[];
   /** The address's station (ui-jobs 1000), as Glasgow Central is drawn: an
@@ -482,15 +482,15 @@ export interface RailOneMapView {
       h: number;
       px?: number;
       /** Drawn as these pills in place of the whole bar, the face at each
-       *  top, as the protocol bar's `segments` (ui-jobs 1072). */
+       *  top, as the protocol bar's `segments`. */
       segments?: { y: number; h: number }[];
     };
     /** With `bar`: the station at the dotted link's far end drawn, as the
-     *  circles' hub draws it (ui-jobs 1072). */
+     *  circles' hub draws it. */
     annexDot?: true;
     /** No name beside the circles: no facehash, "This address", short
-     *  address or protocol line, kept for a screen reader only (ui-jobs
-     *  1072, Miles 18 Dec 2026). */
+     *  address or protocol line, kept for a screen reader only (Miles,
+     *  18 Dec 2026). */
     unnamed?: true;
   };
   /** The protocol's bar, upright where the address's lines enter the

@@ -23,7 +23,7 @@
 // The family supplies its view, which parts a selection lights besides
 // itself, each selection's sheet, its key, its cards' lines, the parts it
 // marks and a strip over the map's top left. With `pop: "tooltip"` (the
-// shape page, ui-jobs 1072) there is no side panel: a part pressed or
+// shape page) there is no side panel: a part pressed or
 // reached by Tab shows its content in a tooltip beside it (hover opens none;
 // a line's name underlines), and on
 // a phone a press opens it in a sheet that slides up from the foot. `frame`
@@ -204,7 +204,7 @@ export interface RailOneMapProps {
   bright?: readonly string[];
   /** `tooltip`: no side panel; `chosen` shows in a tooltip beside the part
    *  pressed or focused, and in a sheet from the foot on a phone
-   *  (rails-ops standards/rail-map-shapes.md section 3; ui-jobs 1072). */
+   *  (rails-ops standards/rail-map-shapes.md section 3). */
   pop?: "tooltip";
   /** A box to move the map to, fitted (a chosen position window); a new
    *  box moves it again. */
@@ -680,7 +680,7 @@ export function RailOneMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [box?.x, box?.y, box?.w, box?.h]);
 
-  // A phone's sheet opens after the press's own click, which would land on
+  // A phone's sheet opens after the press's click, which would land on
   // its scrim and close it.
   const [sheetSel, setSheetSel] = useState<string | null>(null);
   useEffect(() => {

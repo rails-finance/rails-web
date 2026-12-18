@@ -1,4 +1,4 @@
-// The rail map shapes (ui-jobs 1072, rails-ops standards/rail-map-shapes.md):
+// The rail map shapes (rails-ops standards/rail-map-shapes.md):
 // each fixture's facts through its shape layout, checked for the standard's
 // invariants: no coordinate in the facts, each band's stations in slot
 // order, the trunks in rule 9's east order, every act met by its actor's
@@ -131,6 +131,20 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     const order = railShapeTrunkOrder(f.facts.trunks.filter((t) => used.has(t.id)));
     const xs = order.map((t) => view.stations.find((x) => x.select === `station:trunk:${t.id}`).at[0]);
     for (let i = 1; i < xs.length; i++) assert.equal(xs[i] - xs[i - 1], C.trunkStep, `${order[i].id}: one step on`);
+    if (xs.length) {
+      const lastTurn = Math.max(
+        ...view.lanes
+          .filter((l) => !l.id.startsWith("trunk:"))
+          .flatMap((l) => l.points.map((p) => p[0]))
+          .filter((x) => x < xs[0]),
+        ...view.stations.filter((s) => !s.select.startsWith("station:trunk:") && s.at[0] < xs[0]).map((s) => s.at[0]),
+      );
+      // A trunk step past the last turn at the least; further when a mechanic's name reaches past it.
+      assert.ok(xs[0] - lastTurn >= C.trunkStep, `the first trunk ${xs[0] - lastTurn} past the last turn`);
+    }
+    // The trunk names step up eastward: each later trunk's name stands above the one before.
+    const ny = order.map((t) => view.stations.find((x) => x.select === `station:trunk:${t.id}`).at[1]);
+    for (let i = 1; i < ny.length; i++) assert.ok(ny[i] < ny[i - 1], `${order[i].id}: its name above the one before`);
     for (const w of railShapeLayout(f.facts).windows) {
       const edge = w.box.x + w.box.w;
       const mine = (s) => s.group === w.band;

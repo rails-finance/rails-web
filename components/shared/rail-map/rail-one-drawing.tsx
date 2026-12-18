@@ -534,7 +534,7 @@ function HolderBar({
             )}
           </>
         );
-        // The whole bar as before; each pill its own group.
+        // The whole bar as before; each pill a group.
         return segments ? (
           <g key={s.y} data-one-holder-segment="">
             {body}
@@ -1661,8 +1661,8 @@ export function Labels({
         </div>
       ))}
 
-      {/* A third party's symbol at the start of its own line (a shape map,
-          ui-jobs 1072): its own press. */}
+      {/* A third party's symbol at the start of its own line (a shape map):
+          its own press. */}
       {view.parties
         .filter((p) => p.on)
         .map((p) => (
