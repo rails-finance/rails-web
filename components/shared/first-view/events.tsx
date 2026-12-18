@@ -209,7 +209,7 @@ function MiniTimeline({
     <SpineRowContext.Provider value={MINI_ROW}>
       <ol
         ref={list}
-        className="relative flex flex-col gap-3"
+        className="relative flex flex-col gap-(--mini-gap)"
         style={hue != null ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
         {...(hue != null ? { "data-spine-brand": "" } : {})}
         data-first-view-mini-timeline=""
@@ -239,7 +239,8 @@ function MiniTimeline({
           return (
             <li
               key={e.id}
-              className={`relative flex items-start gap-3 ${gaps.has(e.id) ? "mt-4" : ""}`}
+              className={`relative flex items-start gap-(--mini-gap) ${gaps.has(e.id) ? "mt-(--mini-break)" : ""}`}
+              {...(gaps.has(e.id) ? { "data-first-view-gap": "" } : {})}
               data-first-view-line-event={e.lines.join(" ")}
               data-first-view-event-id={e.id}
             >
