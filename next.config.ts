@@ -221,7 +221,21 @@ const nextConfig: NextConfig = {
           "/ethereum/aave-v3/map/[address]": ["./scripts/fixtures/aave-v3-rail-map/**"],
           // A one map line's filter from a fixture map resolves from the same
           // fixture on the wallet pages (ui-jobs 998).
-          "/ethereum/aave-v3/[wallet]": ["./scripts/fixtures/aave-v3-rail-map/**"],
+          // The position page's `?fixture=` reads its tail and Pool read too.
+          "/ethereum/aave-v3/[wallet]": [
+            "./scripts/fixtures/aave-v3-rail-map/**",
+            "./scripts/fixtures/aave-v3-position-page/**",
+          ],
+          "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
+          // A first view's map layer, under its page's `?fixture=`.
+          "/api/aave-v3/map-layer": [
+            "./scripts/fixtures/aave-v3-rail-map/**",
+            "./scripts/fixtures/wallet-positions/**",
+          ],
+          "/api/liquity-v2/map-layer": [
+            "./scripts/fixtures/liquity-v2-rail-map/**",
+            "./scripts/fixtures/wallet-positions/**",
+          ],
           "/ethereum/spark/[wallet]": ["./scripts/fixtures/spark-rail-map/**"],
           "/ethereum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-rail-map/**"],
           "/base/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-base-rail-map/**"],
