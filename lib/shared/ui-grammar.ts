@@ -532,10 +532,11 @@ export const HEADER_COLUMN = {
   cell: "flex justify-center",
 } as const;
 
-/** The fixed band (H13 from md) on the page's ground, under the rail (z-40)
- *  and every dropdown. */
+/** The fixed band (H13 from md) on its stuck ground (`--header-stuck-bg`,
+ *  app/globals.css), under the profile control and the rail (z-40) and
+ *  every dropdown. */
 export const HEADER_BAND = {
-  band: "fixed inset-x-0 top-0 z-30 bg-background md:left-14",
+  band: "fixed inset-x-0 top-0 z-30 bg-[var(--header-stuck-bg)] md:left-14",
   bottom: "pb-3",
 } as const;
 

@@ -159,6 +159,8 @@
      on hover (warm-black alphas) because the panels they ride are near-white —
      a white-alpha lift would be invisible on a white panel. */
   --background: rgb(250 250 250); /* off-white: the panels sit white on it */
+  /* The fixed header's ground once stuck (ui-jobs 1066): the page's. */
+  --header-stuck-bg: var(--background);
 
   /* Tinted with the paper hue (at low chroma) rather than pure black, so
      hover/active fills on the panels read as deeper paper, not neutral grey —
@@ -405,6 +407,9 @@
 
   /* ── rails-explorer brand: dark mode ───────────────────────────────────── */
   --background: rgb(20 22 30); /* rb-800 */
+  /* The fixed header's ground once stuck (ui-jobs 1066): a step darker than
+     the page. */
+  --header-stuck-bg: color-mix(in oklab, var(--background), black 18%);
 
   /* rb-500 at low alpha: a lift in the palette's blue-grey that shows on any
      dark ground, the near-black menus included. */
@@ -3193,4 +3198,16 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   [data-row-tools] {
     transition: none;
   }
+}
+
+/* The fixed header (components/shared/header-band.tsx; ui-jobs 1066): while
+   the band stands, anchors scroll clear of it and the profile control (H20)
+   sticks at its place over it. */
+html[data-header-fixed] {
+  scroll-padding-top: var(--header-compact-h);
+}
+html[data-header-fixed] [data-profile-frame] {
+  position: sticky;
+  top: calc(-1 * var(--app-pull));
+  z-index: 40;
 }
