@@ -103,7 +103,7 @@ test("layout: the branch map's flows, tags and the surplus claim's head", () => 
   const v = F.view("wsteth");
   const lane = (id) => v.lanes.find((l) => l.id === id);
   assert.equal(lane("gas-deposit").way, "two");
-  assert.equal(lane("gas-deposit").label, "gas deposit, back on close");
+  assert.equal(lane("gas-deposit").label, "liquidation reserve, back on close");
   assert.equal(lane("gas-comp").way, "one");
   assert.equal(lane("from-redemptions").way, "two");
   assert.equal(lane("from-redemptions").label, "lowest rate first");

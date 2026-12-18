@@ -1412,6 +1412,9 @@ async function verifyFamilyOnce(
   }
 
   // ── Check 4: following "View in timeline" ────────────────────────────
+  // Repointed: on a family whose first view is its default, the event page's
+  // View in timeline lands on the full page through `?at=` (`positionView`,
+  // lib/shared/position-view.ts), where the timeline and the landed card are.
   const { ctx: viewCtx, page: viewPage } = await open(1280, link);
   // A heavier family's own chain-state reads (Aave V4's spoke health factor,
   // fetched independently of the seeded tail) can still be settling once

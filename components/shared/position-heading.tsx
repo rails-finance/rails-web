@@ -77,12 +77,15 @@ export function usePositionHeading({
   page = "position",
   searchedName,
   trail,
+  titleReserve = true,
 }: {
   /** The wallet; null while the page has not read it: the protocol alone. */
   wallet: string | null | undefined;
   page?: TrailPage;
   searchedName?: string | null;
   trail?: TrailInput;
+  /** False where no card will publish the name: no line is held for it. */
+  titleReserve?: boolean;
 }) {
   const pathname = usePathname();
   const words = useProtocolRowWords();
@@ -152,7 +155,8 @@ export function usePositionHeading({
     title,
     /** A position page whose name the card publishes after hydration: the
      *  large heading's line is held until it arrives. */
-    reserve: title === null && page === "position" && !!wallet && !t.crumb?.current && !(t.mapIsPage && t.map),
+    reserve:
+      titleReserve && title === null && page === "position" && !!wallet && !t.crumb?.current && !(t.mapIsPage && t.map),
     /** The wallet's other protocols, for the address menu. */
     positionsRows: t.menu ? (close: () => void) => <PositionsSection t={t} close={close} /> : null,
   };

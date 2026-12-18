@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { loadTroveTail } from "@/lib/liquity/trove-page-data";
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
@@ -19,10 +20,11 @@ import { troveHolder } from "@/lib/liquity/trove-holder";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
-  /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter.
-   *  `?fixture=<name>`: on a preview or in local dev, the Trove's tail from scripts/fixtures/liquity-v2-trove-page.
+  /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
+   *  (ui-jobs 947). `?fixture=<name>`: on a preview or in local dev, the
+   *  Trove's tail from scripts/fixtures/liquity-v2-trove-page (ui-jobs 1028).
    *  `?line=<select>`: the full timeline filtered to one line of the Trove's
-   *  map, as the first view's list was. */
+   *  map, as the first view's list was (ui-jobs 1028). */
   searchParams?: Promise<{
     box?: string | string[];
     by?: string | string[];
@@ -60,16 +62,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // live card — the static per-explorer PNG stays only its fallback.
     image: "dynamic",
   });
-}
-
-/** A fixture's read: its newest event's block, so the heading names a block
- *  in dev where the index head is not read. */
-function fixtureReadOf(t: { events: { blockNumber: number; timestamp: number }[] | null }) {
-  const last = (t.events ?? []).reduce<{ blockNumber: number; timestamp: number } | null>(
-    (a, e) => (a == null || e.blockNumber > a.blockNumber ? e : a),
-    null,
-  );
-  return last ? { block: last.blockNumber, at: last.timestamp } : null;
 }
 
 export default async function TrovePage({ params, searchParams }: Props) {

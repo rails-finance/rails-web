@@ -1587,12 +1587,12 @@ function laneModels(
     const gain = signals.has(`sp-gain:${k}`);
     g(
       "gas-deposit",
-      "Opening a Trove leaves a gas deposit in the Gas pool; closing it pays the deposit back.",
+      "Opening a Trove leaves a liquidation reserve in the Gas pool; closing it pays the reserve back.",
       borrowWords([k]),
     );
     g(
       "gas-comp",
-      "When a Trove is liquidated, its gas deposit and a share of its collateral go to the liquidator.",
+      "When a Trove is liquidated, its liquidation reserve and a share of its collateral go to the liquidator.",
       liq ? `${who} had a ${sym} Trove liquidated.` : none(`${who} had no ${sym} Trove liquidated.`),
     );
     g(
@@ -1669,7 +1669,7 @@ function laneModels(
   );
 }
 
-const GAS_POOL_BLURB = "Holds each open Trove’s gas deposit, paid back on close or to a liquidator.";
+const GAS_POOL_BLURB = "Holds each open Trove’s liquidation reserve, paid back on close or to a liquidator.";
 
 function stationModels(footpaths: readonly RailFootpathModel[]): Record<string, RailStationModel> {
   const cfg = LIQUITY_V2_RAIL_CONFIG;

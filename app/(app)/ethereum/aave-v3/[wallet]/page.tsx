@@ -1,4 +1,5 @@
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -98,9 +99,11 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
     fixture
       ? { ...fixture, opening: null, grouped: null, laneInterest: null }
       : loadAaveV3PositionTail(wallet, market, grouped),
-    indexReadAt(MAINNET_CHAIN_ID),
+    // A fixture page states its newest event's block in place of the index head.
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
     aaveV3BoxFilter(sp),
   ]);
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   // The first view on `?view=first`, a layout under review:
   // the default page stays the full one until Miles rules. It draws the
   // account's market on the map, streamed.
@@ -121,7 +124,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
       <PositionReadProvider
         focus={{ source: tail.position }}
         key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
-        read={tail.position ? read : null}
+        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
       >
         <PositionViewScope view={view}>
           <AaveV3PositionDetail

@@ -137,7 +137,7 @@ export function WalletHeading({
 } & { [k: `data-${string}`]: string | undefined }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${className}`} {...data}>
-      {/* Below md a grid (Miles, 26 Nov 2026): the smaller facehash
+      {/* Below md a grid (Miles, 26 Nov 2026, ui-jobs 856): the smaller facehash
           beside the name line, and the lines under both from the column's
           left edge, so the trail takes the whole width. From md the 40px
           facehash beside the name block, the 21px gap putting the block on
@@ -339,6 +339,9 @@ export interface PositionOwner {
   /** True while a page that reads its owner on the client waits for that
    *  read: the positions line shows a bar until it settles. */
   pending?: boolean;
+  /** False on a page whose card will not publish the position's name (a
+   *  refused or failed read): the large heading holds no empty line for it. */
+  titleReserve?: boolean;
   /** The page's chain, which a contract's tip names ("a program on Base"); the tip says Ethereum
    *  where omitted. */
   chain?: ChainId;
@@ -408,7 +411,13 @@ export function PositionWalletHeading({
   // The position heading names the position on a position page: the card
   // leaves its name, its pill and its ⋮ to it.
   useRegisterPositionTrail(page === "position" && !!owner.wallet);
-  const h = usePositionHeading({ wallet: owner.wallet, page, searchedName: owner.searchedName, trail: owner.trail });
+  const h = usePositionHeading({
+    wallet: owner.wallet,
+    page,
+    searchedName: owner.searchedName,
+    trail: owner.trail,
+    titleReserve: owner.titleReserve,
+  });
   const pill = owner.wallet ? (
     plain ? (
       <WalletMenu

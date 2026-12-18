@@ -54,7 +54,11 @@ export function SkyGateRefusal({
             <DetailBackButton session="sky-savings" wallet={holder} />
           </div>
           <div className="mt-6">
-            <PositionWalletHeading owner={{ wallet: holder }} session="sky-savings" tools={false} />
+            <PositionWalletHeading
+              owner={{ wallet: holder, titleReserve: false }}
+              session="sky-savings"
+              tools={false}
+            />
           </div>
         </div>
       ) : (

@@ -416,11 +416,11 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
           [440, 126],
         ],
         way: "two",
-        label: "gas deposit, back on close",
+        label: "liquidation reserve, back on close",
         // Right of its line, inside the zone, clear of the batch manager's
         // footpath (ui-jobs 965).
         labelAt: [448, 106],
-        labelLines: ["gas deposit,", "back on close"],
+        labelLines: ["liquidation", "reserve, back", "on close"],
       },
       {
         id: "gas-comp",

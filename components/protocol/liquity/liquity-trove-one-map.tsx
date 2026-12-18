@@ -86,7 +86,7 @@ function Drawn({
   // Every line the chosen part's events moved on is lit, the rows past the
   // list's room included: the Trove's whole activity on its own.
   // With nothing pressed the Trove's wheel is lit too, white in its dark
-  // rims (Miles, 17 Dec 2026), lighting nothing past itself.
+  // rims (Miles, 17 Dec 2026), and nothing else.
   const lit = useMemo(
     () => [...new Set([...(line ? [] : [station]), ...all.flatMap((e) => e.lines)])],
     [all, line, station],
@@ -177,7 +177,7 @@ function TroveSegment({
   onHeight?: (h: number | null) => void;
   pick?: { sel: string | null; choose: (sel: string | null) => void };
 }) {
-  // The Trove's wheel, marked, lights itself alone.
+  // The Trove's wheel, marked, lights alone.
   const lightsOf = useCallback(
     (v: Parameters<typeof liquityOneLights>[0]) => {
       const of = liquityOneLights(v);

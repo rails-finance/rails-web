@@ -583,7 +583,7 @@ export function liquityOneMapView(
         "Borrow",
         [NAME_X, T],
         [PIP_X, T],
-        // Its strands named on the map.
+        // Its strands named on the map (ui-jobs 1000).
         [
           { side: "collateral", text: "Collateral" },
           { side: "debt", text: "Debt" },
@@ -937,7 +937,7 @@ export function liquityOneMapView(
     // the two Rails does not count on a small station of their own, joined
     // to it by a dotted link as St Enoch is to Glasgow Central.
     // The stem's circle one inner circle's width off the row's, as an
-    // interchange's two are.
+    // interchange's two are (ui-jobs 1000).
     const SX = RX - NODE_STEP;
     const SY = RY;
     const EX = SX - 40;
@@ -1095,7 +1095,7 @@ export function liquityOneMapView(
 }
 
 /** The address and the protocol as bars (Miles, 14 Dec 2026), as Aave's one
- *  map draws them (1027). Each route leaves the
+ *  map draws them (lib/aave-v3/rail-one-map.ts). Each route leaves the
  *  address's bar level with its row and passes under the protocol's; the
  *  protocol's bar a segment per branch, the first reaching up past Redeem,
  *  a bare one at the foot for Stake & vote. The routes out to other

@@ -2,7 +2,7 @@
 // drawn rows (Miles, 17 Dec 2026): two slanted strokes across the line, on
 // the spine's ground so the line stops either side. The timeline draws it
 // between rows (`SpineBreakRow`); the first view's mini timeline places the
-// mark itself.
+// mark.
 
 import type { CSSProperties, SVGProps } from "react";
 import { SPINE_INK } from "@/components/shared/spine-column";
