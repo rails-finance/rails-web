@@ -151,9 +151,9 @@ export function ToolsMenu({
    *  right end of its sort and filter row (N1.7, ui-jobs 521), named like
    *  `event`. */
   variant?: "tools" | "card" | "event" | "panel" | "view" | "crumb";
-  /** The `crumb` menu's trigger content, handed whether the menu is open: the
-   *  card menu's rows opened from the wallet heading's position crumb
-   *  (H13.4; ui-jobs 856), its panel opening left. */
+  /** The `crumb` menu's trigger content, handed whether the menu is open:
+   *  the wallet view's trail and the protocol row's protocol name (ui-jobs
+   *  856, 1066), its panel opening left. */
   trigger?: (open: boolean) => ReactNode;
   /** The `crumb` menu's trigger is the current page (`aria-current`). */
   current?: boolean;
@@ -259,25 +259,14 @@ export function ToolsMenu({
     const name =
       eventMenu || ((crumb || glyph) && label) ? (label ?? "") : `${noun[0].toUpperCase()}${noun.slice(1)} menu`;
     const wrapperData =
-      hooks && !crumb
-        ? hooks
-        : variant === "panel"
-          ? { "data-panel-menu": "" }
-          : variant === "view"
-            ? { "data-view-menu": "", "data-anatomy": "N1.7" }
-            : eventMenu
-              ? { "data-event-menu": "" }
-              : crumb
-                ? (hooks ?? {
-                    "data-export-menu": "",
-                    "data-tools-menu": "",
-                    "data-card-menu": "",
-                    "data-position-crumb-menu": "",
-                    // The card's menu opened from the position crumb keeps
-                    // its anatomy (ui-jobs 856).
-                    "data-anatomy": "C17",
-                  })
-                : { "data-export-menu": "", "data-tools-menu": "", "data-card-menu": "", "data-anatomy": "C17" };
+      hooks ??
+      (variant === "panel"
+        ? { "data-panel-menu": "" }
+        : variant === "view"
+          ? { "data-view-menu": "", "data-anatomy": "N1.7" }
+          : eventMenu
+            ? { "data-event-menu": "" }
+            : { "data-export-menu": "", "data-tools-menu": "", "data-card-menu": "", "data-anatomy": "C17" });
     return (
       <div ref={ref} className={crumb ? "relative flex min-w-0" : "relative flex"} {...wrapperData}>
         <button

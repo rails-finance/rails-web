@@ -1,5 +1,5 @@
 // The lifecycle as a filled dot (Miles, 26 Nov 2026, ui-jobs 856): the
-// trail's position crumb, the positions menu, and the listing card's status
+// protocol row's last segment, the positions menu, and the listing card's status
 // in place of the OPEN/CLOSED pill. 7px, centred on the text beside it.
 
 /** The dot's tone: "open", or the pill's tone for a status word. */

@@ -131,8 +131,9 @@ export function closingPricesAt<E extends { blockNumber: number; timestamp: numb
  *  draws no prices, no recency stamp and no Tools (ui-jobs 236's design
  *  round, 6 Nov 2026); the event's ⋮ beside its h1 carries the actions.
  *
- *  Under the heading no Back (Miles, 14 Dec 2026): the trail's crumbs
- *  and the address's link to the wallet dashboard lead out of the page. */
+ *  Under the heading no Back (Miles, 14 Dec 2026): the protocol row's
+ *  menus and the address's link to the wallet dashboard lead out of the
+ *  page. */
 /** A position page's open or closed state. The position is closed: today's
  *  prices say nothing about it, so the dropdown shows `closing` in their
  *  place, or is left out when the family has no price at the closing block.
@@ -186,8 +187,8 @@ export function DetailTopRow({
    *  so the server's paint does not stand it in the heading for the card to
    *  take after hydration (below sm a line of the heading's height). */
   card?: boolean;
-  /** The page lists the wallet's positions in one protocol: the trail's
-   *  protocol crumb is the page. */
+  /** The page lists the wallet's positions in one protocol: the protocol
+   *  row's protocol is the page. */
   walletPage?: boolean;
   children?: ReactNode;
 } & DetailTopRowLifecycle) {
@@ -221,8 +222,8 @@ export function DetailTopRow({
     );
   const priced = prices(true);
   const stamped = showStamp && !closed && !eventPage;
-  // With the trail drawn (a position page that knows its wallet; ui-jobs
-  // 856), the card takes the price alone, into its footer row before the
+  // With the protocol row naming the position (a position page that knows
+  // its wallet; ui-jobs 856, 1066), the card takes the price alone, into its footer row before the
   // counts, and the recency stays in the row under the heading (H7).
   const trailing = owner != null && !eventPage && !walletPage && !!owner.wallet;
   const claimed = usePublishPositionCardStrip(
@@ -258,7 +259,7 @@ export function DetailTopRow({
           (Miles, 14 Dec 2026). With no card to hold them, the price and
           the chain's recency, price first (ui-jobs 272). */}
       <HeadingRow
-        // On a phone the trail's recency stands at the row's left.
+        // On a phone the recency stands at the row's left.
         endFirstOnPhone={trailing}
         end={
           trailing ? (

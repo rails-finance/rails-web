@@ -975,9 +975,9 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const registry = useReceiptRegistry();
   const detail = slots.surface === "detail";
   const firstViewDefault = useFirstViewDefault();
-  // The wallet heading's trail names the position from here (H13.4).
-  // The pill as the trail draws it: OPEN where the card has a lifecycle and
-  // no status word.
+  // The wallet heading's protocol row names the position from here (ui-jobs
+  // 1066), its dot the pill's: OPEN where the card has a lifecycle and no
+  // status word.
   const cardIdentity = usePositionCardIdentity();
   const cardId = usePublishPositionCardName(
     detail ? slots.name : undefined,
@@ -1039,9 +1039,9 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     );
   const edge = useContext(PositionCardEdgeContext);
   const quietTips = useContext(QuietTipsContext);
-  // Where the trail names this card's position, its ⋮ menu opens from the
-  // position crumb (H13.4). The menu renders in the heading, so it takes the
-  // card's receipts scope, edge and tips with it (ui-jobs 856).
+  // Where the protocol row names this card's position, its ⋮ menu opens
+  // from the row's ⋯ pill (ui-jobs 1066). The menu renders in the heading,
+  // so it takes the card's receipts scope, edge and tips with it.
   usePublishPositionCardMenu(
     cardId,
     cardMenu
@@ -1062,8 +1062,9 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   // none (`sidebar: false`): a detail card's chain glyph at every width.
   const barred = identity != null && slots.sidebar !== false;
   const narrowOnly = barred ? "md:hidden" : "";
-  // Where the trail names this card's position, the protocol mark and the
-  // chain glyph a phone drew here stand in the trail (H13.4; ui-jobs 856).
+  // Where the protocol row names this card's position, the protocol mark
+  // stands in the row and the card draws neither it nor the chain glyph
+  // (ui-jobs 856, 1066).
   const chainPill =
     identity && (barred || detail) && !(trailNamed && barred) ? (
       <span className={`flex items-center ${narrowOnly}`}>
@@ -1126,8 +1127,8 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
             takes no gap. */}
         {/* A detail card reads market or ID (and the status tag) at the left,
             then the recency stamp, the price strip and the ⋮ at the right.
-            Where the wallet heading's trail names the position (H13.4;
-            ui-jobs 856), the name, the pill and the ⋮ are the trail's, and
+            Where the wallet heading's protocol row names the position
+            (ui-jobs 856, 1066), the name, the pill and the ⋮ are the row's, and
             the strip stands in the row under the heading (H7): the row holds
             the family's state labels, and from md goes when none are left.
             Below md the right group dissolves into the row, so the strip

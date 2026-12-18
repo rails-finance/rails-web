@@ -1,4 +1,4 @@
-// Compound V3's input to the wallet heading's trail (H13.4; ui-jobs 963): its
+// Compound V3's input to the wallet heading's protocol row (ui-jobs 963, 1066): its
 // protocol menu leads with the Compound V3 map of the whole wallet on the
 // page's chain, Ethereum, Base or Arbitrum, as Aave V4's does
 // (components/protocol/aave-v4/aave-v4-trail.tsx).

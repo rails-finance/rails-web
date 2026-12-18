@@ -77,7 +77,7 @@ export function positionTitle(
   return `${explorer} · ${positionName(parts).text}`;
 }
 
-/** The position's crumb in the wallet heading's trail (H13.4): the name
+/** A position's crumb, as the protocol menu's rows read it: the name
  *  without an id that is the wallet's address, which the heading names
  *  ("Core" for an Aave V3 account, its chain with no market), else the
  *  whole name ("ETH-A · Vault #31951"). A Trove drops its noun and keeps the

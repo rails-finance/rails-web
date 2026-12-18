@@ -1,4 +1,4 @@
-// Liquity V2's input to the wallet heading's trail (H13.4; ui-jobs 875): its
+// Liquity V2's input to the wallet heading's protocol row (ui-jobs 875, 1066): its
 // protocol menu leads with the Liquity V2 map of the whole wallet, as
 // Polaris's does (components/protocol/polaris/polaris-trail.tsx). The
 // summary counts Liquity V2's positions, so the trail lists them itself.
