@@ -42,6 +42,7 @@ const { railShapeTimelineBox, railShapeTimelineHref, railShapeTitle } = await im
   "../../lib/shared/rail-map/shapes/timeline.ts"
 );
 const { RAIL_MAP_GRAMMAR } = await import("../../lib/shared/rail-map-grammar.ts");
+const { railOneLit } = await import("../../lib/shared/rail-map/one-map.ts");
 
 /** The wheel (if any) a point of `band` stands inside: its centre (the
  *  middle of its stops) and outer radius. */
@@ -525,20 +526,130 @@ test("Morpho's stack: MARKETS above VAULTS, the Liquidators trunk beside MARKETS
   for (const l of trunk) for (const p of l.points) assert.ok(p[1] < vaultTop);
 });
 
-test("CDP: a third party is a symbol after the position's name; the rate rides the settings line", () => {
+test("CDP: the rate delegate a line of its own from a pink symbol, the batch manager's dotted; Trove, nothing after it", () => {
   const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
-  const p = view.parties.find((x) => x.station === "station:position:weth");
-  assert.equal(p.role, "Rate delegate");
+  const p = view.parties.find((x) => x.id === "rate-delegate:weth");
+  assert.equal(p.role, "Delegate");
   assert.equal(p.n, undefined);
+  assert.ok(p.on && p.counted && !p.idle);
+  const line = view.lanes.find((l) => l.select === "party:rate-delegate:weth");
+  assert.ok(line.thin && !line.dotted && line.look === "lane" && line.label === "Delegate");
+  assert.deepEqual(line.points[0], p.at, "from its symbol");
+  assert.equal(
+    railShapeTimelineBox(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts, line.select),
+    "rate-delegate:weth",
+  );
+  // The batch manager: Rails stores no BatchUpdated per Trove, so the
+  // answer lists "rate-delegate:batch" in not_counted: dotted on every
+  // branch, its symbol a ring where a manager holds the rate.
+  for (const band of ["weth", "wsteth", "reth"]) {
+    const bm = view.lanes.find((l) => l.select === `party:batch-manager:${band}`);
+    assert.ok(bm?.dotted && bm.thin, `${band}: the batch manager's line dotted`);
+    assert.equal(view.parties.find((x) => x.id === `batch-manager:${band}`).counted, false);
+  }
   assert.ok(view.lanes.some((l) => l.select === "setting:position:weth"));
   const st = view.stations.find((x) => x.select === "station:position:weth");
-  assert.equal(st.symbols, "after");
+  assert.equal(st.label, "Trove");
+  assert.equal(st.symbols, undefined);
   assert.equal(st.name.align, "end");
   // The unused branch is greyed, every mechanic drawn muted.
   const reth = view.bands.find((b) => b.key === "reth");
   assert.equal(reth.used, false);
   assert.ok(view.lanes.filter((l) => l.group === "reth").every((l) => l.look === "idle"));
 });
+
+// ── Where third parties sit (Miles, 18 Dec 2026): the wallet's settings
+// line over a station's first route, entering from above; each third party's
+// line from a pink symbol just east of the wallet bar, across the protocol
+// bar, under the station's routes, entering from below; nothing after a
+// station's name; no name between a split route's rails. ──
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const view = railShapeMap(f.facts);
+  const bandOf = (sel) => sel.split(":").at(-1);
+  /** The points of the station's own routes (rails included). */
+  const routePts = (band, slot) => {
+    const tpl = (() => {
+      for (const s of f.facts.sections)
+        for (const b of s.bands) if (b.key === band) return RAIL_SHAPE_TEMPLATES[s.shape](b, s);
+    })();
+    const kinds = tpl.routes.filter((r) => r.to === slot && !r.back).map((r) => `route:${r.kind}:${band}`);
+    return view.tracks.filter((t) => kinds.includes(t.select) || kinds.includes(t.of)).flatMap((t) => t.points);
+  };
+
+  test(`${f.key}: each settings line runs over its station's first route and enters it from above`, () => {
+    for (const l of view.lanes.filter((x) => x.select.startsWith("setting:"))) {
+      const [, slot, band] = l.select.split(":");
+      const row = l.points[1][1];
+      assert.equal(l.points[0][1], row, `${l.select}: level from the wallet`);
+      const pts = routePts(band, slot);
+      if (pts.length) assert.ok(row < Math.min(...pts.map((p) => p[1])), `${l.select}: over the station's routes`);
+      const [a, z] = l.points.slice(-2);
+      assert.ok(
+        z[1] > a[1] && Math.abs(Math.abs(z[0] - a[0]) - (z[1] - a[1])) < 1e-6,
+        `${l.select}: down into it at 45°`,
+      );
+      const st = view.stations.find((x) => x.select === `station:${slot}:${band}`);
+      assert.ok(endsOn(view, band, st, z), `${l.select}: into the station`);
+    }
+  });
+
+  test(`${f.key}: each third party's line leaves its symbol east of the wallet, under the station's routes, into it from below`, () => {
+    const bar = view.hub.bar;
+    const wall = view.wall.box;
+    const parties = view.lanes.filter((x) => x.select.startsWith("party:"));
+    for (const s of f.facts.sections)
+      for (const b of s.bands)
+        for (const pt of b.parties ?? [])
+          assert.ok(
+            parties.some((l) => l.group === b.key && view.parties.find((x) => `party:${x.id}` === l.select)),
+            `${b.key}: ${pt.role} has a line`,
+          );
+    for (const l of parties) {
+      const band = bandOf(l.select);
+      const p = view.parties.find((x) => `party:${x.id}` === l.select);
+      assert.ok(p?.on, `${l.select}: its symbol on the line`);
+      assert.deepEqual(l.points[0], p.at, `${l.select}: from its symbol`);
+      assert.ok(p.at[0] > bar.x + bar.w && p.at[0] < wall.x, `${l.select}: just east of the wallet bar`);
+      assert.ok(l.thin && l.label, `${l.select}: thin and named`);
+      assert.ok(!view.hub.circles.some((c) => c.at[1] === p.at[1]), `${l.select}: no wallet circle on its row`);
+      const row = l.points[0][1];
+      assert.equal(l.points[1][1], row, `${l.select}: level across the protocol bar`);
+      assert.ok(l.points[1][0] > wall.x + wall.w, `${l.select}: across the protocol bar`);
+      const slot = p.station.split(":")[1];
+      const pts = routePts(band, slot);
+      if (pts.length) assert.ok(row > Math.max(...pts.map((q) => q[1])), `${l.select}: under the station's routes`);
+      const [a, z] = l.points.slice(-2);
+      assert.ok(
+        z[1] < a[1] && Math.abs(Math.abs(z[0] - a[0]) - (a[1] - z[1])) < 1e-6,
+        `${l.select}: up into it at 45°`,
+      );
+      const st = view.stations.find((x) => x.select === p.station);
+      assert.ok(endsOn(view, band, st, z), `${l.select}: into the station`);
+      assert.ok(railOneLit(view, p.station).has(l.select), `${l.select}: lit with its station`);
+    }
+  });
+
+  test(`${f.key}: nothing stands after a station's name`, () => {
+    for (const st of view.stations) assert.equal(st.symbols, undefined, st.select);
+    for (const p of view.parties) assert.ok(p.on, `party:${p.id}: on its own line`);
+    assert.deepEqual(view.rates, []);
+  });
+
+  test(`${f.key}: a split route shows no name between its rails`, () => {
+    for (const t of view.tracks.filter((x) => x.of)) {
+      const pair = view.tracks.filter((x) => x.of === t.of);
+      const ys = pair.map((x) => x.points[2][1]);
+      const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
+      const [x0, x1] = [t.points[2][0], t.points[3][0]];
+      for (const w of view.texts)
+        assert.ok(
+          !(w.at[1] > lo && w.at[1] < hi && w.at[0] >= x0 && w.at[0] <= x1),
+          `"${w.text}" between the rails of ${t.of}`,
+        );
+      assert.ok(!view.texts.some((w) => w.select === t.of), `${t.of}: no name of its own on the map`);
+    }
+  });
+}
 
 /** `facts` with every `used` flag set to `on`; off, with no setting changed
  *  and no other address's act. */
@@ -722,8 +833,6 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     }
   });
 }
-
-const { railOneLit } = await import("../../lib/shared/rail-map/one-map.ts");
 
 test("the wheels: Liquity's Troves, Aave's account, Compound's cUSDCv3 account; none for a one-asset market", () => {
   const wheels = (key) =>
@@ -1052,6 +1161,17 @@ function markList(view, z) {
       gap: (b) => Math.hypot(Math.max(box.x0 - b.x1, 0, b.x0 - box.x1), Math.max(box.y0 - b.y1, 0, b.y0 - box.y1)),
     });
   }
+  // A third party's symbol at the start of its line: 0.9em of a 12 px
+  // label (`PartySymbol`, `fs(12)`).
+  for (const p of view.parties.filter((x) => x.on)) {
+    const h = (0.9 * Math.min(15, Math.max(10, 12 * z))) / z / 2;
+    const box = { x0: p.at[0] - h, x1: p.at[0] + h, y0: p.at[1] - h, y1: p.at[1] + h };
+    out.push({
+      what: `party ${p.id}`,
+      own: [`party:${p.id}`],
+      gap: (b) => Math.hypot(Math.max(box.x0 - b.x1, 0, b.x0 - box.x1), Math.max(box.y0 - b.y1, 0, b.y0 - box.y1)),
+    });
+  }
   const line = (what, own, points, r, hw) => {
     const pts = rounded(points, r);
     out.push({
@@ -1232,6 +1352,11 @@ const NOT_COUNTED = {
   cow: [COW_NOT_COUNTED, COW_DRAWN],
 };
 const SHAPE_DOTTED = [/^lane:allocation:/, /^station:trunk:solvers$/];
+/** A third party whose acts Rails does not read draws its line dotted:
+ *  Liquity's batch manager ("rate-delegate:batch", which the answer lists in
+ *  not_counted while Rails stores no BatchUpdated per Trove), and any party
+ *  the facts say Rails does not count. */
+const PARTY_DOTTED = (view) => view.parties.filter((p) => !p.counted).map((p) => new RegExp(`^party:${p.id}$`));
 
 for (const f of RAIL_SHAPE_FIXTURES) {
   const view = railShapeMap(f.facts);
@@ -1257,9 +1382,25 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     // Every dotted line is one of them.
     for (const l of lines.filter((x) => x.dotted))
       assert.ok(
-        [...patterns, ...SHAPE_DOTTED].some((p) => p.test(l.select)),
+        [...patterns, ...SHAPE_DOTTED, ...PARTY_DOTTED(view)].some((p) => p.test(l.select)),
         `${l.select}: dotted for a reason`,
       );
+    // Each party Rails does not count is dotted, and only those.
+    for (const pt of view.parties) {
+      const l = view.lanes.find((x) => x.select === `party:${pt.id}`);
+      assert.equal(!!l.dotted, !pt.counted, `${l.select}: dotted where not counted`);
+    }
+    for (const s of f.facts.sections)
+      for (const band of s.bands)
+        for (const pt of band.parties ?? []) {
+          const sel = view.lanes.find((l) => l.select.startsWith("party:") && l.group === band.key && l.label);
+          assert.ok(sel, `${band.key}: a party line`);
+          if (!pt.counted)
+            assert.ok(
+              view.parties.some((x) => x.group === band.key && !x.counted),
+              `${band.key}: ${pt.role} not counted, dotted`,
+            );
+        }
     // Used: coloured; unused: muted solid; not read: dotted.
     assert.ok(
       lines.some((l) => !l.dotted && l.look !== "idle"),

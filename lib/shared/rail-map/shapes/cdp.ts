@@ -4,12 +4,14 @@
 // liquidation offset, the surplus and the interest split east of them, the
 // interest's lines service lines; the liquidation reserve's service line to
 // the gas pool, on to the liquidator where one took it; Redemptions and
-// Liquidators tapping the position. Pure, and imports only types.
+// Liquidators tapping the position; the rate delegate's line and the batch
+// manager's, dotted (Rails stores no batch rate change, "rate-delegate:batch"),
+// into the position beneath its routes. Pure, and imports only types.
 
 import type { RailShapeBand, RailShapeSlot, RailShapeTemplate } from "./types";
 
 const SLOTS: RailShapeSlot[] = [
-  { id: "position", label: "Troves" },
+  { id: "position", label: "Trove" },
   { id: "pool", label: "Stability Pool" },
   { id: "surplus", label: "Collateral surplus" },
 ];
@@ -61,6 +63,16 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     actors: { redeemer: "redemptions", liquidator: "liquidators" },
     settings: ["position"],
+    parties: [
+      { role: "Rate delegate", slot: "position", label: "Delegate", does: "sets this Trove's interest rate" },
+      {
+        role: "Batch manager",
+        slot: "position",
+        label: "Batch manager",
+        does: "sets the interest rate of the Troves in its batch",
+        dotted: true,
+      },
+    ],
     wheels: ["position"],
     positions: slots
       .filter((s) => s.id !== "surplus")

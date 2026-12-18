@@ -3,7 +3,8 @@
 // as one account; Supply, Borrow (two strands, ending on Debt) and repay with
 // aTokens between them; interest from Debt to a split, on to Supply and the
 // treasury, as service lines; a liquidator repaying Debt and taking Supply through its trunk;
-// rewards dotted from Supply. Pure, and imports only types.
+// rewards dotted from Supply; a credit delegate's line into Debt beneath
+// its routes. Pure, and imports only types.
 
 import type { RailShapeBand, RailShapeTemplate } from "./types";
 
@@ -38,6 +39,14 @@ export function railPooledTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     actors: { liquidator: "liquidators" },
     settings: ["supply"],
+    parties: [
+      {
+        role: "Credit delegate",
+        slot: "debt",
+        label: "Credit delegate",
+        does: "borrows against this address's supply",
+      },
+    ],
     wheels: ["account"],
     positions: [{ id: "account", label: `${band.name ?? band.symbol} account`, slots: ["supply", "debt"] }],
   };

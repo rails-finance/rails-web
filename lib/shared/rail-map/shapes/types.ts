@@ -206,6 +206,16 @@ export interface RailShapeTapDef {
   small?: true;
 }
 
+/** A third party's line: the role it matches in the band's parties, the
+ *  station it acts on, its name on the map ("Delegate") and what it can do. */
+export interface RailShapePartyDef {
+  role: string;
+  slot: string;
+  label: string;
+  does: string;
+  dotted?: true;
+}
+
 /** A band as a shape lays it out: its slots, routes, mechanics and taps. */
 export interface RailShapeTemplate {
   slots: RailShapeSlot[];
@@ -223,6 +233,11 @@ export interface RailShapeTemplate {
   /** The stations that carry a settings line, drawn whether or not the
    *  wallet changed one (standard section 3, set in stone). */
   settings?: string[];
+  /** The third parties a station can have, each a line of its own drawn
+   *  whether or not the wallet gave one a say (standard section 3, where
+   *  third parties sit): matched to the band's parties by role and
+   *  station; dotted where Rails does not read the party's acts. */
+  parties?: RailShapePartyDef[];
   /** The stations, or accounts, that draw as a wheel (standard section 3,
    *  the wheel), by slot or account id; unset, an account draws as one
    *  where as many lines meet it as meet the CDP's Troves. */

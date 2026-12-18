@@ -9,13 +9,14 @@
 // holdings checked together joined by a connector, the band's mechanics east
 // of the column; the trunks east of the bands in rule 9's order, each
 // actor's thin trunk in its act's tone, its line meeting the station the act
-// took from on a node of its own, from above; marks and third parties after
-// a station's name; each route's crossing, the icons of the assets it moved
+// took from on a node of its own, from above; each route's crossing, the icons of the assets it moved
 // on each strand just east of the protocol bar; a two-strand route flush out
 // of its station, one rail per side set apart, then one line again before
 // the protocol bar, each rail's icon nearest the bar; the service lines
-// thin and muted, a station's settings on one line from the wallet, a
-// dedicated line where an asset passes (standard section 3). The map
+// thin and muted, a station's settings on one line from the wallet above
+// its routes, each third party's line from its symbol just east of the
+// wallet beneath them, a dedicated line where an asset passes (standard
+// section 3). The map
 // carries no count: used or not shows as solid or muted. Set in stone: no
 // place depends on what the wallet did, only on the shape and the
 // deployment's bands. Every place comes from lib/shared/rail-map-grammar.ts.
@@ -47,6 +48,8 @@ import type {
   RailShapeFacts,
   RailShapeFlowDef,
   RailShapeKind,
+  RailShapeParty,
+  RailShapePartyDef,
   RailShapeRoute,
   RailShapeSection,
   RailShapeSlot,
@@ -225,8 +228,33 @@ const ICON_LIFT = Math.max(
     (r) => (G.crossing.icon / 2) * r.km + r.gap - r.nameFoot,
   ),
 );
-const liftOf = (tpl: RailShapeTemplate, id: string) =>
-  splitInto(tpl, id) ? LIFT : ownRoute(tpl, id) ? Math.ceil(ICON_LIFT) : 0;
+/** How far over its row a station's settings line runs (standard section
+ *  3, where third parties sit): over its route's upper rail (or icons) and
+ *  that rail's word, its own name under it clear of the route's icons at
+ *  the crossing, from the zoom the words show at; over the rail and icons
+ *  at the floor. 0 where the station has none. */
+const settingRise = (tpl: RailShapeTemplate, id: string) => {
+  if (!(tpl.settings ?? []).includes(id)) return 0;
+  const route = !!ownRoute(tpl, id);
+  const split = splitInto(tpl, id);
+  const top = split ? APART : 0;
+  const reach = (r: typeof F) => (route ? Math.max(split ? r.strand : r.pair, (G.crossing.icon / 2) * r.km) : 0);
+  return Math.ceil(
+    Math.max(
+      top + reach(N) + N.gap + SERVICE_WORD + N.caption / 2,
+      split ? APART + WORD_OVER + N.caption / 2 + N.clear + N.thin : 0,
+      top + reach(F) + F.gap + F.thin,
+    ),
+  );
+};
+/** How far a station's name rises over its row: over a split route's upper
+ *  rail, else over its route's icons, and over its settings line. */
+const liftOf = (tpl: RailShapeTemplate, id: string) => {
+  const base = splitInto(tpl, id) ? LIFT : ownRoute(tpl, id) ? Math.ceil(ICON_LIFT) : 0;
+  const rise = settingRise(tpl, id);
+  if (!rise) return base;
+  return Math.max(base, Math.ceil(rise + Math.max(...[F, N].map((r) => r.thin + r.gap - r.nameFoot))));
+};
 /** How far a station's name reaches over its row at a zoom's room (the
  *  floor's by default). */
 const nameTop = (tpl: RailShapeTemplate, id: string, r = F) =>
@@ -240,6 +268,38 @@ const lineFoot = (tpl: RailShapeTemplate, id: string) => {
   const icon = ownRoute(tpl, id) ? (G.crossing.icon / 2) * F.km : 0;
   return splitInto(tpl, id) ? APART + Math.max(F.strand, icon) : Math.max(F.pair, icon);
 };
+/** The first line under a station's row: clear of its route's words from
+ *  the zoom they show at, and of its line and icons at the floor (2 px, as
+ *  one label from another, so a position's window takes it with its
+ *  pill). */
+const underFirst = (tpl: RailShapeTemplate, id: string) =>
+  Math.ceil(Math.max(wordFoot(tpl, id) + N.clear + N.thin, lineFoot(tpl, id) + F.clear + F.thin));
+/** One line under a station to the next: room for the upper one's name
+ *  under it and an asset's icon on the lower one. */
+const UNDER_STEP = Math.max(G.service.row / 2, Math.ceil(SERVICE_WORD + N.caption / 2 + N.clear + N.thin));
+
+/** A third party's line on a band: its def, and the band's party it
+ *  stands for, where the wallet gave one a say. */
+interface PartyAt {
+  def: RailShapePartyDef;
+  fact?: RailShapeParty;
+}
+
+/** A band's third-party lines: each the template gives its stations, then
+ *  each other party the band has, named by its role. */
+function partiesOf(tpl: RailShapeTemplate, band: RailShapeBand): PartyAt[] {
+  const has = (id: string) => tpl.slots.some((s) => s.id === id);
+  const out: PartyAt[] = (tpl.parties ?? [])
+    .filter((d) => has(d.slot))
+    .map((def) => ({ def, fact: band.parties?.find((p) => p.role === def.role && p.station === def.slot) }));
+  for (const p of band.parties ?? [])
+    if (has(p.station) && !out.some((o) => o.fact === p))
+      out.push({ def: { role: p.role, slot: p.station, label: p.role, does: p.does }, fact: p });
+  return out;
+}
+
+/** A role as a selection's word: "Rate delegate" → "rate-delegate". */
+const slug = (role: string) => role.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 interface SlotAt {
   slot: RailShapeSlot;
@@ -319,8 +379,12 @@ interface BandAt {
   settings: Map<string, string[]>;
   /** The stations that carry a settings line. */
   settingSlots: Set<string>;
-  /** Each settings line's row, by slot id. */
+  /** Each settings line's row, by slot id: over the station's routes. */
   settingRows: Map<string, number>;
+  /** Its third parties' lines, and each one's row under its station's
+   *  routes, by `<slot>:<role>`. */
+  parties: PartyAt[];
+  partyRows: Map<string, number>;
   /** Its wheels. */
   wheels: WheelAt[];
   /** Each mechanic's end at a station, by `<flow>:<from|to>`: the node or
@@ -556,15 +620,18 @@ export function railShapeFrame(
     for (const band of section.bands) {
       const tpl = templates[section.shape](band, section);
       const trunkOf = (t: RailShapeTapDef) => t.trunk ?? tpl.actors[t.actor];
-      const S = G.service;
-      // A station's settings line on the row under it, then the dedicated
-      // lines that serve it; the next station a row step past them.
+      // A station's settings line over its routes; its third parties'
+      // lines under them, then the dedicated lines that serve it; the next
+      // station a row step past them.
       const settingSlots = new Set(tpl.settings ?? []);
+      const parties = partiesOf(tpl, band);
+      const partyRows = new Map<string, number>();
+      const pkey = (pa: PartyAt) => `${pa.def.slot}:${pa.def.role}`;
       const tied = (id: string) => (tpl.services ?? []).filter((sv) => sv.slot === id && trunks.has(sv.trunk));
       const serviceRows = new Map<string, number>();
       const settingRows = new Map<string, number>();
-      // A wheel's slots: an account's a wheel row apart, their settings and
-      // dedicated lines under the last; a lone station's stops either side
+      // A wheel's slots: an account's a wheel row apart, their third
+      // parties' and dedicated lines under the last; a lone station's stops either side
       // of its centre. Its actors' lines meet the wheel's rim.
       const wheelDefs = wheelsOf(tpl);
       const wheelOfSlot = (id: string) => wheelDefs.find((w) => w.slots.includes(id));
@@ -592,8 +659,9 @@ export function railShapeFrame(
             .filter((t) => (wd ? wd.slots : [id]).includes(t.slot) && trunks.has(trunkOf(t) ?? ""))
             .map((t) => t.actor),
         ).size;
-        if (wd) return spread(wd) / 2 + 2 * G.station.ring + G.station.r + G.tap.rise * actors + 20;
-        return actors ? G.tap.rise * actors + 20 : 30;
+        const settings = settingRise(tpl, id) ? settingRise(tpl, id) + 24 : 0;
+        if (wd) return Math.max(spread(wd) / 2 + 2 * G.station.ring + G.station.r + G.tap.rise * actors + 20, settings);
+        return Math.max(actors ? G.tap.rise * actors + 20 : 30, settings);
       };
       // A row's step: room for the row's lines under it, and set so the
       // next row's window takes none of this row's lines and this row's
@@ -651,14 +719,17 @@ export function railShapeFrame(
             return { slot, y: at, nodes: [SX], taps };
           }
           let below = 0;
-          for (const id of wd.slots) if (settingSlots.has(id)) settingRows.set(id, at + (below += S.row));
-          for (const id of wd.slots) for (const sv of tied(id)) serviceRows.set(sv.kind, at + (below += S.row));
+          const next = () => (below = below ? below + UNDER_STEP : underFirst(tpl, slot.id));
+          for (const id of wd.slots)
+            for (const pa of parties) if (pa.def.slot === id) partyRows.set(pkey(pa), at + next());
+          for (const id of wd.slots) for (const sv of tied(id)) serviceRows.set(sv.kind, at + next());
           sy = at + step(i, below);
           return { slot, y: at, nodes: [SX], taps };
         }
         let below = 0;
-        if (settingSlots.has(slot.id)) settingRows.set(slot.id, at + (below += S.row));
-        for (const sv of tied(slot.id)) serviceRows.set(sv.kind, at + (below += S.row));
+        const next = () => (below = below ? below + UNDER_STEP : underFirst(tpl, slot.id));
+        for (const pa of parties) if (pa.def.slot === slot.id) partyRows.set(pkey(pa), at + next());
+        for (const sv of tied(slot.id)) serviceRows.set(sv.kind, at + next());
         sy = at + step(i, below);
         return {
           slot,
@@ -667,6 +738,8 @@ export function railShapeFrame(
           taps,
         };
       });
+      for (const sl of slots)
+        if (settingSlots.has(sl.slot.id)) settingRows.set(sl.slot.id, sl.y - settingRise(tpl, sl.slot.id));
       const wheels: WheelAt[] = wheelDefs.map((wd) => {
         const ys = slots.filter((s) => wd.slots.includes(s.slot.id)).map((s) => s.y);
         // Every wheel the Troves' size; an account's holdings keep their
@@ -795,9 +868,9 @@ export function railShapeFrame(
       // The dedicated lines that serve no one station, under the band's
       // last row and anything under it.
       const settings = settingsOf(band);
-      let low = Math.max(last, ...settingRows.values(), ...serviceRows.values());
+      let low = Math.max(last, ...partyRows.values(), ...serviceRows.values());
       for (const sv of tpl.services ?? [])
-        if (trunks.has(sv.trunk) && !serviceRows.has(sv.kind)) serviceRows.set(sv.kind, (low += S.row));
+        if (trunks.has(sv.trunk) && !serviceRows.has(sv.kind)) serviceRows.set(sv.kind, (low += G.service.row));
       const serviceFoot = low > last ? low + SERVICE_WORD + 14 : 0;
       const lastPos = (tpl.positions ?? []).at(-1);
       if (lastPos) {
@@ -820,6 +893,8 @@ export function railShapeFrame(
         settings,
         settingSlots,
         settingRows,
+        parties,
+        partyRows,
         serviceRows,
         wheels,
       });
@@ -880,7 +955,7 @@ export function railShapeFrame(
   /** The service lines from the wallet, drawn over the trunks. */
   const hubLanes: RailOneLane[] = [];
   /** Where each line from the wallet leaves it, by band (or "redeem"). */
-  const walletEnds: { y: number; band: string; select: string }[] = [];
+  const walletEnds: { y: number; band: string; select: string; circle?: false }[] = [];
   /** A route's name: past the room its crossing's icons can take. */
   const X = G.crossing;
   const NAME_X = X.first + (X.most - 1) * X.step + X.morePast + X.more / 2 + X.name;
@@ -932,27 +1007,13 @@ export function railShapeFrame(
         .filter((y) => y !== w.c[1])
         .map((y) => [[w.c[0] - Math.abs(y - w.c[1]), y], w.c]);
 
-    // The stations, in side order, each named before it with its third
-    // parties' symbols after the name. A setting draws no symbol: it rides
-    // the station's service line.
+    // The stations, in side order, each named before it and nothing after
+    // the name: a setting rides the station's settings line, a third party
+    // its own line.
     for (const s of slots) {
       const sel = stationSel(s.slot.id);
-      const ps = (band.parties ?? []).filter((p) => p.station === s.slot.id);
-      for (const p of ps)
-        parties.push({
-          id: `${p.role.toLowerCase().replace(/[^a-z0-9]+/g, "-")}:${k}`,
-          group: g,
-          role: p.role,
-          sub: p.counted ? "" : "not counted",
-          counted: p.counted,
-          words: p.does,
-          does: p.does,
-          station: sel,
-          at: [SX, s.y],
-        });
-      // The symbols' room, so they end short of the station's circle.
       // A station a route between two stations comes down into from above
-      // keeps its name and symbols west of that route. An account's
+      // keeps its name west of that route. An account's
       // holdings inside a wheel name themselves west of its rim; a lone
       // wheel's stops are either side of its centre, which is one too.
       const w = wheelOf(s.slot.id);
@@ -983,7 +1044,7 @@ export function railShapeFrame(
         while (!clear(xe)) xe -= 1;
         return xe;
       };
-      const room = ps.length * 18 + back;
+      const room = back;
       const stops: Pt[] | null =
         w && !inAccount
           ? [[s.nodes[0], s.y], w.c, [s.nodes[1], s.y]]
@@ -1012,7 +1073,6 @@ export function railShapeFrame(
           at: [nameEnd(s.slot.id) - room, s.y - liftOf(tpl, s.slot.id)],
           align: "end",
         },
-        symbols: "after",
         ...(idle ? { idle: true as const } : {}),
       });
     }
@@ -1171,16 +1231,8 @@ export function railShapeFrame(
               ...(lit ? { ink: side } : {}),
             });
         }
-        // The route's name between its rails, past their icons' room: clear
-        // of the station (or wheel) it leaves at any zoom.
-        texts.push({
-          text: r.label,
-          at: [xj + P.bend + P.icon + ICONS_ROOM, s.y],
-          anchor: "start",
-          group: g,
-          select,
-          near: true,
-        });
+        // No name between the rails: their side words name the route, and
+        // its tooltip and aria label keep its name.
         continue;
       }
       const t: RailOneTrack = {
@@ -1211,45 +1263,111 @@ export function railShapeFrame(
     }
 
     // The service lines from the wallet (standard section 3). Each station
-    // that has settings: one line on a row under it, into its node at 45
-    // degrees, named "Settings", its sheet named for them; muted where the
-    // wallet changed none.
-    const S = G.service;
+    // that has settings: one line on a row over its routes, down into it at
+    // 45 degrees from above, named "Settings", its sheet named for them;
+    // muted where the wallet changed none. Into a wheel it aims at the
+    // centre, or alongside a holding's own diagonal where one runs there.
+    /** A 45 degree run into a wheel from a row: its offset `o` from the
+     *  centre, square to the run, toward the side `n`. Off the centre it
+     *  ends a little past the point nearest it, inside the hole, so it ends
+     *  on no other line. */
+    const diagonalInto = (w: WheelAt, row: number, o: number, n: Pt): Pt[] => {
+      const q: Pt = [w.c[0] + (o * n[0]) / Math.SQRT2, w.c[1] + (o * n[1]) / Math.SQRT2];
+      const start: Pt = [q[0] - Math.abs(row - q[1]), row];
+      if (!o) return [start, q];
+      const past = 6 / Math.SQRT2;
+      return [start, [q[0] + past, q[1] + Math.sign(q[1] - row) * past]];
+    };
+    /** Whether a holding comes into its account's wheel on a diagonal. */
+    const slanted = (id: string) => {
+      const w = accountOf(id);
+      return !!w && slotAt(id).y !== w.c[1];
+    };
     for (const s of slots) {
       if (!b.settingSlots.has(s.slot.id)) continue;
       const ys = b.settingRows.get(s.slot.id)!;
       const sel = `setting:${s.slot.id}:${k}`;
       walletEnds.push({ y: ys, band: k, select: sel });
-      // Into an account's wheel from under it, up into the rim; else into
-      // the station at 45 degrees (a lone wheel re-aims it at its centre).
       const w = wheelOf(s.slot.id);
-      const xv =
-        w && w.slots.length > 1
-          ? w.c[0] - G.wheel.tap * (w.slots.filter((id) => b.settingSlots.has(id)).indexOf(s.slot.id) + 0.5)
-          : null;
       hubLanes.push({
         id: sel,
         select: sel,
         group: g,
         look: b.settings.has(s.slot.id) ? look : "idle",
-        points:
-          xv != null
-            ? [
-                [WEST, ys],
-                [xv, ys],
-                [xv, w!.c[1]],
-              ]
-            : [
-                [WEST, ys],
-                [SX - S.row, ys],
+        points: [
+          [WEST, ys],
+          ...(w
+            ? diagonalInto(w, ys, slanted(s.slot.id) ? G.wheel.tap : 0, [1, -1])
+            : ([
+                [SX - (s.y - ys), ys],
                 [SX, s.y],
-              ],
+              ] as Pt[])),
+        ],
         way: "two",
         thin: true,
         label: "Settings",
         labelAt: [C.pip - 6, ys + SERVICE_WORD],
         anchor: "start",
         labelNear: true,
+        ...(accountOf(s.slot.id) ? { via: stationSel(s.slot.id) } : {}),
+      });
+    }
+    // Each third party's line (standard section 3, where third parties
+    // sit): from its pink symbol just east of the wallet, across the
+    // protocol bar, on a row under its station's routes, up into it at 45
+    // degrees from below. Into a wheel, the lowest aims at the centre and
+    // each above it alongside, so none crosses another; where the holding
+    // comes in on its own diagonal, each alongside under it. Muted where the
+    // wallet gave no such party a say; dotted where Rails does not read its
+    // acts.
+    const PARTY_X = (BAR_E + WALL_X) / 2 - DX;
+    for (const s of slots) {
+      const here = b.parties.filter((pa) => pa.def.slot === s.slot.id);
+      const w = wheelOf(s.slot.id);
+      here.forEach((pa, j) => {
+        const yp = b.partyRows.get(`${pa.def.slot}:${pa.def.role}`)!;
+        const id = `${slug(pa.def.role)}:${k}`;
+        const sel = `party:${id}`;
+        const on = !!pa.fact;
+        const counted = !pa.def.dotted && (pa.fact?.counted ?? true);
+        const o = slanted(s.slot.id) ? (j + 1) * G.wheel.tap : (j - (here.length - 1)) * G.wheel.tap;
+        walletEnds.push({ y: yp, band: k, select: sel, circle: false });
+        hubLanes.push({
+          id: `party:${pa.def.slot}:${id}`,
+          select: sel,
+          group: g,
+          look: on ? look : "idle",
+          points: [
+            [PARTY_X, yp],
+            ...(w
+              ? diagonalInto(w, yp, o, [1, 1])
+              : ([
+                  [SX - (yp - s.y), yp],
+                  [SX, s.y],
+                ] as Pt[])),
+          ],
+          way: "two",
+          thin: true,
+          ...(counted ? {} : { dotted: true as const }),
+          label: pa.def.label,
+          labelAt: [C.pip - 6, yp + SERVICE_WORD],
+          anchor: "start",
+          labelNear: true,
+          via: stationSel(s.slot.id),
+        });
+        parties.push({
+          id,
+          group: g,
+          role: pa.def.label,
+          sub: counted ? "" : "not counted",
+          counted,
+          words: pa.def.does,
+          does: pa.fact?.does ?? pa.def.does,
+          station: stationSel(s.slot.id),
+          at: [PARTY_X, yp],
+          on: true,
+          ...(on ? {} : { idle: true as const }),
+        });
       });
     }
     // A dedicated line where an asset passes: to its trunk, a small icon at
@@ -1924,7 +2042,7 @@ export function railShapeFrame(
   // Each line leaves its east edge level with its row: a circle there for
   // what a press on the wallet lights, none drawn.
   const circles = [
-    ...walletEnds.map((e) => ({ at: [BAR_E, e.y] as Pt })),
+    ...walletEnds.filter((e) => e.circle !== false).map((e) => ({ at: [BAR_E, e.y] as Pt })),
     ...(trY != null ? [{ at: [BAR_X, trY] as Pt }] : []),
   ];
   const hub = {
