@@ -60,7 +60,7 @@ export function EventDateTime({ ts }: { ts: number }) {
     <RevealTip
       tip={`${formatDate(ts)} ${time} UTC`}
       align="end"
-      className="whitespace-nowrap text-[length:var(--row-text)]"
+      className="whitespace-nowrap text-row"
     >
       <span className="text-foreground">{formatDateShortYear(ts)}</span>
       <span className="ml-1 text-rb-500">{time}</span>

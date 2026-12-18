@@ -248,14 +248,14 @@ function MiniTimeline({
                 <SpineColumn {...e.spine} pill={pill} rateProv={undefined} bare tip={null} isLast={false} />
               </span>
               <span
-                className={`flex h-7 min-w-0 flex-1 items-center gap-1.5 text-[length:var(--row-text)] ${PILL_TONE[pill.tone]}`}
+                className={`flex h-7 min-w-0 flex-1 items-center gap-1.5 text-row ${PILL_TONE[pill.tone]}`}
                 data-first-view-word=""
               >
                 <span className="shrink-0">{pill.words}</span>
                 {e.group && <CountChip count={e.group.count} />}
               </span>
               <span
-                className="ml-auto flex h-7 shrink-0 items-center text-[length:var(--row-text)] tabular-nums text-rb-500"
+                className="ml-auto flex h-7 shrink-0 items-center text-row tabular-nums text-rb-500"
                 title={e.group ? formatDateRange(e.group.since, e.timestamp) : formatDate(e.timestamp)}
               >
                 {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}

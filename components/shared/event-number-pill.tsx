@@ -105,7 +105,7 @@ export function TxHashCell({ txHash }: { txHash: string }) {
       context={`Transaction ${shortAddr(txHash)}`}
       label={txHash}
       align="end"
-      className="font-mono text-[length:var(--row-text)] text-rb-500 transition-colors hover:text-[var(--text-external)]"
+      className="font-mono text-row text-rb-500 transition-colors hover:text-[var(--text-external)]"
       dataAttrs={{ "data-event-tx-hash": txHash, "data-prov-exempt": "" }}
     >
       {shortAddr(txHash)}

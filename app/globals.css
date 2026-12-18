@@ -445,6 +445,8 @@
 }
 
 @theme inline {
+  /* `text-row`: a timeline row's one text size (`--row-text`). */
+  --text-row: var(--row-text);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans-face);

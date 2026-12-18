@@ -1403,7 +1403,7 @@ export function SpineColumn({
         );
         const amount = txt ? (
           <span
-            className={`text-[length:var(--row-text)] font-semibold whitespace-nowrap tabular-nums ${side === "left" ? "pr-1" : "pl-1"} ${WARNING_TONE_TEXT[warningTone]}`}
+            className={`text-row font-semibold whitespace-nowrap tabular-nums ${side === "left" ? "pr-1" : "pl-1"} ${WARNING_TONE_TEXT[warningTone]}`}
             data-spine-leg-value=""
           >
             {txt}
