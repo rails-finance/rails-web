@@ -107,18 +107,27 @@ const HINT_MS = 3000;
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** The zoom's floor and cap (`RailOneMapProps.zoom`), the zoom the map
+ *  opens at, and the zoom its near-only names show from. */
+type RailOneZoom = { min: number; max: number; open?: number; near?: number };
+
 /** The first view on a surface: the band `focus` names centred, else the
- *  map's top left, at the smallest zoom (fitted from md up), kept in view. */
+ *  map's top left, at the smallest zoom (fitted from md up), or at `open`
+ *  where the zoom sets one, kept in view. */
 function firstView(
   view: RailOneMapView,
   s: { w: number; h: number },
   wide: boolean,
   focus: string | null,
-  limits?: { min: number; max: number },
+  limits?: RailOneZoom,
 ): { xf: Xf; bounds: { min: number; max: number } } {
   const bounds = railOneZoomBounds(view.size, s, wide, PHONE_SPREAD, MAX_ZOOM, limits);
   const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
-  const z = band ? Math.min(bounds.max, Math.max(bounds.min, 0.8)) : bounds.min;
+  const z = band
+    ? Math.min(bounds.max, Math.max(bounds.min, 0.8))
+    : limits?.open != null
+      ? Math.min(bounds.max, Math.max(bounds.min, limits.open))
+      : bounds.min;
   const [px, py] = band ? railOneBandCentre(band) : [0, 0];
   const t = band ? { x: s.w / 2 - px * z, y: s.h / 2 - py * z } : { x: 0, y: 0 };
   const r = railOneRange(view.size, s, z);
@@ -136,17 +145,14 @@ const xfAttr = (t: Xf) => `translate(${t.x} ${t.y}) scale(${t.z})`;
  *  whenever the surface's size changes before the client takes over, which
  *  removes it once it has applied the same view.
  *  Without it (no script) the server's phone view stays. */
-function firstViewScript(
-  id: string,
-  view: RailOneMapView,
-  focus: string | null,
-  limits?: { min: number; max: number },
-): string {
+function firstViewScript(id: string, view: RailOneMapView, focus: string | null, limits?: RailOneZoom): string {
   const lim = limits ? JSON.stringify([limits.min, limits.max]) : "null";
+  // Unset, the smallest zoom; else the zoom it opens at, inside the bounds.
+  const opened = limits?.open != null ? `Math.min(max,Math.max(min,${limits.open}))` : "min";
   const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
   const f = band ? JSON.stringify(railOneBandCentre(band)) : "null";
   const sel = JSON.stringify(`[data-one-map-id="${id}"]`);
-  return `(function(){var S=${sel},r=document.querySelector(S);if(!r)return;var t=document.createElement("style");t.id="one-first-${id}";document.head.appendChild(t);var s=r.querySelector("[data-one-surface]");function v(){var w=s&&s.clientWidth,h=s&&s.clientHeight;if(!w||!h)return;var W=${view.size.w},H=${view.size.h},F=${f},M=24;var L=${lim},min=matchMedia("(min-width: 768px)").matches?Math.min(w/W,h/H):${PHONE_SPREAD}*w/W,max=Math.max(${MAX_ZOOM},min*2);if(L){min=Math.min(L[1],Math.max(min,L[0]));max=L[1]}var z=F?Math.min(max,Math.max(min,0.8)):min;var x=F?w/2-F[0]*z:0,y=F?h/2-F[1]*z:0;function a(m,n){return m+2*M<=n?[(n-m)/2,(n-m)/2]:[n-m-M,M]}var A=a(W*z,w),B=a(H*z,h);x=Math.min(A[1],Math.max(A[0],x));y=Math.min(B[1],Math.max(B[0],y));t.textContent=S+"{--one-z:"+z+"!important;--one-k:"+1/Math.sqrt(z)+"!important}"+S+" [data-one-g]{transform:translate("+x+"px,"+y+"px) scale("+z+")!important}"+S+" [data-one-layer]{transform:translate("+x+"px,"+y+"px)!important}"}v();if(s&&window.ResizeObserver){var o=new ResizeObserver(function(){if(!t.isConnected)return o.disconnect();v()});o.observe(s)}})();`;
+  return `(function(){var S=${sel},r=document.querySelector(S);if(!r)return;var t=document.createElement("style");t.id="one-first-${id}";document.head.appendChild(t);var s=r.querySelector("[data-one-surface]");function v(){var w=s&&s.clientWidth,h=s&&s.clientHeight;if(!w||!h)return;var W=${view.size.w},H=${view.size.h},F=${f},M=24;var L=${lim},min=matchMedia("(min-width: 768px)").matches?Math.min(w/W,h/H):${PHONE_SPREAD}*w/W,max=Math.max(${MAX_ZOOM},min*2);if(L){min=Math.min(L[1],Math.max(min,L[0]));max=L[1]}var z=F?Math.min(max,Math.max(min,0.8)):${opened};var x=F?w/2-F[0]*z:0,y=F?h/2-F[1]*z:0;function a(m,n){return m+2*M<=n?[(n-m)/2,(n-m)/2]:[n-m-M,M]}var A=a(W*z,w),B=a(H*z,h);x=Math.min(A[1],Math.max(A[0],x));y=Math.min(B[1],Math.max(B[0],y));t.textContent=S+"{--one-z:"+z+"!important;--one-k:"+1/Math.sqrt(z)+"!important}"+S+" [data-one-g]{transform:translate("+x+"px,"+y+"px) scale("+z+")!important}"+S+" [data-one-layer]{transform:translate("+x+"px,"+y+"px)!important}"}v();if(s&&window.ResizeObserver){var o=new ResizeObserver(function(){if(!t.isConnected)return o.disconnect();v()});o.observe(s)}})();`;
 }
 
 /** The sheet's title id, for its head's h2, and the head's word that it
@@ -207,8 +213,9 @@ export interface RailOneMapProps {
   over?: ReactNode;
   /** The zoom's floor and cap in place of the fitted floor and the shared
    *  cap: the full map's set range (rails-ops standards/rail-map-shapes.md
-   *  section 3). */
-  zoom?: { min: number; max: number };
+   *  section 3). `open`: the zoom the map opens at in place of the floor;
+   *  `near`: the zoom its near-only names show from in place of `NEAR_Z`. */
+  zoom?: RailOneZoom;
 }
 
 export function RailOneMap({
@@ -255,6 +262,9 @@ export function RailOneMap({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const first = useMemo(() => firstView(view, PHONE, false, focus, limits), [view]);
   const mapId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  /** The zoom its near-only names show from. */
+  const nearZ = limits?.near ?? NEAR_Z;
+  const nearRef = useRef(nearZ);
   const xf = useRef<Xf>(first.xf);
   const bounds = useRef(first.bounds);
   const [sel, setSel] = useState<string | null>(null);
@@ -313,7 +323,7 @@ export function RailOneMap({
       r.style.setProperty("--one-k", String(1 / Math.sqrt(t.z)));
       // Below the near zoom its near-only names take no presses (keyboard
       // focus still reveals them).
-      r.toggleAttribute("data-one-far", t.z < NEAR_Z);
+      r.toggleAttribute("data-one-far", t.z < nearRef.current);
     }
   }, []);
 
@@ -750,7 +760,7 @@ export function RailOneMap({
       data-one-map=""
       // The first view's zoom on the server too: near-only names take no
       // presses from the first paint (`apply` keeps it after).
-      {...(first.xf.z < NEAR_Z ? { "data-one-far": "" } : {})}
+      {...(first.xf.z < nearZ ? { "data-one-far": "" } : {})}
       data-one-map-id={mapId}
       data-anatomy={anatomy}
       {...(greyed ? { "data-selecting": "" } : {})}
@@ -763,7 +773,11 @@ export function RailOneMap({
         [data-one-map][data-moving], [data-one-map][data-moving] * { cursor: grabbing !important; }
         [data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }
         [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
-        [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }
+        [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }${
+          limits?.near != null
+            ? `\n        [data-one-map][data-one-map-id="${mapId}"] [data-one-near]:not(:focus-visible) { opacity: clamp(0, calc((var(--one-z) - ${limits.near}) * 1000), 1); }`
+            : ""
+        }
         ${RIM_CSS}
         [data-one-map] [data-one-hit][data-one-select] { cursor: pointer; }
         [data-one-map] svg [data-one-select]:focus { outline: none; }
