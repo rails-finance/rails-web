@@ -43,7 +43,7 @@ test("the measures and panel rows fill four figures, in order", () => {
   assert.equal(got.borrower.figures[2].tip, undefined);
 });
 
-test("with no glance, the headline row takes three", () => {
+test("with no glance, the headline row still takes two", () => {
   assert.deepEqual(
     got.borrowerNoGlance.headlines.map((x) => x.hook),
     ["collateral", "debt"],
@@ -52,6 +52,14 @@ test("with no glance, the headline row takes three", () => {
     got.vault.headlines.map((x) => x.hook),
     ["assets", "shares"],
   );
+});
+
+test("a third amount goes to the figures", () => {
+  assert.deepEqual(
+    got.threeAmounts.headlines.map((x) => x.hook),
+    ["collateral", "debt"],
+  );
+  assert.equal(got.threeAmounts.figures[0].label, "Fees");
 });
 
 test("a family picks its headlines and figures by id", () => {

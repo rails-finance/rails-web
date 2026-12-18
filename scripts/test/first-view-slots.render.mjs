@@ -74,6 +74,16 @@ const vault = {
   panel: [[{ id: "share-price", label: "Share price", value: "1.04" }], []],
 };
 
+// Three amounts and no glance: the third goes to the figures.
+const threeAmounts = {
+  ...borrower,
+  heads: [
+    ...borrower.heads.slice(0, 2),
+    { id: "fees", label: "Fees", value: "3 USDC", assets: h("i", null, "USDC"), usd: "$3" },
+    ...borrower.heads.slice(2),
+  ],
+};
+
 const glance = { label: "At a glance", share: 0.4, mark: 0.83 };
 const out = (s) => ({
   status: s.heading.status,
@@ -95,6 +105,7 @@ console.log(
       }),
     ),
     vault: out(firstViewFromCard(vault, rest(null))),
+    threeAmounts: out(firstViewFromCard(threeAmounts, rest(null))),
     html: renderToStaticMarkup(h(FirstView, { slots: borrowerSlots })),
   }),
 );

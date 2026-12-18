@@ -115,7 +115,7 @@ export interface FirstViewSlots {
   glance: FirstViewGlance | null;
   /** A closed position's outcome, drawn in the glance's place. */
   outcome?: FirstViewOutcome | null;
-  /** Up to three, the glance counted. */
+  /** Up to two; the glance sits beside them. */
   headlines: FirstViewHeadline[];
   /** The family's own summary, in place of the shared one
    *  (`FirstViewSummary`); absent, the shared one. */
