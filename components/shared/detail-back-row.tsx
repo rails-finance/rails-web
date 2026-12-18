@@ -13,7 +13,7 @@ import { useParams, useRouter } from "next/navigation";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { ArrowLeft } from "lucide-react";
 import { HEADER_STAGES, HEADING, NAV_BUTTON, PROFILE_CLEARANCE } from "@/lib/shared/ui-grammar";
-import { HeaderBand, useHeaderStage } from "@/components/shared/header-band";
+import { useHeaderStage } from "@/components/shared/header-band";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { listingHrefForWallet, protocolForSession } from "@/lib/shared/protocols";
 import { RecencyStamp } from "@/components/shared/recency-stamp";
@@ -291,14 +291,7 @@ export function DetailTopRow({
       )}
     </ProvReceiptsScope>
   );
-  if (heading)
-    return (
-      <div className="mb-4">
-        <HeaderBand stage={stage}>
-          <div data-header-stage={stage}>{heading}</div>
-        </HeaderBand>
-      </div>
-    );
+  if (heading) return <div className="mb-4">{heading}</div>;
   // A page without the heading: Back's row, with the strip and Tools.
   return (
     <div>

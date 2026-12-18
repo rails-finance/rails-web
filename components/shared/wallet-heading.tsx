@@ -41,6 +41,7 @@ import { WalletPill } from "@/components/shared/wallet-pill";
 import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
+import { HeaderBand } from "@/components/shared/header-band";
 import { PositionTitle, ProtocolMark, ProtocolName, usePositionHeading } from "@/components/shared/position-heading";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
@@ -464,27 +465,31 @@ export function PositionWalletHeading({
           cards' sidebar column, the address over the protocol, both lines
           centred on it; from stage 3 the protocol's mark under the facehash
           (`HEADER_STAGES`). */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        {v.mark === "column" ? (
-          <div className={`${HEADER_COLUMN.grid} ${v.rowGap}`}>
-            <div className={HEADER_COLUMN.cell}>{face}</div>
-            {address}
-            <div className={HEADER_COLUMN.cell}>
-              <ProtocolMark h={h} className={v.icon} />
-            </div>
-            {line}
-          </div>
-        ) : (
-          <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
-            {face}
-            <div className={HEADING_PROTOCOL.lines}>
+      {/* The band holds the group alone; the large heading stays in the
+          page under it and scrolls beneath it (Miles, 18 Dec 2026). */}
+      <HeaderBand stage={stage}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-header-stage={stage}>
+          {v.mark === "column" ? (
+            <div className={`${HEADER_COLUMN.grid} ${v.rowGap}`}>
+              <div className={HEADER_COLUMN.cell}>{face}</div>
               {address}
+              <div className={HEADER_COLUMN.cell}>
+                <ProtocolMark h={h} className={v.icon} />
+              </div>
               {line}
             </div>
-          </div>
-        )}
-        {end}
-      </div>
+          ) : (
+            <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
+              {face}
+              <div className={HEADING_PROTOCOL.lines}>
+                {address}
+                {line}
+              </div>
+            </div>
+          )}
+          {end}
+        </div>
+      </HeaderBand>
       <PositionTitle h={h} stage={v} />
     </div>
   );
