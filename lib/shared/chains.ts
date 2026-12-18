@@ -215,6 +215,17 @@ export function explorerPageOf(href: string): { chainId: ChainId; kind: Explorer
   return explorerUrl(chain.id, kind, m[3]) === href ? { chainId: chain.id, kind, value: m[3] } : null;
 }
 
+/** The chains paused on the site (Miles, 15 Dec 2026: Base and Arbitrum until
+ *  the 20 Dec cost review). rails-server answers a request naming one in
+ *  `?chains=` with 404. Here only the wallet read honours it; the rest of the
+ *  pause arrives when the branch is brought level with preview. */
+export const PAUSED_CHAINS: readonly ChainId[] = [BASE_CHAIN_ID, ARBITRUM_CHAIN_ID];
+
+/** Whether a chain is shown: every chain not in PAUSED_CHAINS. */
+export function isShownChain(chainId: number): boolean {
+  return !(PAUSED_CHAINS as readonly number[]).includes(chainId);
+}
+
 /** Whether a chain shows under "Include testnets" (ui-jobs 952): a mainnet
  *  always, a testnet while the switch is on. */
 export function chainShownUnder(includeTestnets: boolean, chainId: ChainId): boolean {

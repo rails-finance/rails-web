@@ -39,6 +39,7 @@ process.env.RAILS_API_URL = "http://box.test";
 const { PROTOCOLS, protocolForSession } = await import("../../lib/shared/protocols.ts");
 const { walletUnreadExplorers, WALLET_VISIT_FAMILIES } = await import("../../lib/wallet/read-wallet.ts");
 const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
+const { isShownChain } = await import("../../lib/shared/chains.ts");
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
 const HELD = [...VISIT_HELD_OFF];
 
@@ -50,7 +51,8 @@ const FLAGS = Object.fromEntries(UNINDEXED.map((id) => [id, protocolForSession(i
 function launchAll(on) {
   for (const id of UNINDEXED) {
     const e = protocolForSession(id);
-    if (on || !FLAGS[id]) delete e.unlaunched;
+    // An entry on a chain in PAUSED_CHAINS (chains.ts) stays unlaunched.
+    if ((on && isShownChain(e.chainId)) || !FLAGS[id]) delete e.unlaunched;
     else e.unlaunched = true;
   }
   VISIT_HELD_OFF.clear();
@@ -75,14 +77,15 @@ function withoutModules(ids, fn) {
 }
 const UNREAD = ["fluid-base", "lido"];
 
-test("the page names the explorers no read takes, linked at the wallet", () => {
+test("the page names the explorers no read takes, linked at the wallet (shown chains)", () => {
   launchAll(true);
+  const onChain = (e) => isShownChain(PROTOCOLS.find((p) => p.id === e.id).chainId);
   assert.deepEqual(
     withoutModules(UNREAD, () => walletUnreadExplorers(W)),
     [
       { id: "fluid-base", name: "Fluid on Base", href: `/base/fluid/${W.toLowerCase()}` },
       { id: "lido", name: "Lido", href: `/ethereum/lido/${W.toLowerCase()}` },
-    ],
+    ].filter(onChain),
   );
 });
 

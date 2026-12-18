@@ -30,7 +30,8 @@ export async function resolve(specifier, context, next) {
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const { WALLET_FAMILIES, explorerOf, rowOnWallet, hiddenModules } = await import("../../lib/wallet/read-wallet.ts");
-const { protocolForSession, listingHrefForWallet } = await import("../../lib/shared/protocols.ts");
+const { PROTOCOLS, protocolForSession, listingHrefForWallet } = await import("../../lib/shared/protocols.ts");
+const { isShownChain } = await import("../../lib/shared/chains.ts");
 
 const W = "0x2291f52bddc937b5b840d15e551e1da8c80c2b3c";
 const OFF = ["pwn", "frankencoin", "ebisu", "asymmetry", "moonwell", "basedollar", "alchemix-base", "seamless"];
@@ -43,10 +44,14 @@ test("every stored-row module resolves to a roster entry, the vault-share module
   }
 });
 
-test("the eight explorers off the site hide their modules, and Moonwell on Base, Alchemix and Lido Lend do not", () => {
-  const off = hiddenModules().map((f) => explorerOf(f).id);
+test("the eight explorers off the site hide their modules, and Moonwell on Base, Alchemix and Lido Lend do not (shown chains)", () => {
+  const off = hiddenModules().map((f) => explorerOf(f)?.id);
   for (const id of OFF) assert.ok(off.includes(id), id);
-  for (const id of ["moonwell-base", "alchemix", "lido-lend"]) assert.ok(!off.includes(id), id);
+  // An explorer on a chain in PAUSED_CHAINS (chains.ts) is left out as well.
+  for (const id of ["moonwell-base", "alchemix", "lido-lend"]) {
+    const shown = isShownChain(PROTOCOLS.find((p) => p.id === id).chainId);
+    assert.equal(!off.includes(id), shown, id);
+  }
 });
 
 test("a stored row of Euler V2 on Base, unlaunched already, is hidden", () => {

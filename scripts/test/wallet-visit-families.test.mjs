@@ -104,12 +104,16 @@ let answers;
 const SESSIONS = ["fluid-base", "lido"];
 /** `launched`: the sessions launched for a test, both unless named; `held`: the modules held off
  *  for a test, none unless named. */
+// Launching an explorer for a test also unpauses its chain (PAUSED_CHAINS, chains.ts).
 const reset = (opts = {}) => {
   const launched = opts.launched ?? SESSIONS;
+  PAUSED_CHAINS.splice(0, PAUSED_CHAINS.length, ...PAUSED);
   for (const s of SESSIONS) {
     const e = protocolForSession(s);
-    if (launched.includes(s)) delete e.unlaunched;
-    else e.unlaunched = true;
+    if (launched.includes(s)) {
+      delete e.unlaunched;
+      if (PAUSED_CHAINS.includes(e.chainId)) PAUSED_CHAINS.splice(PAUSED_CHAINS.indexOf(e.chainId), 1);
+    } else e.unlaunched = true;
   }
   VISIT_HELD_OFF.clear();
   for (const s of opts.held ?? []) VISIT_HELD_OFF.add(s);
@@ -154,6 +158,8 @@ globalThis.fetch = async (input) => {
 };
 
 const { protocolForSession } = await import("../../lib/shared/protocols.ts");
+const { isShownChain, PAUSED_CHAINS } = await import("../../lib/shared/chains.ts");
+const PAUSED = [...PAUSED_CHAINS];
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
 /** The flags as protocols.ts has them today. */
 const FLAGS = Object.fromEntries(SESSIONS.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
@@ -167,6 +173,7 @@ test.after(() => {
   }
   VISIT_HELD_OFF.clear();
   for (const s of HELD) VISIT_HELD_OFF.add(s);
+  PAUSED_CHAINS.splice(0, PAUSED_CHAINS.length, ...PAUSED);
 });
 
 const { readWalletUncached, walletFamiliesLine, walletVisitLine, WALLET_VISIT_FAMILIES, presenceDeps } = await import(
@@ -372,7 +379,7 @@ test("one protocol chosen: every launched module is read for the pills, and only
 
 // ── The empty state's lines ──────────────────────────────────────────────
 
-test("the empty state names the launched families read at visit by chain, and none while none is", () => {
+test("the empty state names the launched families read at visit by chain, and none while none is (shown chains)", () => {
   assert.deepEqual(
     WALLET_VISIT_FAMILIES.map((m) => m.id),
     SESSIONS,
@@ -383,18 +390,24 @@ test("the empty state names the launched families read at visit by chain, and no
   assert.equal(walletVisitLine(), "Lido on Ethereum");
   reset();
   assert.equal(walletVisitLine(), "Fluid on Base; Lido on Ethereum");
+  // The families line is read with PAUSED_CHAINS as chains.ts has it.
+  reset({ launched: ["lido"] });
   const line = walletFamiliesLine();
-  assert.match(line, /Aave V3, Compound V3 and Morpho Blue on Arbitrum once the wallet has been opened there/);
-  assert.match(line, /; Euler V2 on Arbitrum(;|$)/);
+  // A chain in PAUSED_CHAINS (chains.ts) is named nowhere in the line.
+  if (isShownChain(42161)) {
+    assert.match(line, /Aave V3, Compound V3 and Morpho Blue on Arbitrum once the wallet has been opened there/);
+    assert.match(line, /; Euler V2 on Arbitrum(;|$)/);
+  } else assert.doesNotMatch(line, /Arbitrum/);
   // An unlaunched explorer is left out (Euler V2 on Base; the eight of decision 0076).
   assert.doesNotMatch(line, /Euler V2[^;]* on Base/);
   assert.doesNotMatch(line, /Ebisu|Asymmetry|Basedollar|Frankencoin|PWN|Seamless/);
-  assert.match(line, /Moonwell and [^;]* on Base/);
+  if (isShownChain(8453)) assert.match(line, /Moonwell and [^;]* on Base/);
+  else assert.doesNotMatch(line, / on Base/);
   assert.match(line, /Alchemix[^;]* on Ethereum/);
   const ethereum = line.split("; ").find((g) => g.endsWith(" on Ethereum"));
   const base = line.split("; ").find((g) => g.endsWith(" on Base"));
   assert.doesNotMatch(ethereum, /Moonwell/);
-  assert.doesNotMatch(base, /Alchemix/);
+  if (isShownChain(8453)) assert.doesNotMatch(base, /Alchemix/);
 });
 
 // ── Euler V2 on Arbitrum ─────────────────────────────────────────────────
