@@ -38,6 +38,7 @@ export function railPooledTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     actors: { liquidator: "liquidators" },
     settings: ["supply"],
+    wheels: ["account"],
     positions: [{ id: "account", label: `${band.name ?? band.symbol} account`, slots: ["supply", "debt"] }],
   };
 }

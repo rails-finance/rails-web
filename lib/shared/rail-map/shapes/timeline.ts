@@ -80,3 +80,26 @@ export function railShapeTitle(facts: RailShapeFacts, view: RailOneMapView, sel:
   if (kind === "service") return view.lanes.find((l) => l.select === sel)?.label || undefined;
   return undefined;
 }
+
+/** A part's one line in its tooltip (standard section 3): what it is, and
+ *  whether this wallet used it. */
+export function railShapeTipLine(facts: RailShapeFacts, view: RailOneMapView, sel: string): string {
+  const [kind, ...rest] = sel.split(":");
+  const used = railShapeTimelineBox(facts, sel) != null;
+  const dotted = [...view.tracks, ...view.lanes].some((l) => l.select === sel && "dotted" in l && l.dotted);
+  if (dotted) return "Rails cannot see what moves here.";
+  if (sel === "holder") return "This wallet.";
+  if (kind === "route") {
+    const side = SIDES.has(rest[rest.length - 1]) ? rest[rest.length - 1] : null;
+    if (side) return used ? `The ${side} side of this route, used by this wallet.` : `The ${side} side of this route.`;
+    return used ? "A route this wallet used." : "A route this wallet never used.";
+  }
+  if (kind === "setting") return used ? "Settings this wallet changed here." : "No setting changed here.";
+  if (kind === "service")
+    return used ? "A service line value passed along for this wallet." : "A service line, unused.";
+  if (kind === "hit") return "Another address acted on this wallet's position.";
+  if (kind === "party") return view.parties.find((p) => `party:${p.id}` === sel)?.does ?? "A third party with a say.";
+  if (kind === "station")
+    return rest[0] === "trunk" ? "Shared by every band on the map." : "A station of the protocol's.";
+  return "Value the protocol moves on its own.";
+}

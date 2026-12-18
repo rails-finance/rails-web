@@ -223,6 +223,10 @@ export interface RailShapeTemplate {
   /** The stations that carry a settings line, drawn whether or not the
    *  wallet changed one (standard section 3, set in stone). */
   settings?: string[];
+  /** The stations, or accounts, that draw as a wheel (standard section 3,
+   *  the wheel), by slot or account id; unset, an account draws as one
+   *  where as many lines meet it as meet the CDP's Troves. */
+  wheels?: string[];
   /** The positions a position page shows, each its stations (standard
    *  section 3, the cut-outs). */
   positions?: { id: string; label: string; slots: string[] }[];

@@ -61,6 +61,7 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     actors: { redeemer: "redemptions", liquidator: "liquidators" },
     settings: ["position"],
+    wheels: ["position"],
     positions: slots
       .filter((s) => s.id !== "surplus")
       .map((s) => ({ id: s.id, label: `${name} ${s.label}`, slots: [s.id] })),

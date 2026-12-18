@@ -35,8 +35,9 @@ export const RAIL_MAP_GRAMMAR = {
    *  column `station` into it (the stretch from the crossing to the
    *  stations), a station's name ending `nameEnd` west of its node, a
    *  mechanic's turn `lane` past the one before, the first trunk `trunk`
-   *  past the bands' east edge and each further one `trunkStep` on. */
-  column: { pip: 26, station: 360, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84 },
+   *  past the bands' east edge and each further one `trunkStep` on. A
+   *  station's mechanics leave it east `fan` apart, centred on its row. */
+  column: { pip: 26, station: 360, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84, fan: 28 },
   /** A route's crossing (standard section 3): its first icon's centre
    *  `first` from the bands' west edge (in the gap east of the protocol
    *  bar), each further icon `step` on, an icon `icon` wide; past `most`
@@ -56,6 +57,13 @@ export const RAIL_MAP_GRAMMAR = {
    *  dedicated line (Liquity's liquidation reserve) `row` under the band's
    *  last row; each line's name `label` under it. */
   service: { row: 44, label: 11 },
+  /** A wheel (standard section 3, the wheel): one station's hole `r` in
+   *  radius, centred on the station column; an account's holdings a row
+   *  `gap` apart inside one hoop, closer where more than two would span
+   *  past `span`; each actor's line `tap` from the next where it comes down
+   *  into the rim. An isolated market's account draws as one where `lines`
+   *  lines meet it, as many as meet Liquity's Troves. */
+  wheel: { r: 22, gap: 80, span: 112, tap: 14, lines: 8 },
   /** Where an actor's line meets a station: a node `node` east of the one
    *  before, its tap's level run `tapRise` above the station's row per
    *  node. */
@@ -67,24 +75,25 @@ export const RAIL_MAP_GRAMMAR = {
    *  addresses `out` long, `foot` above the bars' foot, the dotted link to
    *  the places Rails does not count `outStep` above it. */
   hub: { x: 230, wall: 40, barGap: 10, wallGap: 22, out: 84, foot: 30, outStep: 34 },
-  /** A position's window (standard section 3, the cut-outs): `pad` west
-   *  and east of what it holds, `top` above its highest line (room for the
-   *  names over it and the protocol's mark), `foot` under its lowest (for
-   *  the names under it and the chain's glyph), `gap` between one window's
-   *  pills and the next; a protocol pill under `mark` tall draws no mark;
-   *  a mechanic station's name `name` east of its node, at most; a band's
-   *  first window from `head` above the band's top, its head inside. A
-   *  line's name the window places itself stands `caption` under the line
-   *  and `inset` short of the turn it ends at; a name taken as `letter` a
-   *  letter wide and `line` tall. */
+  /** A position's window (standard section 3, the cut-outs; Miles, 18 Dec
+   *  2026: "a single map cut-out shape ... a more postcard proportioned
+   *  shape"): every window `w` by `h` (3:2), its west edge `pad` west of the
+   *  wallet bar, the position's station (or wheel) at `at` of its width,
+   *  centred on the station's row (an account's middle). Its pills span the
+   *  rows they serve, from `top` above the highest to `foot` under the
+   *  lowest, `gap` between one pill and the next; a protocol pill under
+   *  `mark` tall draws no mark. A line's name the window places itself
+   *  stands `caption` under the line and `inset` short of the turn it ends
+   *  at; a name taken as `letter` a letter wide and `line` tall. */
   window: {
-    pad: 16,
+    w: 840,
+    h: 560,
+    at: 0.6,
+    pad: 32,
     top: 36,
     foot: 40,
     gap: 12,
     mark: 56,
-    name: 40,
-    head: 4,
     caption: 13,
     inset: 6,
     letter: 6.5,
