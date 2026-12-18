@@ -351,8 +351,8 @@ export const APP_FIRST_ROW = PAGE_TOP - APP_PULL;
 const GROUP_HEIGHT = 52;
 
 export const HEADING = {
-  face: { phone: 28, wide: 40 },
-  faceBox: "size-7 md:size-10",
+  face: { phone: 32, wide: 40 },
+  faceBox: "size-8 md:size-10",
   gapX: "md:gap-x-[21px]",
   gap: "md:gap-[21px]",
   row: "min-h-[38px]",
@@ -384,8 +384,10 @@ export const HEADING_PROTOCOL = {
   addressTrigger:
     "relative flex min-w-0 cursor-pointer items-center rounded-md text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   /** The protocol line: its mark and its name. */
-  protocol: "flex min-w-0 items-center gap-x-2 text-lg font-light text-rb-400 sm:text-xl",
-  icon: "size-5 shrink-0 sm:size-6",
+  /** Below md a step smaller, nested with the smaller facehash (Miles, 18
+   *  Dec 2026): the line follows the facehash's breakpoint. */
+  protocol: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-xl",
+  icon: "size-4 shrink-0 md:size-6",
   /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
    *  and while open, its chevron shown on hover and focus alone. */
   crumb:
@@ -403,7 +405,7 @@ export const HEADING_PROTOCOL = {
    *  2026), at the protocol name's size, its ⋯ at the line's end. */
   titleGap: "mt-12",
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
-  title: "flex min-w-0 items-center gap-x-3 text-lg font-light text-rb-300 sm:text-xl",
+  title: "flex min-w-0 items-center gap-x-3 text-base font-light text-rb-300 md:text-xl",
   titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
   /** Between the position name's pieces, as the card's name joins them. */
   join: " · ",

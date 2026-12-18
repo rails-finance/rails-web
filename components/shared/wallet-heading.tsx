@@ -119,7 +119,7 @@ export function WalletHeading({
 } & { [k: `data-${string}`]: string | undefined }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${className}`} {...data}>
-      {/* Below md a grid (Miles, 26 Nov 2026, ui-jobs 856): a 28px facehash
+      {/* Below md a grid (Miles, 26 Nov 2026, ui-jobs 856): the smaller facehash
           beside the name line, and the lines under both from the column's
           left edge, so the trail takes the whole width. From md the 40px
           facehash beside the name block, the 21px gap putting the block on
@@ -132,7 +132,7 @@ export function WalletHeading({
         {/* From md the name line as tall as the facehash, centred on it
             (Miles, 14 Dec 2026), the lines under both. */}
         <div className="contents md:flex md:min-w-0 md:flex-col">
-          <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-rb-500 md:min-h-10">
+          <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-rb-500 md:min-h-10">
             {title}
           </div>
           {lines && <div className="col-span-2 flex min-w-0 flex-col gap-0.5">{lines}</div>}
