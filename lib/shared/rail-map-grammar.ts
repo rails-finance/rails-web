@@ -99,6 +99,11 @@ export const RAIL_MAP_GRAMMAR = {
   /** Arrowheads (length, half width) and a pip's tick. */
   head: { route: [10, 6], flow: [8, 5] },
   pip: { tick: 9 },
+  /** A band's name as a watermark at its head (standard section 3, the
+   *  band's ground and name): bold, in `ink` at `opacity` on each canvas,
+   *  lighter than the Trove page's (ui-jobs 1061), so it reads at a glance
+   *  and stays behind the lines. */
+  watermark: { ink: "var(--foreground)", opacity: { light: 0.2, dark: 0.24 } },
   /** Label sizes, base / floor / cap. */
   type: {
     name: { base: 12, floor: 10, cap: 15 },

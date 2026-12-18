@@ -28,6 +28,7 @@ import {
   type RailOneMapView,
 } from "@/lib/shared/rail-map/one-map";
 import type { Pt, RailStrandSide } from "@/lib/shared/rail-map/types";
+import { RAIL_MAP_GRAMMAR } from "@/lib/shared/rail-map-grammar";
 
 /** The address the map is drawn for: its Facehash at its station. */
 export type RailOneHolder = { address: string; protocol: string; protocolName: string };
@@ -163,6 +164,8 @@ export const KM = "max(1, var(--one-k))";
 const ICON = 18;
 /** Interest's dots: a fraction of the value moving, no mark. */
 const ICON_SMALL = 8;
+/** A small icon's artwork (`RailOneIcon.art`): a smaller line's asset. */
+const ICON_ART = 12;
 /** A "+N more" pill's width after a line's first icons. */
 const MORE_W = 26;
 /** An icon's scale with the zoom, as a station's (Miles, 12 Dec 2026). */
@@ -359,6 +362,7 @@ export function RailOneStill({
         ...stillVars("p", crops.phone),
         ...stillVars("w", crops.wide),
         ...(textZ != null ? { ["--one-t" as string]: String(textZ) } : {}),
+        ...groundVars(view),
         // What is out of focus takes an unused line's ink.
         ["--one-mute" as string]: "var(--rail-idle)",
         ...(holder
@@ -412,6 +416,17 @@ export function RailOneStill({
     </div>
   );
 }
+
+/** A view's ground (`RailOneMapView.ground`) as custom properties over the
+ *  map's root: the raised ground the Trove page's map uses (app/globals.css,
+ *  `[data-first-view-map]`) for every band; nothing where unset. */
+export const groundVars = (view: RailOneMapView): Record<string, string> =>
+  view.ground === "raised" ? { "--one-band": "var(--surface-raised)", "--one-band-dim": "var(--surface-raised)" } : {};
+
+/** A watermarked band name's ink on each canvas (`RailOneBand.mark`). */
+const W = RAIL_MAP_GRAMMAR.watermark;
+const MARK_CSS = `[data-one-band-mark] { color: color-mix(in srgb, ${W.ink} ${W.opacity.light * 100}%, transparent); }
+:where(.dark) [data-one-band-mark] { color: color-mix(in srgb, ${W.ink} ${W.opacity.dark * 100}%, transparent); }`;
 
 /** `bg-brand-zone`'s tint (app/globals.css) as an SVG fill. */
 const BRAND_ZONE =
@@ -478,7 +493,7 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
  *  sits; grey with no face on a map for no address. Pressed as the
  *  address. */
 function HolderBar({
-  bar: { x, y, w, h, px },
+  bar: { x, y, w, h, px, segments },
   holder,
   part,
 }: {
@@ -495,23 +510,31 @@ function HolderBar({
   const face = px
     ? ({ transform: `translate(calc((${W} - ${w}px) / 2), calc(${W} / 2 - 10px))` } as React.CSSProperties)
     : undefined;
+  const fill = f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)";
   return (
     <g {...part("holder")} data-one-hub="" data-one-holder-bar="">
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={w / 2}
-        style={{ fill: f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)", ...rect }}
-      />
-      {holder && (
-        <g style={face}>
-          <svg x={x + (w - g) / 2} y={y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
-            <Facehash address={holder.address} size={g} />
-          </svg>
-        </g>
-      )}
+      {(segments ?? [{ y, h }]).map((s) => {
+        const body = (
+          <>
+            <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill, ...rect }} />
+            {holder && (
+              <g style={face}>
+                <svg x={x + (w - g) / 2} y={s.y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
+                  <Facehash address={holder.address} size={g} />
+                </svg>
+              </g>
+            )}
+          </>
+        );
+        // The whole bar as before; each pill its own group.
+        return segments ? (
+          <g key={s.y} data-one-holder-segment="">
+            {body}
+          </g>
+        ) : (
+          <Fragment key={s.y}>{body}</Fragment>
+        );
+      })}
       <rect
         x={x}
         y={y}
@@ -1028,7 +1051,15 @@ export function Drawing({
             Central's do; one press area over the row, the stem and the
             link. */}
         {view.hub.bar ? (
-          <HolderBar bar={view.hub.bar} holder={holder} part={part} />
+          <>
+            <HolderBar bar={view.hub.bar} holder={holder} part={part} />
+            {view.hub.annexDot && view.hub.annex && (
+              <g {...part("holder")} data-one-hub-annex-dot="">
+                <Disc at={view.hub.annex} r={RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2} fill="var(--one-ring)" />
+                <Disc at={view.hub.annex} r={RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2} fill="var(--one-fill)" />
+              </g>
+            )}
+          </>
         ) : (
           <g {...part("holder")} data-one-hub="">
             {(() => {
@@ -1237,17 +1268,26 @@ export function Labels({
         )}
       </div>
 
+      {view.bands.some((b) => b.plain && b.mark) && <style>{MARK_CSS}</style>}
       {/* Band heads: the asset's icon and symbol, or a plain band's title. */}
       {view.bands.map((b) => (
         <div
           key={b.key}
           style={{ ...place([b.head[0], b.head[1] + 12], "start"), fontSize: fs(13, 11, 16) }}
           className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${
-            // A plain band's title in the page's ground, muted on its zone
-            // (Miles, 14 Dec 2026).
-            b.used ? (b.plain ? "text-background" : "text-foreground") : "text-[var(--rail-idle-text)]"
+            // A watermark in the grammar's ink (`MARK_CSS`), used or not;
+            // else a plain band's title in the page's ground, muted on its
+            // zone (Miles, 14 Dec 2026).
+            b.plain && b.mark
+              ? ""
+              : b.used
+                ? b.plain
+                  ? "text-background"
+                  : "text-foreground"
+                : "text-[var(--rail-idle-text)]"
           }`}
           data-one-band={b.key}
+          {...(b.plain && b.mark ? { "data-one-band-mark": "" } : {})}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >
           {b.plain ? null : b.icons ? (
@@ -1555,6 +1595,7 @@ export function Labels({
           {...(t.select
             ? { ...part(t.select), "data-one-select": t.select, ...(t.kind === "caps" ? {} : { "data-one-text": "" }) }
             : { "data-one-dim": "" })}
+          {...(t.near ? { "data-one-near": "" } : {})}
         >
           {t.text}
           {t.after && <span className="font-normal tracking-normal text-[var(--rail-idle-text)]">{t.after}</span>}
@@ -1618,11 +1659,11 @@ export function Labels({
           key={`icon:${i.select}@${i.at}`}
           style={{
             ...place(i.at),
-            width: `calc(${i.small ? ICON_SMALL : i.more != null ? MORE_W : ICON}px * ${ICON_Z})`,
-            height: `calc(${i.small ? ICON_SMALL : ICON}px * ${ICON_Z})`,
+            width: `calc(${i.small ? (i.art ? ICON_ART : ICON_SMALL) : i.more != null ? MORE_W : ICON}px * ${ICON_Z})`,
+            height: `calc(${i.small ? (i.art ? ICON_ART : ICON_SMALL) : ICON}px * ${ICON_Z})`,
             // Interest's dot: its line's ink, rimmed in the band's ground so a
             // bunch reads as beads (Miles, 12 Dec 2026).
-            ...(i.small
+            ...(i.small && !i.art
               ? {
                   background: LOOK_INK[view.lanes.find((l) => l.select === i.line)?.look ?? "lane"],
                   boxShadow: `0 0 0 calc(1.5px * ${ICON_Z}) var(--one-band)`,
@@ -1644,9 +1685,9 @@ export function Labels({
               +{i.more}
             </span>
           ) : (
-            !i.small && (
+            (!i.small || i.art) && (
               <span className="flex h-full w-full [&_*]:!h-full [&_*]:!w-full">
-                <TokenChipIcon symbol={i.symbol} size={ICON} filterable={false} />
+                <TokenChipIcon symbol={i.symbol} size={i.art ? ICON_ART : ICON} filterable={false} />
               </span>
             )
           )}

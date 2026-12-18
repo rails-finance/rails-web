@@ -22,7 +22,11 @@
 // (a transaction's routes) are lit the same way while nothing is chosen.
 // The family supplies its view, which parts a selection lights besides
 // itself, each selection's sheet, its key, its cards' lines, the parts it
-// marks and a strip over the map's top left.
+// marks and a strip over the map's top left. With `pop: "tooltip"` (the
+// shape page, ui-jobs 1072) there is no side panel: a part hovered,
+// pressed or reached by Tab shows its content in a tooltip beside it, and on
+// a phone a press opens it in a sheet that slides up from the foot. `frame`
+// moves the map to a box; `over` draws over the labels in the map's units.
 
 import {
   createContext,
@@ -38,6 +42,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 import { facehashInk } from "@/lib/shared/facehash-colour";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
@@ -69,6 +74,7 @@ import {
   FADE_MS,
   RIM_CSS,
   nameOf,
+  groundVars,
   type PressFn,
   Drawing,
   Labels,
@@ -182,6 +188,16 @@ export interface RailOneMapProps {
   /** Bands whose heads keep their own ink while something is lit: the
    *  position's, where the map opens with one lit (ui-jobs 987). */
   bright?: readonly string[];
+  /** `tooltip`: no side panel; `chosen` shows in a tooltip beside the part
+   *  hovered, pressed or focused, and in a sheet from the foot on a phone
+   *  (rails-ops standards/rail-map-shapes.md section 3; ui-jobs 1072). */
+  pop?: "tooltip";
+  /** A box to move the map to, fitted (a chosen position window); a new
+   *  box moves it again. */
+  frame?: { x: number; y: number; w: number; h: number } | null;
+  /** Drawn over the labels in the map's units, moving with it (the shape
+   *  page's position windows); takes no presses unless a part asks. */
+  over?: ReactNode;
 }
 
 export function RailOneMap({
@@ -202,11 +218,26 @@ export function RailOneMap({
   anatomy,
   onClose,
   bright,
+  pop,
+  frame: box,
+  over,
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<SVGGElement>(null);
   const layer = useRef<HTMLDivElement>(null);
+  /** The tooltip's layer and the overlay's group, moved with the map. */
+  const tipLayer = useRef<HTMLDivElement>(null);
+  const overG = useRef<SVGGElement>(null);
+  const tips = pop === "tooltip";
+  /** The part hovered or focused, and where (map units): its tooltip while
+   *  nothing is pressed. */
+  const [hover, setHover] = useState<{ sel: string; at: Pt } | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Where the pressed part was pressed (map units), for its tooltip. */
+  const [pressAt, setPressAt] = useState<Pt | null>(null);
+  /** Below md: a press opens a sheet from the foot in place of a tooltip. */
+  const [phone, setPhone] = useState(false);
   // The server draws the first view on a phone's screen; the client draws
   // it on the real surface before its first paint.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,7 +292,9 @@ export function RailOneMap({
   const apply = useCallback((t: Xf) => {
     xf.current = t;
     drawing.current?.setAttribute("transform", `translate(${t.x} ${t.y}) scale(${t.z})`);
+    overG.current?.setAttribute("transform", `translate(${t.x} ${t.y}) scale(${t.z})`);
     if (layer.current) layer.current.style.transform = `translate(${t.x}px, ${t.y}px)`;
+    if (tipLayer.current) tipLayer.current.style.transform = `translate(${t.x}px, ${t.y}px)`;
     const r = root.current;
     if (r) {
       r.style.setProperty("--one-z", String(t.z));
@@ -333,6 +366,16 @@ export function RailOneMap({
     // The first view only: a later `focus` does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apply, clamp, view]);
+
+  // Below md, a tooltip map's press opens a sheet from the foot.
+  useEffect(() => {
+    if (!tips) return;
+    const m = window.matchMedia("(max-width: 767px)");
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [tips]);
 
   const moving = useCallback(() => {
     if (restTimer.current) clearTimeout(restTimer.current);
@@ -409,6 +452,27 @@ export function RailOneMap({
     const r = surface.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  /** A surface point in the map's units. */
+  const toMap = (p: { x: number; y: number }): Pt => [
+    (p.x - xf.current.x) / xf.current.z,
+    (p.y - xf.current.y) / xf.current.z,
+  ];
+  /** A tooltip map's hover: the part under a mouse shows its tooltip; off
+   *  every part it goes after a pause, which the tooltip holds. */
+  const onHover = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!tips || e.pointerType !== "mouse" || gesture.current) return;
+    if ((e.target as Element).closest("[data-one-tip]")) return;
+    const s = (e.target as Element).closest("[data-one-select]")?.getAttribute("data-one-select") ?? null;
+    if (s) {
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+      if (s !== hover?.sel) setHover({ sel: s, at: toMap(local(e)) });
+    } else if (hover && !hoverTimer.current)
+      hoverTimer.current = setTimeout(() => {
+        hoverTimer.current = null;
+        setHover(null);
+      }, 250);
+  };
   const pinchOf = () => {
     const [a, b] = [...pointers.current.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
@@ -438,6 +502,7 @@ export function RailOneMap({
     }
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    onHover(e);
     const g = gesture.current;
     if (!g || !pointers.current.has(e.pointerId)) return;
     const p = local(e);
@@ -481,6 +546,7 @@ export function RailOneMap({
     gesture.current = null;
     if (!g) return;
     if (!g.moved && !g.two && !g.stopped && e.type === "pointerup") {
+      setPressAt(toMap(g.p0));
       choose(g.target, g.el);
       return;
     }
@@ -557,14 +623,19 @@ export function RailOneMap({
       // On a phone, centre it in the top half the map keeps while the sheet
       // is up; from md up the panel is already there and the map holds.
       if (window.matchMedia("(min-width: 768px)").matches) return;
-      frame(() => glide(centred(p, Math.max(xf.current.z, Math.min(1, bounds.current.max)))));
+      const z = Math.max(xf.current.z, Math.min(1, bounds.current.max));
+      // A tooltip map's sheet rises over the surface's foot: the part in
+      // the top half's middle.
+      const c = centred(p, z);
+      frame(() => glide(tips ? { ...c, y: c.y - size().h / 4 } : c));
     },
-    [centred, frame, glide, view],
+    [centred, frame, glide, view, tips],
   );
 
   const close = useCallback(() => {
     setSel(null);
     setKey(false);
+    setHover(null);
     const o = opener.current;
     opener.current = null;
     frame(() => {
@@ -574,7 +645,8 @@ export function RailOneMap({
   }, [apply, clamp, frame]);
 
   /** A part reached by Tab: the surface back at its origin (a browser
-   *  scrolls it to the focused part) and the map moved to the part. */
+   *  scrolls it to the focused part) and the map moved to the part; on a
+   *  tooltip map, its tooltip shown. */
   const reveal = useCallback(
     (s: string, el: Element) => {
       const sf = surface.current;
@@ -585,9 +657,32 @@ export function RailOneMap({
       if (!el.matches(":focus-visible")) return;
       const p = railOnePointOf(view, s);
       if (p) glide(centred(p, xf.current.z));
+      if (p && tips) setHover({ sel: s, at: p });
     },
-    [centred, glide, view],
+    [centred, glide, view, tips],
   );
+
+  // A new frame moves the map to it, fitted with a margin.
+  useEffect(() => {
+    if (!box) return;
+    const { w, h } = size();
+    const m = 48;
+    const z = Math.min(
+      bounds.current.max,
+      Math.max(bounds.current.min, Math.min((w - 2 * m) / box.w, (h - 2 * m) / box.h)),
+    );
+    glide(centred([box.x + box.w / 2, box.y + box.h / 2], z));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [box?.x, box?.y, box?.w, box?.h]);
+
+  // A phone's sheet opens after the press's own click, which would land on
+  // its scrim and close it.
+  const [sheetSel, setSheetSel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tips || !phone) return;
+    const t = setTimeout(() => setSheetSel(sel), 0);
+    return () => clearTimeout(t);
+  }, [sel, tips, phone]);
 
   // Escape closes the sheet.
   useEffect(() => {
@@ -614,11 +709,16 @@ export function RailOneMap({
     onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
+        setPressAt(null);
         choose(s, e.currentTarget);
       }
     },
     onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => reveal(s, e.currentTarget),
+    ...(tips ? { onBlur: () => setHover((h) => (h?.sel === s ? null : h)) } : {}),
   });
+  // The tooltip: the pressed part's, else the hovered or focused one's.
+  const tip =
+    tips && !phone ? (sel != null ? { sel, at: pressAt ?? railOnePointOf(view, sel) ?? view.hub.at } : hover) : null;
 
   return (
     <div
@@ -633,6 +733,7 @@ export function RailOneMap({
               ["--one-holder-d" as string]: facehashInk(holder.address, CANVAS_RGB.dark),
             }
           : {}),
+        ...groundVars(view),
       }}
       data-one-map=""
       // The first view's zoom on the server too: near-only names take no
@@ -641,7 +742,8 @@ export function RailOneMap({
       data-one-map-id={mapId}
       data-anatomy={anatomy}
       {...(greyed ? { "data-selecting": "" } : {})}
-      {...(sel != null ? { "data-one-open": "" } : {})}
+      {...(sel != null && !tips ? { "data-one-open": "" } : {})}
+      {...(tips ? { "data-one-pop": "tooltip" } : {})}
     >
       <style>{`
         [data-one-map] [data-one-name] { opacity: 1; transition: opacity ${FADE_MS}ms ease ${REST_MS}ms; }
@@ -664,7 +766,11 @@ export function RailOneMap({
       <div
         ref={surface}
         className={`absolute left-0 top-0 touch-none select-none overflow-hidden ${
-          open ? "right-0 h-1/2 md:right-[380px] md:h-full" : "right-0 h-full md:right-[380px]"
+          tips
+            ? "right-0 h-full"
+            : open
+              ? "right-0 h-1/2 md:right-[380px] md:h-full"
+              : "right-0 h-full md:right-[380px]"
         }`}
         data-one-surface=""
         style={{ cursor: "grab" }}
@@ -693,6 +799,35 @@ export function RailOneMap({
           transform={`translate(${first.xf.x}px, ${first.xf.y}px)`}
           bright={sel == null ? bright : undefined}
         />
+        {over != null && (
+          <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-one-over="">
+            <g ref={overG} transform={xfAttr(first.xf)}>
+              {over}
+            </g>
+          </svg>
+        )}
+        {tips && (
+          <div
+            ref={tipLayer}
+            className="pointer-events-none absolute left-0 top-0"
+            style={{ transform: `translate(${xf.current.x}px, ${xf.current.y}px)` }}
+          >
+            {tip && (
+              <Tip
+                at={tip.at}
+                xf={xf.current}
+                surface={size()}
+                label={nameOf(view, tip.sel)}
+                onEnter={() => {
+                  if (hoverTimer.current) clearTimeout(hoverTimer.current);
+                  hoverTimer.current = null;
+                }}
+              >
+                <div data-one-chosen={tip.sel}>{chosen(tip.sel)}</div>
+              </Tip>
+            )}
+          </div>
+        )}
       </div>
       <MovingFlag root={root} rest={rest} />
 
@@ -728,7 +863,9 @@ export function RailOneMap({
       )}
 
       {/* The pill of controls, top right. */}
-      <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--one-float)] p-1 shadow-md md:right-[396px] md:top-4 dark:border-rb-800">
+      <div
+        className={`absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--one-float)] p-1 shadow-md ${tips ? "md:right-4" : "md:right-[396px]"} md:top-4 dark:border-rb-800`}
+      >
         {recency && (
           <span className="hidden pl-2 text-xs text-rb-500 md:inline-flex" data-one-recency="">
             {recency}
@@ -796,7 +933,7 @@ export function RailOneMap({
       )}
 
       {/* From md up the panel stands empty until a part is chosen. */}
-      {!open && (
+      {!open && !tips && (
         <div
           className="absolute right-0 top-0 hidden h-full w-[380px] border-l border-rb-200 px-5 pt-4 md:block dark:border-rb-800"
           style={{ background: "var(--one-float)" }}
@@ -805,7 +942,19 @@ export function RailOneMap({
           <p className="text-[15px] leading-7 text-rb-500">Press a line or a station to see what it does.</p>
         </div>
       )}
-      {open && (
+      {tips && phone && sel != null && sheetSel === sel && (
+        <MobileSheet
+          label={nameOf(view, sel)}
+          onClose={close}
+          mode="live"
+          dismiss
+          height="half"
+          data={{ "data-one-pop-sheet": sel }}
+        >
+          <div data-one-chosen={sel}>{chosen(sel)}</div>
+        </MobileSheet>
+      )}
+      {(tips ? key : open) && (
         <Sheet
           onClose={close}
           white={!key && !(sel ?? "").startsWith("route:") && !(sel ?? "").startsWith("hit:")}
@@ -818,6 +967,47 @@ export function RailOneMap({
       {!onClose && (
         <script dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus) }} suppressHydrationWarning />
       )}
+    </div>
+  );
+}
+
+/** A tooltip beside a part (`pop: "tooltip"`): at `at` on the map, moved
+ *  with it, 12 px off the point and turned to the side with room on the
+ *  surface. A press inside it is its own. */
+function Tip({
+  at: [x, y],
+  xf,
+  surface,
+  label,
+  onEnter,
+  children,
+}: {
+  at: Pt;
+  xf: Xf;
+  surface: { w: number; h: number };
+  label: string;
+  onEnter: () => void;
+  children: ReactNode;
+}) {
+  const sx = x * xf.z + xf.x;
+  const sy = y * xf.z + xf.y;
+  const left = sx > surface.w - 300;
+  const up = sy > surface.h - 160;
+  return (
+    <div
+      role="tooltip"
+      aria-label={label}
+      className="pointer-events-auto absolute w-max max-w-[280px] rounded-xl border border-rb-200 bg-[var(--one-float)] px-3 py-2 text-sm shadow-lg dark:border-rb-800"
+      style={{
+        left: `calc(${x}px * var(--one-z))`,
+        top: `calc(${y}px * var(--one-z))`,
+        transform: `translate(${left ? "calc(-100% - 12px)" : "12px"}, ${up ? "calc(-100% - 12px)" : "12px"})`,
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerEnter={onEnter}
+      data-one-tip=""
+    >
+      {children}
     </div>
   );
 }
