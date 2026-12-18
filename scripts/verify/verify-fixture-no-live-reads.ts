@@ -216,6 +216,13 @@ let failed = 0;
 let opened = 0;
 
 async function main() {
+  // DRY=1 lists the pages a run opens, one per line, and opens none.
+  if (process.env.DRY === "1") {
+    const shown = pages.filter((p) => shownRoute(p.url));
+    for (const p of shown) console.log(`${p.family} ${p.url}`);
+    console.log(`${shown.length} page(s) a run opens`);
+    return;
+  }
   const browser = await chromium.launch();
   const context = await browser.newContext({ extraHTTPHeaders: bypassHeaders() as Record<string, string> });
 

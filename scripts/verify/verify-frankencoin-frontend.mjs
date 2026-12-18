@@ -108,7 +108,10 @@ const compact = (n) => {
  *  to be the expected one — so a route that moves is named here instead of
  *  being followed silently into a check that then fails for the wrong reason. */
 async function textOf(path, waitFor, { expectPath = path.split("?")[0] } = {}) {
-  await page.goto(base + path, { waitUntil: "networkidle", timeout: 180000 });
+  // A position page keeps a read open (the head, the prices chip), so the
+  // page is read on `load`, a bounded wait for quiet, then `waitFor`.
+  await page.goto(base + path, { waitUntil: "load", timeout: 180000 });
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   const landed = new URL(page.url()).pathname;
   check(`route: ${path} is served at ${expectPath}`, landed === expectPath, `landed on ${landed}`);
   if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => {});

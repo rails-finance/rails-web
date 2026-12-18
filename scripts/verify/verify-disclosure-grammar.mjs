@@ -90,10 +90,10 @@ async function open(width, path, { touch = false, store = null } = {}) {
   return { ctx, page, errors };
 }
 
-/** The opacity of the chevron inside `sel`'s first match. */
-const chevOpacity = (loc) =>
-  loc
-    .locator("[data-disc-chev]")
+/** The opacity of a timeline row's tools (its ⋮ and chevron, ui-jobs 1061). */
+const toolsOpacity = (card) =>
+  card
+    .locator('[data-anatomy="T1"] [data-row-tools]')
     .first()
     .evaluate((el) => Number(getComputedStyle(el).opacity))
     .catch(() => null);
@@ -267,29 +267,33 @@ const headerLayout = (card) =>
       (await card.locator("[data-number-column] [data-event-number]").count()) > 0,
     JSON.stringify(layout),
   );
-  const headGap = await card
+  // Repointed (ui-jobs 1061): a timeline row's chevron stands at the row's
+  // right end after its ⋮, in the row's tools, which show while the row is
+  // hovered.
+  const toolsPlace = await card
     .locator('[data-anatomy="T1"]')
     .evaluate((t1) => {
-      const chev = t1.querySelector("[data-evt-head-chev]");
-      const word = [...t1.querySelectorAll("span")].find((s) => s.textContent === "Repaid");
-      if (!chev || !word) return null;
-      return Math.round(chev.getBoundingClientRect().left - word.getBoundingClientRect().right);
+      const tools = t1.querySelector("[data-row-tools]");
+      const chev = tools?.querySelector("[data-evt-head-chev]");
+      const menu = tools?.querySelector("[data-event-menu]");
+      if (!chev || !menu) return null;
+      return Math.round(chev.getBoundingClientRect().left - menu.getBoundingClientRect().right);
     })
     .catch(() => null);
   check(
-    "2e. #148: the chevron follows the word Repaid",
-    headGap != null && headGap >= 0 && headGap <= 8,
-    `${headGap}px`,
+    "2e. #148: the chevron stands in the row's tools, after the ⋮",
+    toolsPlace != null && toolsPlace >= 0 && toolsPlace <= 12,
+    `${toolsPlace}px`,
   );
   const head = card.locator('[data-anatomy="T1"] > div').first();
   await page.mouse.move(2, 2);
   await page.waitForTimeout(400);
-  const restOp = await chevOpacity(card.locator("[data-evt-head-chev]"));
+  const restOp = await toolsOpacity(card);
   await head.hover({ position: { x: 200, y: 20 } });
-  await page.waitForTimeout(800);
-  const hoverOp = await chevOpacity(card.locator("[data-evt-head-chev]"));
+  await page.waitForTimeout(400);
+  const hoverOp = await toolsOpacity(card);
   check(
-    "2f. #148: the header's chevron is hidden until the header is hovered",
+    "2f. #148: the row's ⋮ and chevron are hidden until the row is hovered",
     restOp === 0 && hoverOp === 1,
     `${restOp} → ${hoverOp}`,
   );
@@ -466,17 +470,31 @@ for (const [name, path, ready] of [
   );
   const oldChevron = await page.locator("[data-card-disclosure-toggle], [data-card-chevron]").count();
   check("4h. no card chevron", oldChevron === 0, `${oldChevron} found`);
-  // 1h moved here from Liquity V2 (ui-jobs 1061): the card's stats carry its
-  // liquidation row, under the name the position's collateral gives it.
-  const liq = await page
-    .locator(
-      '[data-anatomy~="P1"] [data-position-panel] :is([data-panel-row="liquidates-at"], [data-panel-row="liquidation-drop"], [data-panel-row="liquidation"])',
-    )
+  // 1h moved here from Liquity V2 (ui-jobs 1061): a card that reads a health
+  // factor carries a liquidation row, under the name the card gives it
+  // (aave-v3-position-card.tsx: liquidates-at, liquidation-drop, or
+  // liquidation when one token is supplied and borrowed).
+  await page
+    .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]')
     .first()
     .waitFor({ timeout: 30000 })
-    .then(() => true)
-    .catch(() => false);
-  check("4i. the card's stats carry its liquidation row", liq);
+    .catch(() => {});
+  await page
+    .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row="health-factor"]')
+    .first()
+    .waitFor({ timeout: 15000 })
+    .catch(() => {});
+  const rowIds = await page
+    .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-panel-row")))
+    .catch(() => []);
+  const hf = rowIds.includes("health-factor");
+  const liqRow = rowIds.find((id) => ["liquidates-at", "liquidation-drop", "liquidation"].includes(id));
+  check(
+    "4i. a card with a health factor carries its liquidation row",
+    rowIds.length > 0 && (!hf || !!liqRow),
+    `${liqRow ?? (hf ? "none" : "no health factor read")} of ${JSON.stringify(rowIds)}`,
+  );
   check("4g. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
@@ -537,6 +555,8 @@ async function waitHeads(page) {
 
 // 5a. Liquity V2 at 1280. Values is retired (0045): the head reads words, a
 // past participle and at most one clause, with the chevron after the last.
+// Since ui-jobs 1061 a timeline row's word is drawn twice in T1, as the
+// spine's node and first on T1's line.
 {
   const { ctx, page, errors } = await open(1280, TROVE_FULL);
   await waitHeads(page);
@@ -549,7 +569,7 @@ async function waitHeads(page) {
       !repay.items.includes("IMG") &&
       repay.last &&
       repay.items[0] === "Repaid" &&
-      repay.items.filter((t) => t !== "CHEV").length === 1,
+      repay.items.filter((t) => t !== "CHEV").every((t) => t === "Repaid"),
     JSON.stringify(repay?.items),
   );
   const heads = await allHeads(page);
@@ -649,30 +669,29 @@ for (const [name, path, strict] of [
   await ctx.close();
 }
 
-// 5e. The reveal: a half second on T1, instant on the position card's rows,
-// instant on keyboard focus.
+// 5e. The reveal: a timeline row's tools show while the row is hovered and
+// hide on leave, a 150 ms fade each way (ui-jobs 1061); instant on keyboard
+// focus.
 {
   const { ctx, page, errors } = await open(1280, TROVE_FULL);
   await waitHeads(page);
   const { card } = cardWith(page, 148);
   await card.scrollIntoViewIfNeeded();
   const head = card.locator('[data-anatomy="T1"] > div').first();
-  const op = () => chevOpacity(card.locator("[data-evt-head-chev]"));
+  const op = () => toolsOpacity(card);
   await page.mouse.move(2, 2);
   await page.waitForTimeout(600);
   const rest = await op();
   await head.hover({ position: { x: 200, y: 20 } });
-  await page.waitForTimeout(150);
-  const early = await op();
-  await page.waitForTimeout(650);
-  const late = await op();
+  await page.waitForTimeout(400);
+  const shown = await op();
   await page.mouse.move(2, 2);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(400);
   const left = await op();
   check(
-    "5o. T1: hidden at rest, still hidden 150 ms after entering, shown by 800 ms, hidden 250 ms after leaving",
-    rest === 0 && early === 0 && late === 1 && left === 0,
-    `${rest} · ${early} · ${late} · ${left}`,
+    "5o. T1: the row's tools hidden at rest, shown 400 ms after entering, hidden 400 ms after leaving",
+    rest === 0 && shown === 1 && left === 0,
+    `${rest} · ${shown} · ${left}`,
   );
   // 5p dropped: it read the card row's chevron on hover ([data-card-row]
   // [data-disc-chev]); 322/330 retired the row toggles.
@@ -701,13 +720,13 @@ for (const [name, path, strict] of [
     await page.waitForTimeout(250);
     const focusOp = inside ? await op() : null;
     check(
-      "5q. keyboard focus in the T1 header shows its chevron within 250 ms",
+      "5q. keyboard focus in the T1 header shows its ⋮ and chevron within 250 ms",
       inside && focusOp === 1,
       `${inside} · ${focusOp}`,
     );
   } else {
     check(
-      "5q. keyboard focus in the T1 header shows its chevron within 250 ms",
+      "5q. keyboard focus in the T1 header shows its ⋮ and chevron within 250 ms",
       false,
       "no focusable control in the header",
     );
@@ -977,7 +996,14 @@ if (pausedSubjects.length)
   console.log(
     pausedReason(`skipped ${pausedSubjects.length} sheet subject(s) (${pausedSubjects.map((s) => s.name).join(", ")})`),
   );
-for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path))) {
+// SHEET=<name>,<name> runs only the subjects whose name starts with one of
+// them (a run scoped to the families a change reaches).
+const SHEET = (process.env.SHEET ?? "")
+  .split(",")
+  .map((x) => x.trim())
+  .filter(Boolean);
+const sheetPicked = (s) => SHEET.length === 0 || SHEET.some((x) => s.name.startsWith(x));
+for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPicked(s))) {
   // A path may carry its subject's query (PWN's `?loan=`); `at` joins it.
   const { ctx, page, errors } = await open(
     1280,
