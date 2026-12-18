@@ -1,5 +1,5 @@
 {
-  "_note": "The Compound V3 Ethereum map golden: SHA-256 of each read, page state, model, view and server render scripts/test/compound-v3-rail-map.golden.render.mjs builds, recorded from 07dae66e3, before the family took a deployment setting for Base (ui-jobs 963). The renders' hashes are re-recorded for ui-jobs 996, whose one change to a server render is the svg's max-sm:!min-w-0 class. The states' and models' hashes are re-recorded for ui-jobs 998, whose one change to them is the absorb's act heads in plain words (\"Debt paid off by the market\", \"Collateral taken\", \"Left over, credited to this address\") and the absorbed lane's words (\"had its debt paid off by the market\"). The renders' hashes are re-recorded for ui-jobs 1028, whose one change to a server render is the wallet heading: the address a link to the wallet dashboard, with its copy and save icons beside it. The renders' hashes are re-recorded again for ui-jobs 1028: the wallet heading's name line as tall as the facehash, and its icons shown on hover. The renders' hashes are re-recorded a third time for ui-jobs 1028: the wallet heading's tools each in a dark circle. The renders' hashes are re-recorded a fourth time for ui-jobs 1028: on a touch screen the wallet heading's tools are a ⋯ menu. the heading's touch ⋯ held unseen until hydration; the logo's beta pill moved to the window's foot. The renders' hashes are re-recorded a fifth time for ui-jobs 1028: the wallet heading's address in the sans face. The renders' hashes are re-recorded for ui-jobs 1066, whose one change to a server render is the wallet heading: the wallet group (the small address over the protocol) and the position heading under it, in place of the trail (Miles's mock, 18 Dec 2026), then the address at 11px, the heading 48px under the group and the heading dropped to the rail's toggle, then the header band holding the wallet group alone. Again for the fixed header's stages: the heading in a flow wrapper naming its stage, and the small position words drawn hidden after the protocol's name.",
+  "_note": "The Compound V3 Ethereum map golden: SHA-256 of each read, page state, model, view and server render scripts/test/compound-v3-rail-map.golden.render.mjs builds, recorded from 07dae66e3, before the family took a deployment setting for Base (ui-jobs 963). The renders' hashes are re-recorded for ui-jobs 996, whose one change to a server render is the svg's max-sm:!min-w-0 class. The states' and models' hashes are re-recorded for ui-jobs 998, whose one change to them is the absorb's act heads in plain words (\"Debt paid off by the market\", \"Collateral taken\", \"Left over, credited to this address\") and the absorbed lane's words (\"had its debt paid off by the market\"). The renders' hashes are re-recorded for ui-jobs 1028, whose one change to a server render is the wallet heading: the address a link to the wallet dashboard, with its copy and save icons beside it. The renders' hashes are re-recorded again for ui-jobs 1028: the wallet heading's name line as tall as the facehash, and its icons shown on hover. The renders' hashes are re-recorded a third time for ui-jobs 1028: the wallet heading's tools each in a dark circle. The renders' hashes are re-recorded a fourth time for ui-jobs 1028: on a touch screen the wallet heading's tools are a ⋯ menu. the heading's touch ⋯ held unseen until hydration; the logo's beta pill moved to the window's foot. The renders' hashes are re-recorded a fifth time for ui-jobs 1028: the wallet heading's address in the sans face. The renders' hashes are re-recorded for ui-jobs 1066, whose one change to a server render is the wallet heading: the wallet group (the small address over the protocol) and the position heading under it, in place of the trail (Miles's mock, 18 Dec 2026), then the address at 11px, the heading 48px under the group and the heading dropped to the rail's toggle, then the header band holding the wallet group alone, the protocol name and the position heading a step smaller, the protocol name plain text and the address 4px lower. Again for the fixed header's stages: the heading in a flow wrapper naming its stage, and the small position words drawn hidden after the protocol's name.",
   "base": "07dae66e3",
   "reads": {
     "borrower": "646ca446ddad501b6ee3fd25478028fe95f447371d45fdab582532a20eb0406e",
@@ -265,25 +265,25 @@
     "bad-debt:row3:open:weth": "18dff242b7896f9e7fba0b49fc8bb0a954c9daba630a0526058abd3cf3c9070c"
   },
   "renders": {
-    "borrower:overview": "7af4761f2f19b235b694be28c608b7cf88b861ad229d96aaf39c0e26cf122a94",
-    "borrower:usdc": "2792d71caeebb9bb0c2d0692b69662dbdac5cf5fa9689fb6b011ad2294d43781",
-    "supplier:overview": "05d95a293ad6cef601dc8f24c712af24692880705b4ca7313f45ebe396d6dce8",
-    "supplier:usdc": "5a8b09d24097371c1ffb440322aec12ab3c4955f145a06ea31575f6b660dfa71",
-    "supplier:weth": "b76995da78f05278965e41ce09fabf1be5e5e691e5bcea09d079e73e1f423465",
-    "funded:overview": "4872597313e2cb877231ad923b35192b7061883ae62d05a72412aa159f3b0541",
-    "funded:usdc": "03c1117436baf1b65600398f27a7185fe2abda38109b328ccba731f691a3ad6a",
-    "funded:weth": "93191214fdf923591217cbe965bc0b8dfb574458ae0dfbbfbe4be35d84f9f100",
-    "transfers:overview": "66b2ef57cb0d926fca57b0ed35e6f62b2cf0d19571a3e953d56c8ddbbe78f240",
-    "transfers:usdc": "64e0dd47f81e75a5f8b526200a62d0d9d0c74e2ce0666c13876a7feb8e6b28c1",
-    "crossing:overview": "33e735cee5ae4f8e07370f6d280977c3d7f4d22df9fdcb55f8fb967fa8972811",
-    "crossing:usdc": "0bd797c6fe27f81a88f82a58d6ed4f366ddf2ebb41c329f9aeeb9449ad9ea337",
-    "too-heavy:overview": "98f2e6e18f7f2e055d0fa585f448e0d2985453ffed0355b6e391d012e929acaf",
-    "too-heavy:usdc": "c513340340238c29d642a2cbeea4890659665e12ab8d213ce27b73465519b5cf",
-    "too-heavy:weth": "dcf853c8102f1d59f754e8475ae9effe62bdf4194d6b4af4ecc5b2fe75b40581",
-    "too-heavy:usdt": "77157f109aaa548506e87f1065e0bfdcb2ef4b2607d057646e23b06134177b54",
-    "bad-debt:overview": "d0326ed57863a3599e78fa39457ddfd0db6cd1d30252dca0c33c02b0d5632d13",
-    "bad-debt:weth": "7df9f7aa4212bc1b577c7eb138d849496c3ffed2506e2e0ab9da65fcc92174c3",
-    "unserved": "b8ef1e2c657e197c909c381a110f798f7f9a876e432a2e5eb6a078f203bae2d8",
-    "error": "eaa5dae9f0d3ade8671b568c3a8afaadaae1a35544a6e8fab11b5635ba98cf4c"
+    "borrower:overview": "79939f0874b9aa40625f83d17e3eb57da6bbbd478c75ede2a6df9020dc56b9b5",
+    "borrower:usdc": "2fdf1cdf3e2cf2166183935b309153912ea9ba4ef8df52d2ed0f23ac9e96cffa",
+    "supplier:overview": "11e235921570581870fba33413df87189777c4caa29f96491b6ca489e0ec3d62",
+    "supplier:usdc": "577fd21f9aa783d92fb5630925bcaa7baeff3707b51b5b3c664110457ffb6d2b",
+    "supplier:weth": "85d3f970a57cd8730af4524a013d70ae56a11480c4612fa9dd4dbb8c2eb7f3b8",
+    "funded:overview": "f492b135f02e682d351b719f3ee9b184b5959c430febf9fe8e0043c0a974fcfd",
+    "funded:usdc": "392912a03a0eed685531aa86ddf8ef5c9e6b302f94be64e80d6e9f6dd0cf5bf2",
+    "funded:weth": "0739bdf3524fc8e0677db1aba5cafb1a75fe68fcff05a8375f30d1ea62271ab1",
+    "transfers:overview": "aafa23b35f3939b5d926d6ad0e40eddc31f35e1f9b5327ddc673888a55b9f66e",
+    "transfers:usdc": "7653f57ab3fb7be1f9fa62e0e0c2ff6991dcf31ac7817301be69780188ce53bb",
+    "crossing:overview": "beb9c6dad2c5a3827b10d4c43a25e9eb4bb6b13ce8ef74c046bbac2134197b0b",
+    "crossing:usdc": "884f72c0a3e5be953f6bead29aaada4d56b8334acf4349fa214c1485692111c1",
+    "too-heavy:overview": "22f23cb36295b9210a0c6169082f90269b82762d134d82cbaecab0bb5e1317d3",
+    "too-heavy:usdc": "6343ce31ef2c99e85649e00788ba063d00687595a046e6de569a424179907003",
+    "too-heavy:weth": "d622fb1ca6b34738e0b5855dc06b362fcc43624f3561ea5ec10b5b909351c95e",
+    "too-heavy:usdt": "7bcfa16723a7cbb4fa63d6dc78aecba7b30d0fb12fee883623401e8d26ad99d9",
+    "bad-debt:overview": "9bbbf164028a062bc7dbd39e1c52ab1d61e9f5f6bba362f9dc56b58af50180d7",
+    "bad-debt:weth": "0252b73a7ea23e151e2acf199fe1959b6c0a697d4372d0382ab87ca5c77c3ba9",
+    "unserved": "15e4461e291bc7ec6d9791ecbe97adbdb8273c33b3cd0d25b645965b6ec945d2",
+    "error": "cf9e3964a37e995043679ebd82b25c92fba30f64a085e50607cc7a3fafe3f189"
   }
 }

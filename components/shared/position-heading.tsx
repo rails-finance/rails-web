@@ -248,7 +248,7 @@ export function ProtocolName({
           </>
         )}
       />
-    ) : t.crumb && !t.crumb.current ? (
+    ) : HEADING_PROTOCOL.protocolMenu && t.crumb && !t.crumb.current ? (
       <Link
         href={t.keep(t.crumb.href)}
         prefetch={false}

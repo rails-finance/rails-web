@@ -379,14 +379,12 @@ export const HEADING_PROTOCOL = {
   group: `flex min-w-0 items-center gap-x-2 ${HEADING.gapX}`,
   lines: "flex min-w-0 flex-col gap-y-0.5",
   /** The address line: the address, its kind and tags, small and muted. */
-  addressLine: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-rb-500",
+  addressLine: "relative top-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-rb-500",
   /** The address as its menu's trigger. */
   addressTrigger:
     "relative flex min-w-0 cursor-pointer items-center rounded-md text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   /** The protocol line: its mark and its name. */
-  protocol: "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-400 sm:text-2xl",
-  /** The protocol's line in the compact header: a step smaller. */
-  protocolCompact: "flex min-w-0 items-center gap-x-2 text-lg font-light text-rb-400 sm:text-xl",
+  protocol: "flex min-w-0 items-center gap-x-2 text-lg font-light text-rb-400 sm:text-xl",
   icon: "size-5 shrink-0 sm:size-6",
   /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
    *  and while open, its chevron shown on hover and focus alone. */
@@ -397,14 +395,15 @@ export const HEADING_PROTOCOL = {
   chevron:
     "size-4 shrink-0 text-rb-500 opacity-0 transition-opacity group-hover/crumb:opacity-100 group-focus-visible/crumb:opacity-100",
   link: "rounded-md transition-colors hover:text-foreground focus-ring",
-  /** The protocol name opens no menu of the protocol's positions (Miles, 18
-   *  Dec 2026: the wallet page and the profile's favourites list them). */
+  /** The protocol name opens no menu of the protocol's positions and links
+   *  nowhere (Miles, 18 Dec 2026: the wallet page and the profile's
+   *  favourites list them). */
   protocolMenu: false,
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
    *  2026), at the protocol name's size, its ⋯ at the line's end. */
   titleGap: "mt-12",
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
-  title: "flex min-w-0 items-center gap-x-3 text-xl font-light text-rb-300 sm:text-2xl",
+  title: "flex min-w-0 items-center gap-x-3 text-lg font-light text-rb-300 sm:text-xl",
   titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
   /** The status dot before the heading, sized to its type. */
   dot: "flex shrink-0 items-center justify-center",
@@ -448,7 +447,7 @@ const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
  *  - 2, the title swaps: the large heading hidden, the small words and the
  *    ⋯ shown after the protocol's name.
  *  - compact (Miles, 18 Dec 2026): the same group as full, the large
- *    heading gone, the protocol's line a step smaller. */
+ *    heading gone. */
 export type HeaderStage = "full" | "1" | "2" | "compact";
 
 export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["full", "1", "2", "compact"];
@@ -504,7 +503,6 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
     large: "gone",
     small: "shown",
     titleGap: "",
-    line: HEADING_PROTOCOL.protocolCompact,
     bottom: "pb-[18px]",
   },
 };
