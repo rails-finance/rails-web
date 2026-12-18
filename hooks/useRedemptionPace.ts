@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { branchRedemptionPace, isoDay, paceRange, type PaceSource } from "@/lib/liquity-v2/redemption-pace";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 const cache = new Map<string, Promise<ProtocolActivity | null>>();
 
@@ -36,7 +37,10 @@ export function useRedemptionPace(
   lastDay: number | null,
 ): ProtocolActivity | null {
   const range = firstDay != null && lastDay != null ? paceRange(firstDay, lastDay) : null;
-  const key = src && range ? `${src.path}:${src.branch}:${src.unit}:${range.from}:${range.to}` : null;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // no pace, no activity chart.
+  const fixture = usePageFixture() != null;
+  const key = !fixture && src && range ? `${src.path}:${src.branch}:${src.unit}:${range.from}:${range.to}` : null;
   const [state, setState] = useState<{ key: string; pace: ProtocolActivity | null } | null>(null);
   useEffect(() => {
     if (!src || !range || !key) return;

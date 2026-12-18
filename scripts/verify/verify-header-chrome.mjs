@@ -224,9 +224,12 @@ await narrow.close();
 
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
-// pages; the protocol's name in the card's sidebar is the way to the explorer
-// (ui-jobs 430), and no line under the heading names the protocol.
-console.log("[position view: no chooser, the sidebar link @1280]");
+// pages. On a position page the heading's protocol line names the protocol as
+// plain text, no link and no menu: the wallet's other
+// positions are the address menu's, and the explorer is the rail's.
+// The Trove's page polls the head, so it is read on `load` and the heading's
+// hook, never `networkidle`.
+console.log("[position view: no chooser, the protocol line plain @1280]");
 await page.goto(BASE + "/ethereum/liquity-v2", { waitUntil: "networkidle" });
 const trovePath = await page.evaluate(() => {
   const a = [...document.querySelectorAll('a[href^="/ethereum/liquity-v2/trove/"]')][0];
@@ -235,25 +238,29 @@ const trovePath = await page.evaluate(() => {
 if (!trovePath) {
   check(false, "found a trove link on the Liquity V2 listing to open a position view with");
 } else {
-  await page.goto(BASE + trovePath, { waitUntil: "networkidle" });
-  // Decision 0052: the wallet heading frames a position page; the card's
-  // sidebar name links to the explorer. The chooser is in the wallet panel
-  // (ui-jobs 503), whose glyph is drawn here once, in the rail.
+  await page.goto(BASE + trovePath, { waitUntil: "load" });
+  await page
+    .waitForSelector("[data-position-wallet-row] [data-wallet-trail-protocol]", { timeout: 30000 })
+    .catch(() => {});
+  // Decision 0052: the wallet heading frames a position page. The chooser is
+  // in the wallet panel (ui-jobs 503), whose glyph is drawn here once, in the rail.
   const posTrigger = await page.locator("button[data-search-launcher]:visible").count();
   const posRail = await page.locator('aside[data-anatomy="H1"] button[data-search-launcher]:visible').count();
   check(
     posTrigger === 1 && posRail === 1,
     `a position view draws the panel's glyph once, in the rail, at 1280 (${posTrigger}, ${posRail})`,
   );
-  await page.waitForSelector("[data-anatomy='C20'] a[data-rail-identity]", { timeout: 15000 }).catch(() => {});
-  const posLink = await page
-    .locator("[data-anatomy='C20'] a[data-rail-identity]")
+  const posName = await page
+    .locator("[data-position-wallet-row] [data-wallet-trail-protocol]")
     .first()
-    .getAttribute("href")
+    .evaluate((el) => ({ tag: el.tagName, links: el.querySelectorAll("a").length, text: el.textContent?.trim() }))
     .catch(() => null);
-  check(posLink === "/ethereum/liquity-v2", `a position view's sidebar name links to the explorer (${posLink})`);
-  const posLine = await page.locator("[data-position-wallet-row] [data-rail-identity]").count();
-  check(posLine === 0, `the wallet heading draws no protocol line (${posLine})`);
+  check(
+    !!posName && posName.tag !== "A" && posName.links === 0 && posName.text === "Liquity V2",
+    `the heading names the protocol as plain text, no link (${JSON.stringify(posName)})`,
+  );
+  const posMenu = await page.locator("[data-position-wallet-row] [data-wallet-protocol-menu]").count();
+  check(posMenu === 0, `the heading's protocol name opens no menu (${posMenu})`);
   const posBar = await page.locator("header").first().isVisible();
   check(posBar === false, `a position view draws no top bar at 1280 (${posBar})`);
 }

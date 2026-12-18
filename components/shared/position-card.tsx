@@ -44,16 +44,20 @@
 // card the name links to the explorer's entry route (ui-jobs 430); a listing
 // card is one link, so its name stays text.
 
+import { useFirstViewDefault } from "@/components/shared/first-view/default";
 import { useContext, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { Ellipsis } from "lucide-react";
 import {
   PositionCardStripSlot,
+  useHeadingWallet,
   usePositionTrailDrawn,
   usePositionTrailNamed,
   usePublishPositionCardMenu,
   usePublishPositionCardName,
   type CardMenuCrumb,
 } from "@/components/shared/position-card-strip";
+import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
 import { PositionReadStamp } from "@/components/shared/position-read";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
@@ -874,45 +878,65 @@ function identityTextOf(header: HTMLElement | null): string {
   return Array.from(holder.children).map(textOf).filter(Boolean).join(" · ");
 }
 
-function DetailMenu({
+/** The card's ⋮ menu; the Trove page's first view draws it in its heading
+ *  row. */
+export function DetailMenu({
   menu,
   identityText,
   name,
   ended,
   crumb,
+  pill,
 }: {
   menu: PositionCardMenu;
   identityText: () => string;
   name?: string;
   ended?: SavedLink["ended"];
-  /** Opened from the wallet heading's position crumb (H13.4) in place of
-   *  the ⋮: its trigger, its name and the rows before the card's. */
+  /** Opened from the heading in place of the ⋮: its trigger or the
+   *  position heading's ⋯ (`crumb.pill`), its name and the rows before
+   *  the card's. */
   crumb?: CardMenuCrumb;
+  /** The Trove page's first view (Miles, 15 Dec 2026): a ⋯ in a dark pill
+   *  after the position's ID, named for `pill.noun` ("Trove menu"); the
+   *  family's rows carry the address's and the position's copy and save. */
+  pill?: { noun: string };
 }) {
   useSavedEndedRefresh(ended);
   useSavedNameRefresh(name);
+  // On a touch screen the heading's address first, its ⋯ gone (Miles, "one
+  // menu", 14 Dec 2026); the Trove's ⋯ carries its own.
+  const walletRows = useWalletMenuRows(useHeadingWallet());
   // "Save position" after the family's identity rows, before the exports
   // (ui-jobs 530).
-  const leading = (close: () => void) => (
+  const leading = withWalletRows(pill ? null : walletRows, (close: () => void) => (
     <>
       {crumb?.top}
       {menu.leading?.(close)}
-      <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />
+      {!pill && <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />}
     </>
-  );
-  const variant = crumb ? "crumb" : "card";
+  ))!;
+  const variant = crumb && !crumb.pill ? "crumb" : "card";
   const exports = featureOn(menu.exports);
+  const ellipsis = <Ellipsis className="size-4" aria-hidden="true" />;
+  const pillProps = pill
+    ? { glyph: ellipsis, label: `${pill.noun} menu`, heading: pill.noun }
+    : crumb?.pill
+      ? { glyph: ellipsis, label: crumb.label, heading: crumb.pill }
+      : { label: crumb?.label };
+  // The rows are in `leading`: an outer `MenuWalletTools` adds none.
   return exports ? (
-    <ExportMenu
-      leading={leading}
-      {...exports}
-      noun={menu.noun}
-      variant={variant}
-      trigger={crumb?.trigger}
-      label={crumb?.label}
-    />
+    <MenuWalletTools.Provider value={null}>
+      <ExportMenu
+        leading={leading}
+        {...exports}
+        noun={menu.noun}
+        variant={variant}
+        trigger={crumb?.trigger}
+        {...pillProps}
+      />
+    </MenuWalletTools.Provider>
   ) : (
-    <ToolsMenu variant={variant} leading={leading} noun={menu.noun} trigger={crumb?.trigger} label={crumb?.label} />
+    <ToolsMenu variant={variant} leading={leading} noun={menu.noun} trigger={crumb?.trigger} {...pillProps} />
   );
 }
 
@@ -945,17 +969,11 @@ function overCap(slots: PositionCardSlots): string | null {
 export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const registry = useReceiptRegistry();
   const detail = slots.surface === "detail";
-  // The wallet heading's trail names the position from here (H13.4).
-  // The pill as the trail draws it: OPEN where the card has a lifecycle and
-  // no status word.
+  const firstViewDefault = useFirstViewDefault();
+  // The wallet heading names the position from here.
   const cardIdentity = usePositionCardIdentity();
   const cardId = usePublishPositionCardName(
     detail ? slots.name : undefined,
-    slots.status
-      ? { word: slots.status.word, tone: slots.status.tone, tip: slots.status.tip, prov: slots.status.prov }
-      : slots.lifecycle !== false
-        ? { word: "Open", tone: "open" }
-        : null,
     // A card with a sidebar hands the trail its phone mark (C20.1, C20.2).
     cardIdentity && slots.sidebar !== false
       ? {
@@ -991,7 +1009,13 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     cardMenu && (
       <DetailMenu
         menu={cardMenu}
-        identityText={() => identityTextOf(headerRef.current)}
+        identityText={() =>
+          // The explorer and the position's name, as the trail and the first
+          // views' menus write it; a card with no name reads its header.
+          slots.name
+            ? [cardIdentity?.protocol.name, slots.name.text].filter(Boolean).join(" · ")
+            : identityTextOf(headerRef.current)
+        }
         name={slots.name?.text}
         ended={
           slots.outcome
@@ -1003,9 +1027,9 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     );
   const edge = useContext(PositionCardEdgeContext);
   const quietTips = useContext(QuietTipsContext);
-  // Where the trail names this card's position, its ⋮ menu opens from the
-  // position crumb (H13.4). The menu renders in the heading, so it takes the
-  // card's receipts scope, edge and tips with it (ui-jobs 856).
+  // Where the position heading names this card's position, its ⋮ menu opens
+  // from the row's ⋯ pill. The menu renders in the heading,
+  // so it takes the card's receipts scope, edge and tips with it.
   usePublishPositionCardMenu(
     cardId,
     cardMenu
@@ -1026,8 +1050,9 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   // none (`sidebar: false`): a detail card's chain glyph at every width.
   const barred = identity != null && slots.sidebar !== false;
   const narrowOnly = barred ? "md:hidden" : "";
-  // Where the trail names this card's position, the protocol mark and the
-  // chain glyph a phone drew here stand in the trail (H13.4; ui-jobs 856).
+  // Where the position heading names this card's position, the protocol mark
+  // stands in the row and the card draws neither it nor the chain glyph
+  // (ui-jobs 856).
   const chainPill =
     identity && (barred || detail) && !(trailNamed && barred) ? (
       <span className={`flex items-center ${narrowOnly}`}>
@@ -1090,8 +1115,8 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
             takes no gap. */}
         {/* A detail card reads market or ID (and the status tag) at the left,
             then the recency stamp, the price strip and the ⋮ at the right.
-            Where the wallet heading's trail names the position (H13.4;
-            ui-jobs 856), the name, the pill and the ⋮ are the trail's, and
+            Where the wallet heading names the position
+            (ui-jobs 856), the name, the pill and the ⋮ are the row's, and
             the strip stands in the row under the heading (H7): the row holds
             the family's state labels, and from md goes when none are left.
             Below md the right group dissolves into the row, so the strip
@@ -1299,6 +1324,13 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     </div>
   );
 
+  // The full page of a family whose first view is its default page draws no
+  // position card (Miles): the first view states the position.
+  // The hooks above still publish the card's name and ⋮ to the heading's
+  // trail; the page's hue comes from its path (`usePositionCardIdentity`).
+  // Every other family's full page keeps the card, its one view of the
+  // position.
+  if (detail && firstViewDefault) return null;
   return detail ? (
     // verify-unscoped-prov's tripwire: return `frame` bare from this branch and
     // every detail card's figures report as unscoped.

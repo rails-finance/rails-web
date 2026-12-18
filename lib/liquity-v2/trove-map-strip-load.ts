@@ -6,6 +6,7 @@
 // Never rejects: a failed read is no strip.
 
 import { loadLiquityRail } from "@/lib/liquity-v2/rail-map-load";
+import { loadTroveWalletOthers } from "@/lib/liquity-v2/trove-wallet-others";
 import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
 import { liquityMapState } from "@/lib/liquity-v2/rail-map-page";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
@@ -15,6 +16,7 @@ import {
   liquityTroveMapHref,
   liquityTroveMarked,
   type LiquityTroveLayer,
+  type LiquityTroveOne,
   type LiquityTroveStrip,
 } from "@/lib/liquity-v2/trove-map-strip";
 
@@ -23,6 +25,8 @@ import {
 async function readTrove(owner: string | null, branch: string, troveId: string, fixtureName: string | null) {
   const file = liquityOneFixturePath(fixtureName, process.env, process.cwd());
   const fixture = file ? await readLiquityOneFixture(file) : null;
+  // A named fixture that cannot be read is no strip: never the live read.
+  if (file && !fixture) return null;
   const address = (fixture ? fixture.address : owner)?.toLowerCase() ?? null;
   if (!address) return null;
   const answer = fixture ? fixture.answer : await loadLiquityRail(address, "strip");
@@ -81,6 +85,34 @@ export async function loadLiquityTroveLayer(
     return t ? { model: t.model, unserved: t.unserved, branch: t.branch, marked: t.marked } : null;
   } catch (err) {
     console.error("liquity v2 trove map layer read failed:", err);
+    return null;
+  }
+}
+
+/** What the Trove page's first view draws: the Trove's own
+ *  map, its branch alone, from the holder's rail model with the Trove's
+ *  parts lit, and the full map's link. */
+export async function loadLiquityTroveOne(
+  owner: string | null,
+  branch: string,
+  troveId: string,
+  fixtureName: string | null,
+): Promise<LiquityTroveOne | null> {
+  try {
+    const t = await readTrove(owner, branch, troveId, fixtureName);
+    if (!t) return null;
+    const others = await loadTroveWalletOthers(t.address, t.fixture != null);
+    return {
+      others,
+      model: t.model,
+      unserved: t.unserved,
+      branch: t.branch,
+      marked: t.marked,
+      owner: t.address,
+      href: liquityTroveMapHref(t.address, t.branch, troveId, t.fixture),
+    };
+  } catch (err) {
+    console.error("liquity v2 trove one map read failed:", err);
     return null;
   }
 }

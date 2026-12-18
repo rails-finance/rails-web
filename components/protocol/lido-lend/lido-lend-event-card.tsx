@@ -212,11 +212,24 @@ export function LidoLendEventCard({
       prov: emittedProv(`${token.symbol} moved`, log?.log ?? kind, log?.field ?? "assets", coords),
       suffix: token.symbol,
     });
+    // The position side (rails-ops decision 0075, point 7): the market's
+    // collateral is collateral; its loan token is debt on a borrow or repay
+    // and a deposit on a supply, a withdrawal or a vault's move. A
+    // settlement or a fallback exit names no side.
+    const side =
+      token === market.collateral
+        ? ("collateral" as const)
+        : kind === "borrow" || kind === "repay"
+          ? ("debt" as const)
+          : kind === "supply" || kind === "withdraw" || kind.startsWith("vault_")
+            ? ("collateral" as const)
+            : undefined;
     tokens.push({
       symbol: token.symbol,
       address: token.address,
       direction: into ? "right" : "left",
       value: f.amountFormatted,
+      side,
     });
   }
   const spine: SpineColumnProps = control

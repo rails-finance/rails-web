@@ -5,6 +5,7 @@
 // and Debt ledger cells, the rate note and the absorb breakdown as notes, the
 // price row, the explanation and the Learn More modal.
 
+import type { RailStrandSide } from "@/lib/shared/rail-map/types";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
@@ -129,6 +130,21 @@ export function CompoundEventCard({
   // badge, its amount on the flank the position's balance moved by, out to the
   // left or in to the right; the head's clause names the counterparty.
   const transferOut = kind === "transfer_out" || kind === "transfer_collateral_out";
+  // The position side the move ran on (rails-ops decision 0075, point 7): a
+  // collateral asset is collateral; the base asset is a deposit while the
+  // signed base balance stays at or above zero across the move and debt while
+  // it stays at or below. A base move that crosses zero, or one without a
+  // stated balance after, names no single side.
+  const side = ((): RailStrandSide | undefined => {
+    if (!ctx.isBase) return "collateral";
+    const after = Number(ctx.baseAfter);
+    const delta = Number(ctx.assetsDelta);
+    if (ctx.baseAfter == null || !Number.isFinite(after) || !Number.isFinite(delta)) return undefined;
+    const before = after - delta;
+    if (before >= 0 && after >= 0) return "collateral";
+    if (before <= 0 && after <= 0) return "debt";
+    return undefined;
+  })();
   const tokens =
     isLiq || mag === 0
       ? undefined
@@ -142,6 +158,7 @@ export function CompoundEventCard({
               value: mag,
               fullValue: true,
               verb: transferOut ? COMPOUND_HEAD_WORDS.legSent : COMPOUND_HEAD_WORDS.legReceived,
+              side,
             },
           ]
         : [
@@ -150,6 +167,7 @@ export function CompoundEventCard({
               address: soleFlowAddress(event.flows, ctx.assetSymbol),
               direction: DIRECTION[kind],
               value: mag,
+              side,
             },
           ];
 

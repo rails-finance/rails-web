@@ -250,7 +250,7 @@ export function resolveBranch(collateralType: string | undefined | null): Asymme
 export const shortId = (id: string): string => (id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id);
 
 /** OpenSea link for a Trove NFT — the same host/path pattern the rest of the
- *  Liquity family uses (`getTroveNftUrl`, `getBasedollarTroveNftUrl`), built
+ *  Liquity family's forks use (`getBasedollarTroveNftUrl`), built
  *  from this branch's own `troveNft` address and the mainnet chain slug from
  *  `lib/shared/chains.ts`. Null when the branch can't be resolved. */
 export function getAsymmetryTroveNftUrl(collateralType: string | undefined | null, troveId: string): string | null {

@@ -11,13 +11,25 @@ import { aaveRailAnswer } from "./rail-map";
 import type { AaveRailRead } from "./rail-map-load";
 import type { AaveRailRoster } from "./rail-map-layout";
 
-/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
-export const AAVE_V3_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "too-heavy"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each);
+ *  `position-page` is the position page fixture's account. */
+export const AAVE_V3_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "too-heavy", "position-page"]);
 
 /** The fixture file `name` names, or null. */
 export function aaveV3FixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {
   if (!name || !AAVE_V3_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/aave-v3-rail-map", `${name}.json`);
+}
+
+/** The read a page takes where `?fixture=` may name a file: the fixture's
+ *  where `file` is set (null where it cannot be read), the roster its
+ *  `_markets`, and `live` never called; `live` otherwise. A fixture page
+ *  makes no chain read and no rail read. */
+export async function readAaveV3FixtureOr<T>(
+  file: string | null,
+  live: () => Promise<T | null>,
+): Promise<AaveRailRead | T | null> {
+  return file ? readAaveV3Fixture(file) : live();
 }
 
 /** The fixture's read; null where the file cannot be read (a build that

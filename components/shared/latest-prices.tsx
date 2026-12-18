@@ -72,6 +72,7 @@ export function LatestPrices({
   reason,
   at,
   bare = false,
+  iconOnly = false,
   subject = "position",
 }: {
   assets: LatestPriceAsset[];
@@ -79,6 +80,9 @@ export function LatestPrices({
   /** The wallet row's strip (ui-jobs 272): no "Prices" word before the
    *  figure; the icon, the price and "+1" with its chevron. */
   bare?: boolean;
+  /** An unpriced asset as its icon alone, its symbol for a screen reader
+   *  (the Trove page's first view, Miles 15 Dec 2026). */
+  iconOnly?: boolean;
   /** Set on a closed position: the prices are the closing block's, and the
    *  panel says so under its heading. */
   at?: PricesAt;
@@ -134,7 +138,10 @@ export function LatestPrices({
   // A dollar stablecoin beyond DEPEG_BAND off $1 takes the caution orange,
   // as its USD figures do on the cards (ui-jobs 746).
   const inBand = (a: LatestPriceAsset) => !a.unit && priced(a) && offPar(a.price, a.symbol)?.band === true;
-  const figureTone = (a: LatestPriceAsset) => (inBand(a) ? OFF_PAR_BAND : "text-green-400");
+  // A closed position's prices are its closing block's, not today's: muted
+  // (Miles, 17 Dec 2026: "when a value isn't current then it should show as
+  // muted").
+  const figureTone = (a: LatestPriceAsset) => (at ? "text-rb-500" : inBand(a) ? OFF_PAR_BAND : "text-green-400");
   // The reason answers "why is there no dollar figure here", so it belongs
   // under any list that is not wholly USD — a row with no price at all, and a
   // row quoted in the protocol's own unit alike — and in place of the generic
@@ -170,7 +177,7 @@ export function LatestPrices({
       : a.symbol;
     const figure = (
       <span
-        className={`tabular-nums ${priced(a) ? `font-bold ${figureTone(a)}` : "font-medium text-rb-500"}`}
+        className={`tabular-nums ${priced(a) ? `font-bold ${figureTone(a)}` : iconOnly ? "sr-only" : "font-medium text-rb-500"}`}
         data-usd-off-par={inBand(a) ? "band" : undefined}
       >
         {text}
@@ -286,6 +293,7 @@ export function LatestPrices({
                         bare
                         figure={a.figure}
                         band={inBand(a)}
+                        past={at != null}
                       />
                     </AssetPageLink>
                   </li>

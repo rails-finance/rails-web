@@ -27,7 +27,13 @@ import {
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
-import { railGapKeyLine, railListWords, railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import {
+  railGapKeyLine,
+  railListWords,
+  railMarkReadLine,
+  railRouteMarkWords,
+  railTxWords,
+} from "@/lib/shared/rail-map/decision";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
@@ -39,6 +45,7 @@ import {
   liquityOneMapView,
   liquityRoleWords,
   liquityUncountedWhose,
+  type LiquityOneStub,
   type LiquityUnservedParty,
 } from "@/lib/liquity-v2/rail-one-map";
 
@@ -54,6 +61,9 @@ export function LiquityOneMap({
   recency,
   onClose,
   bright,
+  anyone = false,
+  branches,
+  stubs,
 }: {
   model: RailModel;
   /** The address the map is drawn for. */
@@ -77,15 +87,41 @@ export function LiquityOneMap({
   onClose?: () => void;
   /** Bands whose heads keep their own ink while the position is lit. */
   bright?: readonly string[];
+  /** The protocol map: drawn for no address, every sheet
+   *  says what the part does, none an address's part in it. */
+  anyone?: boolean;
+  /** The branches drawn, by key; unset, every branch. A Trove's expanded
+   *  view draws its own. */
+  branches?: readonly string[];
+  /** The other branches as stubs, on a Trove's expanded view. */
+  stubs?: readonly LiquityOneStub[];
 }) {
-  const cfg = LIQUITY_V2_RAIL_CONFIG;
-  const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
+  const key = branches?.join(",") ?? "";
+  const cfg = useMemo(
+    () =>
+      key
+        ? {
+            ...LIQUITY_V2_RAIL_CONFIG,
+            branches: LIQUITY_V2_RAIL_CONFIG.branches.filter((b) => key.split(",").includes(b.key)),
+          }
+        : LIQUITY_V2_RAIL_CONFIG,
+    [key],
+  );
+  const view = useMemo(
+    () =>
+      liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved), {
+        bar: true,
+        anyone,
+        ...(stubs ? { stubs } : {}),
+      }),
+    [cfg, model, unserved, anyone, stubs],
+  );
   // Each selection's lit set, read once.
   const lights = useMemo(() => liquityOneLights(view), [view]);
   const cardLine = (b: RailOneBand) => {
     // Under a gap the card says nothing and its words for a screen reader
     // say ", not counted" (`idleWords`).
-    if (!b.used) return model.gap ? "" : "not used";
+    if (!b.used) return model.gap || anyone ? "" : "not used";
     const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);
     return n > 0 ? `${n.toLocaleString("en-US")} transaction${n === 1 ? "" : "s"}` : "held";
   };
@@ -97,8 +133,8 @@ export function LiquityOneMap({
       // The gas deposit's way to the liquidator: its words on the map, no
       // sheet behind it.
       inert={["lane:gas-comp"]}
-      chosen={(sel) => <Chosen sel={sel} model={model} view={view} />}
-      keyBody={<LiquityOneKey gap={model.gap ?? null} />}
+      chosen={(sel) => <Chosen sel={sel} model={model} view={view} anyone={anyone} />}
+      keyBody={<LiquityOneKey gap={model.gap ?? null} anyone={anyone} />}
       cardLine={cardLine}
       closeHref={closeHref}
       focus={focus}
@@ -129,17 +165,48 @@ const EMPTY_VIEW: RailView = {
 
 /** What a selection says: the map's pop-up content for it. */
 /** A selection's sheet; exported for the render test. */
-export function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: RailOneMapView }) {
+export function Chosen({
+  sel,
+  model,
+  view,
+  anyone = false,
+}: {
+  sel: string;
+  model: RailModel;
+  view: RailOneMapView;
+  anyone?: boolean;
+}) {
   const family = LIQUITY_V2_RAIL as unknown as RailFamily;
   const [kind, ...rest] = sel.split(":");
   const id = rest.join(":");
   const branchOf = (k: string | null | undefined) => railGroupOf(family, k);
   const symbolOf = (k: string | null | undefined) => LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === k)?.symbol;
 
+  if (anyone) {
+    const sheet = anyoneSheet(kind, rest, model, view, sel);
+    if (!sheet) return null;
+    return (
+      <>
+        <RailOneSheetHead symbol={symbolOf(sheet.branch)} title={sheet.title} />
+        {sheet.lines.map((l, i) => (
+          <p
+            key={i}
+            className={`${i > 0 ? "mt-3 text-sm leading-6 text-rb-500" : "text-base text-foreground"}`}
+            data-one-statement={i === 0 ? "" : undefined}
+          >
+            {l}
+          </p>
+        ))}
+      </>
+    );
+  }
+
   if (kind === "route") {
     const r = model.routes[id];
     if (!r) return null;
-    const t = view.tracks.find((x) => x.route === id);
+    // Borrow's Collateral and Debt are two lines on the bars' map: their
+    // strands together.
+    const strands = view.tracks.filter((x) => x.select === sel).flatMap((x) => x.strands ?? []);
     const words = r.state === "used" ? railRouteMarkWords(r.marks, r.place).join(", ") : r.status;
     return (
       <>
@@ -147,9 +214,9 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
           symbol={symbolOf(r.market)}
           title={popupTitle(family, EMPTY_VIEW, { kind: "route", id }, model, r.market)}
         >
-          {t?.strands && (
+          {strands.length > 0 && (
             <div className="mt-2 flex gap-1" aria-hidden="true">
-              {t.strands.map((s) => (
+              {strands.map((s) => (
                 <span key={s.side} className="h-1 w-8 rounded-full" style={{ background: RAIL_ONE_SIDE_INK[s.side] }} />
               ))}
             </div>
@@ -295,7 +362,7 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
     const [sid, branch = null] = rest;
     const s = model.stations[branch ? `${sid}:${branch}` : sid];
     const routes = Object.values(model.routes).filter((r) => {
-      const t = view.tracks.find((x) => x.route === r.id);
+      const t = view.tracks.find((x) => x.select === `route:${r.id}`);
       return t && (t.select === sel || routeLights(t.select, sel));
     });
     const tiles: { label: string; value: string }[] = routes.map((r) => ({
@@ -328,7 +395,7 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
     const title =
       kind === "holder"
         ? "This address"
-        : `${(view.lanes.find((l) => l.select === sel)?.label || lid).replace(/^./, (c) => c.toUpperCase())}${branch ? ` · ${branchOf(branch)?.name ?? branch}` : ""}`;
+        : `${(view.lanes.find((l) => l.select === sel)?.label || LANE_TITLE[lid] || lid).replace(/^./, (c) => c.toUpperCase())}${branch ? ` · ${branchOf(branch)?.name ?? branch}` : ""}`;
     return (
       <>
         <RailOneSheetHead symbol={symbolOf(branch)} title={title} />
@@ -344,10 +411,100 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
             states={[]}
           />
         </div>
+        {kind === "holder" && view.hub.bar && <OutsideLiquity model={model} />}
       </>
     );
   }
   return null;
+}
+
+/** A sheet's title for a lane the map draws with no label of its own. */
+const LANE_TITLE: Record<string, string> = {
+  "from-redemptions": "Redeemed collateral",
+  "lowest-rate": "Redemptions",
+  "gov-interest": "Interest to the PIL initiatives",
+  "gas-deposit": "Liquidation reserve",
+};
+
+/** What a route does, for any address: the protocol map's route sheets.
+ *  `sym` is the branch's collateral, `branch` its name. */
+const ANYONE_ROUTE: Record<string, (sym: string, branch: string) => string> = {
+  borrow: (sym) =>
+    `An address opens a Trove: it locks ${sym} as collateral and borrows BOLD against it, at an interest rate it or a delegate sets.`,
+  earn: (sym) =>
+    `An address deposits BOLD in the ${sym} Stability Pool. The deposit earns 75% of the branch’s interest and the collateral of liquidated Troves.`,
+  surplus: () => "After a liquidation, the Trove’s owner claims the collateral left over its debt and penalty.",
+  redeem: () =>
+    "An address exchanges BOLD for collateral at $1, taken from each branch’s Troves with the lowest interest rate first.",
+  "stake-vote": () => "An address stakes LQTY and votes on where the PIL initiatives’ 25% of interest goes.",
+};
+
+/** A sheet on the protocol map: its title, and what the part
+ *  does, then a note where Rails does not count it. No line speaks of an
+ *  address's part in it. */
+export function anyoneSheet(
+  kind: string,
+  rest: string[],
+  model: RailModel,
+  view: RailOneMapView,
+  sel: string,
+): { title: string; branch: string | null; lines: string[] } | null {
+  const family = LIQUITY_V2_RAIL as unknown as RailFamily;
+  const branchName = (k: string | null) => (k ? (railGroupOf(family, k)?.name ?? k) : "");
+  const id = rest.join(":");
+  if (kind === "route") {
+    const r = model.routes[id];
+    if (!r) return null;
+    const sym = LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === r.market)?.symbol ?? "";
+    const does = ANYONE_ROUTE[r.kind]?.(sym, branchName(r.market));
+    return {
+      title: popupTitle(family, EMPTY_VIEW, { kind: "route", id }, model, r.market),
+      branch: r.market,
+      lines: [does ?? r.name, ...(r.state === "not-counted" ? ["Rails doesn’t count this route yet."] : [])],
+    };
+  }
+  if (kind === "station") {
+    const [sid, branch = null] = rest;
+    const s = model.stations[branch ? `${sid}:${branch}` : sid];
+    if (!s) return null;
+    return { title: s.name, branch, lines: [s.blurb] };
+  }
+  if (kind === "lane") {
+    const [lid, branch = null] = rest;
+    const l = model.lanes[branch ? `${lid}:${branch}` : lid];
+    if (!l) return null;
+    const label = view.lanes.find((x) => x.select === sel)?.label || LANE_TITLE[lid] || lid;
+    return {
+      title: `${label.replace(/^./, (c) => c.toUpperCase())}${branch ? ` · ${branchName(branch)}` : ""}`,
+      branch,
+      lines: [l.note],
+    };
+  }
+  if (kind === "holder")
+    return {
+      title: "Any address",
+      branch: null,
+      lines: [
+        "An address borrows, deposits, redeems and stakes through Liquity V2’s lines. A Trove’s map draws one address’s lines in its branch.",
+      ],
+    };
+  return null;
+}
+
+/** On the bars' map the routes out of Liquity are not drawn (Miles, 14 Dec
+ *  2026): the address's sheet names them. */
+function OutsideLiquity({ model }: { model: RailModel }) {
+  const other = model.routes["other-addresses"];
+  const n = other?.state === "used" ? other.txs.length : 0;
+  return (
+    <div className="mt-4" data-one-outside="">
+      <h3 className="text-sm font-bold text-foreground">Outside Liquity</h3>
+      <ul className="mt-1 space-y-1 text-sm leading-6 text-rb-500">
+        <li>Other addresses: {n > 0 ? railTxWords(n) : "none"}</li>
+        <li>Liquidity pools and DEX swaps: not counted yet</li>
+      </ul>
+    </div>
+  );
 }
 
 /** The key: what each line says, and the note every branch repeats, once. */
@@ -355,7 +512,20 @@ const sw2 = railOneStrandSwatch;
 const one = railOneLineSwatch;
 const SIDE_INK = RAIL_ONE_SIDE_INK;
 
-function LiquityOneKey({ gap }: { gap: RailGap | null }) {
+function LiquityOneKey({ gap, anyone = false }: { gap: RailGap | null; anyone?: boolean }) {
+  // The protocol map draws every line unused, nothing counted, redeemed or
+  // liquidated.
+  if (anyone)
+    return (
+      <RailOneKey
+        rows={[
+          [sw2("var(--rail-idle)", "var(--rail-idle)"), "A line an address can use: Borrow, Earn and the rest"],
+          [one("var(--one-lane)", 5), "How a branch works"],
+          [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
+        ]}
+        note="On every branch, if the Stability Pool is empty, other Troves take the debt."
+      />
+    );
   const rows: [ReactNode, string][] = [
     [sw2(SIDE_INK.collateral), "Collateral, or the deposit"],
     [sw2(SIDE_INK.debt), "Debt"],

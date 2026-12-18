@@ -5,7 +5,8 @@
 // receipt prints "(none)" and the run exits 1.
 //
 //   BASE=http://localhost:3743 node scripts/verify/capture-ledger-receipts.mjs
-//   TROVE=/ethereum/liquity-v2/trove/WETH/<id> EVENT=0xac82:a8_3 ...  (EVENT: id prefix:suffix)
+//   TROVE=/ethereum/liquity-v2/trove/WETH/<id>?view=detail EVENT=0xac82:a8_3 ...  (EVENT: id prefix:suffix;
+//   the Trove page needs ?view=detail, as the flows and sheets are on the full page)
 //
 // Hooks: [data-flow-headline-row="collateral"] holds the collateral headline
 // in the combined layout ([data-flow-headlines] is the bars-and-slider body's,
@@ -20,7 +21,7 @@ import { openCardOnFigures } from "./lib/card-tabs.mjs";
 
 const TROVE =
   process.env.TROVE ??
-  "/ethereum/liquity-v2/trove/WETH/36817653502461173406235085928277722740547981328879213190909299646091662636247";
+  "/ethereum/liquity-v2/trove/WETH/36817653502461173406235085928277722740547981328879213190909299646091662636247?view=detail";
 const [EV_HEAD, EV_TAIL] = (process.env.EVENT ?? "0xac82:a8_3").split(":");
 const oneLine = (t) => (t == null ? "(none)" : t.replace(/\s*\n+\s*/g, " · ").trim());
 

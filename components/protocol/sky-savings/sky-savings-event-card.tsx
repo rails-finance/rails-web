@@ -86,6 +86,44 @@ const signedCompact = (v: bigint) => {
   return `${v < BigInt(0) ? "−" : "+"}${formatCompact(n)}`;
 };
 
+/** An event's spine column: the wallet on the left, the savings module on
+ *  the right. A deposit sends USDS right and brings sUSDS left, a withdrawal
+ *  the reverse; a transfer is the paper plane, its sUSDS on the flank the
+ *  balance moved by. The timeline's card and the first view's list draw it. */
+export function skySpine(c: SkySavingsContext, isLast: boolean): SpineColumnProps {
+  const kind = c.eventType;
+  const t = skyTransition(c);
+  const sharesMoved = units(t.sharesDelta);
+  const tokens: SpineTokenRow[] = [];
+  if (kind === "deposit" || kind === "withdrawal") {
+    tokens.push({
+      symbol: USDS.symbol,
+      address: USDS.address,
+      direction: kind === "deposit" ? "right" : "left",
+      value: units(t.usds),
+      side: "collateral",
+    });
+    tokens.push({
+      symbol: SUSDS.symbol,
+      address: SUSDS.address,
+      direction: sharesMoved < 0 ? "right" : "left",
+      value: Math.abs(sharesMoved),
+      side: "collateral",
+    });
+  } else if (kind === "received" || kind === "sent") {
+    tokens.push({
+      symbol: SUSDS.symbol,
+      address: SUSDS.address,
+      badge: "send",
+      direction: kind === "sent" ? "left" : "right",
+      value: Math.abs(sharesMoved),
+      verb: kind === "sent" ? SKY_T1.legSent : SKY_T1.legReceived,
+      side: "collateral",
+    });
+  }
+  return kind === "self" || tokens.length === 0 ? { icon: "no-change", isLast } : { tokens, isLast };
+}
+
 export function SkySavingsEventCard({
   event,
   isLast,
@@ -126,7 +164,6 @@ export function SkySavingsEventCard({
 
   // ── T1 ────────────────────────────────────────────────────────────────────
   const deltas: ChainTruthDelta[] = [];
-  const tokens: SpineTokenRow[] = [];
   if (kind === "deposit" || kind === "withdrawal") {
     const usdsSigned = kind === "deposit" ? usdsMoved : -usdsMoved;
     // Each amount names its unit in words beside its mark: at ≥sm the figure
@@ -140,12 +177,6 @@ export function SkySavingsEventCard({
       label: kind === "deposit" ? "USDS in" : "USDS out",
       axisVerb: true,
     });
-    tokens.push({
-      symbol: USDS.symbol,
-      address: USDS.address,
-      direction: kind === "deposit" ? "right" : "left",
-      value: usdsMoved,
-    });
     deltas.push({
       value: sharesMoved,
       raw: sharesRaw,
@@ -154,12 +185,6 @@ export function SkySavingsEventCard({
       prov: sharesProv,
       label: kind === "deposit" ? "sUSDS minted" : "sUSDS burned",
       axisVerb: true,
-    });
-    tokens.push({
-      symbol: SUSDS.symbol,
-      address: SUSDS.address,
-      direction: sharesMoved < 0 ? "right" : "left",
-      value: Math.abs(sharesMoved),
     });
   } else if (isTransfer) {
     // A transfer moves sUSDS only; its worth in USDS rides beside it.
@@ -180,15 +205,6 @@ export function SkySavingsEventCard({
       label: "worth",
       suffix: USDS.symbol,
       noSpineCounterpart: true,
-    });
-    // The paper plane, its sUSDS on the flank the balance moved by.
-    tokens.push({
-      symbol: SUSDS.symbol,
-      address: SUSDS.address,
-      badge: "send",
-      direction: kind === "sent" ? "left" : "right",
-      value: Math.abs(sharesMoved),
-      verb: kind === "sent" ? SKY_T1.legSent : SKY_T1.legReceived,
     });
   }
 
@@ -365,8 +381,7 @@ export function SkySavingsEventCard({
   );
 
   // ── the spine ─────────────────────────────────────────────────────────────
-  const spine: SpineColumnProps =
-    kind === "self" || tokens.length === 0 ? { icon: "no-change", isLast: !!isLast } : { tokens, isLast: !!isLast };
+  const spine = skySpine(c, !!isLast);
   const bullets = skyEventBullets(c, previous);
 
   const slots: EventCardSlots = {

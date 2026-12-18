@@ -745,10 +745,14 @@ const SHEET_SUBJECTS = {
 };
 
 const cardSel = (id) => `[data-event-id="${id}"]`;
-const sheetSel = (id) => `${cardSel(id)} [data-anatomy~="T2"] [data-sheet]`;
+/** Below 640px an opened card's panel is in the event drawer, outside its
+ *  row (mobile-spine.tsx): the 390 pass reads it there. */
+let inDrawer = false;
+const panelScope = (id) => (inDrawer ? "[data-event-drawer]" : cardSel(id));
+const sheetSel = (id) => `${panelScope(id)} [data-anatomy~="T2"] [data-sheet]`;
 /** The card's breakdown switch: on its tab strip while Figures is open
  *  (decision 0044), on the sheet's controls row where the card has no strip. */
-const switchSel = (id) => `${cardSel(id)} [data-sheet-switch]`;
+const switchSel = (id) => `${panelScope(id)} [data-sheet-switch]`;
 /** One switch, in its place: on the strip and none in the sheet on a tabbed
  *  card, in the sheet on an untabbed one. */
 const switchPlaced = (at) =>
@@ -776,9 +780,11 @@ const readSheet = (page, id) =>
         controls: s.querySelectorAll("[data-sheet-controls]").length,
         switches: s.querySelectorAll("[data-sheet-switch]").length,
         tabbed: !!s.closest("[data-card-tab-open]"),
-        stripSwitches: (s.closest("[data-event-id]") ?? s).querySelectorAll('[role="tablist"] [data-sheet-switch]')
+        stripSwitches: (s.closest("[data-event-id], [data-event-drawer]") ?? s).querySelectorAll(
+          '[role="tablist"] [data-sheet-switch]',
+        ).length,
+        allSwitches: (s.closest("[data-event-id], [data-event-drawer]") ?? s).querySelectorAll("[data-sheet-switch]")
           .length,
-        allSwitches: (s.closest("[data-event-id]") ?? s).querySelectorAll("[data-sheet-switch]").length,
         layers: [...s.querySelectorAll("[data-sheet-layer]")].map((e) => e.getAttribute("data-sheet-layer")),
         sides: [...s.querySelectorAll("[data-sheet-side]")].map((e) => {
           const rows = rowsOf(e);
@@ -855,7 +861,7 @@ const sheetFigures = (page, id) =>
  *  640px a `?at=` landing leaves the card closed, so it is opened by its
  *  control when no T2 has drawn. */
 async function waitSheet(page, id, timeout = 120000) {
-  const card = page.locator(cardSel(id)).first();
+  const card = page.locator(panelScope(id)).first();
   const t2 = card.locator('[data-anatomy~="T2"]').first();
   await t2.waitFor({ state: "attached", timeout: Math.min(timeout, 20000) }).catch(() => {});
   if (!(await t2.count())) await openCardById(page, id);
@@ -871,16 +877,17 @@ async function openCardById(page, id) {
     .locator('[data-spine-toggle], [data-anatomy~="T1"] [data-row-control][role="button"]')
     .locator("visible=true")
     .first();
+  const panel = page.locator(panelScope(id)).first();
   for (let i = 0; i < 8; i++) {
-    if ((await card.locator('[data-anatomy~="T2"]').count()) > 0) return true;
+    if ((await panel.locator('[data-anatomy~="T2"]').count()) > 0) return true;
     await control.evaluate((el) => el.click()).catch(() => {});
-    await card
+    await panel
       .locator('[data-anatomy~="T2"]')
       .first()
       .waitFor({ state: "attached", timeout: 8000 })
       .catch(() => {});
   }
-  return (await card.locator('[data-anatomy~="T2"]').count()) > 0;
+  return (await panel.locator('[data-anatomy~="T2"]').count()) > 0;
 }
 
 /** Wait for the sheet's breakdown attribute to read `want`. */
@@ -1112,6 +1119,7 @@ async function verifySheetSubject(name, s) {
   // ── 390: the phone column, the asset | USD toggle, no overflow ──
   {
     const { ctx, page } = await open(390, landing(s.event));
+    inDrawer = true;
     if (check(`${tag} @390: the opened card draws its sheet`, await waitSheet(page, s.event))) {
       const at = await readSheet(page, s.event);
       check(
@@ -1161,6 +1169,7 @@ async function verifySheetSubject(name, s) {
         `${offWidth} off, ${onWidth} on`,
       );
     }
+    inDrawer = false;
     await ctx.close();
   }
 
@@ -1403,6 +1412,9 @@ async function verifyFamilyOnce(
   }
 
   // ── Check 4: following "View in timeline" ────────────────────────────
+  // Repointed: on a family whose first view is its default, the event page's
+  // View in timeline lands on the full page through `?at=` (`positionView`,
+  // lib/shared/position-view.ts), where the timeline and the landed card are.
   const { ctx: viewCtx, page: viewPage } = await open(1280, link);
   // A heavier family's own chain-state reads (Aave V4's spoke health factor,
   // fetched independently of the seeded tail) can still be settling once

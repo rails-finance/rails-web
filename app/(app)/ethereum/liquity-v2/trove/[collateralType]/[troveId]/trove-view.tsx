@@ -26,6 +26,19 @@ import { troveChangedHands } from "@/lib/liquity/event-page";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
+import { TroveFirstView } from "@/components/trove/TroveFirstView";
+import { useTroveAgainstHolding } from "@/components/trove/use-trove-against-holding";
+import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove-one-map";
+import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/liquity-v2/trove-event-lines";
+import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
+import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
+import { liquityT1Caption, liquityT1Words } from "@/lib/liquity/event-prose";
+import { DetailMenu } from "@/components/shared/position-card";
+import { TroveHeadingMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
+import { WalletToolsInShare } from "@/components/shared/wallet-menu";
+import { getTroveNftExplorerUrl } from "@/lib/utils/nft-utils";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import { RAIL_BOX_PARAM, RAIL_BY_PARAM } from "@/lib/liquity-v2/rail-map";
 import { IndexNotice } from "@/components/shared/index-notice";
@@ -57,16 +70,21 @@ import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state";
 import { troveExports } from "@/components/trove/TroveExportMenu";
 import { priceFor } from "@/lib/liquity/trove-card-view";
-import { closingPricesAt, DetailBackButton, DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { Provenance } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { LiquityTroveMapStrip } from "@/components/protocol/liquity/liquity-trove-map-strip";
-import type { LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
+import type { LiquityTroveOne, LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
+import { LiquityTroveOneMap } from "@/components/protocol/liquity/liquity-trove-one-map";
+import { liquityFirstViewRuns } from "@/lib/liquity/timeline-runs";
+import { chainTruthPill } from "@/components/shared/chain-truth-event";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
+import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -97,6 +115,19 @@ export interface TroveViewProps {
   routeOnWords?: string | null;
   /** The map strip's read (ui-jobs 987), streamed from the server. */
   mapStrip?: Promise<LiquityTroveStrip | null>;
+  /** The first view's map: the Trove's own, its branch alone. */
+  mapOne?: Promise<LiquityTroveOne | null>;
+  /** The full page (`?view=detail`) in place of the first view. */
+  detail?: boolean;
+  /** `?line=`: the full timeline filtered to one line of the Trove's map;
+   *  null for none. */
+  line?: string | null;
+  /** The block the page is read at, for the first view's heading. */
+  readBlock?: number | null;
+  /** The full map's address, for the first view's full-screen button. */
+  mapHref?: string | null;
+  /** The full page's address, for the first view's "every event" button. */
+  detailHref?: string;
 }
 
 /** The whole-history read's page cap: 11 pages of 1,000 rows, above the
@@ -115,11 +146,18 @@ export default function TroveView({
   routeName = null,
   routeOnWords = null,
   mapStrip,
+  mapOne,
+  detail = false,
+  line = null,
+  readBlock = null,
+  mapHref = null,
+  detailHref = "",
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
   // The page keys this component on the trove, so a client-side navigation to a
   // different trove remounts it with the new server-read tail as initial state.
   const seeded = initialTrove != null;
+  const fixture = usePageFixture() != null;
 
   const [troveData, setTroveData] = useState<TroveSummary | null>(initialTrove);
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
@@ -258,6 +296,9 @@ export default function TroveView({
   };
 
   const loadEnhancements = async () => {
+    // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+    // the replayed state stands.
+    if (fixture) return;
     // Second-wave live state, one lane — the api/chain source toggle this
     // comment used to describe is retired (rails-ops decision 0006). The
     // summary's replayed numbers lag to the last event, so this overlay
@@ -506,11 +547,38 @@ export default function TroveView({
     [flowReplayed, flowPace],
   );
 
+  // The first view's "Against holding" (the full page's panel reads the
+  // same figure through TroveBody).
+  const againstHolding = useTroveAgainstHolding({
+    holding,
+    flowsDone: flowsRead === "done",
+    prices,
+    collSymbol: troveData?.collateralType ?? collateralType,
+    debtSymbol: troveData?.assetType || "BOLD",
+    flowEvents,
+    closed: troveData != null && troveData.status !== "open",
+    liveState,
+    surplusClaimed: surplusState?.claimed != null,
+    batched: troveData?.batch?.isMember === true,
+  });
+
   const olderCount = totalEvents != null ? Math.max(0, totalEvents - liquityEvents.length) : 0;
   const sizeDims = useMemo(() => liquityV2TroveSizeDims(collateralType), [collateralType]);
   // A Liquity V2 map route's filter (ui-jobs 947): the other rows hide
   // after numbering, as Polaris's `?box=` does.
-  const route = useRailRouteFilter(timelineEvents, routeTxs, [RAIL_BOX_PARAM, RAIL_BY_PARAM]);
+  // `?line=` filters the full timeline to a line of the Trove's map, as the
+  // first view's list was, where no map route does.
+  const lineName = line ? liquityLineName(line) : null;
+  const lineTxs = useMemo(
+    () =>
+      line && lineName ? liquityEvents.filter((e) => troveEventLines(e).includes(line)).map((e) => e.txHash) : null,
+    [liquityEvents, line, lineName],
+  );
+  const route = useRailRouteFilter(timelineEvents, routeTxs?.length ? routeTxs : lineTxs, [
+    RAIL_BOX_PARAM,
+    RAIL_BY_PARAM,
+    "line",
+  ]);
   const tl = useTimelineEvents(timelineEvents, {
     storageKey: `liquity-v2-${troveKey}`,
     protocolKey: "liquity-v2-troves",
@@ -521,6 +589,34 @@ export default function TroveView({
   });
   // The boundary card for a `limit`-cut list: the count the route reported,
   // the oldest served row's block and its own before-state.
+  // The first view's side panel: the history newest first,
+  // each event on its lines of the Trove's map, labelled and drawn on the
+  // spine as the timeline's rows are.
+  const lineEvents = useMemo<TroveLineEvent[]>(
+    () =>
+      liquityEvents
+        .slice()
+        .reverse()
+        .map((e) => {
+          const coords = { txHash: e.txHash, blockNumber: e.blockNumber };
+          const head = liquityHeadSpec(e.context.data, coords, null, "row");
+          return {
+            id: e.id,
+            lines: troveEventLines(e),
+            // A head with no kind word (a delegate's join: "Rate to
+            // Summerstone") takes its clauses as the label.
+            label: head.label || liquityT1Caption(liquityT1Words(e.context.data)),
+            // The word's tone, as the timeline's row states it.
+            pill: chainTruthPill(head) ?? undefined,
+            spine: liquitySpine(e, false),
+            timestamp: e.timestamp,
+            tx: e.txHash,
+          };
+        }),
+    [liquityEvents],
+  );
+  // The panel groups the runs the timeline groups.
+  const lineRuns = useMemo(() => liquityFirstViewRuns(new Map(liquityEvents.map((e) => [e.id, e]))), [liquityEvents]);
   const boundary = useMemo(() => {
     const oldest = tl.sortedEvents[0];
     if (olderCount === 0 || totalEvents == null || !oldest) return null;
@@ -550,12 +646,11 @@ export default function TroveView({
 
   if (loading) {
     // Only an SSR miss reaches this now — a seeded view never renders the
-    // skeleton. Real back button (so the nav chrome doesn't pop in) above the
-    // shared detail skeleton — position card, economics panel, and timeline
-    // spine in their real shapes, so the content lands without a layout jump.
+    // skeleton. The shared detail skeleton — position card, economics panel,
+    // and timeline spine in their real shapes, so the content lands without
+    // a layout jump.
     return (
       <div className="py-8 space-y-6">
-        <DetailBackButton session="liquity-v2" />
         <DetailBodySkeleton />
       </div>
     );
@@ -619,6 +714,102 @@ export default function TroveView({
         })
       : undefined;
 
+  const topRow = (
+    <DetailTopRow
+      session="liquity-v2"
+      wallet={effectiveOwner}
+      owner={{
+        wallet: effectiveOwner,
+        pending: loading,
+        ensName: troveData?.ownerEns ?? null,
+        trail: liquityV2Trail(effectiveOwner),
+        prefix:
+          effectiveOwner && effectiveOwner !== troveData?.owner && changedHands ? <LastHolderPrefix /> : undefined,
+      }}
+      assets={stripAssets}
+      priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
+      closed={troveData.status !== "open"}
+      closing={closing}
+      tools={false}
+      {...(detail ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+
+  if (!detail) {
+    const trovePath = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}`;
+    const identityText = () =>
+      positionTitle(troveWords("protocol_name"), {
+        market: troveData.collateralType,
+        noun: POSITION_NOUN["liquity-v2"],
+        id: troveId,
+      });
+    const troveName = positionName({
+      market: troveData.collateralType,
+      noun: POSITION_NOUN["liquity-v2"],
+      id: troveId,
+    }).text;
+    // The ⋯ after the Trove's ID (Miles, 15 Dec 2026).
+    const menu = (
+      <DetailMenu
+        pill={{ noun: POSITION_NOUN["liquity-v2"] }}
+        menu={{
+          leading: () => (
+            <TroveHeadingMenuRows
+              wallet={effectiveOwner ?? null}
+              troveId={troveId}
+              status={troveData.status}
+              nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
+              pagePath={trovePath}
+              identityText={identityText}
+              name={troveName}
+            />
+          ),
+          exports: troveExports({
+            trove: troveData,
+            liveState,
+            prices,
+            debtInFront,
+            trovesAhead,
+            events: tl.sortedEvents,
+            csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
+          }),
+        }}
+        identityText={identityText}
+        name={troveName}
+      />
+    );
+    return (
+      // On a touch screen the ⋯ carries the address's copy and save.
+      <WalletToolsInShare.Provider value={true}>
+        <div className={FIRST_VIEW.page}>
+          {topRow}
+          <TroveFirstView
+            trove={troveData}
+            liveState={liveState}
+            prices={prices}
+            // A closed Trove's strip: its closing row's prices, muted.
+            againstHolding={againstHolding}
+            priceAssets={closing?.assets ?? stripAssets}
+            {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
+            priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
+            menu={menu}
+            flowTimeline={flowTimeline}
+            readBlock={readBlock}
+            events={tl.sortedEvents}
+            whole={totalEvents == null}
+            map={
+              mapOne ? (
+                <LiquityTroveOneMap data={mapOne} events={lineEvents} runs={lineRuns} detailHref={detailHref} />
+              ) : null
+            }
+            mapHref={mapHref}
+          />
+        </div>
+        <ProvInspectorLayer />
+      </WalletToolsInShare.Provider>
+    );
+  }
+
   return (
     <>
       <TroveBody
@@ -629,7 +820,9 @@ export default function TroveView({
               shown={route.shown}
               total={route.total}
               route={routeName}
-              onWords={routeOnWords ?? undefined}
+              onWords={
+                routeOnWords ?? (!routeTxs?.length && line ? (liquityLineOnWords(line) ?? undefined) : undefined)
+              }
               mapName={LIQUITY_V2_MAP_TITLE}
               anatomy="L13·liquity-v2"
               onLoadOlder={loadOlder?.state === "idle" ? loadOlder.load : undefined}
@@ -637,27 +830,7 @@ export default function TroveView({
             />
           ) : undefined
         }
-        topRow={
-          <DetailTopRow
-            session="liquity-v2"
-            wallet={effectiveOwner}
-            owner={{
-              wallet: effectiveOwner,
-              pending: loading,
-              ensName: troveData?.ownerEns ?? null,
-              trail: liquityV2Trail(effectiveOwner),
-              prefix:
-                effectiveOwner && effectiveOwner !== troveData?.owner && changedHands ? (
-                  <LastHolderPrefix />
-                ) : undefined,
-            }}
-            assets={stripAssets}
-            priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
-            closed={troveData.status !== "open"}
-            closing={closing}
-            tools={false}
-          />
-        }
+        topRow={topRow}
         trove={troveData}
         liveState={liveState}
         prices={prices}
@@ -702,4 +875,17 @@ export default function TroveView({
       <ProvInspectorLayer />
     </>
   );
+}
+
+/** The lines of the Trove's map an event moved on: the owner's moves on
+ *  the sides they moved (the head's amounts, the gas escrow left out). */
+function troveEventLines(e: LiquitySpineEvent): string[] {
+  const ctx = e.context.data;
+  const sides = liquityHeadSpec(ctx, { txHash: e.txHash, blockNumber: e.blockNumber })
+    .deltas.filter((d) => !d.address)
+    .map((d) => (d.symbol === ctx.collateralType ? "collateral" : "debt"));
+  return liquityEventLines(ctx.operation, ctx.collateralType, {
+    collateral: sides.includes("collateral"),
+    debt: sides.includes("debt"),
+  });
 }

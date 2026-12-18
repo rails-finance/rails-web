@@ -66,6 +66,7 @@ export function PwnEventCard({ event, isLast, eventNumber, siblings, creation }:
         value?: number;
         display?: string;
         unit?: string;
+        side?: "debt";
       }[]
     | undefined;
   if (ctx.eventType === "created" && ctx.creditSymbol) {
@@ -79,6 +80,7 @@ export function PwnEventCard({ event, isLast, eventNumber, siblings, creation }:
           value: v,
           display: fullAmount(v),
           unit: ctx.creditSymbol,
+          side: "debt",
           // Echoes the header's creditAdvancedProv (pwn-event-header.tsx) —
           // always positive, so the header's unlabeled (signed) value is "+".
         },
@@ -95,6 +97,7 @@ export function PwnEventCard({ event, isLast, eventNumber, siblings, creation }:
           value: v,
           display: fullAmount(v),
           unit: ctx.creditSymbol,
+          side: "debt",
           // Echoes the header's repayment receipt — same "+"-signed grammar.
         },
       ];

@@ -95,9 +95,9 @@ function legTokens(leg: AlchemistEvent, mytSymbol: string): SpineTokenRow[] {
   if (ctx.scope === "line") return [];
   switch (ctx.eventType) {
     case "deposit":
-      return [{ symbol: mytSymbol, direction: "right", value: scaled(raw.amount) }];
+      return [{ symbol: mytSymbol, direction: "right", value: scaled(raw.amount), side: "collateral" }];
     case "withdraw":
-      return [{ symbol: mytSymbol, direction: "left", value: scaled(raw.amount) }];
+      return [{ symbol: mytSymbol, direction: "left", value: scaled(raw.amount), side: "collateral" }];
     case "mint":
       return [
         {
@@ -105,6 +105,7 @@ function legTokens(leg: AlchemistEvent, mytSymbol: string): SpineTokenRow[] {
           address: soleFlowAddress(leg.flows, ctx.syntheticSymbol),
           direction: "left",
           value: scaled(raw.amount),
+          side: "debt",
         },
       ];
     case "burn":
@@ -114,12 +115,13 @@ function legTokens(leg: AlchemistEvent, mytSymbol: string): SpineTokenRow[] {
           address: soleFlowAddress(leg.flows, ctx.syntheticSymbol),
           direction: "right",
           value: scaled(raw.amount),
+          side: "debt",
         },
       ];
     case "repay":
       // The shares only. The debt this bought is a credit against the
       // position, not a token this wallet moved, so it has no flank.
-      return [{ symbol: mytSymbol, direction: "right", value: scaled(raw.amount) }];
+      return [{ symbol: mytSymbol, direction: "right", value: scaled(raw.amount), side: "collateral" }];
     default:
       return [];
   }

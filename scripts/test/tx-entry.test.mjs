@@ -1,4 +1,4 @@
-// The timeline bar's entry facts (lib/shared/tx-entry.ts; anatomy P3.1.1,
+// The timeline's entry facts (lib/shared/tx-entry.ts; anatomy P3.1.1,
 // P3.1.2): what a served row carries, and the "not yours" test against the
 // cases read on 23 Oct 2026 (a Safe sent through by its owner, a 7702 account,
 // a 4337 bundle the wallet's own user operation rode, a liquidation).

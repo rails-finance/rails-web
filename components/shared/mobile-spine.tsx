@@ -3,10 +3,12 @@
 // The phone layout of a timeline (rails-ops TO-DO-mobile-timeline.md).
 //
 // One row DOM serves both widths (ui-jobs 304): under 640px CSS draws each
-// event as its spine segment with the T1 row as the caption under the node,
-// and a tap opens the card's body inline. On phones one card is open at a
-// time; the click handler reads the viewport at click time
-// (`isPhoneViewport`) and routes the open state through `SpineViewProvider`.
+// event as its spine segment and its date, and a tap opens the card's body in
+// the event drawer, a half-height sheet, so the rows never
+// move. On phones one card is open at a time; the click handler reads the
+// viewport at click time (`isPhoneViewport`) and routes the open state
+// through `SpineViewProvider`, which holds the drawer the open card draws its
+// panel and its title into.
 
 import {
   createContext,
@@ -18,7 +20,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { PHONE_QUERY } from "@/hooks/useMediaQuery";
+import { MobileSheet } from "@/components/shared/mobile-sheet";
 
 /** True when the viewport is a phone's, read at the moment of a click. */
 export function isPhoneViewport(): boolean {
@@ -31,6 +35,10 @@ interface SpineViewState {
   /** Open `id` (closing any other) or close it if it is the open one. `anchor`
    *  is the tapped segment, which holds its place on screen. */
   toggle: (id: string, anchor: HTMLElement) => void;
+  /** The open drawer's body, title and menu slots, which the open card draws
+   *  its panel, its word and date, and its ⋮ into; null while no drawer is
+   *  open. */
+  drawer: { body: HTMLElement; title: HTMLElement; menu: HTMLElement } | null;
 }
 
 const SpineViewContext = createContext<SpineViewState | null>(null);
@@ -40,31 +48,112 @@ export function useSpineView(): SpineViewState | null {
   return useContext(SpineViewContext);
 }
 
-/** Holds the one card open on a phone. When a tap closes a card above the
- *  tapped one, the tapped segment would jump up by that card's height; the
- *  layout effect scrolls it back to where it was. An opened card that runs
- *  past the bottom of the screen stays where it opened: the visitor scrolls to
- *  read it (Miles, 1 Oct 2026). */
+/** The row toggles in drawn order (`data-spine-toggle`, event-card.tsx),
+ *  group rows and their members included. */
+const rowToggles = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-spine-toggle]")].filter((b) => b.getClientRects().length > 0);
+
+/** Holds the one card open on a phone, in the event drawer: a reading sheet
+ *  that stops at half the viewport, its header the event's word and date, the
+ *  rows above and below, and the close. The tapped row scrolls into the top
+ *  half and stays marked open; stepping opens the next row through its own
+ *  toggle, as a tap would. Back, a scrim tap, a drag on the handle, Escape
+ *  and the × close it (`MobileSheet`); focus returns to the row. */
 export function SpineViewProvider({ children }: { children: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const pending = useRef<{ el: HTMLElement; top: number; id: string } | null>(null);
+  const anchorRef = useRef<HTMLElement | null>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const [title, setTitle] = useState<HTMLElement | null>(null);
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const [ends, setEnds] = useState({ above: false, below: false });
+  const closeRef = useRef<((after?: () => void) => void) | null>(null);
 
   const toggle = useCallback((id: string, anchor: HTMLElement) => {
-    pending.current = { el: anchor, top: anchor.getBoundingClientRect().top, id };
+    anchorRef.current = anchor;
     setOpenId((cur) => (cur === id ? null : id));
   }, []);
 
+  const own = () => anchorRef.current?.querySelector<HTMLElement>("[data-spine-toggle]") ?? null;
+
+  // The open row in the top half, above the sheet; which neighbours exist.
   useLayoutEffect(() => {
-    const p = pending.current;
-    if (!p) return;
-    pending.current = null;
-    if (!p.el.isConnected) return;
-    const drift = p.el.getBoundingClientRect().top - p.top;
-    if (Math.abs(drift) >= 1) window.scrollBy(0, drift);
+    const el = anchorRef.current;
+    if (!openId || !el?.isConnected) return;
+    const r = el.getBoundingClientRect();
+    const vh = window.innerHeight;
+    if (r.top < 8 || r.bottom > vh * 0.5) window.scrollBy(0, r.top - vh * 0.15);
+    const all = rowToggles();
+    const i = all.indexOf(own() as HTMLElement);
+    setEnds({ above: i > 0, below: i >= 0 && i < all.length - 1 });
   }, [openId]);
 
-  const value = useMemo(() => ({ openId, toggle }), [openId, toggle]);
-  return <SpineViewContext.Provider value={value}>{children}</SpineViewContext.Provider>;
+  const step = (by: -1 | 1) => {
+    const all = rowToggles();
+    const next = all[all.indexOf(own() as HTMLElement) + by];
+    next?.click();
+  };
+
+  const onClose = () => {
+    const back = own();
+    setOpenId(null);
+    setBody(null);
+    setTitle(null);
+    setMenu(null);
+    back?.focus({ preventScroll: true });
+  };
+
+  const drawer = useMemo(
+    () => (openId && body && title && menu ? { body, title, menu } : null),
+    [openId, body, title, menu],
+  );
+  const value = useMemo(() => ({ openId, toggle, drawer }), [openId, toggle, drawer]);
+  const arrow =
+    "inline-flex size-9 items-center justify-center rounded-md text-rb-500 hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rb-400";
+  return (
+    <SpineViewContext.Provider value={value}>
+      {children}
+      {openId && (
+        <MobileSheet
+          label="Event"
+          onClose={onClose}
+          dismiss="handle"
+          backCloses
+          height="half"
+          closeRef={closeRef}
+          data={{ "data-event-drawer": "" }}
+          header={
+            <div className="-mt-1 mb-2 flex items-center gap-1">
+              <div ref={setTitle} className="min-w-0 flex-1 truncate text-sm" data-drawer-title="" />
+              <button
+                type="button"
+                className={arrow}
+                aria-label="Event above"
+                disabled={!ends.above}
+                onClick={() => step(-1)}
+              >
+                <ChevronUp size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={arrow}
+                aria-label="Event below"
+                disabled={!ends.below}
+                onClick={() => step(1)}
+              >
+                <ChevronDown size={18} aria-hidden="true" />
+              </button>
+              <div ref={setMenu} className="drawer-menu flex" data-drawer-menu="" />
+              <button type="button" className={arrow} aria-label="Close" onClick={() => closeRef.current?.()}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+          }
+        >
+          <div ref={setBody} className="-mx-2" data-drawer-body="" />
+        </MobileSheet>
+      )}
+    </SpineViewContext.Provider>
+  );
 }
 
 /** The caption a row states by default: the event's kind and its moment. The

@@ -98,6 +98,7 @@ export function FrankencoinEventCard({ event, isLast, eventNumber }: Frankencoin
                   address: soleFlowAddress(event.flows, ctx.collateralSymbol),
                   direction: collMove > 0 ? ("right" as const) : ("left" as const),
                   value: Math.abs(collMove),
+                  side: "collateral" as const,
                 },
               ]
             : []),
@@ -108,6 +109,7 @@ export function FrankencoinEventCard({ event, isLast, eventNumber }: Frankencoin
                   address: soleFlowAddress(event.flows, "ZCHF"),
                   direction: debtMove > 0 ? ("left" as const) : ("right" as const),
                   value: Math.abs(debtMove),
+                  side: "debt" as const,
                 },
               ]
             : []),

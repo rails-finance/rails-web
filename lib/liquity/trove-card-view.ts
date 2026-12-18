@@ -9,7 +9,7 @@ import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
 import type { LiquityTroveLive, LiquityTroveView } from "@/components/protocol/liquity-family/types";
 import { getBatchManagerByAddress, getBatchManagerDeprecation } from "@/lib/services/batch-manager-service";
-import { getTroveNftUrl } from "@/lib/utils/nft-utils";
+import { getTroveNftExplorerUrl } from "@/lib/utils/nft-utils";
 import { closedInOneTransaction } from "@/lib/liquity-v2/same-tx-close";
 
 /** The branch's collateral price from an oracle response; null when the
@@ -55,7 +55,7 @@ export function viewFromTroveSummary(t: TroveSummary, prices?: OraclePricesData 
     lastOwner: t.lastOwner,
     formerHold: t.formerHold ? { movedTo: t.formerHold.movedTo, movedAt: t.formerHold.movedAt } : null,
     ownerEns: t.ownerEns,
-    nftUrl: getTroveNftUrl(t.collateralType, t.id),
+    nftUrl: getTroveNftExplorerUrl(t.collateralType, t.id),
     priceUsd: price,
     priceStale: false,
     pricePending: prices == null,

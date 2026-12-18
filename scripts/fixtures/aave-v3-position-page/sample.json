@@ -1,0 +1,665 @@
+{
+  "_note": "SYNTHETIC: made by hand for layout review of the Aave V3 position page's first view (ui-jobs 1033), never read from the api or a chain. Shaped on the api types so a real capture can replace it file for file: `positions` is the positions read's answer (AaveV3PositionRow, lib/api/fetch-aave-v3-positions.ts), `timeline` the flat timeline read's (AaveV3TimelineResponse, lib/api/fetch-aave-v3-timeline.ts), `chain` the live Pool read's (AaveV3PositionChainResponse, lib/api/fetch-aave-v3-position.ts). A real capture makes these GETs: /api/aave-v3/positions?wallet=<w>&market=<m>&limit=1, /api/aave-v3/timeline?wallet=<w>&market=<m>&recent=<TIMELINE_WINDOW_ROWS> (the tail's flat read; `?group=1` for the grouped one), and /api/chain/aave-v3/position?wallet=<w>&market=<m>. Hashes, blocks, prices and the PT-sUSDE-27NOV2025 address are made up; the other reserve addresses are the mainnet tokens'. Its map is scripts/fixtures/aave-v3-rail-map/position-page.json.",
+  "wallet": "0x1111111111111111111111111111111111111111",
+  "market": "prime",
+  "positions": {
+    "rows": [
+      {
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "market": "prime",
+        "chainHfStale": false,
+        "supplyAssetCount": 2,
+        "debtAssetCount": 2,
+        "dominantSupplySymbol": "wstETH",
+        "dominantSupplyAddress": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+        "dominantDebtSymbol": "USDC",
+        "dominantDebtAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "lastActivityAt": 1796817600,
+        "lastBlockNumber": 26592760,
+        "latestEventBlock": 26592760,
+        "lastTxHash": "0x52fcf4cf6091a8ea5e4e9c034dee6d9f4ddce9373a789822550e8d535f6a22d8",
+        "liquidationCount": 0,
+        "lastLiquidationAt": null,
+        "txCount": 10,
+        "chainBlock": null,
+        "chainReadAt": null,
+        "ensName": null,
+        "status": "open",
+        "reserves": [
+          {
+            "symbol": "wstETH",
+            "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "decimals": 18,
+            "supplyBalanceRaw": "42262413000000000000",
+            "debtBalanceRaw": "0",
+            "isCollateral": true,
+            "lt": 0.81,
+            "usdPrice": 4112.37,
+            "balanceSource": "reduced"
+          },
+          {
+            "symbol": "PT-sUSDE-27NOV2025",
+            "address": "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27",
+            "decimals": 18,
+            "supplyBalanceRaw": "120000000000000000000000",
+            "debtBalanceRaw": "0",
+            "isCollateral": true,
+            "lt": 0.86,
+            "usdPrice": 0.9712,
+            "balanceSource": "reduced"
+          },
+          {
+            "symbol": "USDC",
+            "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "decimals": 6,
+            "supplyBalanceRaw": "0",
+            "debtBalanceRaw": "126843214567",
+            "isCollateral": false,
+            "lt": 0.78,
+            "usdPrice": 1.0001,
+            "balanceSource": "reduced"
+          },
+          {
+            "symbol": "cbBTC",
+            "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "decimals": 8,
+            "supplyBalanceRaw": "0",
+            "debtBalanceRaw": "3124",
+            "isCollateral": false,
+            "lt": 0.78,
+            "usdPrice": 97250.4,
+            "balanceSource": "reduced"
+          }
+        ],
+        "peakReserves": [],
+        "priceByAddress": {
+          "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4112.37,
+          "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27": 0.9712,
+          "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1.0001,
+          "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": 97250.4
+        },
+        "priceBlock": 26635960,
+        "notCollateral": []
+      }
+    ],
+    "total": 1,
+    "limit": 1,
+    "offset": 0
+  },
+  "timeline": {
+    "wallet": "0x1111111111111111111111111111111111111111",
+    "events": [
+      {
+        "id": "0xc20bb0276f7b391cf888e7ca4f2d9cb0ce89ab39f90e398ccd82d3d7d5953ddb-100",
+        "txHash": "0xc20bb0276f7b391cf888e7ca4f2d9cb0ce89ab39f90e398ccd82d3d7d5953ddb",
+        "blockNumber": 25677520,
+        "timestamp": 1785834720,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "supply",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "30000000000000000000",
+            "amountFormatted": 30.0,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "supply",
+            "amount": "30",
+            "reserveSymbol": "wstETH",
+            "reserve": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "supplyBefore": "0",
+            "supplyAfter": "30",
+            "raw": {
+              "amount": "30000000000000000000",
+              "supplyBefore": "0",
+              "supplyAfter": "30000000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Supply",
+                "param": "amount",
+                "raw": "30000000000000000000",
+                "scale": 18
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xc20bb0276f7b391cf888e7ca4f2d9cb0ce89ab39f90e398ccd82d3d7d5953ddb#eventlog"
+      },
+      {
+        "id": "0xf74b1d2f51ee1e7cf082fd73da14fafb89c834d8b4570140f2b8f35ad6a5a400-101",
+        "txHash": "0xf74b1d2f51ee1e7cf082fd73da14fafb89c834d8b4570140f2b8f35ad6a5a400",
+        "blockNumber": 25677560,
+        "timestamp": 1785835200,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "60000000000",
+            "amountFormatted": 60000.0,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "borrow",
+            "amount": "60000",
+            "reserveSymbol": "USDC",
+            "reserve": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "debtBefore": "0",
+            "debtAfter": "60000",
+            "interestRateMode": 2,
+            "borrowRate": "51200000000000000000000000",
+            "raw": {
+              "amount": "60000000000",
+              "debtBefore": "0",
+              "debtAfter": "60000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Borrow",
+                "param": "amount",
+                "raw": "60000000000",
+                "scale": 6
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xf74b1d2f51ee1e7cf082fd73da14fafb89c834d8b4570140f2b8f35ad6a5a400#eventlog"
+      },
+      {
+        "id": "0xf90b1d10bf1ec832a512f7d94ef25a375b1102ec9ea82dcf223f79c20720da86-102",
+        "txHash": "0xf90b1d10bf1ec832a512f7d94ef25a375b1102ec9ea82dcf223f79c20720da86",
+        "blockNumber": 25786985,
+        "timestamp": 1787148300,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "supply",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27",
+            "tokenSymbol": "PT-sUSDE-27NOV2025",
+            "tokenDecimals": 18,
+            "amount": "120000000000000000000000",
+            "amountFormatted": 120000.0,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "supply",
+            "amount": "120000",
+            "reserveSymbol": "PT-sUSDE-27NOV2025",
+            "reserve": "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "supplyBefore": "0",
+            "supplyAfter": "120000",
+            "raw": {
+              "amount": "120000000000000000000000",
+              "supplyBefore": "0",
+              "supplyAfter": "120000000000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Supply",
+                "param": "amount",
+                "raw": "120000000000000000000000",
+                "scale": 18
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xf90b1d10bf1ec832a512f7d94ef25a375b1102ec9ea82dcf223f79c20720da86#eventlog"
+      },
+      {
+        "id": "0x2d6f7104196226f9f72dd4e298d4d9c38c027e24d31c370cc7c95f0671e334f4-103",
+        "txHash": "0x2d6f7104196226f9f72dd4e298d4d9c38c027e24d31c370cc7c95f0671e334f4",
+        "blockNumber": 25888865,
+        "timestamp": 1788370860,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "50000000000",
+            "amountFormatted": 50000.0,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "borrow",
+            "amount": "50000",
+            "reserveSymbol": "USDC",
+            "reserve": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "debtBefore": "60000",
+            "debtAfter": "110000",
+            "interestRateMode": 2,
+            "borrowRate": "51200000000000000000000000",
+            "raw": {
+              "amount": "50000000000",
+              "debtBefore": "60000000000",
+              "debtAfter": "110000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Borrow",
+                "param": "amount",
+                "raw": "50000000000",
+                "scale": 6
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x2d6f7104196226f9f72dd4e298d4d9c38c027e24d31c370cc7c95f0671e334f4#eventlog"
+      },
+      {
+        "id": "0x426d208662f8007287c686b41e158590c73d3914b39aa29ed674ea570bb431f1-104",
+        "txHash": "0x426d208662f8007287c686b41e158590c73d3914b39aa29ed674ea570bb431f1",
+        "blockNumber": 26015575,
+        "timestamp": 1789891380,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "supply",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "12500000000000000000",
+            "amountFormatted": 12.5,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "supply",
+            "amount": "12.5",
+            "reserveSymbol": "wstETH",
+            "reserve": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "supplyBefore": "30",
+            "supplyAfter": "42.5",
+            "raw": {
+              "amount": "12500000000000000000",
+              "supplyBefore": "30000000000000000000",
+              "supplyAfter": "42500000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Supply",
+                "param": "amount",
+                "raw": "12500000000000000000",
+                "scale": 18
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x426d208662f8007287c686b41e158590c73d3914b39aa29ed674ea570bb431f1#eventlog"
+      },
+      {
+        "id": "0xfd12a7dc56bc10baa02875bf3a8afbd64d20e82695a04978b59b3667e121e0c8-105",
+        "txHash": "0xfd12a7dc56bc10baa02875bf3a8afbd64d20e82695a04978b59b3667e121e0c8",
+        "blockNumber": 26134810,
+        "timestamp": 1791322200,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "5000000",
+            "amountFormatted": 0.05,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "borrow",
+            "amount": "0.05",
+            "reserveSymbol": "cbBTC",
+            "reserve": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "debtBefore": "0",
+            "debtAfter": "0.05",
+            "interestRateMode": 2,
+            "borrowRate": "7400000000000000000000000",
+            "raw": {
+              "amount": "5000000",
+              "debtBefore": "0",
+              "debtAfter": "5000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Borrow",
+                "param": "amount",
+                "raw": "5000000",
+                "scale": 8
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xfd12a7dc56bc10baa02875bf3a8afbd64d20e82695a04978b59b3667e121e0c8#eventlog"
+      },
+      {
+        "id": "0xb9927bbc06a24781bbf2adf66fd34a4d10af847c510f785c7942a587e4006be5-106",
+        "txHash": "0xb9927bbc06a24781bbf2adf66fd34a4d10af847c510f785c7942a587e4006be5",
+        "blockNumber": 26239740,
+        "timestamp": 1792581360,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "repay",
+        "actionLabel": "Repay",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "4996880",
+            "amountFormatted": 0.0499688,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "repay",
+            "amount": "0.0499688",
+            "reserveSymbol": "cbBTC",
+            "reserve": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "debtBefore": "0.05",
+            "debtAfter": "0.0000312",
+            "raw": {
+              "amount": "4996880",
+              "debtBefore": "5000000",
+              "debtAfter": "3120"
+            },
+            "origin": {
+              "amount": {
+                "event": "Repay",
+                "param": "amount",
+                "raw": "4996880",
+                "scale": 8
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xb9927bbc06a24781bbf2adf66fd34a4d10af847c510f785c7942a587e4006be5#eventlog"
+      },
+      {
+        "id": "0xb578f7c1626076e453e9bfad19d090bd2e536f227148e48641f6b9cc5b2eb981-107",
+        "txHash": "0xb578f7c1626076e453e9bfad19d090bd2e536f227148e48641f6b9cc5b2eb981",
+        "blockNumber": 26370720,
+        "timestamp": 1794153120,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "25000000000",
+            "amountFormatted": 25000.0,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "borrow",
+            "amount": "25000",
+            "reserveSymbol": "USDC",
+            "reserve": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "debtBefore": "110000",
+            "debtAfter": "135000",
+            "interestRateMode": 2,
+            "borrowRate": "51200000000000000000000000",
+            "raw": {
+              "amount": "25000000000",
+              "debtBefore": "110000000000",
+              "debtAfter": "135000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Borrow",
+                "param": "amount",
+                "raw": "25000000000",
+                "scale": 6
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xb578f7c1626076e453e9bfad19d090bd2e536f227148e48641f6b9cc5b2eb981#eventlog"
+      },
+      {
+        "id": "0x63f1a4ba32ae6d2e1b1a72dd5fd1d3e55f8be9e8a8be44e539f8dcaa623c9784-108",
+        "txHash": "0x63f1a4ba32ae6d2e1b1a72dd5fd1d3e55f8be9e8a8be44e539f8dcaa623c9784",
+        "blockNumber": 26491495,
+        "timestamp": 1795602420,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "repay",
+        "actionLabel": "Repay",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "10000000000",
+            "amountFormatted": 10000.0,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "repay",
+            "amount": "10000",
+            "reserveSymbol": "USDC",
+            "reserve": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "debtBefore": "135000",
+            "debtAfter": "125000",
+            "raw": {
+              "amount": "10000000000",
+              "debtBefore": "135000000000",
+              "debtAfter": "125000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Repay",
+                "param": "amount",
+                "raw": "10000000000",
+                "scale": 6
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x63f1a4ba32ae6d2e1b1a72dd5fd1d3e55f8be9e8a8be44e539f8dcaa623c9784#eventlog"
+      },
+      {
+        "id": "0x52fcf4cf6091a8ea5e4e9c034dee6d9f4ddce9373a789822550e8d535f6a22d8-109",
+        "txHash": "0x52fcf4cf6091a8ea5e4e9c034dee6d9f4ddce9373a789822550e8d535f6a22d8",
+        "blockNumber": 26592760,
+        "timestamp": 1796817600,
+        "wallet": "0x1111111111111111111111111111111111111111",
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "250000000000000000",
+            "amountFormatted": 0.25,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v3",
+          "data": {
+            "eventType": "withdraw",
+            "amount": "0.25",
+            "reserveSymbol": "wstETH",
+            "reserve": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "txFrom": "0x1111111111111111111111111111111111111111",
+            "poolCaller": "0x1111111111111111111111111111111111111111",
+            "balanceBasis": "chain",
+            "supplyBefore": "42.5",
+            "supplyAfter": "42.25",
+            "raw": {
+              "amount": "250000000000000000",
+              "supplyBefore": "42500000000000000000",
+              "supplyAfter": "42250000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Withdraw",
+                "param": "amount",
+                "raw": "250000000000000000",
+                "scale": 18
+              }
+            }
+          }
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x52fcf4cf6091a8ea5e4e9c034dee6d9f4ddce9373a789822550e8d535f6a22d8#eventlog"
+      }
+    ],
+    "totalEvents": 10,
+    "cutoffBlock": null,
+    "laneInterest": null
+  },
+  "chain": {
+    "wallet": "0x1111111111111111111111111111111111111111",
+    "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+    "market": "prime",
+    "blockNumber": 26635960,
+    "healthFactor": 1.899786,
+    "avgLiquidationThreshold": 0.8301,
+    "ltv": 0.8051,
+    "totalCollateralUsd": 290342.67934881,
+    "totalDebtUsd": 126858.93699095,
+    "availableBorrowsUsd": 106887.26629786,
+    "supplyAssetCount": 2,
+    "debtAssetCount": 2,
+    "emode": null,
+    "chainStale": false,
+    "reserves": [
+      {
+        "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+        "symbol": "wstETH",
+        "decimals": 18,
+        "supplyBalanceRaw": "42262413000000000000",
+        "debtBalanceRaw": "0",
+        "isCollateral": true,
+        "hasBorrow": false,
+        "lt": 0.81,
+        "supplyApr": 0.0011,
+        "borrowApr": 0.0031,
+        "reserveFactor": 0.05,
+        "utilization": 0.21,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10500,
+        "active": true,
+        "paused": false
+      },
+      {
+        "address": "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27",
+        "symbol": "PT-sUSDE-27NOV2025",
+        "decimals": 18,
+        "supplyBalanceRaw": "120000000000000000000000",
+        "debtBalanceRaw": "0",
+        "isCollateral": true,
+        "hasBorrow": false,
+        "lt": 0.86,
+        "supplyApr": 0.0,
+        "borrowApr": 0.0,
+        "reserveFactor": 0.2,
+        "utilization": 0.0,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10500,
+        "active": true,
+        "paused": false
+      },
+      {
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "symbol": "USDC",
+        "decimals": 6,
+        "supplyBalanceRaw": "0",
+        "debtBalanceRaw": "126843214567",
+        "isCollateral": false,
+        "hasBorrow": true,
+        "lt": 0.78,
+        "supplyApr": 0.0398,
+        "borrowApr": 0.0512,
+        "reserveFactor": 0.1,
+        "utilization": 0.86,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10450,
+        "active": true,
+        "paused": false
+      },
+      {
+        "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "symbol": "cbBTC",
+        "decimals": 8,
+        "supplyBalanceRaw": "0",
+        "debtBalanceRaw": "3124",
+        "isCollateral": false,
+        "hasBorrow": true,
+        "lt": 0.78,
+        "supplyApr": 0.0002,
+        "borrowApr": 0.0074,
+        "reserveFactor": 0.5,
+        "utilization": 0.04,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10450,
+        "active": true,
+        "paused": false
+      }
+    ]
+  }
+}

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { GroupHideContext } from "@/components/shared/event-card-menu";
+import { useRowColumns } from "@/components/shared/event-number-pill";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 
 // A group on the timeline (rails-ops TO-DO-ui-jobs 250 points 3 and 4, 240,
@@ -105,6 +106,16 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
  *  its node (`renderRunFolders` provides it). */
 export const GroupNumbersContext = createContext<[number, number] | null>(null);
 
+/** The distinct transactions a client-grouped folder's events came in, for
+ *  its row's transaction column (`renderRunFolders` provides it). */
+export const GroupTxContext = createContext<string[] | null>(null);
+
+/** A group head's date range in its time slot, where the row draws no date
+ *  column (outside a timeline); a timeline row states it in the column. */
+export function GroupHeadRange({ children }: { children: ReactNode }) {
+  return useRowColumns() ? null : <>{children}</>;
+}
+
 /** "#139–147", or "#139" for one. */
 export function groupRangeText(range: [number, number] | null): string | null {
   if (!range) return null;
@@ -124,8 +135,9 @@ export function groupMenuWords(count: number, range: string | null) {
   };
 }
 
-/** The bracket frame around a group: a left border with bracket ends, in the
- *  muted border colour (`border-rb-300`, `dark:border-rb-500`). Closed it
+/** The bracket frame around a group: a border with bracket ends at the
+ *  number column's right edge, in the muted border colour
+ *  (`border-rb-300`, `dark:border-rb-500`). Closed it
  *  holds the group's row and its ⋮ offering "Show"; open, the members alone,
  *  the first on the row the summed nodes held, every member's ⋮ offering
  *  "Group 48 events". A `group-open` event on the frame opens it (the timeline's rewind).
@@ -183,7 +195,7 @@ export function GroupFrame({
       <div
         aria-hidden
         data-group-bracket=""
-        className="group-bracket pointer-events-none absolute bottom-0 left-[5px] z-20 w-3 rounded-l-xl border-y border-l border-rb-300 dark:border-rb-500"
+        className="group-bracket pointer-events-none absolute bottom-0 z-0 w-3 rounded-r-xl border-y border-r border-rb-300 dark:border-rb-500"
       />
       {ends && !open && (
         <>

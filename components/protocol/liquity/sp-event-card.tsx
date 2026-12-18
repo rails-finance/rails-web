@@ -124,6 +124,7 @@ export function LiquityV2DepositEventCard({
       popover: true,
       value: units(change > ZERO ? change : -change),
       verb: change > ZERO ? "deposited" : "withdrawn",
+      side: "collateral",
     });
   if (collClaimed > ZERO)
     tokens.push({
@@ -133,6 +134,7 @@ export function LiquityV2DepositEventCard({
       popover: true,
       value: units(collClaimed),
       verb: "claimed",
+      side: "paid-in",
     });
   if (yieldClaimed > ZERO)
     tokens.push({
@@ -170,6 +172,7 @@ export function LiquityV2DepositEventCard({
         value: units(mag),
         display: lossToo ? `${bold < ZERO ? "−" : "+"}${keptText(mag)}` : keptText(mag),
         verb: lossToo ? "deposit change" : "added to the deposit",
+        side: "collateral",
       });
       deltas.push({
         value: units(bold),

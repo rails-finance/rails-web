@@ -58,7 +58,7 @@ const FORK = {
 // A Liquity V2 trove that IS in a batch — the reader for whom "the borrower
 // chooses the rate" was flatly untrue.
 const V2_BATCHED =
-  "/ethereum/liquity-v2/trove/WETH/30404411686890082603025828629969289056413589403947755681351563798146900259572";
+  "/ethereum/liquity-v2/trove/WETH/30404411686890082603025828629969289056413589403947755681351563798146900259572?view=detail";
 
 // Semantic guards, not pinned literals: the copy has been reworded since the
 // 2026-07-20 fix (now "the rate the borrower chooses" / "set by its batch

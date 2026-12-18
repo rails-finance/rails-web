@@ -127,7 +127,7 @@ function positionSubject(): string {
  *  a saved row shows it. */
 export function SavePositionRow({
   identityText,
-  name: familyName,
+  name,
   ended,
   noun = "position",
 }: {
@@ -137,11 +137,7 @@ export function SavePositionRow({
   /** The family's unit ("Save position", Compound V3's "Save account"); lower case. */
   noun?: string;
 }) {
-  const pathname = usePathname();
-  // Read as the menu opens (the row mounts with it).
-  const [key, setKey] = useState<string | null>(null);
-  useEffect(() => setKey(currentPageKey()), [pathname]);
-  const saved = useSavedLink("position", key);
+  const { key, saved, toggle } = useSavePosition(identityText, name, ended);
   if (!key) return null;
   return (
     <ToolsMenuItem
@@ -149,19 +145,32 @@ export function SavePositionRow({
       title={saved ? "Remove from saved" : `Save ${noun}`}
       subtitle={saved ? savedName(saved) : `Keep it in your saved ${noun}s`}
       item="save-position"
-      onClick={() => {
-        const place = placeOf(window.location.pathname);
-        const name = familyName ?? [identityText(), positionSubject()].filter(Boolean).join(" · ");
-        toggleSavedLink({
-          kind: "position",
-          key,
-          name: name || `${place.protocol?.name ?? "Saved"} position`,
-          ...place,
-          ...(ended ? { ended } : {}),
-        });
-      }}
+      onClick={toggle}
     />
   );
+}
+
+/** The page's saved-position entry and its toggle, for the row above and
+ *  the Trove's ⋯ row. */
+export function useSavePosition(identityText: () => string, familyName?: string, ended?: SavedLink["ended"]) {
+  const pathname = usePathname();
+  // Read as the control mounts.
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => setKey(currentPageKey()), [pathname]);
+  const saved = useSavedLink("position", key);
+  const toggle = () => {
+    if (!key) return;
+    const place = placeOf(window.location.pathname);
+    const name = familyName ?? [identityText(), positionSubject()].filter(Boolean).join(" · ");
+    toggleSavedLink({
+      kind: "position",
+      key,
+      name: name || `${place.protocol?.name ?? "Saved"} position`,
+      ...place,
+      ...(ended ? { ended } : {}),
+    });
+  };
+  return { key, saved, toggle };
 }
 
 /** The listing's ⋮ at the right end of its sort and filter row (N1.7, ui-jobs

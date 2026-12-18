@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { serverReadVia, type ServerRead } from "@/lib/shared/server-head-read";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -29,7 +30,9 @@ const n = (v: number) => v.toLocaleString("en-US");
  *  it fails. */
 export function useBlockTime(chainId: ChainId, block: number | null | undefined, known?: number | null): number | null {
   const [asked, setAsked] = useState<{ block: number; at: number } | null>(null);
-  const need = known == null && block != null && block > 0 ? block : null;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
+  const need = !fixture && known == null && block != null && block > 0 ? block : null;
   useEffect(() => {
     if (need == null) return;
     const ctl = new AbortController();
@@ -132,6 +135,8 @@ export function SectionReadStamp({
   const served = readBy?.readAt ? Math.floor(Date.parse(readBy.readAt) / 1000) : null;
   const known = Number.isFinite(served) && served != null ? served : (blockTime ?? (readBy?.blockTime || null));
   const at = useBlockTime(chainId, block, known);
+  // A fixture page asks no block's time: the stamp states the block.
+  const fixture = usePageFixture() != null;
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now() / 1000);
@@ -143,7 +148,12 @@ export function SectionReadStamp({
   // The age joins the time once it says something: a stored read, or a read
   // an hour old.
   const aged = age != null && (stored || age >= 3600) ? `, ${ageWords(age)}` : "";
-  const text = at == null ? "Read" : `Read ${utcClock(at)}${aged}${stored ? "; the latest read failed" : ""}`;
+  const text =
+    at == null
+      ? fixture
+        ? `Read at block ${n(block)}`
+        : "Read"
+      : `Read ${utcClock(at)}${aged}${stored ? "; the latest read failed" : ""}`;
   return (
     <span
       className={`whitespace-nowrap text-[11px] tabular-nums ${stored ? "text-tone-caution" : "text-rb-500"}`}

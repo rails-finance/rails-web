@@ -5,7 +5,7 @@
 // a failed read is no strip.
 
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
-import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
+import { aaveV3FixturePath, readAaveV3FixtureOr } from "@/lib/aave-v3/rail-map-fixture";
 import {
   aaveOneState,
   aaveOneWithFixture,
@@ -40,8 +40,8 @@ export interface AaveAccountStrip {
  *  the strip's copy. */
 async function readStripRail(wallet: string, fixtureName: string | null) {
   const file = aaveV3FixturePath(fixtureName, process.env, process.cwd());
-  const fixture = file ? await readAaveV3Fixture(file) : null;
-  return { read: fixture ?? (await loadAaveRail(wallet, "strip")), fixture: fixture ? fixtureName : null };
+  const read = await readAaveV3FixtureOr(file, () => loadAaveRail(wallet, "strip"));
+  return { read, fixture: file ? fixtureName : null };
 }
 
 /** What the strip's layer draws (app/api/aave-v3/map-layer): the one map's

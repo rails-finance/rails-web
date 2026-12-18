@@ -106,6 +106,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, previousEv
                 address: soleFlowAddress(event.flows, ctx.poolSymbol),
                 direction: (collDelta > 0 ? "right" : "left") as "right" | "left",
                 value: Math.abs(collDelta),
+                side: "collateral" as const,
               },
             ]
           : []),
@@ -116,6 +117,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, previousEv
                 address: soleFlowAddress(event.flows, "fxUSD"),
                 direction: (debtDelta > 0 ? "left" : "right") as "right" | "left",
                 value: Math.abs(debtDelta),
+                side: "debt" as const,
               },
             ]
           : []),

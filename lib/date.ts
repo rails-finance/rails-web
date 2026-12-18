@@ -144,6 +144,22 @@ export function formatAgeShort(startDate: string | number | Date, endDate: strin
   return unit(Math.floor(days / 365.25), "yr", "yrs");
 }
 
+/** A span of days in the fewest words that read clearly (the timeline
+ *  group's date column): one day "19 Aug '26", one month
+ *  "12–19 Aug", one year "28 Jul – 3 Aug", across years "Dec '25 – Jan '26". */
+export function formatDaySpan(startDate: string | number | Date, endDate: string | number | Date): string {
+  const a = toDate(startDate);
+  const b = toDate(endDate);
+  const [from, to] = a.getTime() <= b.getTime() ? [a, b] : [b, a];
+  const sameYear = from.getUTCFullYear() === to.getUTCFullYear();
+  const sameMonth = sameYear && from.getUTCMonth() === to.getUTCMonth();
+  if (sameMonth && from.getUTCDate() === to.getUTCDate()) return formatDateShortYear(from);
+  if (sameMonth) return `${from.getUTCDate()}\u2013${to.getUTCDate()} ${monthShort(to.getUTCMonth())}`;
+  if (sameYear) return `${formatDayMonth(from)} \u2013 ${formatDayMonth(to)}`;
+  const my = (d: Date) => `${monthShort(d.getUTCMonth())} '${String(d.getUTCFullYear()).slice(-2)}`;
+  return `${my(from)} \u2013 ${my(to)}`;
+}
+
 export function formatDateRange(startDate: string | number | Date, endDate: string | number | Date): string {
   const startDateObj = toDate(startDate);
   const endDateObj = toDate(endDate);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRightToLine,
   ChartLine,
@@ -22,6 +22,7 @@ import {
   Settings2,
   Shield,
   ShieldAlert,
+  ShieldOff,
   SlidersHorizontal,
   Snowflake,
   Timer,
@@ -44,7 +45,11 @@ import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import type { Tone } from "@/lib/shared/tone";
+import type { RailStrandSide } from "@/lib/shared/rail-map/types";
+import { RAIL_CASED, RAIL_STRAND, RAIL_STRAND_INK } from "@/lib/shared/rail-map/layout";
 import type { ChangeGlyph } from "@/lib/shared/change-mark";
+import { SPINE_DISC } from "@/lib/shared/spine-metrics";
+import { TONE } from "@/lib/shared/ui-grammar";
 
 // ── Icon overrides ──────────────────────────────────────────────────────────
 
@@ -52,6 +57,7 @@ import type { ChangeGlyph } from "@/lib/shared/change-mark";
 export type SpineIcon =
   | "warning" // A change the owner did not make: redemption, liquidation (caution/critical tone via warningTone). Draws `warningLegs` as nodes; a triangle only where no leg is known
   | "rate-change" // Interest rate / parameter change (% with up/down arrow)
+  | "emode" // An Aave-family e-mode switch: lucide `layers`, the e-mode membership glyph, with the entering (up) or leaving (down) arrow
   | "delegate" // Delegation change: lucide `user-plus` for a batch-manager join, `user-minus` for a leave (iconDirection), neutral ink
   | "handover" // The position's ownership handed to another account (a MakerDAO give, a Fluid or f(x) NFT transfer, a Frankencoin ownership transfer): lucide `key-round`, neutral ink
   | "external" // Third-party action with nothing to draw (pink user icon) — the FALLBACK for `externalParty`; cards pass the flag, not this
@@ -81,11 +87,78 @@ export type SpineNoteGlyph = "rate" | "terms" | "share";
  *  dotted stretch below a third party's act on the position. */
 export type SpineInk = "default" | "party" | Tone;
 export const SPINE_COLORS: Record<SpineInk, string> = {
-  default: "rgb(101 115 140)", // rb-500
+  default: "var(--color-rb-500)",
   party: "var(--color-pink-500)",
   caution: "var(--tone-caution)",
   critical: "var(--tone-critical)",
 };
+
+/** The neutral line's ink: rb-500 in light, a darker slate in dark mode
+ *  (`--spine-ink`, app/globals.css). The line, the flanks' lines, the end
+ *  bar and the break mark take it; the glyphs keep rb-500. */
+export const SPINE_INK = "var(--spine-ink)";
+
+// ── The pill node ────────────────────────────────────────────
+
+/** The event's word on the spine as its node: the head's label (or its
+ *  per-axis verbs) in the pill's tone. */
+export type SpinePillTone = "owner" | "open" | "close" | "caution" | "critical" | "delegate";
+export interface SpinePill {
+  words: string;
+  tone: SpinePillTone;
+  /** A redemption or a liquidation: the word carries `data-adverse-word`. */
+  adverse?: boolean;
+  /** A row that changes a setting and moves nothing draws its mark in the
+   *  word's place (rails-ops decision 0075, settings as marks):
+   *  the words stand as its tooltip and its name. */
+  mark?: SpineMark;
+  /** The mark's name where the row's word says more than the setting (a
+   *  supply that also enabled the collateral): the word drops it, the mark
+   *  takes it as its tooltip. */
+  markTip?: string;
+}
+
+/** The setting marks: a rate or fee, a delegate's join or leave, an e-mode
+ *  switch, a reserve's collateral switch. */
+export type SpineMark = "rate" | "delegate-join" | "delegate-leave" | "emode" | "collateral-on" | "collateral-off";
+
+/** The setting mark's size: a disc on the timeline's ground, centred on the
+ *  pill column's anchor. */
+const MARK_DISC = SPINE_DISC;
+
+/** The event word's tones, text alone beside the spine: the
+ *  owner's acts muted, Open positive, Close red, the warnings in their
+ *  tones, a delegate's in party pink. */
+export const PILL_TONE: Record<SpinePillTone, string> = {
+  owner: `${TONE.muted.text} font-medium`,
+  open: `${TONE.positive.text} font-bold`,
+  close: `${TONE.danger.text} font-bold`,
+  caution: `${TONE.caution.text} font-bold`,
+  critical: `${TONE.danger.text} font-bold`,
+  delegate: `${TONE.party.text} font-medium`,
+};
+
+/** The spine's x inside the pill column, from the pills' left edge: every
+ *  row's node sits on one x whatever its pill's width. For the SVG maths
+ *  only; it mirrors `--spine-inset` (app/globals.css), the one to change. */
+export const PILL_SPINE_X = 14;
+
+/** The setting mark a row draws in its word's place (decision 0075): the
+ *  one the spine names, else, where it moves no token, a rate or a
+ *  delegate's join or leave from its icon. */
+export function spineMarkOf(spine: SpineColumnProps): SpineMark | undefined {
+  if (spine.mark) return spine.mark;
+  if (spine.tokens?.length) return undefined;
+  if (spine.icon === "rate-change") return "rate";
+  if (spine.icon === "delegate") return spine.iconDirection === "down" ? "delegate-leave" : "delegate-join";
+  return undefined;
+}
+/** A flank's token icon beside a pill, and its notch, scaled as the 18px
+ *  notch is with the 32px icon. */
+const PILL_ICON = 20;
+const PILL_NOTCH = Math.round((18 * PILL_ICON) / 32);
+/** The line between a flank's icon and the pill column. */
+const PILL_STUB = 24;
 
 /** The protocol-change node's glyph per family; `rate` draws the rate-change % mark. */
 const CHANGE_GLYPHS: Record<ChangeGlyph, LucideIcon | null> = {
@@ -202,6 +275,12 @@ export interface SpineTokenRow {
    *  move): href, tooltip, and `marked` for the hairline border. Unset draws
    *  the plain amount. */
   amountLink?: SpineAmountLink;
+  /** The position side the flow moves (rails-ops decision 0075, points 6–7):
+   *  the flank's line draws the rail map's strand in that side's colour,
+   *  collateral or deposit blue, debt green, collateral paid in to a deposit
+   *  violet. Unset where the family's data does not state the side: the thin
+   *  neutral line. */
+  side?: RailStrandSide;
 }
 
 /** One leg of a position swap, stacked on the swap node's right flank: the
@@ -231,6 +310,11 @@ export interface SpineWarningLeg {
    *  "right" (the default) for the debt cleared (rails-ops TO-DO-ui-jobs.md
    *  item 408). */
   direction?: "left" | "right";
+  /** A service line's amount (interest applied, a redistribution's share):
+   *  the protocol moved it, no other address acted, so its flank keeps the
+   *  thin neutral line where another address's act draws the cased one
+   *  (rails-ops decision 0075, points 6 and 8). */
+  service?: boolean;
 }
 
 /** The words each flank's legs take in the phone spine view's spoken label,
@@ -337,6 +421,22 @@ export interface SpineColumnProps {
   /** The node alone, no padding above it and no stretch of line below: a
    *  phone note row's node, drawn above its card (note-gap.tsx). */
   bare?: boolean;
+  /** The setting this row changes, where it moves nothing else: its mark
+   *  stands in the word's place (`SpinePill.mark`). Unset, a pure rate or
+   *  delegate row (`icon`) takes its mark from the icon. A row that also
+   *  moves a token names the setting's part of its word in `markWord`. */
+  mark?: SpineMark;
+  /** The part of the row's word the mark stands for ("Enabled as
+   *  collateral" on "Supplied · Enabled as collateral"): the word drops it
+   *  and the mark takes it as its tooltip. */
+  markWord?: string;
+  /** The event's word beside the node: text right of an
+   *  unbroken spine, the flows run out to the flanks on plain lines. Set by the event card
+   *  for a row whose head states a word; a row with none keeps its glyph. */
+  pill?: SpinePill | null;
+  /** Draw only the pill's word, with the actor's badge and the warning's
+   *  tip: the event card places it first on T1's line. */
+  wordOnly?: boolean;
 }
 
 export type SpineTip = "above";
@@ -399,6 +499,27 @@ function WarningIcon({ size, color = "var(--tone-caution)" }: { size: number; co
       <path d="M12 17h.01" />
     </svg>
   );
+}
+
+/** A setting mark's glyph, 14px in the muted ink: the % of a rate change,
+ *  the person with a plus or a minus, the e-mode stack, the shield (slashed
+ *  where the reserve stopped counting as collateral). */
+function SettingGlyph({ mark }: { mark: SpineMark }) {
+  const g = { size: 14, strokeWidth: 2, color: "var(--color-rb-500)", "aria-hidden": true } as const;
+  switch (mark) {
+    case "rate":
+      return <RateIcon size={13} />;
+    case "delegate-join":
+      return <UserPlus {...g} />;
+    case "delegate-leave":
+      return <UserMinus {...g} />;
+    case "emode":
+      return <Layers {...g} />;
+    case "collateral-on":
+      return <Shield {...g} />;
+    case "collateral-off":
+      return <ShieldOff {...g} />;
+  }
 }
 
 function RateIcon({ size, color = "var(--color-rb-500)" }: { size: number; color?: string }) {
@@ -479,10 +600,10 @@ function SwapGlyph({ size }: { size: number }) {
   );
 }
 
-/** The Lifetime flows tower's axis hues (chain-truth-tower.tsx): blue the
- *  supplied side, green the debt. */
-const AXIS_BLUE = "var(--color-blue-500)";
-const AXIS_GREEN = "var(--color-green-400)";
+/** The swap's axis hues, the flanks' strands: blue the supplied side,
+ *  green the debt. */
+const AXIS_BLUE = "var(--strand-collateral)";
+const AXIS_GREEN = "var(--strand-debt)";
 
 /** The swap node — lucide `arrow-down-up` turned 45°, bare: a disc at token
  *  size read as one more asset on the spine (rails-ops TO-DO-ui-jobs §19). The
@@ -530,15 +651,19 @@ function SwapIcon({ size, axis = "mixed" }: { size: number; axis?: SpineSwapAxis
 
 /** The swap's legs on the node's right flank, one row each, given first: the
  *  token, then the compact amount. */
-function SwapLegs({ legs }: { legs: SpineSwapLeg[] }) {
+function SwapLegs({ legs, tight }: { legs: SpineSwapLeg[]; tight?: boolean }) {
   const unreadOf = useUnreadTokenOf();
   return (
-    <span className="justify-self-start pl-1 flex flex-col gap-1" style={{ gridColumn: "4 / 6" }} data-swap-legs="">
+    <span
+      className={`justify-self-start pl-1 flex flex-col gap-1${tight ? " pt-1" : ""}`}
+      style={tight ? undefined : { gridColumn: "4 / 6" }}
+      data-swap-legs=""
+    >
       {legs.map((leg, i) => {
         // A leg whose decimals did not load keeps its token and states no figure.
         const txt = unreadOf(leg.address, leg.symbol) ? "" : fmtSpine(leg.value);
         return (
-          <span key={i} className="inline-flex items-center gap-2 text-base font-semibold whitespace-nowrap">
+          <span key={i} className="inline-flex items-center gap-2 text-sm font-semibold whitespace-nowrap">
             <TokenChipIcon symbol={leg.symbol} address={leg.address} size={20} />
             {txt}
           </span>
@@ -624,14 +749,14 @@ function TouchIcon({ size, color = "var(--color-rb-500)" }: { size: number; colo
 }
 
 function DirectionArrow({ direction, size }: { direction: "up" | "down"; size: number }) {
-  const color = direction === "up" ? "#22C55E" : "#EF4444";
+  const color = direction === "up" ? "var(--color-positive)" : "var(--tone-critical)";
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
       fill="none"
-      stroke={color}
+      style={{ stroke: color }}
       strokeWidth="3"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -697,7 +822,15 @@ function UserIcon({ size, color = "var(--color-rb-500)" }: { size: number; color
  *  The top-left corner is the actor's alone; check / cross / send / swap keep
  *  the bottom-right. The badge sits off the node, 12px to the left and 2px
  *  up, so the node's own glyph stays whole under it. */
-function ActorBadge({ size, actor }: { size: number; actor: SpineActor }) {
+function ActorBadge({
+  size,
+  actor,
+  at = { top: -2, left: -12 },
+}: {
+  size: number;
+  actor: SpineActor;
+  at?: { top: number; left: number };
+}) {
   if (actor === "owner") return null;
   const r = Math.round(size * 0.5);
   const g = Math.round(r * 0.6);
@@ -705,11 +838,11 @@ function ActorBadge({ size, actor }: { size: number; actor: SpineActor }) {
     <div
       className="absolute rounded-full flex items-center justify-center text-white"
       style={{
-        top: -2,
-        left: -12,
+        ...at,
         width: r,
         height: r,
-        backgroundColor: actor === "third-party" || actor === "governance" ? "#EC4899" : "var(--color-rb-500)",
+        backgroundColor:
+          actor === "third-party" || actor === "governance" ? "var(--color-pink-500)" : "var(--color-rb-500)",
         boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
       }}
       data-spine-actor-badge={actor}
@@ -775,7 +908,7 @@ function CheckBadge({ size }: { size: number }) {
       style={{
         width: r,
         height: r,
-        backgroundColor: "#22C55E",
+        backgroundColor: "var(--color-positive)",
         boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
       }}
     >
@@ -795,7 +928,7 @@ function CrossBadge({ size }: { size: number }) {
       style={{
         width: r,
         height: r,
-        backgroundColor: "#EF4444",
+        backgroundColor: "var(--tone-critical)",
         boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
       }}
     >
@@ -898,7 +1031,7 @@ function WarningLegNodes({
         const left = leg.direction === "left";
         const figure = txt ? (
           <span
-            className={`text-base font-semibold whitespace-nowrap ${left ? "justify-self-end pr-5" : "justify-self-start pl-5"} ${WARNING_TONE_TEXT[tone]}`}
+            className={`text-sm font-semibold whitespace-nowrap ${left ? "justify-self-end pr-5" : "justify-self-start pl-5"} ${WARNING_TONE_TEXT[tone]}`}
             data-spine-leg-value=""
           >
             {txt}
@@ -985,6 +1118,8 @@ export function SpineColumn({
   tip,
   bare,
   flankCaptions,
+  pill,
+  wordOnly,
 }: SpineColumnProps) {
   const scale = useTimelineScale();
   const contextTip = useContext(SpineTipContext);
@@ -1128,7 +1263,7 @@ export function SpineColumn({
    *  leg values' x (`SpineVal`'s pl-5); the arrow column points up or down
    *  where the rate moved from a prior rate, and stays empty with none.
    *  data-spine-rate carries the direction. */
-  const rateFlank = ([before, after]: [number, number]) => {
+  const rateFlank = ([before, after]: [number, number], tight = false) => {
     const delta = after - before;
     const moved = before > 0 && Math.abs(delta).toFixed(2) !== "0.00";
     const direction = rateMoves ?? (!moved ? "flat" : delta > 0 ? "up" : "down");
@@ -1145,7 +1280,7 @@ export function SpineColumn({
           <DirectionArrow direction={direction} size={Math.round(scale.arrowSize * 0.7)} />
         )}
         <span
-          className="justify-self-start whitespace-nowrap pl-5 leading-[0] tabular-nums"
+          className={`justify-self-start whitespace-nowrap leading-[0] tabular-nums ${tight ? "pl-1" : "pl-5"}`}
           data-spine-rate={direction}
         >
           {pill(
@@ -1161,6 +1296,297 @@ export function SpineColumn({
       </>
     );
   };
+  // ── A row with a word ────────────────────────────────────
+  // Each flow runs out to its flank on a plain line from a junction node on
+  // the unbroken spine: what went to the wallet on the left, what went into
+  // the position on the right. The node is a 1px anchor at a fixed inset in
+  // the 28px node column; the word stands in the label column after the
+  // right flank.
+  if (pill) {
+    // The % leg wears the rate's actor unless the pill already wears it.
+    const rateLegBadgedOf = (a: SpineActor) => a !== "owner" && a !== shownActor;
+    const left: ReactNode[] = [];
+    const right: ReactNode[] = [];
+    // Each flank row's line, parallel to `left` and `right`: the first one's
+    // runs on through the pill cell to the spine.
+    const leftLines: (FlankLine | undefined)[] = [];
+    const rightLines: (FlankLine | undefined)[] = [];
+    const flowRows = !effectiveIcon || effectiveIcon === "market" ? (tokens ?? []) : [];
+    // Each flank top to bottom in the spine's order (`bottomUp`).
+    bottomUp(flowRows).forEach((row, i) => {
+      const side = row.direction === "left" ? "left" : "right";
+      const mark = (
+        <TokenChipIcon
+          symbol={row.symbol}
+          iconOverride={row.iconSymbol}
+          address={row.address}
+          size={row.ring ? kindRingInner(PILL_ICON) : PILL_ICON}
+          filterable={!rowTarget && !row.popover}
+          untitled={row.popover}
+        />
+      );
+      const ringed = row.ring ? (
+        <KindRing ring={row.ring} size={PILL_ICON}>
+          {mark}
+        </KindRing>
+      ) : (
+        mark
+      );
+      const chip = row.popover ? (
+        <AssetPopover
+          symbol={row.symbol || (row.address ? `${row.address.slice(0, 6)}…${row.address.slice(-4)}` : "Token")}
+          address={row.address}
+        >
+          {ringed}
+        </AssetPopover>
+      ) : (
+        ringed
+      );
+      const icon = row.badge ? (
+        <div className="relative">
+          {chip}
+          {row.badge === "check" ? (
+            <CheckBadge size={PILL_ICON} />
+          ) : row.badge === "cross" ? (
+            <CrossBadge size={PILL_ICON} />
+          ) : row.badge === "swap" ? (
+            <SwapBadge size={PILL_ICON} />
+          ) : (
+            <SendBadge size={PILL_ICON} />
+          )}
+        </div>
+      ) : (
+        chip
+      );
+      // A custody move names no direction: the token alone, no notch and no
+      // figure (the head states them).
+      const amount = row.direction ? (
+        <SpineVal
+          tight
+          value={!unreadOf(row.address, row.symbol) ? row.value : undefined}
+          side={side}
+          onChange={row.onValueChange}
+          decimals={row.valueDecimals}
+          max={row.valueMax}
+          unit={row.unit}
+          unitClass={row.ring && RING_UNIT_CLASS[row.ring]}
+          full={row.fullValue}
+          text={row.display}
+          link={row.amountLink}
+        />
+      ) : null;
+      (side === "left" ? left : right).push(
+        <PillFlank
+          key={`t${i}`}
+          side={side}
+          amount={amount}
+          icon={icon}
+          notch={row.direction ? undefined : false}
+          line={row.side && row.direction ? { strand: row.side } : undefined}
+        />,
+      );
+      (side === "left" ? leftLines : rightLines).push(row.side && row.direction ? { strand: row.side } : undefined);
+    });
+    // A warning's legs: the collateral taken on the left, the debt cleared on
+    // the right, each ringed and stated in the tone.
+    if (effectiveIcon === "warning")
+      (adverseLegs ?? []).forEach((leg, i) => {
+        const side = leg.direction === "left" ? "left" : "right";
+        const txt =
+          isFinite(leg.value) && leg.value !== 0 && !unreadOf(leg.address, leg.symbol)
+            ? fmtHeaderMagnitude(Math.abs(leg.value), leg.symbol)
+            : "";
+        const ring = 2;
+        const icon = (
+          <span
+            className="relative flex shrink-0 items-center justify-center rounded-full"
+            style={{ width: PILL_ICON, height: PILL_ICON, border: `${ring}px solid ${SPINE_COLORS[warningTone]}` }}
+            data-spine-ring={warningTone}
+          >
+            <TokenChipIcon
+              symbol={leg.symbol}
+              address={leg.address}
+              size={PILL_ICON - 2 * (ring + 1)}
+              filterable={!rowTarget}
+            />
+          </span>
+        );
+        const amount = txt ? (
+          <span
+            className={`text-row font-semibold whitespace-nowrap tabular-nums ${side === "left" ? "pr-1" : "pl-1"} ${WARNING_TONE_TEXT[warningTone]}`}
+            data-spine-leg-value=""
+          >
+            {txt}
+          </span>
+        ) : null;
+        (side === "left" ? left : right).push(
+          <PillFlank
+            key={`w${i}`}
+            side={side}
+            amount={amount}
+            icon={icon}
+            notch={SPINE_COLORS[warningTone]}
+            data={{ "data-spine-leg": side }}
+            line={leg.service ? undefined : { cased: warningTone }}
+          />,
+        );
+        (side === "left" ? leftLines : rightLines).push(leg.service ? undefined : { cased: warningTone });
+      });
+    if (effectiveIcon === "swap" && swapLegs?.length)
+      right.push(
+        <span key="swap" className="flex min-h-7 items-start">
+          <span className="flex h-7 items-center">
+            <PillStub />
+            <SwapIcon size={PILL_ICON} axis={swapAxis} />
+          </span>
+          <SwapLegs legs={swapLegs} tight />
+        </span>,
+      );
+    // The rate after, where the row states one: a rate change, a delegate's
+    // join, or the rate an opening set beside its token rows.
+    const rateIcon = effectiveIcon === "rate-change" || effectiveIcon === "delegate";
+    if (rateSpan && (rateIcon || !effectiveIcon))
+      right.push(
+        <span key="rate" className="relative flex h-7 items-center" data-spine-rate-leg={rateActor}>
+          <PillStub />
+          {rateFlank(rateSpan, true)}
+          {!effectiveIcon && rateLegBadgedOf(rateActor) && (
+            <ActorBadge size={PILL_ICON} actor={rateActor} at={{ top: -2, left: PILL_STUB - 6 }} />
+          )}
+        </span>,
+      );
+    else if ((effectiveIcon === "rate-change" || effectiveIcon === "emode") && iconDirection)
+      right.push(
+        <span key="rate" className="flex h-7 items-center">
+          <PillStub />
+          <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+        </span>,
+      );
+    const rowsN = Math.max(1, left.length, right.length);
+    const leadInPill = effectiveTip === "above" && (
+      <div
+        className="absolute z-20 flex -translate-x-1/2 flex-col items-center"
+        style={{ left: PILL_SPINE_X, bottom: "100%", paddingBottom: 4 }}
+      >
+        <PulsingDot dotClass={dotClass} side="above" />
+        <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
+      </div>
+    );
+    // The spine area is drawing alone; the word stands first on T1's line.
+    // A setting's mark takes the node and keeps the word as its tooltip too.
+    const markEl = pill.mark && (
+      <RevealTip tip={pill.markTip ?? pill.words}>
+        <span
+          role="img"
+          aria-label={pill.markTip ?? pill.words}
+          className="spine-mark"
+          style={{ width: MARK_DISC, height: MARK_DISC }}
+          data-spine-mark={pill.mark}
+        >
+          <SettingGlyph mark={pill.mark} />
+        </span>
+      </RevealTip>
+    );
+    // The word, first on T1's line (event-card.tsx renders it there through
+    // `wordOnly`), the actor's badge before it.
+    const word = (
+      <span
+        aria-hidden="true"
+        className={`spine-pill-word text-sm font-medium leading-5 ${PILL_TONE[pill.tone]}`}
+        data-t1-word=""
+        {...(pill.adverse ? { "data-adverse-word": "" } : {})}
+      >
+        {pill.words}
+      </span>
+    );
+    if (wordOnly)
+      return (
+        <>
+          {shownActor !== "owner" && (
+            <span className="relative inline-block shrink-0" style={{ width: 10, height: 10 }}>
+              <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: 0, left: 0 }} />
+            </span>
+          )}
+          {warningTip ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
+        </>
+      );
+    const pillEl = (
+      <div className="relative z-10 flex h-7 shrink-0 items-center justify-center" style={{ width: 2 * PILL_SPINE_X }}>
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 w-px"
+          style={{ left: PILL_SPINE_X }}
+          data-spine-node=""
+          {...nodeAttrs}
+        />
+        {leadInPill}
+        {markEl}
+      </div>
+    );
+    const cells: ReactNode[] = [];
+    // Every flow runs its own line to the spine at its row's height, in its
+    // side's strand, its warning casing or the neutral service line
+    // (rails-ops decision 0075, points 6-8).
+    for (let k = 0; k < rowsN; k++) {
+      cells.push(
+        <div key={`l${k}`} className="flex min-w-0 justify-end">
+          {left[k]}
+        </div>,
+        <div key={`p${k}`} className="relative flex h-7 items-center">
+          {k === 0 && pill.mark ? (
+            // A setting's mark is the node: its lines run straight to it.
+            <>
+              {left[k] && (
+                <FlankLineEl
+                  line={leftLines[k]}
+                  className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2"
+                  style={{ width: PILL_SPINE_X }}
+                />
+              )}
+              {right[k] && (
+                <FlankLineEl
+                  line={rightLines[k]}
+                  className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2"
+                  style={{ left: PILL_SPINE_X }}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {left[k] && <FlankCurve side="left" line={leftLines[k]} />}
+              {right[k] && <FlankCurve side="right" line={rightLines[k]} />}
+              {/* A station where this row's flows meet the spine, a curve's
+                  radius under the flank's level. */}
+              {(left[k] || right[k]) && (
+                <span
+                  aria-hidden
+                  className="spine-junction"
+                  style={{ left: PILL_SPINE_X + 0.5, top: `calc(50% + ${SPUR_R}px)` }}
+                  data-spine-junction=""
+                />
+              )}
+            </>
+          )}
+          {k === 0 && pillEl}
+        </div>,
+        <div key={`r${k}`} className="flex min-w-0 justify-start">
+          {right[k]}
+        </div>,
+      );
+    }
+    return (
+      <div
+        className={`relative flex w-full flex-col sm:w-auto ${bare ? "" : "pt-4 pb-3 self-stretch"}`}
+        data-prov-exempt=""
+        data-spine-legs={effectiveIcon === "warning" && adverseLegs?.length ? adverseLegs.length : undefined}
+      >
+        <div className="spine-pill-grid">{cells}</div>
+        {!bare && <div className="relative flex-1 max-sm:min-h-9">{spineEl}</div>}
+        {legsEl}
+      </div>
+    );
+  }
+
   // The node: a glyph that states why there is no flow, else the token rows.
   const node: ReactNode = (() => {
     switch (effectiveIcon) {
@@ -1187,6 +1613,16 @@ export function SpineColumn({
           ) : undefined,
         );
       }
+      case "emode":
+        return nodeRow(
+          <Layers size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
+          iconDirection ? (
+            <>
+              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+              <span />
+            </>
+          ) : undefined,
+        );
       case "delegate": {
         // A delegation is a people event, not a rate tweak: iconDirection up
         // = join (setInterestBatchManager), down = leave (removeFromBatch).
@@ -1204,7 +1640,7 @@ export function SpineColumn({
         // pink external-party tint (color-grammar.md §4b) stands alone, with
         // no join/leave badge. Where the event moved tokens, the flow renders
         // and the person glyph rides it as the actor badge instead.
-        return nodeRow(<UserIcon size={T} color="#EC4899" />);
+        return nodeRow(<UserIcon size={T} color="var(--color-pink-500)" />);
       case "mint":
         return nodeRow(<MintIcon size={T} />);
       case "burn":
@@ -1428,7 +1864,7 @@ export function SpineColumn({
 
   return (
     <div
-      className={`flex max-w-full flex-col items-center relative px-1 ${bare ? "" : "pt-4 self-stretch"}`}
+      className={`flex max-w-full flex-col items-center relative px-1 ${bare ? "" : "pt-4 pb-3 self-stretch"}`}
       // The spine carries no receipts of its own (TO-DO-mobile-timeline
       // decision 13): its figures re-state the card's, which carries them.
       // The rate pill on a rate flank echoes the card's rate receipt.
@@ -1486,5 +1922,164 @@ function NodeRow({ left, glyph, right }: { left?: ReactNode; glyph: ReactNode; r
         </>
       )}
     </div>
+  );
+}
+
+/** A flank's line (rails-ops decision 0075, points 6–8): the owner's flow on
+ *  one position side is the rail map's strand in that side's colour; another
+ *  address's act on the position (a warning leg) the map's cased dashes in
+ *  the event's tone; anything else, a service line or a flow whose side the
+ *  family does not state, the thin neutral line. */
+type FlankLine = { strand: RailStrandSide } | { cased: Tone };
+const STRAND_VAR: Record<RailStrandSide, string> = RAIL_STRAND_INK;
+/** The map's casing at the flanks' width (`RAIL_CASED`): its width, the
+ *  border either side, and the ground's dashes inside. */
+const FLANK_CASED = { ...RAIL_CASED.flank, dash: RAIL_CASED.dash, gap: RAIL_CASED.gap } as const;
+
+function FlankLineEl({
+  line,
+  className = "",
+  style,
+  data,
+}: {
+  line?: FlankLine;
+  className?: string;
+  style?: CSSProperties;
+  data?: Record<string, string>;
+}) {
+  if (line && "cased" in line) {
+    const ink = SPINE_COLORS[line.cased];
+    return (
+      <span
+        aria-hidden
+        className={`block ${className.includes("absolute") ? "" : "relative"} ${className}`}
+        style={{ ...style, height: FLANK_CASED.w, backgroundColor: ink }}
+        data-flank-line="cased"
+        {...data}
+      >
+        <span
+          className="absolute inset-x-0"
+          style={{
+            top: FLANK_CASED.edge,
+            bottom: FLANK_CASED.edge,
+            backgroundImage: `repeating-linear-gradient(90deg, var(--spine-ground, var(--background)) 0 ${FLANK_CASED.dash}px, transparent ${FLANK_CASED.dash}px ${FLANK_CASED.dash + FLANK_CASED.gap}px)`,
+            // Anchored to the viewport, so the dashes run on unbroken from the
+            // stub through the pill cell.
+            backgroundAttachment: "fixed",
+          }}
+        />
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className={`block ${className}`}
+      style={{
+        ...style,
+        height: line ? `var(--spine-strand-w, ${RAIL_STRAND.w}px)` : 1,
+        backgroundColor: line ? STRAND_VAR[line.strand] : SPINE_INK,
+      }}
+      data-flank-line={line ? line.strand : "neutral"}
+      {...data}
+    />
+  );
+}
+
+/** A spur's curve: the flank's line runs level from the
+ *  cell's edge, then bends through a quarter circle of `SPUR_R` down into
+ *  the spine, meeting it at the junction. An SVG path, so the strand, the
+ *  neutral line and the cased dashes all follow the bend. */
+export const SPUR_R = 12;
+function FlankCurve({ side, line }: { side: "left" | "right"; line?: FlankLine }) {
+  // The spine's centre (the junction's x) and the flank's level.
+  const cx = PILL_SPINE_X + 0.5;
+  const y = 14;
+  const d =
+    side === "left"
+      ? `M 0 ${y} H ${cx - SPUR_R} A ${SPUR_R} ${SPUR_R} 0 0 1 ${cx} ${y + SPUR_R}`
+      : `M ${2 * PILL_SPINE_X} ${y} H ${cx + SPUR_R} A ${SPUR_R} ${SPUR_R} 0 0 0 ${cx} ${y + SPUR_R}`;
+  const cased = line && "cased" in line;
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute left-0 top-0 overflow-visible"
+      width={2 * PILL_SPINE_X}
+      height={28}
+      fill="none"
+      data-flank-line={cased ? "cased" : line ? line.strand : "neutral"}
+      data-flank-curve={side}
+    >
+      {cased ? (
+        <>
+          <path d={d} stroke={SPINE_COLORS[line.cased]} strokeWidth={FLANK_CASED.w} />
+          <path
+            d={d}
+            stroke="var(--spine-ground, var(--background))"
+            strokeWidth={FLANK_CASED.w - 2 * FLANK_CASED.edge}
+            strokeDasharray={`${FLANK_CASED.dash} ${FLANK_CASED.gap}`}
+          />
+        </>
+      ) : (
+        <path
+          d={d}
+          stroke={line ? STRAND_VAR[line.strand] : SPINE_INK}
+          style={{ strokeWidth: line ? `var(--spine-strand-w, ${RAIL_STRAND.w}px)` : 1 }}
+        />
+      )}
+    </svg>
+  );
+}
+
+/** The line from a flank's icon to the pill column (hidden below 640px, where
+ *  the flanks sit against the column). */
+function PillStub({ line }: { line?: FlankLine }) {
+  return (
+    <FlankLineEl
+      line={line}
+      className="shrink-0 max-sm:hidden"
+      style={{ width: PILL_STUB }}
+      data={{ "data-pill-stub": "" }}
+    />
+  );
+}
+
+/** A flow beside the pill: the figure, the notch pointing to it and the token
+ *  icon, then the line to the pill; mirrored on the right. `notch` false
+ *  draws none (a custody move), a colour draws it in a warning's tone. */
+function PillFlank({
+  side,
+  amount,
+  icon,
+  notch,
+  data,
+  line,
+}: {
+  side: "left" | "right";
+  amount: ReactNode;
+  icon: ReactNode;
+  notch?: string | false;
+  data?: Record<string, string>;
+  line?: FlankLine;
+}) {
+  const arrow = notch === false ? null : <ArrowFromDot direction={side} size={PILL_NOTCH} color={notch} />;
+  return (
+    <span className="flex h-7 items-center" {...data}>
+      {side === "left" ? (
+        <>
+          {amount}
+          {arrow}
+          {icon}
+          <PillStub line={line} />
+        </>
+      ) : (
+        <>
+          <PillStub line={line} />
+          {icon}
+          {arrow}
+          {amount}
+        </>
+      )}
+    </span>
   );
 }

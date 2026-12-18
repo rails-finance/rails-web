@@ -23,6 +23,8 @@ const Q = await import("../../lib/liquity-v2/rail-map.ts");
 const O = await import("../../lib/liquity-v2/rail-one-map.ts");
 const L = await import("../../lib/shared/rail-map/layout.ts");
 const M = await import("../../lib/shared/rail-map/one-map.ts");
+const ST = await import("../../lib/shared/rail-map/one-stretch.ts");
+const EL = await import("../../lib/liquity-v2/trove-event-lines.ts");
 
 const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}` };
 const read = (name) =>
@@ -680,13 +682,18 @@ test("cased acts: the border's tone reaches 3:1 on the canvas and on a band, lig
     for (const c of [...L.RAIL_CANVAS.dark, band.dark]) assert.ok(L.railContrast(t.dark, c) >= 3, `${tone} on ${c}`);
   }
   // A border at least 1.5 at zoom 1, the whole about a line.
-  assert.match(src, /const CASED = \{ w: 5, edge: 1\.5, dash: "6 5" \}/);
+  assert.ok(L.RAIL_CASED.map.edge >= 1.5 && L.RAIL_CASED.map.w === 5);
 });
 
 test("strands: each side's ink reaches 3:1 on its canvas", () => {
-  for (const [side, ink] of Object.entries(L.RAIL_STRAND_INK)) {
-    assert.ok(L.railContrast(ink.light, L.RAIL_CANVAS.light[0]) >= 3, `${side} light`);
-    assert.ok(L.railContrast(ink.dark, L.RAIL_CANVAS.dark[0]) >= 3, `${side} dark`);
+  // The inks are app/globals.css's vars, light on :root then dark on .dark.
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  for (const [side, v] of Object.entries(L.RAIL_STRAND_INK)) {
+    const name = v.match(/^var\((--[a-z-]+)\)$/)[1];
+    const [light, dark] = [...css.matchAll(new RegExp(`${name}: (#[0-9a-fA-F]{6});`, "g"))].map((m) => m[1]);
+    assert.ok(light && dark, side);
+    assert.ok(L.railContrast(light, L.RAIL_CANVAS.light[0]) >= 3, `${side} light`);
+    assert.ok(L.railContrast(dark, L.RAIL_CANVAS.dark[0]) >= 3, `${side} dark`);
   }
 });
 
@@ -772,9 +779,10 @@ test("one map: the redemption tap one curve from level to 45°; a flow meeting a
 });
 
 test("one map: names only on the surface; the gas trunk named along it, the facts in the sheets", () => {
-  // No explainer under Redemptions, none on the gas deposit's lane.
+  // No explainer under Redemptions; the gas deposit's lane carries its name,
+  // the docs' "liquidation reserve" (Miles, 17 Dec 2026).
   assert.ok(!one.texts.some((t) => /lowest rate first|for collateral at/.test(t.text)));
-  assert.ok(one.lanes.filter((l) => l.id.startsWith("gas-deposit:")).every((l) => l.label === ""));
+  assert.ok(one.lanes.filter((l) => l.id.startsWith("gas-deposit:")).every((l) => l.label === "liquidation reserve"));
   // A band's strand names on one centre column, each word by its strand.
   for (const r of ["borrow:weth", "earn:weth", "surplus:weth"]) {
     const t = one.tracks.find((x) => x.route === r);
@@ -795,7 +803,7 @@ test("one map: names only on the surface; the gas trunk named along it, the fact
   assert.equal(one.lanes.find((l) => l.id === "votes").label, "");
   assert.ok(!one.texts.some((t) => /votes direct/.test(t.text)));
   assert.match(oneModel.lanes.votes.note, /LQTY staking votes direct where the PIL initiatives’ 25% of interest goes/);
-  const gas = one.texts.find((t) => t.text === "Gas deposit");
+  const gas = one.texts.find((t) => t.text === "Liquidation reserve");
   assert.equal(gas?.along, "up");
   assert.equal(gas.at[0], one.stations.find((s) => s.id === "gas-pool").at[0]);
   assert.match(oneModel.stations["gas-pool"].blurb, /paid back on close/);
@@ -889,4 +897,254 @@ test("byte-identical: the view model of each fixture equals the one drawn before
     const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m, j._unserved_parties ?? []));
     assert.deepEqual(JSON.parse(JSON.stringify(v)), saved[name], name);
   }
+});
+
+test("the bars' map (ui-jobs 1028): every route leaves the address's bar level with its row and passes under the protocol's; Borrow is two lines, Collateral over Debt, each its asset's icon; no routes out", () => {
+  const j = read("trove-page");
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+  const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
+  const v = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), { bar: true, trove: true });
+  const bar = v.hub.bar;
+  assert.ok(bar && v.wall, "both bars");
+  assert.equal(v.hub.annex, undefined, "no small station");
+  const right = bar.x + bar.w;
+  assert.ok(v.wall.box.x > right, "the protocol's bar right of the address's");
+  const fan = v.tracks.filter(
+    (t) => t.route === "redeem" || t.route === "stake-vote" || /^(borrow|earn|surplus):/.test(t.route),
+  );
+  assert.deepEqual(fan.map((t) => t.route).sort(), [
+    "borrow:weth:collateral",
+    "borrow:weth:debt",
+    "earn:weth",
+    "redeem",
+    "stake-vote",
+    "surplus:weth",
+  ]);
+  for (const t of fan) {
+    const end = t.route.startsWith("surplus:") ? t.points.at(-1) : t.points[0];
+    assert.equal(end[0], right, `${t.route} leaves the bar's right edge`);
+    assert.ok(end[1] > bar.y && end[1] < bar.y + bar.h, `${t.route} on the bar`);
+    assert.ok(end[1] > v.wall.box.y && end[1] < v.wall.box.y + v.wall.box.h, `${t.route} under the protocol's bar`);
+  }
+  const [col, debt] = ["collateral", "debt"].map((s) => v.tracks.find((t) => t.route === `borrow:weth:${s}`));
+  assert.ok(col.points[0][1] < debt.points[0][1], "Collateral over Debt");
+  assert.deepEqual(col.points.at(-1), debt.points.at(-1), "both into the Trove's node");
+  assert.equal(col.select, "route:borrow:weth");
+  assert.equal(debt.select, "route:borrow:weth");
+  assert.deepEqual(
+    v.icons.map((i) => i.symbol),
+    ["WETH", "BOLD"],
+  );
+  for (const id of ["other-addresses", "pools", "dex-swaps"])
+    assert.equal(
+      v.tracks.find((t) => t.route === id),
+      undefined,
+      `no ${id} line`,
+    );
+  assert.equal(v.stations.find((s) => s.id === "troves:weth").label, "Trove");
+  assert.ok(v.size.h >= bar.y + bar.h, "the frame holds the bars");
+});
+
+test("the Trove page's frame (ui-jobs 1028): the bars, Collateral and Debt into the Trove, the Trove's lines leaving the frame; the address's other routes left to the full map", () => {
+  const j = read("trove-page");
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+  const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
+  const whole = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), {
+    bar: true,
+    trove: true,
+  });
+  const { view: v, box } = O.liquityTroveFrame(whole, "weth");
+  assert.deepEqual(v.tracks.map((t) => t.route).sort(), ["borrow:weth:collateral", "borrow:weth:debt"]);
+  assert.equal(v.hub.circles.length, 2);
+  const inBox = ([x, y]) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+  for (const b of [v.hub.bar, v.wall.box]) {
+    assert.ok(b.y > box.y && b.y + b.h < box.y + box.h, "the bars inside the frame, top and foot");
+    assert.ok(b.x >= box.x && b.x + b.w < box.x + box.w);
+  }
+  assert.ok(v.stations.some((s) => s.id === "troves:weth"));
+  for (const gone of ["stability-pool:weth", "coll-surplus:weth", "staking", "initiatives", "redemptions"])
+    assert.equal(
+      v.stations.find((s) => s.id === gone),
+      undefined,
+      `${gone} left to the full map`,
+    );
+  // Each of the Trove's lines runs past the frame's edge: a stub.
+  for (const id of ["liquidations:weth", "surplus:weth"]) {
+    const l = v.lanes.find((x) => x.id === id);
+    assert.ok(l, id);
+    assert.ok(
+      l.points.some((p) => !inBox(p)),
+      `${id} leaves the frame`,
+    );
+  }
+  for (const s of v.stations) assert.ok((s.stops ?? [s.at]).some(inBox), `${s.id} in the frame`);
+  assert.ok(box.w / box.h > 2, "wider than twice its height");
+});
+
+test("the Trove frame spread taller (railOneStretch, Miles 14 Dec 2026): places move from the frame's top, sizes and x stay; 1 leaves the view", () => {
+  const j = read("trove-page");
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+  const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
+  const whole = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), {
+    bar: true,
+    trove: true,
+  });
+  const { view: v, box } = O.liquityTroveFrame(whole, "weth");
+  assert.equal(ST.railOneStretch(v, box.y, 1), v);
+  const k = 1.25;
+  const s = ST.railOneStretch(v, box.y, k);
+  const y = (n) => box.y + (n - box.y) * k;
+  assert.equal(s.hub.bar.y, y(v.hub.bar.y));
+  assert.equal(s.hub.bar.h, v.hub.bar.h * k);
+  assert.equal(s.hub.bar.w, v.hub.bar.w);
+  assert.equal(s.wall.box.h, v.wall.box.h * k);
+  for (const [a, b] of v.tracks.map((t, i) => [t, s.tracks[i]]))
+    assert.deepEqual(
+      b.points,
+      a.points.map(([px, py]) => [px, y(py)]),
+    );
+  const t0 = v.stations.find((x) => x.id === "troves:weth");
+  const t1 = s.stations.find((x) => x.id === "troves:weth");
+  assert.deepEqual(t1.at, [t0.at[0], y(t0.at[1])]);
+  for (const [a, b] of v.icons.map((c, i) => [c, s.icons[i]])) assert.equal(b.at[1], y(a.at[1]));
+  // A level chevron keeps its angle; a slanted one turns steeper.
+  for (const [a, b] of v.lanes.flatMap((l, i) => (l.chevrons ?? []).map((c, n) => [c, s.lanes[i].chevrons[n]]))) {
+    if (a.angle % 180 === 0) assert.equal(b.angle, a.angle);
+    else if (a.angle % 90 !== 0) assert.notEqual(b.angle, a.angle);
+  }
+});
+
+test("the protocol map (ui-jobs 1028): drawn for no address, every branch and line unused, the bar 'Any address', nothing counted", () => {
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer({ status: "ok", rows: [] }), CTX);
+  const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m, []), { bar: true, anyone: true });
+  assert.deepEqual(
+    v.bands.map((b) => b.key),
+    cfg.branches.map((b) => b.key),
+  );
+  for (const b of v.bands) {
+    assert.equal(b.used, false, b.key);
+    assert.equal(b.idleWords, undefined, `${b.key} says nothing of an address`);
+    // The lines carry the assets' icons: the head is the branch's name alone.
+    assert.equal(b.plain, true, b.key);
+    assert.equal(b.title, `${b.symbol} branch`);
+  }
+  assert.equal(v.hub.name, "Any address");
+  assert.ok(v.hub.bar && v.wall, "both bars");
+  assert.equal(v.counts.filter((c) => c.n > 0).length, 0, "no count");
+  for (const t of v.tracks) assert.notEqual(t.look, "own", `${t.route} unused`);
+  // Every route the address map draws is on it.
+  const withRows = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, oneModel, []), { bar: true });
+  assert.deepEqual(
+    [...new Set(v.tracks.map((t) => t.route))].sort(),
+    [...new Set(withRows.tracks.map((t) => t.route))].sort(),
+  );
+});
+
+test("a Trove's expanded view (ui-jobs 1028): its branch drawn, the other branches as stubs off the address's bar, fading, each named and linked", () => {
+  const j = read("trove-page");
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+  const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === "weth") };
+  const stubs = ["wsteth", "reth"].map((key) => ({
+    key,
+    name: `${key} branch`,
+    href: `/m?focus=${key}`,
+    linkText: "View on the map",
+  }));
+  const plain = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, []), { bar: true });
+  const v = O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, []), { bar: true, stubs });
+  const st = v.tracks.filter((t) => t.route.startsWith("stub:"));
+  assert.deepEqual(
+    st.map((t) => t.route),
+    ["stub:wsteth", "stub:reth"],
+  );
+  for (const t of st) {
+    assert.equal(t.inert, true);
+    assert.equal(t.fades, true);
+    assert.equal(t.look, "idle");
+    // From the far end to the address's bar's right edge.
+    assert.ok(t.points[0][0] > t.points[t.points.length - 1][0], "reversed: fades at its far end");
+    assert.equal(t.points[t.points.length - 1][0], v.hub.circles[0].at[0]);
+  }
+  for (const s of stubs) assert.ok(v.texts.some((t) => t.text === s.name && t.link?.href === s.href));
+  // The stubs push Stake & vote down, and without them the map is as it was.
+  const gy = (x) => x.tracks.find((t) => t.route === "stake-vote").points[0][1];
+  assert.ok(gy(v) > gy(plain));
+  assert.equal(plain.tracks.filter((t) => t.route.startsWith("stub:")).length, 0);
+});
+
+test("each Trove event's lines (ui-jobs 1028): every event in both Trove fixtures lands on parts of its Trove's segment, Collateral and Debt each their own; every operation is mapped; the segment draws no counts", () => {
+  for (const [trove, map] of [
+    ["sample", "trove-page"],
+    ["sample2", "trove-page-2"],
+  ]) {
+    const t = JSON.parse(
+      readFileSync(new URL(`../fixtures/liquity-v2-trove-page/${trove}.json`, import.meta.url), "utf8"),
+    );
+    const k = t.collateralType.toLowerCase();
+    const j = read(map);
+    const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+    const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === k) };
+    const { view: framed } = O.liquityTroveFrame(
+      O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), { bar: true, trove: true }),
+      k,
+    );
+    const v = EL.liquityTroveSegment(framed, k);
+    assert.deepEqual(v.counts, []);
+    assert.ok(v.rates.every((r) => r.own === 0));
+    // Collateral and Debt each their own press, each icon on its line.
+    for (const side of ["collateral", "debt"]) {
+      const sel = EL.liquityTroveSide(k, side);
+      assert.equal(v.tracks.filter((x) => x.select === sel).length, 1, sel);
+      assert.equal(v.icons.filter((x) => x.select === sel && x.line === sel).length, 1, sel);
+    }
+    assert.equal(v.tracks.filter((x) => x.select === `route:borrow:${k}`).length, 0);
+    const parts = new Set([
+      "holder",
+      ...v.tracks.map((x) => x.select),
+      ...v.rates.map((x) => x.select),
+      ...v.lanes.map((x) => x.select),
+    ]);
+    for (const e of t.timeline.events) {
+      const lines = EL.liquityEventLines(e.context.data.operation, k);
+      assert.ok(lines.length, `${trove}: ${e.context.data.operation} mapped`);
+      // A redemption or liquidation names its line's `hit:` and `lane:`
+      // selects; the segment draws one of them.
+      const twin = (l) => l.replace(/^(hit|lane):/, (_, p) => (p === "hit" ? "lane:" : "hit:"));
+      for (const line of lines) assert.ok(parts.has(line) || parts.has(twin(line)), `${trove}: ${line} on the segment`);
+    }
+  }
+  for (const op of [
+    "openTrove",
+    "closeTrove",
+    "adjustTrove",
+    "adjustTroveInterestRate",
+    "applyPendingDebt",
+    "liquidate",
+    "redeemCollateral",
+    "openTroveAndJoinBatch",
+    "setInterestBatchManager",
+    "removeFromBatch",
+    "transferTrove",
+    "setBatchManagerAnnualInterestRate",
+    "adjustZombieTrove",
+    "adjustUnredeemableZombieTrove",
+  ])
+    assert.ok(EL.LIQUITY_EVENT_LINE_OPS.includes(op), op);
+  assert.deepEqual(EL.liquityEventLines("somethingNew", "weth"), []);
+  // A redemption filters under the line's select redeemed or not.
+  assert.deepEqual(EL.liquityEventLines("redeemCollateral", "WETH"), [
+    "hit:from-redemptions:weth",
+    "lane:from-redemptions:weth",
+  ]);
+  assert.equal(EL.liquityLineName("hit:from-redemptions:weth"), "Redemption");
+  // Opening and closing move the liquidation reserve on its lane.
+  assert.ok(EL.liquityEventLines("openTrove", "weth").includes("lane:gas-deposit:weth"));
+  assert.ok(EL.liquityEventLines("closeTrove", "weth", { debt: true }).includes("lane:gas-deposit:weth"));
+  assert.ok(!EL.liquityEventLines("adjustTrove", "weth").includes("lane:gas-deposit:weth"));
+  // An adjust lands on the sides it moved; one that names neither, on both.
+  assert.deepEqual(EL.liquityEventLines("adjustTrove", "WETH", { debt: true }), ["route:borrow:weth:debt"]);
+  assert.deepEqual(EL.liquityEventLines("adjustTrove", "weth"), [
+    "route:borrow:weth:collateral",
+    "route:borrow:weth:debt",
+  ]);
 });

@@ -1,0 +1,280 @@
+"use client";
+
+// The position first view's shell: a position's page
+// opened for a reader new to its protocol, on the page background with no
+// raised card. Top to bottom: the headline (the headlines and the glance at
+// their right, the summary beside the figures, the info bar) and the map row. The
+// heading's words (protocol, market, ID, the ⋯ menu) go to the position
+// heading (position-heading.tsx), which draws them. The shell owns the layout and its values (`FIRST_VIEW` in
+// lib/shared/ui-grammar.ts); the family's `FirstViewSlots` (./slots.ts)
+// carry the figures and words.
+
+import { Fragment, type ReactNode } from "react";
+import { Box } from "lucide-react";
+import { FIRST_VIEW, TONE } from "@/lib/shared/ui-grammar";
+import { LatestPrices } from "@/components/shared/latest-prices";
+import { PositionCardMeta } from "@/components/shared/position-card-meta";
+import { RevealTip } from "@/components/shared/reveal-tip";
+import { PlainSectionsContext, usePositionCardIdentity } from "@/components/shared/position-card-edge";
+import { usePublishProtocolRowWords } from "@/components/shared/position-card-strip";
+import { FirstViewHueContext } from "@/components/shared/first-view/hue";
+import type {
+  FirstViewFigure,
+  FirstViewGlance,
+  FirstViewOutcome,
+  FirstViewHeadline,
+  FirstViewSlots,
+} from "@/components/shared/first-view/slots";
+import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
+
+// check:prov reads this.
+const PROV_EXEMPT =
+  "the shared first view's shell (ui-jobs 1033): it draws each family's values as given, and a value's receipt rides in its node";
+
+/** A value or heading that explains itself: a press opens the tip. With no
+ *  tip, the words alone. */
+export function Tipped({
+  tip,
+  label,
+  children,
+  className,
+}: {
+  tip?: string;
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  if (!tip) return <>{children}</>;
+  return (
+    <RevealTip
+      tip={tip}
+      label={`${label}. ${tip}`}
+      wrap
+      focusable
+      className={`rounded-sm focus-ring ${className ?? ""}`}
+    >
+      <span className="cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline">
+        {children}
+      </span>
+    </RevealTip>
+  );
+}
+
+/** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
+ *  scale, the first the whole track, and a mark on the second's row. */
+function Glance({ glance }: { glance: FirstViewGlance }) {
+  const { share, mark } = glance;
+  return (
+    <div data-first-view-eyeball="">
+      <div className="text-sm text-rb-500">
+        <Tipped tip={glance.tip} label={glance.label}>
+          {glance.label}
+        </Tipped>
+      </div>
+      <div className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`} aria-hidden>
+        <div className="h-3 rounded-sm bg-blue-500" style={{ opacity: share == null ? 0.3 : 1 }} />
+        <div className="relative h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60">
+          {share != null && (
+            <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
+          )}
+          {mark != null && (
+            <div
+              className="absolute -inset-y-1 w-0.5 rounded-full bg-orange-500 dark:bg-orange-400"
+              style={{ left: `calc(${mark * 100}% - 1px)` }}
+              data-first-view-eyeball-max=""
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const OUTCOME_INK: Record<FirstViewOutcome["tone"], string> = {
+  muted: TONE.muted.text,
+  danger: TONE.danger.text,
+  caution: TONE.caution.text,
+};
+
+/** A closed position's outcome in the glance's place (Miles, 17 Dec 2026):
+ *  how it ended, the day under it. */
+function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
+  return (
+    <div data-first-view-outcome={o.tone}>
+      <div className="text-sm text-rb-500">
+        <Tipped tip={o.tip} label={o.label}>
+          {o.label}
+        </Tipped>
+      </div>
+      <div className={`mt-1 text-3xl font-bold sm:text-4xl ${OUTCOME_INK[o.tone]}`}>{o.word}</div>
+      {o.date && <div className="mt-1 text-sm tabular-nums text-rb-500">{o.date}</div>}
+    </div>
+  );
+}
+
+/** A headline (Miles, 14 Dec 2026): the amount large with its asset, its
+ *  dollar value under it. */
+function Headline({ headline: h }: { headline: FirstViewHeadline }) {
+  return (
+    <div className="min-w-0" data-first-view-headline={h.hook}>
+      <div className="text-sm text-rb-500">
+        <Tipped tip={h.tip} label={h.label}>
+          {h.label}
+        </Tipped>
+      </div>
+      <div className="mt-1 flex items-center gap-2.5">
+        <span
+          className={`text-3xl font-bold tabular-nums sm:text-4xl ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
+        >
+          {h.value}
+        </span>
+        {h.assets}
+      </div>
+      {h.usd != null && (
+        <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
+      )}
+    </div>
+  );
+}
+
+function Figure({ figure: f }: { figure: FirstViewFigure }) {
+  return (
+    <div className="min-w-0" data-first-view-figure={f.label}>
+      <div className="text-xs text-rb-500">
+        <Tipped tip={f.tip} label={f.label}>
+          {f.label}
+        </Tipped>
+      </div>
+      <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+    </div>
+  );
+}
+
+/** A label inside a sentence: lower-cased, an initialism kept ("LTV"). */
+const inSentence = (label: string) =>
+  /^[A-Z]{2,}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+
+/** One "a, b and c" from the parts. */
+function listed(parts: ReactNode[]): ReactNode {
+  return parts.map((p, i) => (
+    <Fragment key={i}>
+      {i > 0 && (i === parts.length - 1 ? " and " : ", ")}
+      {p}
+    </Fragment>
+  ));
+}
+
+/** The shared summary (Miles, 15 Dec 2026: "shared with overrides"): the
+ *  position in words from its slots, its headlines and its first two
+ *  figures. A family passes `summary` to say more. */
+export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
+  const { heading, headlines, figures, noun } = slots;
+  const unit = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
+  const held = headlines.map((h) => (
+    <Fragment key={h.hook}>
+      {h.said ?? h.value} of {inSentence(h.label)}
+    </Fragment>
+  ));
+  const said = figures.slice(0, 2).map((f, i) => (
+    <Fragment key={f.label}>
+      {i === 0 ? "Its" : "its"} {inSentence(f.label)} is {f.value}
+    </Fragment>
+  ));
+  return (
+    <>
+      This {unit} on {heading.protocol.label}
+      {heading.market ? ` (${heading.market.label})` : ""}
+      {held.length > 0 ? <> holds {listed(held)}.</> : "."}
+      {said.length > 0 && <> {listed(said)}.</>}
+    </>
+  );
+}
+
+export function FirstView({ slots }: { slots: FirstViewSlots }) {
+  const { heading, glance, outcome, headlines, summary, note, figures, foot, map } = slots;
+  // The position's hue for the events list's spine, read here: inside the
+  // plain sections the identity is null.
+  const hue = usePositionCardIdentity()?.hue ?? null;
+  // The heading's words to the position heading.
+  usePublishProtocolRowWords({
+    protocol: heading.protocol,
+    market: heading.market,
+    id: heading.id,
+    name: heading.name,
+    menu: heading.menu,
+  });
+  return (
+    <PlainSectionsContext.Provider value={true}>
+      <FirstViewHueContext.Provider value={hue}>
+        <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
+          {/* The headline: the headlines large, the glance at their right over
+            the figures; under them the summary with the figures at its right
+            (Miles, 14 and 18 Dec 2026); then the info bar. */}
+          <div className="space-y-10">
+            <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
+              <div className={FIRST_VIEW.headlinePair}>
+                {headlines.map((h) => (
+                  <Headline key={h.hook} headline={h} />
+                ))}
+              </div>
+              {(outcome || glance) && (
+                <div className={FIRST_VIEW.glanceCell}>
+                  {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
+                </div>
+              )}
+            </div>
+            <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
+              <div className="max-w-3xl">
+                <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+                  {summary ?? <FirstViewSummary slots={slots} />}
+                </p>
+                {note && (
+                  <div className="mt-3" data-first-view-note="">
+                    {note}
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
+                {figures.map((f) => (
+                  <Figure key={f.label} figure={f} />
+                ))}
+              </div>
+            </div>
+            {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
+              read's block and the price strip at the left, the activity
+              counters at the right. */}
+            <div
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
+              data-first-view-foot=""
+            >
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {foot.readBlock != null && (
+                  <Tipped tip="The block this page is read at." label="Block">
+                    <span className="flex items-center gap-1.5 tabular-nums">
+                      <Box className="size-3.5" aria-hidden />
+                      {foot.readBlock.toLocaleString("en-US")}
+                    </span>
+                  </Tipped>
+                )}
+                <span className="flex items-center" data-position-strip="">
+                  <LatestPrices
+                    assets={foot.prices.assets}
+                    reason={foot.prices.reason}
+                    bare
+                    iconOnly
+                    subject={foot.prices.subject}
+                    {...(foot.prices.at ? { at: foot.prices.at } : {})}
+                  />
+                </span>
+              </span>
+              {foot.counters && <PositionCardMeta {...foot.counters} />}
+            </div>
+          </div>
+
+          {/* The map, with what is pressed on it at the right. */}
+          {map}
+        </div>
+      </FirstViewHueContext.Provider>
+    </PlainSectionsContext.Provider>
+  );
+}

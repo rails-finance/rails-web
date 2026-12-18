@@ -7,6 +7,7 @@ export type TimelineDisplayKey =
   | "showInterestRates"
   | "showMarketNotes"
   | "showTxHashes"
+  | "showEventTimes"
   | "followChart"
   | "figuresFirst"
   | "showPethAccountLinks";
@@ -24,10 +25,14 @@ export interface TimelineDisplayState {
    * (rails-ops TO-DO-ui-jobs items 118, 399). Off hides every note; nothing
    * else changes. */
   showMarketNotes: boolean;
-  /** "Transaction hashes" in Display (ui-jobs 294): each timeline card's
-   *  number pill shows its transaction's short hash in place of the number.
-   *  Off by default. The event page's pill keeps the number. */
+  /** "Transaction hashes" in Display (ui-jobs 294): the timeline row's
+   *  transaction column, from 640px, the short hash left of the event number.
+   *  Off by default. */
   showTxHashes: boolean;
+  /** "Date and time" in Display: the timeline row's date
+   *  column, from 640px, each row's full date and time left of the
+   *  transaction column. Off by default. */
+  showEventTimes: boolean;
   /** "Follows chart", the sync button's lock beside the timeline's Display (ui-jobs
    *  305): the timeline is cut at the Lifetime flows cursor wherever it goes.
    *  Off by default. Set through the page's flow-focus store, which the
@@ -52,6 +57,7 @@ const DEFAULTS = {
   showInterestRates: false,
   showMarketNotes: true,
   showTxHashes: false,
+  showEventTimes: false,
   followChart: false,
   figuresFirst: false,
   showPethAccountLinks: true,

@@ -4,23 +4,13 @@
 // 270, 246): its ID with a copy, its NFT, and a link to its page. They left
 // the card's header, where each was a 12px icon.
 
-import { useState } from "react";
 import { Image as ImageIcon, Link2 } from "lucide-react";
+import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import { Icon } from "@/components/icons/icon";
 import { shortPositionId } from "@/lib/shared/position-name";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { positionLink } from "@/lib/shared/position-link";
-
-function useCopied(): [string | null, (key: string, value: string) => void] {
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = (key: string, value: string) => {
-    void navigator.clipboard.writeText(value).then(() => {
-      setCopied(key);
-      setTimeout(() => setCopied(null), 1500);
-    });
-  };
-  return [copied, copy];
-}
+import { nftSiteName } from "@/lib/utils/nft-utils";
 
 export function TroveMenuRows({
   troveId,
@@ -28,7 +18,8 @@ export function TroveMenuRows({
   pagePath,
 }: {
   troveId: string;
-  /** The Trove NFT's marketplace page, when the family knows its contract. */
+  /** The Trove NFT's page: Etherscan's for Liquity V2, a fork's
+   *  marketplace page; null where the family does not know its contract. */
   nftUrl: string | null;
   /** The Trove page's path, copied as a full link. */
   pagePath: string;
@@ -46,7 +37,7 @@ export function TroveMenuRows({
         <ToolsMenuItem
           icon={<ImageIcon size={16} />}
           title="Trove NFT"
-          subtitle="Open it on OpenSea"
+          subtitle={`Open it on ${nftSiteName(nftUrl)}`}
           onClick={() => window.open(nftUrl, "_blank", "noopener")}
         />
       )}
@@ -57,5 +48,50 @@ export function TroveMenuRows({
         onClick={() => copy("link", positionLink(pagePath))}
       />
     </>
+  );
+}
+
+/** The rows of the first view's ⋯ menu (`FirstViewMenuRows`): the Trove's
+ *  status, ID and save, its NFT, and the page's link. */
+export function TroveHeadingMenuRows({
+  wallet,
+  troveId,
+  status,
+  nftUrl,
+  pagePath,
+  identityText,
+  name,
+}: {
+  wallet: string | null;
+  troveId: string;
+  status: "open" | "closed" | "liquidated";
+  nftUrl: string | null;
+  pagePath: string;
+  identityText: () => string;
+  name: string;
+}) {
+  return (
+    <FirstViewMenuRows
+      noun="Trove"
+      status={{
+        key: status,
+        word: status === "open" ? "Open" : status === "liquidated" ? "Liquidated" : "Closed",
+        tone: status === "open" ? "live" : status === "liquidated" ? "danger" : "muted",
+      }}
+      wallet={wallet}
+      id={{ full: troveId, short: shortPositionId(troveId) }}
+      pagePath={pagePath}
+      identityText={identityText}
+      name={name}
+    >
+      {nftUrl && (
+        <ToolsMenuItem
+          icon={<ImageIcon size={16} />}
+          title="Trove NFT"
+          subtitle={`Open it on ${nftSiteName(nftUrl)}`}
+          onClick={() => window.open(nftUrl, "_blank", "noopener")}
+        />
+      )}
+    </FirstViewMenuRows>
   );
 }

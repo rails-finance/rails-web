@@ -13,9 +13,10 @@
 // That geometry is EventCard's outer geometry, deliberately: the same
 // `--card-pad`, the same `.spine-row` shell and spine cell, the same header-
 // panel / body-panel surfaces and chevron, and the `bg-note` ground that reads
-// as a different KIND of row before the glyph does. The node then lands on the
-// same vertical line as the cards' own, which is the whole point of giving
-// these rows a node at all.
+// as a different KIND of row before the glyph does. On a timeline (`seg`) the
+// row is plain on the timeline's ground between hairlines, as an event's is.
+// The node then lands on the same vertical line as the cards' own, which is
+// the whole point of giving these rows a node at all.
 //
 // The shell owns the geometry, the disclosure control and its keyboard
 // handling, and the row's own <ProvReceiptsScope>, so the provenance inspector
@@ -100,7 +101,7 @@ export function NoteRowShell({
         <div className="spine-content">
           {/* ── Header panel — what the row states at rest ──────────────── */}
           <div
-            className={`overflow-visible rounded-xl bg-note ${open ? "rounded-b-none" : ""}${seg ? " spine-t1 max-sm:bg-transparent" : ""}`}
+            className={`overflow-visible rounded-xl ${seg ? "spine-t1" : `bg-note ${open ? "rounded-b-none" : ""}`}`}
           >
             <div
               className={`group/evt cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-500${seg ? " disc-row disc-row-slow pointer-events-auto" : ""}`}
@@ -111,15 +112,16 @@ export function NoteRowShell({
                 // From 640px: 56px tall, the marks row's height, so every note
                 // row stands the same height whichever shape it is
                 // (note-gap.tsx). Under it: the caption, centred on the spine
-                // on the page's ground — the words, a dot, the date, the chevron.
+                // on the page's ground — the date alone, as an event row's
+                // phone caption carries no words.
                 <div className="flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 sm:pr-[52px]">
                   <span
                     className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs leading-5 max-sm:flex-wrap max-sm:justify-center max-sm:px-2 sm:contents"
                     style={{ backgroundColor: "var(--spine-ground, var(--background))" }}
                     data-note-caption=""
                   >
-                    {header}
-                    <span className="inline-flex items-center self-center max-sm:order-last" data-evt-head-chev="">
+                    <span className="contents max-sm:hidden">{header}</span>
+                    <span className="inline-flex items-center self-center max-sm:hidden" data-evt-head-chev="">
                       <DiscChevron isOpen={open} />
                     </span>
                     {/* The date stays whole: under 640px the caption wraps
@@ -147,7 +149,7 @@ export function NoteRowShell({
           {open && (
             <div
               id={panelId}
-              className={`cursor-auto rounded-b-xl bg-note${seg ? " spine-body max-sm:mt-2 max-sm:rounded-t-xl" : ""}`}
+              className={`cursor-auto rounded-b-xl${seg ? " spine-body max-sm:mt-2 max-sm:rounded-t-xl" : " bg-note"}`}
               data-row-body=""
             >
               {children}

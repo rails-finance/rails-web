@@ -269,6 +269,10 @@ placeholders:
     rounding: count
     means: |-
       The owner's transactions.
+  liq_threshold:
+    rounding: pct_plain
+    means: |-
+      The account's liquidation threshold, its collateral's thresholds weighted by value.
 
 group_words:
   happened: |-
@@ -530,6 +534,50 @@ position_words:
     Its record holds one transaction by the owner.
   tx_none: |-
     The liquidations are its only recorded events.
+  # ── The position page's first view: its headings, and
+  # the tip each one opens ──
+  first_view_protocol: |-
+    Aave V3
+  first_view_tip_protocol: |-
+    Aave V3 lends from shared pools: an account supplies assets as collateral and borrows others against them.
+  first_view_market_label: |-
+    {market} market
+  first_view_tip_market: |-
+    Each Aave V3 market is a separate Pool with a separate health factor. This account is in {market}.
+  first_view_glance: |-
+    At a glance
+  first_view_tip_glance: |-
+    The collateral's value in blue and the debt in green, on one scale.
+  first_view_tip_glance_threshold: |-
+    Collateral value in blue, debt in green. The orange mark is the {liq_threshold} liquidation threshold: a health factor of 1.
+  first_view_map_tip: |-
+    A map of this account's activity: from the wallet into the {market} market's Pool and back.
+  first_view_full_map: |-
+    Open the full Aave V3 map
+  first_view_map_unread: |-
+    This account's activity could not be read.
+  first_view_events: |-
+    Position events
+  first_view_events_none: |-
+    No activity read for this position.
+  first_view_supply_events: |-
+    Supply events
+  first_view_borrow_events: |-
+    Borrow events
+  first_view_line_none: |-
+    No activity on this line for this position.
+  first_view_full_timeline: |-
+    The full activity timeline
+  first_view_map_label: |-
+    {protocol} rail map
+  first_view_status_open: |-
+    Open
+  first_view_status_closed: |-
+    Closed
+  first_view_status_liquidated: |-
+    Liquidated
+  first_view_status_unread: |-
+    Not loaded
 
 # Sentences more than one template says.
 shared_sentences:

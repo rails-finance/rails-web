@@ -29,6 +29,7 @@ import Link from "next/link";
 import type { MouseEvent } from "react";
 
 import { RailsGlyphFull } from "@/components/nav/rails-glyph";
+import { RAIL } from "@/lib/shared/ui-grammar";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SearchLauncher } from "@/components/shared/front-door-search";
 import { toggleWalletPanel, useWalletPanelOpen } from "@/components/nav/wallet-panel";
@@ -44,15 +45,17 @@ export function BrandRail() {
   return (
     <>
       {/* Fixed, so the mark holds the top of the viewport and the foot cluster
-          the bottom however far the page scrolls. `pt-4` is the same air the
-          top bar used to give the glyph. z-40 ties with the header; the rail is later in the
+          the bottom however far the page scrolls. The top stack's sizes are
+          `RAIL` (lib/shared/ui-grammar.ts): the wallet heading levels its
+          facehash with the toggle from them. z-40 ties with the header; the rail is later in the
           document, so its glyph stays clickable under the header's full-width
           box. */}
       <aside
         aria-label="Rails"
         data-anatomy="H1"
         onClick={onRail}
-        className={`fixed inset-y-0 left-0 z-40 hidden w-14 flex-col items-center justify-between bg-raised pb-3 pt-4 md:flex ${
+        style={{ paddingTop: RAIL.top }}
+        className={`fixed inset-y-0 left-0 z-40 hidden w-14 flex-col items-center justify-between bg-raised pb-3 md:flex ${
           panelOpen ? "cursor-w-resize" : "cursor-e-resize"
         }`}
       >
@@ -60,14 +63,18 @@ export function BrandRail() {
             panel opens beside it; the toggle under it opens and closes the
             panel (ui-jobs 514). The beta badge is per explorer
             (ui-jobs 1036). */}
-        <div className="flex flex-col items-center gap-3.5">
+        <div className="flex flex-col items-center" style={{ gap: RAIL.gap }}>
           <Link
             href="/"
             className="flex flex-col items-center rounded-lg text-foreground focus-ring"
             aria-label="Rails home"
             data-rail-home=""
           >
-            <span className="flex h-[38px] w-[38px] items-center justify-center" data-rail-mark="">
+            <span
+              className="flex items-center justify-center"
+              style={{ width: RAIL.mark, height: RAIL.mark }}
+              data-rail-mark=""
+            >
               <RailsGlyphFull className="h-auto w-[32.4px]" />
             </span>
           </Link>

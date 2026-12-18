@@ -7,11 +7,12 @@
 // page's h1 and, under it, lines the caller fills. The caller's controls take
 // the right end.
 //
-// On a position page (`PositionWalletHeading`) the h1 is the address menu's
-// trigger, the address kind sits beside it, and under it the trail (H13.4):
-// the menu of the wallet's positions on Rails (H13.2), the protocol, and the
-// position the card names. The facehash links to the wallet dashboard.
-// Tools takes the right end where the page passes it.
+// On a position page (`PositionWalletHeading`; Miles's mock of
+// 18 Dec 2026) the wallet group: the facehash on the cards' sidebar column,
+// the small address (its menu's trigger) and its kind over the protocol's
+// mark and name; under it the position's heading, the page's h1
+// (position-heading.tsx). The facehash links to the wallet dashboard. Tools
+// takes the right end where the page passes it.
 //
 // Under the heading every page holds one row (`HeadingRow`, H7; Miles, 25
 // Nov 2026, ui-jobs 856), 38px tall whether or not anything stands in it,
@@ -23,16 +24,35 @@
 // inspector is reachable on a view that never resolves; the wallet joins it
 // when the page knows it (an id-keyed page learns its owner from the read).
 
+import {
+  HEADER_GROUP,
+  HEADER_STAGES,
+  HEADING,
+  HEADING_PROTOCOL,
+  holdsLarge,
+  HOVER_ROW,
+  type HeaderStage,
+} from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
-import { WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
+import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
-import { WalletPositionsMenu, type TrailInput } from "@/components/shared/wallet-positions-menu";
-import { SkeletonBar } from "@/components/shared/skeleton-card";
+import type { TrailInput } from "@/components/shared/wallet-positions-menu";
+import { HeaderBand } from "@/components/shared/header-band";
+import { PositionTitle, ProtocolName, usePositionHeading } from "@/components/shared/position-heading";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
@@ -40,27 +60,55 @@ import { fetchAddressKind, type AddressKind } from "@/lib/api/fetch-address-kind
 import { ProtocolGlyph, ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { managerProv } from "@/lib/shared/manager-provenance";
-import {
-  usePositionCardMenu,
-  usePositionCardName,
-  useRegisterPositionTrail,
-} from "@/components/shared/position-card-strip";
-import { positionCrumb } from "@/lib/shared/position-name";
+import { usePublishHeadingWallet, useRegisterPositionTrail } from "@/components/shared/position-card-strip";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
-/** The facehash at 28px below md and 40px from md. */
-function face(address: string) {
+/** The facehash at `HEADING.face`'s two sizes, below md and from md. */
+function face(address: string, wide: number = HEADING.face.wide) {
   return (
     <>
       <span className="flex md:hidden">
-        <Facehash address={address} size={28} />
+        <Facehash address={address} size={HEADING.face.phone} />
       </span>
       <span className="hidden md:flex">
-        <Facehash address={address} size={40} />
+        <Facehash address={address} size={wide} />
       </span>
     </>
+  );
+}
+
+/** The facehash, linking to the wallet dashboard where given, or its
+ *  placeholder while the page has not read the wallet. */
+export function HeadingFace({
+  address,
+  dashboard,
+  size,
+}: {
+  address?: string | null;
+  dashboard?: string;
+  /** From md, px; `HEADING.face.wide` by default. */
+  size?: number;
+}) {
+  return address && dashboard ? (
+    <Link
+      href={dashboard}
+      prefetch={false}
+      aria-label="Wallet dashboard"
+      title="Wallet dashboard"
+      className="flex shrink-0 rounded-[9px] focus-ring max-md:rounded-md"
+      data-wallet-facehash-link=""
+    >
+      {face(address, size)}
+    </Link>
+  ) : address ? (
+    <span className="flex shrink-0">{face(address, size)}</span>
+  ) : (
+    <span
+      className={`block ${HEADING.faceBox} shrink-0 rounded-md bg-rb-300/40 md:rounded-[9px] dark:bg-rb-700/40`}
+      aria-hidden
+    />
   );
 }
 
@@ -89,34 +137,20 @@ export function WalletHeading({
 } & { [k: `data-${string}`]: string | undefined }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${className}`} {...data}>
-      {/* Below md a grid (Miles, 26 Nov 2026, ui-jobs 856): a 28px facehash
+      {/* Below md a grid (Miles, 26 Nov 2026, ui-jobs 856): the smaller facehash
           beside the name line, and the lines under both from the column's
           left edge, so the trail takes the whole width. From md the 40px
           facehash beside the name block, the 21px gap putting the block on
           the cards' content edge: the 40px bar, the card's 1px border and
           its 20px padding. */}
-      <div className="grid min-w-0 flex-auto basis-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:basis-auto md:flex md:gap-[21px]">
-        {address && dashboard ? (
-          <Link
-            href={dashboard}
-            prefetch={false}
-            aria-label="Wallet dashboard"
-            title="Wallet dashboard"
-            className="flex shrink-0 rounded-[9px] focus-ring max-md:rounded-md"
-            data-wallet-facehash-link=""
-          >
-            {face(address)}
-          </Link>
-        ) : address ? (
-          <span className="flex shrink-0">{face(address)}</span>
-        ) : (
-          <span
-            className="block size-7 shrink-0 rounded-md bg-rb-300/40 md:size-10 md:rounded-[9px] dark:bg-rb-700/40"
-            aria-hidden
-          />
-        )}
-        <div className="contents md:flex md:min-w-0 md:flex-col md:gap-0.5">
-          <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-rb-500">
+      <div
+        className={`${HOVER_ROW} grid min-w-0 flex-auto basis-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:basis-auto md:flex md:items-start ${HEADING.gap}`}
+      >
+        <HeadingFace address={address} dashboard={dashboard} />
+        {/* From md the name line as tall as the facehash, centred on it
+            (Miles, 14 Dec 2026), the lines under both. */}
+        <div className="contents md:flex md:min-w-0 md:flex-col">
+          <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-rb-500 md:min-h-10">
             {title}
           </div>
           {lines && <div className="col-span-2 flex min-w-0 flex-col gap-0.5">{lines}</div>}
@@ -141,7 +175,7 @@ export function HeadingRow({
 }) {
   return (
     <div
-      className="mt-2 flex min-h-[38px] flex-wrap items-center justify-between gap-x-2 gap-y-1"
+      className={`mt-2 flex ${HEADING.row} flex-wrap items-center justify-between gap-x-2 gap-y-1`}
       data-anatomy="H7"
       data-heading-row=""
     >
@@ -305,6 +339,9 @@ export interface PositionOwner {
   /** True while a page that reads its owner on the client waits for that
    *  read: the positions line shows a bar until it settles. */
   pending?: boolean;
+  /** False on a page whose card will not publish the position's name (a
+   *  refused or failed read): the large heading holds no empty line for it. */
+  titleReserve?: boolean;
   /** The page's chain, which a contract's tip names ("a program on Base"); the tip says Ethereum
    *  where omitted. */
   chain?: ChainId;
@@ -331,7 +368,7 @@ export interface PositionOwner {
    *  Polaris's pETH account (ui-jobs 865). With them a page that passes
    *  `href` draws the menu, and carries that link as one of these rows. */
   menuItems?: WalletMenuItem[];
-  /** The family's inputs to the trail (H13.4): its positions where the
+  /** The family's inputs to the position heading: its positions where the
    *  summary does not count its chain, and its protocol's map (ui-jobs 944). */
   trail?: TrailInput;
 }
@@ -342,12 +379,12 @@ export function PositionWalletHeading({
   tools,
   page = "position",
   className,
-  onCrumb,
+  stage = "full",
 }: {
   owner: PositionOwner;
-  /** Told whether the trail found the page's protocol (H13.4). */
-  onCrumb?: (found: boolean) => void;
-  /** What the page is, for the trail (H13.4). */
+  /** The fixed header's stage (`HEADER_STAGES`); `full` by default. */
+  stage?: HeaderStage;
+  /** What the page is, for the position heading. */
   page?: TrailPage;
   className?: string;
   /** The page's explorer: the chain of the address kind, and the default for
@@ -364,12 +401,23 @@ export function PositionWalletHeading({
   // A wallet is its address menu (ui-jobs 271); a vault or a page that links
   // the address elsewhere (PWN's other side) keeps the pill.
   const plain = !owner.vault && (!owner.href || (owner.menuItems?.length ?? 0) > 0);
-  // The detail card's name, as the trail's last crumb.
-  const card = usePositionCardName();
-  const cardMenu = usePositionCardMenu();
-  const position = card && owner.wallet ? positionCrumb(card.name, owner.wallet, card.chainName) : null;
-  // The trail names the position on a position page: the card leaves it out.
+  // The address draws its menu at every width; the card's ⋮ or the first
+  // view's ⋯ carries its copy and save on a touch screen as well.
+  usePublishHeadingWallet(owner.wallet, bookmark);
+  const menuWallet = useMemo(
+    () => (owner.wallet ? { wallet: owner.wallet, bookmark } : null),
+    [owner.wallet, bookmark],
+  );
+  // The position heading names the position on a position page: the card
+  // leaves its name, its pill and its ⋮ to it.
   useRegisterPositionTrail(page === "position" && !!owner.wallet);
+  const h = usePositionHeading({
+    wallet: owner.wallet,
+    page,
+    searchedName: owner.searchedName,
+    trail: owner.trail,
+    titleReserve: owner.titleReserve,
+  });
   const pill = owner.wallet ? (
     plain ? (
       <WalletMenu
@@ -377,8 +425,9 @@ export function PositionWalletHeading({
         ensName={owner.ensName ?? null}
         searchedName={owner.searchedName}
         bookmark={bookmark}
-        heading
+        compact
         items={owner.menuItems}
+        extraRows={h.positionsRows ?? undefined}
       />
     ) : (
       <WalletPill
@@ -389,58 +438,90 @@ export function PositionWalletHeading({
         vault={owner.vault}
         href={owner.href}
         hrefLabel={owner.hrefLabel}
-        heading
+        bare
       />
     )
   ) : null;
-  return (
-    <WalletHeading
+  const v = HEADER_STAGES[stage];
+  // One ⋯ mounts: on the line that shows the position's words, which in
+  // `scroll` turns with the root's `data-header-compact` (header-band.tsx).
+  const root = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const row = root.current;
+    if (stage !== "scroll" || !row) return;
+    const read = () => setCompact(row.dataset.headerCompact !== undefined);
+    read();
+    const seen = new MutationObserver(read);
+    seen.observe(row, { attributes: true, attributeFilter: ["data-header-compact"] });
+    return () => seen.disconnect();
+  }, [stage]);
+  const menuSmall = v.small === "shown" || (v.small === "in" && compact);
+  const face = (
+    <HeadingFace
       address={owner.wallet}
       dashboard={
         owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
       }
-      className={className}
+      size={HEADING.face.wide}
+    />
+  );
+  const address = (
+    <div className={HEADING_PROTOCOL.addressLine}>
+      {pill && owner.prefix}
+      {pill && (owner.wrap ? owner.wrap(pill) : pill)}
+      {owner.wallet && chainId != null && (
+        <AddressKindLabel
+          wallet={owner.wallet}
+          chainId={chainId}
+          chainName={owner.chain != null ? CHAINS[owner.chain].name : undefined}
+        />
+      )}
+      {owner.wallet && <HolderLabelTag wallet={owner.wallet} chainId={chainId} className="" />}
+      {owner.extra}
+    </div>
+  );
+  // The page's h1 where the large heading is not shown or none is drawn; an
+  // event page's is the event's title.
+  const line = (
+    <ProtocolName
+      h={h}
+      stage={v}
+      withMenu={menuSmall}
+      asTitle={page !== "event" && (!holdsLarge(v.large) || !h.title)}
+    />
+  );
+  const end = tools && (
+    <span className="ml-auto flex min-h-7 shrink-0 items-center">
+      <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
+    </span>
+  );
+  return (
+    <div
+      ref={root}
+      className={`${HEADER_GROUP} ${className ?? ""} ${v.drop ? HEADING.drop : ""}`.trim()}
+      style={v.drop ? (HEADING.dropVars as CSSProperties) : undefined}
       data-anatomy="H13"
       data-position-wallet-row=""
-      title={
-        <>
-          {pill && owner.prefix}
-          {pill && (owner.wrap ? owner.wrap(pill) : pill)}
-          {owner.wallet && chainId != null && (
-            <AddressKindLabel
-              wallet={owner.wallet}
-              chainId={chainId}
-              chainName={owner.chain != null ? CHAINS[owner.chain].name : undefined}
-            />
-          )}
-          {owner.wallet && <HolderLabelTag wallet={owner.wallet} chainId={chainId} className="" />}
-          {owner.extra}
-        </>
-      }
-      // The positions line is held whether or not the wallet is read yet, so
-      // the heading keeps one height (the loading grammar, skeleton-card.tsx).
-      // It shows a bar only while the owner read is pending; settled with no
-      // wallet, it stays empty.
-      lines={
-        owner.wallet ? (
-          <WalletPositionsMenu
-            wallet={owner.wallet}
-            page={page}
-            position={position}
-            status={card?.status}
-            mark={card?.mark}
-            cardMenu={cardMenu}
-            onCrumb={onCrumb}
-            searchedName={owner.searchedName}
-            trail={owner.trail}
-          />
-        ) : (
-          <div className="flex h-5 items-center" data-wallet-positions-held="">
-            {owner.pending && <SkeletonBar width={72} />}
+    >
+      {/* The wallet group (Miles's mock, 18 Dec 2026): the facehash on the
+          cards' sidebar column, the address over the protocol, both lines
+          centred on it, in every stage (`HEADER_STAGES`). */}
+      {/* The band holds the group alone; the large heading stays in the
+          page under it and scrolls beneath it (Miles, 18 Dec 2026). */}
+      <HeaderBand stage={stage}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-header-stage={stage}>
+          <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
+            {face}
+            <div className={HEADING_PROTOCOL.lines}>
+              {address}
+              {line}
+            </div>
           </div>
-        )
-      }
-      end={<>{tools && <span className="ml-auto flex min-h-7 shrink-0 items-center">{tools}</span>}</>}
-    />
+          {end}
+        </div>
+      </HeaderBand>
+      <PositionTitle h={h} stage={v} withMenu={!menuSmall} />
+    </div>
   );
 }

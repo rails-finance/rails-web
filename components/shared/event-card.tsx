@@ -13,9 +13,12 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  type CSSProperties,
   type ReactElement,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
+import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
@@ -31,7 +34,7 @@ import { sentenceNamesParty } from "@/lib/shared/party-in-sentence";
 import { CardSidebarFrame } from "@/components/shared/position-card";
 import { SheetCollectContext, type CollectedCard, type GroupLane } from "@/components/shared/group-sheet";
 import { disclosureProps } from "@/components/shared/disclosure";
-import { EventHeadContext, EventTxHashContext, PlainNumber } from "@/components/shared/event-number-pill";
+import { EventHeadContext, EventTxHashContext, PlainNumber, TxHashCell } from "@/components/shared/event-number-pill";
 import { eventIdFromShareHref, useEventShareHref } from "@/components/shared/event-share-context";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
@@ -40,19 +43,24 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
-import { EventDateContext, EventDayMarkContext } from "@/components/shared/event-time";
+import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
+import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
+import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import type { FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import {
   SpineColumn,
+  spineMarkOf,
   SpineLegsContext,
   useSpineLegsState,
   type SpineColumnProps,
+  type SpinePill,
 } from "@/components/shared/spine-column";
 import { useRowTarget } from "@/components/shared/row-target";
 import {
   ChainTruthRow,
+  chainTruthPill,
   HeadSurplusChip,
   PartyChip,
   type ChainTruthRowSpec,
@@ -71,6 +79,7 @@ import { splitFirstSentence } from "@/lib/shared/explainer-prose";
 import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { SPINE_DISC } from "@/lib/shared/spine-metrics";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The Explanation of an event naming a token whose decimals did not load: its
@@ -290,6 +299,11 @@ interface EventCardFrame {
   /** What the number column draws in place of the event's number: the
    *  boundary's count. */
   numberSlot?: ReactNode;
+  /** A group's closed row: what its date column states ("12–19 Aug"). */
+  columnDate?: ReactNode;
+  /** A group's closed row: its members' transactions, for the transaction
+   *  column (one hash, or a count). */
+  columnTxs?: string[] | null;
   /** The boundary card's controlled open. */
   detailOpen?: boolean;
   onDetailToggle?: (isOpen: boolean) => void;
@@ -298,6 +312,8 @@ interface EventCardFrame {
 /** A card's slots as the shell draws them. */
 interface EventCardDrawn {
   iconColumn: ReactNode;
+  /** The pill's word for T1's line, when the row has one. */
+  wordEl: ReactNode;
   header: ReactNode;
   band?: ReactNode;
   detail?: ReactNode;
@@ -317,6 +333,15 @@ interface EventCardDrawn {
   byOwner?: boolean;
   custody?: EventCardActor["custody"];
   sent?: SentFacts;
+  /** The head's word as the label column states it: the
+   *  phone caption, where that column is hidden, opens on it. */
+  pillWord?: string;
+  /** The row ends the line with the end bar: an opening or a closing at the
+   *  list's end, where nothing can follow. */
+  endBar?: boolean;
+  /** The row ends the line with the protocol's disc: the
+   *  list's last row, on a timeline in a brand hue with the protocol's mark. */
+  endDisc?: boolean;
 }
 
 export type EventCardProps = EventCardFrame & { slots: EventCardSlots };
@@ -324,13 +349,60 @@ export type EventCardProps = EventCardFrame & { slots: EventCardSlots };
 /** The slots, as the shell draws them. `breakdown`: the sheet stands with its
  *  carry-forward layer and parameters and no switch (an event's page); else
  *  each opened sheet carries a switch. */
-function drawnOf(slots: EventCardSlots, pageMode: boolean, breakdown: boolean): EventCardDrawn {
+function drawnOf(
+  slots: EventCardSlots,
+  pageMode: boolean,
+  breakdown: boolean,
+  timelineRow: boolean,
+  /** The protocol whose disc ends the line, where the timeline has one. */
+  discOf: string | null = null,
+  /** The row's kind word, which a setting mark takes as its name where the
+   *  head states none ("Rate to …"). */
+  kindWord?: string,
+): EventCardDrawn {
   const { event, actor, explainer } = slots;
   // A stand-in card with nothing under its row (a run with no sums) opens
   // nothing.
   const bodyless = !event && !slots.sheet && "none" in slots.cells && slots.notes == null && !hasPriceRow(slots.price);
+  // A timeline row's word is its node; an opening or a closing
+  // at the list's end closes the line with the end bar below the row.
+  const word = slots.event && timelineRow ? chainTruthPill(slots.head) : null;
+  // A row that changes a setting and moves nothing draws its mark in the
+  // word's place (decision 0075): a rate or a delegate's join or leave from
+  // the spine's icon, or the mark the card names.
+  const mark = spineMarkOf(slots.spine);
+  const markWords = word?.words || slots.caption || kindWord;
+  // A row that also moves a token keeps its word less the setting's part,
+  // which the mark names.
+  const { markWord } = slots.spine;
+  const restWords =
+    markWord &&
+    markWords
+      ?.split(" · ")
+      .filter((w) => w !== markWord)
+      .join(" · ");
+  const pill: SpinePill | null =
+    slots.event && timelineRow && mark && markWords
+      ? markWord && restWords
+        ? { words: restWords, tone: word?.tone ?? "owner", mark, markTip: markWord }
+        : { words: markWords, tone: word?.tone ?? "owner", mark }
+      : word;
+  // On a timeline in the protocol's hue the line's last row, whatever it is,
+  // ends on the protocol's disc.
+  const endDisc = !!pill && slots.spine.isLast && !!slots.event && discOf != null;
+  const endBar =
+    !endDisc &&
+    !!pill &&
+    slots.spine.isLast &&
+    !!slots.event &&
+    (slots.head.status === "open" || slots.head.status === "close");
   return {
-    iconColumn: <SpineColumn {...slots.spine} />,
+    iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
+    // The word, first on T1's line from 640px.
+    wordEl: pill ? <SpineColumn {...slots.spine} pill={pill} wordOnly /> : null,
+    pillWord: pill?.words,
+    endBar,
+    endDisc,
     header: slots.event ? (
       <ChainTruthRow
         spec={slots.head}
@@ -338,6 +410,7 @@ function drawnOf(slots: EventCardSlots, pageMode: boolean, breakdown: boolean): 
         eventNumber={slots.event.number}
         eventNumberLast={slots.event.numberLast}
         variant={pageMode ? "page" : "row"}
+        labelOnNode={!!pill}
       />
     ) : (
       slots.head.row
@@ -463,6 +536,8 @@ function EventCardView(props: EventCardProps) {
     label,
     nameKey,
     numberSlot,
+    columnDate,
+    columnTxs,
     detailOpen: detailOpenProp,
     onDetailToggle,
   } = props;
@@ -479,9 +554,26 @@ function EventCardView(props: EventCardProps) {
   const pathname = usePathname();
   const ownPage = useEventShareHref()?.split("?")[0];
   const breakdown = pageMode || (ownPage != null && pathname === ownPage);
-  const drawn = drawnOf(props.slots, pageMode, breakdown);
+  // The phone's one open card (components/shared/mobile-spine.tsx): null
+  // outside a timeline and on a pinned page.
+  const phoneOpen = useSpineView();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const captionCtx = useContext(EventCaptionContext);
+  // A timeline row: one DOM at both widths (ui-jobs 304). Under 640px it draws
+  // as the spine segment, the T1 row as the caption under the node, and the
+  // body opens beneath it.
+  const inTimeline = !pageMode && phoneOpen != null && (captionCtx != null || phoneCaption != null);
+  // The protocol's disc at the line's oldest end: a timeline
+  // row, on a page whose protocol has a brand hue and a mark.
+  const identity = usePositionCardIdentity();
+  const discOf =
+    inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
+      ? identity.protocol.id
+      : null;
+  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind);
   const {
     iconColumn,
+    wordEl,
     header,
     band,
     detail,
@@ -496,6 +588,9 @@ function EventCardView(props: EventCardProps) {
     byOwner,
     custody,
     sent,
+    pillWord,
+    endBar,
+    endDisc,
   } = drawn;
   const { ledgers, onIntent, onOpen } = props.slots;
   const scale = useTimelineScale();
@@ -511,10 +606,6 @@ function EventCardView(props: EventCardProps) {
 
   // A warning event's legs, handed from the header to the spine.
   const spineLegs = useSpineLegsState();
-  // The phone's one open card (components/shared/mobile-spine.tsx): null
-  // outside a timeline and on a pinned page.
-  const phoneOpen = useSpineView();
-  const captionCtx = useContext(EventCaptionContext);
   // The date once (ui-jobs 250): the timeline's prefix for this row, set when
   // the row above is on another UTC day; a row opening a day under day marks
   // carries the mark instead.
@@ -531,11 +622,6 @@ function EventCardView(props: EventCardProps) {
   const domId = shareEventId ? `evt-${domSafe(shareEventId)}` : nameKey ? `grp-${domSafe(nameKey)}` : reactId;
   const cardId = persistKey ?? domId;
   const hasPanel = detail != null;
-  // A timeline row: one DOM at both widths (ui-jobs 304). Under 640px it draws
-  // as the spine segment, the T1 row as the caption under the node, and the
-  // body opens beneath it.
-  const inTimeline = !pageMode && phoneOpen != null && (captionCtx != null || phoneCaption != null);
-
   const localOpen = pageMode || (isControlled ? !!detailOpenProp : detailOpenInternal);
   const showDetail = localOpen || (inTimeline && phoneOpen?.openId === cardId);
   useEffect(() => {
@@ -557,7 +643,7 @@ function EventCardView(props: EventCardProps) {
   // The opened timeline card's tab (ui-jobs 370): each card keeps its own,
   // opening on the Display preference's default and reset to it when the
   // preference changes.
-  const { figuresFirst } = useTimelineDisplay();
+  const { figuresFirst, showEventTimes, showTxHashes } = useTimelineDisplay();
   const [openTab, setOpenTab] = useState<CardTab>(figuresFirst ? "figures" : "explanation");
   useEffect(() => {
     setOpenTab(figuresFirst ? "figures" : "explanation");
@@ -713,6 +799,37 @@ function EventCardView(props: EventCardProps) {
   // The number the timeline gives the row, else the one the header hands up.
   const rowNum = captionCtx?.n != null ? { number: captionCtx.n, last: captionCtx.nLast } : num;
   const numberNode = rowNum ? <PlainNumber number={rowNum.number} last={rowNum.last} /> : null;
+  // The row's columns at its right end, before the ⋮: the
+  // date and time, the transaction, then the number. Display switches the
+  // first two on; from 640px only. A group's row states its span and its
+  // members' transactions.
+  const phoneDate = inTimeline ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
+  // An opened timeline row from 640px states its date whatever Display says,
+  // unless the day's mark states it.
+  const openWide = inTimeline && !phone && showDetail;
+  const dateCol =
+    inTimeline && (showEventTimes || (openWide && !dayMark))
+      ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null))
+      : null;
+  const txs = columnTxs ?? (txHash ? [txHash] : null);
+  const txCol =
+    inTimeline && showTxHashes && txs && txs.length > 0 ? (
+      txs.length === 1 ? (
+        <TxHashCell txHash={txs[0]} />
+      ) : (
+        <span className="whitespace-nowrap text-xs text-rb-500" data-prov-exempt="">
+          {txs.length.toLocaleString("en-US")} transactions
+        </span>
+      )
+    ) : null;
+  // What the header leaves free at its right: the ⋮ and chevron, the number,
+  // and each column that is on.
+  const colsReserve = [
+    "var(--row-tools-w)",
+    "var(--col-num-w)",
+    ...(inTimeline && showEventTimes ? ["var(--col-date-w)", "var(--col-gap)"] : []),
+    ...(inTimeline && showTxHashes ? ["var(--col-tx-w)", "var(--col-gap)"] : []),
+  ].join(" + ");
   // The event menu (⋮) at the right end of the T1 row, at both widths: after
   // the header on desktop, at the caption's right on a phone. Every event row
   // carries Copy transaction hash (ui-jobs 535). A press on it stays with the menu (Escape
@@ -744,6 +861,9 @@ function EventCardView(props: EventCardProps) {
   const kind = custody
     ? `${custody.dir === "to" ? "Sent to" : "Received from"} ${short(custody.address)}`
     : `${caption ?? captionCtx?.kind ?? ""}${by ? ` by ${short(by)}` : ""}`;
+  // A row with a word opens its caption on the label column's word, then
+  // who acted if not the owner, then the moment.
+  const captionKind = pillWord && !custody ? `${pillWord}${by ? ` by ${short(by)}` : ""}` : kind;
   const capDate = captionCtx
     ? (datePrefix ?? (dayMark ? `${shortDate(captionCtx.ts)} ${shortDateYear(captionCtx.ts)}` : null))
     : null;
@@ -758,14 +878,20 @@ function EventCardView(props: EventCardProps) {
     (captionCtx ? (
       phoneMark ? (
         <>
-          <span aria-hidden className="min-w-0">
-            {kind} <span data-caption-sep="">&middot;</span>
-          </span>
+          {captionKind && (
+            <span aria-hidden className="min-w-0">
+              {captionKind} <span data-caption-sep="">&middot;</span>
+            </span>
+          )}
           {phoneMark}
         </>
       ) : (
         <>
-          {kind} <span data-caption-sep="">&middot;</span>{" "}
+          {captionKind && (
+            <>
+              {captionKind} <span data-caption-sep="">&middot;</span>{" "}
+            </>
+          )}
           <span className="whitespace-nowrap" data-caption-tail="">
             {capDate && <span className="text-foreground">{capDate}</span>}
             {capDate ? " " : ""}
@@ -842,16 +968,15 @@ function EventCardView(props: EventCardProps) {
     <div
       data-anatomy="T1"
       className={`relative overflow-visible rounded-xl ring-0 ring-teal-500/0 [transition:color_150ms,background-color_150ms,box-shadow_2000ms] has-[[data-flow-day-flash]]:ring-2 has-[[data-flow-day-flash]]:ring-teal-500/70 ${
-        showDetail
-          ? inTimeline
-            ? "sm:rounded-b-none sm:bg-[var(--event-ground,var(--surface-raised))]"
-            : "rounded-b-none bg-raised"
-          : showChevron
-            ? `${inTimeline ? "sm:hover:bg-[var(--event-ground,var(--surface-raised))]" : "hover:bg-raised"} evt-t1-lit`
-            : ""
+        // A timeline row's opened body is a card of its own beside the spine:
+        // the head takes no surface.
+        inTimeline ? "" : showDetail ? "rounded-b-none bg-raised" : showChevron ? "hover:bg-raised evt-t1-lit" : ""
       }${inTimeline ? " spine-t1" : ""}`}
     >
-      <div className={`${headMenu ? "pr-[52px]" : ""}${inTimeline ? " max-sm:hidden" : ""}`}>
+      <div
+        className={`spine-head-pad${inTimeline ? " max-sm:hidden" : ""}${headMenu ? " max-sm:pr-[52px]" : ""}`}
+        style={{ "--row-cols-w": `calc(${colsReserve})` } as CSSProperties}
+      >
         <div
           className={`${headerToggles ? "group/evt disc-row disc-row-slow cursor-pointer" : ""}`}
           {...(showChevron
@@ -868,19 +993,29 @@ function EventCardView(props: EventCardProps) {
           <div
             className={`relative flex items-start gap-2${showChevron && group !== "summary" ? " evt-has-chev" : ""}`}
           >
-            <div className={`flex-1 min-w-0 ${headMenu ? "" : "pr-5"}`}>
+            <div className={`flex-1 min-w-0 ${headMenu ? "" : "pr-5"}${inTimeline ? " flex items-start" : ""}`}>
+              {inTimeline && (
+                // The row's word, first on T1's line,
+                // with the actor's badge; a group's or run's header states
+                // its own.
+                <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-t1-head="">
+                  {wordEl}
+                </span>
+              )}
               <EventTxHashContext.Provider value={txHash ?? null}>
                 <EventHeadContext.Provider
                   value={{
-                    chevron: headChevron,
+                    // A timeline row draws its chevron after the ⋮.
+                    chevron: inTimeline ? null : headChevron,
                     numberColumn: numberColumnOn ? setNum : undefined,
+                    columns: inTimeline,
                   }}
                 >
                   {header}
                 </EventHeadContext.Provider>
               </EventTxHashContext.Provider>
             </div>
-            {showChevron && group !== "summary" && (
+            {showChevron && group !== "summary" && !inTimeline && (
               <div
                 className="evt-chev-end absolute right-0 top-0 mr-5 mt-[18px] flex items-center gap-1 sm:static"
                 data-anatomy="T5"
@@ -893,9 +1028,10 @@ function EventCardView(props: EventCardProps) {
         </div>
       </div>
       {inTimeline && (
-        // Under 640px: the caption centred on the spine, the ⋮ at the row's
-        // right edge.
-        <div className="relative flex justify-center px-7 pb-2.5 pt-1.5 sm:hidden" data-spine-caption="">
+        // The phone timeline states no words: the row is the
+        // drawing and its date, the word is the drawer's. The caption stays
+        // in the DOM for the row's spoken name.
+        <div className="relative hidden justify-center px-7 pb-2.5 pt-1.5" data-spine-caption="">
           {/* The caption wraps rather than clips: the date and time hold
               together and move to a second line whole (ui-jobs 620). With the
               day's mark the line breaks before the mark, whose 36px button
@@ -910,17 +1046,41 @@ function EventCardView(props: EventCardProps) {
           </span>
         </div>
       )}
-      {/* The ⋮, once: the T1 row's right end on desktop, the caption's right
-          on a timeline row under 640px. Its slot is the line box it sits on,
-          centred in it: the header row's first line (\`pt-4\`, 24px, the
-          \`evt-meta\` height), or the caption's (\`pb-2.5\`, 20px). */}
+      {/* The date and transaction columns, left of the number column
+          (\`.spine-cols\` in app/globals.css); hidden below 640px. */}
+      {(dateCol || txCol) && (
+        <div className="spine-cols" data-spine-cols="" data-prov-exempt="">
+          {dateCol && (
+            <span className="spine-col-date" data-spine-col="date" data-prov-exempt="">
+              {dateCol}
+            </span>
+          )}
+          {txCol && (
+            <span className="spine-col-tx" data-spine-col="tx">
+              {txCol}
+            </span>
+          )}
+        </div>
+      )}
+      {/* The ⋮, once: the T1 row's right end on desktop, centred in the
+          header row's first line (\`pt-4\`, 24px, the \`evt-meta\` height).
+          A phone's timeline row carries none: the whole row opens the
+          drawer. */}
       {headMenu && (
         <div
           className={`pointer-events-auto absolute right-4 top-4 flex h-6 items-center${
-            inTimeline ? " max-sm:right-0 max-sm:top-auto max-sm:bottom-2.5 max-sm:h-5" : ""
+            inTimeline ? " max-sm:hidden gap-1" : ""
           }`}
+          {...(inTimeline ? { "data-row-tools": "", ...(showDetail ? { "data-row-open": "" } : {}) } : {})}
         >
           {headMenu}
+          {/* A timeline row's chevron, after the ⋮; the row is
+              the click target, so a press on it opens the row. */}
+          {inTimeline && showChevron && group !== "summary" && (
+            <span className="inline-flex items-center" data-anatomy="T5" data-evt-head-chev="">
+              <DiscChevron isOpen={showDetail} />
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -936,7 +1096,17 @@ function EventCardView(props: EventCardProps) {
       role={inTimeline ? "region" : undefined}
       aria-labelledby={inTimeline ? labelId : undefined}
       data-spine-card={inTimeline ? cardId : undefined}
-      className={`flow-root ${inTimeline ? "bg-[var(--event-ground,var(--surface-raised))]" : "bg-raised"} ${pageMode ? "rounded-xl" : "rounded-b-xl"}${inTimeline ? " max-sm:rounded-t-xl" : ""}`}
+      className={`flow-root ${inTimeline ? "" : "bg-raised"} ${pageMode || inTimeline ? "rounded-xl" : "rounded-b-xl"}`}
+      // In a timeline the panel draws no ground of its own: it sits on the
+      // timeline's, and its cells take the other surface so they stand off it.
+      style={
+        inTimeline
+          ? ({
+              "--event-ground": "var(--spine-ground, var(--background))",
+              "--event-cell": "var(--timeline-cell, var(--surface-raised))",
+            } as CSSProperties)
+          : undefined
+      }
       data-anatomy="T2"
       data-card-tab-open={tabbed ? openTab : undefined}
     >
@@ -975,7 +1145,35 @@ function EventCardView(props: EventCardProps) {
     </div>
   );
 
-  const body = !inTimeline ? panel : showDetail && <div className="spine-body max-sm:mt-2">{panel}</div>;
+  // On a phone the open row's panel and its word and date go into the event
+  // drawer (mobile-spine.tsx), so the rows never move.
+  const drawer = inTimeline && phone && phoneOpen?.openId === cardId ? phoneOpen.drawer : undefined;
+  const drawerTitle =
+    phoneCaption ??
+    (captionCtx ? (
+      <>
+        <span className="text-foreground">{pillWord ?? kind}</span>{" "}
+        <span className="text-rb-500">
+          · {shortDate(captionCtx.ts)} {shortDateYear(captionCtx.ts)} {formatTimestamp(captionCtx.ts)}
+        </span>
+      </>
+    ) : (
+      kind
+    ));
+  const body = !inTimeline
+    ? panel
+    : showDetail &&
+      (drawer !== undefined ? (
+        drawer && (
+          <>
+            {createPortal(panel, drawer.body)}
+            {createPortal(drawerTitle, drawer.title)}
+            {headMenu && createPortal(headMenu, drawer.menu)}
+          </>
+        )
+      ) : (
+        <div className="spine-body max-sm:mt-2">{panel}</div>
+      ));
 
   const card = (
     <SpineLegsContext.Provider value={spineLegs}>
@@ -1074,19 +1272,47 @@ function EventCardView(props: EventCardProps) {
                 )}
               </EventPageContext.Provider>
             </div>
-            {/* The number column, at the row's far left, level with the
-                first node: the event's number, or the boundary's count. After
-                the card in the DOM, so the keyboard reaches the header first.
-                Below 640px it stands above a node with a linked amount
-                (spine-column.tsx, max-sm:z-30), whose ground can reach the
-                row's left edge when its flanks are wide; it passes taps
-                through, so a tap on that amount opens its link. */}
+            {endBar && (
+              // The line's end: a 24px bar on the spine below the row and
+              // any open body, which the line runs beside.
+              <div aria-hidden className="spine-end">
+                <span data-spine-node="" data-spine-end="" />
+              </div>
+            )}
+            {endDisc && discOf && (
+              // On a timeline in the protocol's hue the line ends on the
+              // protocol's disc, its mark inside, in the bar's place.
+              <div aria-hidden className="spine-end spine-end-disc">
+                <span className="spine-disc" data-spine-node="" data-spine-end="" data-spine-end-disc={discOf}>
+                  <ProtocolGlyph id={discOf} style={{ width: SPINE_DISC, height: SPINE_DISC }} />
+                </span>
+              </div>
+            )}
+            {/* The number column, the right-most of the row's columns, before
+                the ⋮: the event's number, or the boundary's
+                count. After the card in the DOM, so the keyboard reaches the
+                header first. Below 640px it stands at the row's right edge,
+                level with the first node, above a node with a linked amount
+                (spine-column.tsx, max-sm:z-30), and passes taps through, so a
+                tap on that amount opens its link. */}
             {!pageMode && (
               <div
-                className={`spine-num absolute z-20 max-sm:z-40 max-sm:pointer-events-none w-11 justify-center ${inTimeline ? "flex" : "hidden sm:flex"}`}
+                className={`spine-num absolute z-20 max-sm:z-40 max-sm:pointer-events-none ${inTimeline ? "flex" : "hidden sm:flex"}`}
                 data-number-column=""
+                data-spine-col="number"
               >
-                {numberSlot ?? numberNode}
+                {/* On a phone the date stands here, shown whatever Display
+                    says, and the number gives way to it. */}
+                {phoneDate && (
+                  <span className="sm:hidden" data-spine-phone-date="">
+                    {phoneDate}
+                  </span>
+                )}
+                {phoneDate ? (
+                  <span className="contents max-sm:hidden">{numberSlot ?? numberNode}</span>
+                ) : (
+                  (numberSlot ?? numberNode)
+                )}
               </div>
             )}
           </div>

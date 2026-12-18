@@ -1,4 +1,4 @@
-// The protocol a CoW trade served, as the trades timeline's bar draws it (P3.1.1,
+// The protocol a CoW trade served, as the trades timeline's disc draws it (P3.1.1,
 // ui-jobs 988): a trade the server paired with an Aave position swap
 // (`trade.aave`) stands in that family's hue, and a trade Aave V3's adapter
 // placed (`placedBy`) in Aave V3's. Only what the chain names: no other

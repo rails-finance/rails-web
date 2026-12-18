@@ -1,0 +1,72 @@
+// The Aave V3 position page's fixture switch, a dev aid:
+// `?fixture=<name>` reads scripts/fixtures/aave-v3-position-page/<name>.json
+// in place of the tail's backend reads and the client's live Pool read, on a
+// Vercel preview and in local dev only (`railFixturesAllowed`); any other
+// deployment, or a name not listed, reads the backend. A file holds the raw
+// answers the page reads (`positions`, `timeline`, `chain`) and the account
+// and market they were read for.
+
+import path from "node:path";
+import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
+import type { AaveV3PositionRow } from "../api/fetch-aave-v3-positions";
+import type { AaveV3TimelineResponse } from "../api/fetch-aave-v3-timeline";
+import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position";
+
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
+
+/** The rail-map fixture beside each page fixture: its account's answer
+ *  (scripts/fixtures/aave-v3-rail-map/<name>.json). */
+const MAP_FIXTURES: Record<string, string> = { sample: "position-page" };
+
+/** The map fixture the page fixture `name` pairs with, or null. */
+export function aaveV3PageMapFixture(name: string | null | undefined): string | null {
+  return name ? (MAP_FIXTURES[name] ?? null) : null;
+}
+
+/** The fixture file `name` names, or null. */
+export function aaveV3PageFixturePath(
+  name: string | null | undefined,
+  env: RailFixtureEnv,
+  cwd: string,
+): string | null {
+  if (!name || !AAVE_V3_PAGE_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  return path.join(cwd, "scripts/fixtures/aave-v3-position-page", `${name}.json`);
+}
+
+/** A page fixture's reads, in the tail's shape, and the live Pool read. */
+export interface AaveV3PageFixture {
+  position: AaveV3PositionRow | null;
+  events: AaveV3TimelineResponse["events"];
+  cutoffBlock: number | null;
+  chain: AaveV3PositionChainResponse | null;
+}
+
+/** The fixture's reads where they were made for this account and market;
+ *  null otherwise, or where the file cannot be read. */
+export async function readAaveV3PageFixture(
+  file: string,
+  wallet: string,
+  market: string,
+): Promise<AaveV3PageFixture | null> {
+  try {
+    const { readFile } = await import("node:fs/promises");
+    const json = JSON.parse(await readFile(file, "utf8")) as {
+      wallet?: string;
+      market?: string;
+      positions?: { rows?: AaveV3PositionRow[] };
+      timeline?: AaveV3TimelineResponse;
+      chain?: AaveV3PositionChainResponse;
+    };
+    if (json.wallet?.toLowerCase() !== wallet.toLowerCase() || json.market !== market || !json.timeline) return null;
+    return {
+      position: json.positions?.rows?.[0] ?? null,
+      events: json.timeline.events ?? [],
+      cutoffBlock: json.timeline.cutoffBlock ?? null,
+      chain: json.chain ?? null,
+    };
+  } catch (err) {
+    console.error("aave v3 position page fixture unreadable:", err);
+    return null;
+  }
+}

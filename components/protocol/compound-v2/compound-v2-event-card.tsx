@@ -123,6 +123,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
               fullValue: true,
               verb:
                 ctx.eventType === "transfer_out" ? COMPOUND_V2_HEAD_WORDS.legSent : COMPOUND_V2_HEAD_WORDS.legReceived,
+              side: "collateral" as const,
             },
           ]
         : !dir
@@ -133,6 +134,13 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
                 address: soleFlowAddress(event.flows, symbol),
                 direction: dir,
                 value: mag,
+                // A seizure's cTokens, taken as a liquidator, name no side of
+                // this address's own position: neutral.
+                ...(ctx.eventType === "mint" || ctx.eventType === "redeem"
+                  ? { side: "collateral" as const }
+                  : ctx.eventType === "borrow" || ctx.eventType === "repay"
+                    ? { side: "debt" as const }
+                    : {}),
               },
             ];
 

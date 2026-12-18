@@ -1,5 +1,5 @@
 // The shared timeline link sites on LinkedValue (ui-jobs 878 round 2, anatomy
-// L14): the T1 hash, BlockRef, LinkedAddress, LinkedTx, the prose words, the
+// L14): the row's transaction column, BlockRef, LinkedAddress, LinkedTx, the prose words, the
 // boundary card, the coverage footer, a vault row's counterparty, the receipt's
 // contract and source tx, the receipt's verify link, and T2's transaction
 // cell. scripts/fixtures/shared-links/before.json was rendered before the
@@ -7,7 +7,9 @@
 // Display context exported for the render, the vault row's counterparty line
 // drawn as `VaultCounterpartyLine`, and two families' local transaction
 // cells exported in place of the shared `txCell`. The linked prose case's
-// title was then edited by hand to the words Aave V3 now uses. The fixture
+// title was then edited by hand to the words Aave V3 now uses, and the
+// boundary card's header block re-captured when the event numbers moved to
+// the row's right-hand columns. The fixture
 // pins, byte for byte, the unlinked forms of BlockRef (a number and a
 // string), a prose sentence with no links, the boundary card's header block
 // and a receipt contract with no address; each linked case is checked to
@@ -85,12 +87,11 @@ for (const name of Object.keys(before)) {
 
 for (const c of CHAINS) {
   const { name: explorer, host } = EXPLORER[c];
-  test(`the T1 hash names the transaction and the explorer, the whole hash in its name: ${c}`, () => {
+  test(`the row's transaction column names the transaction and the explorer, the whole hash in its name: ${c}`, () => {
     const html = after[`txHash-${c}`];
     const a = linked(html, `${TX}: Transaction 0x5c50…2060, View on ${explorer}`);
     external(a, `${host}/tx/${TX}`);
     assert.match(a, new RegExp(`data-event-tx-hash="${TX}"`));
-    assert.match(html, /^<span class="hidden sm:inline">/, "hidden below 640px, as before");
   });
 
   test(`a block stamp names the block and the explorer: ${c}`, () => {

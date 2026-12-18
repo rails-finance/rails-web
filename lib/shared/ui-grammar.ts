@@ -68,6 +68,19 @@ export const START_CTA =
 
 export const CTRL_GHOST = "inline-flex items-center justify-center transition-colors cursor-pointer";
 
+/** A heading's tools (copy, save, links), each in a dark circle (Miles,
+ *  14 Dec 2026): on a screen that can hover they wait unseen, keeping their
+ *  room, and grow in one after another while the heading row (`HOVER_ROW`)
+ *  is hovered or holds focus; on a touch screen they are in a menu
+ *  (`TOUCH_ONLY`). The motion is `[data-head-tools]` in app/globals.css. */
+export const HOVER_ROW = "group/head";
+export const HOVER_TOOLS = "flex shrink-0 items-center gap-1.5 [@media(hover:none)]:hidden";
+/** On a touch screen the heading's tools live in a menu (the Trove page's
+ *  Share, elsewhere a ⋯ beside the address): shown there only. */
+export const TOUCH_ONLY = "hidden [@media(hover:none)]:flex";
+export const HEAD_TOOL =
+  "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring";
+
 /** Idle in-place control: muted, gains a soft fill + foreground on hover. */
 export const CTRL_OFF = "text-rb-500 hover:bg-[var(--surface-row-hover)] dark:hover:bg-rb-800 hover:text-foreground";
 
@@ -308,11 +321,316 @@ export const POSITION_CARD_FRAME = `${POSITION_CARD_FRAME_BOX} ${POSITION_CARD_P
  *  there (app/(app)/layout.tsx) and takes the last 28px inside the edge. */
 export const PROFILE_CLEARANCE = "md:pr-10";
 
+/** The position first view's layout (components/shared/first-view/). Every family's first view draws from
+ *  these, so a change across the families is one edit here. */
+/** A position page's heading sizes, shared by the wallet heading, the first
+ *  view's heading and the back row: the facehash (or the protocol's icon)
+ *  in px below md and from md, the same as a box's classes, its 21px gap to
+ *  the words from md (`gapX` and `gap` change together) and the row's least
+ *  height. */
+/** The brand rail's top stack in px (H1; components/nav/brand-rail.tsx draws
+ *  from these): the rail's top padding, the Rails mark's box, the gap, and
+ *  the panel toggle (H15.1). */
+export const RAIL = { top: 16, mark: 38, gap: 14, toggle: 38 } as const;
+
+/** The panel toggle's centre, px from the viewport top. */
+export const RAIL_TOGGLE_CENTRE = RAIL.top + RAIL.mark + RAIL.gap + RAIL.toggle / 2;
+
+/** An app page's top padding (`py-8`), px. */
+export const PAGE_TOP = 32;
+
+/** The app column's pull from md, px (rail-shell.tsx). */
+export const APP_PULL = 17;
+
+/** Where an app page's first row starts from md, px from the viewport top. */
+export const APP_FIRST_ROW = PAGE_TOP - APP_PULL;
+
+/** The wallet group's height from md, px: the address line over the
+ *  protocol line, centred on the facehash. */
+const GROUP_HEIGHT = 52;
+
+export const HEADING = {
+  face: { phone: 32, wide: 40 },
+  faceBox: "size-8 md:size-10",
+  gapX: "md:gap-x-[21px]",
+  gap: "md:gap-[21px]",
+  row: "min-h-[38px]",
+  /** From md the wallet heading drops so the facehash's centre is level with
+   *  the rail's panel toggle (Miles, 18 Dec 2026); everything under it moves
+   *  with it. A phone has no rail and keeps its top. Set as CSS variables on
+   *  the heading (`dropVars`), read by `drop` and `groupBox`. */
+  /** The drop, px. */
+  dropPx: RAIL_TOGGLE_CENTRE - APP_FIRST_ROW - GROUP_HEIGHT / 2,
+  /** The wallet group's height from md, px. */
+  groupPx: GROUP_HEIGHT,
+  dropVars: {
+    "--heading-drop": `${RAIL_TOGGLE_CENTRE - APP_FIRST_ROW - GROUP_HEIGHT / 2}px`,
+    "--heading-group-h": `${GROUP_HEIGHT}px`,
+  },
+  drop: "md:mt-[var(--heading-drop)]",
+  groupBox: "md:min-h-[var(--heading-group-h)]",
+} as const;
+
+/** A wallet-keyed position page's heading (Miles's mock of
+ *  18 Dec 2026; components/shared/position-heading.tsx): the wallet group
+ *  (the facehash on the cards' sidebar column, the small address over the
+ *  protocol's mark and name, both lines centred on the facehash) and, under
+ *  it, the position's heading in large light type. Every route draws from
+ *  these. */
+export const HEADING_PROTOCOL = {
+  /** The facehash and its two lines. */
+  group: `flex min-w-0 items-center gap-x-2 ${HEADING.gapX}`,
+  lines: "flex min-w-0 flex-col gap-y-0.5",
+  /** The address line: the address, its kind and tags, small and muted. */
+  addressLine: "relative top-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-rb-500",
+  /** The address as its menu's trigger. */
+  addressTrigger:
+    "relative flex min-w-0 cursor-pointer items-center rounded-md text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+  /** The protocol line: its mark and its name. */
+  /** The full view's protocol line (Miles, 18 Dec 2026): from md the
+   *  larger size; below md a step smaller, nested with the smaller facehash,
+   *  following its breakpoint. */
+  protocol: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-2xl md:leading-8",
+  /** The compact header's: from md a step smaller than the full view's. */
+  /** Its line height held at the full view's, so the address above it
+   *  keeps its place as the type steps down (Miles, 18 Dec 2026). */
+  protocolCompact: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-xl md:leading-8",
+  icon: "size-4 shrink-0 md:size-6",
+  /** The compact header's mark: a step smaller with the line. */
+  iconCompact: "size-4 shrink-0 md:size-5",
+  /** The position heading: 48px under the group (the mock's 45px, 18 Dec
+   *  2026), at the protocol name's size, its ⋯ at the line's end. */
+  titleGap: "mt-12",
+  titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
+  title: "flex min-w-0 items-center gap-x-3 text-base font-light text-rb-300 md:text-2xl",
+  /** The heading's line height at `title`'s sizes, held while the card's
+   *  name has not arrived. */
+  titleReserve: "min-h-6 md:min-h-8",
+  titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
+  /** Between the position name's pieces, as the card's name joins them. */
+  join: " · ",
+  /** The wallet's protocols in the address menu (H13.2): its heading, and
+   *  the rule before it. */
+  menuSection: `${OVERLAY_SUBHEADING} px-4 pb-1 pt-2`,
+  menuRule: "mx-3 my-1 border-t border-rb-300 dark:border-rb-700",
+  menuSectionWord: "Positions",
+} as const;
+
+/** The ⋯ pill (components/shared/tools-menu.tsx, a `card` menu with a
+ *  glyph; the heading's ⋯): 24px tall with a 44px press area, no border,
+ *  its dark ground only under the pointer, on keyboard focus and while open
+ *  (Miles, 18 Dec 2026). */
+export const ELLIPSIS_PILL = {
+  base: "relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
+  rest: "bg-transparent text-rb-400 hover:bg-black hover:text-white focus-visible:bg-black focus-visible:text-white",
+  open: "bg-black text-white",
+} as const;
+
+/** The profile control's glyph (H20, lucide UserRound) in place of a facehash. */
+export const PROFILE_GLYPH = "size-5";
+
+/** The profile control (H20; components/nav/rail-shell.tsx): px from the app
+ *  column's top, and its height. From the top of a page with the fixed
+ *  header it stays put as the page scrolls, over the band. */
+export const PROFILE_CORNER = { top: PAGE_TOP, height: 38 } as const;
+
+/** Where the wallet group sticks, px from the viewport top: level with the
+ *  profile control's top. */
+const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
+
+/** The fixed header's stages (Miles, 18 Dec 2026:
+ *  components/shared/header-band.tsx), each a static layout of a moment in
+ *  the scroll: the group scrolls up to the profile control's level and
+ *  sticks on the page's ground, and the large position heading, in the page
+ *  under the band, gives way to small words after the protocol's name.
+ *  `scroll`, the default, moves between them with the page (`SCROLL`,
+ *  `HEADER_SCROLL`); `?header=full|1|2|compact` holds one without
+ *  scrolling. The large heading and the small words are both drawn in every
+ *  stage, for the scroll to cross-fade.
+ *
+ *  - full: in flow, as `HEADING` and `HEADING_PROTOCOL` draw it.
+ *  - 1, the group sticks: the band fixed, the group's top level with the
+ *    profile control's, the large heading in the page under it, the H7 row
+ *    scrolled away.
+ *  - 2, the title swaps: the large heading hidden, the small words and the
+ *    ⋯ shown after the protocol's name.
+ *  - compact (Miles, 18 Dec 2026): the same group as full, the large
+ *    heading gone, the protocol's line a step smaller from md. */
+export type HeaderStage = "scroll" | "full" | "1" | "2" | "compact";
+
+export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["scroll", "full", "1", "2", "compact"];
+
+/** The scroll's motion: how long the swap takes once the
+ *  large heading has passed under the band. The band's own rise follows the
+ *  scroll. */
+const HEADER_EASE = "duration-300 ease-out motion-reduce:transition-none";
+
+/** The heading's root carries `data-header-compact` once the large heading
+ *  has passed under the band (components/shared/header-band.tsx); `scroll`'s
+ *  classes read it through this group. */
+export const HEADER_GROUP = "group/header";
+
+/** How an element of the swap stands: shown, hidden in its place, or gone
+ *  (hidden, no height); in `scroll`, fading in or out as the root turns
+ *  compact. */
+export const HEADER_FADE = {
+  shown: "visible opacity-100",
+  hidden: "invisible opacity-0",
+  gone: "invisible h-0 overflow-hidden opacity-0",
+  in: `invisible opacity-0 transition-[opacity,visibility] ${HEADER_EASE} group-data-[header-compact]/header:visible group-data-[header-compact]/header:opacity-100`,
+  out: `visible opacity-100 transition-[opacity,visibility] ${HEADER_EASE} group-data-[header-compact]/header:invisible group-data-[header-compact]/header:opacity-0`,
+} as const;
+
+/** Whether the large heading holds the page's h1 and its hooks: shown, or
+ *  shown until the scroll fades it. */
+export const holdsLarge = (k: keyof typeof HEADER_FADE): boolean => k === "shown" || k === "out";
+
+export interface HeaderStageValues {
+  /** The band is fixed from md, its ground `--header-stuck-bg`. */
+  fixed: boolean;
+  /** The drop that levels the facehash with the rail's toggle. */
+  drop: boolean;
+  /** The H7 row and the lifecycle line under the heading. */
+  pageRow: boolean;
+  /** The large position heading under the group. */
+  large: keyof typeof HEADER_FADE;
+  /** The small position words after the protocol's name. */
+  small: keyof typeof HEADER_FADE;
+  titleGap: string;
+  /** The protocol's line: its mark, its name and the small words. */
+  line: string;
+  /** The protocol's mark on that line. */
+  icon: string;
+  /** The band's top padding from md, px. */
+  top: number;
+  /** The fixed band's padding under its last line. */
+  bottom: string;
+}
+
+const FULL: HeaderStageValues = {
+  fixed: false,
+  drop: true,
+  pageRow: true,
+  large: "shown",
+  small: "hidden",
+  titleGap: HEADING_PROTOCOL.titleGap,
+  line: HEADING_PROTOCOL.protocol,
+  icon: HEADING_PROTOCOL.icon,
+  top: STUCK_TOP,
+  bottom: "pb-3",
+};
+
+const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false };
+
+/** `scroll`, the default: the full layout in flow, the band fixed over it
+ *  from md and placed by the scroll, the swap done by `data-header-compact`. */
+const SCROLL: HeaderStageValues = {
+  ...FULL,
+  fixed: true,
+  large: "out",
+  small: "in",
+  line: `${HEADING_PROTOCOL.protocol} transition-[font-size] ${HEADER_EASE} group-data-[header-compact]/header:md:text-xl`,
+  icon: `${HEADING_PROTOCOL.icon} transition-[width,height] ${HEADER_EASE} group-data-[header-compact]/header:md:size-5`,
+  bottom: "pb-[18px]",
+};
+
+/** The band in `scroll`, px: the group stuck centred on the profile
+ *  control, how far the page scrolls before it sticks, and the slack before
+ *  a compact band turns full again as the large heading comes back out. */
+const STUCK_GROUP_TOP = STUCK_TOP + PROFILE_CORNER.height / 2 - GROUP_HEIGHT / 2;
+export const HEADER_SCROLL = {
+  stuckTop: STUCK_GROUP_TOP,
+  travel: STUCK_TOP + HEADING.dropPx - STUCK_GROUP_TOP,
+  bottom: 18,
+  slack: 8,
+} as const;
+
+export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
+  scroll: SCROLL,
+  full: FULL,
+  "1": STAGE_ONE,
+  "2": { ...STAGE_ONE, large: "hidden", small: "shown" },
+  compact: {
+    ...STAGE_ONE,
+    large: "gone",
+    small: "shown",
+    titleGap: "",
+    line: HEADING_PROTOCOL.protocolCompact,
+    icon: HEADING_PROTOCOL.iconCompact,
+    bottom: "pb-[18px]",
+  },
+};
+
+/** The fixed band (H13 from md) on its stuck ground (`--header-stuck-bg`,
+ *  app/globals.css), under the profile control and the rail (z-40) and
+ *  every dropdown. */
+export const HEADER_BAND = {
+  band: "fixed inset-x-0 top-0 z-30 bg-[var(--header-stuck-bg)] md:left-14",
+} as const;
+
+export const FIRST_VIEW = {
+  /** The page's frame round the heading and the first view. */
+  page: "py-8",
+  /** The parts top to bottom: headline, map row. */
+  stack: "space-y-12 pb-16",
+  /** The headline row: the headlines at the left and the glance at the
+   *  right from lg, on `split`'s columns, so the glance takes the figures'
+   *  edges (Miles, 18 Dec 2026); below lg the glance under the headlines. */
+  headlines: "grid grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+  /** The headlines' columns: two equal halves of the summary's width,
+   *  so the second starts at the summary's midpoint (Miles, 18 Dec 2026). */
+  headlinePair: "grid max-w-3xl grid-cols-2 items-start [&>*]:pr-6",
+  /** The glance's cell: under the headlines below lg, the right column from lg. */
+  glanceCell: "min-w-0",
+  /** The glance's bars: the summary's width below lg (Miles, 18 Dec
+   *  2026), the cell's width from lg. */
+  glanceBars: "w-full max-w-3xl",
+  /** The summary beside the figures: three parts to two from lg. */
+  split: "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+  /** The map beside its list, three parts to two from the `split:` width
+   *  (`--breakpoint-split`, app/globals.css), stacked below it. */
+  mapSplit: "split:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+  /** The map row's two headings, one size. */
+  mapRowHeading: "text-base font-semibold text-rb-300",
+  /** The side panel's heading, inside the map row under "Activity map",
+   *  level with the map's top (Miles, 17 Dec 2026); its height is
+   *  `PANEL_HEAD_PX` in map-row.tsx. */
+  panelHeading: "mb-3 text-sm leading-5 font-semibold text-rb-400",
+  /** The map's full-map button: small, always shown in the map's bottom
+   *  right corner, its dark disc on hover only (Miles, 17 Dec 2026). */
+  mapExpand:
+    "absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full text-rb-500 transition-colors hover:bg-black hover:text-white focus-ring",
+} as const;
+
+/** The token holding the first view's side-by-side width (app/globals.css,
+ *  `@theme static`), which the `split:` variants are built from. */
+export const FIRST_VIEW_SPLIT_VAR = "--breakpoint-split";
+
+/** The media query for the map row side by side, read from
+ *  `FIRST_VIEW_SPLIT_VAR` in the browser. */
+export function firstViewSplitQuery(): string {
+  const w = getComputedStyle(document.documentElement).getPropertyValue(FIRST_VIEW_SPLIT_VAR).trim();
+  return `(min-width: ${w})`;
+}
+
+/** The tones a status word, tag or dot takes, one row per tone: its text
+ *  ink, its soft fill behind a tag and its dot. The maps below and in the
+ *  timeline, the event page and the first view pick from it; where one draws
+ *  a tone its own way, its entry says so. */
+export const TONE = {
+  muted: { text: "text-rb-500", soft: "bg-rb-300 dark:bg-rb-700", dot: "bg-rb-500" },
+  positive: { text: "text-positive", soft: "bg-positive/20", dot: "bg-green-500" },
+  danger: { text: "text-red-500", soft: "bg-red-500/20", dot: "bg-red-500" },
+  caution: { text: "text-tone-caution", soft: "bg-caution-500/20", dot: "bg-caution-500" },
+  party: { text: "text-pink-700 dark:text-pink-400", soft: "bg-pink-500/20", dot: "bg-pink-500" },
+  marker: { text: "text-foreground", soft: "bg-marker", dot: "bg-marker" },
+} as const;
+
 /** The position card's status tag tones (C6): muted for an ending the owner
  *  chose, danger for a forced exit, caution for a third party's ending. A
  *  saved position's row draws its tag with them (ui-jobs 530). */
 export const POSITION_TAG_TONE = {
-  muted: "bg-rb-300 dark:bg-rb-700 text-foreground/70",
-  danger: "bg-red-500/20 text-red-500",
-  caution: "bg-caution-500/20 text-tone-caution",
+  muted: `${TONE.muted.soft} ${TONE.muted.text}`,
+  danger: `${TONE.danger.soft} ${TONE.danger.text}`,
+  caution: `${TONE.caution.soft} ${TONE.caution.text}`,
 } as const;

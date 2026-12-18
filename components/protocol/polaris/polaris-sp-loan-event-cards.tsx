@@ -102,6 +102,7 @@ export function PolarisDepositEventCard({
       popover: true,
       value: units(change > ZERO ? change : -change),
       verb: change > ZERO ? "deposited" : "withdrawn",
+      side: "collateral",
     });
   if (bcClaimed > ZERO)
     tokens.push({
@@ -111,6 +112,7 @@ export function PolarisDepositEventCard({
       popover: true,
       value: units(bcClaimed),
       verb: "claimed",
+      side: "paid-in",
       ...(pethPath ? { amountLink: pethPath } : {}),
     });
   if (gainClaimed > ZERO)
@@ -250,6 +252,7 @@ export function PolarisLoanEventCard({
       popover: true,
       value: units(c > ZERO ? c : -c),
       verb: c > ZERO ? "deposited" : "returned",
+      side: "collateral",
       ...(pethPath ? { amountLink: pethPath } : {}),
     });
   if (d !== ZERO)
@@ -260,6 +263,7 @@ export function PolarisLoanEventCard({
       popover: true,
       value: units(d > ZERO ? d : -d),
       verb: d > ZERO ? "borrowed" : "repaid",
+      side: "debt",
     });
   if (tokens.length === 0) tokens.push({ symbol: FPETH.symbol, address: FPETH.address });
 

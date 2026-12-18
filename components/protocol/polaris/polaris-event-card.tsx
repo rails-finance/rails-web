@@ -87,6 +87,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
         value: Math.abs(dColl),
         // The header's rule: in full, pETH to four decimals; the icon names the token.
         display: formatPeth(Math.abs(dColl)),
+        side: "collateral",
         ...(pethPath ? { amountLink: pethPath } : {}),
       },
     });
@@ -100,6 +101,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
         direction: dDebt > 0 ? "left" : "right",
         value: Math.abs(dDebt),
         display: formatNumber(Math.abs(dDebt)),
+        side: "debt",
       },
     });
 

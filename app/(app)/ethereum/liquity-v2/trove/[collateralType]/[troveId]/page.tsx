@@ -3,19 +3,37 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { loadTroveTail } from "@/lib/liquity/trove-page-data";
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import TroveView from "./trove-view";
+import { positionView } from "@/lib/shared/position-view";
+import { PositionViewScope } from "@/components/shared/first-view/default";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
+import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
+import { loadLiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip-load";
+import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
+import { troveHolder } from "@/lib/liquity/trove-holder";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
-   *  (ui-jobs 947). `?fixture=<name>` was the map strip's fixture (ui-jobs
-   *  987); the strip is off this page until ui-jobs 1028, so it reads nothing. */
-  searchParams?: Promise<{ box?: string | string[]; by?: string | string[]; fixture?: string | string[] }>;
+   *  (ui-jobs 947). `?fixture=<name>`: on a preview or in local dev, the
+   *  Trove's tail from scripts/fixtures/liquity-v2-trove-page.
+   *  `?line=<select>`: the full timeline filtered to one line of the Trove's
+   *  map, as the first view's list was. */
+  searchParams?: Promise<{
+    box?: string | string[];
+    by?: string | string[];
+    fixture?: string | string[];
+    view?: string | string[];
+    line?: string | string[];
+    /** An event on the timeline: the full page opens on it. */
+    at?: string | string[];
+  }>;
 }
 
 // A trove's settled facts change only when the trove transacts, but its
@@ -52,10 +70,23 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   // The index head beside the tail: the block the card states (ui-jobs 512);
   // a map route's transactions where the query names one.
+  const fixtureName = Array.isArray(query?.fixture) ? query.fixture[0] : query?.fixture;
+  const fixtureFile = troveFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readTroveFixture(fixtureFile, collateralType, troveId) : null;
+  // A fixture made for another Trove is a 404, as Aave's is: a fixture page
+  // never falls through to live reads.
+  if (fixtureFile && !fixture) notFound();
+  // Under a fixture the stamp states the fixture's newest block and its time.
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
+  // The first view unless `?view=detail`, an event or a map route asks for
+  // the full page; the first view draws the Trove's map, streamed.
+  const view = positionView(query?.view, true, { at: query?.at, box: query?.box });
+  const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([
-    loadTroveTail(collateralType, troveId),
-    indexReadAt(MAINNET_CHAIN_ID),
-    loadLiquityRouteTxs(query, null, troveId),
+    fixture ?? loadTroveTail(collateralType, troveId),
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
+    // A route's transactions filter the full page's timeline alone.
+    detail ? loadLiquityRouteTxs(query, null, troveId) : null,
   ]);
   // Only an answered-and-empty backend roster reaches this — a failed read
   // leaves `missing` false and hands the client an unseeded view to retry.
@@ -66,29 +97,52 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // 200. The body comes from `not-found.tsx` alongside this file.
   if (tail.missing) notFound();
 
+  const holder = troveHolder(tail.trove).address;
+  const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
+  const mapOne = detail || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
+  const mapHref = holder ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
+  const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
+    ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
+    view: "detail",
+  })}`;
+  const line = detail ? ((Array.isArray(query?.line) ? query.line[0] : query?.line) ?? null) : null;
   const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
-    <PositionReadProvider
-      focus={{ source: tail.trove }}
-      key={`${collateralType}:${troveId}`}
-      read={tail.trove ? read : null}
-    >
-      <TroveView
-        // Keyed on the trove so a client-side navigation to another position
-        // remounts with the new server tail as its initial state, rather than
-        // holding the previous trove's numbers in state under new props.
+    // Under a fixture the client reads nothing keyed on the page's address
+    // (components/shared/page-fixture.tsx).
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.trove }}
         key={`${collateralType}:${troveId}`}
-        collateralType={collateralType}
-        troveId={troveId}
-        initialTrove={tail.trove}
-        initialEvents={tail.events}
-        initialTotalEvents={tail.hasMore ? tail.totalEvents : null}
-        initialPrices={tail.prices}
-        renderedAt={Date.now() / 1000}
-        routeTxs={routeTxs}
-        routeName={liquityRouteName(box)}
-        routeOnWords={liquityBoxOnWords(box) ?? null}
-      />
-    </PositionReadProvider>
+        read={tail.trove ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+      >
+        <PositionViewScope view={view}>
+          <TroveView
+            // Keyed on the trove so a client-side navigation to another position
+            // remounts with the new server tail as its initial state, rather than
+            // holding the previous trove's numbers in state under new props.
+            // A line's filter (`?line=`) remounts it too: the filter is read
+            // once, as a map route's is.
+            key={`${collateralType}:${troveId}:${line ?? ""}`}
+            collateralType={collateralType}
+            troveId={troveId}
+            initialTrove={tail.trove}
+            initialEvents={tail.events}
+            initialTotalEvents={tail.hasMore ? tail.totalEvents : null}
+            initialPrices={tail.prices}
+            renderedAt={Date.now() / 1000}
+            routeTxs={routeTxs}
+            routeName={liquityRouteName(box)}
+            routeOnWords={liquityBoxOnWords(box) ?? null}
+            detail={detail}
+            line={line}
+            mapHref={mapHref}
+            detailHref={detailHref}
+            mapOne={mapOne}
+            readBlock={(fixture ? fixtureRead?.block : read?.block) ?? null}
+          />
+        </PositionViewScope>
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }

@@ -10,14 +10,19 @@
 // the next node is dotted in the row's tone (mobile decision 18).
 // The last node of the list (`data-spine-end`, a row's `isLast`) ends the
 // line; a list drawn in part runs it on past its last drawn node.
+// A timeline in a protocol's brand hue draws the line as its band
+// (`--spine-band`, `--spine-band-w`, app/globals.css): solid in
+// the hue, a dotted stretch as dashes the band's width, in the row's tone or
+// the hue.
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { SPINE_COLORS, type SpineInk } from "@/components/shared/spine-column";
+import { SPINE_COLORS, SPINE_INK, type SpineInk } from "@/components/shared/spine-column";
+import { CARD_PAD, SPINE_CELL_TOP, TIMELINE_ROW_GAP } from "@/lib/shared/spine-metrics";
 
 /** How far the line runs out of the foot of a list drawn in part: the reach
- *  of the line into a next row's node (the list's 8px gap, the row's padding
- *  and its column's 16px top padding). */
-const TAIL = 28;
+ *  of the line into a next row's node (the list's gap, the row's padding
+ *  and its column's top padding). */
+const TAIL = TIMELINE_ROW_GAP + CARD_PAD + SPINE_CELL_TOP;
 
 /** The bare gap between the tip's pulsing dot and the line below it. */
 const TIP_GAP = 6;
@@ -73,7 +78,13 @@ export function SpineLine() {
           tipBottom = Math.min(tipBottom ?? Infinity, (r.bottom - base.top) / k + TIP_GAP);
           continue;
         }
-        if (nodeX == null) nodeX = (r.left + r.width / 2 - base.left) / k;
+        // The x is the glyph's centre: a glyph node's grid runs on past it
+        // into its right flank (app/globals.css, `.spine-grid` from 640px);
+        // a pill's node is its 1px anchor.
+        if (nodeX == null) {
+          const g = el.querySelector<HTMLElement>(".spine-grid > :nth-child(3)")?.getBoundingClientRect() ?? r;
+          nodeX = (g.left + g.width / 2 - base.left) / k;
+        }
         nodes.push({
           cy: (r.top + r.height / 2 - base.top) / k,
           foot: (r.bottom - base.top) / k,
@@ -133,15 +144,18 @@ export function SpineLine() {
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
-  const ink = SPINE_COLORS.default;
+  // The neutral ink, solid or dotted, is the line's own (`--spine-ink`), or
+  // the protocol's band.
+  const ink = `var(--spine-band, ${SPINE_INK})`;
+  const dottedInk = (d: SpineInk) => (d === "default" ? ink : SPINE_COLORS[d]);
   return (
     <div ref={ref} aria-hidden data-spine-list-line="" className="contents">
       {stretches == null ? (
         // Until it is measured (the server's paint), the line runs from the
         // first row's node to near the list's foot, on the spine's x.
         <div
-          className="pointer-events-none absolute left-1/2 w-px -translate-x-1/2 sm:left-[calc(4px+(100%-8px)*0.2)]"
-          style={{ top: 36, bottom: 24, backgroundColor: ink }}
+          className="pointer-events-none absolute left-[var(--spine-phone-x)] -translate-x-1/2 sm:left-[calc(var(--card-pad)+var(--spine-node-x))]"
+          style={{ top: 36, bottom: 24, width: "var(--spine-band-w, 1px)", backgroundColor: ink }}
         />
       ) : (
         x != null &&
@@ -149,15 +163,16 @@ export function SpineLine() {
           <div
             key={i}
             data-spine-stretch={s.dotted ? "dotted" : "solid"}
-            className="pointer-events-none absolute w-px -translate-x-1/2"
+            className="pointer-events-none absolute -translate-x-1/2"
             style={{
               left: x,
               top: s.top,
               height: s.height,
+              width: "var(--spine-band-w, 1px)",
               ...(s.dotted
                 ? {
-                    backgroundImage: `linear-gradient(to bottom, ${SPINE_COLORS[s.dotted]} 50%, transparent 50%)`,
-                    backgroundSize: "1px 6px",
+                    backgroundImage: `linear-gradient(to bottom, ${dottedInk(s.dotted)} 50%, transparent 50%)`,
+                    backgroundSize: "100% 6px",
                     backgroundPositionY: s.phase,
                   }
                 : { backgroundColor: ink }),

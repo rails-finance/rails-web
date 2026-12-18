@@ -28,6 +28,7 @@ import {
 import { lifeDayCounts, lifeExtent, planSegmentAsk, segmentSpan, trimToNewest } from "@/lib/shared/timeline-segments";
 import { fetchTimelineFolderMembers } from "@/lib/api/fetch-timeline-folder";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { withEmodeRows, withEmodeServedRows } from "@/lib/aave-v3/account-switches";
 import type { TimelineSegments } from "@/components/shared/chain-truth-timeline";
 import type { Feature } from "@/lib/shared/feature-off";
@@ -131,8 +132,12 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
   // predates the grouped span answers the newest window with no `span` on it,
   // and from then on the page reads segments flat.
   const apiGroupsSpans = useRef<boolean | null>(null);
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // the rows it holds stay.
+  const fixture = usePageFixture() != null;
   const loadSegment = useCallback(
     async (monthIdx: number, until?: number) => {
+      if (fixture) return;
       const ask = planSegmentAsk(monthIdx, lifeDays, preloadCap, until ?? null);
       segmentRead.current?.abort();
       const ac = new AbortController();
@@ -177,7 +182,7 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
         }
       }
     },
-    [lifeDays, preloadCap],
+    [lifeDays, preloadCap, fixture],
   );
   const { extraRows } = o;
   const segmentExtra = useMemo(() => {

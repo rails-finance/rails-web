@@ -1,10 +1,10 @@
-// The wallet heading's trail (H13.4) is shared by every family: a Liquity V2
-// Trove page's and an Aave V3 account page's heading, the positions menu
-// (H13.2) and the protocol menu (H13.5), drawn in a browser
-// (dom-harness.mjs) from one summary answer, match the snapshot taken on the
-// base before ui-jobs 944 moved Polaris onto the trail. UPDATE_SNAPSHOTS=1
-// writes the snapshot. Skipped without a launchable Chromium, a failure with
-// REQUIRE_BROWSER=1.
+// The wallet heading's protocol row is shared by every
+// family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
+// with no protocol menu (H13.5: the name is plain text) and
+// the ⋯ pill's positions (H13.2), drawn in a
+// browser (dom-harness.mjs) from one summary answer, match the snapshot.
+// UPDATE_SNAPSHOTS=1 writes the snapshot. Skipped without a launchable
+// Chromium, a failure with REQUIRE_BROWSER=1.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,13 @@ const html = `<!doctype html><html><head></head><body><div id="root"></div><scri
 /** The markup with React's generated ids made stable. */
 const stable = (s) => s.replace(/_r_[0-9a-z]+_/g, "_r_").replace(/«r[0-9a-z]+»/g, "«r»");
 
-/** The case's heading, then each trail menu opened in turn. */
+/** The pill's trigger and the protocol name's: the menus the row opens. */
+const MENUS = [
+  ["positionsMenu", "[data-wallet-address-trigger]"],
+  ["protocolMenu", "[data-wallet-protocol-menu] > button"],
+];
+
+/** The case's heading, then each of the row's menus opened in turn. */
 async function capture(page, name) {
   await page.evaluate((n) => window.probe.render(n), name);
   await page.waitForSelector("[data-wallet-trail-protocol]");
@@ -28,10 +34,7 @@ async function capture(page, name) {
   await page.waitForTimeout(50);
   const out = { heading: stable(await page.locator("[data-position-wallet-row]").evaluate((e) => e.outerHTML)) };
   out.row = stable(await page.locator("[data-heading-row]").evaluate((e) => e.outerHTML));
-  for (const [key, sel] of [
-    ["positionsMenu", "[data-wallet-positions-menu] > button"],
-    ["protocolMenu", "[data-wallet-protocol-menu] > button"],
-  ]) {
+  for (const [key, sel] of MENUS) {
     if ((await page.locator(sel).count()) === 0) {
       out[key] = null;
       continue;
@@ -46,7 +49,7 @@ async function capture(page, name) {
   return out;
 }
 
-test("the Liquity V2 and Aave V3 headings, their trail and its menus, as on the base", async (t) => {
+test("the Liquity V2 and Aave V3 headings, their wallet group, position heading and menus, as in the snapshot", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -57,8 +60,9 @@ test("the Liquity V2 and Aave V3 headings, their trail and its menus, as on the 
       json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
     });
     const got = { liquity: await capture(page, "liquity"), aave: await capture(page, "aave") };
-    assert.match(got.liquity.heading, /4 positions|5 positions/);
-    assert.match(got.liquity.protocolMenu, /aria-current="page"/);
+    assert.match(got.liquity.heading, /data-position-heading="position"/);
+    // The protocol name opens no menu: it is plain text.
+    assert.equal(got.liquity.protocolMenu, null);
     if (process.env.UPDATE_SNAPSHOTS === "1" || !existsSync(SNAPSHOT)) {
       writeFileSync(SNAPSHOT, `${JSON.stringify(got, null, 2)}\n`);
       if (process.env.UPDATE_SNAPSHOTS !== "1") assert.fail(`no snapshot: wrote ${SNAPSHOT}; run again`);
@@ -72,42 +76,41 @@ test("the Liquity V2 and Aave V3 headings, their trail and its menus, as on the 
   }
 });
 
-/** A case's trail as text: each crumb, then each menu's rows. */
+/** A case's row as text: each crumb, then each menu's rows. */
 async function trailText(page, name) {
   await page.evaluate((n) => window.probe.render(n), name);
   await page.waitForSelector("[data-wallet-trail-position]");
   await page.waitForTimeout(50);
+  // The protocol's name, then the position words shown, where drawn.
   const crumbs = await page
-    .locator("[data-wallet-trail] ol > li")
+    .locator("[data-wallet-trail-protocol], [data-wallet-trail-position]")
     .evaluateAll((ls) => ls.map((l) => l.textContent.replace(/\s+/g, " ").trim()));
-  const out = {
-    crumbs,
-    back: await page.locator("[data-back-row] button").count(),
-    elsewhere: await page
-      .locator("[data-wallet-positions-menu]")
-      .getAttribute("data-wallet-elsewhere")
-      .catch(() => null),
-  };
-  for (const [key, sel] of [
-    ["positionsMenu", "[data-wallet-positions-menu] > button"],
-    ["protocolMenu", "[data-wallet-protocol-menu] > button"],
-  ]) {
+  const out = { crumbs, back: await page.locator("[data-back-row] button").count() };
+  const rowText = (c) =>
+    `${c.textContent.replace(/\s+/g, " ").trim()}${c.getAttribute("aria-current") === "page" ? " ✓" : ""}${c.tagName === "A" ? ` -> ${c.getAttribute("href")}` : ""}`;
+  for (const [key, sel] of MENUS) {
     if ((await page.locator(sel).count()) === 0) continue;
     await page.locator(sel).click();
     await page.waitForSelector("[role=menu]");
-    out[key] = await page
-      .locator("[role=menu]")
-      .evaluate((m) =>
-        [...m.children].map((c) =>
-          c.getAttribute("role") === "separator"
-            ? "---"
-            : `${c.textContent.replace(/\s+/g, " ").trim()}${c.getAttribute("aria-current") === "page" ? " ✓" : ""}${c.tagName === "A" ? ` -> ${c.getAttribute("href")}` : ""}`,
-        ),
-      );
-    if (key === "positionsMenu")
-      out.rowLabels = await page
-        .locator("[role=menu] [data-wallet-protocol-row]")
-        .evaluateAll((rs) => rs.map((r) => r.getAttribute("aria-label")));
+    if (key === "positionsMenu") {
+      // The address menu always opens; its protocols' rows only where the
+      // summary lists positions.
+      const group = page.locator("[role=menu] [data-wallet-positions-menu]");
+      if ((await group.count()) === 0) out[key] = null;
+      else out.elsewhere = await group.getAttribute("data-wallet-elsewhere");
+      if (out[key] !== null) {
+        out[key] = await group.locator("[role=menuitem]").evaluateAll((rs, f) => rs.map(eval(f)), rowText.toString());
+        out.rowLabels = await page
+          .locator("[role=menu] [data-wallet-protocol-row]")
+          .evaluateAll((rs) => rs.map((r) => r.getAttribute("aria-label")));
+      }
+    } else
+      out[key] = await page
+        .locator("[role=menu]")
+        .evaluate(
+          (m, f) => [...m.children].map((c) => (c.getAttribute("role") === "separator" ? "---" : eval(f)(c))),
+          rowText.toString(),
+        );
     await page.keyboard.press("Escape");
     await page.waitForSelector("[role=menu]", { state: "detached" });
   }
@@ -115,7 +118,7 @@ async function trailText(page, name) {
   return out;
 }
 
-test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, the map first in the protocol menu", async (t) => {
+test("Polaris pages on the shared heading: Polaris over the position, no protocol menu, the wallet's protocols in the address menu", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   const { BARE_SUMMARY, BARE_WALLET, EMPTY_SUMMARY, EMPTY_WALLET, FAILED_WALLET } = await import(
@@ -137,31 +140,19 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       },
     });
     const W = TRAIL_WALLET;
-    const protocolRows = (tick) => [
-      `Polaris map${tick === "map" ? " ✓" : ` -> /sepolia/polaris/map/${W}`}`,
-      "---",
-      `pETH account${tick === "peth" ? " ✓" : ` -> /sepolia/polaris/peth/${W}`}`,
-      `Open: GOLDp · Position #93277${tick === "cdp" ? " ✓" : " -> /sepolia/polaris/goldp/93277"}`,
-      "Closed: USDp · Position #12 -> /sepolia/polaris/usdp/12",
-      "Open: USDp · Deposit #7 -> /sepolia/polaris/stability-pool/usdp/7",
-      "Open: Floor Loan #28 -> /sepolia/polaris/reserve-loans/28",
-      // Six positions: five shown, the page's among them, then the rest.
-      "1 more -> /wallet/" + W + "?protocol=polaris",
-    ];
     const cdp = await trailText(page, "polaris-cdp");
-    // The first crumb is the wallet's, as on the Liquity page of the same
-    // wallet: its five mainnet positions counted, Polaris listed among the
-    // protocols, not counted. The card names the position after its status
-    // dot's word; the protocol crumb's chain glyph and mark are named images.
+    // The pill lists the wallet's protocols, as on the Liquity page of the
+    // same wallet: Polaris listed among them, not counted. The card names
+    // the position, its status dot's word before the last segment.
     const liquity = await trailText(page, "liquity");
-    assert.equal(liquity.crumbs[0], "5 positions");
+    assert.equal(liquity.crumbs[0], "Liquity V2");
     // The page is among the count on the Liquity page; the Polaris page's
     // position is listed, not counted.
     assert.equal(liquity.elsewhere, "others");
     assert.equal(cdp.elsewhere, "all");
-    assert.deepEqual(cdp.crumbs, ["5 positions", "Polaris", "OpenGOLDp · Position #93277"]);
-    assert.equal(cdp.back, 0, "the trail replaces Back");
-    assert.deepEqual(cdp.protocolMenu, protocolRows("cdp"));
+    assert.deepEqual(cdp.crumbs, ["Polaris", "GOLDp · Position #93277"]);
+    assert.equal(cdp.back, 0, "the heading replaces Back");
+    assert.equal(cdp.protocolMenu, undefined, "no protocol menu");
     assert.deepEqual(cdp.positionsMenu, [
       `Aave V3 -> /wallet/${W}?protocol=aave-v3`,
       `Liquity V2 -> /wallet/${W}?protocol=liquity-v2`,
@@ -176,46 +167,42 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
     assert.ok(!liquity.positionsMenu.some((r) => r.startsWith("Polaris")));
 
     const peth = await trailText(page, "polaris-peth");
-    assert.deepEqual(peth.crumbs, ["5 positions", "Polaris", "pETH account"]);
+    assert.deepEqual(peth.crumbs, ["Polaris", "pETH account"]);
     assert.equal(peth.elsewhere, "all");
-    assert.deepEqual(peth.protocolMenu, protocolRows("peth"));
+    assert.equal(peth.protocolMenu, undefined, "no protocol menu");
 
     const map = await trailText(page, "polaris-map");
-    assert.deepEqual(map.crumbs, ["5 positions", "Polaris", "Polaris map"]);
+    assert.deepEqual(map.crumbs, ["Polaris", "Polaris map"]);
+    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "a map page's heading draws no ⋯");
     assert.equal(map.back, 0);
-    assert.deepEqual(map.protocolMenu, protocolRows("map"), "?market= keeps the map ticked");
+    assert.equal(map.protocolMenu, undefined, "no protocol menu");
 
-    // No Polaris rows: the map and the pETH account; the wallet's one
-    // Aave V3 account counted.
+    // No Polaris rows; the wallet's one Aave V3 account counted.
     const bare = await trailText(page, "polaris-bare");
-    assert.deepEqual(bare.crumbs, ["1 position", "Polaris", "Polaris map"]);
-    assert.deepEqual(bare.protocolMenu, [
-      "Polaris map ✓",
-      "---",
-      `pETH account -> /sepolia/polaris/peth/${BARE_WALLET}`,
-    ]);
-    // A group holding only the pETH account, which has no status: its count.
-    assert.deepEqual(bare.rowLabels, ["Aave V3: open position", "Polaris: 1 position"]);
+    assert.deepEqual(bare.crumbs, ["Polaris", "Polaris map"]);
+    assert.equal(bare.protocolMenu, undefined, "no protocol menu");
 
-    // Nothing counted: no first crumb, as a page whose position is the
-    // wallet's only one.
+    // Nothing counted: the row as on any map page.
     const empty = await trailText(page, "polaris-empty");
     assert.deepEqual(empty.crumbs, ["Polaris", "Polaris map"]);
 
-    // A failed summary read: no trail, and Back, as on any family.
+    // A failed summary read: the row names the protocol and the map with no
+    // menus, and no Back, as on any family (Miles, 14 Dec 2026): the facehash
+    // opens the wallet dashboard.
     await page.evaluate(() => window.probe.render("polaris-failed"));
-    await page.waitForSelector("[data-back-row] button");
-    await page.waitForTimeout(100);
-    assert.equal(await page.locator("[data-wallet-trail]").count(), 0, "no trail");
-    assert.equal(await page.locator("[data-wallet-positions-pending]").count(), 0, "settled");
-    assert.equal(await page.locator("[data-back-row] button").count(), 1, "Back");
+    await page.waitForSelector("[data-position-wallet-row]");
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator("[data-wallet-protocol-menu]").count(), 0, "no protocol menu");
+    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "no ⋯");
+    assert.equal(await page.locator("[data-back-row] button").count(), 0, "no Back");
+    assert.equal(await page.locator("[data-wallet-facehash-link]").count(), 1, "the facehash links the dashboard");
     await page.evaluate(() => window.probe.render(null));
   } finally {
     await browser.close();
   }
 });
 
-test("with Include testnets off (the default), the Polaris trail's rows are gone (ui-jobs 952, 1040)", async (t) => {
+test("with Include testnets off (the default), the Polaris rows are gone from the heading's menus (ui-jobs 952, 1040)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -226,13 +213,42 @@ test("with Include testnets off (the default), the Polaris trail's rows are gone
       json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
     });
     await page.evaluate(() => window.probe.render("polaris-cdp"));
-    await page.waitForSelector("[data-wallet-positions-menu]");
+    await page.waitForSelector("[data-wallet-address-trigger]");
     await page.waitForTimeout(300);
-    assert.equal(await page.locator("[data-wallet-protocol-menu]").count(), 0, "no Polaris protocol crumb");
-    await page.locator("[data-wallet-positions-menu] > button").click();
-    await page.waitForSelector("[role=menu]");
-    const rows = await page.locator("[role=menu] [role=menuitem]").allInnerTexts();
+    assert.equal(await page.locator("[data-wallet-protocol-menu]").count(), 0, "no Polaris protocol menu");
+    await page.locator(MENUS[0][1]).click();
+    await page.waitForSelector("[role=menu] [data-wallet-positions-menu]");
+    const rows = await page.locator("[role=menu] [data-wallet-positions-menu] [role=menuitem]").allInnerTexts();
     assert.ok(rows.length > 0 && !rows.some((r) => /Polaris/.test(r)), `no Polaris row: ${rows.join(" | ")}`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a first view's row reads its name by the card's rule: the same segments, no status dot (ui-jobs 1066)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const { page } = await openPage(browser, {
+      html,
+      js,
+      json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
+    });
+    // The crumbs after the protocol, the first view's tips' words (a
+    // screen reader's, in the tip's label) left out.
+    const after = async (name) =>
+      (await trailText(page, name)).crumbs
+        .slice(1)
+        .map((c) => c.replace(/ID\. The ID, explained/g, "").replace(/(\S+)\. \1, explained/g, ""));
+    const trove = await after("liquity-first");
+    assert.deepEqual(trove, await after("liquity"));
+    assert.match(trove[0], /^WETH · \d{6}…\d{4}$/, "the collateral and the ID cut 6…4");
+    assert.deepEqual(await after("aave-first"), await after("aave"));
+    assert.deepEqual(await after("aave-first"), ["Core"]);
+    // Sky's card and first view name the account by its savings token.
+    assert.deepEqual(await after("sky-first"), await after("sky"));
+    assert.deepEqual(await after("sky-first"), ["sUSDS"]);
   } finally {
     await browser.close();
   }
