@@ -100,6 +100,9 @@ export interface RailOneLane extends RailLane {
    *  party's footpath (decision 0075 point 3; `RAIL_ONE_LINK_W`): thin,
    *  solid, no markers. Compound V3's absorber to the absorb's △. */
   thin?: true;
+  /** A thin line Rails does not read: dotted (a shape map's third party
+   *  whose acts Rails does not count, ui-jobs 1072). */
+  dotted?: true;
 }
 
 /** A thin link's width: the footpath's on a group's map
@@ -386,6 +389,11 @@ export interface RailOneParty {
   /** The asset it acts on, its icon first, where one line carries several
    *  assets (Aave, ui-jobs 998). */
   icon?: string;
+  /** Its symbol stands at `at`, the start of its own line, and none after
+   *  the station's name (a shape map's third party, ui-jobs 1072). */
+  on?: true;
+  /** No such party has a say here: its symbol in an unused line's ink. */
+  idle?: true;
 }
 
 /** A setting as one group after its station's name, in a faint pill

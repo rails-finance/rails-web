@@ -843,7 +843,19 @@ export function Drawing({
               {(() => {
                 const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
                 // A link with no value on it: a footpath's thin line.
-                if (l.thin) return <path d={d} fill="none" stroke={ink} style={sw(RAIL_ONE_LINK_W)} data-one-thin="" />;
+                if (l.thin)
+                  return (
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={ink}
+                      style={sw(RAIL_ONE_LINK_W)}
+                      data-one-thin=""
+                      {...(l.dotted
+                        ? { strokeDasharray: "0.1 5", strokeLinecap: "round" as const, "data-one-dotted": "" }
+                        : {})}
+                    />
+                  );
                 // A cased line that fades: the casing seen through the
                 // fade's dashes, drawn from its far end.
                 const fadeId = l.dashed && l.fades ? `one-fade-${l.id.replace(/[^a-z0-9-]/gi, "-")}` : undefined;
@@ -1395,7 +1407,8 @@ export function Labels({
         .filter(
           (s) =>
             s.name?.align === "end" &&
-            (view.parties.some((p) => p.station === s.select) || view.rates.some((r) => r.station === s.select)),
+            (view.parties.some((p) => p.station === s.select && !p.on) ||
+              view.rates.some((r) => r.station === s.select)),
         )
         .map((s) => (
           <div
@@ -1456,7 +1469,7 @@ export function Labels({
                 </span>
               ))}
             {view.parties
-              .filter((p) => p.station === s.select)
+              .filter((p) => p.station === s.select && !p.on)
               .map((p) => (
                 <span
                   key={p.id}
@@ -1647,6 +1660,27 @@ export function Labels({
             ))}
         </div>
       ))}
+
+      {/* A third party's symbol at the start of its own line (a shape map,
+          ui-jobs 1072): its own press. */}
+      {view.parties
+        .filter((p) => p.on)
+        .map((p) => (
+          <span
+            key={`party@${p.id}`}
+            style={{ ...place(p.at), fontSize: fs(12) }}
+            className={`pointer-events-auto inline-flex cursor-pointer ${
+              p.idle ? "text-[var(--one-idle-name)]" : "text-[var(--rail-party)]"
+            }`}
+            aria-label={`${p.role}, ${p.does}${p.counted ? "" : ", not counted"}`}
+            {...part(`party:${p.id}`)}
+            {...press(`party:${p.id}`)}
+            data-one-party={p.id}
+            data-one-symbol={p.idle ? "idle" : p.counted ? "counted" : "not-counted"}
+          >
+            <PartySymbol counted={p.idle || p.counted} />
+          </span>
+        ))}
 
       {/* A trigger's lightning bolt over its dot (Compound V3's absorb). */}
       {(view.triggers ?? []).map((t) => (
