@@ -79,7 +79,7 @@ export const WALLET_TRAIL_CASES = {
     card: { market: "Core", noun: "Position", id: TRAIL_WALLET },
   },
   // A first view's words for the same positions: the row reads its name
-  // into the same segments as a card's (ui-jobs 1066).
+  // into the same segments as a card's.
   "liquity-first": {
     session: "liquity-v2",
     pathname: `/ethereum/liquity-v2/trove/weth/${TROVE}`,

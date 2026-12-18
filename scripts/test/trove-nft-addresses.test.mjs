@@ -1,6 +1,6 @@
 // Liquity V2's TroveNFT contracts (lib/utils/nft-utils.ts): each a whole
 // address, as rails-server's sieve indexes it. A dropped run of hex digits
-// once left rETH's links pointing nowhere (ui-jobs 1028).
+// once left rETH's links pointing nowhere.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";

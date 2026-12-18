@@ -51,7 +51,7 @@ export function EventTime({ ts }: { ts: number }) {
   );
 }
 
-/** The timeline row's date column (ui-jobs 1061): the full date and the
+/** The timeline row's date column: the full date and the
  *  time on every row, "3 Dec '26 08:40", the time muted. The title names the
  *  UTC day, as `EventTime`'s does. */
 export function EventDateTime({ ts }: { ts: number }) {

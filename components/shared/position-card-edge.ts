@@ -43,7 +43,7 @@ export interface PositionCardIdentity {
 }
 
 /** True on a view that draws its sections on the page's ground, with no
- *  sidebar and no raised box (the Trove page's first view, ui-jobs 1028):
+ *  sidebar and no raised box (the Trove page's first view):
  *  the sections inside it read no card identity. */
 export const PlainSectionsContext = createContext(false);
 

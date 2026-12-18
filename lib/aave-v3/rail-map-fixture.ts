@@ -12,7 +12,7 @@ import type { AaveRailRead } from "./rail-map-load";
 import type { AaveRailRoster } from "./rail-map-layout";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each);
- *  `position-page` is the position page fixture's account (ui-jobs 1033). */
+ *  `position-page` is the position page fixture's account. */
 export const AAVE_V3_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "too-heavy", "position-page"]);
 
 /** The fixture file `name` names, or null. */

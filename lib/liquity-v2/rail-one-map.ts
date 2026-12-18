@@ -185,7 +185,7 @@ const TROVE_W = 420;
  *  showing between their rings, so the station is three circles long
  *  (ui-jobs 1000). */
 /** On the bars' map, Collateral's row above Debt's, and the protocol's bar
- *  past the address's (ui-jobs 1028). */
+ *  past the address's. */
 const PAIR_ROW = 28;
 const WALL_GAP = 28;
 const NODE_STEP =
@@ -255,11 +255,11 @@ export function liquityOneMapView(
   state: LiquityOneMapState,
   /** `bar`: the address and the protocol as bars, Borrow's Collateral and
    *  Debt as lines of their own carrying their assets' icons (Miles, 14 Dec
-   *  2026, ui-jobs 1028). `trove`: the map of one Trove, its station
+   *  2026). `trove`: the map of one Trove, its station
    *  "Trove". `anyone`: the protocol map, drawn for no address, its bar
-   *  "Any address" (ui-jobs 1028). `stubs`: on the bars' map, the
+   *  "Any address". `stubs`: on the bars' map, the
    *  protocol's other branches, a stub each under the last band (a Trove's
-   *  expanded view, ui-jobs 1028). */
+   *  expanded view). */
   opts: { bar?: boolean; trove?: boolean; anyone?: boolean; stubs?: readonly LiquityOneStub[] } = {},
 ): RailOneMapView {
   const n = cfg.branches.length;
@@ -583,7 +583,7 @@ export function liquityOneMapView(
         "Borrow",
         [NAME_X, T],
         [PIP_X, T],
-        // Its strands named on the map (ui-jobs 1000).
+        // Its strands named on the map.
         [
           { side: "collateral", text: "Collateral" },
           { side: "debt", text: "Debt" },
@@ -884,7 +884,7 @@ export function liquityOneMapView(
   // ── The address: one station the routes fan into ──
   // Everything above is drawn from x 0; the bands move right by DX to give
   // the fan room left of them.
-  // The other branches (a Trove's expanded view, ui-jobs 1028): a stub each
+  // The other branches (a Trove's expanded view): a stub each
   // from the address's bar out past Liquity's, fading, its name over it
   // and its link to the address's map there.
   stubs.forEach((st, i) => {
@@ -937,7 +937,7 @@ export function liquityOneMapView(
     // the two Rails does not count on a small station of their own, joined
     // to it by a dotted link as St Enoch is to Glasgow Central.
     // The stem's circle one inner circle's width off the row's, as an
-    // interchange's two are (ui-jobs 1000).
+    // interchange's two are.
     const SX = RX - NODE_STEP;
     const SY = RY;
     const EX = SX - 40;
@@ -1094,8 +1094,8 @@ export function liquityOneMapView(
   };
 }
 
-/** The address and the protocol as bars (Miles, 14 Dec 2026, ui-jobs
- *  1028), as Aave's one map draws them (1027). Each route leaves the
+/** The address and the protocol as bars (Miles, 14 Dec 2026), as Aave's one
+ *  map draws them (1027). Each route leaves the
  *  address's bar level with its row and passes under the protocol's; the
  *  protocol's bar a segment per branch, the first reaching up past Redeem,
  *  a bare one at the foot for Stake & vote. The routes out to other
@@ -1146,8 +1146,8 @@ function liquityBars(
   };
 }
 
-/** The Trove page's map in a fixed frame (Miles, 14 Dec 2026, ui-jobs
- *  1028): the bars' map of one branch cut to the address's and Liquity's
+/** The Trove page's map in a fixed frame (Miles, 14 Dec 2026): the bars'
+ *  map of one branch cut to the address's and Liquity's
  *  bars, Collateral and Debt into the Trove, and the Trove's own lines
  *  (interest, liquidations, surplus, the gas deposit, the redemption tap)
  *  run off the frame's edges. The address's other routes are left to the
@@ -1218,7 +1218,7 @@ export function liquityTroveFrame(view: RailOneMapView, branch: string): { view:
   };
 }
 
-/** The frame's margins round the Trove (ui-jobs 1028): left of the
+/** The frame's margins round the Trove: left of the
  *  address's bar, over the branch's box, right of the Trove's east node
  *  (interest leaves before its router), under its row (liquidations and
  *  surplus leave before the Stability Pool); the bars inset top and foot.
@@ -1227,7 +1227,7 @@ const FRAME = { left: 0, top: 20, right: 100, below: 70, inset: 12 } as const;
 /** The bars' width on screen in the frame (Miles, 14 Dec 2026). */
 const BAR_PX = 40;
 
-/** Another branch on a Trove's expanded view (ui-jobs 1028): its stub's
+/** Another branch on a Trove's expanded view: its stub's
  *  name, and the address's map there. */
 export interface LiquityOneStub {
   key: string;

@@ -1,6 +1,6 @@
 "use client";
 
-// The Sky Savings position page's first view (ui-jobs 1033): Sky's slots for
+// The Sky Savings position page's first view: Sky's slots for
 // the shared first view (components/shared/first-view/), built from the
 // position card's (`skySavingsCardSlots`), so the card's figures come across
 // with their receipts. A position with no debt: the glance is the holder's

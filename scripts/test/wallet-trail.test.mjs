@@ -1,4 +1,4 @@
-// The wallet heading's protocol row (ui-jobs 1066) is shared by every
+// The wallet heading's protocol row is shared by every
 // family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
 // with no protocol menu (H13.5: the name is plain text) and
 // the ⋯ pill's positions (H13.2), drawn in a

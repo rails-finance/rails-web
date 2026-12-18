@@ -3,7 +3,7 @@
 // The Trove against keeping its tokens, at today's prices
 // (lib/liquity/against-holding.ts): over the whole history, with the live
 // read's balances on an open Trove. The full page's Lifetime flows panel and
-// the first view read the one figure (ui-jobs 1033).
+// the first view read the one figure.
 
 import { useMemo } from "react";
 import type { TroveStateData } from "@/types/api/troveState";

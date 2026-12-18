@@ -206,7 +206,7 @@ async function readCodes(page, id) {
       };
       const card = document.querySelector(sel);
       // Below 640px the opened card's panel is in the event drawer, outside
-      // its row (mobile-spine.tsx, ui-jobs 1061): its codes are the card's.
+      // its row (mobile-spine.tsx): its codes are the card's.
       const drawer = document.querySelector("[data-event-drawer]");
       const own = codesIn(card);
       for (const c of codesIn(drawer)) own.add(c);
@@ -264,7 +264,7 @@ async function openCard(page, id, expectLedger, sheetFamily) {
   }
   const opened = (await control.getAttribute("aria-expanded").catch(() => null)) === "true";
   if (!opened) return null;
-  // Below 640px the panel opens in the event drawer (ui-jobs 1061).
+  // Below 640px the panel opens in the event drawer.
   const phone = (page.viewportSize()?.width ?? 1280) < 640;
   const panel = phone ? page.locator("[data-event-drawer]").first() : card;
   await panel

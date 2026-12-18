@@ -1,4 +1,4 @@
-// The Trove page's map panel (ui-jobs 1028): what else the Trove's owner holds
+// The Trove page's map panel: what else the Trove's owner holds
 // in the explorers Rails tracks, by protocol, for the wallet bar's sheet. From
 // the wallet's counts (`readWalletCounts`, the positions menu's read), or on a
 // preview or in local dev with a fixture named, from

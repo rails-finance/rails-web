@@ -14,10 +14,9 @@
 // `--card-pad`, the same `.spine-row` shell and spine cell, the same header-
 // panel / body-panel surfaces and chevron, and the `bg-note` ground that reads
 // as a different KIND of row before the glyph does. On a timeline (`seg`) the
-// row is plain on the timeline's ground between hairlines, as an event's is
-// (ui-jobs 1061). The node then lands on the
-// same vertical line as the cards' own, which is the whole point of giving
-// these rows a node at all.
+// row is plain on the timeline's ground between hairlines, as an event's is.
+// The node then lands on the same vertical line as the cards' own, which is
+// the whole point of giving these rows a node at all.
 //
 // The shell owns the geometry, the disclosure control and its keyboard
 // handling, and the row's own <ProvReceiptsScope>, so the provenance inspector
@@ -114,7 +113,7 @@ export function NoteRowShell({
                 // row stands the same height whichever shape it is
                 // (note-gap.tsx). Under it: the caption, centred on the spine
                 // on the page's ground — the date alone, as an event row's
-                // phone caption carries no words (ui-jobs 1061).
+                // phone caption carries no words.
                 <div className="flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 sm:pr-[52px]">
                   <span
                     className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs leading-5 max-sm:flex-wrap max-sm:justify-center max-sm:px-2 sm:contents"

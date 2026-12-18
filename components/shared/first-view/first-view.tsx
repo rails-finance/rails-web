@@ -1,11 +1,11 @@
 "use client";
 
-// The position first view's shell (ui-jobs 1028, 1033): a position's page
+// The position first view's shell: a position's page
 // opened for a reader new to its protocol, on the page background with no
 // raised card. Top to bottom: the headline (the glance and the headlines,
 // the summary beside the figures, the info bar) and the map row. The
 // heading's words (protocol, market, ID, the ⋯ menu) go to the position
-// heading (position-heading.tsx; ui-jobs 1066), which draws them. The shell owns the layout and its values (`FIRST_VIEW` in
+// heading (position-heading.tsx), which draws them. The shell owns the layout and its values (`FIRST_VIEW` in
 // lib/shared/ui-grammar.ts); the family's `FirstViewSlots` (./slots.ts)
 // carry the figures and words.
 
@@ -27,7 +27,7 @@ import type {
 } from "@/components/shared/first-view/slots";
 import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 
-// check:prov reads this (ui-jobs 874).
+// check:prov reads this.
 const PROV_EXEMPT =
   "the shared first view's shell (ui-jobs 1033): it draws each family's values as given, and a value's receipt rides in its node";
 

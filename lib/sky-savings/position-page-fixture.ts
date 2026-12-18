@@ -1,4 +1,4 @@
-// The Sky Savings position page's fixture switch, a dev aid (ui-jobs 1033):
+// The Sky Savings position page's fixture switch, a dev aid:
 // `?fixture=<name>` reads scripts/fixtures/sky-savings-position-page/<name>.json
 // in place of the page's backend reads and its drip read, on a Vercel preview
 // and in local dev only (`railFixturesAllowed`); any other deployment, or a

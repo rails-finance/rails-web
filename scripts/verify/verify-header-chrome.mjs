@@ -225,7 +225,7 @@ await narrow.close();
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
 // pages. On a position page the heading's protocol line names the protocol as
-// plain text, no link and no menu (ui-jobs 1066): the wallet's other
+// plain text, no link and no menu: the wallet's other
 // positions are the address menu's, and the explorer is the rail's.
 // The Trove's page polls the head, so it is read on `load` and the heading's
 // hook, never `networkidle`.
@@ -243,7 +243,7 @@ if (!trovePath) {
     .waitForSelector("[data-position-wallet-row] [data-wallet-trail-protocol]", { timeout: 30000 })
     .catch(() => {});
   // Decision 0052: the wallet heading frames a position page. The chooser is
-  // in the wallet panel (ui-jobs 503), whose glyph is drawn here once, in the rail.
+  // in the wallet panel, whose glyph is drawn here once, in the rail.
   const posTrigger = await page.locator("button[data-search-launcher]:visible").count();
   const posRail = await page.locator('aside[data-anatomy="H1"] button[data-search-launcher]:visible').count();
   check(

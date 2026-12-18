@@ -2284,10 +2284,10 @@ function ChainTruthTimelineBody({
     // read as a defect in the rule for a day). The toolbar pill states the
     // whole count throughout; these two say when the list agrees with it.
     <SpineViewProvider>
-      {/* The timeline's frame (P3.1, TO-DO-position-card 427), with no bar.
+      {/* The timeline's frame (P3.1), with no bar.
         A run of rows whose cards declare the contract their transactions
         entered (`useTimelineEntry`) takes that contract's product disc on
-        the spine where the registry names one (P3.1.1, ui-jobs 439); the
+        the spine where the registry names one (P3.1.1); the
         rule is in the sidebar. */}
       <SectionSidebar section="timeline">
         <div

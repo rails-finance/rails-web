@@ -246,7 +246,7 @@ const nextConfig: NextConfig = {
           // The Liquity V2 map's `?fixture=`, a dev aid (ui-jobs 997).
           "/ethereum/liquity-v2/map/[address]": ["./scripts/fixtures/liquity-v2-rail-map/**"],
           // The Trove page's `?fixture=`: its tail, its owner's map and the
-          // owner's other positions (ui-jobs 1028).
+          // owner's other positions.
           "/ethereum/liquity-v2/trove/[collateralType]/[troveId]": [
             "./scripts/fixtures/liquity-v2-trove-page/**",
             "./scripts/fixtures/liquity-v2-rail-map/**",

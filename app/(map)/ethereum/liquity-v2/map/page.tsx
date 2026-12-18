@@ -1,4 +1,4 @@
-// Liquity V2 on Ethereum as a map, drawn for no address (ui-jobs 1028):
+// Liquity V2 on Ethereum as a map, drawn for no address:
 // /ethereum/liquity-v2/map, every branch and line, for learning how the
 // protocol works; the info page links here. The branches are the rail
 // config's, so the page reads nothing: the model is built from an answer

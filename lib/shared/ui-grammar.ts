@@ -321,8 +321,7 @@ export const POSITION_CARD_FRAME = `${POSITION_CARD_FRAME_BOX} ${POSITION_CARD_P
  *  there (app/(app)/layout.tsx) and takes the last 28px inside the edge. */
 export const PROFILE_CLEARANCE = "md:pr-10";
 
-/** The position first view's layout (ui-jobs 1028, 1033;
- *  components/shared/first-view/). Every family's first view draws from
+/** The position first view's layout (components/shared/first-view/). Every family's first view draws from
  *  these, so a change across the families is one edit here. */
 /** A position page's heading sizes, shared by the wallet heading, the first
  *  view's heading and the back row: the facehash (or the protocol's icon)
@@ -372,7 +371,7 @@ export const HEADING = {
   groupBox: "md:min-h-[var(--heading-group-h)]",
 } as const;
 
-/** A wallet-keyed position page's heading (ui-jobs 1066, Miles's mock of
+/** A wallet-keyed position page's heading (Miles's mock of
  *  18 Dec 2026; components/shared/position-heading.tsx): the wallet group
  *  (the facehash on the cards' sidebar column, the small address over the
  *  protocol's mark and name, both lines centred on the facehash) and, under
@@ -439,7 +438,7 @@ export const PROFILE_CORNER = { top: PAGE_TOP, height: 38 } as const;
  *  profile control's top. */
 const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
 
-/** The fixed header's stages (ui-jobs 1066; Miles, 18 Dec 2026:
+/** The fixed header's stages (Miles, 18 Dec 2026:
  *  components/shared/header-band.tsx), each a static layout of a moment in
  *  the scroll: the group scrolls up to the profile control's level and
  *  sticks on the page's ground, and the large position heading, in the page
@@ -461,7 +460,7 @@ export type HeaderStage = "scroll" | "full" | "1" | "2" | "compact";
 
 export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["scroll", "full", "1", "2", "compact"];
 
-/** The scroll's motion (ui-jobs 1066): how long the swap takes once the
+/** The scroll's motion: how long the swap takes once the
  *  large heading has passed under the band. The band's own rise follows the
  *  scroll. */
 const HEADER_EASE = "duration-300 ease-out motion-reduce:transition-none";

@@ -18,7 +18,7 @@
 //
 // The same store carries the other way the position's name: each detail
 // card registers its `PositionName`, and the wallet heading
-// (position-heading.tsx; ui-jobs 1066) reads the first card's as its segments. A
+// (position-heading.tsx) reads the first card's as its segments. A
 // first view publishes its heading's words to it the same way.
 
 import type { PositionName } from "@/lib/shared/position-name";
@@ -38,7 +38,7 @@ import {
 /** What the heading hands the card's ⋮ menu to open it from there: the
  *  trigger's content, the menu's accessible name and the rows before the
  *  card's (the status row). With `pill` the menu opens from the protocol
- *  row's ⋯ pill (ui-jobs 1066), named `label` and headed `pill`. */
+ *  row's ⋯ pill, named `label` and headed `pill`. */
 export interface CardMenuCrumb {
   trigger?: (open: boolean) => ReactNode;
   label: string;
@@ -46,7 +46,7 @@ export interface CardMenuCrumb {
   pill?: string;
 }
 
-/** The position heading's words from a first view (ui-jobs 1066): the
+/** The position heading's words from a first view: the
  *  protocol, the position's name with the market's and ID's tips, and the ⋯
  *  pill. */
 export interface ProtocolRowWords {

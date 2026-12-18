@@ -224,7 +224,7 @@ export function DetailTopRow({
   const priced = prices(true);
   const stamped = showStamp && !closed && !eventPage;
   // With the position heading naming the position (a position page that knows
-  // its wallet; ui-jobs 856, 1066), the card takes the price alone, into its footer row before the
+  // its wallet), the card takes the price alone, into its footer row before the
   // counts, and the recency stays in the row under the heading (H7).
   const trailing = owner != null && !eventPage && !walletPage && !!owner.wallet;
   const claimed = usePublishPositionCardStrip(
@@ -263,7 +263,7 @@ export function DetailTopRow({
       {pageRow && lifecycleId && <LifecycleLine id={lifecycleId} className="mt-2" />}
       {/* The row under the heading (H7), held on every page; Back left it
           (Miles, 14 Dec 2026). With no card to hold them, the price and
-          the chain's recency, price first (ui-jobs 272). */}
+          the chain's recency, price first. */}
       {pageRow && (
         <HeadingRow
           // On a phone the recency stands at the row's left.

@@ -1,6 +1,6 @@
 "use client";
 
-// The rows of the first view's ⋯ menu (Miles, 15 Dec 2026; ui-jobs 1033):
+// The rows of the first view's ⋯ menu (Miles, 15 Dec 2026):
 // the position's status at its head, which the heading does not mark; on a
 // touch screen the address's copy and save, which stand beside the
 // heading's address on hover; the position's ID copy and its save; then the

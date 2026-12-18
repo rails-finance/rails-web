@@ -1,6 +1,6 @@
 "use client";
 
-// The first view's map row (ui-jobs 1028, 1033): the drawing at the left
+// The first view's map row: the drawing at the left
 // under its heading, the round button to the full map (or the expanded
 // view) at its corner, and at the right the side panel under its heading,
 // the position's activity (`chosen`) or why there is none.
@@ -55,7 +55,7 @@ export function FirstViewMapRow({
   chosenHeading?: ReactNode;
   mapHref: string | null;
   /** The round button opens the expanded view over the page in place of
-   *  following `mapHref` (ui-jobs 1028); a modified click still follows it. */
+   *  following `mapHref`; a modified click still follows it. */
   expand?: { ref: RefObject<HTMLAnchorElement | null>; onExpand: () => void };
   words: FirstViewMapWords;
 }) {

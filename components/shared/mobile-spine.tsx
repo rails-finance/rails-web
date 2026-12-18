@@ -4,7 +4,7 @@
 //
 // One row DOM serves both widths (ui-jobs 304): under 640px CSS draws each
 // event as its spine segment and its date, and a tap opens the card's body in
-// the event drawer, a half-height sheet (ui-jobs 1061), so the rows never
+// the event drawer, a half-height sheet, so the rows never
 // move. On phones one card is open at a time; the click handler reads the
 // viewport at click time (`isPhoneViewport`) and routes the open state
 // through `SpineViewProvider`, which holds the drawer the open card draws its

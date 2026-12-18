@@ -115,12 +115,12 @@ export interface TroveViewProps {
   routeOnWords?: string | null;
   /** The map strip's read (ui-jobs 987), streamed from the server. */
   mapStrip?: Promise<LiquityTroveStrip | null>;
-  /** The first view's map: the Trove's own, its branch alone (ui-jobs 1028). */
+  /** The first view's map: the Trove's own, its branch alone. */
   mapOne?: Promise<LiquityTroveOne | null>;
-  /** The full page (`?view=detail`) in place of the first view (ui-jobs 1028). */
+  /** The full page (`?view=detail`) in place of the first view. */
   detail?: boolean;
-  /** `?line=`: the full timeline filtered to one line of the Trove's map
-   *  (ui-jobs 1028); null for none. */
+  /** `?line=`: the full timeline filtered to one line of the Trove's map;
+   *  null for none. */
   line?: string | null;
   /** The block the page is read at, for the first view's heading. */
   readBlock?: number | null;
@@ -567,7 +567,7 @@ export default function TroveView({
   // A Liquity V2 map route's filter (ui-jobs 947): the other rows hide
   // after numbering, as Polaris's `?box=` does.
   // `?line=` filters the full timeline to a line of the Trove's map, as the
-  // first view's list was (ui-jobs 1028), where no map route does.
+  // first view's list was, where no map route does.
   const lineName = line ? liquityLineName(line) : null;
   const lineTxs = useMemo(
     () =>
@@ -589,7 +589,7 @@ export default function TroveView({
   });
   // The boundary card for a `limit`-cut list: the count the route reported,
   // the oldest served row's block and its own before-state.
-  // The first view's side panel (ui-jobs 1028): the history newest first,
+  // The first view's side panel: the history newest first,
   // each event on its lines of the Trove's map, labelled and drawn on the
   // spine as the timeline's rows are.
   const lineEvents = useMemo<TroveLineEvent[]>(

@@ -606,7 +606,7 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   const html = RAW.page;
   assert.match(html, /data-one-select="holder" role="button" tabindex="0"/);
   // A route's name and a flow's caption open their part; on the bars' map
-  // (ui-jobs 1028) Borrow's Collateral and Debt are lines of their own,
+  // Borrow's Collateral and Debt are lines of their own,
   // each name opening Borrow.
   for (const side of ["collateral", "debt"]) {
     const borrowName = tagWith(html, `data-one-name="borrow:weth:${side}"`);
@@ -638,7 +638,7 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     html,
     /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
-  // On the bars' map (ui-jobs 1028) the count stands on Collateral's icon,
+  // On the bars' map the count stands on Collateral's icon,
   // as a count over an Aave line's icons does: no tick.
   assert.match(html, /data-one-icon-stop="route:borrow:weth"/);
   assert.doesNotMatch(html, /<g [^>]*data-one-select="route:borrow:weth"[^>]*data-one-pip=/);
@@ -648,10 +648,10 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     html,
     /aria-label="This address, 0xaf87…a30e" data-one-holder=""><span[^>]*><span[^>]*data-one-icon=""><svg[^]*?<\/span>This address<\/span><span class="[^"]*text-rb-500"[^>]*>0xaf87…a30e<\/span><span class="[^"]*text-rb-500"[^>]*data-one-protocol=""><svg viewBox="0 0 40 40"[^]*?<\/svg>Liquity V2<\/span>/,
   );
-  // Borrow's Collateral and Debt each a line with its name in its ink
-  // (ui-jobs 1028); Earn's names split by strand, one over the line, one
-  // under it past the pip; the press keeps the route's name. A strand
-  // route's names show only from the near zoom.
+  // Borrow's Collateral and Debt each a line with its name in its ink;
+  // Earn's names split by strand, one over the line, one under it past the
+  // pip; the press keeps the route's name. A strand route's
+  // names show only from the near zoom.
   for (const [side, word, ink] of [
     ["collateral", "Collateral", "coll"],
     ["debt", "Debt", "debt"],

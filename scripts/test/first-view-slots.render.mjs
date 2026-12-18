@@ -1,7 +1,6 @@
 // Run by scripts/test/first-view-slots.test.mjs through tsx: the first
-// view's slots built from position card slots (`firstViewFromCard`, ui-jobs
-// 1033) over three cards, printed as JSON with each node reduced to its
-// text, and the shell's server render of the first.
+// view's slots built from position card slots (`firstViewFromCard`) over
+// three cards, printed as JSON with each node reduced to its text, and the shell's server render of the first.
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { firstViewFromCard } from "../../components/shared/first-view/slots.ts";

@@ -289,7 +289,7 @@ const FRAMED_FULL_W = 710;
 const FRAMED_BAR_GAP = 8;
 
 /** A position's band of the family's one map, framed for the first view's
- *  map row (ui-jobs 1028, 1033): `frame` (the family's box round the
+ *  map row: `frame` (the family's box round the
  *  position) fills the slot's width up to `FRAMED_Z_MAX`, its left edge
  *  (the address's bar) on the slot's. With `stretch`, beside the panel
  *  (`FIRST_VIEW.mapSplit`) it holds the height it has at the widest

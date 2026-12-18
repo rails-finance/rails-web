@@ -89,7 +89,7 @@ export async function loadLiquityTroveLayer(
   }
 }
 
-/** What the Trove page's first view draws (ui-jobs 1028): the Trove's own
+/** What the Trove page's first view draws: the Trove's own
  *  map, its branch alone, from the holder's rail model with the Trove's
  *  parts lit, and the full map's link. */
 export async function loadLiquityTroveOne(

@@ -136,7 +136,7 @@ export function groupMenuWords(count: number, range: string | null) {
 }
 
 /** The bracket frame around a group: a border with bracket ends at the
- *  number column's right edge (ui-jobs 1061), in the muted border colour
+ *  number column's right edge, in the muted border colour
  *  (`border-rb-300`, `dark:border-rb-500`). Closed it
  *  holds the group's row and its ⋮ offering "Show"; open, the members alone,
  *  the first on the row the summed nodes held, every member's ⋮ offering

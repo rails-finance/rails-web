@@ -71,7 +71,7 @@ export default function SkySavingsPositionView({
   firstAt: number | null;
   /** Today's UTC day, from the server, so both renders agree. */
   todayDay: number;
-  /** `?view=first`: the position first view (ui-jobs 1033), its ↓ to the
+  /** `?view=first`: the position first view, its ↓ to the
    *  full page at `detailHref`. */
   firstView?: { detailHref: string };
 }) {

@@ -3,7 +3,7 @@
 // The event's number, every family's (rails-ops TO-DO-ui-jobs 291, 250). A
 // header places `EventNumberPill` at the end of its right slot. In a timeline
 // card the number stands in the row's number column, the right-most of the
-// row's columns (`PlainNumber`, no link, ui-jobs 1061), and the header draws
+// row's columns (`PlainNumber`, no link), and the header draws
 // none; the transaction hash has a column of its own (`TxHashCell`). On the
 // event page the slot draws the pill, a link to the card in the timeline
 // (`?at=`). `data-event-number` carries the number (a range's first) for the
@@ -91,10 +91,10 @@ export function EventNumberPill(props: { number: number; last?: number }) {
   return toColumn ? null : <NumberPill {...props} />;
 }
 
-/** The row's transaction column (ui-jobs 1061): the hash, abbreviated
+/** The row's transaction column: the hash, abbreviated
  *  ("0x53e0…fac5"), as a link to the chain's explorer, pink on hover as a
- *  link that leaves Rails (ui-jobs 535). It is a pointer and carries no
- *  receipt (TO-DO-mobile-timeline decision 13). A LinkedValue (anatomy L14):
+ *  link that leaves Rails. It is a pointer and carries no
+ *  receipt. A LinkedValue (anatomy L14):
  *  the tooltip reads "Transaction 0x53e0…fac5", then "View on Etherscan ↗",
  *  and the accessible name holds the whole hash. */
 export function TxHashCell({ txHash }: { txHash: string }) {

@@ -534,7 +534,7 @@ position_words:
     Its record holds one transaction by the owner.
   tx_none: |-
     The liquidations are its only recorded events.
-  # ── The position page's first view (ui-jobs 1033): its headings, and
+  # ── The position page's first view: its headings, and
   # the tip each one opens ──
   first_view_protocol: |-
     Aave V3

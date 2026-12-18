@@ -1,4 +1,4 @@
-// The Trove page's fixture switch, a dev aid (ui-jobs 1028): `?fixture=<name>`
+// The Trove page's fixture switch, a dev aid: `?fixture=<name>`
 // reads scripts/fixtures/liquity-v2-trove-page/<name>.json in place of the
 // tail's three backend reads, on a Vercel preview and in local dev only
 // (`railFixturesAllowed`); any other deployment, or a name not listed, reads

@@ -25,7 +25,7 @@ export function liquityRailContext(address: string): LiquityRailContext {
   };
 }
 
-/** The protocol map's model (ui-jobs 1028): an answer with no rows, so
+/** The protocol map's model: an answer with no rows, so
  *  every line is drawn unused, for no address. */
 export function liquityProtocolMapModel(): RailModel {
   return buildLiquityRailModel(liquityRailAnswer({ status: "ok", rows: [] }), liquityRailContext(""));

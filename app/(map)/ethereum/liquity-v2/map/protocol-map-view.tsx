@@ -1,6 +1,6 @@
 "use client";
 
-// Liquity V2's protocol map (ui-jobs 1028): the one map drawn for no address,
+// Liquity V2's protocol map: the one map drawn for no address,
 // taking the whole page as an address's map page does (./[address]/map-view),
 // its name and the way to the protocol's info page top left.
 

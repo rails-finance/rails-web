@@ -7,7 +7,7 @@
 // page's h1 and, under it, lines the caller fills. The caller's controls take
 // the right end.
 //
-// On a position page (`PositionWalletHeading`; ui-jobs 1066, Miles's mock of
+// On a position page (`PositionWalletHeading`; Miles's mock of
 // 18 Dec 2026) the wallet group: the facehash on the cards' sidebar column,
 // the small address (its menu's trigger) and its kind over the protocol's
 // mark and name; under it the position's heading, the page's h1
@@ -137,7 +137,7 @@ export function WalletHeading({
 } & { [k: `data-${string}`]: string | undefined }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${className}`} {...data}>
-      {/* Below md a grid (Miles, 26 Nov 2026, ui-jobs 856): the smaller facehash
+      {/* Below md a grid (Miles, 26 Nov 2026): the smaller facehash
           beside the name line, and the lines under both from the column's
           left edge, so the trail takes the whole width. From md the 40px
           facehash beside the name block, the 21px gap putting the block on

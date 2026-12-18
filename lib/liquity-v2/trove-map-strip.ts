@@ -86,7 +86,7 @@ export interface LiquityTroveLayer {
   marked: string[];
 }
 
-/** The Trove page's first view's map (ui-jobs 1028): the layer's read,
+/** The Trove page's first view's map: the layer's read,
  *  with the holder and the full map's link. */
 export interface LiquityTroveOne extends LiquityTroveLayer {
   owner: string;

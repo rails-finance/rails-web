@@ -10,7 +10,7 @@
 // and content. Off the explorers (no roster entry for the page) it draws
 // nothing and adds no wrapper.
 //
-// The timeline draws no bar (ui-jobs 1061): its frame
+// The timeline draws no bar: its frame
 // (`data-card-sidebar-frame="timeline"`) sets the brand hue, and where the
 // protocol has one, `data-spine-brand`, so the spine runs in the hue
 // (spine-line.tsx) and ends on the protocol's disc (event-card.tsx).
@@ -139,7 +139,7 @@ interface Stretch {
   headId: string;
 }
 
-/** The product stretches on the timeline's spine (ui-jobs 1061): where a run
+/** The product stretches on the timeline's spine: where a run
  *  of rows went through a product (CoW, Zerion), a disc in the product's hue
  *  with its mark breaks into the line above the run's first row, measured
  *  against the frame. The disc carries the receipt of what the head row's
@@ -348,7 +348,7 @@ export function SectionSidebar({
     ...(identity.hue == null ? { "--brand-strength": 0 } : {}),
   } as CSSProperties;
   const boxed = section !== "timeline";
-  // Lifetime flows draws no bar either (Miles, ui-jobs 1061): its frame
+  // Lifetime flows draws no bar either (Miles): its frame
   // keeps the hue, its left edge lines up with the timeline's.
   if (section === "flows")
     return (
@@ -362,8 +362,8 @@ export function SectionSidebar({
       className={boxed ? "relative pl-[18px] md:pl-12" : "relative"}
       style={style}
       data-card-sidebar-frame={section}
-      // The timeline draws no bar: its spine takes the brand hue (ui-jobs
-      // 1061), where the protocol has one.
+      // The timeline draws no bar: its spine takes the brand hue, where the
+      // protocol has one.
       {...(!boxed ? { "data-anatomy": ANATOMY.timeline } : {})}
       {...(!boxed && identity.hue != null ? { "data-spine-brand": "" } : {})}
       hidden={hidden}

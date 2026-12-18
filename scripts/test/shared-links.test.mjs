@@ -9,7 +9,7 @@
 // cells exported in place of the shared `txCell`. The linked prose case's
 // title was then edited by hand to the words Aave V3 now uses, and the
 // boundary card's header block re-captured when the event numbers moved to
-// the row's right-hand columns (ui-jobs 1061). The fixture
+// the row's right-hand columns. The fixture
 // pins, byte for byte, the unlinked forms of BlockRef (a number and a
 // string), a prose sentence with no links, the boundary card's header block
 // and a receipt contract with no address; each linked case is checked to

@@ -152,8 +152,8 @@ export function ToolsMenu({
    *  `event`. */
   variant?: "tools" | "card" | "event" | "panel" | "view" | "crumb";
   /** The `crumb` menu's trigger content, handed whether the menu is open:
-   *  the wallet view's trail and the position heading's protocol name (ui-jobs
-   *  856, 1066), its panel opening left. */
+   *  the wallet view's trail and the position heading's protocol name, its
+   *  panel opening left. */
   trigger?: (open: boolean) => ReactNode;
   /** The `crumb` menu's trigger is the current page (`aria-current`). */
   current?: boolean;
@@ -162,7 +162,7 @@ export function ToolsMenu({
    *  and `heading` heads its sheet. */
   glyph?: ReactNode;
   /** The `crumb` menu's trigger classes in place of the trail's small
-   *  crumb (the position heading's protocol name, ui-jobs 1066). */
+   *  crumb (the position heading's protocol name). */
   triggerClass?: string;
   /** The wrapper's hooks in place of the card menu's: the trail's
    *  positions and protocol menus (H13.2, H13.5), the position heading's
@@ -288,8 +288,7 @@ export function ToolsMenu({
                   // the button, and a 100% cap cut the name by that much.
                   `group/crumb relative -mx-1 flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-left transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']`
                 : variant === "view"
-                  ? // The listing's ⋮ as a neutral pill button, beside the sort
-                    // (ui-jobs 735).
+                  ? // The listing's ⋮ as a neutral pill button, beside the sort.
                     `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
                   : glyph
                     ? // The glyph in a dark pill, of the heading tools'

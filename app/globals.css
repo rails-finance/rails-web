@@ -159,7 +159,7 @@
      on hover (warm-black alphas) because the panels they ride are near-white —
      a white-alpha lift would be invisible on a white panel. */
   --background: rgb(250 250 250); /* off-white: the panels sit white on it */
-  /* The fixed header's ground once stuck (ui-jobs 1066): the page's. */
+  /* The fixed header's ground once stuck: the page's. */
   --header-stuck-bg: var(--background);
 
   /* Tinted with the paper hue (at low chroma) rather than pure black, so
@@ -246,7 +246,7 @@
   --spine-end-disc: 40px;
   --spine-end-bar: 24px;
 
-  /* The row's columns at its right end (ui-jobs 1061, event-card.tsx): the
+  /* The row's columns at its right end (event-card.tsx): the
      ⋮ and chevron's room from the head's right edge, then the number column,
      and the date and transaction columns Display switches on (from 640px),
      a gap between each. */
@@ -256,7 +256,7 @@
   --col-date-w: 6.5rem;
   --col-gap: 0.75rem;
 
-  /* The spine's x from 640px (ui-jobs 1061), from the row's inner left edge:
+  /* The spine's x from 640px, from the row's inner left edge:
      a gutter (none since the numbers moved to the right), the left flank,
      then the node column, the line at a fixed inset from its left edge
      (`--spine-inset`). `--spine-pill-w`, unset, leaves the node column
@@ -265,7 +265,7 @@
   --spine-flank-l: 8rem;
   /* The right flank's fixed width. */
   --spine-flank-r: 8rem;
-  /* One text size across a timeline row (ui-jobs 1061): the flank amounts,
+  /* One text size across a timeline row: the flank amounts,
      the date, transaction and number columns. */
   --row-text: 13px;
   /* The line's x inside the pill column, from its left edge; the SVG maths
@@ -359,8 +359,8 @@
   --brand-zone-text: color-mix(in oklch, var(--foreground) 25%, transparent);
   --brand-zone-mark: oklch(0.36 0.012 var(--paper-hue));
 
-  /* The timeline's spine in the protocol's brand hue (ui-jobs 1061,
-     spine-line.tsx): the line, and the disc at its oldest end and at a
+  /* The timeline's spine in the protocol's brand hue (spine-line.tsx): the
+     line, and the disc at its oldest end and at a
      product's stretch, a step darker so a white mark reads on it. */
   --spine-band-l: 0.74;
   --spine-band-c: 0.1;
@@ -674,7 +674,7 @@ body {
     align-items: center;
     justify-items: center;
   }
-  /* The pill node's row (spine-column.tsx, ui-jobs 1061): the left flank,
+  /* The pill node's row (spine-column.tsx): the left flank,
      the pill column, the right flank. Below 640px the line stays at the
      row's centre, the pills starting `--spine-inset` left of it. */
   .spine-pill-grid {
@@ -787,8 +787,8 @@ body {
   .spine-col-tx {
     width: var(--col-tx-w);
   }
-  /* A group's bracket and its range (components/shared/group-frame.tsx,
-     ui-jobs 331 point 4, 1061): at the number column's right edge, opening
+  /* A group's bracket and its range (components/shared/group-frame.tsx): at
+     the number column's right edge, opening
      leftwards. The top edge runs through the centre of the number column's
      box, so the closed group's high number and the open group's first member
      number stand in one place. The range takes the column's box at its x: the
@@ -850,7 +850,7 @@ body {
     }
     /* Below 640px the pill column stands centred, the line `--spine-inset`
        inside it: a glyph node and a caption centred on the line take the
-       shift as padding on the right (ui-jobs 1061). With no pill in the list
+       shift as padding on the right. With no pill in the list
        the shift is nothing. */
     .spine-row > .spine-cell:not(:has(.spine-pill-grid)),
     .spine-seg:not(:has(.spine-pill-grid)) > .spine-content > .spine-t1,
@@ -867,7 +867,7 @@ body {
       left: var(--spine-phone-x);
     }
     /* A phone row states its date, not its numbers: a group's range and
-       its bracket give way to the group's span (ui-jobs 1061). */
+       its bracket give way to the group's span. */
     .group-range,
     .group-bracket {
       display: none !important;
@@ -892,7 +892,7 @@ body {
     }
   }
   @media (min-width: 640px) {
-    /* The spine at `--spine-node-x` (ui-jobs 1061): the cell holds the node
+    /* The spine at `--spine-node-x`: the cell holds the node
        and its flanks from the row's left edge, the head follows it. A glyph
        node's grid puts the glyph's centre on the line. */
     .spine-row {
@@ -948,7 +948,7 @@ body {
     }
     /* A 1px divider in the edge-raised tone between events, from T1's x to
        the row's right edge, so it crosses no part of the drawing; a group
-       and a run of market notes take one each (ui-jobs 1061). */
+       and a run of market notes take one each. */
     [data-filters-results]
       > div
       > :is([data-row-at], [data-note-gap]:has(.spine-row))
@@ -3125,7 +3125,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 /* The Trove page's mini timeline (MiniTimeline): its spine's sides cut to
    the amounts they hold, an amount on the left and a chip on the right, so
    its labels keep their room at 390px. */
-/* The first view's small timeline (first-view/events.tsx, ui-jobs 1061): the
+/* The first view's small timeline (first-view/events.tsx): the
    main timeline's pill grid at the list's own flank widths, at every width;
    its line and break marks on the spine's x (`PILL_SPINE_X` into the node
    column, the junction's half pixel); a hairline between rows from the word's
@@ -3172,7 +3172,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   top: calc((var(--mini-gap) + var(--mini-break)) / -2 - 0.5px);
 }
 
-/* A timeline row's ⋮ and chevron (ui-jobs 1061): the ⋮ in a dark circle, the
+/* A timeline row's ⋮ and chevron: the ⋮ in a dark circle, the
    chevron after it. On a pointer that hovers, both show while the row is
    hovered, has keyboard focus or has its menu open. On a touch screen they always show, and the ⋮
    takes its circle while the row is open or its menu is. */
@@ -3217,7 +3217,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
 }
 
-/* The fixed header (components/shared/header-band.tsx; ui-jobs 1066): while
+/* The fixed header (components/shared/header-band.tsx): while
    the band stands, anchors scroll clear of it and the profile control (H20)
    sticks at its place over it. */
 html[data-header-fixed] {

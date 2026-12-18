@@ -11,7 +11,7 @@
 // The last node of the list (`data-spine-end`, a row's `isLast`) ends the
 // line; a list drawn in part runs it on past its last drawn node.
 // A timeline in a protocol's brand hue draws the line as its band
-// (`--spine-band`, `--spine-band-w`, app/globals.css; ui-jobs 1061): solid in
+// (`--spine-band`, `--spine-band-w`, app/globals.css): solid in
 // the hue, a dotted stretch as dashes the band's width, in the row's tone or
 // the hue.
 

@@ -1,6 +1,6 @@
 "use client";
 
-// A wallet-keyed position page's heading (ui-jobs 1066, Miles's mock of 18
+// A wallet-keyed position page's heading (Miles's mock of 18
 // Dec 2026), under the wallet group's address: the protocol's mark and name
 // (`ProtocolName`), and the position's heading below the group
 // (`PositionTitle`). Sizes and words are `HEADING_PROTOCOL`

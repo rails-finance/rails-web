@@ -1,4 +1,4 @@
-// The Sky Savings position page's first view (ui-jobs 1033): its headings and
+// The Sky Savings position page's first view: its headings and
 // the tip each one opens. Sky keeps no strings file; its words live in its
 // lib modules (event-label.ts, learn-more.ts), and these beside them.
 

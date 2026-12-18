@@ -1,4 +1,4 @@
-// Which lines of the Trove's map each timeline event moved on (ui-jobs 1028):
+// Which lines of the Trove's map each timeline event moved on:
 // the Trove page's side panel lists a line's events when the line is
 // pressed, and lights the lines its listed events moved on. Keyed by the
 // TroveOperation's name; the value is the part's select on the Trove's

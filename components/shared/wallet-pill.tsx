@@ -76,7 +76,7 @@ function WalletPillInner({
   /** The label as the page's h1 (the wallet heading, H13): heading type, no
    *  facehash. */
   heading?: boolean;
-  /** The position heading's address (ui-jobs 1066): small, with no
+  /** The position heading's address: small, with no
    *  facehash (the group's stands beside it). */
   bare?: boolean;
   /** The chain the holder label (C7.1) matches on. Defaults to

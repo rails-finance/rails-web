@@ -1,4 +1,4 @@
-// The spine column of a Liquity V2 event (ui-jobs 1028): the nodes the
+// The spine column of a Liquity V2 event: the nodes the
 // timeline's card draws, read by the card (liquity-event-card.tsx) and by the
 // Trove page's first view, whose small timeline draws the same nodes.
 

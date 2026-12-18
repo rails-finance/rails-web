@@ -1,6 +1,6 @@
 // verify-trove-face-scaling — a Liquity V2 trove card's live figures explain
 // their integer as a contract's return value (TO-DO-ui-jobs §34, item 1).
-// Since ui-jobs 1061 no Trove page draws the card, so only the wire checks
+// No Trove page draws the card, so only the wire checks
 // run (see "The page" below).
 //
 // The collateral, debt and rate on a trove card come from
@@ -58,7 +58,7 @@ check(
   JSON.stringify(expected),
 );
 
-// ── The page: retired (ui-jobs 1061) ────────────────────────────────────────
+// ── The page: retired ────────────────────────────────────────
 // The collateral, debt and rate receipts were the position card's, with the
 // card's Explanation pane. Liquity V2's full page draws no card and its first
 // view's figures carry no receipt, so no Trove page draws them: the three

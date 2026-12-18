@@ -1,4 +1,4 @@
-// Which page a position's address draws (ui-jobs 1033): the first view or the
+// Which page a position's address draws: the first view or the
 // full page. Client-safe and import-free.
 
 /** A position page's view, read from `?view=`. */
@@ -7,7 +7,7 @@ export interface PositionView {
   detail: boolean;
   /** The family's first view is its default page, the full page on
    *  `?view=detail`; otherwise the first view is opt-in on `?view=first`. The
-   *  full page of such a family draws no position card (ui-jobs 1061). */
+   *  full page of such a family draws no position card. */
   firstByDefault: boolean;
 }
 

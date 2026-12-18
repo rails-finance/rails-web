@@ -321,7 +321,7 @@ const FAMILIES = {
       calls: ["positionWords", "positionNodes"],
       readers: [
         "components/protocol/aave-v3/aave-v3-position-explanation.tsx",
-        // The first view's headings and tips (ui-jobs 1033).
+        // The first view's headings and tips.
         "components/protocol/aave-v3/aave-v3-first-view.tsx",
         "components/protocol/aave-v3/aave-v3-first-view-map.tsx",
       ],

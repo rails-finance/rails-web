@@ -43,7 +43,7 @@ const SUBJECTS = [
     name: "Liquity V2 Trove …870154",
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
     // The timeline is on the Trove's full page; the default page is the first
-    // view (ui-jobs 1028).
+    // view.
     query: "view=detail",
     id: "0x6b124d875bcd9a5ba55e9cc18a91268b8239444d057192d65b7e8f97cb1cf506_157",
   },
@@ -261,7 +261,7 @@ for (const s of SUBJECTS) {
   await row.waitFor({ state: "attached", timeout: 120000 }).catch(() => {});
   const toggle = row.locator("[data-spine-toggle]").first();
   await toggle.waitFor({ state: "attached", timeout: 60000 }).catch(() => {});
-  // Below 640px the opened card's panel is in the event drawer (ui-jobs 1061).
+  // Below 640px the opened card's panel is in the event drawer.
   const drawer = page.locator("[data-event-drawer]").first();
   for (let i = 0; i < 8 && (await drawer.locator(CARD_TAB_OPEN).count()) === 0; i++) {
     await toggle.scrollIntoViewIfNeeded().catch(() => {});

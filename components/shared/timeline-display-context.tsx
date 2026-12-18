@@ -25,11 +25,11 @@ export interface TimelineDisplayState {
    * (rails-ops TO-DO-ui-jobs items 118, 399). Off hides every note; nothing
    * else changes. */
   showMarketNotes: boolean;
-  /** "Transaction hashes" in Display (ui-jobs 294, 1061): the timeline row's
+  /** "Transaction hashes" in Display: the timeline row's
    *  transaction column, from 640px, the short hash left of the event number.
    *  Off by default. */
   showTxHashes: boolean;
-  /** "Date and time" in Display (ui-jobs 1061): the timeline row's date
+  /** "Date and time" in Display: the timeline row's date
    *  column, from 640px, each row's full date and time left of the
    *  transaction column. Off by default. */
   showEventTimes: boolean;

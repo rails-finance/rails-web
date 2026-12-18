@@ -1,6 +1,6 @@
 "use client";
 
-// The fixed header (ui-jobs 1066; Miles, 18 Dec 2026): from md the wallet
+// The fixed header (Miles, 18 Dec 2026): from md the wallet
 // group on a wallet-keyed page stands in a band fixed to the viewport's top,
 // the page scrolling under it. Its stages, and their values, are
 // `HEADER_STAGES` (lib/shared/ui-grammar.ts).

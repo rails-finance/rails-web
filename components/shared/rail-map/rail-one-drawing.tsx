@@ -319,8 +319,8 @@ export function RailOneStill({
   /** The labels' zoom at every width (`--one-t`, read by `fs`); unset, the
    *  labels scale with the crop's zoom. */
   textZ?: number;
-  /** A still whose parts press (the Trove page's first view, ui-jobs
-   *  1028): a press chooses a part, which is lit in place of `marked`, and
+  /** A still whose parts press (the Trove page's first view): a press
+   *  chooses a part, which is lit in place of `marked`, and
    *  the page says what it is beside the map. Unset, the still is a picture. */
   pick?: { sel: string | null; choose: (sel: string | null) => void; inert?: readonly string[] };
 }) {

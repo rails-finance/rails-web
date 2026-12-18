@@ -17,7 +17,7 @@ import { timedRead } from "@/lib/shared/position-read-server";
 //
 // `?fixture=<name>`: on a preview or in local dev, the page's answers from
 // scripts/fixtures/sky-savings-position-page (lib/sky-savings/position-page-fixture.ts).
-// `?view=first`: the position first view (ui-jobs 1033), in review.
+// `?view=first`: the position first view, in review.
 
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";

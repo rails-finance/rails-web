@@ -166,11 +166,11 @@ interface AaveV3PositionDetailProps {
   boxAsked?: boolean;
   /** The map strip's read (ui-jobs 987), streamed from the server. */
   mapStrip?: Promise<AaveAccountStrip | null>;
-  /** A page fixture's live Pool read (`?fixture=`, ui-jobs 1033), in place
+  /** A page fixture's live Pool read (`?fixture=`), in place
    *  of the client's; absent, the page reads the Pool. */
   fixtureChain?: AaveV3PositionChainResponse | null;
-  /** The first view in place of the full page (`?view=first`, ui-jobs
-   *  1033): its map's read, streamed, and the full page's address. */
+  /** The first view in place of the full page (`?view=first`): its map's
+   *  read, streamed, and the full page's address. */
   first?: { map?: Promise<AaveAccountStrip | null>; fullHref: string };
 }
 
@@ -939,7 +939,7 @@ export default function AaveV3PositionDetail({
       <AaveAccountMapStrip data={mapStrip} wallet={wallet} market={market} held={held} />
     ) : null;
 
-  // The first view (`?view=first`, ui-jobs 1033): the shared shell over the
+  // The first view (`?view=first`): the shared shell over the
   // card's slots, the account's market on the map and its events beside it.
   if (first && !onEventPage && cardView && !loading) {
     const marketName = MARKET_NAME[market] ?? "Core";

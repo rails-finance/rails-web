@@ -14,8 +14,7 @@ export function getNftContractAddress(collateralType: string): string | null {
 }
 
 /** The Trove NFT's page on Etherscan (the chain's record of the token: its
- *  holder and transfers), the Trove page's one NFT destination (ui-jobs
- *  1028). */
+ *  holder and transfers), the Trove page's one NFT destination. */
 export function getTroveNftExplorerUrl(collateralType: string, troveId: string): string | null {
   const contractAddress = getNftContractAddress(collateralType);
   if (!contractAddress || !troveId) return null;

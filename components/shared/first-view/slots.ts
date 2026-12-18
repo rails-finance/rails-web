@@ -1,4 +1,4 @@
-// The position first view's contract (ui-jobs 1033; the decision draft is
+// The position first view's contract (the decision draft is
 // "the first view is one shell every family fills"). The shell
 // (`FirstView`) owns which parts exist and where; a family hands it a
 // `FirstViewSlots`, the figures and words only. `firstViewFromCard` builds

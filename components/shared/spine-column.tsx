@@ -98,7 +98,7 @@ export const SPINE_COLORS: Record<SpineInk, string> = {
  *  bar and the break mark take it; the glyphs keep rb-500. */
 export const SPINE_INK = "var(--spine-ink)";
 
-// ── The pill node (ui-jobs 1061) ────────────────────────────────────────────
+// ── The pill node ────────────────────────────────────────────
 
 /** The event's word on the spine as its node: the head's label (or its
  *  per-axis verbs) in the pill's tone. */
@@ -109,7 +109,7 @@ export interface SpinePill {
   /** A redemption or a liquidation: the word carries `data-adverse-word`. */
   adverse?: boolean;
   /** A row that changes a setting and moves nothing draws its mark in the
-   *  word's place (rails-ops decision 0075, settings as marks; ui-jobs 1061):
+   *  word's place (rails-ops decision 0075, settings as marks):
    *  the words stand as its tooltip and its name. */
   mark?: SpineMark;
   /** The mark's name where the row's word says more than the setting (a
@@ -126,7 +126,7 @@ export type SpineMark = "rate" | "delegate-join" | "delegate-leave" | "emode" | 
  *  pill column's anchor. */
 const MARK_DISC = SPINE_DISC;
 
-/** The event word's tones, text alone beside the spine (ui-jobs 1061): the
+/** The event word's tones, text alone beside the spine: the
  *  owner's acts muted, Open positive, Close red, the warnings in their
  *  tones, a delegate's in party pink. */
 export const PILL_TONE: Record<SpinePillTone, string> = {
@@ -430,12 +430,12 @@ export interface SpineColumnProps {
    *  collateral" on "Supplied · Enabled as collateral"): the word drops it
    *  and the mark takes it as its tooltip. */
   markWord?: string;
-  /** The event's word beside the node (ui-jobs 1061): text right of an
+  /** The event's word beside the node: text right of an
    *  unbroken spine, the flows run out to the flanks on plain lines. Set by the event card
    *  for a row whose head states a word; a row with none keeps its glyph. */
   pill?: SpinePill | null;
   /** Draw only the pill's word, with the actor's badge and the warning's
-   *  tip: the event card places it first on T1's line (ui-jobs 1061). */
+   *  tip: the event card places it first on T1's line. */
   wordOnly?: boolean;
 }
 
@@ -1296,7 +1296,7 @@ export function SpineColumn({
       </>
     );
   };
-  // ── A row with a word (ui-jobs 1061) ────────────────────────────────────
+  // ── A row with a word ────────────────────────────────────
   // Each flow runs out to its flank on a plain line from a junction node on
   // the unbroken spine: what went to the wallet on the left, what went into
   // the position on the right. The node is a 1px anchor at a fixed inset in
@@ -1472,9 +1472,8 @@ export function SpineColumn({
         <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
       </div>
     );
-    // The spine area is drawing alone; the word stands first on T1's line
-    // (ui-jobs 1061). A setting's mark takes the node and keeps the word as
-    // its tooltip too.
+    // The spine area is drawing alone; the word stands first on T1's line.
+    // A setting's mark takes the node and keeps the word as its tooltip too.
     const markEl = pill.mark && (
       <RevealTip tip={pill.markTip ?? pill.words}>
         <span
@@ -1556,8 +1555,8 @@ export function SpineColumn({
             <>
               {left[k] && <FlankCurve side="left" line={leftLines[k]} />}
               {right[k] && <FlankCurve side="right" line={rightLines[k]} />}
-              {/* A station where this row's flows meet the spine (ui-jobs
-                  1061), a curve's radius under the flank's level. */}
+              {/* A station where this row's flows meet the spine, a curve's
+                  radius under the flank's level. */}
               {(left[k] || right[k]) && (
                 <span
                   aria-hidden
@@ -1987,7 +1986,7 @@ function FlankLineEl({
   );
 }
 
-/** A spur's curve (ui-jobs 1061): the flank's line runs level from the
+/** A spur's curve: the flank's line runs level from the
  *  cell's edge, then bends through a quarter circle of `SPUR_R` down into
  *  the spine, meeting it at the junction. An SVG path, so the strand, the
  *  neutral line and the cased dashes all follow the bend. */

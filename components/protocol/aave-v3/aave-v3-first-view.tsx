@@ -1,6 +1,6 @@
 "use client";
 
-// The Aave V3 position page's first view (ui-jobs 1033): Aave V3's slots for
+// The Aave V3 position page's first view: Aave V3's slots for
 // the shared first view (components/shared/first-view/), built from the
 // position card's slots (`firstViewFromCard`), so its figures keep the
 // card's receipts. Shown on `?view=first` while the layout is under review;

@@ -87,7 +87,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // the map's answer for a line's filter beside both.
   //
   // `?fixture=<name>`: on a preview or in local dev, the tail and the live
-  // Pool read from scripts/fixtures/aave-v3-position-page (ui-jobs 1033).
+  // Pool read from scripts/fixtures/aave-v3-position-page.
   const fixtureName = one(sp.fixture);
   const fixtureFile = aaveV3PageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readAaveV3PageFixture(fixtureFile, wallet, market) : null;
@@ -101,7 +101,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
     indexReadAt(MAINNET_CHAIN_ID),
     aaveV3BoxFilter(sp),
   ]);
-  // The first view (ui-jobs 1033) on `?view=first`, a layout under review:
+  // The first view on `?view=first`, a layout under review:
   // the default page stays the full one until Miles rules. It draws the
   // account's market on the map, streamed.
   const view = positionView(sp.view, false);

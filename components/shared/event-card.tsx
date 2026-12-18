@@ -333,13 +333,13 @@ interface EventCardDrawn {
   byOwner?: boolean;
   custody?: EventCardActor["custody"];
   sent?: SentFacts;
-  /** The head's word as the label column states it (ui-jobs 1061): the
+  /** The head's word as the label column states it: the
    *  phone caption, where that column is hidden, opens on it. */
   pillWord?: string;
   /** The row ends the line with the end bar: an opening or a closing at the
    *  list's end, where nothing can follow. */
   endBar?: boolean;
-  /** The row ends the line with the protocol's disc (ui-jobs 1061): the
+  /** The row ends the line with the protocol's disc: the
    *  list's last row, on a timeline in a brand hue with the protocol's mark. */
   endDisc?: boolean;
 }
@@ -364,7 +364,7 @@ function drawnOf(
   // A stand-in card with nothing under its row (a run with no sums) opens
   // nothing.
   const bodyless = !event && !slots.sheet && "none" in slots.cells && slots.notes == null && !hasPriceRow(slots.price);
-  // A timeline row's word is its node (ui-jobs 1061); an opening or a closing
+  // A timeline row's word is its node; an opening or a closing
   // at the list's end closes the line with the end bar below the row.
   const word = slots.event && timelineRow ? chainTruthPill(slots.head) : null;
   // A row that changes a setting and moves nothing draws its mark in the
@@ -398,7 +398,7 @@ function drawnOf(
     (slots.head.status === "open" || slots.head.status === "close");
   return {
     iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
-    // The word, first on T1's line from 640px (ui-jobs 1061).
+    // The word, first on T1's line from 640px.
     wordEl: pill ? <SpineColumn {...slots.spine} pill={pill} wordOnly /> : null,
     pillWord: pill?.words,
     endBar,
@@ -563,7 +563,7 @@ function EventCardView(props: EventCardProps) {
   // as the spine segment, the T1 row as the caption under the node, and the
   // body opens beneath it.
   const inTimeline = !pageMode && phoneOpen != null && (captionCtx != null || phoneCaption != null);
-  // The protocol's disc at the line's oldest end (ui-jobs 1061): a timeline
+  // The protocol's disc at the line's oldest end: a timeline
   // row, on a page whose protocol has a brand hue and a mark.
   const identity = usePositionCardIdentity();
   const discOf =
@@ -799,13 +799,13 @@ function EventCardView(props: EventCardProps) {
   // The number the timeline gives the row, else the one the header hands up.
   const rowNum = captionCtx?.n != null ? { number: captionCtx.n, last: captionCtx.nLast } : num;
   const numberNode = rowNum ? <PlainNumber number={rowNum.number} last={rowNum.last} /> : null;
-  // The row's columns at its right end, before the ⋮ (ui-jobs 1061): the
+  // The row's columns at its right end, before the ⋮: the
   // date and time, the transaction, then the number. Display switches the
   // first two on; from 640px only. A group's row states its span and its
   // members' transactions.
   const phoneDate = inTimeline ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
   // An opened timeline row from 640px states its date whatever Display says,
-  // unless the day's mark states it (ui-jobs 1061).
+  // unless the day's mark states it.
   const openWide = inTimeline && !phone && showDetail;
   const dateCol =
     inTimeline && (showEventTimes || (openWide && !dayMark))
@@ -968,8 +968,8 @@ function EventCardView(props: EventCardProps) {
     <div
       data-anatomy="T1"
       className={`relative overflow-visible rounded-xl ring-0 ring-teal-500/0 [transition:color_150ms,background-color_150ms,box-shadow_2000ms] has-[[data-flow-day-flash]]:ring-2 has-[[data-flow-day-flash]]:ring-teal-500/70 ${
-        // A timeline row's opened body is a card of its own beside the spine
-        // (ui-jobs 1061): the head takes no surface.
+        // A timeline row's opened body is a card of its own beside the spine:
+        // the head takes no surface.
         inTimeline ? "" : showDetail ? "rounded-b-none bg-raised" : showChevron ? "hover:bg-raised evt-t1-lit" : ""
       }${inTimeline ? " spine-t1" : ""}`}
     >
@@ -995,7 +995,7 @@ function EventCardView(props: EventCardProps) {
           >
             <div className={`flex-1 min-w-0 ${headMenu ? "" : "pr-5"}${inTimeline ? " flex items-start" : ""}`}>
               {inTimeline && (
-                // The row's word, first on T1's line (ui-jobs 1061),
+                // The row's word, first on T1's line,
                 // with the actor's badge; a group's or run's header states
                 // its own.
                 <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-t1-head="">
@@ -1005,7 +1005,7 @@ function EventCardView(props: EventCardProps) {
               <EventTxHashContext.Provider value={txHash ?? null}>
                 <EventHeadContext.Provider
                   value={{
-                    // A timeline row draws its chevron after the ⋮ (ui-jobs 1061).
+                    // A timeline row draws its chevron after the ⋮.
                     chevron: inTimeline ? null : headChevron,
                     numberColumn: numberColumnOn ? setNum : undefined,
                     columns: inTimeline,
@@ -1028,7 +1028,7 @@ function EventCardView(props: EventCardProps) {
         </div>
       </div>
       {inTimeline && (
-        // The phone timeline states no words (ui-jobs 1061): the row is the
+        // The phone timeline states no words: the row is the
         // drawing and its date, the word is the drawer's. The caption stays
         // in the DOM for the row's spoken name.
         <div className="relative hidden justify-center px-7 pb-2.5 pt-1.5" data-spine-caption="">
@@ -1065,7 +1065,7 @@ function EventCardView(props: EventCardProps) {
       {/* The ⋮, once: the T1 row's right end on desktop, centred in the
           header row's first line (\`pt-4\`, 24px, the \`evt-meta\` height).
           A phone's timeline row carries none: the whole row opens the
-          drawer (ui-jobs 1061). */}
+          drawer. */}
       {headMenu && (
         <div
           className={`pointer-events-auto absolute right-4 top-4 flex h-6 items-center${
@@ -1074,7 +1074,7 @@ function EventCardView(props: EventCardProps) {
           {...(inTimeline ? { "data-row-tools": "", ...(showDetail ? { "data-row-open": "" } : {}) } : {})}
         >
           {headMenu}
-          {/* A timeline row's chevron, after the ⋮ (ui-jobs 1061); the row is
+          {/* A timeline row's chevron, after the ⋮; the row is
               the click target, so a press on it opens the row. */}
           {inTimeline && showChevron && group !== "summary" && (
             <span className="inline-flex items-center" data-anatomy="T5" data-evt-head-chev="">
@@ -1289,7 +1289,7 @@ function EventCardView(props: EventCardProps) {
               </div>
             )}
             {/* The number column, the right-most of the row's columns, before
-                the ⋮ (ui-jobs 1061): the event's number, or the boundary's
+                the ⋮: the event's number, or the boundary's
                 count. After the card in the DOM, so the keyboard reaches the
                 header first. Below 640px it stands at the row's right edge,
                 level with the first node, above a node with a linked amount
@@ -1302,7 +1302,7 @@ function EventCardView(props: EventCardProps) {
                 data-spine-col="number"
               >
                 {/* On a phone the date stands here, shown whatever Display
-                    says, and the number gives way to it (ui-jobs 1061). */}
+                    says, and the number gives way to it. */}
                 {phoneDate && (
                   <span className="sm:hidden" data-spine-phone-date="">
                     {phoneDate}

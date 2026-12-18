@@ -1,7 +1,7 @@
 "use client";
 
-// The Trove page's first view (ui-jobs 1028): Liquity V2's slots for the
-// shared first view (components/shared/first-view/, ui-jobs 1033), each
+// The Trove page's first view: Liquity V2's slots for the
+// shared first view (components/shared/first-view/), each
 // part reduced to a simpler view for a reader new to Liquity V2. Every value
 // and heading explains itself in a tip. The full page (`?view=detail`) keeps
 // the deeper parts until the layout settles.
@@ -28,7 +28,7 @@ import { formatDate } from "@/lib/date";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { AgainstHoldingLine } from "@/components/shared/against-holding-line";
 
-// check:prov reads this (ui-jobs 874).
+// check:prov reads this.
 const PROV_EXEMPT =
   "the Trove page's first view, a layout sketch in a design round (ui-jobs 1028): its figures take their receipts once the layout settles";
 

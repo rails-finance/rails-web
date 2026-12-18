@@ -145,7 +145,7 @@ export function formatAgeShort(startDate: string | number | Date, endDate: strin
 }
 
 /** A span of days in the fewest words that read clearly (the timeline
- *  group's date column, ui-jobs 1061): one day "19 Aug '26", one month
+ *  group's date column): one day "19 Aug '26", one month
  *  "12–19 Aug", one year "28 Jul – 3 Aug", across years "Dec '25 – Jan '26". */
 export function formatDaySpan(startDate: string | number | Date, endDate: string | number | Date): string {
   const a = toDate(startDate);

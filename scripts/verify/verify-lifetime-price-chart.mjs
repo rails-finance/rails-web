@@ -3615,7 +3615,7 @@ async function checkTroveEnd(page, tag, pg, rows, sl) {
       value: e.getAttribute("data-liq-value"),
     }))
     .catch(() => null);
-  // The card's halves of these checks are retired (ui-jobs 1061): the
+  // The card's halves of these checks are retired: the
   // Trove's full page draws no position card, so no "Liquidates at",
   // "Redemption" or queue row is on it to compare. The level's end is checked.
   const today = Math.floor(Date.now() / 1000 / DAY);
@@ -4226,7 +4226,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       } catch {}
     });
     // A Liquity V2 Trove's chart is on its full page; its default page is the
-    // first view (ui-jobs 1028).
+    // first view.
     const at = pg.path.includes("/liquity-v2/trove/") ? `${pg.path}?view=detail` : pg.path;
     await page.goto(`${BASE}${at}`, { waitUntil: "domcontentloaded", timeout: 240000 });
     await page

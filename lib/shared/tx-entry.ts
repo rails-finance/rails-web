@@ -54,7 +54,7 @@ export function entryAddress(e: TxEntry | undefined): string | undefined {
  *  owners are not read yet.
  *
  *  No page calls it since the timeline's "not yours" dots went (anatomy
- *  P3.1.2, ui-jobs 1061). The spine's actor badge (`externalParty`, from
+ *  P3.1.2). The spine's actor badge (`externalParty`, from
  *  `externalActor` in lib/shared/external-actor.ts) marks most of the same
  *  rows. The case this covers and `externalActor` does not: a contract
  *  account whose Pool call comes from the account while the sender is not

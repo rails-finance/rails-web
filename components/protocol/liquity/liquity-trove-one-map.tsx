@@ -1,6 +1,6 @@
 "use client";
 
-// The Trove's own map on the Trove page's first view (ui-jobs 1028): Liquity
+// The Trove's own map on the Trove page's first view: Liquity
 // V2's one map cut to the Trove's branch and then to a fixed frame round the
 // Trove (`liquityTroveFrame`), drawn to the slot by the shared
 // `PositionMapFramedStill` (position-map-strip.tsx). The side panel
@@ -202,7 +202,7 @@ function TroveSegment({
   );
 }
 
-/** The Trove's expanded view (ui-jobs 1028, Miles 14 Dec 2026): the whole
+/** The Trove's expanded view (Miles 14 Dec 2026): the whole
  *  of the Trove's branch over the page, its sheets saying what each line
  *  does, and Key; the activity stays on the page. */
 function TroveExpanded({ one, onClose }: { one: LiquityTroveOne; onClose: () => void }) {

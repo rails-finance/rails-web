@@ -12,7 +12,7 @@
 //
 // The app column: `md:-mt-[17px]` pulls it up so a page's first row (every
 // page's top wrapper carries `py-8`, 32px) centres on the rail's glyph
-// (ui-jobs 71; `PAGE_TOP`, `APP_PULL` in lib/shared/ui-grammar.ts). H20
+// (`PAGE_TOP`, `APP_PULL` in lib/shared/ui-grammar.ts). H20
 // stands at the column's top right, 32px down (`PROFILE_CORNER`), centred on
 // that first row, and reaches 10px
 // past the content edge as the bar's controls do; pages keep their top row's
@@ -53,7 +53,7 @@ export function RailShell({
           <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 md:-mt-[17px] md:px-6">
             {/* Spanning main's padding box, so the control keeps its place;
                 while the fixed header stands it sticks at the viewport's top
-                over the band (app/globals.css, ui-jobs 1066). */}
+                over the band (app/globals.css). */}
             <div
               className="-mx-4 h-0 md:-mx-6"
               style={{ "--app-pull": `${APP_PULL}px` } as CSSProperties}

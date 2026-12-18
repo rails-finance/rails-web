@@ -1022,7 +1022,7 @@ trove_words:
     transaction count − redemption count
   prov_owner_tx_count_via: |-
     counts of the trove’s events
-  # ── The Trove page's first view (ui-jobs 1028, 1033): its headings, and
+  # ── The Trove page's first view: its headings, and
   # the tip each one opens ──
   first_view_tip_protocol: |-
     Liquity V2 lends BOLD, its stablecoin, against ETH collateral. Each loan is a Trove with an interest rate its owner sets.

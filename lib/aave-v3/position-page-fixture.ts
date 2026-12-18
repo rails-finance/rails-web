@@ -1,4 +1,4 @@
-// The Aave V3 position page's fixture switch, a dev aid (ui-jobs 1033):
+// The Aave V3 position page's fixture switch, a dev aid:
 // `?fixture=<name>` reads scripts/fixtures/aave-v3-position-page/<name>.json
 // in place of the tail's backend reads and the client's live Pool read, on a
 // Vercel preview and in local dev only (`railFixturesAllowed`); any other

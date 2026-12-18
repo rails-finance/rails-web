@@ -13,7 +13,7 @@ import { ARMED, armInspector } from "./lib/prov-inspector.mjs";
 const PAGES = [
   {
     tag: "liquity-v2 trove",
-    // The full page: the first view draws no pickable figure (ui-jobs 1028).
+    // The full page: the first view draws no pickable figure.
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154?view=detail",
   },
   { tag: "aave-v3 position", path: "/ethereum/aave-v3/0x8008316e61985599dc62d69716bab3ebe643c0a8?market=core" },

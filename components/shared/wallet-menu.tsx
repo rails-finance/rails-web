@@ -1,6 +1,6 @@
 "use client";
 
-// The owner's address on a position page (ui-jobs 271). As the page's h1
+// The owner's address on a position page. As the page's h1
 // (`heading`, Miles 14 Dec 2026) it opens the wallet dashboard (its wallet
 // view, rails-ops decision 0051), with Copy and Save as icons beside it and
 // an explorer's own pages (H13.6) after them; on the wallet view the address
@@ -152,7 +152,7 @@ export function WalletMenu({
   /** The trigger as the page's h1 (the wallet heading, H13): the name or
    *  address at heading type with no facehash. */
   heading?: boolean;
-  /** The position heading's address (ui-jobs 1066): small and muted, the
+  /** The position heading's address: small and muted, the
    *  trigger of its menu at every width, no h1. */
   compact?: boolean;
   /** Rows after the address's in the compact menu: the wallet's other
@@ -421,7 +421,7 @@ export function WalletMenu({
         </span>
         {searchedTag ? (
           // Nothing until the check settles; the tag fills only its own
-          // slot (ui-jobs 904).
+          // slot.
           <Suspense fallback={null}>
             <SearchedNameTagFrom check={searchedTag} reverse={name} />
           </Suspense>

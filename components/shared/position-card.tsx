@@ -879,7 +879,7 @@ function identityTextOf(header: HTMLElement | null): string {
 }
 
 /** The card's ⋮ menu; the Trove page's first view draws it in its heading
- *  row (ui-jobs 1028). */
+ *  row. */
 export function DetailMenu({
   menu,
   identityText,
@@ -970,7 +970,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const registry = useReceiptRegistry();
   const detail = slots.surface === "detail";
   const firstViewDefault = useFirstViewDefault();
-  // The wallet heading names the position from here (ui-jobs 1066).
+  // The wallet heading names the position from here.
   const cardIdentity = usePositionCardIdentity();
   const cardId = usePublishPositionCardName(
     detail ? slots.name : undefined,
@@ -1028,7 +1028,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const edge = useContext(PositionCardEdgeContext);
   const quietTips = useContext(QuietTipsContext);
   // Where the position heading names this card's position, its ⋮ menu opens
-  // from the row's ⋯ pill (ui-jobs 1066). The menu renders in the heading,
+  // from the row's ⋯ pill. The menu renders in the heading,
   // so it takes the card's receipts scope, edge and tips with it.
   usePublishPositionCardMenu(
     cardId,
@@ -1051,8 +1051,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const barred = identity != null && slots.sidebar !== false;
   const narrowOnly = barred ? "md:hidden" : "";
   // Where the position heading names this card's position, the protocol mark
-  // stands in the row and the card draws neither it nor the chain glyph
-  // (ui-jobs 856, 1066).
+  // stands in the row and the card draws neither it nor the chain glyph.
   const chainPill =
     identity && (barred || detail) && !(trailNamed && barred) ? (
       <span className={`flex items-center ${narrowOnly}`}>
@@ -1115,8 +1114,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
             takes no gap. */}
         {/* A detail card reads market or ID (and the status tag) at the left,
             then the recency stamp, the price strip and the ⋮ at the right.
-            Where the wallet heading names the position
-            (ui-jobs 856, 1066), the name, the pill and the ⋮ are the row's, and
+            Where the wallet heading names the position, the name, the pill and the ⋮ are the row's, and
             the strip stands in the row under the heading (H7): the row holds
             the family's state labels, and from md goes when none are left.
             Below md the right group dissolves into the row, so the strip
@@ -1325,7 +1323,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   );
 
   // The full page of a family whose first view is its default page draws no
-  // position card (Miles, ui-jobs 1061): the first view states the position.
+  // position card (Miles): the first view states the position.
   // The hooks above still publish the card's name and ⋮ to the heading's
   // trail; the page's hue comes from its path (`usePositionCardIdentity`).
   // Every other family's full page keeps the card, its one view of the

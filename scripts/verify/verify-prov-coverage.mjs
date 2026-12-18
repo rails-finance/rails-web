@@ -70,7 +70,7 @@ import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
 const LOCAL_ONLY = process.env.LOCAL_ONLY === "1";
 const ALL_PAGES = [
-  // The Trove's full page: its first view is exempt from receipts (ui-jobs 1033).
+  // The Trove's full page: its first view is exempt from receipts.
   "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770?view=detail",
   "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
   "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c",

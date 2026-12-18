@@ -1,4 +1,4 @@
-// Lido Lend's input to the wallet heading (ui-jobs 1066): its protocol menu
+// Lido Lend's input to the wallet heading: its protocol menu
 // leads with the Lido Lend map of the wallet, as Morpho's does
 // (components/protocol/morpho/morpho-trail.tsx).
 

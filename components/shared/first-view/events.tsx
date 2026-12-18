@@ -1,6 +1,6 @@
 "use client";
 
-// The first view's events panel (ui-jobs 1028, 1033): beside the map, the
+// The first view's events panel: beside the map, the
 // position's activity as a small timeline, as many rows as the map's height
 // holds, and the round ↓ to the full timeline, shown on hover of the list
 // and always on a touch screen. A family hands it its rows (`FirstViewLine
@@ -155,7 +155,7 @@ export function FirstViewEvents({
 }
 
 /** The panel's events as a small timeline, the main timeline's design at
- *  its size (ui-jobs 1061): each row's flows on the timeline card's spine
+ *  its size: each row's flows on the timeline card's spine
  *  column (`SpineColumn`, bare, with the row's word as its pill: junctions,
  *  curved spurs, casings and marks), on one line down the rows in the
  *  protocol's hue, then the word and the date, a hairline between rows. The

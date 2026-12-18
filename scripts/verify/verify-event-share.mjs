@@ -746,7 +746,7 @@ const SHEET_SUBJECTS = {
 
 const cardSel = (id) => `[data-event-id="${id}"]`;
 /** Below 640px an opened card's panel is in the event drawer, outside its
- *  row (mobile-spine.tsx, ui-jobs 1061): the 390 pass reads it there. */
+ *  row (mobile-spine.tsx): the 390 pass reads it there. */
 let inDrawer = false;
 const panelScope = (id) => (inDrawer ? "[data-event-drawer]" : cardSel(id));
 const sheetSel = (id) => `${panelScope(id)} [data-anatomy~="T2"] [data-sheet]`;

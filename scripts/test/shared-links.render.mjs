@@ -39,7 +39,7 @@ const txCellLines = () => ({
 const html = (el) => renderToStaticMarkup(el);
 const on = (chainId, el) => h(OnChain, { chainId }, el);
 
-// The row's transaction column (ui-jobs 1061), Display's "Transaction
+// The row's transaction column, Display's "Transaction
 // hashes" on.
 const txHashLink = (chainId) => html(on(chainId, h(WithTxHashes, null, h(TxHashCell, { txHash: TX }))));
 

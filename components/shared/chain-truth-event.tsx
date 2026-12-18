@@ -668,7 +668,7 @@ export function chainTruthCaption(spec: ChainTruthRowSpec): string | undefined {
 
 /** A pill drops "collateral" from Added and Withdrew, and LlamaLend's
  *  "Removed collateral" reads "Withdrew": the flank's asset and its strand
- *  carry it (ui-jobs 1061). Filters, headings and the panel keep the full
+ *  carry it. Filters, headings and the panel keep the full
  *  label. */
 const PILL_VERB: Record<string, string> = {
   "Added collateral": "Added",
@@ -682,7 +682,7 @@ const pillVerb = (part: string) => PILL_VERB[part] ?? part;
 const pillWords = (spec: ChainTruthRowSpec) =>
   spec.label || spec.deltas.flatMap((d) => (d.label && d.axisVerb ? [d.label] : [])).join(" · ");
 
-/** The row's word as the spine's pill node (ui-jobs 1061): the label, or a
+/** The row's word as the spine's pill node: the label, or a
  *  combined adjust's per-axis verbs, in the tone the head gives the word.
  *  Null where the row states no word (a custody move), which keeps its
  *  glyph node. */

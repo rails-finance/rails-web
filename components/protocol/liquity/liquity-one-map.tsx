@@ -87,11 +87,11 @@ export function LiquityOneMap({
   onClose?: () => void;
   /** Bands whose heads keep their own ink while the position is lit. */
   bright?: readonly string[];
-  /** The protocol map (ui-jobs 1028): drawn for no address, every sheet
+  /** The protocol map: drawn for no address, every sheet
    *  says what the part does, none an address's part in it. */
   anyone?: boolean;
   /** The branches drawn, by key; unset, every branch. A Trove's expanded
-   *  view draws its own (ui-jobs 1028). */
+   *  view draws its own. */
   branches?: readonly string[];
   /** The other branches as stubs, on a Trove's expanded view. */
   stubs?: readonly LiquityOneStub[];
@@ -426,8 +426,8 @@ const LANE_TITLE: Record<string, string> = {
   "gas-deposit": "Liquidation reserve",
 };
 
-/** What a route does, for any address: the protocol map's route sheets
- *  (ui-jobs 1028). `sym` is the branch's collateral, `branch` its name. */
+/** What a route does, for any address: the protocol map's route sheets.
+ *  `sym` is the branch's collateral, `branch` its name. */
 const ANYONE_ROUTE: Record<string, (sym: string, branch: string) => string> = {
   borrow: (sym) =>
     `An address opens a Trove: it locks ${sym} as collateral and borrows BOLD against it, at an interest rate it or a delegate sets.`,
@@ -439,7 +439,7 @@ const ANYONE_ROUTE: Record<string, (sym: string, branch: string) => string> = {
   "stake-vote": () => "An address stakes LQTY and votes on where the PIL initiatives’ 25% of interest goes.",
 };
 
-/** A sheet on the protocol map (ui-jobs 1028): its title, and what the part
+/** A sheet on the protocol map: its title, and what the part
  *  does, then a note where Rails does not count it. No line speaks of an
  *  address's part in it. */
 export function anyoneSheet(
@@ -492,7 +492,7 @@ export function anyoneSheet(
 }
 
 /** On the bars' map the routes out of Liquity are not drawn (Miles, 14 Dec
- *  2026, ui-jobs 1028): the address's sheet names them. */
+ *  2026): the address's sheet names them. */
 function OutsideLiquity({ model }: { model: RailModel }) {
   const other = model.routes["other-addresses"];
   const n = other?.state === "used" ? other.txs.length : 0;

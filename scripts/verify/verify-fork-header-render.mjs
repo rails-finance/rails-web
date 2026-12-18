@@ -130,7 +130,7 @@ await run("fork delegate pill", async (page) => {
     .locator('[data-spine-rate-leg="third-party"] [data-spine-actor-badge="third-party"]')
     .count();
   assert(rateLegs > 0, `the % leg wears the delegate's third-party badge (${rateLegs})`);
-  // The open's spine cell (its pill and flanks, ui-jobs 1061).
+  // The open's spine cell (its pill and flanks).
   const openNode = page.locator('[data-anatomy="L3"]:has([data-spine-rate-leg="third-party"])').first();
   const discBadges = await openNode.locator("[data-spine-actor-badge]:not([data-spine-rate-leg] *)").count();
   assert(

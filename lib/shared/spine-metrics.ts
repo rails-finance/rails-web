@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-// The timeline spine's sizes that TypeScript measures with (ui-jobs 1061):
+// The timeline spine's sizes that TypeScript measures with:
 // the row gap, the spine column's top padding and the discs. Each mirrors
 // a token in app/globals.css where CSS draws the same thing; the comment
 // names it.

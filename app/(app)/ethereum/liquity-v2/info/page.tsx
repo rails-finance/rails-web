@@ -140,7 +140,7 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
 
 const views: readonly [InfoView, ...InfoView[]] = [
   {
-    // The protocol map, drawn for no address (ui-jobs 1028).
+    // The protocol map, drawn for no address.
     heading: "Protocol map",
     section: "intro",
     body: (

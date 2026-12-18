@@ -285,7 +285,7 @@ export const MARKET_NOTE_ITEMS: TimelineDisplayItem[] = [
 ];
 
 /** "Date and time" and "Transaction hashes": the timeline row's date and
- *  transaction columns (event-card.tsx, ui-jobs 1061), which every family's
+ *  transaction columns (event-card.tsx), which every family's
  *  row draws, so every preset carries them, in the columns' order. */
 export const EVENT_TIME_ITEM: TimelineDisplayItem = { key: "showEventTimes", label: "Date and time" };
 export const TX_HASH_ITEM: TimelineDisplayItem = { key: "showTxHashes", label: "Transaction hashes" };

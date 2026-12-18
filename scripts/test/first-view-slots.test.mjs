@@ -1,4 +1,4 @@
-// The first view built from a family's position card (ui-jobs 1033):
+// The first view built from a family's position card:
 // `firstViewFromCard` leads with the card's amounts, fills at most four
 // figures from its measures and panel rows, heads the menu with its status
 // and ends the info bar with its counters; the shell draws what it is given.
@@ -88,7 +88,7 @@ test("the shell draws the slots under the family's hook", () => {
   assert.equal((got.html.match(/data-first-view-headline=/g) ?? []).length, 2);
   assert.equal((got.html.match(/data-first-view-figure=/g) ?? []).length, 4);
   assert.match(got.html, /data-first-view-eyeball=""/);
-  // The heading's words go to the protocol row (ui-jobs 1066): the shell
+  // The heading's words go to the protocol row: the shell
   // draws none.
   assert.doesNotMatch(got.html, /data-first-view-heading|<h1/);
 });

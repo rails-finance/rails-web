@@ -1,4 +1,4 @@
-// A one map's view spread taller (ui-jobs 1028, Miles 14 Dec 2026): every
+// A one map's view spread taller (Miles 14 Dec 2026): every
 // place on it moved away from the row `y0` by `ky`, so a position page's
 // map keeps its height while a narrower slot zooms it out. Only places
 // move; the drawing keeps its glyphs, text and line widths, and a slanted
@@ -76,7 +76,7 @@ export function railOneStretch(view: RailOneMapView, y0: number, ky: number): Ra
 }
 
 /** A one map's view with everything from `x0` rightward moved left by `dx`
- *  (ui-jobs 1028, Miles 14 Dec 2026): the Trove page's segment draws its
+ *  (Miles 14 Dec 2026): the Trove page's segment draws its
  *  branch close to the protocol's bar. Places left of `x0` keep theirs, so
  *  a line from a bar shortens, and a box from `x0` keeps its right edge.
  *  `dx` of 0 or less returns the view as it is. */

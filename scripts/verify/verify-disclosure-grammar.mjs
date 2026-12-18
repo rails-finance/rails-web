@@ -7,11 +7,11 @@
 // always shows, muted.
 //
 // Liquity V2 (the story Trove), on its full page (`?view=detail`; the default
-// page is the first view, ui-jobs 1028): no position card (ui-jobs 1061), the
+// page is the first view): no position card, the
 // card menu opened from the position heading's ⋯; the Lifetime flows
 // header's chevron after its heading, no ⋮; the Repaid #148 card's chevron
 // after "Repaid", the number in the number column; the opened card's
-// Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
+// Explanation | Figures strip, T2's breakdown switch at its
 // row's right end on the Figures tab; at 390 px no overflow on either view
 // and no row chevron. Aave V3: the event ⋮ in the header, a press on it
 // opening the menu and leaving the card closed, T6 holding the "?" alone,
@@ -36,7 +36,7 @@
 //
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
 // 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
-// and 1g and 4f read the menu and the strip alone. Repointed for ui-jobs 1061:
+// and 1g and 4f read the menu and the strip alone. Repointed again:
 // 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i, 5j reads that no
 // phone row draws a chevron.
 //
@@ -50,7 +50,7 @@ import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
-// The Trove's full page: its default page is the first view (ui-jobs 1028),
+// The Trove's full page: its default page is the first view,
 // which draws no timeline, Lifetime flows or position card.
 const TROVE_FULL = `${TROVE}?view=detail`;
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
@@ -90,7 +90,7 @@ async function open(width, path, { touch = false, store = null } = {}) {
   return { ctx, page, errors };
 }
 
-/** The opacity of a timeline row's tools (its ⋮ and chevron, ui-jobs 1061). */
+/** The opacity of a timeline row's tools (its ⋮ and chevron). */
 const toolsOpacity = (card) =>
   card
     .locator('[data-anatomy="T1"] [data-row-tools]')
@@ -149,7 +149,7 @@ const headerLayout = (card) =>
   });
 
 // ── 1. Liquity V2's full page at 1280, a pointer that hovers ───────────
-// The full page draws no position card (ui-jobs 1061); the card's ⋮ (C17)
+// The full page draws no position card; the card's ⋮ (C17)
 // opens from the position heading's ⋯. The card's parts are read on Aave V3
 // in section 4: 1a by 4f, 1c and 1h as 4h and 4i.
 {
@@ -267,7 +267,7 @@ const headerLayout = (card) =>
       (await card.locator("[data-number-column] [data-event-number]").count()) > 0,
     JSON.stringify(layout),
   );
-  // Repointed (ui-jobs 1061): a timeline row's chevron stands at the row's
+  // Repointed: a timeline row's chevron stands at the row's
   // right end after its ⋮, in the row's tools, which show while the row is
   // hovered.
   const toolsPlace = await card
@@ -470,7 +470,7 @@ for (const [name, path, ready] of [
   );
   const oldChevron = await page.locator("[data-card-disclosure-toggle], [data-card-chevron]").count();
   check("4h. no card chevron", oldChevron === 0, `${oldChevron} found`);
-  // 1h moved here from Liquity V2 (ui-jobs 1061): a card that reads a health
+  // 1h moved here from Liquity V2: a card that reads a health
   // factor carries a liquidation row, under the name the card gives it
   // (aave-v3-position-card.tsx: liquidates-at, liquidation-drop, or
   // liquidation when one token is supplied and borrowed).
@@ -555,7 +555,7 @@ async function waitHeads(page) {
 
 // 5a. Liquity V2 at 1280. Values is retired (0045): the head reads words, a
 // past participle and at most one clause, with the chevron after the last.
-// Since ui-jobs 1061 a timeline row's word is drawn twice in T1, as the
+// A timeline row's word is drawn twice in T1, as the
 // spine's node and first on T1's line.
 {
   const { ctx, page, errors } = await open(1280, TROVE_FULL);
@@ -619,7 +619,7 @@ async function waitHeads(page) {
   // amount, the icon, the chevron". Below 640px the timeline draws no T1
   // header; the caption on the spine carries the row and the spine its
   // amounts and icons (mobile decision 16, event-card.tsx).
-  // 5j repointed (ui-jobs 1061): below 640px an event row carries no words
+  // 5j repointed: below 640px an event row carries no words
   // (a tap opens its drawer) and a note row's caption holds only its date,
   // so no row draws a chevron.
   const rows = await page.locator("[data-event-id]").count();
@@ -670,7 +670,7 @@ for (const [name, path, strict] of [
 }
 
 // 5e. The reveal: a timeline row's tools show while the row is hovered and
-// hide on leave, a 150 ms fade each way (ui-jobs 1061); instant on keyboard
+// hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
 {
   const { ctx, page, errors } = await open(1280, TROVE_FULL);

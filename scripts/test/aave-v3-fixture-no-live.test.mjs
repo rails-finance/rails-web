@@ -1,4 +1,4 @@
-// An Aave V3 fixture page makes no live read (ui-jobs 1033): where
+// An Aave V3 fixture page makes no live read: where
 // `?fixture=` names a file, `readAaveV3FixtureOr` (lib/aave-v3/rail-map-fixture.ts)
 // takes the rail answer and the roster from it and never calls the live read,
 // which is where the roster's eth_call lives (lib/aave-v3/rail-map-markets.ts).

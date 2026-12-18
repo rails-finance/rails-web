@@ -1,7 +1,7 @@
 "use client";
 
-// The Aave V3 account's map on the position page's first view (ui-jobs
-// 1033): the account strip's still, Aave V3's one map cut to the account's
+// The Aave V3 account's map on the position page's first view: the account
+// strip's still, Aave V3's one map cut to the account's
 // market (lib/aave-v3/account-map-strip-load.ts), drawn to the slot by the
 // shared `PositionMapFramedStill`. The side panel is the account's activity
 // as a small timeline: all of it by default, a pressed line's alone. The
@@ -29,7 +29,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 
-// check:prov reads this (ui-jobs 874).
+// check:prov reads this.
 const PROV_EXEMPT =
   "the Aave V3 first view's map row: the map's counts and the side panel's spine amounts, whose receipts stay on the full map and the timeline's cards";
 
