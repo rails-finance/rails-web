@@ -15,14 +15,15 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Icon } from "@/components/icons/icon";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { positionLink } from "@/lib/shared/position-link";
+import { TONE } from "@/lib/shared/ui-grammar";
 
 /** The status header's dot: green live, red forced out, grey ended. */
 export type FirstViewMenuTone = "live" | "danger" | "muted";
 
 const DOT: Record<FirstViewMenuTone, string> = {
-  live: "bg-green-500",
-  danger: "bg-red-500",
-  muted: "bg-rb-500",
+  live: TONE.positive.dot,
+  danger: TONE.danger.dot,
+  muted: TONE.muted.dot,
 };
 
 /** A copy that says "Copied" for a moment. */

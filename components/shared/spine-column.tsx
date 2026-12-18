@@ -49,6 +49,7 @@ import type { RailStrandSide } from "@/lib/shared/rail-map/types";
 import { RAIL_CASED, RAIL_STRAND, RAIL_STRAND_INK } from "@/lib/shared/rail-map/layout";
 import type { ChangeGlyph } from "@/lib/shared/change-mark";
 import { SPINE_DISC } from "@/lib/shared/spine-metrics";
+import { TONE } from "@/lib/shared/ui-grammar";
 
 // ── Icon overrides ──────────────────────────────────────────────────────────
 
@@ -125,12 +126,14 @@ const MARK_DISC = SPINE_DISC;
  *  owner's acts muted, Open positive, Close red, the warnings in their
  *  tones, a delegate's in party pink. */
 export const PILL_TONE: Record<SpinePillTone, string> = {
-  owner: "text-rb-500 font-medium",
-  open: "text-positive font-bold",
+  owner: `${TONE.muted.text} font-medium`,
+  open: `${TONE.positive.text} font-bold`,
+  // Close, critical and caution keep their light/dark step pair, apart
+  // from `TONE`'s danger and caution text.
   close: "text-red-600 dark:text-red-400 font-bold",
   caution: "text-caution-600 dark:text-caution-400 font-bold",
   critical: "text-red-600 dark:text-red-400 font-bold",
-  delegate: "text-pink-700 dark:text-pink-400 font-medium",
+  delegate: `${TONE.party.text} font-medium`,
 };
 
 /** The spine's x inside the pill column, from the pills' left edge: every

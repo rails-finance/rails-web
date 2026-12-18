@@ -380,11 +380,25 @@ export function firstViewSplitQuery(): string {
   return `(min-width: ${w})`;
 }
 
+/** The tones a status word, tag or dot takes, one row per tone: its text
+ *  ink, its soft fill behind a tag and its dot. The maps below and in the
+ *  timeline, the event page and the first view pick from it; where one draws
+ *  a tone its own way, its entry says so. */
+export const TONE = {
+  muted: { text: "text-rb-500", soft: "bg-rb-300 dark:bg-rb-700", dot: "bg-rb-500" },
+  positive: { text: "text-positive", soft: "bg-positive/20", dot: "bg-green-500" },
+  danger: { text: "text-red-500", soft: "bg-red-500/20", dot: "bg-red-500" },
+  caution: { text: "text-tone-caution", soft: "bg-caution-500/20", dot: "bg-caution-500" },
+  party: { text: "text-pink-700 dark:text-pink-400", soft: "bg-pink-500/20", dot: "bg-pink-500" },
+  marker: { text: "text-foreground", soft: "bg-marker", dot: "bg-marker" },
+} as const;
+
 /** The position card's status tag tones (C6): muted for an ending the owner
  *  chose, danger for a forced exit, caution for a third party's ending. A
- *  saved position's row draws its tag with them (ui-jobs 530). */
+ *  saved position's row draws its tag with them (ui-jobs 530). Muted's text
+ *  is the foreground at 70%, not `TONE.muted.text`. */
 export const POSITION_TAG_TONE = {
-  muted: "bg-rb-300 dark:bg-rb-700 text-foreground/70",
-  danger: "bg-red-500/20 text-red-500",
-  caution: "bg-caution-500/20 text-tone-caution",
+  muted: `${TONE.muted.soft} text-foreground/70`,
+  danger: `${TONE.danger.soft} ${TONE.danger.text}`,
+  caution: `${TONE.caution.soft} ${TONE.caution.text}`,
 } as const;

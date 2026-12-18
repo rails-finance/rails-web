@@ -10,7 +10,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { Box, ChevronRight } from "lucide-react";
-import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
 import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -96,9 +96,9 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
 }
 
 const OUTCOME_INK: Record<FirstViewOutcome["tone"], string> = {
-  muted: "text-rb-500",
-  danger: "text-red-500",
-  caution: "text-tone-caution",
+  muted: TONE.muted.text,
+  danger: TONE.danger.text,
+  caution: TONE.caution.text,
 };
 
 /** A closed position's outcome in the glance's place (Miles, 17 Dec 2026):

@@ -70,6 +70,7 @@ import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { TONE } from "@/lib/shared/ui-grammar";
 
 /** Compact a full grouped number string ("10,967,283.723" → "10.97M") for the
  *  snapshot grid; the full string rides the tooltip + provenance trace. Passes
@@ -369,10 +370,11 @@ const TITLE_SIZES = {
 
 /** The event page's pill for a word, by its status or its tone. */
 const PAGE_PILL: Record<string, string> = {
-  open: "text-positive bg-positive/20",
+  open: `${TONE.positive.text} ${TONE.positive.soft}`,
+  // Close's rb-500 wash and caution's solid fill are the event page's own.
   close: "bg-rb-500/20",
-  party: "text-pink-700 dark:text-pink-400 bg-pink-500/20",
-  marker: "text-foreground bg-marker",
+  party: `${TONE.party.text} ${TONE.party.soft}`,
+  marker: `${TONE.marker.text} ${TONE.marker.soft}`,
   caution: "text-white bg-caution-500",
 };
 
