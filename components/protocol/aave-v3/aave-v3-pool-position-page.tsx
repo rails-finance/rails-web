@@ -121,6 +121,7 @@ import { rehydrateChainTimelineWire } from "@/lib/shared/timeline-wire";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { SweepInFlight } from "@/components/shared/sweep-in-flight";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The history as the route answers it: flat, or — asked `?group=1`, the
  *  page default where the deployment serves folders — as ROWS, where `events`
@@ -323,16 +324,19 @@ export function AaveV3PoolPositionView({
   // The account's e-mode changes, from the Pool's logs: each is a timeline row
   // of its own, placed among the rows and counted by nothing else.
   const [switches, setSwitches] = useState<AaveFamilyAccountSwitches | null>(null);
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     const ac = new AbortController();
     setSwitches(null);
+    if (fixture) return;
     fetchAccountSwitches(d.routes.accountSwitches, wallet, ac.signal)
       .then(setSwitches)
       .catch(() => {
         // The timeline reads as it did without them.
       });
     return () => ac.abort();
-  }, [wallet, d]);
+  }, [wallet, d, fixture]);
   const emodeRows = useMemo(() => {
     if (!switches) return [];
     // A trimmed history takes the changes from its oldest loaded row on.

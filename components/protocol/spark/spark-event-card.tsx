@@ -24,6 +24,7 @@ import { LearnMore } from "@/components/shared/learn-more-modal";
 import { prefetchAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { isGatewayWithdrawal, sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export interface SparkEventCardProps {
   event: BaseActivityEvent & { context: { protocol: "spark"; data: SparkContext } };
@@ -63,8 +64,10 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
   const feeOf = sparkFeeLiquidation(ctx, siblings);
   const stateMarket = feeOf ? undefined : market;
   const reserveAddress = soleFlowAddress(event.flows, ctx.reserveSymbol);
+  const fixture = usePageFixture() != null;
   const prefetch = () => {
-    if (!stateMarket) return;
+    // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+    if (!stateMarket || fixture) return;
     prefetchAaveV3PositionState({
       wallet: event.wallet,
       market: stateMarket,

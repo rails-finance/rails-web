@@ -33,6 +33,7 @@ import {
 import type { AaveFamilyEmodeSwitch } from "@/lib/aave-v3/account-switches";
 import { fetchChangeLog, type ChangeLogRead } from "@/lib/shared/change-log-read";
 import { withChanges } from "@/lib/shared/flows-changes";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The markets whose PoolConfigurator logs rails-server serves. */
 const CONFIG_MARKETS = new Set(["core", "prime", "etherfi", "spark", "base", "seamless"]);
@@ -112,8 +113,10 @@ export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthI
       }),
     [events],
   );
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
   const reader = useMemo<HealthReader | null>(() => {
-    if (!market) return null;
+    if (!market || fixture) return null;
     if (v4)
       return {
         key: `aave-v4:${wallet.toLowerCase()}:${market}`,
@@ -136,7 +139,7 @@ export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthI
           txHash: e.txHash!,
         }).then((r) => (r.status === "ready" && r.data.complete ? aaveV3ThresholdRead(r.data) : null)),
     };
-  }, [v4, wallet, market]);
+  }, [v4, wallet, market, fixture]);
   const configMarket = !v4 && market && CONFIG_MARKETS.has(market) && emode ? market : null;
   const { log, unavailable: changesUnavailable } = useConfigLog(configMarket);
   const held = useMemo(() => heldCollateral(t), [t]);

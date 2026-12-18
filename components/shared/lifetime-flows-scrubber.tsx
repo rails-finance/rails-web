@@ -108,6 +108,7 @@ import {
 import { fetchFlowBinSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { flowPriceSeries } from "@/lib/shared/flows-price";
 import { flowsLife, type FlowsLife } from "@/lib/shared/flows-combined";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** Days the slider advances per tick while playing, and the tick. */
 const PLAY_DAYS = 7;
@@ -594,7 +595,7 @@ export type FlowSeriesSource = { path: string; params: Record<string, string> };
  *  window is busy. Without a series the bars keep their date slider. */
 export function LifetimeFlowsScrubber({
   timeline,
-  series,
+  series: seriesSource,
 }: {
   timeline: FlowTimeline;
   /** The family's series route; absent, the line bins the timeline's day rows
@@ -602,6 +603,9 @@ export function LifetimeFlowsScrubber({
    *  series there is no line. */
   series?: FlowSeriesSource;
 }) {
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // the line bins the timeline's day rows, as it does with no series route.
+  const series = usePageFixture() != null ? undefined : seriesSource;
   const model = useMemo(() => buildFlowModel(timeline), [timeline]);
   const from = model ? windowFromDay(model.eventDays) : 0;
   const bars = useMemo(() => (model ? windowModel(model, from) : null), [model, from]);

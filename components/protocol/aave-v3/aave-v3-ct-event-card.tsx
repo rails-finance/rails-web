@@ -36,6 +36,7 @@ import { useRouterSale } from "@/hooks/useRouterSale";
 import { useTimelineEntry } from "@/components/shared/section-sidebar";
 import { GPV2_SETTLEMENT } from "@/lib/aave-v3/event-provenance";
 import { entryAddress } from "@/lib/shared/tx-entry";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export interface AaveV3CtEventCardProps {
   event: BaseActivityEvent & { context: { protocol: "aave-v3"; data: AaveV3Context } };
@@ -121,8 +122,10 @@ export function AaveV3CtEventCard({
   // Pointer-over or focus of the row starts the position reads the open card
   // makes (this transaction's and the previous one's), so the state is
   // usually in hand by the time the card opens.
+  const fixture = usePageFixture() != null;
   const prefetch = () => {
-    if (!market) return;
+    // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+    if (!market || fixture) return;
     const wallet = event.wallet;
     const feeRow = !!feeLiquidation(ctx, siblings, chainId);
     if (feeRow) return;
