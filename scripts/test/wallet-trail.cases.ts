@@ -111,7 +111,13 @@ export const WALLET_TRAIL_CASES = {
     session: "sky-savings",
     pathname: `/ethereum/sky-savings/${TRAIL_WALLET}`,
     owner: { wallet: TRAIL_WALLET },
-    card: { noun: "Position", id: TRAIL_WALLET, status: { word: "Open", tone: "open" }, chainName: "Ethereum" },
+    card: {
+      market: "sUSDS",
+      noun: "Position",
+      id: TRAIL_WALLET,
+      status: { word: "Open", tone: "open" },
+      chainName: "Ethereum",
+    },
   },
   "sky-first": {
     session: "sky-savings",
@@ -120,7 +126,7 @@ export const WALLET_TRAIL_CASES = {
     firstView: {
       protocol: "Sky",
       icon: "sky-savings",
-      marketText: "sUSDS",
+      market: "sUSDS",
       noun: "Position",
       id: TRAIL_WALLET,
       status: { word: "Open", tone: "open" },

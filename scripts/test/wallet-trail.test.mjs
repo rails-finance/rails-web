@@ -245,9 +245,9 @@ test("a first view's row reads its name by the card's rule: the same segments, n
     assert.match(trove[0], /^WETH · \d{6}…\d{4}$/, "the collateral and the ID cut 6…4");
     assert.deepEqual(await after("aave-first"), await after("aave"));
     assert.deepEqual(await after("aave-first"), ["Core"]);
-    // Sky's card names its account by its chain; the first view now does too.
+    // Sky's card and first view name the account by its savings token.
     assert.deepEqual(await after("sky-first"), await after("sky"));
-    assert.deepEqual(await after("sky-first"), ["Ethereum"]);
+    assert.deepEqual(await after("sky-first"), ["sUSDS"]);
   } finally {
     await browser.close();
   }
