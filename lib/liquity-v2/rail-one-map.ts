@@ -391,7 +391,7 @@ export function liquityOneMapView(
   );
   texts.push(
     // The gas trunk named along it, in the clear run under the first
-    // band's gas deposit (ui-jobs 1000); the sheets say it comes back on
+    // band's liquidation reserve (ui-jobs 1000); the sheets say it comes back on
     // close.
     { text: "Liquidation reserve", at: [GAS_X, TOP + ONE_BAND.gas + 70], anchor: "middle", group: null, along: "up" },
   );
@@ -617,7 +617,7 @@ export function liquityOneMapView(
 
     // The stations as on the Tube map (ui-jobs 1000). The Troves two nodes:
     // the west takes Borrow in and the parties' taps, the rate's mark beside
-    // it; the east the gas deposit and the redemption tap from above,
+    // it; the east the liquidation reserve and the redemption tap from above,
     // interest out east, liquidations straight down and surplus down after
     // a 45° step. Its name under the west node, ending there, clear of the
     // liquidations line. The Stability Pool two nodes: Earn in west,
@@ -765,7 +765,7 @@ export function liquityOneMapView(
         anchor: "middle",
       },
     );
-    // The gas deposit up to the gas trunk, bridging the trunks it crosses.
+    // The liquidation reserve up to the gas trunk, bridging the trunks it crosses.
     const gy = Z + ONE_BAND.gas;
     const crosses: Pt[] = [];
     if (gy > firstT && gy < GY) crosses.push([PIL_X, gy]);
@@ -1049,7 +1049,7 @@ export function liquityOneMapView(
   // flow crossing a trunk over it, through its bridge; a used line over
   // the idle one it forks from. In order: the 25% branches, the PIL
   // trunk, the taps (bridging the PIL trunk), the Redemptions trunk, the
-  // redemption's one line, the trunk's press over it, the gas deposits
+  // redemption's one line, the trunk's press over it, the liquidation reserves
   // (bridging both trunks), the gas trunk, the used gas line. The rest keep
   // their order, first.
   const usedGas = lowUsed != null && lowUsed !== bands.at(-1)?.key ? `gas-deposit:${lowUsed}` : null;
@@ -1149,7 +1149,7 @@ function liquityBars(
 /** The Trove page's map in a fixed frame (Miles, 14 Dec 2026): the bars'
  *  map of one branch cut to the address's and Liquity's
  *  bars, Collateral and Debt into the Trove, and the Trove's own lines
- *  (interest, liquidations, surplus, the gas deposit, the redemption tap)
+ *  (interest, liquidations, surplus, the liquidation reserve, the redemption tap)
  *  run off the frame's edges. The address's other routes are left to the
  *  full map. `box` is the frame in the drawing's units; the parts wholly
  *  outside it are dropped, so none is reached by Tab unseen. */

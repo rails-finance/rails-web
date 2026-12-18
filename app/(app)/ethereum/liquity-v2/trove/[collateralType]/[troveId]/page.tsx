@@ -22,9 +22,9 @@ interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
    *  (ui-jobs 947). `?fixture=<name>`: on a preview or in local dev, the
-   *  Trove's tail from scripts/fixtures/liquity-v2-trove-page (ui-jobs 1028).
+   *  Trove's tail from scripts/fixtures/liquity-v2-trove-page.
    *  `?line=<select>`: the full timeline filtered to one line of the Trove's
-   *  map, as the first view's list was (ui-jobs 1028). */
+   *  map, as the first view's list was. */
   searchParams?: Promise<{
     box?: string | string[];
     by?: string | string[];

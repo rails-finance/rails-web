@@ -9,7 +9,7 @@
 // the initiatives; governance below (Stake & vote, the votes that direct
 // the initiatives' share); and the routes out of Liquity on the left. The
 // branch map: a template every branch fills with its names, its routes and
-// the branch's flows (gas deposit and compensation, redemptions, interest
+// the branch's flows (liquidation reserve and gas compensation, redemptions, interest
 // and its split, liquidations, surplus). A branch is a row of the config, so
 // a fork's map is a config. Since ui-jobs 997 the map page draws the one map
 // (lib/liquity-v2/rail-one-map.ts); these two views draw only an event
@@ -420,7 +420,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         // Right of its line, inside the zone, clear of the batch manager's
         // footpath (ui-jobs 965).
         labelAt: [448, 106],
-        labelLines: ["liquidation", "reserve, back", "on close"],
+        labelLines: ["liquidation reserve,", "back on close"],
       },
       {
         id: "gas-comp",
