@@ -22,6 +22,7 @@ import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { BASE_CHAIN_ID } from "@/lib/shared/chains";
 import { CompoundOneMapPage } from "@/components/protocol/compound/compound-one-map-page";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 interface Props {
   params: Promise<{ address: string }>;
@@ -61,8 +62,10 @@ export default async function CompoundV3BaseMapPage({ params, searchParams }: Pr
         )
       : [];
   return (
-    <AimGate keys={keys} chain={BASE_CHAIN_ID} what="This Compound V3 map">
-      <CompoundOneMapPage address={address} state={state} chain="base" focus={focus} fixture={fromFixture} />
-    </AimGate>
+    <PageFixtureProvider value={fromFixture ? { name: address } : null}>
+      <AimGate keys={keys} chain={BASE_CHAIN_ID} what="This Compound V3 map">
+        <CompoundOneMapPage address={address} state={state} chain="base" focus={focus} fixture={fromFixture} />
+      </AimGate>
+    </PageFixtureProvider>
   );
 }

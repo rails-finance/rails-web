@@ -92,13 +92,16 @@ const impliedDebtBeforeProv = (coords: FxCoords): Provenance => ({
   formula: "implied debt after − debt change",
 });
 
-/** A before → after pair from the row read, as a grid stat. */
+/** formatExact's figure without its thousands separators: the form reconstructTransition parses. */
+const plainExact = (n: number): string => formatExact(n).replace(/,/g, "");
+
 /** Collateral worth less than this at the row's price is dust: what a
  *  liquidation leaves behind. A debt ratio over it (131.7% on 0.006 stETH
  *  against 21.3 fxUSD) says nothing about the position, so the tile says
  *  "dust left" in its place. */
 export const FX_DUST_USD = 100;
 
+/** A before → after pair from the row read, as a grid stat. */
 function readStat(
   label: string,
   side: "coll" | "debt" | "ratio",
@@ -243,7 +246,8 @@ export function useFxOpened({
             ) : null}
           </NoteLine>
           <NoteLine label="To · new holder">
-            <Prov info={transferPartyProv("to", coords)} value={short(ctx.transferTo)}>
+            {/* The full address the head's "to" chip registers. */}
+            <Prov info={transferPartyProv("to", coords)} value={ctx.transferTo}>
               {short(ctx.transferTo)}
             </Prov>
           </NoteLine>
@@ -410,7 +414,9 @@ export function useFxOpened({
         collBefore != null
           ? reconstructTransition({
               after: String(collAfter),
-              change: String(collAfter - collBefore),
+              // The float difference at 15 significant digits, ungrouped for the parse;
+              // the transition groups it again, as the sheet's row keys it.
+              change: plainExact(collAfter - collBefore),
               changeProv: before
                 ? rowChangeProv("coll", normalizedSymbol, coords)
                 : chainChangeProv("coll", normalizedSymbol, coords),
@@ -436,7 +442,7 @@ export function useFxOpened({
         debtBefore != null
           ? reconstructTransition({
               after: String(debtAfter),
-              change: String(debtAfter - debtBefore),
+              change: plainExact(debtAfter - debtBefore),
               changeProv: before
                 ? rowChangeProv("debt", normalizedSymbol, coords)
                 : ctx.eventType === "liquidation"

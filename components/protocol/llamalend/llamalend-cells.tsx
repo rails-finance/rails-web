@@ -64,7 +64,7 @@ import {
   type LlamaPriceSource,
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
-import { formatNumber, formatUnitsExact } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatNumber, formatUnitsExact } from "@/lib/utils/format";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { useLlamalendLedgerCells } from "./llamalend-ledger";
 import { llamalendSheet } from "./llamalend-sheet";
@@ -83,8 +83,6 @@ export interface LlamalendCellsProps {
   /** The market's AMM, from the page's roster row; null where the page has none. */
   amm?: string | null;
 }
-
-const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Math.abs(Number(human))));
 
 interface AtBlockPrice {
   price: number;
@@ -213,7 +211,8 @@ export function useLlamalendOpened({
   const moved = (a: number | null, b: number | null, scale: number) =>
     a != null && b != null && Math.abs(a - b) > Math.max(Math.abs(b), Math.abs(a), 1) * 1e-12 * scale;
 
-  /** Before → after from the two reads, at the grid's precision. */
+  /** Before → after from the two reads, at the grid's precision; an amount's
+   *  exact figures from its decimal strings (`afterStr`, the read's raw scaled). */
   const transition = (
     figure: string,
     getter: string,
@@ -221,16 +220,20 @@ export function useLlamalendOpened({
     after: number | null,
     beforeRaw: string | null,
     fmt: (n: number) => string,
+    amount?: { afterStr: string; decimals: number },
   ): ChainTruthTransition | undefined => {
     if (before == null || after == null || !moved(after, before, 1)) return undefined;
     const d = after - before;
     const sign = d >= 0 ? "+" : "−";
+    const beforeStr = amount && beforeRaw != null ? formatUnitsExact(beforeRaw, amount.decimals) : null;
     return {
       before: fmt(before),
-      beforeExact: String(before),
+      beforeExact: amount ? exactAbs(beforeStr, before) : String(before),
       beforeProv: stateAtBlockProv(figure, getter, block - 1, coords, beforeRaw),
       change: `${sign}${fmt(Math.abs(d))}`,
-      changeExact: `${sign}${Math.abs(d)}`,
+      changeExact: amount
+        ? `${sign}${exactAbs(beforeStr != null ? decimalSub(amount.afterStr, beforeStr) : null, d)}`
+        : `${sign}${Math.abs(d)}`,
       changeProv: stateChangeProv(figure, coords),
       shownAsIs: true,
     };
@@ -262,13 +265,14 @@ export function useLlamalendOpened({
           Number(collAfterStr),
           state?.before.collateralRaw ?? null,
           fmtColl,
+          { afterStr: collAfterStr, decimals: ctx.collateralDecimals },
         )
       : undefined;
     const sold = f ? soldSincePrevious(previousStated, f) : null;
     stats.push({
       key: "collateral",
       label: "Collateral",
-      value: fmt(collAfterStr),
+      value: exactAbs(collAfterStr),
       display: fmtColl(Number(collAfterStr)),
       symbol: cSym,
       prov:
@@ -310,12 +314,13 @@ export function useLlamalendOpened({
           Number(debtAfterStr),
           state?.before.debtRaw ?? null,
           formatNumber,
+          { afterStr: debtAfterStr, decimals: ctx.borrowedDecimals },
         )
       : undefined;
     stats.push({
       key: "debt",
       label: "Debt",
-      value: fmt(debtAfterStr),
+      value: exactAbs(debtAfterStr),
       symbol: bSym,
       prov:
         ctx.debtAfter != null

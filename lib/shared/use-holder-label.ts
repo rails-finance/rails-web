@@ -11,6 +11,7 @@ import type { ChainId } from "@/lib/shared/chains";
 import type { IporFusionVaultHit } from "@/lib/ipor-fusion/vault-lookup";
 import { IPOR_FUSION_CHAIN_IDS } from "@/lib/ipor-fusion/census-chains";
 import { createHolderLabelBatcher } from "@/lib/shared/holder-label-batch";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export type HolderLabel = { kind: "ipor-fusion-vault" } & IporFusionVaultHit;
 
@@ -29,7 +30,9 @@ const batcher = createHolderLabelBatcher<HolderLabel>(async (chainId, addresses)
  *  yet back, a chain outside the census, or no chain to match on). */
 export function useHolderLabel(address: string | null | undefined, chainId: ChainId | null | undefined) {
   const addr = address?.toLowerCase() ?? "";
-  const valid = chainId != null && IPOR_FUSION_CHAIN_IDS.has(chainId) && ADDR_RE.test(addr);
+  // A fixture page asks nothing: a miss.
+  const fixture = usePageFixture() != null;
+  const valid = !fixture && chainId != null && IPOR_FUSION_CHAIN_IDS.has(chainId) && ADDR_RE.test(addr);
   const [label, setLabel] = useState<HolderLabel | null>(() => (valid ? (batcher.get(chainId, addr) ?? null) : null));
 
   useEffect(() => {

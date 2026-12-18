@@ -14,7 +14,7 @@
 // "by" chip and the "2 of 3" chip. The spine carries the amounts and a
 // liquidation's legs; the borrow rate is in the Figures sheet.
 
-import { formatExact } from "@/lib/utils/format";
+import { formatExactFromString } from "@/lib/utils/format";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { effectiveBorrowAPR, borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
@@ -104,7 +104,7 @@ export function amountProv(ctx: AaveV4Context, coord: AaveV4AmountCoord): { info
   const amount = parseFloat(ctx.amount ?? "0") || 0;
   const label = labelOf(ctx);
   return {
-    value: formatExact(amount),
+    value: formatExactFromString(ctx.amount?.trim(), amount),
     info: eventLogProv(
       AMOUNT_LABEL[ctx.eventType] ?? `Amount ${label.toLowerCase()}`,
       AMOUNT_FIELD[ctx.eventType] ?? label,
@@ -113,6 +113,14 @@ export function amountProv(ctx: AaveV4Context, coord: AaveV4AmountCoord): { info
     ),
   };
 }
+
+/** A liquidation's collateral leg as its receipt registers it: the row's decimal string, every digit. */
+export const seizedValue = (ctx: AaveV4Context): string =>
+  formatExactFromString(ctx.liquidatedCollateralAmount?.trim(), Number(ctx.liquidatedCollateralAmount));
+
+/** A liquidation's debt leg as its receipt registers it: the row's decimal string, every digit. */
+export const repaidValue = (ctx: AaveV4Context): string =>
+  formatExactFromString(ctx.debtToCover?.trim(), Number(ctx.debtToCover));
 
 /** A liquidation's collateral leg receipt: what the liquidator took. */
 export function seizedProv(ctx: AaveV4Context, coord: AaveV4AmountCoord): Provenance {
@@ -189,7 +197,7 @@ export function useAaveV4HeadSpec({
       deltas.push({
         label: "Seized",
         value: n,
-        exact: formatExact(n),
+        exact: seizedValue(ctx),
         symbol: ctx.collateralSymbol,
         suffix: suffix(ctx.collateralSymbol),
         prov: seizedProv(ctx, coord),
@@ -200,7 +208,7 @@ export function useAaveV4HeadSpec({
       deltas.push({
         label: "Repaid",
         value: n,
-        exact: formatExact(n),
+        exact: repaidValue(ctx),
         symbol: ctx.reserveSymbol ?? "???",
         suffix: suffix(ctx.reserveSymbol),
         prov: repaidProv(ctx, coord),

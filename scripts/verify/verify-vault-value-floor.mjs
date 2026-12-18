@@ -94,6 +94,7 @@ import { base, mainnet } from "viem/chains";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = process.env.BASE ?? "http://localhost:3801";
@@ -355,7 +356,10 @@ async function ownValue(chain, vault, holder, block) {
   };
 }
 
-for (const chainId of [8453, 1]) {
+// A chain in PAUSED_CHAINS is skipped: no route read, no page; V5's unpriced vault is Base's.
+for (const chainId of [8453, 1].filter(
+  (id) => shownChain(id) || console.log(pausedReason(`skipped chain ${id} (V0–V6)`)),
+)) {
   const chain = CHAINS[chainId];
   const tag = chainId === 8453 ? "B" : "E";
   console.log(`\n═══ ${chain.word} (chain ${chainId}) ═══`);

@@ -116,14 +116,19 @@ const isSurplusRead = (d: unknown): d is CollSurplusRead =>
 
 const shift = (raw: string) => Number(raw) / 1e18;
 
+/** The CollSurplusPool read's URL for one transaction and owner, both lower-cased: every caller of
+ *  `useLiquityV1Surplus` (the card, the event page's title, the position page) builds this one string, so the
+ *  page cache answers them all from one request. Null without both. */
+export function collSurplusUrl(txHash?: string | null, owner?: string | null): string | null {
+  return txHash && owner
+    ? `/api/chain/liquity-family/coll-surplus?protocol=liquity-v1&branch=ETH&owner=${owner.toLowerCase()}&tx=${txHash.toLowerCase()}`
+    : null;
+}
+
 /** The surplus a full redemption or a liquidation left the owner; null while
  *  loading, on a failure, or when the transaction credited none. */
 export function useLiquityV1Surplus(txHash?: string | null, owner?: string | null): LiquityV1Surplus | null {
-  const url =
-    txHash && owner
-      ? `/api/chain/liquity-family/coll-surplus?protocol=liquity-v1&branch=ETH&owner=${owner.toLowerCase()}&tx=${txHash}`
-      : null;
-  const d = useLoad(url, isSurplusRead);
+  const d = useLoad(collSurplusUrl(txHash, owner), isSurplusRead);
   if (!d || !d.pool || d.surplusRaw === "0") return null;
   return {
     surplus: shift(d.surplusRaw),

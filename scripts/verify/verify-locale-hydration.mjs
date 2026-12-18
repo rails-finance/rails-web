@@ -31,6 +31,7 @@
 //
 //   BASE=http://localhost:3111 node scripts/verify/verify-locale-hydration.mjs
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -63,6 +64,15 @@ const ROUTES = process.argv.slice(2).length
       "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a",
       "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
     ];
+// Routes on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const pausedRoutes = ROUTES.filter((r) => !shownRoute(r));
+if (pausedRoutes.length)
+  console.log(pausedReason(`skipped ${pausedRoutes.length} routes (${pausedRoutes.join(", ")})`));
+const SHOWN_ROUTES = ROUTES.filter((r) => shownRoute(r));
+if (SHOWN_ROUTES.length === 0) {
+  console.log("INCOMPLETE — every selected route is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 
 const DOT_GROUPED = /\b\d{1,3}(?:\.\d{3}){2,}(?!\d)/g;
 const COMMA_GROUPED = /\b\d{1,3}(?:,\d{3})+\b/g;
@@ -74,7 +84,7 @@ let checked = 0;
 let failed = 0;
 let withNumbers = 0;
 
-for (const route of ROUTES) {
+for (const route of SHOWN_ROUTES) {
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(String(e.message).split("\n")[0]));

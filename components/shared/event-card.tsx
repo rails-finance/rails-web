@@ -80,6 +80,7 @@ import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { SPINE_DISC } from "@/lib/shared/spine-metrics";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
@@ -467,16 +468,17 @@ function useOwnerIsAccount(sent: SentFacts | undefined): boolean | undefined {
     sent.txFrom.toLowerCase() !== owner;
   const chainId = sent?.chainId ?? MAINNET_CHAIN_ID;
   const [kind, setKind] = useState<{ owner: string; account: boolean } | null>(null);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     if (!asks || !owner) return;
     let live = true;
-    fetchAddressKind(owner, chainId).then((k) => {
+    fetchAddressKind(owner, chainId, fixture).then((k) => {
       if (live && k) setKind({ owner, account: k.kind === "account" || k.kind === "delegated" });
     });
     return () => {
       live = false;
     };
-  }, [asks, owner, chainId]);
+  }, [asks, owner, chainId, fixture]);
   if (sent?.ownerIsAccount !== undefined) return sent.ownerIsAccount;
   return kind && kind.owner === owner ? kind.account : undefined;
 }
@@ -630,7 +632,11 @@ function EventCardView(props: EventCardProps) {
   // Every <Prov> value inside this card reports into a per-card registry; the
   // page-level inspector reads it to pin receipts at the values (the per-card
   // provenance tab retired in its favour).
-  const registry = useReceiptRegistry();
+  // A card of one event keys its figures event-scoped: a change stated signed
+  // in one place and bare in another is one receipt (lib/shared/receipt-key.ts).
+  // A card with no event (a run's or a group's summary, a day's moment, a
+  // boundary) spans several events and keeps the strict key.
+  const registry = useReceiptRegistry({ eventScoped: props.slots.event != null });
   // The card's name on `data-prov-scope`: the event's id, read from its share
   // path; a card outside a timeline falls back to the card's key.
   const scopeId = eventIdFromShareHref(shareHref) ?? cardId;

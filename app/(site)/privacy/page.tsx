@@ -19,10 +19,7 @@ export const metadata: Metadata = {
     images: [HOME_SHARE_IMAGE],
   },
   twitter: twitterCard(SHARE),
-  robots: {
-    index: true,
-    follow: false,
-  },
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {
@@ -55,7 +52,7 @@ export default function PrivacyPage() {
           <ul className="list-disc pl-6 mb-4 text-rb-500">
             <li>Publicly available wallet addresses and ENS names you search for</li>
             <li>Publicly available position IDs and transaction hashes you view</li>
-            <li>Publicly available transaction history from Ethereum, Base and other EVM chains</li>
+            <li>Publicly available transaction history from Ethereum and other EVM chains</li>
             <li>Publicly available events from the lending and CDP protocols Rails covers</li>
           </ul>
           <p className="text-rb-500 mb-4">

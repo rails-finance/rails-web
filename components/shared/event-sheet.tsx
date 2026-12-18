@@ -44,13 +44,17 @@ import { useFlowFocus, useFlowMark } from "@/components/shared/flow-focus-contex
 import { ChangeSwapValue, type SwapFigure } from "@/components/shared/change-swap-value";
 import { ListChevronsIcon } from "@/components/shared/list-chevrons-icon";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
 /** A figure on the sheet, with its receipt. */
 export interface SheetFigure {
   text: ReactNode;
   info?: Provenance;
-  /** The exact value the receipt keys on. */
+  /** The exact value the receipt keys on; unset on a dollar figure with `cents`, which keys on them. */
   value?: string;
+  /** The token the figure is in, which the receipt keys on with the value (an asset figure's symbol, whose icon
+   *  follows it); unset on a dollar figure. */
+  symbol?: string;
   /** A dollar figure's cents, where its rows give them (ui-jobs 743): a
    *  group's sheet sums these, not the faces. */
   cents?: number;
@@ -65,7 +69,7 @@ export interface SheetRow {
   note?: ReactNode;
   /** The asset figure; its icon follows it, and opens the asset's popover.
    *  `address`: the token's contract, where the family's data carries it. */
-  amount?: SheetFigure & { symbol?: string; address?: string };
+  amount?: SheetFigure & { address?: string };
   usd?: SheetFigure;
   /** The row's read-more: what the figure is and where it comes from, behind
    *  a "?" at the end of the label. */
@@ -223,9 +227,14 @@ const WORDS = {
 
 type Col = "tokens" | "usd";
 
+/** The value a sheet figure's receipt keys on: its exact value, else a dollar figure's cents, so two figures whose
+ *  whole dollars agree are two receipts. */
+export const sheetFigureValue = (f: SheetFigure): string | undefined =>
+  f.value ?? (f.cents != null ? signedCents(f.cents) : undefined);
+
 const Fig = ({ f }: { f: SheetFigure }) =>
   f.info ? (
-    <Prov info={f.info} value={f.value}>
+    <Prov info={f.info} value={sheetFigureValue(f)} symbol={f.symbol}>
       {f.text}
     </Prov>
   ) : (

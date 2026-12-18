@@ -1,10 +1,11 @@
-// The home count as the way to how it is counted (anatomy S3.3, S3.4; ui-jobs 785).
+// The home count as the way to how it is counted (anatomy S3.3, S3.4; ui-jobs 785; the
+// count sits in the directory heading from ui-jobs 1040).
 // Run against a dev server:  BASE=http://localhost:3031 node scripts/verify/verify-home-figures-link.mjs
 //
 // Checklist:
 //   1. Home: no "How these are counted" line.
 //   2. The position count is a link to /about/figures, named "<count>: how the
-//      figures are counted", in the figure's colour (not the link blue).
+//      figures are counted", in the count's green (not the link blue).
 //   3. At rest it carries no visible underline; on hover a dotted one.
 //   4. Following it lands on /about/figures, whose first paragraph is the claim:
 //      "The home page says Rails explores <same count> positions … This page
@@ -41,17 +42,29 @@ check("1. no 'How these are counted' line", (await page.getByText("How these are
 
 const count = (await link.textContent())?.trim() ?? "";
 const name = await link.getAttribute("aria-label");
+const described = await link.evaluate(
+  (a) => document.getElementById(a.getAttribute("aria-describedby") ?? "")?.textContent?.trim() ?? null,
+);
 check(
   "2. the count links to /about/figures",
   (await link.evaluate((a) => a.tagName)) === "A" && (await link.getAttribute("href")) === "/about/figures",
 );
-check("2. its name says where it goes", name === `${count}: how the figures are counted`, name ?? "none");
+check(
+  "2. its name is the figure, so the heading reads as one sentence",
+  name === null && /^\d/.test(count),
+  name ?? count,
+);
+check("2. its description says where it goes", described === "How the figures are counted", described ?? "none");
 const colours = await page.evaluate(() => {
   const a = document.querySelector('[data-anatomy="S3.3"]');
-  const t = document.querySelector('[data-anatomy="S3.1"]');
+  const t = document.querySelector("[data-home-directory-heading]");
   return { a: getComputedStyle(a).color, body: getComputedStyle(document.body).color, t: getComputedStyle(t).color };
 });
-check("2. in the figure's colour", !/rgb\(37, 99, 235\)/.test(colours.a), JSON.stringify(colours));
+check(
+  "2. in the count's colour",
+  !/rgb\(37, 99, 235\)/.test(colours.a) && colours.a !== colours.t,
+  JSON.stringify(colours),
+);
 
 const deco = () => link.evaluate((a) => getComputedStyle(a).textDecorationColor);
 const style = await link.evaluate((a) => getComputedStyle(a).textDecorationStyle);

@@ -95,7 +95,7 @@ export function liquityRedemptionOutcome(
   const realizedPLProv: Provenance = {
     kind: "derived",
     summary:
-      "Redemption net outcome — the BOLD debt that redemptions cleared, counted at $1 each, minus the dollar value of the collateral they took at Liquity's price for the block of each redemption.",
+      "Redemption net outcome — the BOLD debt that redemptions cleared, counted at $1 each, minus the dollar value of the collateral taken from the Trove at Liquity's price for the block of each redemption.",
     via: "added up across the trove's redemptions",
     formula: "debt cleared − collateral value at redemption",
     inputs: [
@@ -121,7 +121,7 @@ export function liquityRedemptionOutcome(
     ? {
         kind: "derived",
         summary:
-          "Redemption net outcome at the latest block's price — the BOLD debt that redemptions cleared, counted at $1 each, minus the collateral they took valued at Liquity's price at the latest block.",
+          "Redemption net outcome at the latest block's price — the BOLD debt that redemptions cleared, counted at $1 each, minus the collateral taken from the Trove valued at Liquity's price at the latest block.",
         via: "added up across the trove's redemptions",
         formula: "debt cleared − collateral lost × current price",
         inputs: [

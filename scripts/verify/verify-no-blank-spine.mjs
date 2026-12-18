@@ -14,6 +14,7 @@
 // turns up 5 blank slots on frankencoin across this same 836-card sample.
 
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 const BASE = process.env.BASE || "http://localhost:3000";
 // The event card is the row `[data-event-id]` and its spine is the `.spine-cell` (the shared spine row).
 const CARD = "[data-event-id]";
@@ -68,6 +69,15 @@ const ROUTES = [
 ];
 // ROUTE_FILTER=alchemix runs the routes whose label holds that text.
 const ROUTE_FILTER = process.env.ROUTE_FILTER ?? "";
+// A route on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const selected = ROUTES.filter(([label]) => label.includes(ROUTE_FILTER));
+const paused = selected.filter(([, path]) => !shownRoute(path));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} route(s) (${paused.map(([label]) => label).join(", ")})`));
+if (selected.length && selected.length === paused.length) {
+  console.log("INCOMPLETE — every selected route is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 
 let pass = 0,
   fail = 0;
@@ -78,7 +88,7 @@ let totalCards = 0,
   totalGlyph = 0,
   totalTokens = 0;
 
-for (const [label, path] of ROUTES.filter(([label]) => label.includes(ROUTE_FILTER))) {
+for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 90000 });
   await page.waitForSelector(CARD, { timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(1500);

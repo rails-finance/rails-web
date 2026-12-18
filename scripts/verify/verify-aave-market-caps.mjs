@@ -50,6 +50,7 @@
 
 import { chromium } from "playwright";
 import { armInspector } from "./lib/prov-inspector.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const NAV = { waitUntil: "domcontentloaded", timeout: 300000 };
@@ -63,6 +64,10 @@ const PAGES = [
   { name: "spark", path: "/ethereum/spark/markets", api: "/api/chain/spark/market" },
   { name: "seamless", path: "/base/seamless/markets", api: "/api/chain/seamless/market" },
 ];
+// Pages on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const SHOWN_PAGES = PAGES.filter((p) => shownRoute(p.path));
+const pausedPages = PAGES.filter((p) => !shownRoute(p.path)).map((p) => p.name);
+if (pausedPages.length) console.log(pausedReason(`skipped ${pausedPages.length} pages (${pausedPages.join(", ")})`));
 
 let failures = 0;
 const check = (name, cond, detail = "") => {
@@ -115,7 +120,7 @@ const pillText = (exp) => (exp == null ? "none" : (exp.text ?? `cap ${exp.share.
 const browser = await chromium.launch();
 const facts = {};
 
-for (const p of PAGES) {
+for (const p of SHOWN_PAGES) {
   console.log(`\n── ${p.path}`);
   const res = await fetch(`${BASE}${p.api}`);
   const data = res.ok ? await res.json() : null;

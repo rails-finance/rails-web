@@ -33,7 +33,6 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { RailsMark } from "@/components/nav/rails-mark";
 import { NAV_BUTTON, RAIL, ctrlWaking } from "@/lib/shared/ui-grammar";
 import { useHydrated } from "@/hooks/useHydrated";
 import { toggleWalletPanel, useWalletPanelOpen } from "@/components/nav/wallet-panel";
@@ -46,18 +45,19 @@ import {
   ENS_RE,
   isOpenable,
   suggest,
+  type SearchAsset,
   type SearchIndex,
   type Suggestion,
   type SuggestBookmark,
 } from "@/lib/search/suggest";
-import { loadSearchIndex } from "@/lib/search/index-client";
+import { loadSearchAssets, loadSearchIndex } from "@/lib/search/index-client";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 
 /** What the field takes, said on the field (Arbitrum item 31). */
 export const SEARCH_PLACEHOLDER = "Wallet address or ENS name";
-/** The placeholder where the search suggests (ui-jobs 482); with no button
- *  beside it, it fits the field down to 360px and in the wallet panel. */
-export const SUGGEST_PLACEHOLDER = "Search a wallet, protocol or vault";
+/** The suggesting field's accessible name (ui-jobs 482, 1053). The home hero
+ *  and the wallet panel draw no visible placeholder. */
+export const SUGGEST_PLACEHOLDER = "Search a wallet, protocol, vault or asset";
 /** The verb, everywhere the search appears (Arbitrum item 31). */
 export const LOOK_UP = "Look up";
 
@@ -536,6 +536,7 @@ const readBookmarks = (): SuggestBookmark[] =>
 
 function useSuggestions(value: string, on: boolean) {
   const [index, setIndex] = useState<SearchIndex | null>(null);
+  const [assets, setAssets] = useState<SearchAsset[] | null>(null);
   const [bookmarks, setBookmarks] = useState<SuggestBookmark[]>([]);
   const [open, setOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -584,9 +585,10 @@ function useSuggestions(value: string, on: boolean) {
   const ens = ensName ? (ensUnreachable.has(ensName) ? "unreachable" : ensAnswers.get(ensName)) : undefined;
   // Under AIM the rows naming an asset keep to the AIM set (ui-jobs 557).
   const aim = useAimSuggestScope();
+  const withAssets = useMemo(() => (index && assets ? { ...index, assets } : index), [index, assets]);
   const rows = useMemo(
-    () => (on ? suggest(value, index, bookmarks, ens, aim) : []),
-    [on, value, index, bookmarks, ens, aim],
+    () => (on ? suggest(value, withAssets, bookmarks, ens, aim) : []),
+    [on, value, withAssets, bookmarks, ens, aim],
   );
   const noMatch = rows.length === 0 && typed !== "";
   const display: Suggestion[] = noMatch
@@ -597,6 +599,7 @@ function useSuggestions(value: string, on: boolean) {
 
   const ensureIndex = () => {
     if (!index) void loadSearchIndex().then(setIndex);
+    if (!assets) void loadSearchAssets().then(setAssets);
   };
 
   return {

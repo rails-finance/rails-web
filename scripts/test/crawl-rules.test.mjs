@@ -9,7 +9,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { CLOSED_PATHS, OPEN_PAGE_SOURCES, PREVIEW_AGENTS, PREVIEW_CLOSED_PATHS } from "../../lib/shared/crawl-rules.ts";
+import {
+  CLOSED_PATHS,
+  OPEN_PAGE_SOURCES,
+  PREVIEW_AGENTS,
+  PREVIEW_CLOSED_PATHS,
+  USER_FETCH_AGENTS,
+  USER_FETCH_CLOSED_PATHS,
+} from "../../lib/shared/crawl-rules.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -26,6 +33,7 @@ const compile = (paths) =>
   });
 const RULES = compile(CLOSED_PATHS);
 const PREVIEW_RULES = compile(PREVIEW_CLOSED_PATHS);
+const USER_FETCH_RULES = compile(USER_FETCH_CLOSED_PATHS);
 const closedBy = (url, rules = RULES) => rules.filter((r) => r.re.test(url)).map((r) => r.pattern);
 
 /** Every page route under app/, route groups removed. */
@@ -233,4 +241,21 @@ test("link-preview fetchers read shared position, map and event links, never the
   }
   // The `*` group keeps them all closed.
   for (const u of [...shared, `/wallet/${W}`]) assert.ok(closedBy(u).length > 0, `* ${u}`);
+});
+
+test("user-triggered fetchers read wallet and position pages, never the api, exports or router payloads", () => {
+  const W = "0x" + "ab".repeat(20);
+  const open = [
+    `/wallet/${W}`,
+    `/wallet/example.eth`,
+    `/ethereum/liquity-v2/trove/WETH/98234`,
+    `/ethereum/aave-v3/${W}`,
+    `/ethereum/makerdao/31000`,
+    `/ethereum/uniswap-v3/position/12345`,
+    `/ethereum/aave-v3/${W}/event/${HASH}-12`,
+  ];
+  assert.deepEqual(USER_FETCH_AGENTS, ["Claude-User", "ChatGPT-User", "Perplexity-User"]);
+  for (const u of open) assert.deepEqual(closedBy(u, USER_FETCH_RULES), [], u);
+  for (const u of ["/api/vaults/positions", "/export/abc", "/ethereum/spark?_rsc=1x", "/ethereum/spark.rsc"])
+    assert.ok(closedBy(u, USER_FETCH_RULES).length > 0, u);
 });

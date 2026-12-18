@@ -19,7 +19,7 @@ import { EventLedgerContext, ledgerFigure } from "@/components/shared/event-ledg
 import { offPar, usdShown } from "@/lib/shared/usd-display";
 import { todayUsdProv, useTodayBasisPrices } from "@/components/shared/price-basis";
 import { OFF_PAR_BAND, OffParFigure } from "@/components/shared/usd-figure";
-import { formatNumber, formatUsdValue, widenPair } from "@/lib/utils/format";
+import { exactNumber, formatNumber, formatUsdValue, widenPair } from "@/lib/utils/format";
 import type { ChainTruthStat } from "@/components/shared/chain-truth-event";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -153,7 +153,7 @@ function statCell(
           <Prov info={i.prov} value={i.value} symbol={s.symbol}>
             <ExactTip
               always
-              text={i.display ?? transitionFigure(formatNumber(Number(i.value)), i.value)}
+              text={i.display ?? transitionFigure(formatNumber(exactNumber(i.value)), i.value)}
               exact={i.value}
               symbol={s.symbol}
             />
@@ -165,7 +165,7 @@ function statCell(
     });
   if (s.sub) sub.push({ content: s.sub, changed });
   const usdOn = s.usd != null && usdShown(s.usd.value);
-  const held = Number(s.value);
+  const held = exactNumber(s.value);
   // A before/after pair that prints alike widens to the decimals that differ.
   const shownAfter = s.display ?? compactAmount(s.value);
   const shownBefore = t ? (t.shownAsIs ? t.before : transitionFigure(t.before, t.beforeExact, false)) : null;
@@ -185,6 +185,7 @@ function statCell(
             ),
             info: t.beforeProv,
             value: t.beforeExact,
+            symbol: s.symbol,
           },
           delta: {
             text: (
@@ -198,6 +199,7 @@ function statCell(
             ),
             info: t.changeProv,
             value: t.changeExact,
+            symbol: s.symbol,
           },
         }
       : {}),
@@ -214,6 +216,8 @@ function statCell(
       ),
       info: s.prov,
       value: s.value,
+      symbol: s.symbol,
+      ...(s.echo ? { echo: { symbol: s.symbol } } : {}),
     },
     ...(s.symbol ? { icon: s.symbol, ...(s.address ? { iconAddress: s.address } : {}) } : {}),
     ...(usdOn && !side && s.usd
@@ -245,7 +249,7 @@ function statCell(
                 ? usdAt({
                     price: s.usd.value / held,
                     symbol: s.symbol,
-                    before: t ? Number(t.beforeExact) : null,
+                    before: t ? exactNumber(t.beforeExact) : null,
                     after: held,
                   })
                 : {}),
@@ -297,13 +301,13 @@ export function StatNotes({ stats }: { stats: ChainTruthStat[] }) {
           <NoteLine key={`${s.label}-${i}`} label={s.label}>
             {t && (
               <span className="font-normal text-rb-500">
-                <Prov info={t.beforeProv} value={t.beforeExact}>
+                <Prov info={t.beforeProv} value={t.beforeExact} symbol={s.symbol}>
                   {t.shownAsIs ? t.before : transitionFigure(t.before, t.beforeExact, false)}
                 </Prov>{" "}
                 →{" "}
               </span>
             )}
-            <Prov info={s.prov} value={s.value}>
+            <Prov info={s.prov} value={s.value} symbol={s.symbol}>
               {shown}
             </Prov>
             {s.symbol && !shown.includes(s.symbol) ? (

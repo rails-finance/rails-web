@@ -60,8 +60,9 @@ export interface LiquityV1FlowInput {
   /** ETH's closing price per UTC day, `[day, usd, block?]` ascending (Liquity
    *  V2's WETH branch), where the page read it. */
   daily: DayObs[] | null;
-  /** The ETH the life's closing transaction left in the CollSurplusPool. */
-  surplus: { tx: string; eth: number } | null;
+  /** The ETH the life's closing transaction left in the CollSurplusPool; `raw`, the credit in wei, sets a full
+   *  redemption's surplus through the split the card draws (`redemptionSplit`). */
+  surplus: { tx: string; eth: number; raw?: string | null } | null;
 }
 
 export interface LiquityV1FlowEvents {
@@ -75,6 +76,9 @@ export interface LiquityV1FlowEvents {
   /** The gas the owner's own transactions paid, in ETH, from the index or the
    *  receipt read; `unread` counts transactions with neither. */
   gas: { eth: number; txs: number; unread: number };
+  /** A full redemption's surplus is the collateral less the LUSD redeemed over the PriceFeed price at its block:
+   *  the page holds no CollSurplusPool read for it. */
+  surplusOnBlockPrice: boolean;
 }
 
 const num = (s: string | undefined | null): number => {
@@ -107,6 +111,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
   const prices = { block: 0, dayClose: 0, nearest: 0 };
   let feesUnread = 0;
   let redistributions = 0;
+  let surplusOnBlockPrice = false;
   const gas = { eth: 0, txs: 0, unread: 0 };
   const gasSeen = new Set<string>();
   const out: LiquityFlowEvent[] = [];
@@ -164,8 +169,12 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     }
     let surplus = 0;
     if (closes && (kind === "liquidation" || kind === "redemption")) {
-      if (input.surplus && input.surplus.tx.toLowerCase() === tx) surplus = input.surplus.eth;
-      else if (kind === "redemption") surplus = redemptionSplit(c)?.ethSurplus ?? 0;
+      const credit = input.surplus && input.surplus.tx.toLowerCase() === tx ? input.surplus : null;
+      if (kind === "redemption") {
+        const split = credit?.raw ? redemptionSplit(c, credit.raw) : credit ? null : redemptionSplit(c);
+        if (split?.ethFrom === "price") surplusOnBlockPrice = true;
+        surplus = split?.ethSurplus ?? credit?.eth ?? 0;
+      } else if (credit) surplus = credit.eth;
     }
     out.push({
       id: e.id,
@@ -203,5 +212,5 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     debt = debtAfter;
     gain = { coll: 0, debt: 0 };
   }
-  return { events: out, prices, feesUnread, redistributions, gas };
+  return { events: out, prices, feesUnread, redistributions, gas, surplusOnBlockPrice };
 }

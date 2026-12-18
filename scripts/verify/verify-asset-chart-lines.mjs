@@ -22,6 +22,7 @@
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const NAV = { waitUntil: "domcontentloaded", timeout: 180000 };
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
@@ -34,6 +35,10 @@ const PAGES = [
   // The resolver opens it under the first explorer that lists it.
   "/api/asset-page/ethereum/0xc18360217d8f7ab5e7c516566761ea12ce7f9d72",
 ];
+// Pages on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
+const SHOWN_PAGES = PAGES.filter((p) => shownRoute(p));
+const pausedPages = PAGES.filter((p) => !shownRoute(p));
+if (pausedPages.length) console.log(pausedReason(`skipped ${pausedPages.length} pages (${pausedPages.join(", ")})`));
 const NOTICE = "TradingView Lightweight Charts™ Copyright (с) 2025 TradingView, Inc.";
 const NOTICE_URL = "https://www.tradingview.com/";
 
@@ -237,7 +242,7 @@ try {
       });
       await ctx.addInitScript((s) => localStorage.setItem("theme", s), scheme);
       const page = await ctx.newPage();
-      for (const path of PAGES) {
+      for (const path of SHOWN_PAGES) {
         const errors = [];
         page.removeAllListeners("console");
         page.on("console", (m) => m.type() === "error" && errors.push(m.text()));

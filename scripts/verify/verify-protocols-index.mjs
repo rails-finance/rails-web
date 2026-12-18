@@ -20,9 +20,8 @@
 //      last tab, marked; the Category heading's menu by keyboard (Enter opens,
 //      Escape closes and hands focus back), a choice reading "Lending" with a
 //      one-click clear and ?type= in the URL (decision 0070)
-//   5  the wallet panel: "View all <n> explorers" is an in-place button
-//      (aria-expanded, no href) that opens the rest under the most used;
-//      no Assets link under the chooser
+//   5  the wallet panel: the chooser is one list of every shown explorer, no
+//      chain tabs and no View all (ui-jobs 1040); no Assets link under it
 //   6  /assets and /assets/<chain>/<token> are gone (404, no forwarding);
 //      the resolver /api/asset-page/<chain>/<token> opens a token's page under
 //      the explorer `via` names where it lists it, else under the first that
@@ -30,13 +29,13 @@
 //   7  at 375 a line is one card (head, then its sections); no horizontal
 //      scroll at 375 or 1280; no page errors
 //   8  with Focus on Ethereum alone: one tab, Ethereum's; ?chain=8453 shows
-//      Ethereum with the URL kept; the chooser shows Ethereum alone and no
-//      "View all" button
+//      Ethereum with the URL kept; the chooser lists Ethereum's explorers alone
 
 import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -210,20 +209,27 @@ check(
 );
 
 // 3
-await Promise.all([page.waitForURL(/chain=8453/, { timeout: 30_000 }), page.click('[data-protocol-tab="8453"]')]);
-const base = await linesOf(page);
-const wantBase = ROSTER.filter((p) => p.chainId === 8453).map((p) => p.id);
-check(
-  "3a a tab press: ?chain=8453 and Base's lines",
-  sorted(base.map((l) => l.id)) === sorted(wantBase),
-  `${base.length} lines`,
-);
-await go(page, "/protocols?chain=8453");
-await page.waitForSelector("tr[data-protocol-line]");
-check(
-  "3b ?chain=8453 opens on Base",
-  (await page.getAttribute('[data-protocol-tab="8453"]', "aria-selected")) === "true",
-);
+// Base's tab is there only while Base is not in PAUSED_CHAINS; while paused, assert it is gone.
+let base = [];
+if (shownChain(8453)) {
+  await Promise.all([page.waitForURL(/chain=8453/, { timeout: 30_000 }), page.click('[data-protocol-tab="8453"]')]);
+  base = await linesOf(page);
+  const wantBase = ROSTER.filter((p) => p.chainId === 8453).map((p) => p.id);
+  check(
+    "3a a tab press: ?chain=8453 and Base's lines",
+    sorted(base.map((l) => l.id)) === sorted(wantBase),
+    `${base.length} lines`,
+  );
+  await go(page, "/protocols?chain=8453");
+  await page.waitForSelector("tr[data-protocol-line]");
+  check(
+    "3b ?chain=8453 opens on Base",
+    (await page.getAttribute('[data-protocol-tab="8453"]', "aria-selected")) === "true",
+  );
+} else {
+  console.log(pausedReason("checks 3a, 3b"));
+  check("3a' no Base tab while Base is paused", !tabs.some((t) => t.id === 8453), tabs.map((t) => t.name).join("|"));
+}
 await go(page, "/protocols?chain=999");
 await page.waitForSelector("tr[data-protocol-line]");
 check(
@@ -362,43 +368,95 @@ check(
 
 // 4i a category the tab holds no more stays chosen and clearable: one on
 // Ethereum that Base has none of, asked for on Base.
-await go(page, "/protocols");
-await page.waitForSelector("tr[data-protocol-line]");
-const ethTypes = await page.$$eval("tr[data-protocol-line]", (rs) =>
-  rs.map((r) => r.getAttribute("data-protocol-type")),
-);
-await go(page, "/protocols?chain=8453");
-await page.waitForSelector("tr[data-protocol-line]");
-const baseTypes = new Set(
-  await page.$$eval("tr[data-protocol-line]", (rs) => rs.map((r) => r.getAttribute("data-protocol-type"))),
-);
-const stale = ethTypes.find((t) => !baseTypes.has(t));
-await go(page, `/protocols?chain=8453&type=${stale}`);
-await page.waitForSelector("[data-protocol-table]");
-const staleHead = page.locator("thead [data-heading-filter='category']");
-const staleText = ((await staleHead.locator("[data-heading-filter-button]").textContent()) ?? "").trim();
-const staleNone = await page.locator("[data-protocol-none]").count();
-await staleHead.locator("[data-heading-filter-button]").click();
-const staleItem = (
-  (await page.locator(`[data-heading-filter-menu='category'] [data-heading-filter-option='${stale}']`).textContent()) ??
-  ""
-).trim();
-await page.keyboard.press("Escape");
-await staleHead.locator("[data-heading-filter-clear]").click();
-await page.waitForTimeout(300);
-const staleFocus = await page.evaluate(() => document.activeElement?.hasAttribute("data-heading-filter-button"));
-const staleAfter = await page.$$eval("tr[data-protocol-line]", (rs) => rs.length);
-check(
-  `4i ?type=${stale} on Base (none there): the heading shows it chosen, "No protocol matches.", the menu lists it at 0; × clears it, focus on the button`,
-  staleText.endsWith(staleText.replace(/^.*: /, "")) &&
-    staleText.length > 0 &&
-    staleText !== "Category" &&
-    staleNone === 1 &&
-    /0$/.test(staleItem) &&
-    staleFocus &&
-    staleAfter === base.length,
-  `${staleText} · ${staleItem} · focus ${staleFocus} · ${staleAfter}`,
-);
+// It reads the Base tab; while Base is in PAUSED_CHAINS the same check runs on Sepolia's tab.
+if (shownChain(8453)) {
+  await go(page, "/protocols");
+  await page.waitForSelector("tr[data-protocol-line]");
+  const ethTypes = await page.$$eval("tr[data-protocol-line]", (rs) =>
+    rs.map((r) => r.getAttribute("data-protocol-type")),
+  );
+  await go(page, "/protocols?chain=8453");
+  await page.waitForSelector("tr[data-protocol-line]");
+  const baseTypes = new Set(
+    await page.$$eval("tr[data-protocol-line]", (rs) => rs.map((r) => r.getAttribute("data-protocol-type"))),
+  );
+  const stale = ethTypes.find((t) => !baseTypes.has(t));
+  await go(page, `/protocols?chain=8453&type=${stale}`);
+  await page.waitForSelector("[data-protocol-table]");
+  const staleHead = page.locator("thead [data-heading-filter='category']");
+  const staleText = ((await staleHead.locator("[data-heading-filter-button]").textContent()) ?? "").trim();
+  const staleNone = await page.locator("[data-protocol-none]").count();
+  await staleHead.locator("[data-heading-filter-button]").click();
+  const staleItem = (
+    (await page
+      .locator(`[data-heading-filter-menu='category'] [data-heading-filter-option='${stale}']`)
+      .textContent()) ?? ""
+  ).trim();
+  // The menu row reads the category's label, then its count.
+  const staleLabel = staleItem.replace(/[\d,]+$/, "").trim();
+  await page.keyboard.press("Escape");
+  await staleHead.locator("[data-heading-filter-clear]").click();
+  await page.waitForTimeout(300);
+  const staleFocus = await page.evaluate(() => document.activeElement?.hasAttribute("data-heading-filter-button"));
+  const staleAfter = await page.$$eval("tr[data-protocol-line]", (rs) => rs.length);
+  check(
+    `4i ?type=${stale} on Base (none there): the heading shows it chosen, "No protocol matches.", the menu lists it at 0; × clears it, focus on the button`,
+    staleLabel.length > 0 &&
+      staleText.endsWith(staleLabel) &&
+      staleText.length > 0 &&
+      staleText !== "Category" &&
+      staleNone === 1 &&
+      /0$/.test(staleItem) &&
+      staleFocus &&
+      staleAfter === base.length,
+    `${staleText} · ${staleItem} · focus ${staleFocus} · ${staleAfter}`,
+  );
+} else {
+  console.log(pausedReason("check 4i on Base; run on Sepolia"));
+  await go(page, "/protocols");
+  await page.waitForSelector("tr[data-protocol-line]");
+  const ethTypes = await page.$$eval("tr[data-protocol-line]", (rs) =>
+    rs.map((r) => r.getAttribute("data-protocol-type")),
+  );
+  await go(page, "/protocols?chain=11155111");
+  await page.waitForSelector("tr[data-protocol-line]");
+  const sepLines = await page.$$eval("tr[data-protocol-line]", (rs) =>
+    rs.map((r) => r.getAttribute("data-protocol-type")),
+  );
+  const sepTypes = new Set(sepLines);
+  const stale = ethTypes.find((t) => !sepTypes.has(t));
+  await go(page, `/protocols?chain=11155111&type=${stale}`);
+  await page.waitForSelector("[data-protocol-table]");
+  const staleHead = page.locator("thead [data-heading-filter='category']");
+  const staleText = ((await staleHead.locator("[data-heading-filter-button]").textContent()) ?? "").trim();
+  const staleNone = await page.locator("[data-protocol-none]").count();
+  await staleHead.locator("[data-heading-filter-button]").click();
+  const staleItem = (
+    (await page
+      .locator(`[data-heading-filter-menu='category'] [data-heading-filter-option='${stale}']`)
+      .textContent()) ?? ""
+  ).trim();
+  // The menu row reads the category's label, then its count.
+  const staleLabel = staleItem.replace(/[\d,]+$/, "").trim();
+  await page.keyboard.press("Escape");
+  await staleHead.locator("[data-heading-filter-clear]").click();
+  await page.waitForTimeout(300);
+  const staleFocus = await page.evaluate(() => document.activeElement?.hasAttribute("data-heading-filter-button"));
+  const staleAfter = await page.$$eval("tr[data-protocol-line]", (rs) => rs.length);
+  check(
+    `4i' ?type=${stale} on Sepolia (none there): the heading shows it chosen, "No protocol matches.", the menu lists it at 0; × clears it, focus on the button`,
+    stale != null &&
+      staleLabel.length > 0 &&
+      staleText.endsWith(staleLabel) &&
+      staleText.length > 0 &&
+      staleText !== "Category" &&
+      staleNone === 1 &&
+      /0$/.test(staleItem) &&
+      staleFocus &&
+      staleAfter === sepLines.length,
+    `${staleText} · ${staleItem} · focus ${staleFocus} · ${staleAfter}`,
+  );
+}
 // 4j the tabs: one tab stop, the arrows move the choice and the focus.
 await go(page, "/protocols");
 await page.waitForSelector("tr[data-protocol-line]");
@@ -438,27 +496,16 @@ for (let attempt = 0; attempt < 6 && !opened; attempt++) {
     .then(() => true)
     .catch(() => false);
 }
-const viewAllEl = page.locator(`${CHOOSER} [data-chooser-view-all]`);
-const viewAllHref = await viewAllEl.getAttribute("href").catch(() => "error");
-const viewAllExpanded = await viewAllEl.getAttribute("aria-expanded").catch(() => null);
-const viewAllText = (await viewAllEl.textContent().catch(() => ""))?.trim() ?? "";
-let viewAllOpens = false;
-try {
-  await viewAllEl.click({ timeout: 5000 });
-  viewAllOpens =
-    (await viewAllEl.getAttribute("aria-expanded")) === "true" &&
-    (await page.locator(`${CHOOSER} [data-chooser-others] a[data-switcher-explorer]`).count()) > 0;
-} catch {}
+const chooserHrefs = await page
+  .locator(`${CHOOSER} a[data-switcher-explorer]`)
+  .evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+const chooserTabs = await page.locator(`${CHOOSER} [role="tab"]`).count();
+const chooserViewAll = await page.locator(`${CHOOSER} button`, { hasText: /View all/ }).count();
 const indexes = await page.locator(`${CHOOSER} [data-chooser-indexes], ${CHOOSER} [data-chooser-index]`).count();
 check(
-  "5 the chooser: View all is a collapsed button that expands in place; no Assets link",
-  opened &&
-    viewAllHref === null &&
-    viewAllExpanded === "false" &&
-    /^View all \d+ explorers$/.test(viewAllText) &&
-    viewAllOpens &&
-    indexes === 0,
-  `${opened ? "opened" : "not opened"}; href ${viewAllHref}; ${viewAllExpanded}; "${viewAllText}"; opens ${viewAllOpens}; ${indexes} index links`,
+  "5 the chooser: one list, no chain tabs, no View all; no Assets link",
+  opened && chooserHrefs.length > 0 && chooserTabs === 0 && chooserViewAll === 0 && indexes === 0,
+  `${opened ? "opened" : "not opened"}; ${chooserHrefs.length} rows; ${chooserTabs} tabs; ${chooserViewAll} View all; ${indexes} index links`,
 );
 
 // 6 /assets retired, the resolver
@@ -564,22 +611,44 @@ check(
   fTabs.length === 1 && fTabs[0][0] === 1 && fTabs[0][1],
   JSON.stringify(fTabs),
 );
-await fp.goto(`${BASE}/protocols?chain=8453`, { waitUntil: "networkidle", timeout: 300_000 });
-const fTabs2 = await tabsOf();
-const fLines = await fp.$$eval("tr[data-protocol-line]", (rs) => rs.map((r) => r.getAttribute("data-protocol-line")));
-const fLead = ((await fp.locator("[data-protocol-index-lead]").textContent()) ?? "").trim();
-check(
-  "8b ?chain=8453 outside the Focus shows Ethereum, the URL kept",
-  fTabs2.length === 1 &&
-    fTabs2[0][0] === 1 &&
-    sorted(fLines) === sorted(want.filter((id) => fLines.includes(id))) &&
-    fLines.every((id) => ROSTER.find((p) => p.id === id)?.chainId === 1) &&
-    / on Ethereum,/.test(fLead) &&
-    new URL(fp.url()).searchParams.get("chain") === "8453",
-  `${fLines.length} lines; ${fp.url()}`,
-);
-// The chooser under the same Focus: its tabs are the focused chains, and it
-// draws no "View all" button while it filters, so none leads off the Focus.
+// 8b asks for Base; while Base is in PAUSED_CHAINS ?chain=8453 is an unknown chain (3c), so
+// the same check asks for Sepolia, a known chain the Focus leaves out.
+if (shownChain(8453)) {
+  await fp.goto(`${BASE}/protocols?chain=8453`, { waitUntil: "networkidle", timeout: 300_000 });
+  const fTabs2 = await tabsOf();
+  const fLines = await fp.$$eval("tr[data-protocol-line]", (rs) => rs.map((r) => r.getAttribute("data-protocol-line")));
+  const fLead = ((await fp.locator("[data-protocol-index-lead]").textContent()) ?? "").trim();
+  check(
+    "8b ?chain=8453 outside the Focus shows Ethereum, the URL kept",
+    fTabs2.length === 1 &&
+      fTabs2[0][0] === 1 &&
+      fLines.length > 0 &&
+      sorted(fLines) === sorted(want.filter((id) => fLines.includes(id))) &&
+      fLines.every((id) => ROSTER.find((p) => p.id === id)?.chainId === 1) &&
+      / on Ethereum,/.test(fLead) &&
+      new URL(fp.url()).searchParams.get("chain") === "8453",
+    `${fLines.length} lines; ${fp.url()}`,
+  );
+} else {
+  console.log(pausedReason("check 8b on Base; run on Sepolia"));
+  await fp.goto(`${BASE}/protocols?chain=11155111`, { waitUntil: "networkidle", timeout: 300_000 });
+  const fTabs2 = await tabsOf();
+  const fLines = await fp.$$eval("tr[data-protocol-line]", (rs) => rs.map((r) => r.getAttribute("data-protocol-line")));
+  const fLead = ((await fp.locator("[data-protocol-index-lead]").textContent()) ?? "").trim();
+  check(
+    "8b' ?chain=11155111 outside the Focus shows Ethereum, the URL kept",
+    fTabs2.length === 1 &&
+      fTabs2[0][0] === 1 &&
+      fLines.length > 0 &&
+      sorted(fLines) === sorted(want.filter((id) => fLines.includes(id))) &&
+      fLines.every((id) => ROSTER.find((p) => p.id === id)?.chainId === 1) &&
+      / on Ethereum,/.test(fLead) &&
+      new URL(fp.url()).searchParams.get("chain") === "11155111",
+    `${fLines.length} lines; ${fp.url()}`,
+  );
+}
+// The chooser under the same Focus lists the focused chain's explorers alone,
+// so none leads off the Focus.
 await fp.goto(`${BASE}/ethereum/aave-v3`, { waitUntil: "networkidle", timeout: 300_000 });
 let fOpen = false;
 for (let attempt = 0; attempt < 6 && !fOpen; attempt++) {
@@ -592,13 +661,12 @@ for (let attempt = 0; attempt < 6 && !fOpen; attempt++) {
 const fChooser = await fp.evaluate((sel) => {
   const c = document.querySelector(sel);
   return {
-    tabs: [...(c?.querySelectorAll("[data-chain-tab]") ?? [])].map((t) => t.getAttribute("data-chain-tab")),
-    viewAll: c?.querySelector("[data-chooser-view-all]") != null,
+    hrefs: [...(c?.querySelectorAll("a[data-switcher-explorer]") ?? [])].map((a) => a.getAttribute("href")),
   };
 }, CHOOSER);
 check(
-  "8c the chooser under that Focus: Ethereum's tab alone, no View all button",
-  fOpen && fChooser.tabs.join() === "ethereum" && fChooser.viewAll === false,
+  "8c the chooser under that Focus: Ethereum's explorers alone",
+  fOpen && fChooser.hrefs.length > 0 && fChooser.hrefs.every((h) => h?.startsWith("/ethereum/")),
   JSON.stringify(fChooser),
 );
 await focused.close();

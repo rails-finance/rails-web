@@ -12,7 +12,11 @@
 
 import type { ReactNode } from "react";
 import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
-import { reconstructTransition, type ChainTruthTransition } from "@/components/shared/chain-truth-event";
+import {
+  chainTruthDeltaValue,
+  reconstructTransition,
+  type ChainTruthTransition,
+} from "@/components/shared/chain-truth-event";
 import { useChainTruthCells, type ChainTruthCellStat } from "@/components/shared/chain-truth-cells";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { EventCardOpened } from "@/components/shared/event-card";
@@ -133,6 +137,8 @@ function buildMorphoLiqForensics(
       symbol: loanSym,
       usd: clearedAmt,
       usdProv: liqClearedValueProv(loanSym, coords, { amount: fmt(String(clearedAmt)) }),
+      // The head's cleared figure: the leg restates it in the loan token.
+      value: chainTruthDeltaValue(-clearedAmt, false, ctx.loanRepaid),
     },
     seizedLabel: "Collateral seized",
     clearedLabel: "Debt cleared",

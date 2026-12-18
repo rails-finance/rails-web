@@ -395,8 +395,8 @@ for (const s of SUBJECTS.slice(0, 2)) {
         t2: !!t2,
         t3: !!t3,
         sheet: !!sh,
-        // Scoped to the card: the nav drawer's explorer chooser is a tablist
-        // too (role=tablist aria-label="Blockchain", explorer-chooser.tsx).
+        // Scoped to the card; the Blockchain exclusion is kept for builds from
+        // before ui-jobs 1040, when the explorer chooser was a tablist.
         strip: t2
           ? t2.querySelectorAll(
               '[data-card-tab], [data-card-tab-open], [role="tablist"]:not([aria-label="Blockchain"]) [role="tab"]',

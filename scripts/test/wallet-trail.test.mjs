@@ -126,9 +126,11 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
   );
   try {
     const js = await bundle("wallet-trail.dom.tsx");
+    // Testnets are off by default (ui-jobs 1040); Polaris's trail shows with them on.
     const { page } = await openPage(browser, {
       html,
       js,
+      local: { "rails-include-testnets": "1" },
       json: {
         [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY,
         [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY,
@@ -200,7 +202,7 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
   }
 });
 
-test("with Include testnets off, the Polaris rows are gone from the heading's menus (ui-jobs 952)", async (t) => {
+test("with Include testnets off (the default), the Polaris rows are gone from the heading's menus (ui-jobs 952, 1040)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -208,7 +210,6 @@ test("with Include testnets off, the Polaris rows are gone from the heading's me
     const { page } = await openPage(browser, {
       html,
       js,
-      local: { "rails-include-testnets": "0" },
       json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
     });
     await page.evaluate(() => window.probe.render("polaris-cdp"));

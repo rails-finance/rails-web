@@ -54,6 +54,7 @@ import { managerProv } from "@/lib/shared/manager-provenance";
 import { usePublishHeadingWallet, useRegisterPositionTrail } from "@/components/shared/position-card-strip";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The facehash at `HEADING.face`'s two sizes, below md and from md. */
 function face(address: string, wide: number = HEADING.face.wide) {
@@ -264,16 +265,17 @@ function AddressKindLabel({
 }) {
   const [kind, setKind] = useState<AddressKind | null>(null);
   const registry = useReceiptRegistry();
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     let live = true;
     setKind(null);
-    fetchAddressKind(wallet, chainId).then((k) => {
+    fetchAddressKind(wallet, chainId, fixture).then((k) => {
       if (live) setKind(k);
     });
     return () => {
       live = false;
     };
-  }, [wallet, chainId]);
+  }, [wallet, chainId, fixture]);
   if (!kind || kind.kind === "account") return null;
   const w = addressKindWords(kind, chainName);
   const manager = kind.kind === "safe" || kind.kind === "contract" ? kind.manager : undefined;

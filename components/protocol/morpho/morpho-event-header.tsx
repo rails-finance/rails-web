@@ -77,6 +77,7 @@ export function useMorphoHeadSpec({
             symbol: sym,
             address: soleFlowAddress(flows, sym),
             prov: assetsDeltaProv(sym, ctx.side, coords, ctx.eventType),
+            raw: ctx.assetsDelta,
           },
         ];
   // A liquidation moves both sides: the collateral seized, and the debt it
@@ -88,6 +89,7 @@ export function useMorphoHeadSpec({
       symbol: ctx.loanSymbol,
       address: soleFlowAddress(flows, ctx.loanSymbol),
       prov: liqClearedValueProv(ctx.loanSymbol, coords, { amount: formatNumber(cleared) }),
+      raw: ctx.loanRepaid,
       debtSide: true,
     });
 

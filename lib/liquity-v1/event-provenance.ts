@@ -14,13 +14,15 @@
 // live-read vocabulary (ratio, price, queue) lives in ./position-provenance.
 
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
 import { ratioConstantProv } from "./position-provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { priceCell } from "@/lib/shared/sheet-usd-rows";
 import { faceRows } from "@/lib/shared/flows-timeline-provenance";
+import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
+import type { LiquityV1Draw, LiquityV1RedemptionSplit } from "./event-figures";
 
 const TROVE_MANAGER = { name: "Liquity V1 TroveManager", address: LIQUITY_V1_ADDRESSES.TROVE_MANAGER };
 
@@ -68,12 +70,14 @@ function eventInputs(coords: LiquityV1Coords | undefined): ProvInput[] {
 // deterministic arithmetic over two emitted values → "chain-derived" (survives the
 // on-chain-only view). openTrove's delta is the full opening amount (before = 0).
 
-/** Operand value a caller threads in (the same number the card renders);
- *  absent/non-numeric values leave the row label-only. */
+/** Operand value a caller threads in (the same figure the card renders): a
+ *  plain decimal string keeps its digits, grouped; a number prints as
+ *  formatExact. Absent/non-numeric values leave the row label-only. */
 const opVal = (v: number | string | null | undefined): string | undefined => {
   if (v == null) return undefined;
   const n = Number(v);
-  return Number.isFinite(n) ? formatExact(n) : undefined;
+  if (!Number.isFinite(n)) return undefined;
+  return typeof v === "string" ? formatExactFromString(v.trim(), n) : formatExact(n);
 };
 
 /** Operand values for the delta reconstructions — pass the emitted after and
@@ -220,7 +224,7 @@ export const liqSeizedUsdProv = (coords: LiquityV1Coords, vals: { amount: string
   contract: TROVE_MANAGER,
   via: "collateral × lastGoodPrice at block",
   inputs: [
-    { label: "collateral", value: vals.amount, kind: "chain", note: "the trove's ETH entering the event" },
+    { label: "collateral", value: groupDigits(vals.amount), kind: "chain", note: "the trove's ETH entering the event" },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", note: "PriceFeed.lastGoodPrice" },
     ...eventInputs(coords),
   ],
@@ -236,7 +240,12 @@ export const liqClearedFaceProv = (coords: LiquityV1Coords, vals: { amount: stri
   contract: TROVE_MANAGER,
   via: "debt · $1 redemption face (the protocol's own ICR denominator)",
   inputs: [
-    { label: "debt cleared", value: vals.amount, kind: "chain", note: "the trove's LUSD entering the event" },
+    {
+      label: "debt cleared",
+      value: groupDigits(vals.amount),
+      kind: "chain",
+      note: "the trove's LUSD entering the event",
+    },
     ...eventInputs(coords),
   ],
 });
@@ -346,20 +355,24 @@ export const collUsdAtBlockProv = (
   summary: `Collateral value ${vals.side} this event, in USD — the Trove's ETH ${vals.side} the event times the PriceFeed price at this block.`,
   formula: "collateral × price at block",
   inputs: [
-    { label: "collateral", value: vals.coll, kind: "chain", note: vals.side },
+    { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
   ],
 });
 
-/** What a surplus claim paid the owner, valued at the price at the claim's block. */
-export const claimPaidUsdProv = (coords: LiquityV1Coords, vals: { eth: number; priceUsd: number }): Provenance => ({
+/** What a surplus claim paid the owner, valued at the price at the claim's block. `ethExact`: the amount's decimal
+ *  string, where the read carries one. */
+export const claimPaidUsdProv = (
+  coords: LiquityV1Coords,
+  vals: { eth: number; ethExact?: string | null; priceUsd: number },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
   summary:
     "ETH the claim paid the owner, in USD — the amount the CollSurplusPool sent, times the PriceFeed price at the claim's block.",
   formula: "ETH paid × price at block",
   inputs: [
-    { label: "ETH paid", value: formatExact(vals.eth), kind: "chain" },
+    { label: "ETH paid", value: vals.ethExact ?? formatExact(vals.eth), kind: "chain" },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
     ...eventInputs(coords),
   ],
@@ -375,8 +388,8 @@ export const ratioAtBlockProv = (
   summary: `Collateral ratio ${vals.side} this event — the Trove's ETH ${vals.side} the event, valued at the PriceFeed price at this block, divided by its LUSD debt counted at $1. The same formula the TroveManager checks against the 110% minimum.`,
   formula: "collateral × price ÷ debt",
   inputs: [
-    { label: "collateral", value: vals.coll, kind: "chain", note: vals.side },
-    { label: "debt", value: vals.debt, kind: "chain", note: vals.side },
+    { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
+    { label: "debt", value: opVal(vals.debt), kind: "chain", note: vals.side },
     { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
     ...eventInputs(coords),
   ],
@@ -393,15 +406,44 @@ export const borrowingFeeProv = (coords: LiquityV1Coords, fee: string): Provenan
   inputs: [{ label: "fee", value: fee, kind: "chain", pclass: "emitted" }, ...eventInputs(coords)],
 });
 
-/** LUSD minted to the borrower on an open or a draw. */
-export const lusdReceivedProv = (coords: LiquityV1Coords, amount: string): Provenance => ({
+/** How an open's or a draw's debt added divides: the row's debt change and the receipt's fee (`drawOf`). */
+export interface DrawSplitOps {
+  debtAdded: string;
+  fee: string;
+  open: boolean;
+}
+
+/** LUSD minted to the borrower on an open or a draw; `split`, where the card has the row beside the read, names
+ *  how the debt added divides. */
+export const lusdReceivedProv = (coords: LiquityV1Coords, amount: string, split?: DrawSplitOps): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `LUSD the owner received — the LUSD minted to the borrower in this transaction, from the LUSD token's Transfer log out of the zero address. The debt added is this plus the borrowing fee (and on an open, the 200 LUSD reserve).`,
   contract: LUSD_TOKEN,
   via: `${RECEIPT_VIA} · Transfer(0x0 → borrower) · ÷10^18`,
-  inputs: [{ label: "minted", value: amount, kind: "chain", pclass: "emitted" }, ...eventInputs(coords)],
+  inputs: [
+    { label: "minted", value: amount, kind: "chain", pclass: "emitted" },
+    ...(split
+      ? [
+          {
+            label: "debt added",
+            value: opVal(split.debtAdded),
+            kind: "chain-derived" as const,
+            pclass: "indexed" as const,
+            note: "TroveUpdated _debt after − before",
+          },
+          {
+            label: "borrowing fee",
+            value: opVal(split.fee),
+            kind: "chain" as const,
+            pclass: "emitted" as const,
+            note: "LUSDBorrowingFeePaid _LUSDFee",
+          },
+        ]
+      : []),
+    ...eventInputs(coords),
+  ],
 });
 
 /** The 200 LUSD reserve (LUSD_GAS_COMPENSATION): minted to the GasPool at the
@@ -490,52 +532,100 @@ const liqRouteLeg = (
   inputs: eventInputs(coords),
 });
 
-/** A redemption's ETH to the redeemer, and what a full redemption left over. */
+/** The operands a redemption's leg receipts carry, from the split every site draws (`redemptionSplit`). */
+export interface RedemptionLegVals {
+  debt: string | number;
+  priceUsd: number;
+  coll: string;
+  /** The ETH taken from the Trove, as the split states it. */
+  taken: string | number;
+  /** The CollSurplusPool's credit as a decimal string, once its read lands: the split keys on it. */
+  surplus: string | null;
+}
+
+export const redemptionLegVals = (ctx: LiquityV1Context, split: LiquityV1RedemptionSplit): RedemptionLegVals => ({
+  debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+  priceUsd: split.price,
+  coll: ctx.collBefore,
+  taken: split.ethToRedeemerExact ?? split.ethToRedeemer,
+  surplus: split.ethFrom === "surplus" ? split.ethSurplusExact : null,
+});
+
+const REDEMPTION_FEE_NOTE =
+  "The redeemer receives it less the redemption fee, which TroveManager.redeemCollateral sends to LQTY staking.";
+const COLL_SURPLUS_POOL = { name: "Liquity V1 CollSurplusPool", address: LIQUITY_V1_ADDRESSES.COLL_SURPLUS_POOL };
+
+/** A redemption's ETH taken from the Trove and a full redemption's surplus. Once the CollSurplusPool read
+ *  lands, the surplus is its credit and the ETH taken the collateral less it. */
 export const redemptionLegProv = (
   coords: LiquityV1Coords,
   leg: "redeemer" | "surplus",
-  vals: { debt: string; priceUsd: number; coll: string },
-): Provenance =>
-  leg === "redeemer"
+  vals: RedemptionLegVals,
+): Provenance => {
+  const collateral: ProvInput = { label: "collateral", value: opVal(vals.coll), kind: "chain", note: "before" };
+  if (leg === "redeemer")
+    return vals.surplus != null
+      ? {
+          kind: "chain-derived",
+          pclass: "state",
+          summary: `ETH taken from the Trove — the Trove's collateral less the ETH this transaction credited the owner in the CollSurplusPool. ${REDEMPTION_FEE_NOTE}`,
+          formula: "collateral − surplus credited",
+          inputs: [
+            collateral,
+            { label: "surplus credited", value: opVal(vals.surplus), kind: "chain", pclass: "state" },
+            ...eventInputs(coords),
+          ],
+        }
+      : {
+          kind: "chain-derived",
+          pclass: "oracle",
+          summary: `ETH taken from the Trove — the debt the redeemer's LUSD cancelled, divided by the PriceFeed price at this block. On a full redemption the last 200 LUSD of the debt is the reserve the GasPool burns, so the redeemer pays for the debt less 200. ${REDEMPTION_FEE_NOTE}`,
+          formula: "LUSD redeemed ÷ price at block",
+          inputs: [
+            { label: "LUSD redeemed", value: opVal(vals.debt), kind: "chain" },
+            { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+            ...eventInputs(coords),
+          ],
+        };
+  return vals.surplus != null
     ? {
-        kind: "chain-derived",
-        pclass: "oracle",
+        kind: "chain",
+        pclass: "state",
+        verify: txVerify(coords),
         summary:
-          "ETH to the redeemer — the debt the redeemer's LUSD cancelled, divided by the PriceFeed price at this block. On a full redemption the last 200 LUSD of the debt is the reserve, which the GasPool burns, so the redeemer pays for the debt less 200.",
-        formula: "LUSD redeemed ÷ price at block",
-        inputs: [
-          { label: "LUSD redeemed", value: vals.debt, kind: "chain" },
-          { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
-          ...eventInputs(coords),
-        ],
+          "ETH left over — the ETH this transaction credited the owner in the CollSurplusPool when the full redemption closed the Trove. The owner claims it through BorrowerOperations.claimCollateral().",
+        contract: COLL_SURPLUS_POOL,
+        via: "the transaction's CollBalanceUpdated log for the owner, less the pool's balance for them the block before · ÷10^18",
+        inputs: eventInputs(coords),
       }
     : {
         kind: "chain-derived",
         pclass: "oracle",
         summary:
-          "ETH left over — the Trove's collateral less the ETH that went to the redeemer. A fully redeemed Trove closes and this ETH moves to the CollSurplusPool, where the owner claims it through BorrowerOperations.claimCollateral().",
-        formula: "collateral − ETH to the redeemer",
+          "ETH left over — the Trove's collateral less the ETH taken from it. A fully redeemed Trove closes and this ETH moves to the CollSurplusPool, where the owner claims it through BorrowerOperations.claimCollateral().",
+        formula: "collateral − ETH taken",
         inputs: [
-          { label: "collateral", value: vals.coll, kind: "chain", note: "before" },
-          { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+          collateral,
+          { label: "ETH taken", value: opVal(vals.taken), kind: "chain-derived", pclass: "oracle" },
           ...eventInputs(coords),
         ],
       };
+};
 
 /** A redemption's net outcome for the owner. */
 export const redemptionNetProv = (
   coords: LiquityV1Coords,
-  vals: { debt: string; eth: string; priceUsd: number; when: "redemption" | "today" },
+  vals: { debt: string | number; eth: string | number; priceUsd: number; when: "redemption" | "today" },
 ): Provenance => ({
   kind: "derived",
   summary:
     vals.when === "redemption"
-      ? "Net outcome at the redemption price — the debt cancelled, counted at $1 per LUSD, less the ETH the redeemer took, valued at the PriceFeed price at this block."
-      : "Net outcome at the latest block's price — the debt cancelled, counted at $1 per LUSD, less the ETH the redeemer took, valued at the PriceFeed price at the latest block.",
+      ? "Net outcome at the redemption price — the debt cancelled, counted at $1 per LUSD, less the ETH taken from the Trove, valued at the PriceFeed price at this block."
+      : "Net outcome at the latest block's price — the debt cancelled, counted at $1 per LUSD, less the ETH taken from the Trove, valued at the PriceFeed price at the latest block.",
   formula: "debt cancelled − ETH taken × price",
   inputs: [
-    { label: "debt cancelled", value: vals.debt, kind: "chain" },
-    { label: "ETH taken", value: vals.eth, kind: "chain-derived" },
+    { label: "debt cancelled", value: opVal(vals.debt), kind: "chain" },
+    { label: "ETH taken", value: opVal(vals.eth), kind: "chain-derived" },
     {
       label: vals.when === "redemption" ? "price at block" : "price now",
       value: formatExact(vals.priceUsd),
@@ -601,6 +691,19 @@ export const drawReceivedProv = (
     ...eventInputs(coords),
   ],
 });
+
+/** The receipt for an open's or a draw's LUSD received (`drawOf`): the Transfer once the read lands, the row's
+ *  arithmetic before. Every site that states the figure takes its receipt from here. */
+export function receivedProv(coords: LiquityV1Coords, ctx: LiquityV1Context, d: LiquityV1Draw): Provenance {
+  const open = ctx.eventType === "openTrove";
+  return d.from === "read"
+    ? lusdReceivedProv(coords, d.received, {
+        debtAdded: ctx.debtDelta,
+        fee: d.fee,
+        open,
+      })
+    : drawReceivedProv(coords, { debtAdded: ctx.debtDelta, fee: d.fee, open });
+}
 
 // ── The CollSurplusPool: a full redemption's leftover ETH ─────────────────────
 

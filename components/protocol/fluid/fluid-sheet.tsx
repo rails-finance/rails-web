@@ -53,6 +53,7 @@ import { soleFlowAddress } from "@/lib/shared/format-event";
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { settledTransition } from "./fluid-cells";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 
 /** The vault's terms, from the page's live read at the latest block. */
 export interface FluidSheetTerms {
@@ -273,7 +274,9 @@ function sheetSide(args: {
     const b = side === "collateral" ? ctx.liqSupplyBefore : ctx.liqBorrowBefore;
     t = settledTransition(side, sym, b, afterStr, coords);
     before = num(b);
-    if (before != null) change = after - before;
+    // after − before, the settled impact turned (decimal strings, as the head and cells take it).
+    const impact = settledImpact(b, afterStr);
+    if (impact != null) change = -impact.value;
   } else {
     const delta = side === "collateral" ? ctx.colDelta : ctx.debtDelta;
     t = reconstructTransition({

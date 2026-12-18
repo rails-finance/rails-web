@@ -38,7 +38,7 @@ import {
   type PwnCoords,
 } from "@/lib/pwn/event-provenance";
 import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib/pwn/economics";
-import { formatNumber } from "@/lib/utils/format";
+import { decimalSub, formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PwnSheetSide } from "./pwn-ledger";
@@ -223,7 +223,11 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       debtRows.push({
         key: "interest-fixed",
         label: WORDS.interestFixed,
-        amount: debtFig(`+${fmt(interest)}`, positionInterestProv(ds, ctx.version)),
+        amount: debtFig(
+          `+${fmt(interest)}`,
+          positionInterestProv(ds, ctx.version),
+          decimalSub(ctx.loanRepayAmount!, ctx.creditAmount!) ?? undefined,
+        ),
         tip: TIPS.interestFixed,
       });
   } else if (kind === "paid_back") {

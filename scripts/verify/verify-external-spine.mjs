@@ -187,9 +187,12 @@ async function probeStructural(page) {
   else bad(`owner-acted control → ${JSON.stringify(owner)}`);
 }
 
-/** The load-bearing one. The spine flank is a <Prov echo>; if its entryKey
- *  (`receiptLabel|value|symbol`) does not byte-match the header's registered
- *  receipt, NOTHING visible breaks — the flank just stops being targetable.
+/** The load-bearing one. The spine flank is a <Prov echo>; if its receipt key
+ *  (`receiptKeyIn`: label, value and symbol; inside an event card the value is
+ *  read without its sign, thousands commas or trailing fractional zeros, and a
+ *  figure naming no token takes its twin's symbol, lib/shared/receipt-key.ts)
+ *  does not match the header's
+ *  registered receipt, NOTHING visible breaks — the flank just stops being targetable.
  *  Worse, a miss still opens a popover (handlePick falls back to the echo's own
  *  entry), so "a receipt opened" proves nothing.
  *
@@ -245,7 +248,7 @@ async function probeEcho(page) {
   }
 
   if (resolved > 0 && lonely === 0)
-    ok(`${resolved}/${resolved} flank picks light up the header receipt too — the echo resolves byte-for-byte`);
+    ok(`${resolved}/${resolved} flank picks light up the header receipt too — the echo resolves to its key`);
   else bad(`${lonely} of ${resolved + lonely} flank picks stamped ONLY the flank — the echo key has drifted`);
 }
 

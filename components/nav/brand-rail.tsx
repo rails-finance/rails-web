@@ -11,8 +11,7 @@
 // close; Miles, 6 Nov 2026):
 // a pointer convenience, the toggle stays the keyboard's control. At the foot
 // the theme switch, one button that steps Light, Dark and Auto (Miles 13 Nov
-// 2026, components/nav/theme-switch.tsx), 16px above the beta mark (H25,
-// Miles 14 Dec 2026), which is fixed at the window's foot.
+// 2026, components/nav/theme-switch.tsx).
 //
 // IT IS A SURFACE, NOT A MARGIN (68): `bg-raised` is the same tone the cards
 // and panels take, so the strip reads as chrome the page sits beside rather
@@ -29,7 +28,7 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 
-import { RailsMark } from "@/components/nav/rails-mark";
+import { RailsGlyphFull } from "@/components/nav/rails-glyph";
 import { RAIL } from "@/lib/shared/ui-grammar";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SearchLauncher } from "@/components/shared/front-door-search";
@@ -56,18 +55,18 @@ export function BrandRail() {
         data-anatomy="H1"
         onClick={onRail}
         style={{ paddingTop: RAIL.top }}
-        className={`fixed inset-y-0 left-0 z-40 hidden w-14 flex-col items-center justify-between bg-raised pb-[calc(max(1rem,env(safe-area-inset-bottom))+54px)] md:flex ${
+        className={`fixed inset-y-0 left-0 z-40 hidden w-14 flex-col items-center justify-between bg-raised pb-3 md:flex ${
           panelOpen ? "cursor-w-resize" : "cursor-e-resize"
         }`}
       >
         {/* The Rails mark is the link home, which holds its place while the
             panel opens beside it; the toggle under it opens and closes the
-            panel (ui-jobs 514). */}
+            panel (ui-jobs 514). The beta badge is per explorer
+            (ui-jobs 1036). */}
         <div className="flex flex-col items-center" style={{ gap: RAIL.gap }}>
           <Link
             href="/"
-            className="flex flex-col items-center gap-1.5 rounded-lg text-foreground focus-ring"
-            style={{ paddingBottom: RAIL.markPad }}
+            className="flex flex-col items-center rounded-lg text-foreground focus-ring"
             aria-label="Rails home"
             data-rail-home=""
           >
@@ -76,7 +75,7 @@ export function BrandRail() {
               style={{ width: RAIL.mark, height: RAIL.mark }}
               data-rail-mark=""
             >
-              <RailsMark size={30} />
+              <RailsGlyphFull className="h-auto w-[32.4px]" />
             </span>
           </Link>
           <SearchLauncher placement="rail" />

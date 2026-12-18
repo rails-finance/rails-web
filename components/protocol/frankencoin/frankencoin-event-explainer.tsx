@@ -11,6 +11,7 @@ import type { FrankencoinContext } from "@/lib/shared/types/event-shape";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
+import { formatExact } from "@/lib/utils/format";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import {
   changeProv,
@@ -21,7 +22,7 @@ import {
   receiptLegProv,
   type FrankencoinCoords,
 } from "@/lib/frankencoin/event-provenance";
-import { fmtFcPrice, fmtZchf } from "@/lib/frankencoin/figures";
+import { fmtFcPrice, fmtZchf, movedExact } from "@/lib/frankencoin/figures";
 import {
   frankencoinEventProse,
   frankencoinExplanationRuns,
@@ -84,12 +85,16 @@ function echoFor(
     case "collateral":
       return {
         info: changeProv("collateral", sym, coords),
-        value: chainTruthDeltaValue(n("coll_change"), true),
+        value: chainTruthDeltaValue(n("coll_change"), true, movedExact(ctx.collateral, ctx.collateralBefore)),
         symbol: sym,
       };
     case "minted": {
       const amount = values.minted != null ? n("minted") : n("repaid");
-      return { info: changeProv("minted", sym, coords), value: chainTruthDeltaValue(amount, true), symbol: "ZCHF" };
+      return {
+        info: changeProv("minted", sym, coords),
+        value: chainTruthDeltaValue(amount, true, movedExact(ctx.minted, ctx.mintedBefore)),
+        symbol: "ZCHF",
+      };
     }
     case "price_after":
       return {
@@ -120,24 +125,28 @@ function echoFor(
       const stage = ctx.eventType === "challenge_averted" ? "averted" : "started";
       return {
         info: challengeFigureProv("size", stage, sym, coords, ctx.raw?.size),
-        value: chainTruthDeltaValue(n("size"), true),
+        value: chainTruthDeltaValue(n("size"), true, ctx.challengeSize ?? undefined),
         symbol: sym,
       };
     }
     case "acquired":
       return {
         info: challengeFigureProv("acquiredCollateral", "succeeded", sym, coords, ctx.raw?.acquiredCollateral),
-        value: chainTruthDeltaValue(n("acquired"), true),
+        value: chainTruthDeltaValue(n("acquired"), true, ctx.acquiredCollateral ?? undefined),
         symbol: sym,
       };
     case "bid":
       return {
         info: challengeFigureProv("bid", "succeeded", sym, coords, ctx.raw?.bid),
-        value: chainTruthDeltaValue(n("bid"), true),
+        value: chainTruthDeltaValue(n("bid"), true, ctx.bid ?? undefined),
         symbol: "ZCHF",
       };
     case "cleared_price":
-      return { info: challengeReceiptProv("clearedPrice", sym, coords, String(n("unit"))), value: String(n("unit")) };
+      // A float quotient, at 15 significant digits as the cell's chip keys it.
+      return {
+        info: challengeReceiptProv("clearedPrice", sym, coords, formatExact(n("unit"))),
+        value: formatExact(n("unit")),
+      };
     case "shortfall":
       return c
         ? { info: challengeReceiptProv("shortfall", sym, coords, c.shortfall), value: c.shortfall, symbol: "ZCHF" }
@@ -161,7 +170,7 @@ function echoFor(
     case "forced":
       return {
         info: forcedSaleProv(sym, coords, ctx.raw?.size),
-        value: chainTruthDeltaValue(n("amount"), true),
+        value: chainTruthDeltaValue(n("amount"), true, ctx.forcedSaleAmount ?? undefined),
         symbol: sym,
       };
     case "forced_cost":

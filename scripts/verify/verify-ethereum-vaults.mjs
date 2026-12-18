@@ -205,6 +205,7 @@ import { fileURLToPath } from "node:url";
 import { readStoreSeries, readVaultStrip, vaultStripChecks } from "./lib/vault-strip.mjs";
 import { pageBlockRecent, serverHeadBlock } from "./lib/server-head.mjs";
 import { checkRosterView } from "./lib/vault-roster-view.mjs";
+import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = process.env.BASE ?? "http://localhost:3611";
@@ -726,18 +727,23 @@ if ((await page.locator("[data-prov-tripwire]").count()) > 0) {
 const CHOOSER = "[data-explorer-chooser]";
 await page.locator("button[data-search-launcher]:visible").click();
 await page.waitForSelector(CHOOSER, { state: "visible" });
-// The chains the chooser OFFERS, read off it rather than listed here: it
-// shows the launched chains (`launchedChains()`), so a hardcoded list here
-// would drift the day one is flagged. Base launched with rails-ops decision
-// 0030 (2026-09-23), so it is a tab.
-const chainButtons = await page
-  .locator(`${CHOOSER} [role='tab'][data-chain-count]`)
-  .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
-check(
-  "11a the switcher offers a Base tab now that Base is launched",
-  chainButtons.includes("Base"),
-  JSON.stringify(chainButtons),
-);
+// The chooser is one list of the launched chains' explorers (`launchedChains()`,
+// ui-jobs 1040), so Base's explorers are in it exactly while Base is shown.
+const chooserHrefs = await page
+  .locator(`${CHOOSER} a[data-switcher-explorer]`)
+  .evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
+const baseRows = chooserHrefs.filter((h) => h.startsWith("/base/"));
+// Base follows PAUSED_CHAINS: while Base is paused, assert the switcher offers none.
+if (shownChain(8453))
+  check("11a the switcher lists Base's explorers now that Base is launched", baseRows.length > 0, `${baseRows.length}`);
+else {
+  console.log(pausedReason("check 11a"));
+  check(
+    "11a the switcher lists no Base explorer while Base is paused",
+    baseRows.length === 0,
+    JSON.stringify(baseRows),
+  );
+}
 // NO chain has a Vaults row any more: rails-ops decision 0028 moved every vault
 // inside the explorer whose factory deployed it, so the switcher's rows are
 // roster entries and nothing else. Check 11b reads Aave's vault layer as one
@@ -750,9 +756,7 @@ check(
   vaultsRowAny.length === 0,
   JSON.stringify(vaultsRowAny),
 );
-await page.locator(`${CHOOSER} [role='tab'][aria-label='Ethereum']`).click();
-// The /protocols index on Ethereum (the chooser's View all opens the rest in
-// place since ui-jobs 990, so the check goes to the page). Aave's vaults are Aave
+// The /protocols index on Ethereum. Aave's vaults are Aave
 // V3's Vaults section (ui-jobs 789): no row opens /ethereum/aave, and Aave V3's
 // row links its Vaults section. The row draws its sections twice (the phone
 // card and the desktop cell), so the count takes the visible copy, as
@@ -766,7 +770,7 @@ const aaveV3VaultsLinks = await page
   )
   .count();
 check(
-  "11b …and Aave's vaults are Aave V3's Vaults section on the chooser's View all",
+  "11b …and Aave's vaults are Aave V3's Vaults section on the /protocols index",
   retiredRows === 0 && aaveV3VaultsLinks === 1,
   `${retiredRows} row(s) to /ethereum/aave, ${aaveV3VaultsLinks} Vaults link(s) to /ethereum/aave-v3/vaults`,
 );

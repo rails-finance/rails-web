@@ -25,18 +25,22 @@ import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { soleFlowAddress } from "@/lib/shared/format-event";
+import { exactAbs } from "@/lib/utils/format";
 import {
   FORK_DEBT_DUST_FLOAT,
   forkAmount,
   forkCollAmount,
   forkCollMove,
+  forkCollMoveExact,
   forkDebtMove,
+  forkDebtMoveExact,
+  forkCollMoveOps,
   forkDebtMoveOps,
   forkMcrAt,
   forkRedistArrival,
   type ForkMcrStep,
 } from "@/lib/shared/liquity-fork-ops";
-import { faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
+import { faceRows, faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
 import {
   SHEET_WORDS,
   type EventSheet,
@@ -227,11 +231,12 @@ export function liquityForkSheet({
 
   const collBeforeProv = provs.collBeforeProv(coords, ctx.originBefore?.coll);
   const debtBeforeProv = provs.debtBeforeProv(coords, ctx.originBefore?.debt, ctx.originBefore != null);
-  const collDeltaProv = (amount: number) =>
-    provs.collDeltaProv(coords, { after: ctx.collAfter, before: Number(ctx.collAfter) - amount }, ctx.origin?.coll);
+  // The collateral move's receipt, as the header and the explanation build it: the act's own field where a
+  // redistribution shares the touch, else the after and the before the chain logged.
+  const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
   const debtMoveProv: Provenance = {
     kind: "derived",
-    summary: `Debt (${debtSym}) this event moved, in US dollars. The ${debtSym} at its $1 face.`,
+    summary: `Debt (${debtSym}) this event moved, in US dollars. The debt at its $1 face.`,
     formula: `${debtSym} × $1`,
   };
 
@@ -245,7 +250,8 @@ export function liquityForkSheet({
         text: signed(opColl, forkCollAmount(Math.abs(opColl))),
         symbol: collSym,
         address: collAddr,
-        info: collDeltaProv(opColl),
+        info: collDeltaProv,
+        value: exactAbs(forkCollMoveExact(ctx), opColl),
       },
       usd: price != null ? priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O) : undefined,
       tip: TIP.collEvent,
@@ -258,7 +264,8 @@ export function liquityForkSheet({
         text: forkCollAmount(redistColl),
         symbol: collSym,
         address: collAddr,
-        info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv(redistColl),
+        info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv,
+        value: exactAbs(redist!.collText),
       },
       usd: price != null ? priceCell(`${collSym} redistributed, in USD`, collAt(redistColl), FORK_O) : undefined,
       tip: TIP.collRedist,
@@ -271,7 +278,13 @@ export function liquityForkSheet({
     collCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: { text: forkCollAmount(collBefore), symbol: collSym, address: collAddr, info: collBeforeProv },
+      amount: {
+        text: forkCollAmount(collBefore),
+        symbol: collSym,
+        address: collAddr,
+        info: collBeforeProv,
+        value: exactAbs(ctx.collBefore),
+      },
       tip: TIP.collLast,
     });
   const collAfterUsd = price != null ? collAfter * price : null;
@@ -284,7 +297,13 @@ export function liquityForkSheet({
         ? {
             key: "before",
             label: SHEET_WORDS.before,
-            amount: { text: forkCollAmount(collBefore), symbol: collSym, address: collAddr, info: collBeforeProv },
+            amount: {
+              text: forkCollAmount(collBefore),
+              symbol: collSym,
+              address: collAddr,
+              info: collBeforeProv,
+              value: exactAbs(ctx.collBefore),
+            },
             usd:
               price != null ? priceCell("Collateral before this event, in USD", collAt(collBefore), FORK_O) : undefined,
             tip: TIP.collBefore,
@@ -293,7 +312,15 @@ export function liquityForkSheet({
     rows: collRows,
     total:
       collAfter === 0
-        ? { text: "$0", info: provs.collAfterProv(coords, ctx.origin?.coll) }
+        ? {
+            text: "$0",
+            cents: 0,
+            info: {
+              kind: "derived",
+              summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
+              inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
+            },
+          }
         : collAfterUsd != null && price != null
           ? priceCell("Collateral after this event, in USD", collAt(collAfter), FORK_O)
           : { none: WORDS.unread },
@@ -302,6 +329,7 @@ export function liquityForkSheet({
       symbol: collSym,
       address: collAddr,
       info: provs.collAfterProv(coords, ctx.origin?.coll),
+      value: exactAbs(ctx.collAfter),
     },
     totalTip: collAfter > 0 && price == null ? TIP.collTotalUnpriced : TIP.collTotal,
   };
@@ -318,6 +346,7 @@ export function liquityForkSheet({
         symbol: debtSym,
         address: debtAddr,
         info: provs.debtDeltaProv(coords, forkDebtMoveOps(ctx), ctx.origin?.debt),
+        value: exactAbs(forkDebtMoveExact(ctx), opDebt),
       },
       usd: { ...faceParts(opDebt), info: debtMoveProv },
       tip: TIP.debtEvent,
@@ -331,8 +360,17 @@ export function liquityForkSheet({
         symbol: debtSym,
         address: debtAddr,
         info: provs.upfrontFeeProv(coords, { fee: op!.debtUpfrontFee }),
+        value: exactAbs(op!.debtUpfrontFee),
       },
-      usd: { ...faceParts(upfrontFee), info: faceUsdProv(debtSym, upfrontFee, "after") },
+      usd: {
+        ...faceParts(upfrontFee),
+        info: {
+          kind: "derived",
+          summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The debt at its $1 face.`,
+          formula: "upfront fee × $1",
+          inputs: faceRows(debtSym, upfrontFee, { label: "upfront fee" }),
+        },
+      },
       tip: TIP.debtUpfront,
     });
   if (redistDebt >= FORK_DEBT_DUST_FLOAT)
@@ -344,6 +382,7 @@ export function liquityForkSheet({
         symbol: debtSym,
         address: debtAddr,
         info: provs.redistProv?.(coords, { leg: "debt", amount: redist!.debtText }) ?? debtMoveProv,
+        value: exactAbs(redist!.debtText),
       },
       usd: { ...faceParts(redistDebt), info: debtMoveProv },
       tip: TIP.debtRedist,
@@ -372,12 +411,31 @@ export function liquityForkSheet({
         : []),
     ],
   };
+  // The interest's and the debt before's dollars at the $1 face, each under its own receipt.
+  const accrualUsdProv: Provenance = {
+    kind: "derived",
+    summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The debt at its $1 face.`,
+    formula: `${debtSym} × $1`,
+    inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
+  };
+  const debtBeforeEventUsdProv: Provenance = {
+    kind: "derived",
+    summary: `Debt (${debtSym}) immediately before this event, in US dollars. The debt at its $1 face.`,
+    formula: "debt × $1",
+    inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event", kind: "derived" }),
+  };
   const debtCarry: SheetSide["carry"] = [];
   if (hasPrev && debtBefore > 0) {
     debtCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: { text: forkAmount(debtBefore), symbol: debtSym, address: debtAddr, info: debtBeforeProv },
+      amount: {
+        text: forkAmount(debtBefore),
+        symbol: debtSym,
+        address: debtAddr,
+        info: debtBeforeProv,
+        value: exactAbs(ctx.debtBefore),
+      },
       usd: { ...faceParts(debtBefore), info: faceUsdProv(debtSym, debtBefore, "before") },
       tip: TIP.debtLast,
     });
@@ -385,15 +443,21 @@ export function liquityForkSheet({
       debtCarry.push({
         key: "interest",
         label: SHEET_WORDS.interest,
-        usd: { ...faceParts(accrued), info: accrualProv },
+        usd: { ...faceParts(accrued), info: accrualUsdProv },
         tip: TIP.debtInterest,
         sub: [
           {
             key: `interest-${debtSym}`,
             label: debtSym,
             note: WORDS.face,
-            amount: { text: forkAmount(accrued), symbol: debtSym, address: debtAddr, info: accrualProv },
-            usd: { ...faceParts(accrued), info: accrualProv },
+            amount: {
+              text: forkAmount(accrued),
+              symbol: debtSym,
+              address: debtAddr,
+              info: accrualProv,
+              value: exactAbs(op!.accruedInterest),
+            },
+            usd: { ...faceParts(accrued), info: accrualUsdProv },
             tip: TIP.debtInterestAsset,
           },
         ],
@@ -414,7 +478,7 @@ export function liquityForkSheet({
               address: debtAddr,
               info: debtBeforeEventProv,
             },
-            usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventProv },
+            usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventUsdProv },
             tip: TIP.debtBefore,
           }
         : undefined,
@@ -429,6 +493,7 @@ export function liquityForkSheet({
       symbol: debtSym,
       address: debtAddr,
       info: provs.debtAfterProv(coords, ctx.origin?.debt),
+      value: exactAbs(ctx.debtAfter),
     },
     totalTip: TIP.debtTotal,
   };

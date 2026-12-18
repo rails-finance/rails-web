@@ -11,12 +11,13 @@ import { aaveRailAnswer } from "./rail-map";
 import type { AaveRailRead } from "./rail-map-load";
 import type { AaveRailRoster } from "./rail-map-layout";
 
-// `position-page`: the position page fixture's account (ui-jobs 1033).
-const NAMES = new Set(["sample", "too-heavy", "position-page"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each);
+ *  `position-page` is the position page fixture's account (ui-jobs 1033). */
+export const AAVE_V3_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "too-heavy", "position-page"]);
 
 /** The fixture file `name` names, or null. */
 export function aaveV3FixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {
-  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  if (!name || !AAVE_V3_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/aave-v3-rail-map", `${name}.json`);
 }
 

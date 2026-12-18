@@ -18,6 +18,7 @@
 
 import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
+import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import {
   SHEET_NO_USD as NO_USD,
   SHEET_WORDS,
@@ -73,6 +74,9 @@ const DUST = 1e-6;
 const signed = (n: number) => `${n < 0 ? "−" : ""}${fmtMorphoAmount(Math.abs(n))}`;
 /** The exact signed figure a receipt keys on. */
 const exact = (s: string) => (s.startsWith("-") ? `−${s.slice(1)}` : `+${s}`);
+/** The exact figure the head registers for the event's amount (morpho-event-header.tsx), which the event row's
+ *  receipt keys on. */
+const headExact = (s: string) => chainTruthDeltaValue(Number(s) || 0, false, s);
 const pctText = (f: number) => `${(f * 100).toFixed(1)}%`;
 /** A fall as a percent: one place under 10%, whole above, ">99%" short of all. */
 const fallText = (f: number) => {
@@ -205,7 +209,7 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
         symbol: collSym,
         address: collAddr,
         info: assetsDeltaProv(collSym, "collateral", coords, ctx.eventType),
-        value: exact(ctx.assetsDelta),
+        value: headExact(ctx.assetsDelta),
       },
       tip: liq
         ? fillText(MORPHO_WORDS.tip_coll_seized, { symbol: collSym })
@@ -439,7 +443,7 @@ function owedSide(
         amount: amount(
           signed(-num(ctx.loanRepaid)),
           liqClearedValueProv(sym, coords, { amount: ctx.loanRepaid }),
-          `−${ctx.loanRepaid}`,
+          headExact(`-${ctx.loanRepaid}`),
         ),
         tip: MORPHO_WORDS.tip_debt_cleared,
       });
@@ -524,7 +528,7 @@ function borrowedSide(
               symbol: sym,
               address: addr,
               info: assetsDeltaProv(sym, "loan", coords, ctx.eventType),
-              value: exact(ctx.assetsDelta),
+              value: headExact(ctx.assetsDelta),
             },
             tip: fillText(MORPHO_WORDS.tip_borrowed_event, { symbol: sym }),
           },
@@ -618,7 +622,7 @@ function suppliedSide(ctx: MorphoContext, coords: MorphoCoords, label: string, a
         amount: amount(
           signed(num(ctx.assetsDelta)),
           assetsDeltaProv(sym, "loan", coords, ctx.eventType),
-          exact(ctx.assetsDelta),
+          headExact(ctx.assetsDelta),
         ),
         tip: fillText(MORPHO_WORDS.tip_supplied_event, { symbol: sym }),
       },

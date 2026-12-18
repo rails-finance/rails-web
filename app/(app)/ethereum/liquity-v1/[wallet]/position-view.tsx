@@ -76,6 +76,7 @@ import {
 import { liquityV1OutcomeTxs, liquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import { protocolPriceProv } from "@/lib/liquity-v1/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
+import { decodeEventId } from "@/lib/shared/page-metadata";
 import { eventPriceProv } from "@/lib/liquity-v1/event-provenance";
 
 // check:prov reads this (ui-jobs 874).
@@ -309,7 +310,14 @@ export default function LiquityV1TroveView({
   // The event route (rails-ops TO-DO-ui-jobs 236): the sub-nav and the
   // event's card in page mode with the shared column; no position card, no
   // flows panel.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const rawEventId = useParams<{ eventId?: string }>()?.eventId;
+  const onEventPage = rawEventId != null;
+  // The event page's full redemption: its title takes the surplus read the card makes for it (one URL, so one
+  // request between them).
+  const pinnedId = rawEventId != null ? decodeEventId(rawEventId) : null;
+  const pinnedRow = pinnedId != null ? (events.filter(isLiquityV1Event).find((e) => e.id === pinnedId) ?? null) : null;
+  const pinnedFull = pinnedRow != null && !!redemptionSplit(pinnedRow.context.data)?.full;
+  const pinnedSurplus = useLiquityV1Surplus(pinnedFull ? pinnedRow?.txHash : null, pinnedFull ? wallet : null);
   const tl = useTimelineEvents(timelineEvents, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `liquity-v1-${wallet}-${selectedEpoch ?? "all"}`,
@@ -389,7 +397,9 @@ export default function LiquityV1TroveView({
   );
   const priceNow = chain && !chain.chainStale && chain.price > 0 ? chain.price : null;
   // The redemption outcome needs every redemption row of the life.
-  const redemptions = lifeRows ? liquityV1RedemptionTotals(lifeRows, selectedEpoch) : null;
+  // A full redemption's ETH taken from the closing transaction's surplus read, as the card states it.
+  const surplusCredit = surplus && closingTx ? { tx: closingTx, raw: surplus.surplusRaw } : null;
+  const redemptions = lifeRows ? liquityV1RedemptionTotals(lifeRows, selectedEpoch, surplusCredit) : null;
   // How a closed life ended, and the ETH that ending sent back to the owner:
   // all of it at an owner close, the surplus on a full redemption.
   const lastType = lastRow?.context.data.eventType ?? null;
@@ -433,7 +443,8 @@ export default function LiquityV1TroveView({
   const flowReads = useLiquityV1FlowReads(flowWhole || flowHistory.events ? flowTxs : null, wallet);
   // ETH's price at each day's close: Liquity V2's WETH branch, from 19 May 2025.
   const flowDaily = useLiquityDailyPrices("WETH");
-  const flowSurplusCredit = surplus && closingTx ? { tx: closingTx, eth: surplus.surplus } : null;
+  const flowSurplusCredit =
+    surplus && closingTx ? { tx: closingTx, eth: surplus.surplus, raw: surplus.surplusRaw } : null;
   const flowMapped = useMemo(
     () =>
       liquityV1FlowEvents({
@@ -443,7 +454,7 @@ export default function LiquityV1TroveView({
         surplus: flowSurplusCredit,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flowRows, flowReads, flowDaily.obs, closingTx, surplus?.surplus],
+    [flowRows, flowReads, flowDaily.obs, closingTx, surplus?.surplus, surplus?.surplusRaw],
   );
   // The clock the replay reads: set on mount, so the server's render and the
   // first client render agree.
@@ -642,6 +653,7 @@ export default function LiquityV1TroveView({
                       redistributions={flowMapped.redistributions}
                       life={lifeNo}
                       gas={flowReads != null ? flowMapped.gas : undefined}
+                      surplusOnBlockPrice={flowMapped.surplusOnBlockPrice}
                     />
                   </div>
                 }
@@ -668,7 +680,13 @@ export default function LiquityV1TroveView({
                 // — lets pinned mode (the per-event share route) force a landed
                 // card's detail panel open on its first mount.
                 persistKeyPrefix="liquity-v1"
-                eventPage={(slot) => liquityV1Explorer.eventPage({ ...slot, wallet })}
+                eventPage={(slot) =>
+                  liquityV1Explorer.eventPage({
+                    ...slot,
+                    wallet,
+                    surplusRaw: slot.event.id === pinnedRow?.id ? (pinnedSurplus?.surplusRaw ?? null) : null,
+                  })
+                }
                 closed={view ? view.status !== "open" : undefined}
                 tl={tl}
                 runs={LIQUITY_V1_REDEMPTION_RUNS}

@@ -14,10 +14,11 @@ import { HeaderBar } from "@/components/nav/header-bar";
 import { WalletPanel } from "@/components/nav/wallet-panel";
 import { NavigationProgress } from "@/components/nav/navigation-progress";
 import { WalletContextProvider } from "@/components/nav/wallet-context";
+import { BetaProvider } from "@/lib/shared/beta-context";
+import { betaNotes } from "@/lib/shared/coverage";
 import { ThemeScript } from "@/components/ThemeScript";
 import { ASSET_SCOPE_SCRIPT } from "@/lib/shared/asset-preference";
 import { FeedbackButton } from "@/components/shared/feedback-button";
-import { BetaPill } from "@/components/nav/beta-pill";
 import { WorkInProgressStrip } from "@/components/shared/work-in-progress-strip";
 import { SITE_URL, TWITTER_HANDLE } from "@/lib/shared/page-metadata";
 import { SITE_LEAD, SITE_METHOD } from "@/lib/shared/site-copy";
@@ -197,20 +198,22 @@ export default function RootLayout({
         <IconSymbols />
         <Providers>
           <WalletContextProvider>
-            <NavigationProgress />
-            <HeaderBar />
-            {/* The wallet panel (search and bookmarks): one instance, opened
+            {/* Each explorer's beta note (ui-jobs 1036), worked out here so the
+                chooser and the home directory carry the notes without DEPTH. */}
+            <BetaProvider notes={betaNotes()}>
+              <NavigationProgress />
+              <HeaderBar />
+              {/* The wallet panel (search and bookmarks): one instance, opened
                 from the rail, the header bar and `/`. */}
-            <WalletPanel />
-            {/* Renders only on a route inside an unlaunched explorer, or on an
+              <WalletPanel />
+              {/* Renders only on a route inside an unlaunched explorer, or on an
                 unlaunched chain's coverage page — nothing at all elsewhere.
                 Mounted here so no such route can be missed. */}
-            <WorkInProgressStrip />
-            {children}
-            {/* The floating feedback button, on every page (ui-jobs 769). */}
-            <FeedbackButton />
-            {/* Its counterpart on the left: the beta mark (H25). */}
-            <BetaPill />
+              <WorkInProgressStrip />
+              {children}
+              {/* The floating feedback button, on every page (ui-jobs 769). */}
+              <FeedbackButton />
+            </BetaProvider>
           </WalletContextProvider>
         </Providers>
         <Analytics />

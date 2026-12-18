@@ -38,6 +38,9 @@ export interface EventFigure {
   info?: Provenance;
   /** The exact value the receipt keys on. */
   value?: string;
+  /** The token the figure is in, which the receipt keys on with the value; unset, the cell's `icon`. "" for a
+   *  figure in no token (a share count, a rate) in a cell that draws one. */
+  symbol?: string;
   /** The figure echoes another figure's receipt (the header's change). */
   echo?: { symbol?: string };
 }
@@ -128,16 +131,27 @@ export type EventCellHead = { kind: "ledger"; side: FlowSide; label: string } | 
  *  figures are read; or the reason the event has none. */
 export type EventCells = EventCellSpec[] | { pending: EventCellHead[] } | { none: string };
 
-function Figure({ f, icon, children }: { f: EventFigure; icon?: ReactNode; children: ReactNode }) {
+function Figure({
+  f,
+  unit,
+  icon,
+  children,
+}: {
+  f: EventFigure;
+  /** The cell's token (`EventCellValue.icon`), the figure's where it names none. */
+  unit?: string;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
   if (f.info && f.echo)
     return (
-      <Prov echo info={f.info} value={f.value} symbol={f.echo.symbol}>
+      <Prov echo info={f.info} value={f.value} symbol={f.echo.symbol ?? f.symbol ?? unit} icon={icon}>
         {children}
       </Prov>
     );
   if (f.info)
     return (
-      <Prov info={f.info} value={f.value} icon={icon}>
+      <Prov info={f.info} value={f.value} symbol={f.symbol ?? unit} icon={icon}>
         {children}
       </Prov>
     );
@@ -185,7 +199,7 @@ function CellValue({ cell }: { cell: EventCellSpec }) {
           </RevealTip>
         );
         return a.info ? (
-          <Prov key={a.address ?? a.symbol} info={a.info} value={a.value}>
+          <Prov key={a.address ?? a.symbol} info={a.info} value={a.value} symbol={a.symbol}>
             {mark}
           </Prov>
         ) : (
@@ -213,8 +227,18 @@ function CellValue({ cell }: { cell: EventCellSpec }) {
       ) : (
         before && (
           <DeltaToggle
-            before={<Figure f={before}>{shown(before)}</Figure>}
-            delta={v.delta ? <Figure f={v.delta}>{shown(v.delta)}</Figure> : null}
+            before={
+              <Figure f={before} unit={v.icon}>
+                {shown(before)}
+              </Figure>
+            }
+            delta={
+              v.delta ? (
+                <Figure f={v.delta} unit={v.icon}>
+                  {shown(v.delta)}
+                </Figure>
+              ) : null
+            }
           />
         )
       )}
@@ -227,7 +251,7 @@ function CellValue({ cell }: { cell: EventCellSpec }) {
         <span className="text-sm font-semibold text-rb-500">{v.none}</span>
       ) : (
         v.after && (
-          <Figure f={v.after} icon={icon}>
+          <Figure f={v.after} unit={v.icon} icon={icon}>
             <span className={`text-sm font-semibold ${v.afterClass ?? changeTone(changed)}`}>{shown(v.after)}</span>
           </Figure>
         )

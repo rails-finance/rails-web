@@ -17,12 +17,12 @@ import {
   closeRepaidProv,
   collDeltaProv,
   debtDeltaProv,
-  drawReceivedProv,
+  receivedProv,
   type LiquityV1Coords,
 } from "@/lib/liquity-v1/event-provenance";
 import { COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
-import { LIQUITY_V1_RESERVE, sidesOf } from "@/lib/liquity-v1/event-figures";
-import { useLiquityV1EventReadState } from "@/lib/liquity-v1/use-event-read";
+import { LIQUITY_V1_RESERVE, drawOf, lessReserveExact, sidesOf } from "@/lib/liquity-v1/event-figures";
+import { useLiquityV1EventReadState, type LiquityV1EventRead } from "@/lib/liquity-v1/use-event-read";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import { liquityV1EventPrice } from "./liquity-v1-event-detail";
 
@@ -48,7 +48,12 @@ export function liquityV1LearnMoreContent(ctx: LiquityV1Context): LearnMoreConte
 /** The header's receipt each echoed figure registers against. The header
  *  prints a bare magnitude on opens, adjusts, redemptions and liquidations and
  *  a signed one on a close, so the echo keys its value the same way. */
-function echoFor(key: LiquityV1EchoKey, ctx: LiquityV1Context, coords: LiquityV1Coords): ProseEcho | null {
+function echoFor(
+  key: LiquityV1EchoKey,
+  ctx: LiquityV1Context,
+  coords: LiquityV1Coords,
+  read: LiquityV1EventRead | null,
+): ProseEcho | null {
   const s = sidesOf(ctx);
   const labeled = ctx.eventType !== "closeTrove";
   switch (key) {
@@ -56,36 +61,38 @@ function echoFor(key: LiquityV1EchoKey, ctx: LiquityV1Context, coords: LiquityV1
       return {
         info: collDeltaProv(coords, {
           after: ctx.collAfter,
-          before: ctx.collAfter != null ? Number(ctx.collAfter) - s.collDelta : null,
+          before: ctx.collBefore,
         }),
-        value: chainTruthDeltaValue(s.collDelta, labeled),
+        value: chainTruthDeltaValue(s.collDelta, labeled, ctx.collDelta),
         symbol: COLLATERAL_SYMBOL,
       };
     case "debt_change":
       return {
         info: debtDeltaProv(coords, {
           after: ctx.debtAfter,
-          before: ctx.debtAfter != null ? Number(ctx.debtAfter) - s.debtDelta : null,
+          before: ctx.debtBefore,
         }),
-        value: chainTruthDeltaValue(s.debtDelta, labeled),
+        value: chainTruthDeltaValue(s.debtDelta, labeled, ctx.debtDelta),
         symbol: DEBT_SYMBOL,
       };
-    case "received":
-      return ctx.lusdReceived != null && ctx.borrowingFee != null
+    case "received": {
+      const draw = drawOf(ctx, read);
+      return draw
         ? {
-            info: drawReceivedProv(coords, {
-              debtAdded: ctx.debtDelta,
-              fee: ctx.borrowingFee,
-              open: ctx.eventType === "openTrove",
-            }),
-            value: chainTruthDeltaValue(Number(ctx.lusdReceived), labeled),
+            info: receivedProv(coords, ctx, draw),
+            value: chainTruthDeltaValue(Number(draw.received), labeled, draw.received),
             symbol: DEBT_SYMBOL,
           }
         : null;
+    }
     case "repaid":
       return {
         info: closeRepaidProv(coords, ctx.debtBefore),
-        value: chainTruthDeltaValue(-Math.max(0, Math.abs(s.debtDelta) - LIQUITY_V1_RESERVE), false),
+        value: chainTruthDeltaValue(
+          -Math.max(0, Math.abs(s.debtDelta) - LIQUITY_V1_RESERVE),
+          false,
+          lessReserveExact(ctx) ?? undefined,
+        ),
         symbol: DEBT_SYMBOL,
       };
   }
@@ -104,7 +111,7 @@ export function LiquityV1EventExplainer({
   const { read } = useLiquityV1EventReadState(txHash, wallet);
   const collDecimals = useLedgerDecimals("collateral");
   const prose = liquityV1EventProse({ ctx, read, price: liquityV1EventPrice(ctx, read), ownerOutcome, collDecimals });
-  const echo = (key: LiquityV1EchoKey) => echoFor(key, ctx, coords);
+  const echo = (key: LiquityV1EchoKey) => echoFor(key, ctx, coords, read);
   const lead = prose.L4[0];
   if (part === "lead") return lead ? <ProseSentenceText s={lead} echo={echo} /> : null;
   const items = liquityV1ExplanationRuns(prose).flatMap((run) =>

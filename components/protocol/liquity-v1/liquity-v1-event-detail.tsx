@@ -39,7 +39,7 @@ import {
   collUsdAtBlockProv,
   ratioAtBlockProv,
   borrowingFeeProv,
-  lusdReceivedProv,
+  receivedProv,
   reserveProv,
   ownerRepaidProv,
   liqSeizedUsdProv,
@@ -47,6 +47,7 @@ import {
   liqPremiumProv,
   liqRouteProv,
   redemptionLegProv,
+  redemptionLegVals,
   redemptionNetProv,
   redemptionDebtSplitProv,
   type LiquityV1Coords,
@@ -54,6 +55,7 @@ import {
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import {
   LIQUITY_V1_RESERVE,
+  drawOf,
   fmtEth,
   fmtLusd,
   fmtPct,
@@ -61,6 +63,7 @@ import {
   fmtUsdSigned,
   ratioOf,
   redemptionSplit,
+  surplusValue,
   sidesOf,
 } from "@/lib/liquity-v1/event-figures";
 import {
@@ -68,7 +71,7 @@ import {
   useLiquityV1Surplus,
   type LiquityV1EventRead,
 } from "@/lib/liquity-v1/use-event-read";
-import { formatUsdValue } from "@/lib/utils/format";
+import { exactAbs, formatExact, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 
 const P = ({ info, value, children }: { info?: Provenance; value?: string; children: ReactNode }) =>
@@ -135,7 +138,13 @@ export const LIQUITY_V1_CELL_HEADS: EventCellHead[] = [
   { kind: "stat", label: "Collateral ratio" },
 ];
 
-const fig = (text: EventFigure["text"], info?: Provenance, n?: number): EventFigure => ({ text, info, n });
+/** `value`: the row's decimal string the receipt keys on, where the figure has one. */
+const fig = (text: EventFigure["text"], info?: Provenance, n?: number, value?: string): EventFigure => ({
+  text,
+  info,
+  n,
+  value,
+});
 
 export interface LiquityV1OpenedArgs {
   ctx: LiquityV1Context;
@@ -165,11 +174,13 @@ export function useLiquityV1Opened({
   const coords: LiquityV1Coords = { txHash, blockNumber, wallet };
   const { read, pending: readPending } = useLiquityV1EventReadState(txHash, wallet);
   const s = sidesOf(ctx);
-  const split = redemptionSplit(ctx);
+  const full = !!redemptionSplit(ctx)?.full;
   const surplus = useLiquityV1Surplus(
-    split?.full || ctx.eventType === "liquidation" ? txHash : null,
-    split?.full || ctx.eventType === "liquidation" ? wallet : null,
+    full || ctx.eventType === "liquidation" ? txHash : null,
+    full || ctx.eventType === "liquidation" ? wallet : null,
   );
+  // A full redemption's ETH taken and surplus key on the CollSurplusPool read once it lands.
+  const split = redemptionSplit(ctx, full ? surplus?.surplusRaw : null);
   const price = liquityV1EventPrice(ctx, read);
 
   const isOpen = ctx.eventType === "openTrove";
@@ -193,7 +204,9 @@ export function useLiquityV1Opened({
     label: "Collateral",
     changed: collChanged,
     value: {
-      before: collShowBefore ? fig(fmtEth(s.collBefore), collBeforeProv(coords), s.collBefore) : undefined,
+      before: collShowBefore
+        ? fig(fmtEth(s.collBefore), collBeforeProv(coords), s.collBefore, exactAbs(ctx.collBefore))
+        : undefined,
       delta:
         collShowBefore && !ends
           ? {
@@ -201,9 +214,12 @@ export function useLiquityV1Opened({
               n: Math.abs(s.collDelta),
               sign: s.collDelta >= 0 ? "+" : "−",
               info: collDeltaProv(coords, { after: ctx.collAfter, before: ctx.collBefore }),
+              value: exactAbs(ctx.collDelta),
             }
           : undefined,
-      ...(ends ? { closed: CLOSED } : { after: fig(fmtEth(s.collAfter), collAfterProv(coords), s.collAfter) }),
+      ...(ends
+        ? { closed: CLOSED }
+        : { after: fig(fmtEth(s.collAfter), collAfterProv(coords), s.collAfter, exactAbs(ctx.collAfter)) }),
       icon: COLLATERAL_SYMBOL,
       iconAddress: COLLATERAL_ADDRESS,
     },
@@ -242,38 +258,57 @@ export function useLiquityV1Opened({
   const fee = read?.borrowingFee != null ? Number(read.borrowingFee) : null;
   const received = read ? Number(read.lusdMintedToOwner) : null;
   const ownerBurned = read ? Number(read.lusdBurnedFromOwner) : null;
+  // The draw's parts as the head and the sheet state them, with the read in hand. The read sums the
+  // transaction's mints and fees to the owner: where they do not divide this row's debt added (two draws in one
+  // transaction), the notes leave them to the transaction's receipt.
+  const draw = read ? drawOf(ctx, read) : null;
   const debtLines: ReactNode[] = [];
-  if (s.debtDelta > EPS && read) {
+  if (s.debtDelta > EPS && read && draw?.from === "read") {
     if (received != null && received > EPS)
       debtLines.push(
         <span key="recv">
-          <P info={lusdReceivedProv(coords, read.lusdMintedToOwner)}>{fmtLusd(received)}</P> received
+          <P info={receivedProv(coords, ctx, draw)} value={exactAbs(read.lusdMintedToOwner)}>
+            {fmtLusd(received)}
+          </P>{" "}
+          received
         </span>,
       );
     if (fee != null)
       debtLines.push(
         <span key="fee">
-          <P info={borrowingFeeProv(coords, read.borrowingFee as string)}>{fmtLusd(fee)}</P> fee
+          <P info={borrowingFeeProv(coords, read.borrowingFee as string)} value={exactAbs(read.borrowingFee)}>
+            {fmtLusd(fee)}
+          </P>{" "}
+          fee
           {received != null && received > EPS && fee > 0 && <> ({fmtPct(fee / received)})</>}
         </span>,
       );
     if (isOpen && Number(read.reserveMinted) > EPS)
       debtLines.push(
         <span key="res">
-          <P info={reserveProv(coords, "minted")}>{fmtLusd(Number(read.reserveMinted))}</P> reserve
+          <P info={reserveProv(coords, "minted")} value={exactAbs(read.reserveMinted)}>
+            {fmtLusd(Number(read.reserveMinted))}
+          </P>{" "}
+          reserve
         </span>,
       );
   }
   if (isClose && read && ownerBurned != null) {
     debtLines.push(
       <span key="paid">
-        owner repaid <P info={ownerRepaidProv(coords, read.lusdBurnedFromOwner)}>{fmtLusd(ownerBurned)}</P>
+        owner repaid{" "}
+        <P info={ownerRepaidProv(coords, read.lusdBurnedFromOwner)} value={exactAbs(read.lusdBurnedFromOwner)}>
+          {fmtLusd(ownerBurned)}
+        </P>
       </span>,
     );
     if (Number(read.reserveBurned) > EPS)
       debtLines.push(
         <span key="burn">
-          <P info={reserveProv(coords, "burned")}>{fmtLusd(Number(read.reserveBurned))}</P> reserve burned
+          <P info={reserveProv(coords, "burned")} value={exactAbs(read.reserveBurned)}>
+            {fmtLusd(Number(read.reserveBurned))}
+          </P>{" "}
+          reserve burned
         </span>,
       );
   }
@@ -281,12 +316,18 @@ export function useLiquityV1Opened({
     const splitProv = redemptionDebtSplitProv(ctx.debtBefore);
     debtLines.push(
       <span key="rd">
-        <P info={splitProv}>{fmtLusd(split.lusdRedeemed)}</P> redeemed
+        <P info={splitProv} value={exactAbs(split.lusdRedeemedExact, split.lusdRedeemed)}>
+          {fmtLusd(split.lusdRedeemed)}
+        </P>{" "}
+        redeemed
       </span>,
     );
     debtLines.push(
       <span key="rs">
-        <P info={splitProv}>{fmtLusd(split.reserveBurned)}</P> reserve burned
+        <P info={splitProv} value={exactAbs(String(LIQUITY_V1_RESERVE), split.reserveBurned)}>
+          {fmtLusd(split.reserveBurned)}
+        </P>{" "}
+        reserve burned
       </span>,
     );
   }
@@ -297,7 +338,9 @@ export function useLiquityV1Opened({
     label: "Debt",
     changed: debtChanged,
     value: {
-      before: debtShowBefore ? fig(fmtLusd(s.debtBefore), debtBeforeProv(coords), s.debtBefore) : undefined,
+      before: debtShowBefore
+        ? fig(fmtLusd(s.debtBefore), debtBeforeProv(coords), s.debtBefore, exactAbs(ctx.debtBefore))
+        : undefined,
       delta:
         debtShowBefore && !ends
           ? {
@@ -305,9 +348,12 @@ export function useLiquityV1Opened({
               n: Math.abs(s.debtDelta),
               sign: s.debtDelta >= 0 ? "+" : "−",
               info: debtDeltaProv(coords, { after: ctx.debtAfter, before: ctx.debtBefore }),
+              value: exactAbs(ctx.debtDelta),
             }
           : undefined,
-      ...(ends ? { closed: CLOSED } : { after: fig(fmtLusd(s.debtAfter), debtAfterProv(coords), s.debtAfter) }),
+      ...(ends
+        ? { closed: CLOSED }
+        : { after: fig(fmtLusd(s.debtAfter), debtAfterProv(coords), s.debtAfter, exactAbs(ctx.debtAfter)) }),
       icon: DEBT_SYMBOL,
     },
     sub:
@@ -429,19 +475,23 @@ function RedemptionOutcome({
   const netAtRedemption = split.lusdRedeemed - split.ethToRedeemer * split.price;
   const netToday =
     currentPrice != null && currentPrice > 0 ? split.lusdRedeemed - split.ethToRedeemer * currentPrice : null;
-  const legVals = { debt: String(split.lusdRedeemed), priceUsd: split.price, coll: ctx.collBefore };
+  const legVals = redemptionLegVals(ctx, split);
   return (
     <div className="mx-5 my-2 space-y-1 rounded-xl bg-[var(--event-cell,var(--background))] px-4 py-3">
-      <Row label="ETH to the redeemer">
-        <P info={redemptionLegProv(coords, "redeemer", legVals)}>
+      <Row label="ETH taken from the Trove">
+        {/* Each leg keys on the exact figure the head registers. */}
+        <P
+          info={redemptionLegProv(coords, "redeemer", legVals)}
+          value={exactAbs(split.ethToRedeemerExact, split.ethToRedeemer)}
+        >
           {fmtEth(split.ethToRedeemer)} {COLLATERAL_SYMBOL}
         </P>{" "}
         for {fmtLusd(split.lusdRedeemed)} {DEBT_SYMBOL}
       </Row>
       {split.full && (
         <Row label="ETH left to the owner (surplus pool)">
-          <P info={redemptionLegProv(coords, "surplus", legVals)}>
-            {fmtEth(surplus?.surplus ?? split.ethSurplus)} {COLLATERAL_SYMBOL}
+          <P info={redemptionLegProv(coords, "surplus", legVals)} value={surplusValue(split)}>
+            {fmtEth(split.ethSurplus)} {COLLATERAL_SYMBOL}
           </P>
           {surplus && (
             <span className={surplus.claimed ? "text-rb-500" : "font-semibold text-green-600 dark:text-green-400"}>
@@ -463,8 +513,8 @@ function RedemptionOutcome({
       <Row label="Owner's net outcome">
         <P
           info={redemptionNetProv(coords, {
-            debt: String(split.lusdRedeemed),
-            eth: String(split.ethToRedeemer),
+            debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+            eth: split.ethToRedeemerExact ?? split.ethToRedeemer,
             priceUsd: split.price,
             when: "redemption",
           })}
@@ -477,8 +527,8 @@ function RedemptionOutcome({
             {" · "}
             <P
               info={redemptionNetProv(coords, {
-                debt: String(split.lusdRedeemed),
-                eth: String(split.ethToRedeemer),
+                debt: split.lusdRedeemedExact ?? split.lusdRedeemed,
+                eth: split.ethToRedeemerExact ?? split.ethToRedeemer,
                 priceUsd: currentPrice as number,
                 when: "today",
               })}

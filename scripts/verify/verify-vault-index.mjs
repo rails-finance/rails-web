@@ -53,6 +53,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { armInspector } from "./lib/prov-inspector.mjs";
+import { shownChain, shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = process.env.BASE ?? "http://localhost:3033";
@@ -96,7 +97,10 @@ const ROSTER = {
   // sBOLD (ui-jobs 765): one vault no explorer deploys; its card links its page.
   "sbold:1": { href: "/ethereum/vaults/sbold", figure: null, lead: "/ethereum/vaults/sbold" },
 };
-const KEYS = Object.keys(ROSTER);
+// A roster on a paused chain (PAUSED_CHAINS) serves the paused page and draws no /vaults row; skip it.
+const KEYS = Object.keys(ROSTER).filter((k) => shownRoute(ROSTER[k].href));
+const pausedKeys = Object.keys(ROSTER).filter((k) => !shownRoute(ROSTER[k].href));
+if (pausedKeys.length) console.log(pausedReason(`skipped ${pausedKeys.length} rosters (${pausedKeys.join(", ")})`));
 
 const strip = (html) =>
   html
@@ -328,7 +332,8 @@ check(
     families.every(
       (f) => f.tag === "ARTICLE" && f.rows.length > 0 && f.rows.every((r) => r.startsWith(`${f.family}:`)),
     ) &&
-    families.find((f) => f.family === "morpho")?.rows.length === 2,
+    // Morpho's Base roster row is drawn only while Base is not in PAUSED_CHAINS.
+    families.find((f) => f.family === "morpho")?.rows.length === (shownChain(8453) ? 2 : 1),
   families.map((f) => `${f.family}[${f.rows.join(" ")}]`).join(", "),
 );
 const CHAIN = { 1: "Ethereum", 8453: "Base", 42161: "Arbitrum" };

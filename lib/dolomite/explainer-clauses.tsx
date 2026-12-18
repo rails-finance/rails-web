@@ -277,7 +277,7 @@ function dolomiteEventSlotsBase(
     <Fig
       echo
       info={movedDeltaProv(ctx.eventType, sym, coords, ctx.raw?.weiDelta)}
-      value={chainTruthDeltaValue(Number(ctx.weiDelta ?? 0), false)}
+      value={chainTruthDeltaValue(Number(ctx.weiDelta ?? 0), false, ctx.weiDelta ?? undefined)}
       symbol={sym}
     >
       {fmtAbs(ctx.weiDelta)} {sym}

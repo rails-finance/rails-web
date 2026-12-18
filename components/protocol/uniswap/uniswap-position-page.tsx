@@ -16,6 +16,7 @@ import { AimGate } from "@/components/shared/aim-gate";
 import { poolTokenKeys } from "@/components/protocol/uniswap/pool-focus-keys";
 import { UniswapPositionCard } from "@/components/protocol/uniswap/uniswap-position-card";
 import { UniswapReadout } from "@/components/protocol/uniswap/uniswap-readout";
+import { UniswapV4History } from "@/components/protocol/uniswap/uniswap-v4-history";
 import { fetchUniswapPosition } from "@/lib/api/fetch-uniswap";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import type { SessionProtocol } from "@/lib/shared/sessions";
@@ -179,6 +180,7 @@ export async function UniswapPositionPage({
         <div className="flex flex-col gap-6">
           <UniswapPositionCard r={r} protocol={protocol} />
           <UniswapReadout r={r} title={title} protocol={protocol} />
+          <UniswapV4History r={r} title={title} protocol={protocol} />
         </div>
       </div>
       <ProvInspectorLayer />

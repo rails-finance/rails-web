@@ -26,6 +26,7 @@ import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
+import { exactNumber } from "@/lib/utils/format";
 
 const WORDS = {
   before: "Before the group",
@@ -395,8 +396,8 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
   for (const a of accs) {
     const b = a.first.before;
     const aft = a.lastWithAfter?.after;
-    const bv = b ? Number(b.value) : null;
-    const av = aft ? Number(aft.value) : null;
+    const bv = b ? exactNumber(b.value) : null;
+    const av = aft ? exactNumber(aft.value) : null;
     if (a.first.price == null || (a.lastWithAfter && a.lastWithAfter.price == null)) priced = false;
     if (b && bv != null) {
       const leg = pa(a.first, bv);
@@ -515,16 +516,16 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
     : befores[0] && { ...befores[0], key: "before" };
   return {
     side,
-    icons: accs.filter((a) => Number(a.lastWithAfter?.after?.value ?? "1") > 0).map((a) => a.symbol),
+    icons: accs.filter((a) => exactNumber(a.lastWithAfter?.after?.value ?? "1") > 0).map((a) => a.symbol),
     // A lane the group opened (nothing held before it) states no line of its
     // own above the side's total before.
-    carry: multi ? befores.filter((r) => Number(r.amount?.value ?? "0") !== 0) : [],
+    carry: multi ? befores.filter((r) => exactNumber(r.amount?.value ?? "0") !== 0) : [],
     before,
     rows: [...interest, ...market, ...moves],
     // Each member's move in the members' order, then what the side holds.
     assets: [...legs.sort((x, y) => x.at - y.at).map(({ at: _at, ...r }) => r), ...holdings],
     total,
-    totalAmount: soleAfter && amountOf(one, Number(soleAfter.value), soleAfter.prov, soleAfter.value),
+    totalAmount: soleAfter && amountOf(one, exactNumber(soleAfter.value), soleAfter.prov, soleAfter.value),
     untouched: WORDS.untouched,
     after: WORDS.after,
     totalTip: LANE_TIPS.total(side),

@@ -14,6 +14,7 @@ import { loadVaultIndex } from "@/lib/vaults/index-read";
 import { vaultIndexRosterKey, vaultIndexRosterKeyOf } from "@/lib/vaults/index-rosters";
 import type { VaultSteward, VaultSummary } from "@/lib/vaults/summary";
 import type { ServerRead } from "@/lib/shared/server-head-read";
+import { isShownChain } from "@/lib/shared/chains";
 
 /** One roster the record counts over, as the directory read it. */
 export interface StewardRecordRoster {
@@ -37,11 +38,14 @@ export interface StewardRecord {
 /** Null: the directory, or one of its three rosters, did not answer. */
 export type StewardRecordRead = StewardRecord | null;
 
-const ROSTERS = [
-  { protocol: "morpho", chainId: 8453 },
-  { protocol: "morpho", chainId: 1 },
-  { protocol: "maple", chainId: 1 },
-] as const;
+/** The rosters the record counts over, those on a chain not in PAUSED_CHAINS (chains.ts). */
+const ROSTERS = (
+  [
+    { protocol: "morpho", chainId: 8453 },
+    { protocol: "morpho", chainId: 1 },
+    { protocol: "maple", chainId: 1 },
+  ] as const
+).filter((r) => isShownChain(r.chainId));
 
 /** `<chainId>:<address>`, the record's key for a vault. */
 const stewardVaultKey = (v: { chainId: number; address: string }) => `${v.chainId}:${v.address.toLowerCase()}`;

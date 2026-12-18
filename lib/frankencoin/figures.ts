@@ -3,7 +3,7 @@
 // declared price at up to two, collateral at up to eight (a WBTC amount to the
 // satoshi).
 
-import { formatTinyNonZero } from "@/lib/utils/format";
+import { decimalSub, formatTinyNonZero } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 
 export const fmtZchf = (n: number): string =>
@@ -80,6 +80,12 @@ export const groupExact = (s: string): string => {
   const g = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return frac ? `${g}.${frac}` : g;
 };
+
+/** The amount a balance moved, as the decimal string the head, the cells and
+ *  the explanation key on: after − before, or the after where nothing stood
+ *  before (an open). Undefined where either is not a plain decimal. */
+export const movedExact = (after: string | null | undefined, before: string | null | undefined): string | undefined =>
+  after == null ? undefined : before == null ? after : (decimalSub(after, before) ?? undefined);
 
 /** "1.13×". */
 export const fmtMultiple = (m: number): string =>

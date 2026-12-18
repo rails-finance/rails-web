@@ -92,6 +92,7 @@ export function sparkHeadSpec({
     if (coll !== 0 && ctx.collateralSymbol)
       deltas.push({
         value: coll,
+        raw: ctx.assetsDelta,
         symbol: ctx.collateralSymbol,
         address: soleFlowAddress(flows, ctx.collateralSymbol),
         prov: seizedCollateralProv(ctx.collateralSymbol, coords),
@@ -102,6 +103,7 @@ export function sparkHeadSpec({
     if (debt !== 0)
       deltas.push({
         value: debt,
+        raw: ctx.debtDelta ?? undefined,
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: debtRepaidProv(ctx.reserveSymbol, coords),
@@ -113,6 +115,7 @@ export function sparkHeadSpec({
     if (d !== 0)
       deltas.push({
         value: d,
+        raw: ctx.assetsDelta,
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: isTransfer

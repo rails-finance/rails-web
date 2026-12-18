@@ -11,7 +11,6 @@ import type { CompoundV2Context } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
-import { formatNumber } from "@/lib/utils/format";
 import { COMPOUND_V2_MARKET_BY_KEY, compoundV2SeizeShareOf } from "@/lib/compound-v2/asset-catalog";
 import {
   assetsDeltaProv,
@@ -62,7 +61,8 @@ export function compoundV2EchoFor(
 ): ProseEcho | null {
   const sym = ctx.marketSymbol;
   const cSym = COMPOUND_V2_MARKET_BY_KEY[ctx.market]?.cSymbol ?? `c${sym}`;
-  const signed = (human?: string) => chainTruthDeltaValue(Number(human ?? 0), false);
+  // The digits from the decimal string the head and the detail grid key on.
+  const signed = (human?: string) => chainTruthDeltaValue(Number(human ?? 0), false, human);
   switch (key) {
     case "delta":
       return ctx.eventType === "mint" ||
@@ -115,7 +115,7 @@ export function compoundV2EchoFor(
       return ctx.seizeTokens != null && collateralCSymbol
         ? {
             info: seizeTokensProv(collateralCSymbol, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx, legs)),
-            value: formatNumber(Number(ctx.seizeTokens)),
+            value: chainTruthDeltaValue(Number(ctx.seizeTokens), true, ctx.seizeTokens),
             symbol: collateralCSymbol,
           }
         : null;

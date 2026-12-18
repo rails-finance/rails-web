@@ -330,12 +330,12 @@ export const PROFILE_CLEARANCE = "md:pr-10";
  *  the words from md (`gapX` and `gap` change together) and the row's least
  *  height. */
 /** The brand rail's top stack in px (H1; components/nav/brand-rail.tsx draws
- *  from these): the rail's top padding, the Rails mark's box and the air
- *  under it, the gap, and the panel toggle (H15.1). */
-export const RAIL = { top: 16, mark: 38, markPad: 4, gap: 14, toggle: 38 } as const;
+ *  from these): the rail's top padding, the Rails mark's box, the gap, and
+ *  the panel toggle (H15.1). */
+export const RAIL = { top: 16, mark: 38, gap: 14, toggle: 38 } as const;
 
 /** The panel toggle's centre, px from the viewport top. */
-export const RAIL_TOGGLE_CENTRE = RAIL.top + RAIL.mark + RAIL.markPad + RAIL.gap + RAIL.toggle / 2;
+export const RAIL_TOGGLE_CENTRE = RAIL.top + RAIL.mark + RAIL.gap + RAIL.toggle / 2;
 
 /** An app page's top padding (`py-8`), px. */
 export const PAGE_TOP = 32;

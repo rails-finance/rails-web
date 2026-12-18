@@ -15,7 +15,7 @@ import { Prov } from "@/components/shared/provenance";
 import { TipLabel } from "@/components/shared/tip-label";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
-import { formatNumber } from "@/lib/utils/format";
+import { exactNumber, formatNumber } from "@/lib/utils/format";
 
 /** A stat's "Interest since previous event: 12.40 DAI" line. */
 export function InterestLine({ stat }: { stat: ChainTruthStat }) {
@@ -27,7 +27,7 @@ export function InterestLine({ stat }: { stat: ChainTruthStat }) {
       <Prov info={isp.prov} value={isp.value} symbol={stat.symbol}>
         <ExactTip
           always
-          text={isp.display ?? transitionFigure(formatNumber(Number(isp.value)), isp.value)}
+          text={isp.display ?? transitionFigure(formatNumber(exactNumber(isp.value)), isp.value)}
           exact={isp.value}
           symbol={stat.symbol}
         />
@@ -71,6 +71,7 @@ export function useStatCells(stats: (ChainTruthStat & { key?: string })[]): Even
               ),
               info: t.beforeProv,
               value: t.beforeExact,
+              symbol: s.symbol,
             }
           : undefined,
         delta: t
@@ -85,12 +86,14 @@ export function useStatCells(stats: (ChainTruthStat & { key?: string })[]): Even
               ),
               info: t.changeProv,
               value: t.changeExact,
+              symbol: s.symbol,
             }
           : undefined,
         after: {
           text: <ExactTip always text={s.display ?? compactAmount(s.value)} exact={s.value} symbol={s.symbol} />,
           info: s.prov,
           value: s.value,
+          symbol: s.symbol,
         },
         icon: s.symbol || undefined,
         iconAddress: s.address,

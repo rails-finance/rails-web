@@ -216,9 +216,11 @@ export function explorerPageOf(href: string): { chainId: ChainId; kind: Explorer
 }
 
 /** The chains paused on the site (Miles, 15 Dec 2026: Base and Arbitrum until
- *  the 20 Dec cost review). rails-server answers a request naming one in
- *  `?chains=` with 404. Here only the wallet read honours it; the rest of the
- *  pause arrives when the branch is brought level with preview. */
+ *  the 20 Dec cost review). A paused chain drops off every listing surface (the
+ *  roster helpers in protocols.ts read this), and its routes render the paused
+ *  page (proxy.ts). Its pages, readers and fixtures stay in the tree, so
+ *  bringing the chain back is a one-line change here. Only a chain named here
+ *  is paused: a registered chain with no explorers (Robinhood) is untouched. */
 export const PAUSED_CHAINS: readonly ChainId[] = [BASE_CHAIN_ID, ARBITRUM_CHAIN_ID];
 
 /** Whether a chain is shown: every chain not in PAUSED_CHAINS. */
@@ -226,8 +228,28 @@ export function isShownChain(chainId: number): boolean {
   return !(PAUSED_CHAINS as readonly number[]).includes(chainId);
 }
 
+/** The registered chains not paused, in registry order. */
+export const SHOWN_CHAINS: readonly ChainId[] = (Object.keys(CHAINS).map(Number) as ChainId[]).filter(isShownChain);
+
+/** The paused chain a path's first segment names: `/base/aave-v3/0x…` → Base.
+ *  Null for any other path. */
+export function hiddenChainOfPath(pathname: string): ChainMeta | null {
+  const slug = pathname.split("/")[1];
+  const chain = Object.values(CHAINS).find((c) => c.slug === slug);
+  return chain && !isShownChain(chain.id) ? chain : null;
+}
+
 /** Whether a chain shows under "Include testnets" (ui-jobs 952): a mainnet
  *  always, a testnet while the switch is on. */
 export function chainShownUnder(includeTestnets: boolean, chainId: ChainId): boolean {
   return includeTestnets || CHAINS[chainId]?.testnet !== true;
+}
+
+/** The entries whose chain shows under "Include testnets": what a testnet-aware
+ *  surface counts (the home directory's and the chooser's scope note, ui-jobs 1040). */
+export function shownUnderTestnets<T extends { chainId: ChainId }>(
+  includeTestnets: boolean,
+  entries: readonly T[],
+): T[] {
+  return entries.filter((e) => chainShownUnder(includeTestnets, e.chainId));
 }

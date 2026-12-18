@@ -2,7 +2,13 @@
 // /api/search/index`, fetched once per page load on first use and kept. The
 // front-door search and the vault comparison's picker (ui-jobs 779) share it.
 
-import { expandIndex, type SearchIndex, type SearchIndexWire } from "@/lib/search/suggest";
+import {
+  expandIndex,
+  type SearchAsset,
+  type SearchAssetsWire,
+  type SearchIndex,
+  type SearchIndexWire,
+} from "@/lib/search/suggest";
 
 let indexPromise: Promise<SearchIndex | null> | null = null;
 
@@ -17,4 +23,20 @@ export function loadSearchIndex(): Promise<SearchIndex | null> {
       return index;
     });
   return indexPromise;
+}
+
+let assetsPromise: Promise<SearchAsset[] | null> | null = null;
+
+/** The search's assets (ui-jobs 1045), read beside the index so it never
+ *  waits on them; null where the read failed, asked again on the next call. */
+export function loadSearchAssets(): Promise<SearchAsset[] | null> {
+  assetsPromise ??= fetch("/api/search/assets")
+    .then((r) => (r.ok ? (r.json() as Promise<SearchAssetsWire>) : null))
+    .then((wire) => (wire?.v === 2 ? wire.assets : null))
+    .catch(() => null)
+    .then((assets) => {
+      if (assets == null) assetsPromise = null;
+      return assets;
+    });
+  return assetsPromise;
 }

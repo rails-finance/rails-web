@@ -22,6 +22,8 @@
 import type { MoonwellContext } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
 import {
+  chainTruthDeltaValue,
+  compactAmount,
   reconstructTransition,
   type ChainTruthStat,
   type ChainTruthTransition,
@@ -266,13 +268,16 @@ export function useMoonwellCells({ ctx, txHash, blockNumber, wallet, eventId, ev
     // liquidation's own emitted facts.
     stats.push({
       label: "Debt repaid",
-      value: fmt(ctx.assetsDelta != null ? String(Math.abs(Number(ctx.assetsDelta))) : undefined),
+      // Each figure is the head's exact one (chainTruthDeltaValue), shown as before.
+      value: ctx.assetsDelta != null ? chainTruthDeltaValue(Number(ctx.assetsDelta), true, ctx.assetsDelta) : "—",
+      display: compactAmount(fmt(ctx.assetsDelta != null ? String(Math.abs(Number(ctx.assetsDelta))) : undefined)),
       symbol: ctx.marketSymbol,
       prov: liqDebtRepaidProv(ctx.marketSymbol, coords, ctx.raw?.amount),
     });
     stats.push({
       label: "Collateral seized",
-      value: fmt(ctx.seizeTokens),
+      value: ctx.seizeTokens != null ? chainTruthDeltaValue(Number(ctx.seizeTokens), true, ctx.seizeTokens) : "—",
+      display: compactAmount(fmt(ctx.seizeTokens)),
       symbol: collMSym,
       prov: seizeTokensProv(collMSym, coords, ctx.raw?.seizeTokens),
     });

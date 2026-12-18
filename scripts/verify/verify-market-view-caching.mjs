@@ -21,6 +21,7 @@
 //      shared cache to skip it.
 
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const PORT = process.argv[2] ?? "3111";
 const base = process.env.BASE ?? `http://localhost:${PORT}`;
@@ -62,6 +63,22 @@ const MARKET_ROUTES = [
   "/api/chain/aave-v3-base/market",
   "/api/chain/seamless/market",
 ];
+/** The page each market route serves, to tell which chain the route reads. */
+const ROUTE_PAGE = {
+  "/api/chain/aave-v3/market": "/ethereum/aave-v3/markets",
+  "/api/chain/spark/market": "/ethereum/spark/markets",
+  "/api/chain/aave-v3-base/market": "/base/aave-v3/markets",
+  "/api/chain/seamless/market": "/base/seamless/markets",
+};
+
+// Views and routes on a paused chain (PAUSED_CHAINS) are paused; skip them.
+const SHOWN_VIEWS = VIEWS.filter((v) => shownRoute(v.path));
+const SHOWN_ROUTES = MARKET_ROUTES.filter((r) => shownRoute(ROUTE_PAGE[r]));
+const pausedViews = VIEWS.filter((v) => !shownRoute(v.path)).map((v) => v.path);
+const pausedRoutes = MARKET_ROUTES.filter((r) => !shownRoute(ROUTE_PAGE[r]));
+if (pausedViews.length) console.log(pausedReason(`skipped ${pausedViews.length} views (${pausedViews.join(", ")})`));
+if (pausedRoutes.length)
+  console.log(pausedReason(`skipped ${pausedRoutes.length} market routes (${pausedRoutes.join(", ")})`));
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -85,7 +102,7 @@ page.on("request", (req) => {
  *  suffix. A view that read nothing renders its error copy and almost none. */
 const FIGURE = /\d{1,3}(?:,\d{3})+|\d+\.\d+%?|\d+(?:\.\d+)?[KMB]\b/g;
 
-for (const view of VIEWS) {
+for (const view of SHOWN_VIEWS) {
   await page.goto(`${base}${view.path}`, { waitUntil: "networkidle" });
   await page.waitForSelector('[data-skel-section="page-table"]', { timeout: 30000 }).catch(() => {});
   // A client-read product page's figures arrive with its read stamp.
@@ -123,7 +140,7 @@ for (const view of VIEWS) {
 }
 
 // ── C — the market routes declare a shared-cache TTL ─────────────────────────
-for (const route of MARKET_ROUTES) {
+for (const route of SHOWN_ROUTES) {
   const res = await fetch(`${base}${route}`);
   const cc = res.headers.get("cache-control") ?? "";
   const m = cc.match(/s-maxage=(\d+)/);
@@ -133,7 +150,7 @@ for (const route of MARKET_ROUTES) {
   check(`${route}: the cached body carries a block`, typeof body.blockNumber === "number" && body.blockNumber > 0);
 }
 
-for (const route of MARKET_ROUTES) {
+for (const route of SHOWN_ROUTES) {
   const headers = marketRequestHeaders.get(route);
   if (!headers) {
     console.log(`SKIP  ${route}: the browser never requested it in this run`);

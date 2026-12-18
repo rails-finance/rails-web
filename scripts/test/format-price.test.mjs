@@ -2,7 +2,7 @@
 // (ui-jobs 211). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatPrice, groupDigits } from "../../lib/utils/format.ts";
+import { exactNumber, formatPrice, groupDigits } from "../../lib/utils/format.ts";
 
 test("formatPrice: two decimals from 1 up", () => {
   assert.equal(formatPrice(0), "0.00");
@@ -49,4 +49,19 @@ test("formatExact: float residue never prints; the token's decimals bound the fr
   assert.equal(formatExact(-1234.5), "-1,234.5");
   assert.equal(formatExact(0), "0");
   assert.equal(formatExact(1e-7), "0.0000001");
+});
+
+test("exactNumber reads a receipt value through its separators, minus and plus", () => {
+  assert.equal(exactNumber("1,234.5"), 1234.5);
+  assert.equal(exactNumber("1\u00a0234.5"), 1234.5);
+  assert.equal(exactNumber("1\u202f234.5"), 1234.5);
+  assert.equal(exactNumber("1\u2009234.5"), 1234.5);
+  assert.equal(exactNumber("\u22121,234.5"), -1234.5);
+  assert.equal(exactNumber("-1,234.5"), -1234.5);
+  assert.equal(exactNumber("+1,234.5"), 1234.5);
+  assert.equal(exactNumber("0"), 0);
+  assert.ok(Number.isNaN(exactNumber("")));
+  assert.ok(Number.isNaN(exactNumber(",")));
+  assert.ok(Number.isNaN(exactNumber(",,\u00a0")));
+  assert.ok(Number.isNaN(exactNumber("—")));
 });

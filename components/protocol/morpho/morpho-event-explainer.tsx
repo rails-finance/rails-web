@@ -62,7 +62,7 @@ function echoFor(
       const movedSym = ctx.side === "collateral" ? collSym : loanSym;
       return {
         info: assetsDeltaProv(movedSym, ctx.side, coords, ctx.eventType),
-        value: chainTruthDeltaValue(Number(ctx.assetsDelta) || 0, false),
+        value: chainTruthDeltaValue(Number(ctx.assetsDelta) || 0, false, ctx.assetsDelta),
         symbol: movedSym,
       };
     }
@@ -82,7 +82,8 @@ function echoFor(
       if (!(cleared > 0)) return null;
       return {
         info: liqClearedValueProv(loanSym, coords, { amount: formatNumber(cleared) }),
-        value: `${formatNumber(cleared)} ${loanSym}`,
+        // The head's exact figure for the cleared debt.
+        value: chainTruthDeltaValue(-Number(ctx.loanRepaid), false, ctx.loanRepaid),
         symbol: loanSym,
       };
     }

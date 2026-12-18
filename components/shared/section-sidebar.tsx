@@ -56,6 +56,7 @@ import type { ChainId } from "@/lib/shared/chains";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { barSubjectProv, type BarAccountKind, type CowTradeEvidence } from "@/lib/shared/bar-provenance";
 import { SPINE_DISC, TIMELINE_ROW_GAP } from "@/lib/shared/spine-metrics";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 type Declared = TimelineEntryDeclaration & { wallet: string };
 
@@ -329,17 +330,18 @@ export function SectionSidebar({
   // cached): a stretch's receipt names a Safe as such.
   const wallet = entries.values().next().value?.wallet;
   const [owners, setOwners] = useState<{ wallet: string; kind: BarAccountKind } | null>(null);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     if (!wallet || chainId == null) return;
     let live = true;
-    fetchAddressKind(wallet, chainId).then((k) => {
+    fetchAddressKind(wallet, chainId, fixture).then((k) => {
       if (!live || !k) return;
       setOwners({ wallet, kind: k.kind === "safe" ? "safe" : "account" });
     });
     return () => {
       live = false;
     };
-  }, [wallet, chainId]);
+  }, [wallet, chainId, fixture]);
   if (!identity) return <>{children}</>;
   const style = {
     "--brand-hue": identity.hue ?? 0,

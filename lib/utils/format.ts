@@ -223,12 +223,47 @@ export function decimalSub(a: string, b: string): string | null {
   return neg && out !== "0" ? `-${out}` : out;
 }
 
+/** a ÷ b on plain decimal strings to `scale` decimals, truncated toward zero (the floor a uint256 division takes:
+ *  Liquity's ETHLot = LUSDLot × 10^18 ÷ price is a wei figure, 18 decimals cut). Trailing zeros dropped. Null when
+ *  either is not a plain decimal or b is zero. */
+export function decimalDiv(a: string, b: string, scale = 18): string | null {
+  if (!PLAIN_DECIMAL.test(a) || !PLAIN_DECIMAL.test(b) || !Number.isInteger(scale) || scale < 0) return null;
+  const parse = (s: string): { v: bigint; places: number } => {
+    const neg = s.startsWith("-");
+    const [i, f = ""] = (neg ? s.slice(1) : s).split(".");
+    const v = BigInt(i + f);
+    return { v: neg ? -v : v, places: f.length };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  if (y.v === BigInt(0)) return null;
+  // a ÷ b = (x.v ÷ 10^x.places) ÷ (y.v ÷ 10^y.places); scaled by 10^scale, BigInt division truncates toward zero.
+  const ten = BigInt(10);
+  const q = (x.v * ten ** BigInt(y.places + scale)) / (y.v * ten ** BigInt(x.places));
+  const neg = q < BigInt(0);
+  const out = shiftDecimal((neg ? -q : q).toString(), scale);
+  return neg && out !== "0" ? `-${out}` : out;
+}
+
 /** An exact plain-decimal string grouped with thousands separators
  *  ("-5205.71498" → "-5,205.71498"): the string's own digits, no float. */
 export const formatExactDecimal = (s: string): string => {
   const neg = s.startsWith("-");
   const [int, frac] = (neg ? s.slice(1) : s).split(".");
   return `${neg ? "-" : ""}${BigInt(int).toLocaleString("en-US")}${frac ? `.${frac}` : ""}`;
+};
+
+/** An exact figure's number: a receipt value may carry thousands separators
+ *  (formatExact, formatExactDecimal: commas, or a locale's no-break and thin
+ *  spaces) and a typographic minus or a "+", which Number() reads as NaN.
+ *  NaN for a figure with no digits left (empty, or separators alone). */
+export const exactNumber = (s: string): number => {
+  const t = s
+    .trim()
+    .replace(/[,\u00a0\u202f\u2009]/g, "")
+    .replace(/^\u2212/, "-")
+    .replace(/^\+/, "");
+  return t === "" ? NaN : Number(t);
 };
 
 /** The exact figure for a value that arrives as a decimal string: the string's
@@ -242,6 +277,12 @@ export const formatExactFromString = (s: string | null | undefined, fallback: nu
   const out = formatExactDecimal(trimmed ? `${int}.${trimmed}` : int);
   return out === "-0" ? "0" : out;
 };
+
+/** An amount's magnitude as the receipt keys it: the digits of its decimal string (a row's field, or a read's
+ *  raw scaled), grouped; a float at 15 digits where no string is in hand. */
+export function exactAbs(s: string | null | undefined, fallback = Number(s ?? 0)): string {
+  return formatExactFromString(s?.trim().replace(/^[-+\u2212]/, ""), Math.abs(fallback));
+}
 
 /** Move the decimal point of an integer string `places` to the left — exact
  *  string arithmetic, so the result carries every digit the raw has. */

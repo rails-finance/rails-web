@@ -31,6 +31,7 @@
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const USDC_CORE = "/ethereum/aave-v3/markets/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const MORPHO_BASE_MARKET =
@@ -117,6 +118,14 @@ const ALL_PAGES = [
   "/ethereum/pendle/markets/0x34280882267ffa6383b363e278b027be083bbe3b",
 ];
 const PAGES = process.env.PAGES ? process.env.PAGES.split(",").map((p) => p.trim()) : ALL_PAGES;
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const PAUSED_PAGES = PAGES.filter((p) => !shownRoute(p));
+if (PAUSED_PAGES.length)
+  console.log(pausedReason(`skipped ${PAUSED_PAGES.length} page(s) (${PAUSED_PAGES.join(", ")})`));
+if (PAGES.length && PAGES.length === PAUSED_PAGES.length) {
+  console.log("INCOMPLETE — every selected page is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 
 /** A page that must draw a section, waited for before the checks: the Aave
  *  reserve page reads its vaults after its head. */
@@ -209,7 +218,7 @@ function check(name, ok, detail = "") {
 
 const browser = await chromium.launch();
 
-for (const path of PAGES) {
+for (const path of PAGES.filter(shownRoute)) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
   const page = await ctx.newPage();
   const errors = [];

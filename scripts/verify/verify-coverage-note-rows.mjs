@@ -51,6 +51,7 @@
 import fs from "node:fs";
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 let failures = 0;
 function assert(cond, msg) {
@@ -1116,12 +1117,59 @@ async function base() {
   await page.close();
 }
 
+// The beta badge (app-anatomy H25, ui-jobs 1036): beside the name in a matrix row
+// and on its phone card, for the same explorers the home directory badges; the
+// legend's beta line (H23.1) stands where a badge does, and only there.
+async function beta() {
+  console.log("\n== beta badges (/coverage/ethereum, home) ==");
+  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 1800 } });
+  await page.goto(BASE + "/coverage/ethereum", { waitUntil: "networkidle" });
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('table tbody tr [data-beta-badge="coverage"]')].map((b) => ({
+      href: b.closest("tr")?.querySelector("th a")?.getAttribute("href") ?? "",
+      title: b.getAttribute("title") ?? "",
+    })),
+  );
+  const legend = await page.locator("[data-beta-legend]").count();
+  const legendTagTitle = await page
+    .locator("[data-beta-legend] [data-beta-legend-tag]")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("title")));
+  assert(rows.length > 0, `the Ethereum matrix badges its beta explorers (${rows.length})`);
+  assert(
+    rows.every((r) => /^(Not yet built|Awaiting the first on-chain instance): /m.test(r.title)),
+    "each badge's hover text names its gaps in the matrix's words",
+  );
+  assert(
+    legend === 1 && legendTagTitle.length === 1 && legendTagTitle[0] === null,
+    `one beta line in the legend, its sample pill with no hover text (${legend})`,
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.reload({ waitUntil: "networkidle" });
+  const cards = await page.locator('[data-beta-badge="coverage"]:visible').count();
+  assert(cards === rows.length, `the phone cards badge the same explorers (${cards} of ${rows.length})`);
+  await page.goto(BASE + "/", { waitUntil: "networkidle", timeout: 180000 });
+  const home = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-home-tiles] a:has([data-beta-badge="directory"])')]
+      .map((a) => a.getAttribute("href") ?? "")
+      .filter((h) => h.startsWith("/ethereum/")),
+  );
+  const matrix = rows.map((r) => r.href);
+  assert(
+    home.length === matrix.length && home.every((h) => matrix.includes(h)),
+    `the matrix badges the explorers the home directory badges (home ${home.length}, matrix ${matrix.length})`,
+  );
+  await page.close();
+}
+
 const light = await desktop("light");
 const dark = await desktop("dark");
 assert(light.seam !== dark.seam, `light and dark hairlines differ (${light.seam} vs ${dark.seam})`);
 await mobile("light");
 await comingSoon();
-await base();
+await beta();
+// /coverage/base serves the paused page while Base is in PAUSED_CHAINS.
+if (shownRoute("/coverage/base")) await base();
+else console.log(pausedReason("section base() (/coverage/base)"));
 
 await browser.close();
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);

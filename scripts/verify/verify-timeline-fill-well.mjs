@@ -31,6 +31,7 @@
 
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const ONLY = process.env.FIXTURES ? new Set(process.env.FIXTURES.split(",")) : null;
@@ -81,6 +82,11 @@ const FIXTURES = [
     expectWell: false,
   },
 ].filter((f) => !ONLY || ONLY.has(f.name));
+// Fixtures on a paused chain (PAUSED_CHAINS) serve the paused page; skip them (no api read either).
+const pausedFixtures = FIXTURES.filter((f) => !shownRoute(f.page)).map((f) => f.name);
+if (pausedFixtures.length)
+  console.log(pausedReason(`skipped ${pausedFixtures.length} fixtures (${pausedFixtures.join(", ")})`));
+const SHOWN_FIXTURES = FIXTURES.filter((f) => shownRoute(f.page));
 
 let failures = 0;
 const check = (name, cond, detail = "") => {
@@ -156,7 +162,7 @@ async function pickBelow(f) {
   return { ...first, expectWell: false };
 }
 
-for (const f of FIXTURES) {
+for (const f of SHOWN_FIXTURES) {
   if (f.below) {
     const picked = await pickBelow(f);
     f.wallet = picked.wallet;
@@ -232,26 +238,34 @@ for (const f of FIXTURES) {
   );
   await page.close();
 
-  const html = await (await fetch(`${BASE}/coverage/base`)).text();
-  check("coverage/base: served", html.length > 10000, `${html.length} bytes`);
-  for (const stale of [
-    "may still be in progress",
-    "sweeps the Pool&#x27;s own logs for it from the Pool&#x27;s first block on every request",
-    "sweeps this Pool&#x27;s own logs from its first block on every request",
-    "Because the sweep runs live rather than out of an index",
-  ]) {
+  // /coverage/base serves the paused page while Base is in PAUSED_CHAINS.
+  if (shownRoute("/coverage/base")) {
+    const html = await (await fetch(`${BASE}/coverage/base`)).text();
+    check("coverage/base: served", html.length > 10000, `${html.length} bytes`);
+    for (const stale of [
+      "may still be in progress",
+      "sweeps the Pool&#x27;s own logs for it from the Pool&#x27;s first block on every request",
+      "sweeps this Pool&#x27;s own logs from its first block on every request",
+      "Because the sweep runs live rather than out of an index",
+    ]) {
+      check(
+        `coverage/base: no "${stale.replace(/&#x27;/g, "'")}"`,
+        !html.includes(stale) && !html.includes(stale.replace(/&#x27;/g, "'")),
+      );
+    }
     check(
-      `coverage/base: no "${stale.replace(/&#x27;/g, "'")}"`,
-      !html.includes(stale) && !html.includes(stale.replace(/&#x27;/g, "'")),
+      "coverage/base: Aave V3 Base note says the history is read from the capture",
+      html.includes("reads that one wallet") && html.includes("capture"),
     );
-  }
-  check(
-    "coverage/base: Aave V3 Base note says the history is read from the capture",
-    html.includes("reads that one wallet") && html.includes("capture"),
-  );
-  check("coverage/base: the notes name the well", html.includes("says so above its timeline"));
+    check("coverage/base: the notes name the well", html.includes("says so above its timeline"));
+  } else console.log(pausedReason("coverage/base copy"));
 }
 
 await browser.close();
+// Every fixture paused: the run checked no well, so it is not a pass (a coverage/ethereum FAIL still fails).
+if (SHOWN_FIXTURES.length === 0 && pausedFixtures.length > 0 && failures === 0) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 console.log(failures ? `\n${failures} FAIL` : "\nALL PASS");
 process.exit(failures ? 1 : 0);

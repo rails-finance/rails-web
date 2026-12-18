@@ -92,6 +92,7 @@ import {
   NAMES_THE_CAP,
 } from "../lib/timeline-draw.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
@@ -192,6 +193,28 @@ const check = (name, cond, detail = "") => {
   if (!cond) failures++;
   return cond;
 };
+
+// The families whose listing sits on a chain: one in PAUSED_CHAINS serves the paused page.
+const FAMILY_ROUTES = {
+  basedollar: "/base/basedollar",
+  "aave-v3-base": "/base/aave-v3",
+  seamless: "/base/seamless",
+  "compound-v3-base": "/base/compound-v3",
+  "moonwell-base": "/base/moonwell",
+  "morpho-base": "/base/morpho",
+  "morpho-base-vaults": "/base/morpho/vaults/positions",
+};
+const PAUSED_FAMILIES = new Set(
+  Object.keys(FAMILY_ROUTES).filter(
+    (name) => !shownRoute(FAMILY_ROUTES[name]) && (!FAMILIES_FILTER || FAMILIES_FILTER.has(name)),
+  ),
+);
+if (PAUSED_FAMILIES.size)
+  console.log(pausedReason(`skipped ${PAUSED_FAMILIES.size} families (${[...PAUSED_FAMILIES].join(", ")})`));
+if (FAMILIES_FILTER && [...FAMILIES_FILTER].every((name) => PAUSED_FAMILIES.has(name))) {
+  console.log("INCOMPLETE — every selected family is on a paused chain (PAUSED_CHAINS)");
+  process.exit(2);
+}
 
 const browser = await chromium.launch();
 
@@ -1169,6 +1192,7 @@ async function verifySheetSubject(name, s) {
 /** The sheet checks of one family, gated by FAMILIES like the sweep. */
 async function verifySheet(name) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return;
+  if (PAUSED_FAMILIES.has(name)) return;
   console.log(`\n── ${name}: the event sheet (ui-jobs 330) ──────────────`);
   for (const s of SHEET_SUBJECTS[name] ?? []) await verifySheetSubject(name, s);
 }
@@ -1191,6 +1215,7 @@ async function verifySheet(name) {
  *  fact from a sweep that did not. */
 async function verifyFamily(name, opts) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return null;
+  if (PAUSED_FAMILIES.has(name)) return null;
   const before = failures;
   try {
     return await verifyFamilyOnce(name, opts);
@@ -2506,6 +2531,7 @@ async function idInsideACollapsedRun(positionPath) {
 
 async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return;
+  if (PAUSED_FAMILIES.has(name)) return;
   if (!subject) {
     check(`${name} · own: the generic block found a subject to go on from`, false);
     return;

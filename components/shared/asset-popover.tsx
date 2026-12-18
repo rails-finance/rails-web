@@ -54,6 +54,7 @@ import { usesWords, viaName, withVia } from "@/lib/shared/asset-via";
 import { viaForPathname, viaValue } from "@/lib/shared/asset-via-links";
 import { pendleMarketOfPt, type PtMarket } from "@/lib/pendle/pt-markets";
 import { pendleMarketHref } from "@/lib/pendle/routes";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 const WORDS = {
   about: (symbol: string) => `About ${symbol}`,
@@ -211,13 +212,16 @@ function AssetPanelBody({
  *  other token (a Spectra PT included). */
 function PendleMarketLine({ chain, contract }: { chain: ChainId; contract: string }) {
   const [m, setM] = useState<PtMarket | null>(null);
+  // A fixture page reads none of the panel's lists: no line.
+  const fixture = usePageFixture() != null;
   useEffect(() => {
+    if (fixture) return;
     let live = true;
     void pendleMarketOfPt(chain, contract).then((x) => live && setM(x));
     return () => {
       live = false;
     };
-  }, [chain, contract]);
+  }, [chain, contract, fixture]);
   if (!m) return null;
   const href = pendleMarketHref(m.market);
   return (
@@ -245,8 +249,9 @@ export function useAssetPageHref(symbol: string, address?: string): string | nul
   const pathname = usePathname();
   const contract = address ?? getTokenAddress(symbol, pageChain) ?? (symbol === "ETH" ? NATIVE : null);
   const [href, setHref] = useState<string | null>(null);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (!contract) return;
+    if (!contract || fixture) return;
     let live = true;
     loadAssetPrices().then((list) => {
       if (!live || !list) return;
@@ -265,7 +270,7 @@ export function useAssetPageHref(symbol: string, address?: string): string | nul
     return () => {
       live = false;
     };
-  }, [pageChain, contract, pathname]);
+  }, [pageChain, contract, pathname, fixture]);
   return href;
 }
 
@@ -287,8 +292,12 @@ function AssetPageRow({ chain, contract, symbol }: { chain: ChainId; contract: s
   // BOLD on Ethereum states its Curve BOLD/USDC price (ui-jobs 746b).
   const bold = chain === MAINNET_CHAIN_ID && contract.toLowerCase() === TOKEN_ADDRESSES.BOLD;
   // Read only once the list says the token has no stored price.
+  // On a fixture page the list is not read, so `listed` stays false and the
+  // BOLD price is not read either.
+  const fixture = usePageFixture() != null;
   const boldPrice = useBoldPrice(bold && listed && !row && unpriced ? undefined : null);
   useEffect(() => {
+    if (fixture) return;
     let live = true;
     loadAssetPrices().then((list) => {
       if (!live) return;
@@ -300,7 +309,7 @@ function AssetPageRow({ chain, contract, symbol }: { chain: ChainId; contract: s
     return () => {
       live = false;
     };
-  }, [chain, contract, value]);
+  }, [chain, contract, value, fixture]);
   if (!row && unpriced) {
     const open = withVia(assetHref(chain, contract.toLowerCase()), value, `${pathname}${search}`);
     return (

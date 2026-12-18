@@ -18,6 +18,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
+import { RailsGlyphFull } from "@/components/nav/rails-glyph";
 import { protocolForSession, POSITION_NOUN, protocolIconSrc } from "@/lib/shared/protocols";
 import { protocolGlyph, type Glyph } from "@/components/icons/protocol-glyphs";
 import { CHAINS, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -270,27 +271,12 @@ export async function renderPositionCard(model: PositionCardModel): Promise<Imag
           <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: "0.01em" }}>{label}</span>
           {chainWord && <span style={{ fontSize: 22, fontWeight: 500, color: MUTED, marginTop: 6 }}>{chainWord}</span>}
         </div>
-        {/* The Rails mark, top-right — the same three-stroke geometry
+        {/* The Rails glyph, top-right — the same geometry
             scripts/generate-og.mjs's static cards draw, so the live card and
             the static fallback carry one brand. The address goes bottom-right
             instead, where a reader looks last for where to go. */}
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <svg width={44} height={44} viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              fill="#fff"
-              fillOpacity={0.85}
-              d="M 79.763 159.671 L 111.637 159.671 L 52.168 41.625 L 20.295 41.625 L 79.763 159.671 Z"
-            />
-            <path
-              fill="#fff"
-              fillOpacity={0.85}
-              d="M 98.578 97.056 L 130.451 97.056 L 105.044 47.853 L 73.171 47.853 L 98.578 97.056 Z"
-            />
-            <path
-              fill="#fff"
-              d="M 148.892 142.388 L 180.766 142.388 L 155.359 93.185 L 123.486 93.185 L 148.892 142.388 Z"
-            />
-          </svg>
+          <RailsGlyphFull width={46} height={34} />
           <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: "0.025em" }}>Rails</span>
         </div>
       </div>

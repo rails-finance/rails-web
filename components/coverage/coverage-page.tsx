@@ -7,6 +7,7 @@ import {
   COVERAGE_NOTES,
   EXPLORERS_WITHOUT_LISTING,
   VIEW_NOTES,
+  betaNotes,
   cellFor,
   coverageExplorers,
   coverageRows,
@@ -18,6 +19,7 @@ import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ChainToggleLinks } from "@/components/shared/chain-toggle";
 import { InfoDisclosure } from "@/components/shared/info-disclosure";
 import { HistoryTag, HistoryLegendTag } from "@/components/shared/history-tag";
+import { BetaBadge, BetaLegendTag } from "@/components/shared/beta-badge";
 import { HISTORY_FROM_DATE, HISTORY_NONE } from "@/lib/shared/history-tier";
 import { DepthMatrix } from "@/components/coverage/depth-matrix";
 import { CapabilityPill } from "@/components/coverage/capability-sheet";
@@ -152,6 +154,10 @@ export function CoveragePage({ chainId }: { chainId: ChainId }) {
   const liveExceptions = listingExceptions.filter((p) => p.history !== "none" && p.listing === "live");
   const listedExceptions = listingExceptions.filter((p) => p.history !== "none" && p.listing === undefined);
   const kinds = new Set(coverageExplorers(chainId).map((p) => p.history));
+  // The beta line joins the legend while an explorer on this chain wears the
+  // badge (ui-jobs 1036); the notes are the ones the matrix's badges read.
+  const notes = betaNotes();
+  const betaHere = coverageExplorers(chainId).some((p) => p.id in notes);
   // A vault is still never a row in the matrix — but the PROTOCOL whose factory
   // deployed it is, and that is where the vaults live now (rails-ops decision
   // 0028). So this page has no Vaults section beneath the matrix: Morpho Blue
@@ -224,6 +230,7 @@ export function CoveragePage({ chainId }: { chainId: ChainId }) {
                     <span className="font-semibold text-foreground">{p.label}</span>
                   </Link>
                   {p.history && <HistoryTag id={p.id} />}
+                  {notes[p.id] && <BetaBadge note={notes[p.id]} placement="coverage" />}
                 </div>
                 <p className="text-xs text-rb-500 mt-1">{p.desc}</p>
                 {included.length > 0 ? (
@@ -269,9 +276,10 @@ export function CoveragePage({ chainId }: { chainId: ChainId }) {
         </div>
       </section>
 
-      {/* ── The history legend (decisions 0061 and 0063), under the matrix
-            wherever an explorer on this chain wears a tag: one line per kind. ── */}
-      {(kinds.has("none") || kinds.has("from-date")) && (
+      {/* ── The legend under the matrix, wherever an explorer on this chain
+            wears a tag: one line per kind of history tag (decisions 0061 and
+            0063), and one for the beta badge (ui-jobs 1036). ── */}
+      {(kinds.has("none") || kinds.has("from-date") || betaHere) && (
         <section className="max-w-7xl mx-auto px-4 md:px-6 pb-12" data-anatomy="H23.1" data-history-legend="">
           <div className="flex max-w-3xl flex-col gap-3 rounded-xl border border-rb-200 px-4 py-3 dark:border-rb-700">
             {kinds.has("none") && (
@@ -286,6 +294,14 @@ export function CoveragePage({ chainId }: { chainId: ChainId }) {
               <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-baseline sm:gap-3" data-history-legend-kind="from-date">
                 <HistoryLegendTag kind="from-date" />
                 <p className="text-sm text-foreground">{HISTORY_FROM_DATE.legend}</p>
+              </div>
+            )}
+            {betaHere && (
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-baseline sm:gap-3" data-beta-legend="">
+                <BetaLegendTag />
+                <p className="text-sm text-foreground">
+                  Each of these explorers has a capability not yet built or awaiting its first on-chain instance.
+                </p>
               </div>
             )}
           </div>

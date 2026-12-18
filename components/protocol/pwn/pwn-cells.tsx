@@ -34,7 +34,7 @@ import {
   type PwnCoords,
 } from "@/lib/pwn/event-provenance";
 import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib/pwn/economics";
-import { formatNumber } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PwnEvent } from "@/lib/pwn/explainer-clauses";
@@ -56,6 +56,8 @@ export interface PwnCellsProps {
 
 /** Matches the explainer's echo keys (lib/pwn/explainer-clauses.tsx `fmt`). */
 const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Number(human)));
+/** The receipt's key for an amount: the row's decimal string. */
+const exact = (human?: string): string => (human == null ? "—" : exactAbs(human));
 
 /** "2024-06-15 10:21 UTC" — the deadline's exact moment, for its tip and receipt. */
 const utcMinute = (v: string): string =>
@@ -161,11 +163,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
 
   if (ctx.collateralSymbol && !ledgerCells) {
     const nftValue = isNft && ctx.collateralId != null ? `#${shortTokenId(ctx.collateralId)}` : null;
-    const collValue = nftValue ?? fmt(ctx.collateralAmount);
     stats.push({
       label: STATE_LABEL[state],
-      value: collValue,
-      display: nftValue ?? `${collValue} ${ctx.collateralSymbol}`,
+      value: nftValue ?? exact(ctx.collateralAmount),
+      display: nftValue ?? `${fmt(ctx.collateralAmount)} ${ctx.collateralSymbol}`,
       symbol: ctx.collateralSymbol,
       prov:
         state === "claimed"
@@ -181,7 +182,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
   if (ctx.creditSymbol) {
     stats.push({
       label: "Credit · principal",
-      value: fmt(ctx.creditAmount),
+      value: exact(ctx.creditAmount),
       display: `${fmt(ctx.creditAmount)} ${ctx.creditSymbol}`,
       symbol: ctx.creditSymbol,
       prov: creditAdvancedProv(ctx.creditSymbol, coords),
@@ -208,7 +209,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
       const a = ctx.accrued;
       stats.push({
         label: a.basis === "paid" ? "Repaid · principal + interest" : "Owed · at the deadline",
-        value: fmt(r.amount),
+        value: exact(r.amount),
         display: `${fmt(r.amount)} ${ctx.creditSymbol}`,
         symbol: ctx.creditSymbol,
         prov: r.prov,
@@ -218,7 +219,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
     } else {
       stats.push({
         label: "Repay · total",
-        value: fmt(ctx.loanRepayAmount),
+        value: exact(ctx.loanRepayAmount),
         display: ctx.loanRepayAmount != null ? `${fmt(ctx.loanRepayAmount)} ${ctx.creditSymbol}` : undefined,
         symbol: ctx.creditSymbol,
         prov: repayAmountProv(ctx.creditSymbol, coords),
@@ -245,7 +246,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
     if (interest > 0)
       stats.push({
         label: "Interest · fixed",
-        value: formatNumber(interest),
+        value: exactAbs(decimalSub(ctx.loanRepayAmount, ctx.creditAmount), interest),
         display: `${formatNumber(interest)} ${ctx.creditSymbol}`,
         symbol: ctx.creditSymbol,
         prov: positionInterestProv(ctx.creditSymbol, ctx.version),

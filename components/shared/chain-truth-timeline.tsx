@@ -183,8 +183,9 @@ const TX_HASH_IN_ID = /0x[0-9a-f]{64}/i;
 /** Query params that name the SUBJECT rather than the view — see
  *  `subjectQuery` in the body. View-state params (`order`, `hide`, `from`…)
  *  are deliberately not here: an event link points at one fact, not at a
- *  filtered list. */
-const SUBJECT_PARAMS = ["market", "epoch", "loan"] as const;
+ *  filtered list. `fixture` names the made-up data a dev page reads
+ *  (lib/lido/history-fixture.ts), so a link off a fixture page stays on it. */
+const SUBJECT_PARAMS = ["market", "epoch", "loan", "fixture"] as const;
 
 /** Click the card's own header toggle if its detail panel isn't already
  *  open — the DOM fallback for opening a card whose `persistKey` prefix this

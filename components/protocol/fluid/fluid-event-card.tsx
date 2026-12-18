@@ -26,6 +26,7 @@ import { fluidSheet, useFluidSheetFacts } from "./fluid-sheet";
 import { FluidEventExplainer, fluidLearnMoreContent } from "./fluid-event-explainer";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { fluidMintContent } from "@/lib/shared/learn-more-content";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 
 export interface FluidEventCardProps {
   event: FluidEvent;
@@ -118,8 +119,8 @@ export function FluidEventCard({ event, isLast, eventNumber, siblings, openedBy 
   const warningLegs = ((): SpineWarningLeg[] | undefined => {
     if (!isLiq) return undefined;
     const legs: SpineWarningLeg[] = [];
-    const seized = Number(ctx.liqSupplyBefore ?? "0") - Number(ctx.liqSupplyAfter ?? "0");
-    const cleared = Number(ctx.liqBorrowBefore ?? "0") - Number(ctx.liqBorrowAfter ?? "0");
+    const seized = settledImpact(ctx.liqSupplyBefore ?? "0", ctx.liqSupplyAfter ?? "0")?.value ?? NaN;
+    const cleared = settledImpact(ctx.liqBorrowBefore ?? "0", ctx.liqBorrowAfter ?? "0")?.value ?? NaN;
     if (Number.isFinite(seized) && seized > 0)
       legs.push({
         label: FLUID_HEAD_WORDS.legSeized,

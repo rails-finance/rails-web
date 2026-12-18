@@ -32,10 +32,10 @@ import {
   CLASS_CSS,
   CLASS_META,
   classifyValue,
-  entryKey,
   LadderModal,
   locateEntries,
   provInspector,
+  pinnedTargets,
   provTraced,
   ProvReceipt,
   receiptLabel,
@@ -43,6 +43,7 @@ import {
   type ProvReceiptEntry,
 } from "./provenance";
 import { involvedClasses } from "@/lib/shared/prov-class";
+import { sameTargets, type LocatedTargets } from "@/lib/shared/receipt-key";
 import { LADDER_TITLE } from "@/lib/shared/prov-class-words";
 import { useParams, usePathname } from "next/navigation";
 import { setProvPreference, useProvPreference } from "@/lib/shared/prov-preference";
@@ -149,9 +150,27 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   // While pinned, the figure holds the locator pill on every rendered
   // instance — the value and its popover read as the two ends of one
   // selection.
+  // The key is read again as the registry changes: a figure naming no token
+  // takes its twin's symbol once the twin registers (a card opened after the
+  // pick). The pill moves only where the key or its instances changed, and
+  // only the first locate scrolls.
   useEffect(() => {
-    const { registry, key } = pin;
-    return locateEntries(() => registry.getEntries().filter((x) => entryKey(x) === key));
+    const { registry, entry } = pin;
+    let shown: LocatedTargets | null = null;
+    let release = () => {};
+    const locate = () => {
+      const next = pinnedTargets(registry, entry);
+      if (sameTargets(shown, next)) return;
+      release();
+      release = locateEntries(() => next.entries, { scroll: shown == null });
+      shown = next;
+    };
+    locate();
+    const unsubscribe = registry.subscribe(locate);
+    return () => {
+      unsubscribe();
+      release();
+    };
   }, [pin]);
 
   // Anchor to the clicked value; below it when there's room, above when not,
@@ -280,7 +299,7 @@ export function ReceiptCard({
           sheds the head's name clause). One card holds all the information,
           so the popover renders at its final height and never re-anchors. */}
       <div className="prov-inspect-body">
-        <ProvReceipt info={e.info} value={e.value} display={e.display} source={e.source} />
+        <ProvReceipt info={e.info} value={e.value} display={e.display} symbol={e.symbol} source={e.source} />
       </div>
       {ladderOpen && <LadderModal onClose={() => setLadderOpen(false)} />}
     </>

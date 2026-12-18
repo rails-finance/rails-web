@@ -58,7 +58,7 @@ import {
   liquidationProv,
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
-import { formatExact, formatNumber } from "@/lib/utils/format";
+import { exactAbs, formatNumber } from "@/lib/utils/format";
 import {
   fmtColl,
   fmtHealth,
@@ -72,9 +72,12 @@ import { LinkedAddress } from "@/components/shared/linked-address";
 
 /** A delta's receipt value, as the shared row keys it (chainTruthDeltaValue in
  *  chain-truth-event.tsx, a client module): the event page's server-side title
- *  reads this file's first sentence (lib/llamalend/explorer.ts). */
-const deltaValue = (value: number, labeled: boolean): string =>
-  `${labeled ? "" : value < 0 ? "−" : "+"}${formatExact(Math.abs(value))}`;
+ *  reads this file's first sentence (lib/llamalend/explorer.ts). The digits are
+ *  the field's decimal string (`exactAbs`), as the sheet keys the same figure. */
+const deltaValue = (field: string | null | undefined, labeled: boolean): string => {
+  const value = Number(field ?? 0);
+  return `${labeled ? "" : value < 0 ? "−" : "+"}${exactAbs(field)}`;
+};
 
 /** A balance below this is arithmetic dust, not a real leg. Mirrors economics.ts. */
 const DUST = 1e-12;
@@ -167,7 +170,7 @@ export function llamalendEventSlots(
     <Fig
       echo
       info={collateralDeltaProv(collSym, ctx.eventType, coords, ctx.raw?.collateralDelta)}
-      value={deltaValue(Number(ctx.collateralDelta ?? 0), true)}
+      value={deltaValue(ctx.collateralDelta, true)}
       symbol={collSym}
     >
       {fmtAbs(ctx.collateralDelta)} {collSym}
@@ -177,7 +180,7 @@ export function llamalendEventSlots(
     <Fig
       echo
       info={debtDeltaProv(debtSym, ctx.eventType, coords, ctx.raw?.debtDelta)}
-      value={deltaValue(Number(ctx.debtDelta ?? 0), true)}
+      value={deltaValue(ctx.debtDelta, true)}
       symbol={debtSym}
     >
       {fmtAbs(ctx.debtDelta)} {debtSym}
@@ -188,7 +191,7 @@ export function llamalendEventSlots(
     <Fig
       echo
       info={afterImageProv(collSym, "collateral", coords, ctx.raw?.collateralAfter)}
-      value={fmtAbs(ctx.collateralAfter)}
+      value={exactAbs(ctx.collateralAfter)}
       symbol={collSym}
     >
       {fmtAbs(ctx.collateralAfter)} {collSym}
@@ -198,7 +201,7 @@ export function llamalendEventSlots(
     <Fig
       echo
       info={afterImageProv(debtSym, "debt", coords, ctx.raw?.debtAfter)}
-      value={fmtAbs(ctx.debtAfter)}
+      value={exactAbs(ctx.debtAfter)}
       symbol={debtSym}
     >
       {fmtAbs(ctx.debtAfter)} {debtSym}
@@ -338,7 +341,7 @@ function liquidationSlots(
     <Fig
       echo
       info={liquidationProv("debt", debtSym, role, coords, ctx.raw?.debtDelta)}
-      value={deltaValue(Number(ctx.debtDelta ?? 0), false)}
+      value={deltaValue(ctx.debtDelta, false)}
       symbol={debtSym}
     >
       {fmtAbs(ctx.debtDelta)} {debtSym}
@@ -348,7 +351,7 @@ function liquidationSlots(
     <Fig
       echo
       info={liquidationProv("collateral", collSym, role, coords, ctx.raw?.collateralDelta)}
-      value={deltaValue(Number(ctx.collateralDelta ?? 0), false)}
+      value={deltaValue(ctx.collateralDelta, false)}
       symbol={collSym}
     >
       {fmtAbs(ctx.collateralDelta)} {collSym}

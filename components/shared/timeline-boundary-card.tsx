@@ -28,6 +28,7 @@
 // No colour of Rails's own choosing: the paper/dark tokens the rows use.
 
 import { RevealTip } from "@/components/shared/reveal-tip";
+import { exactNumber } from "@/lib/utils/format";
 import { useState } from "react";
 import { EventCard } from "@/components/shared/event-card";
 import { SpineColumn } from "@/components/shared/spine-column";
@@ -267,7 +268,7 @@ export function TimelineBoundaryCard({ boundary: b, protocolKey, csvExport, isLa
         >
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm tabular-nums">
             {(b.state as NonNullable<typeof b.state>).map((l, i) => {
-              const v = Number(l.value);
+              const v = exactNumber(l.value);
               const f = Number.isFinite(v) ? formatCompactTitled(Math.abs(v)) : { display: l.value, title: l.value };
               return (
                 <div key={`${i}:${l.label}`} className="contents">

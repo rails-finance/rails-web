@@ -416,3 +416,42 @@ export const LIDO_LEARN_MORE: LearnMoreContent = {
     { label: "Lido documentation", url: "https://docs.lido.fi" },
   ],
 };
+
+/** The wallet's history (lib/lido/history.ts, components/protocol/lido/lido-history.tsx). */
+export const HISTORY = {
+  title: "History",
+  /** Over a fixture's page (lib/lido/history-fixture.ts). */
+  fixture: "Fixture data: this wallet is made up, to show its history before Rails serves Lido's.",
+  /** The toolbar's leading words. */
+  leading: "stETH and wstETH transfers",
+  empty: "No stETH or wstETH transfer names this wallet.",
+  incomplete: "Rails is still indexing Lido, so this wallet's history is not shown yet.",
+  truncated: (shown: number) => `This list holds this wallet's newest ${shown.toLocaleString("en-US")} transfers.`,
+  beforeShares: (when: string) =>
+    `Before ${when}, stETH logged each transfer's amount without its shares, so those rows show the logged stETH amount, valued one-for-one in ETH, and no share figure.`,
+  /** Where stETH's share logs start: block 14,860,275, mined 2022-05-28T12:29:25Z. */
+  sharesFrom: "28 May 2022",
+  kind: {
+    staked: "Staked",
+    wrapped: "Wrapped",
+    "staked-wrapped": "Staked and wrapped",
+    unwrapped: "Unwrapped",
+    queued: "Sent to the withdrawal queue",
+    received: "Received",
+    sent: "Sent",
+    self: "Transfer to self",
+  } as const,
+  /** A row's leg in the spine's spoken label: "0.25 wstETH sent". */
+  leg: {
+    staked: "staked",
+    wrapped: "wrapped",
+    "staked-wrapped": "staked and wrapped",
+    unwrapped: "unwrapped",
+    queued: "sent to the withdrawal queue",
+    received: "received",
+    sent: "sent",
+    self: "transferred to itself",
+  } as const,
+  worth: "worth",
+  cells: { amount: "Amount", shares: "stETH shares", eth: "Worth in ETH" },
+};

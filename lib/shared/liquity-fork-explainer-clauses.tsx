@@ -103,8 +103,10 @@ import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import {
   FORK_RATE_PILL_EVENTS,
   forkDebtMove,
+  forkDebtMoveExact,
   forkDebtMoveOps,
   forkCollMove,
+  forkCollMoveExact,
   forkCollMoveOps,
   forkRedistArrival,
   forkAmount,
@@ -114,7 +116,14 @@ import {
 } from "@/lib/shared/liquity-fork-ops";
 import { formatDate } from "@/lib/date";
 import { clause, eventClauses, splitLead, type ClauseInput, type EventProseSlots } from "@/lib/shared/explainer-prose";
-import { formatExact, formatNumber, formatUsdValue, formatPrice, indefiniteArticle } from "@/lib/utils/format";
+import {
+  exactAbs,
+  formatExact,
+  formatNumber,
+  formatUsdValue,
+  formatPrice,
+  indefiniteArticle,
+} from "@/lib/utils/format";
 import { forkLiquidationCleared } from "@/components/protocol/liquity-fork/liquity-fork-forensics";
 import {
   liquityForkStateFigures,
@@ -282,7 +291,7 @@ function redistClauses(
   const coll = ctx.collateralSymbol;
   const figOf = (leg: "debt" | "coll", n: number, text: string, sym: string) =>
     b.redistProv ? (
-      <Fig info={b.redistProv(coords, { leg, amount: text })} value={chainTruthDeltaValue(n, true)} symbol={sym}>
+      <Fig info={b.redistProv(coords, { leg, amount: text })} value={chainTruthDeltaValue(n, true, text)} symbol={sym}>
         {leg === "coll" ? forkCollAmount(n) : forkAmount(n)} {sym}
       </Fig>
     ) : (
@@ -455,7 +464,7 @@ function eventSlots(
   const collDeltaFig = () => (
     <Fig
       info={b.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll)}
-      value={chainTruthDeltaValue(collDelta, deltaLabeled)}
+      value={chainTruthDeltaValue(collDelta, deltaLabeled, forkCollMoveExact(ctx))}
       symbol={coll}
     >
       {forkCollAmount(Math.abs(collDelta))} {coll}
@@ -464,7 +473,7 @@ function eventSlots(
   const debtDeltaFig = () => (
     <Fig
       info={b.debtDeltaProv(coords, forkDebtMoveOps(ctx), ctx.origin?.debt)}
-      value={chainTruthDeltaValue(debtMove, deltaLabeled)}
+      value={chainTruthDeltaValue(debtMove, deltaLabeled, forkDebtMoveExact(ctx))}
       symbol={debt}
     >
       <AmountText value={Math.abs(debtMove)} /> {debt}
@@ -475,12 +484,12 @@ function eventSlots(
   // (the token rides as an icon), so the echo key's
   // symbol part is empty — build these WITHOUT a symbol.
   const collAfterFig = () => (
-    <Fig info={b.collAfterProv(coords, ctx.origin?.coll)} value={fmtColl(ctx.collAfter)}>
+    <Fig info={b.collAfterProv(coords, ctx.origin?.coll)} value={exactAbs(ctx.collAfter)}>
       {fmtColl(ctx.collAfter)} {coll}
     </Fig>
   );
   const debtAfterFig = () => (
-    <Fig info={b.debtAfterProv(coords, ctx.origin?.debt)} value={fmtNum(ctx.debtAfter)}>
+    <Fig info={b.debtAfterProv(coords, ctx.origin?.debt)} value={exactAbs(ctx.debtAfter)}>
       {fmtNum(ctx.debtAfter)} {debt}
     </Fig>
   );
@@ -512,7 +521,7 @@ function eventSlots(
     hasFee ? (
       <Fig
         info={b.upfrontFeeProv(coords, { fee: ctx.operation!.debtUpfrontFee })}
-        value={fmtNum(ctx.operation!.debtUpfrontFee)}
+        value={exactAbs(ctx.operation!.debtUpfrontFee)}
       >
         {fmtNum(ctx.operation!.debtUpfrontFee)} {debt}
       </Fig>
@@ -533,7 +542,7 @@ function eventSlots(
           redist: ctx.operation!.debtFromRedist,
           batched: ctx.operation!.accruedIncludesBatchFees,
         })}
-        value={fmtNum(accrued)}
+        value={exactAbs(accrued)}
       >
         {fmtNum(accrued)} {debt}
       </Fig>
@@ -554,10 +563,7 @@ function eventSlots(
   const red = ctx.redemption;
   const redFeeFig = () =>
     red != null && Number(red.feeKeptColl) > 0 ? (
-      <Fig
-        info={b.redemptionFeeKeptProv(coords, { fee: red.feeKeptColl })}
-        value={forkFeeAmount(Number(red.feeKeptColl))}
-      >
+      <Fig info={b.redemptionFeeKeptProv(coords, { fee: red.feeKeptColl })} value={exactAbs(red.feeKeptColl)}>
         {forkFeeAmount(Number(red.feeKeptColl))} {coll}
       </Fig>
     ) : null;
@@ -565,7 +571,7 @@ function eventSlots(
     red != null ? (
       <Fig
         info={b.redemptionActProv(coords, { actual: red.actual, attempted: red.attempted })}
-        value={fmtNum(red.actual)}
+        value={exactAbs(red.actual)}
       >
         {fmtNum(red.actual)} {debt}
       </Fig>
@@ -1222,7 +1228,7 @@ function eventSlots(
                     shares: br.troveShares,
                     totalShares: br.totalShares,
                   })}
-                  value={fmtNum(br.troveFee)}
+                  value={exactAbs(br.troveFee)}
                 >
                   {fmtNum(br.troveFee)} {debt}
                 </Fig>{" "}
@@ -1391,7 +1397,7 @@ function liquidationRoute(
   const spFig = (
     <Fig
       info={b.liquidationLegProv(coords, { leg: "offset", amount: liq.debtOffsetBySP })}
-      value={fmtNum(liq.debtOffsetBySP)}
+      value={exactAbs(liq.debtOffsetBySP)}
     >
       {fmtNum(liq.debtOffsetBySP)} {debt}
     </Fig>
@@ -1399,7 +1405,7 @@ function liquidationRoute(
   const redistFig = (
     <Fig
       info={b.liquidationLegProv(coords, { leg: "redistributed", amount: liq.debtRedistributed })}
-      value={fmtNum(liq.debtRedistributed)}
+      value={exactAbs(liq.debtRedistributed)}
     >
       {fmtNum(liq.debtRedistributed)} {debt}
     </Fig>
@@ -1473,7 +1479,7 @@ function liquidationSurplus(
           {
             <Fig
               info={b.liquidationLegProv(coords, { leg: "surplus", amount: liq.collSurplus })}
-              value={fmtColl(liq.collSurplus)}
+              value={exactAbs(liq.collSurplus)}
             >
               {fmtColl(liq.collSurplus)} {coll}
             </Fig>

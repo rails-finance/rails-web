@@ -10,6 +10,7 @@
 // name null and the pill shows the short address.
 
 import { useEffect, useState } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 const ADDR_RE = /^0x[0-9a-f]{40}$/;
 
@@ -64,7 +65,9 @@ async function flush() {
  */
 export function useEnsName(address: string | null | undefined): string | null {
   const key = address?.toLowerCase() ?? "";
-  const valid = ADDR_RE.test(key);
+  // A fixture page's addresses are made up: no name, and no request.
+  const fixture = usePageFixture() != null;
+  const valid = !fixture && ADDR_RE.test(key);
   const [name, setName] = useState<string | null>(() => (valid ? (cache.get(key) ?? null) : null));
 
   useEffect(() => {

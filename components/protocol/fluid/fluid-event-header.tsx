@@ -29,6 +29,7 @@ import {
   type FluidCoords,
 } from "@/lib/fluid/event-provenance";
 import { pairLabel } from "@/lib/fluid/asset-catalog";
+import { settledImpact } from "@/lib/fluid/liquidation-impact";
 
 export interface FluidEventHeaderProps {
   actionLabel: string;
@@ -92,22 +93,24 @@ export function useFluidHeadSpec({
 
   if (isLiq) {
     // Per-position impact: the difference of the row's own settled boundary
-    // reads (before − after per leg) — labelled magnitudes, the label carries
-    // the direction.
-    const seized = Number(ctx.liqSupplyBefore ?? "0") - Number(ctx.liqSupplyAfter ?? "0");
-    const cleared = Number(ctx.liqBorrowBefore ?? "0") - Number(ctx.liqBorrowAfter ?? "0");
-    if (Number.isFinite(seized) && seized > 0)
+    // reads (before − after per leg, on their decimal strings) — labelled
+    // magnitudes, the label carries the direction.
+    const seized = settledImpact(ctx.liqSupplyBefore ?? "0", ctx.liqSupplyAfter ?? "0");
+    const cleared = settledImpact(ctx.liqBorrowBefore ?? "0", ctx.liqBorrowAfter ?? "0");
+    if (seized && seized.value > 0)
       deltas.push({
-        value: seized,
+        value: seized.value,
+        raw: seized.exact,
         symbol: supplySym,
         address: supplyAddr,
         label: "Seized",
         tone: "caution",
         prov: liqImpactProv("collateral", supplySym, coords),
       });
-    if (Number.isFinite(cleared) && cleared > 0)
+    if (cleared && cleared.value > 0)
       deltas.push({
-        value: cleared,
+        value: cleared.value,
+        raw: cleared.exact,
         symbol: borrowSym,
         address: borrowAddr,
         label: "Cleared",
@@ -123,6 +126,7 @@ export function useFluidHeadSpec({
         symbol: supplySym,
         address: supplyAddr,
         prov: colDeltaProv(supplySym, coords, ctx.raw?.colAmt),
+        raw: ctx.colDelta,
       });
     const debt = Number(ctx.debtDelta ?? "0") || 0;
     if (debt !== 0)
@@ -131,6 +135,7 @@ export function useFluidHeadSpec({
         symbol: borrowSym,
         address: borrowAddr,
         prov: debtDeltaProv(borrowSym, coords, ctx.raw?.debtAmt),
+        raw: ctx.debtDelta,
       });
   }
 

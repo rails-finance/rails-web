@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { fetchIndexProgress, fetchIndexStatus } from "@/lib/api/fetch-index";
 import { listingMetadata } from "@/lib/shared/page-metadata";
-import { CHAINS } from "@/lib/shared/chains";
+import { CHAINS, isShownChain } from "@/lib/shared/chains";
 import { isLaunchedChain } from "@/lib/shared/protocols";
 import { StatusBoard, type StatusSource, type StatusView } from "@/components/status/status-board";
 
@@ -16,7 +16,8 @@ import { StatusBoard, type StatusSource, type StatusView } from "@/components/st
 
 export const revalidate = 60;
 
-const chainBySlug = (slug: string) => Object.values(CHAINS).find((c) => c.slug === slug);
+// A chain the site does not show has no status page (PAUSED_CHAINS); proxy.ts serves it paused.
+const chainBySlug = (slug: string) => Object.values(CHAINS).find((c) => c.slug === slug && isShownChain(c.id));
 
 function viewOf(slug: string): StatusView | null {
   if (slug === "prices") return { kind: "prices" };
@@ -25,7 +26,12 @@ function viewOf(slug: string): StatusView | null {
 }
 
 export function generateStaticParams() {
-  return [...Object.values(CHAINS).map((c) => ({ view: c.slug })), { view: "prices" }];
+  return [
+    ...Object.values(CHAINS)
+      .filter((c) => isShownChain(c.id))
+      .map((c) => ({ view: c.slug })),
+    { view: "prices" },
+  ];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ view: string }> }): Promise<Metadata> {

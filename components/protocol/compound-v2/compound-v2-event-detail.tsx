@@ -22,6 +22,8 @@
 import type { CompoundV2Context } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
 import {
+  chainTruthDeltaValue,
+  compactAmount,
   reconstructTransition,
   type ChainTruthStat,
   type ChainTruthTransition,
@@ -221,7 +223,9 @@ export function useCompoundV2Cells({ ctx, txHash, blockNumber, wallet, eventId, 
     if (ctx.seizeTokens != null) {
       stats.push({
         label: "Collateral seized",
-        value: fmt(ctx.seizeTokens),
+        // The head's exact figure (chainTruthDeltaValue), shown as before.
+        value: chainTruthDeltaValue(Number(ctx.seizeTokens), true, ctx.seizeTokens),
+        display: compactAmount(fmt(ctx.seizeTokens)),
         symbol: collCSym,
         prov: seizeTokensProv(collCSym, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx)),
       });

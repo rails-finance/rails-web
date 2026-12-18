@@ -13,7 +13,7 @@ import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
-import { formatExact } from "@/lib/utils/format";
+import { exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
 import { exactDebtAfter, exactDebtBefore } from "@/lib/liquity/utils/interest-calculator";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
@@ -342,20 +342,39 @@ export function redistArrivalProv(
   };
 }
 
-/** The header's collateral-change receipt identity. */
-export function collChangeProv(ctx: LiquityContext, coords?: EventCoords): ChangeProv | undefined {
+/** The header's collateral-change receipt identity. `opts.actOnly`: the
+ *  operation's move alone, as the sheet's event row states it beside its
+ *  Redistribution row. */
+export function collChangeProv(
+  ctx: LiquityContext,
+  coords?: EventCoords,
+  opts: { actOnly?: boolean } = {},
+): ChangeProv | undefined {
   const { troveOperation, stateAfter, stateBefore } = ctx;
   if (!stateAfter || !stateBefore) return undefined;
   const collSym = ctx.collateralType ?? "collateral";
   // On an adjust, a redistribution the touch applied is its own figure
   // (redistArrivalProv), so the change is the owner's act.
-  const actOnly = liquityRedistOnAdjust(ctx) != null;
+  const actOnly = (opts.actOnly && troveOperation != null) || liquityRedistOnAdjust(ctx) != null;
   const change = troveOperation
     ? troveOperation.collChangeFromOperation + (actOnly ? 0 : troveOperation.collIncreaseFromRedist)
     : stateAfter.coll - stateBefore.coll;
+  // The key is the log's integers summed where the index delivers them; the float where it does not.
+  const raw = troveOperation?.raw;
+  const parts = troveOperation
+    ? [raw?.collChangeFromOperation, ...(actOnly ? [] : [raw?.collIncreaseFromRedist])]
+    : [stateAfter.raw?.coll, stateBefore.raw?.coll];
+  const exact = parts.every((p) => p != null && /^-?\d+$/.test(p))
+    ? troveOperation
+      ? parts.reduce((a, p) => a + BigInt(p!), BigInt(0))
+      : BigInt(parts[0]!) - BigInt(parts[1]!)
+    : null;
   return {
     change,
-    value: formatExact(Math.abs(change)),
+    value:
+      exact != null
+        ? exactAbs(formatUnitsExact((exact < BigInt(0) ? -exact : exact).toString(), 18))
+        : formatExact(Math.abs(change)),
     symbol: collSym,
     info: {
       // The prose says what the value MEANS; the via line is the log anatomy —
@@ -365,7 +384,9 @@ export function collChangeProv(ctx: LiquityContext, coords?: EventCoords): Chang
       verify: changeVerify(coords),
       summary: troveOperation
         ? actOnly
-          ? `Collateral (${collSym}) the owner added or took out in this operation.`
+          ? ctx.operation === "adjustTrove"
+            ? `Collateral (${collSym}) the owner added or took out in this operation.`
+            : `Collateral (${collSym}) this operation added or took out — the log's _collChangeFromOperation. A share of a liquidated trove's collateral applied at the same touch is stated apart.`
           : `Collateral (${collSym}) moved by this operation — the amount this operation added or took out, plus any share of a liquidated trove's collateral passed to this trove.`
         : `Collateral (${collSym}) moved by this operation — the balance the contract logged after this event, minus the balance it logged at the trove's previous change.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },

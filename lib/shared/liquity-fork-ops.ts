@@ -12,6 +12,7 @@
 // is the fork analogue of lib/liquity/trove-ops.ts, over raw units.
 
 import type { DeltaOps } from "@/lib/shared/liquity-fork-provenance";
+import { decimalSub } from "@/lib/utils/format";
 
 const ZERO = BigInt(0);
 
@@ -82,6 +83,23 @@ export function forkCollMove(ctx: { collDelta: string; operation?: { collFromRed
   return Number.isFinite(redist) ? delta - redist : delta;
 }
 
+/** forkCollMove as the row's decimal string, signed: the net change less a redistribution's collateral.
+ *  Undefined where either is no plain decimal. */
+export function forkCollMoveExact(ctx: {
+  collDelta: string;
+  operation?: { collFromRedist: string };
+}): string | undefined {
+  const redist = ctx.operation?.collFromRedist;
+  if (redist == null || redist === "" || Number(redist) === 0) return ctx.collDelta;
+  return decimalSub(ctx.collDelta, redist) ?? undefined;
+}
+
+/** forkDebtMove's figure as the decimal string it was read as: the operation log's, else the net change. */
+export function forkDebtMoveExact(ctx: { debtDelta: string; operation?: { debtFromOperation: string } }): string {
+  const op = ctx.operation?.debtFromOperation;
+  return op != null && Number.isFinite(Number(op)) ? op : ctx.debtDelta;
+}
+
 /** The receipt operands for the act's collateral figure — the shape
  *  collDeltaProv takes, built once for the header, the spine and the prose so
  *  the three echo one receipt. Where a redistribution shares the touch, the
@@ -95,7 +113,7 @@ export function forkCollMoveOps(ctx: {
   const redist = Number(ctx.operation?.collFromRedist ?? 0);
   return {
     after: ctx.collAfter,
-    before: ctx.collAfter != null ? Number(ctx.collAfter) - net : null,
+    before: ctx.collAfter != null ? (decimalSub(ctx.collAfter, ctx.collDelta) ?? Number(ctx.collAfter) - net) : null,
     ...(redist > 0 ? { collFromOperation: ctx.operation!.collFromOperation } : {}),
   };
 }
@@ -259,7 +277,7 @@ export function forkDebtMoveOps(ctx: {
   const net = Number(ctx.debtDelta) || 0;
   return {
     after: ctx.debtAfter,
-    before: ctx.debtAfter != null ? Number(ctx.debtAfter) - net : null,
+    before: ctx.debtAfter != null ? (decimalSub(ctx.debtAfter, ctx.debtDelta) ?? Number(ctx.debtAfter) - net) : null,
     ...(m.fromOperation
       ? { fromOperation: ctx.operation!.debtFromOperation, redemption: ctx.eventType === "redeemCollateral" }
       : {}),

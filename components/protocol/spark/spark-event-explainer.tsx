@@ -77,7 +77,7 @@ function echoFor(
 ): ProseEcho | null {
   const sym = ctx.reserveSymbol;
   const collSym = ctx.collateralSymbol ?? sym;
-  const delta = chainTruthDeltaValue(Number(ctx.assetsDelta), false);
+  const delta = chainTruthDeltaValue(Number(ctx.assetsDelta), false, ctx.assetsDelta);
   switch (key) {
     case "amount":
       return { info: assetsDeltaProv(sym, ctx.side, coords), value: delta, symbol: sym };
@@ -90,7 +90,7 @@ function echoFor(
     case "cleared":
       return {
         info: debtRepaidProv(sym, coords),
-        value: chainTruthDeltaValue(Number(ctx.debtDelta), false),
+        value: chainTruthDeltaValue(Number(ctx.debtDelta), false, ctx.debtDelta ?? undefined),
         symbol: sym,
       };
     case "premium": {

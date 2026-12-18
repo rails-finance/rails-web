@@ -4,7 +4,7 @@ import { HistoryTag } from "@/components/shared/history-tag";
 import { formatFlowUsd } from "@/lib/shared/flows-timeline";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { figuresExplorerHook, type ValueHeld, type ValueHeldPlace } from "@/lib/home/value-held";
-import type { ChainId } from "@/lib/shared/chains";
+import { ARBITRUM_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
 import {
   DataTable,
   DataTableBody,
@@ -39,8 +39,10 @@ function CountedText() {
       Positions are the sum of each explorer&rsquo;s own listing total, counted all-time and refreshed hourly. A
       position is whatever the protocol&rsquo;s listing counts: a trove for Liquity and its forks, a vault for MakerDAO,
       one entry per wallet and market for Aave V3 and Morpho, one per wallet for Spark, Moonwell, Maple and Compound V2.
-      On Arbitrum a position is a wallet that has ever supplied or borrowed on the protocol, read from the chain once a
-      day. Closed includes liquidated, repaid and defaulted. Wallets are counted once across every explorer.
+      {isShownChain(ARBITRUM_CHAIN_ID)
+        ? " On Arbitrum a position is a wallet that has ever supplied or borrowed on the protocol, read from the chain once a day. "
+        : " "}
+      Closed includes liquidated, repaid and defaulted. Wallets are counted once across every explorer.
     </>
   );
 }

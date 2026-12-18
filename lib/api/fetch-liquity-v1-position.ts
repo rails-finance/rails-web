@@ -77,10 +77,25 @@ export interface FetchLiquityV1PositionParams {
   baseUrl?: string;
 }
 
-export async function fetchLiquityV1Position(p: FetchLiquityV1PositionParams): Promise<LiquityV1PositionChainResponse> {
+/** Reads under way, keyed by URL: callers that ask while one is in flight share its answer, so a view that
+ *  mounts its effect twice (React's development re-run, a remount) makes one request. The entry goes once the
+ *  read settles, and the next ask reads the head again. */
+const inFlight = new Map<string, Promise<LiquityV1PositionChainResponse>>();
+
+export function fetchLiquityV1Position(p: FetchLiquityV1PositionParams): Promise<LiquityV1PositionChainResponse> {
   const qs = new URLSearchParams({ wallet: p.wallet });
   const url = `${p.baseUrl ?? ""}/api/chain/liquity-v1/position?${qs.toString()}`;
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`fetchLiquityV1Position failed: ${res.status} ${res.statusText}`);
-  return (await res.json()) as LiquityV1PositionChainResponse;
+  const pending = inFlight.get(url);
+  if (pending) return pending;
+  const read = (async () => {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`fetchLiquityV1Position failed: ${res.status} ${res.statusText}`);
+      return (await res.json()) as LiquityV1PositionChainResponse;
+    } finally {
+      inFlight.delete(url);
+    }
+  })();
+  inFlight.set(url, read);
+  return read;
 }

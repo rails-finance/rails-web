@@ -103,6 +103,8 @@ export function liquityV1OwnerOutcome(
     const ctx = r.context.data;
     const s = sidesOf(ctx);
     if (ctx.eventType === "redemption") {
+      // A redemption before the liquidation left debt (a full one closes the life), so its ETH taken is the row's
+      // collateral change and needs no surplus read.
       const split = redemptionSplit(ctx);
       ethRedeemed += split ? split.ethToRedeemer : Math.abs(Math.min(s.collDelta, 0));
       continue;

@@ -88,7 +88,7 @@ export type CoveredPositions = {
    *  backfilling this hour (its listing says so). So this is the counted set's
    *  size, not the roster's length.
    *
-   *  Read, not just carried: the band renders the wallet clause only while the
+   *  Read, not just carried: /about/figures renders the wallet clause only while the
    *  backend's `walletCountProtocols` equals it — see `walletClauseIsInScope`
    *  in components/home/covered-stats.tsx. */
   protocolCount: number;

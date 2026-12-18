@@ -8,7 +8,8 @@
 // 504). The rail's magnifier, the
 // header bar's, ⌘K, and `/` on a page with no search of its own open it with
 // the field focused; `openWalletPanel(from, "chooser")` opens it with the
-// focus on the chooser's chain row instead.
+// focus on the chooser's list instead: the current page's explorer, else the
+// first (`chooserFocus`).
 //
 // From md it starts at the brand rail's right edge, so the rail stays in view
 // and the two read as one piece of chrome, on every page (the site's too,
@@ -34,6 +35,15 @@ import {
   TOGGLE_SEARCH_EVENT,
 } from "@/components/shared/front-door-search";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
+
+/** The chooser's focus target (ui-jobs 1040, one list): the current page's
+ *  explorer row, else the first row. */
+function chooserFocus(panel: HTMLElement): HTMLElement | null {
+  return (
+    panel.querySelector<HTMLElement>('[data-switcher-explorer][aria-current="page"]') ??
+    panel.querySelector<HTMLElement>("[data-switcher-explorer]")
+  );
+}
 
 let open = false;
 /** Where the focus lands as the panel opens: the field, or the chooser. */
@@ -145,9 +155,10 @@ export function WalletPanel() {
     document.body.style.overflow = "hidden";
     document.documentElement.setAttribute("data-wallet-panel-open", "");
     const focusField = requestAnimationFrame(() =>
-      panelRef.current
-        ?.querySelector<HTMLElement>(openAt === "chooser" ? '[data-switcher-tabs] [aria-selected="true"]' : "input")
-        ?.focus(),
+      (
+        panelRef.current &&
+        (openAt === "chooser" ? chooserFocus(panelRef.current) : panelRef.current.querySelector<HTMLElement>("input"))
+      )?.focus(),
     );
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -244,10 +255,11 @@ export function WalletPanel() {
         </div>
         {/* Pinned at the top: the search under its heading, the field with no
             placeholder (ui-jobs 514). From md the heading's line centres on the
-            rail's toggle (its 38px box at 72px, under the home link's mark,
-            so its middle at 91px; the heading's 20px line from 81px). */}
-        <div className="relative z-10 shrink-0 px-5 pb-4 pt-4 md:pt-[81px]">
-          <h2 className={PANEL_HEADING}>Search wallet, vault or protocol</h2>
+            rail's toggle (its 38px box at 68px, 14px under the home link's
+            38px mark at 16px, so its middle at 87px; the heading's 20px line
+            from 77px; ui-jobs 1036). */}
+        <div className="relative z-10 shrink-0 px-5 pb-4 pt-4 md:pt-[77px]">
+          <h2 className={PANEL_HEADING}>Search wallet, protocol, vault or asset</h2>
           <div className="-ml-2 mt-5">
             <FrontDoorSearch size="lg" surface="raised" onDone={close} suggest placeholder="" />
           </div>

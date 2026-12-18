@@ -22,14 +22,25 @@ import { morphoRailOfReply, type MorphoRailAnswer } from "@/lib/morpho/rail-map-
 /** The rows the map reads at most. */
 const RAIL_LIMIT = 500;
 
+/** The map's read and whether a fixture answered it: the banner and the
+ *  page's fixture context go by the file read. */
+export interface MorphoRailLoad {
+  answer: MorphoRailAnswer | null;
+  fromFixture: boolean;
+}
+
 /** The rail answer for an address, or its fixture; null where the read
  *  fails, the unserved answer on a 404. */
-export const loadMorphoRail = cache(async (address: string): Promise<MorphoRailAnswer | null> => {
+export const loadMorphoRail = cache(async (address: string): Promise<MorphoRailLoad> => {
   const fixture = morphoRailFixturePath(address, process.env, process.cwd());
   if (fixture) {
     const read = await tryReadMorphoFixture(fixture);
-    if (read !== undefined) return read;
+    if (read !== undefined) return { answer: read, fromFixture: true };
   }
+  return { answer: await readRoute(address), fromFixture: false };
+});
+
+async function readRoute(address: string): Promise<MorphoRailAnswer | null> {
   try {
     const hop = await boxHop();
     if (!hop) return null;
@@ -44,4 +55,4 @@ export const loadMorphoRail = cache(async (address: string): Promise<MorphoRailA
     console.error("morpho map read failed:", err);
     return null;
   }
-});
+}

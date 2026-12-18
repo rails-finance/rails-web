@@ -3,7 +3,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAINNET_CHAIN_ID, SEPOLIA_CHAIN_ID, chainShownUnder } from "../../lib/shared/chains.ts";
+import { MAINNET_CHAIN_ID, SEPOLIA_CHAIN_ID, chainShownUnder, shownUnderTestnets } from "../../lib/shared/chains.ts";
 import { heldUnder, hiddenTestnetLine, holdsTestnetsAlone, testnetsStand } from "../../lib/wallet/wallet-testnets.ts";
 
 test("a chain shows under the switch: a mainnet always, a testnet while it is on", () => {
@@ -11,6 +11,23 @@ test("a chain shows under the switch: a mainnet always, a testnet while it is on
   assert.equal(chainShownUnder(false, MAINNET_CHAIN_ID), true);
   assert.equal(chainShownUnder(true, SEPOLIA_CHAIN_ID), true);
   assert.equal(chainShownUnder(false, SEPOLIA_CHAIN_ID), false);
+});
+
+// The home directory's and the chooser's scope note count what the switch lets through (ui-jobs 1040):
+// with it off, "Showing all N explorers" counts the mainnet tiles alone.
+test("the counted roster drops a testnet's explorers while the switch is off", () => {
+  const roster = [
+    { id: "aave-v3", chainId: MAINNET_CHAIN_ID },
+    { id: "polaris", chainId: SEPOLIA_CHAIN_ID },
+  ];
+  assert.deepEqual(
+    shownUnderTestnets(false, roster).map((p) => p.id),
+    ["aave-v3"],
+  );
+  assert.deepEqual(
+    shownUnderTestnets(true, roster).map((p) => p.id),
+    ["aave-v3", "polaris"],
+  );
 });
 
 // The read's held list: every protocol the wallet holds, whatever the view is narrowed to.
