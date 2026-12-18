@@ -1,0 +1,61 @@
+// The isolated markets shape's fixture: a made-up Compound V3 wallet in two
+// Comets, two collateral assets in one, an absorb. Pure, and imports only
+// types.
+
+import type { RailShapeFixture } from "./fixture";
+
+export const ISOLATED_FIXTURE: RailShapeFixture = {
+  key: "isolated",
+  name: "Isolated markets · Compound V3",
+  words: "Two Comets; WETH and wstETH collateral in cUSDCv3, absorbed once; a supply in cWETHv3.",
+  address: "0x9630000000000000000000000000000000000003",
+  facts: {
+    protocol: "compound",
+    protocolName: "Compound",
+    chainId: 1,
+    trunks: [{ id: "absorbers", label: "Absorbers", role: "actor" }],
+    sections: [
+      {
+        shape: "isolated",
+        heading: "Ethereum",
+        trunks: ["absorbers"],
+        bands: [
+          {
+            key: "cusdcv3",
+            symbol: "USDC",
+            name: "cUSDCv3",
+            used: true,
+            assets: [
+              { key: "weth", symbol: "WETH" },
+              { key: "wsteth", symbol: "wstETH" },
+            ],
+            routes: [
+              { kind: "collateral-weth", n: 2 },
+              { kind: "collateral-wsteth", n: 1 },
+              { kind: "borrow", n: 3 },
+            ],
+            acts: [{ actor: "absorber", station: "coll-weth", n: 1 }],
+          },
+          {
+            key: "cwethv3",
+            symbol: "WETH",
+            name: "cWETHv3",
+            used: true,
+            assets: [{ key: "wsteth", symbol: "wstETH" }],
+            routes: [{ kind: "supply", n: 2 }],
+          },
+        ],
+      },
+    ],
+    outside: { transfers: { kind: "transfers", n: 0 } },
+  },
+  answer: {
+    holds: ["WETH and wstETH collateral and a USDC debt in cUSDCv3", "a WETH supply in cWETHv3"],
+    did: [
+      "added WETH collateral twice and wstETH once in cUSDCv3",
+      "borrowed USDC 3 times",
+      "supplied WETH twice in cWETHv3",
+    ],
+    others: ["an absorber absorbed the cUSDCv3 position once, taking the WETH collateral into reserves"],
+  },
+};
