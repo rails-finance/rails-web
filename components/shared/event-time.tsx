@@ -57,11 +57,7 @@ export function EventTime({ ts }: { ts: number }) {
 export function EventDateTime({ ts }: { ts: number }) {
   const time = formatTimestamp(ts);
   return (
-    <RevealTip
-      tip={`${formatDate(ts)} ${time} UTC`}
-      align="end"
-      className="whitespace-nowrap text-row"
-    >
+    <RevealTip tip={`${formatDate(ts)} ${time} UTC`} align="end" className="whitespace-nowrap text-row">
       <span className="text-foreground">{formatDateShortYear(ts)}</span>
       <span className="ml-1 text-rb-500">{time}</span>
     </RevealTip>
