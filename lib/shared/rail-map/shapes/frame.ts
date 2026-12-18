@@ -576,7 +576,7 @@ export function railShapeFrame(
         });
       // The mechanics east of every window: the first turn a lane past
       // where a window holding the column ends.
-      const mx = Math.max(east, SX + (1 - G.window.at) * G.window.w);
+      const mx = Math.max(east, SX + G.window.w - Math.round(G.window.at * G.window.w));
       // The turns: the split first, then each flow between two rows.
       const cols = new Map<string, number>();
       let k = 0;
@@ -1458,7 +1458,7 @@ export function railShapeFrame(
       const ys = own.map((s) => s.y);
       const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
       const cx = SX + DX;
-      const box = { x: cx - W.at * W.w, y: cy - W.h / 2, w: W.w, h: W.h };
+      const box = { x: cx - Math.round(W.at * W.w), y: cy - W.h / 2, w: W.w, h: W.h };
       windows.push({
         id: `${pos.id}:${k}`,
         band: k,

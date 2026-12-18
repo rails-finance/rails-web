@@ -37,7 +37,7 @@ export const RAIL_MAP_GRAMMAR = {
    *  mechanic's turn `lane` past the one before, the first trunk `trunk`
    *  past the bands' east edge and each further one `trunkStep` on. A
    *  station's mechanics leave it east `fan` apart, centred on its row. */
-  column: { pip: 26, station: 360, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84, fan: 28 },
+  column: { pip: 26, station: 360, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84, fan: 44 },
   /** A route's crossing (standard section 3): its first icon's centre
    *  `first` from the bands' west edge (in the gap east of the protocol
    *  bar), each further icon `step` on, an icon `icon` wide; past `most`
@@ -51,12 +51,12 @@ export const RAIL_MAP_GRAMMAR = {
    *  edges `gap` apart, and bends back to one two-strand line `join` east
    *  of the bands' west edge, which crosses the protocol bar to the
    *  wallet. Each rail's icon stands `icon` past the west bend's end. */
-  split: { flush: 120, bend: 16, gap: 28, join: 44, icon: 18 },
+  split: { flush: 120, bend: 20, gap: 44, join: 44, icon: 18 },
   /** A service line (standard section 3): a station's settings line on a
    *  row `row` under the station, meeting its node at 45 degrees; a
    *  dedicated line (Liquity's liquidation reserve) `row` under the band's
    *  last row; each line's name `label` under it. */
-  service: { row: 44, label: 11 },
+  service: { row: 64, label: 11 },
   /** A wheel (standard section 3, the wheel): one station's hole `r` in
    *  radius, centred on the station column; an account's holdings a row
    *  `gap` apart inside one hoop, closer where more than two would span
@@ -86,9 +86,9 @@ export const RAIL_MAP_GRAMMAR = {
    *  stands `caption` under the line and `inset` short of the turn it ends
    *  at; a name taken as `letter` a letter wide and `line` tall. */
   window: {
-    w: 840,
-    h: 560,
-    at: 0.6,
+    w: 720,
+    h: 480,
+    at: 0.7,
     pad: 32,
     top: 36,
     foot: 40,

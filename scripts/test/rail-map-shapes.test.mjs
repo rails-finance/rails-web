@@ -593,7 +593,7 @@ for (const f of RAIL_SHAPE_FIXTURES) {
       for (const x of st)
         assert.equal(
           x.wheel ? x.at[0] : (x.stops ?? [x.at])[0][0],
-          b.x + W.at * W.w,
+          b.x + Math.round(W.at * W.w),
           `${w.id}: ${x.select} at the set share of its width`,
         );
       const ys = st.map((x) => x.at[1]);
