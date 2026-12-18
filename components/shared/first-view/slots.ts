@@ -16,6 +16,9 @@ import { unavailableWords, type PositionPanelRow } from "@/components/shared/pos
 export const FIRST_VIEW_MAX_HEADLINES = 3;
 export const FIRST_VIEW_MAX_FIGURES = 4;
 
+/** The families' units that are names, capitalised in a sentence. */
+export const FIRST_VIEW_NAMED_UNITS: ReadonlySet<string> = new Set(["Trove"]);
+
 /** Words that explain themselves: a press opens `tip`. `label` names the
  *  part for a screen reader where `text` is short ("WETH" → "WETH branch"). */
 export interface FirstViewTipped {

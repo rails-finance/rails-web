@@ -21,10 +21,20 @@ export function firstViewPanelRoom(mapH: number | null): number | null {
   return mapH == null ? null : Math.max(0, mapH - PANEL_HEAD_PX);
 }
 
+/** The map row's words every family shares unless it names its own. */
+export const FIRST_VIEW_MAP_DEFAULTS = {
+  mapHeading: "Activity map",
+  openMap: "Open the full map",
+} as const;
+
 /** The family's words on the map row. */
 export interface FirstViewMapWords {
-  /** The "Activity map" heading's tip. */
+  /** The map's heading (`FIRST_VIEW_MAP_DEFAULTS.mapHeading` unset). */
+  mapHeading?: string;
+  /** The map's heading's tip. */
   mapTip: string;
+  /** The round button's tooltip (`FIRST_VIEW_MAP_DEFAULTS.openMap` unset). */
+  openMap?: string;
   /** The round button's name. */
   fullMap: string;
   /** The panel's words where the page holds no read of the position. */
@@ -72,15 +82,16 @@ export function FirstViewMapRow({
       </div>
     );
   }
+  const mapHeading = words.mapHeading ?? FIRST_VIEW_MAP_DEFAULTS.mapHeading;
   return (
-    // "Activity map" over the map and the panel, which share its top and
+    // The map's heading over the map and the panel, which share its top and
     // foot; the panel's heading inside it, level with the map's top, as the
     // list filters by what is pressed on the map (Miles, 17 Dec 2026);
     // stacked, the panel under the map.
     <div className={`grid grid-cols-1 gap-x-12 pt-4 ${FIRST_VIEW.mapSplit}`}>
       <h2 className={`${FIRST_VIEW.mapRowHeading} mb-3 split:col-span-2 split:row-start-1`}>
-        <Tipped tip={words.mapTip} label="Activity map">
-          Activity map
+        <Tipped tip={words.mapTip} label={mapHeading}>
+          {mapHeading}
         </Tipped>
       </h2>
       <div className="min-w-0 split:col-start-1 split:row-start-2">
@@ -96,7 +107,7 @@ export function FirstViewMapRow({
                 expand.onExpand();
               }}
               aria-label={words.fullMap}
-              title="Open the full map"
+              title={words.openMap ?? FIRST_VIEW_MAP_DEFAULTS.openMap}
               className={FIRST_VIEW.mapExpand}
             >
               <Maximize className="size-4" aria-hidden />

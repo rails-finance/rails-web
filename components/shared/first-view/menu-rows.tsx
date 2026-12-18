@@ -16,6 +16,7 @@ import { Icon } from "@/components/icons/icon";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { positionLink } from "@/lib/shared/position-link";
 import { TONE } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 
 /** The status header's dot: green live, red forced out, grey ended. */
 export type FirstViewMenuTone = "live" | "danger" | "muted";
@@ -72,7 +73,7 @@ export function FirstViewMenuRows({
   const touch = useMediaQuery("(hover: none)");
   const { key, saved, toggle } = useSavePosition(identityText, name);
   // A name ("Trove") keeps its capital in a sentence; a common noun drops it.
-  const said = NAMES.has(noun) ? noun : noun.toLowerCase();
+  const said = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
   return (
     <>
       <div
@@ -116,6 +117,3 @@ export function FirstViewMenuRows({
     </>
   );
 }
-
-/** The families' units that are names, capitalised in a sentence. */
-const NAMES = new Set(["Trove"]);
