@@ -12,7 +12,7 @@
 // it as the shared timeline's landing does; "Show the newest trades" reads the
 // first page again.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -77,23 +77,12 @@ import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { assetKey } from "@/lib/shared/asset-family";
 import { FocusCountNote } from "@/components/shared/asset-scope-note";
-import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
+import { TIMELINE_BOX, TIMELINE_GROUND, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 
 const PAGE = 50;
 /** The most tokens the trades route filters by at once. */
 const MAX_FILTER = 20;
 const n = (v: number) => v.toLocaleString("en-US");
-
-/** The timeline's raised box and its grounds, as a position page's timeline draws them (chain-truth-timeline.tsx,
- *  `boxed`). */
-const TIMELINE_BOX = "space-y-3 rounded-2xl bg-raised px-3 py-4 md:px-5";
-const TIMELINE_GROUND = {
-  "--spine-ground": "var(--surface-raised)",
-  "--event-ground": "var(--background)",
-  "--event-cell": "var(--surface-raised)",
-  "--timeline-cell": "var(--background)",
-  "--color-note": "var(--background)",
-} as CSSProperties;
 
 /** One trade's row on the timeline: the phone caption (the kind, the date and the number), the date once a day, the
  *  spine's tip, the landing's scroll target and ring, and the trade's event page (its ⋮ "Open event page" and Copy
