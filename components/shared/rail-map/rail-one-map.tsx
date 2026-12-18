@@ -114,8 +114,9 @@ function firstView(
   s: { w: number; h: number },
   wide: boolean,
   focus: string | null,
+  limits?: { min: number; max: number },
 ): { xf: Xf; bounds: { min: number; max: number } } {
-  const bounds = railOneZoomBounds(view.size, s, wide, PHONE_SPREAD, MAX_ZOOM);
+  const bounds = railOneZoomBounds(view.size, s, wide, PHONE_SPREAD, MAX_ZOOM, limits);
   const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
   const z = band ? Math.min(bounds.max, Math.max(bounds.min, 0.8)) : bounds.min;
   const [px, py] = band ? railOneBandCentre(band) : [0, 0];
@@ -135,11 +136,17 @@ const xfAttr = (t: Xf) => `translate(${t.x} ${t.y}) scale(${t.z})`;
  *  whenever the surface's size changes before the client takes over, which
  *  removes it once it has applied the same view.
  *  Without it (no script) the server's phone view stays. */
-function firstViewScript(id: string, view: RailOneMapView, focus: string | null): string {
+function firstViewScript(
+  id: string,
+  view: RailOneMapView,
+  focus: string | null,
+  limits?: { min: number; max: number },
+): string {
+  const lim = limits ? JSON.stringify([limits.min, limits.max]) : "null";
   const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
   const f = band ? JSON.stringify(railOneBandCentre(band)) : "null";
   const sel = JSON.stringify(`[data-one-map-id="${id}"]`);
-  return `(function(){var S=${sel},r=document.querySelector(S);if(!r)return;var t=document.createElement("style");t.id="one-first-${id}";document.head.appendChild(t);var s=r.querySelector("[data-one-surface]");function v(){var w=s&&s.clientWidth,h=s&&s.clientHeight;if(!w||!h)return;var W=${view.size.w},H=${view.size.h},F=${f},M=24;var min=matchMedia("(min-width: 768px)").matches?Math.min(w/W,h/H):${PHONE_SPREAD}*w/W,max=Math.max(${MAX_ZOOM},min*2);var z=F?Math.min(max,Math.max(min,0.8)):min;var x=F?w/2-F[0]*z:0,y=F?h/2-F[1]*z:0;function a(m,n){return m+2*M<=n?[(n-m)/2,(n-m)/2]:[n-m-M,M]}var A=a(W*z,w),B=a(H*z,h);x=Math.min(A[1],Math.max(A[0],x));y=Math.min(B[1],Math.max(B[0],y));t.textContent=S+"{--one-z:"+z+"!important;--one-k:"+1/Math.sqrt(z)+"!important}"+S+" [data-one-g]{transform:translate("+x+"px,"+y+"px) scale("+z+")!important}"+S+" [data-one-layer]{transform:translate("+x+"px,"+y+"px)!important}"}v();if(s&&window.ResizeObserver){var o=new ResizeObserver(function(){if(!t.isConnected)return o.disconnect();v()});o.observe(s)}})();`;
+  return `(function(){var S=${sel},r=document.querySelector(S);if(!r)return;var t=document.createElement("style");t.id="one-first-${id}";document.head.appendChild(t);var s=r.querySelector("[data-one-surface]");function v(){var w=s&&s.clientWidth,h=s&&s.clientHeight;if(!w||!h)return;var W=${view.size.w},H=${view.size.h},F=${f},M=24;var L=${lim},min=matchMedia("(min-width: 768px)").matches?Math.min(w/W,h/H):${PHONE_SPREAD}*w/W,max=Math.max(${MAX_ZOOM},min*2);if(L){min=Math.min(L[1],Math.max(min,L[0]));max=L[1]}var z=F?Math.min(max,Math.max(min,0.8)):min;var x=F?w/2-F[0]*z:0,y=F?h/2-F[1]*z:0;function a(m,n){return m+2*M<=n?[(n-m)/2,(n-m)/2]:[n-m-M,M]}var A=a(W*z,w),B=a(H*z,h);x=Math.min(A[1],Math.max(A[0],x));y=Math.min(B[1],Math.max(B[0],y));t.textContent=S+"{--one-z:"+z+"!important;--one-k:"+1/Math.sqrt(z)+"!important}"+S+" [data-one-g]{transform:translate("+x+"px,"+y+"px) scale("+z+")!important}"+S+" [data-one-layer]{transform:translate("+x+"px,"+y+"px)!important}"}v();if(s&&window.ResizeObserver){var o=new ResizeObserver(function(){if(!t.isConnected)return o.disconnect();v()});o.observe(s)}})();`;
 }
 
 /** The sheet's title id, for its head's h2, and the head's word that it
@@ -198,6 +205,10 @@ export interface RailOneMapProps {
   /** Drawn over the labels in the map's units, moving with it (the shape
    *  page's position windows); takes no presses unless a part asks. */
   over?: ReactNode;
+  /** The zoom's floor and cap in place of the fitted floor and the shared
+   *  cap: the full map's set range (rails-ops standards/rail-map-shapes.md
+   *  section 3). */
+  zoom?: { min: number; max: number };
 }
 
 export function RailOneMap({
@@ -221,6 +232,7 @@ export function RailOneMap({
   pop,
   frame: box,
   over,
+  zoom: limits,
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -241,7 +253,7 @@ export function RailOneMap({
   // The server draws the first view on a phone's screen; the client draws
   // it on the real surface before its first paint.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const first = useMemo(() => firstView(view, PHONE, false, focus), [view]);
+  const first = useMemo(() => firstView(view, PHONE, false, focus, limits), [view]);
   const mapId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const xf = useRef<Xf>(first.xf);
   const bounds = useRef(first.bounds);
@@ -353,12 +365,12 @@ export function RailOneMap({
   // band `focus` names centred.
   useLayoutEffect(() => {
     const wide = () => window.matchMedia("(min-width: 768px)").matches;
-    const f = firstView(view, size(), wide(), focus);
+    const f = firstView(view, size(), wide(), focus, limits);
     bounds.current = f.bounds;
     apply(f.xf);
     document.getElementById(`one-first-${mapId}`)?.remove();
     const onResize = () => {
-      bounds.current = railOneZoomBounds(view.size, size(), wide(), PHONE_SPREAD, MAX_ZOOM);
+      bounds.current = railOneZoomBounds(view.size, size(), wide(), PHONE_SPREAD, MAX_ZOOM, limits);
       apply(clamp(xf.current));
     };
     window.addEventListener("resize", onResize);
@@ -965,7 +977,10 @@ export function RailOneMap({
       )}
       {/* A layer mounts on the client only, where a script never runs. */}
       {!onClose && (
-        <script dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus) }} suppressHydrationWarning />
+        <script
+          dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus, limits) }}
+          suppressHydrationWarning
+        />
       )}
     </div>
   );

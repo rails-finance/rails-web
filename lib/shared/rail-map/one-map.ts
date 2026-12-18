@@ -534,16 +534,22 @@ export function railOneRange(map: { w: number; h: number }, surface: { w: number
 
 /** The zoom's bounds: from md up (`wide`) the whole map fits the surface;
  *  on a phone the smallest zoom keeps the map `spread` times the screen's
- *  width. The largest is `max`, or twice the smallest where that is more. */
+ *  width. The largest is `max`, or twice the smallest where that is more.
+ *  `limits` hold both inside a floor and a cap (the full map's set range,
+ *  rails-ops standards/rail-map-shapes.md section 3); the fitted zoom
+ *  stands where it is above the floor. */
 export function railOneZoomBounds(
   map: { w: number; h: number },
   surface: { w: number; h: number },
   wide: boolean,
   spread: number,
   max: number,
+  limits?: { min: number; max: number },
 ): { min: number; max: number } {
-  const min = wide ? Math.min(surface.w / map.w, surface.h / map.h) : (spread * surface.w) / map.w;
-  return { min, max: Math.max(max, min * 2) };
+  const fit = wide ? Math.min(surface.w / map.w, surface.h / map.h) : (spread * surface.w) / map.w;
+  if (!limits) return { min: fit, max: Math.max(max, fit * 2) };
+  const min = Math.min(limits.max, Math.max(fit, limits.min));
+  return { min, max: limits.max };
 }
 
 /** The point a selection centres on: a station's, a route's name pill or
