@@ -322,9 +322,15 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
     await page.waitForSelector('[data-rail-count="bootstrap"]');
+    // The pill sits below the fold: scroll it in and let it settle first, as
+    // the hover test does, so the hover's look is read after its transition.
+    await page.locator('[data-rail-count="bootstrap"]').scrollIntoViewIfNeeded();
+    await frames(page);
     await page.hover('[data-rail-count="bootstrap"]');
+    await frames(page);
     const hovered = (await look(page)).count;
     await page.mouse.move(2, 2);
+    await frames(page);
     const tabTo = async (attr, id) => {
       for (let i = 0; i < 80; i++) {
         await page.keyboard.press("Tab");
@@ -333,6 +339,7 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
       assert.fail(`${attr}=${id} takes focus by Tab`);
     };
     await tabTo("data-rail-opener", "bootstrap");
+    await frames(page);
     assert.equal((await look(page)).count, hovered, "the filled pill under focus");
     // And a ring about the count and its marker, as a map button's (ui-jobs 960).
     const ring = () =>
