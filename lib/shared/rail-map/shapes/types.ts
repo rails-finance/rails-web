@@ -92,6 +92,10 @@ export interface RailShapeBand {
   marks?: RailShapeMark[];
   parties?: RailShapeParty[];
   services?: RailShapeService[];
+  /** The third-party roles Rails does not read on this band: their lines
+   *  dotted whether or not the wallet gave one a say. Unset, the shape's
+   *  defaults stand. */
+  unread?: string[];
   /** Station names in the protocol's words, by slot id ("Troves"). */
   words?: Record<string, string>;
 }

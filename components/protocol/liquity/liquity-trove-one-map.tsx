@@ -1,24 +1,26 @@
 "use client";
 
-// The Trove's own map on the Trove page's first view: Liquity
-// V2's one map cut to the Trove's branch and then to a fixed frame round the
-// Trove (`liquityTroveFrame`), drawn to the slot by the shared
-// `PositionMapFramedStill` (position-map-strip.tsx). The side panel
+// The Trove's own map on the Trove page's first view: the window of the
+// Trove's branch on Liquity V2's CDP shape map (`liquityShapeFacts`,
+// lib/shared/rail-map/shapes/), cut out at the open zoom by
+// `RailShapeWindowStill` (rails-ops standards/rail-map-shapes.md section 3,
+// the cut-outs). The side panel
 // is the Trove's activity as a small timeline: all of it while the Trove's
 // interchange is chosen (the default), a pressed line's alone otherwise
 // (Miles, 14 Dec 2026). The round button opens the Trove's expanded view
 // over the page: this segment beside its whole branch.
 
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { PositionMapFramedStill, PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
+import { PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
+import { RailShapeWindowStill } from "@/components/shared/rail-map/rail-shape-window";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
-import { liquityOneMapState, liquityOneMapView, liquityTroveFrame } from "@/lib/liquity-v2/rail-one-map";
-import { liquityOneLights } from "@/lib/liquity-v2/rail-one-lights";
+import { liquityShapeFacts } from "@/lib/liquity-v2/rail-shape-facts";
+import { railShapeLayout } from "@/lib/shared/rail-map/shapes";
 import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
 import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
-import { liquityLineName, liquityTroveSegment } from "@/lib/liquity-v2/trove-event-lines";
+import { liquityLineHas, liquityLineName } from "@/lib/liquity-v2/trove-event-lines";
 import { RailMapLayer, useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { FirstViewMapRow, firstViewPanelRoom } from "@/components/shared/first-view/map-row";
 import {
@@ -68,13 +70,13 @@ function Drawn({
   // Null: the Trove's interchange, chosen by default (a press on it comes
   // back here), its whole activity listed. A pressed line lists its own.
   const [sel, setSel] = useState<string | null>(null);
-  const station = `station:troves:${one.branch}`;
+  const station = `station:position:${one.branch}`;
   const line = sel;
-  const seg = useTroveSegment(one);
+  const layout = useTroveLayout(one);
   // The map's height beside the panel (null stacked): the panel lists as
   // many rows as it holds.
   const [mapH, setMapH] = useState<number | null>(null);
-  const all = line ? events.filter((e) => e.lines.includes(line)) : events;
+  const all = line ? events.filter((e) => liquityLineHas(e.lines, line)) : events;
   // Beside the map the list fills its height under its heading.
   const room = firstViewPanelRoom(mapH);
   const rows = useMemo(() => firstViewRows(all, room, runs), [all, room, runs]);
@@ -118,11 +120,12 @@ function Drawn({
           </FirstViewEvents>
         }
         drawing={
-          <TroveSegment
-            one={one}
-            seg={seg}
-            stretch
+          <RailShapeWindowStill
+            layout={layout}
+            id={`position:${one.branch}`}
             marked={lit}
+            holder={{ address: one.owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
+            label={LIQUITY_V2_RAIL.words.mapLabel}
             onHeight={setMapH}
             pick={{ sel, choose: (s) => setSel(s === station ? null : s) }}
           />
@@ -137,68 +140,19 @@ function Drawn({
   );
 }
 
-/** The Trove's segment: Liquity V2's one map cut to the Trove's branch and
- *  then to the frame round the Trove. */
-function useTroveSegment(one: LiquityTroveOne) {
-  const cfg = useMemo(
-    () => ({
-      ...LIQUITY_V2_RAIL_CONFIG,
-      branches: LIQUITY_V2_RAIL_CONFIG.branches.filter((b) => b.key === one.branch),
-    }),
-    [one.branch],
-  );
-  return useMemo(() => {
-    const { view, box } = liquityTroveFrame(
-      liquityOneMapView(cfg, liquityOneMapState(cfg, one.model, one.unserved), { bar: true, trove: true }),
-      one.branch,
-    );
-    return { framed: liquityTroveSegment(view, one.branch), frame: box };
-  }, [cfg, one.model, one.unserved, one.branch]);
-}
-
-type TroveSegmentCut = ReturnType<typeof useTroveSegment>;
-
-/** The segment drawn to its slot's width (`PositionMapFramedStill`): the
- *  Trove's branch framed, its parts lit, a press choosing a line. */
-function TroveSegment({
-  one,
-  seg,
-  stretch = false,
-  marked,
-  onHeight,
-  pick,
-}: {
-  one: LiquityTroveOne;
-  seg: TroveSegmentCut;
-  stretch?: boolean;
-  /** The parts lit while nothing is pressed; unset, the Trove's. */
-  marked?: readonly string[];
-  /** The drawing's height beside the panel (from md), null stacked. */
-  onHeight?: (h: number | null) => void;
-  pick?: { sel: string | null; choose: (sel: string | null) => void };
-}) {
-  // The Trove's wheel, marked, lights alone.
-  const lightsOf = useCallback(
-    (v: Parameters<typeof liquityOneLights>[0]) => {
-      const of = liquityOneLights(v);
-      const wheel = `station:troves:${one.branch}`;
-      return (sel: string, part: string) => sel !== wheel && of(sel, part);
-    },
-    [one.branch],
-  );
-  return (
-    <PositionMapFramedStill
-      view={seg.framed}
-      frame={seg.frame}
-      band={one.branch}
-      stretch={stretch}
-      marked={marked ?? one.marked}
-      lightsOf={lightsOf}
-      holder={{ address: one.owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
-      label={LIQUITY_V2_RAIL.words.mapLabel}
-      onHeight={onHeight}
-      {...(pick ? { pick: { ...pick, inert: ["lane:gas-comp"] } } : {})}
-    />
+/** The owner's CDP shape map, every branch drawn (the map is set in
+ *  stone): the Trove's window is cut from it. */
+function useTroveLayout(one: LiquityTroveOne) {
+  return useMemo(
+    () =>
+      railShapeLayout(
+        liquityShapeFacts(LIQUITY_V2_RAIL_CONFIG, one.model, {
+          chainId: LIQUITY_V2_RAIL.chainId,
+          protocol: "liquity",
+          unserved: one.unserved,
+        }),
+      ),
+    [one.model, one.unserved],
   );
 }
 

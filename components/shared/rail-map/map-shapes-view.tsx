@@ -24,6 +24,7 @@ import {
 } from "@/components/shared/rail-map/rail-one-drawing";
 import { railOneLit } from "@/lib/shared/rail-map/one-map";
 import { RAIL_MAP_GRAMMAR } from "@/lib/shared/rail-map-grammar";
+import { RailShapePostcard, railShapeWhole } from "@/components/shared/rail-map/rail-shape-window";
 import { railShapeLayout } from "@/lib/shared/rail-map/shapes";
 import type { RailShapeLayout } from "@/lib/shared/rail-map/shapes/frame";
 import {
@@ -47,35 +48,6 @@ const crop = (size: { w: number; h: number }, w: number) => {
   const z = Math.min(1, w / size.w);
   return { z, place: { w, x: 0, y: 0 }, h: Math.ceil(size.h * z) };
 };
-
-/** A gallery card from md up: the shape's first position window at the open
- *  zoom, the words as `?shape=` shows them there. The still draws the whole
- *  map at that zoom from its corner, and an HTML box cuts the window out of it
- *  (the SVG takes no translation, which drew the lines apart from their words
- *  in one browser). Null for a shape with no window. */
-function Postcard({ layout, children }: { layout: RailShapeLayout; children: (z: number) => React.ReactNode }) {
-  const b = layout.windows[0]?.box;
-  if (!b) return null;
-  const z = RAIL_MAP_GRAMMAR.zoom.open;
-  const size = layout.view.size;
-  return (
-    <div className="relative overflow-hidden" style={{ width: Math.round(b.w * z), height: Math.round(b.h * z) }}>
-      <div
-        className="absolute"
-        style={{ left: -b.x * z, top: -b.y * z, width: Math.ceil(size.w * z), height: Math.ceil(size.h * z) }}
-      >
-        {children(z)}
-      </div>
-    </div>
-  );
-}
-
-/** The whole map at zoom `z`, from its corner. */
-const whole = (size: { w: number; h: number }, z: number) => ({
-  z,
-  place: { w: Math.ceil(size.w * z), x: 0, y: 0 },
-  h: Math.ceil(size.h * z),
-});
 
 /** The shape page's own look over the renderer's: the protocol bar
  *  slightly clear, so the lines read beneath it. */
@@ -331,9 +303,9 @@ export function MapShapesView({ shape, windows = true }: { shape: string | null;
                   <>
                     <div className="md:hidden">{fitted}</div>
                     <div className="hidden md:block">
-                      <Postcard layout={layout}>
-                        {(z) => still({ phone: whole(view.size, z), wide: whole(view.size, z) })}
-                      </Postcard>
+                      <RailShapePostcard layout={layout}>
+                        {(z) => still({ phone: railShapeWhole(view.size, z), wide: railShapeWhole(view.size, z) })}
+                      </RailShapePostcard>
                     </div>
                   </>
                 );

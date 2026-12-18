@@ -5,10 +5,11 @@
 // interest's lines service lines; the liquidation reserve's service line to
 // the gas pool, on to the liquidator where one took it; Redemptions and
 // Liquidators tapping the position; the rate delegate's line and the batch
-// manager's, dotted (Rails stores no batch rate change, "rate-delegate:batch"),
-// into the position beneath its routes. Pure, and imports only types.
+// manager's, into the position beneath its routes; a band's `unread` roles
+// dotted, else the batch manager's (Rails stores no batch rate change,
+// "rate-delegate:batch"). Pure, and imports only types.
 
-import type { RailShapeBand, RailShapeSlot, RailShapeTemplate } from "./types";
+import type { RailShapeBand, RailShapePartyDef, RailShapeSlot, RailShapeTemplate } from "./types";
 
 const SLOTS: RailShapeSlot[] = [
   { id: "position", label: "Trove" },
@@ -63,16 +64,20 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     actors: { redeemer: "redemptions", liquidator: "liquidators" },
     settings: ["position"],
-    parties: [
-      { role: "Rate delegate", slot: "position", label: "Delegate", does: "sets this Trove's interest rate" },
-      {
-        role: "Batch manager",
-        slot: "position",
-        label: "Batch manager",
-        does: "sets the interest rate of the Troves in its batch",
-        dotted: true,
-      },
-    ],
+    parties: (
+      [
+        { role: "Rate delegate", slot: "position", label: "Delegate", does: "sets this Trove's interest rate" },
+        {
+          role: "Batch manager",
+          slot: "position",
+          label: "Batch manager",
+          does: "sets the interest rate of the Troves in its batch",
+          dotted: true,
+        },
+      ] as RailShapePartyDef[]
+    ).map(({ dotted, ...d }) =>
+      (band.unread ? band.unread.includes(d.role) : dotted) ? { ...d, dotted: true as const } : d,
+    ),
     wheels: ["position"],
     positions: slots
       .filter((s) => s.id !== "surplus")
