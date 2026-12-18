@@ -4,9 +4,8 @@
 
 /* The first view's map row: from this width the map and its panel sit side by
    side, below it they stack (Miles, 17 Dec 2026: "around 1024px"). The
-   `split:` and `max-split:` variants come from it, and the map's height
-   holder reads it at run time (`FIRST_VIEW_SPLIT_VAR`, lib/shared/ui-grammar.ts);
-   `static` keeps it on :root for that read. */
+   `split:` and `max-split:` variants come from it; `static` keeps it on
+   :root. */
 @theme static {
   --breakpoint-split: 64rem;
 }

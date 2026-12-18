@@ -19,16 +19,21 @@ import {
   type AaveOneMapState,
   type AaveOneStub,
 } from "@/lib/aave-v3/rail-one-map";
+import { aaveShapeFacts } from "@/lib/aave-v3/rail-shape-facts";
 import { railStripView } from "@/lib/shared/rail-map/strip";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import type { RailShapeFacts } from "@/lib/shared/rail-map/shapes/types";
 
 /** What an account's strip draws from: the still's view of the market's
  *  map, that market alone with the others as stubs (ui-jobs 1027), the
  *  reserves the address used (those held now light once the position
  *  reads), the deployment's names, and the fixture the full map's link
- *  carries. No sheets' models: the layer reads them on open. */
+ *  carries. No sheets' models: the layer reads them on open. `facts`: the
+ *  address's every market on the pooled lending shape (`aaveShapeFacts`),
+ *  the first view's window cut from it. */
 export interface AaveAccountStrip {
   still: RailOneMapView;
+  facts: RailShapeFacts;
   used: { key: string; market: string; address: string; symbol: string }[];
   deployment: { id: string; name: string };
   fixture: string | null;
@@ -94,6 +99,7 @@ export async function loadAaveAccountStrip(
     const cut = oneMarket(wallet, one, market, fixture);
     return {
       still: railStripView(aaveOneMapView(cut.one, { stubs: cut.stubs })),
+      facts: aaveShapeFacts(one, state.model, { protocol: one.deployment.id }),
       used,
       deployment: { id: one.deployment.id, name: one.deployment.name },
       fixture,

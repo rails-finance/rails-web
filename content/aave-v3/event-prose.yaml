@@ -560,10 +560,10 @@ position_words:
     Position events
   first_view_events_none: |-
     No activity read for this position.
-  first_view_supply_events: |-
-    Supply events
-  first_view_borrow_events: |-
-    Borrow events
+  first_view_line_events: |-
+    {line} events
+  first_view_line_unnamed: |-
+    Events on this line
   first_view_line_none: |-
     No activity on this line for this position.
   first_view_full_timeline: |-
