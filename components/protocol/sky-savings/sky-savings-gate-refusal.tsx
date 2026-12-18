@@ -8,6 +8,7 @@ import { PositionWalletHeading } from "@/components/shared/wallet-heading";
 import { BlockRef } from "@/components/shared/block-ref";
 import type { SkyGate } from "@/lib/sky-savings/types";
 import { SKY_CHAIN_ID } from "@/lib/sky-savings/constants";
+import { HEADING } from "@/lib/shared/ui-grammar";
 
 export function SkyGateStatement({ reason, gate }: { reason: "failed" | "missing"; gate: SkyGate | null }) {
   return (
@@ -49,7 +50,7 @@ export function SkyGateRefusal({
     <div className="py-8 space-y-6">
       {holder ? (
         <div>
-          <div className="flex min-h-[38px] items-center">
+          <div className={`flex ${HEADING.row} items-center`}>
             <DetailBackButton session="sky-savings" wallet={holder} />
           </div>
           <div className="mt-6">

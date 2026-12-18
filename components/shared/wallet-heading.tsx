@@ -23,7 +23,7 @@
 // inspector is reachable on a view that never resolves; the wallet joins it
 // when the page knows it (an id-keyed page learns its owner from the read).
 
-import { HOVER_ROW } from "@/lib/shared/ui-grammar";
+import { HEADING, HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
@@ -51,15 +51,15 @@ import { positionCrumb } from "@/lib/shared/position-name";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
-/** The facehash at 28px below md and 40px from md. */
+/** The facehash at `HEADING.face`'s two sizes, below md and from md. */
 function face(address: string) {
   return (
     <>
       <span className="flex md:hidden">
-        <Facehash address={address} size={28} />
+        <Facehash address={address} size={HEADING.face.phone} />
       </span>
       <span className="hidden md:flex">
-        <Facehash address={address} size={40} />
+        <Facehash address={address} size={HEADING.face.wide} />
       </span>
     </>
   );
@@ -97,7 +97,7 @@ export function WalletHeading({
           the cards' content edge: the 40px bar, the card's 1px border and
           its 20px padding. */}
       <div
-        className={`${HOVER_ROW} grid min-w-0 flex-auto basis-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:basis-auto md:flex md:items-start md:gap-[21px]`}
+        className={`${HOVER_ROW} grid min-w-0 flex-auto basis-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:basis-auto md:flex md:items-start ${HEADING.gap}`}
       >
         {address && dashboard ? (
           <Link
@@ -114,7 +114,7 @@ export function WalletHeading({
           <span className="flex shrink-0">{face(address)}</span>
         ) : (
           <span
-            className="block size-7 shrink-0 rounded-md bg-rb-300/40 md:size-10 md:rounded-[9px] dark:bg-rb-700/40"
+            className={`block ${HEADING.faceBox} shrink-0 rounded-md bg-rb-300/40 md:rounded-[9px] dark:bg-rb-700/40`}
             aria-hidden
           />
         )}
@@ -146,7 +146,7 @@ export function HeadingRow({
 }) {
   return (
     <div
-      className="mt-2 flex min-h-[38px] flex-wrap items-center justify-between gap-x-2 gap-y-1"
+      className={`mt-2 flex ${HEADING.row} flex-wrap items-center justify-between gap-x-2 gap-y-1`}
       data-anatomy="H7"
       data-heading-row=""
     >

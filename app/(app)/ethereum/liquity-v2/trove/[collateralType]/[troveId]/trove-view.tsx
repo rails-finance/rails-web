@@ -83,6 +83,7 @@ import { chainTruthPill } from "@/components/shared/chain-truth-event";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
+import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -775,10 +776,10 @@ export default function TroveView({
     return (
       // On a touch screen the ⋯ carries the address's copy and save.
       <WalletToolsInShare.Provider value={true}>
-        <div className="py-8">
+        <div className={FIRST_VIEW.page}>
           {topRow}
           {/* The heading 36px nearer the wallet's (Miles, 15 Dec 2026). */}
-          <div className="-mt-4.5">
+          <div className={FIRST_VIEW.pull}>
             <TroveFirstView
               trove={troveData}
               liveState={liveState}

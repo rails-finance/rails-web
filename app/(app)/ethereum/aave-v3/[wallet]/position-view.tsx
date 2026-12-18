@@ -129,6 +129,7 @@ import { DetailMenu } from "@/components/shared/position-card";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -963,7 +964,7 @@ export default function AaveV3PositionDetail({
         <FlowFocusContext.Provider value={flowFocus}>
           {/* On a touch screen the ⋯ carries the address's copy and save. */}
           <WalletToolsInShare.Provider value={true}>
-            <div className="py-8">
+            <div className={FIRST_VIEW.page}>
               <DetailTopRow
                 closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
                 session="aave-v3"
@@ -976,7 +977,7 @@ export default function AaveV3PositionDetail({
                 showStamp={false}
               />
               {/* The heading 36px nearer the wallet's, as the Trove's. */}
-              <div className="-mt-4.5">
+              <div className={FIRST_VIEW.pull}>
                 <AaveV3FirstView
                   card={{
                     v: cardView,

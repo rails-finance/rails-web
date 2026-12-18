@@ -45,6 +45,7 @@ import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { skyPositionHref } from "@/lib/sky-savings/constants";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import type { SkyAsOf, SkyFlowDay, SkyGate, SkyPosition, SkyRateChange, SkyRates } from "@/lib/sky-savings/types";
+import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 
 export default function SkySavingsPositionView({
   position,
@@ -240,7 +241,7 @@ export default function SkySavingsPositionView({
     return (
       // On a touch screen the ⋯ carries the address's copy and save.
       <WalletToolsInShare.Provider value={true}>
-        <div className="py-8">
+        <div className={FIRST_VIEW.page}>
           <DetailTopRow
             session="sky-savings"
             wallet={position.holder}
@@ -252,7 +253,7 @@ export default function SkySavingsPositionView({
             showStamp={false}
           />
           {/* The heading 36px nearer the wallet's, as the Trove's. */}
-          <div className="-mt-4.5">
+          <div className={FIRST_VIEW.pull}>
             <SkySavingsFirstView
               position={position}
               asOf={asOf}

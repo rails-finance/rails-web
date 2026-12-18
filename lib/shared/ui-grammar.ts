@@ -324,13 +324,30 @@ export const PROFILE_CLEARANCE = "md:pr-10";
 /** The position first view's layout (ui-jobs 1028, 1033;
  *  components/shared/first-view/). Every family's first view draws from
  *  these, so a change across the families is one edit here. */
+/** A position page's heading sizes, shared by the wallet heading, the first
+ *  view's heading and the back row: the facehash (or the protocol's icon)
+ *  in px below md and from md, the same as a box's classes, its gap to the
+ *  words from md (`--heading-gap`) and the row's least height
+ *  (`--heading-row`, app/globals.css). */
+export const HEADING = {
+  face: { phone: 28, wide: 40 },
+  faceBox: "size-7 md:size-10",
+  gapX: "md:gap-x-(--heading-gap)",
+  gap: "md:gap-(--heading-gap)",
+  row: "min-h-(--heading-row)",
+} as const;
+
 export const FIRST_VIEW = {
+  /** The page's frame round the back row and the first view, and the pull
+   *  that brings the first view's heading up under the back row. */
+  page: "py-8",
+  pull: "-mt-4.5",
   /** The parts top to bottom: heading, headline, map row. */
   stack: "space-y-12 pb-16",
   /** The heading row: the protocol's icon on the wallet facehash's column
-   *  and as large, 21px from the words as the facehash is. */
-  heading: "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 md:flex md:gap-x-[21px]",
-  protocolIcon: "size-7 shrink-0 md:size-10",
+   *  and as large, as far from the words as the facehash is. */
+  heading: `grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 md:flex ${HEADING.gapX}`,
+  protocolIcon: `${HEADING.faceBox} shrink-0`,
   title: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400 sm:gap-x-3 sm:text-2xl",
   /** The glance and the headlines: three equal columns from sm, 230px each
    *  from lg; below sm the glance over two headlines. */

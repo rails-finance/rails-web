@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { ArrowLeft } from "lucide-react";
-import { NAV_BUTTON, PROFILE_CLEARANCE } from "@/lib/shared/ui-grammar";
+import { HEADING, NAV_BUTTON, PROFILE_CLEARANCE } from "@/lib/shared/ui-grammar";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { listingHrefForWallet, protocolForSession } from "@/lib/shared/protocols";
 import { RecencyStamp } from "@/components/shared/recency-stamp";
@@ -287,7 +287,7 @@ export function DetailTopRow({
   return (
     <div>
       <div
-        className={`flex min-h-[38px] flex-wrap items-center justify-between gap-x-1 gap-y-2 sm:gap-x-2 ${PROFILE_CLEARANCE}`}
+        className={`flex ${HEADING.row} flex-wrap items-center justify-between gap-x-1 gap-y-2 sm:gap-x-2 ${PROFILE_CLEARANCE}`}
         data-anatomy="H7"
         data-back-row
       >
