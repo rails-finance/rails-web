@@ -256,12 +256,24 @@ const look = (page) =>
     };
   });
 
+/** Two animation frames, for a hover to land after the pointer moves. */
+const frames = (page) =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
 test("hover: Bootstrap's count's pill fills in its ink, from its count or its circle, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958, 960, 961)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
     await page.waitForSelector('[data-rail-count="bootstrap"]');
+    // The map scrolled into view and left to settle before any pointer
+    // move, so a hover's scroll cannot shift the map under the pointer; and
+    // every read follows a move and two frames, the frame Chromium applies a
+    // hover on.
+    await page.locator('[data-rail-count="bootstrap"]').scrollIntoViewIfNeeded();
+    await frames(page);
+    await page.mouse.move(2, 2);
+    await frames(page);
     const rest = await look(page);
     // At rest the pill is the canvas's colour; under the pointer its ink.
     const ink = await page.evaluate(() =>
@@ -273,6 +285,7 @@ test("hover: Bootstrap's count's pill fills in its ink, from its count or its ci
     assert.equal(rest.count, "rgb(250, 250, 250)", "at rest the pill is the canvas's colour");
     assert.equal(rest.ring, "3px");
     await page.hover('[data-rail-count="bootstrap"]');
+    await frames(page);
     const count = await look(page);
     assert.notEqual(count.count, rest.count, "under the pointer it fills in its ink");
     const text = await page.evaluate(
@@ -284,15 +297,19 @@ test("hover: Bootstrap's count's pill fills in its ink, from its count or its ci
     // The circle under it is part of the count's press area (ui-jobs 960):
     // the pointer there gives the count's answer.
     await page.mouse.move(2, 2);
+    await frames(page);
     const c = await page.locator('[data-rail-marks="bootstrap"] [data-rail-mark]').first().boundingBox();
     await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    await frames(page);
     assert.equal((await look(page)).count, count.count, "the marker's circle: the count's answer");
     await page.hover('[data-rail-station="curve"] circle');
+    await frames(page);
     const station = await look(page);
     assert.equal(station.ring, "4px", "the ring a step thicker");
     assert.equal(station.count, rest.count, "the count back at rest");
     assert.equal(station.dimmed, rest.dimmed, "no opacity changes");
     await page.mouse.move(2, 2);
+    await frames(page);
     assert.deepEqual(await look(page), rest, "it clears on leave");
   } finally {
     await browser.close();
