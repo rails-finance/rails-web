@@ -199,14 +199,12 @@ const noDollar = (name, text) => {
   );
   // The two-axis pill rule: the DETAIL page carries the neutral mode word;
   // the green Open lifecycle dot is the listing's (checked in Section 2). The
-  // word is the status dot's `title`: the wallet trail's where the trail
-  // names the position, else the card's (ui-jobs 856).
+  // word is the card's status dot's `title`; the position heading draws no
+  // status (Miles, 18 Dec 2026).
   const detailStatus = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        "[data-wallet-trail-position] [data-wallet-trail-status], [data-position-card-shell] [data-card-status-dot]",
-      ),
-    ].map((e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? ""),
+    [...document.querySelectorAll("[data-position-card-shell] [data-card-status-dot]")].map(
+      (e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? "",
+    ),
   );
   check(
     "detail status pill is the neutral mode word (Minting)",

@@ -98,16 +98,14 @@ const rowsOf = (j) => (Array.isArray(j) ? j : (j?.data ?? j?.rows ?? []));
 
 const body = async (page) => (await page.evaluate(() => document.body.textContent ?? "")).replace(/\s+/g, " ");
 
-/** The lifecycle badge's words (ui-jobs 856): the wallet trail's status dot
- *  where the trail names the position, else the card's status dot (C6). Each
- *  dot's `title` leads with the word in Title case. */
+/** The lifecycle badge's words: the card's status dot (C6); the position
+ *  heading draws no status (Miles, 18 Dec 2026). Each dot's `title` leads
+ *  with the word in Title case. */
 const badge = (page) =>
   page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        "[data-wallet-trail-position] [data-wallet-trail-status], [data-position-card-shell] [data-card-status-dot]",
-      ),
-    ].map((e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? ""),
+    [...document.querySelectorAll("[data-position-card-shell] [data-card-status-dot]")].map(
+      (e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? "",
+    ),
   );
 
 /** The page's own words, whitespace-flattened, in one of two states.

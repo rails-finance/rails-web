@@ -214,7 +214,7 @@ await page166.close();
 // ── 4. a Liquity V2 trove with a redemption ──────────────────────────────────
 // TROVE_B, a WETH trove that has been redeemed.
 const TROVE_B = "29779854367542649123526514384205099621162281315544372345570836626121545773770";
-const troveUrl = `${BASE}/ethereum/liquity-v2/trove/WETH/${TROVE_B}`;
+const troveUrl = `${BASE}/ethereum/liquity-v2/trove/WETH/${TROVE_B}?view=detail`;
 const pageTrove = await open(context, troveUrl);
 const troveEcon = econSection(pageTrove);
 check("4a. TROVE_B's economics section renders", (await troveEcon.count()) > 0);

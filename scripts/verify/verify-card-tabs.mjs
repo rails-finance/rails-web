@@ -42,6 +42,9 @@ const SUBJECTS = [
   {
     name: "Liquity V2 Trove …870154",
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
+    // The timeline is on the Trove's full page; the default page is the first
+    // view (ui-jobs 1028).
+    query: "view=detail",
     id: "0x6b124d875bcd9a5ba55e9cc18a91268b8239444d057192d65b7e8f97cb1cf506_157",
   },
   {
@@ -54,7 +57,7 @@ const SUBJECTS = [
  *  (verify-anatomy-codes.mjs reads it the same way). */
 const LEARN_MORE = '[data-anatomy~="T4"], button[aria-label^="Learn more"]';
 const SHEET = "[data-sheet]";
-const landing = (s) => `${s.path}?at=${encodeURIComponent(s.id)}`;
+const landing = (s) => `${s.path}?${s.query ? `${s.query}&` : ""}at=${encodeURIComponent(s.id)}`;
 const eventPage = (s) => `${s.path}/event/${encodeURIComponent(s.id)}`;
 const rowSel = (id) => `[data-event-id="${id}"]`;
 

@@ -49,7 +49,7 @@ const T4_SELECTOR = '[data-anatomy~="T4"], [data-anatomy~="T6"] button[aria-labe
 const FAMILIES = [
   {
     key: "liquity-v2",
-    path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
+    path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154?view=detail",
   },
   { key: "compound-v2", path: "/ethereum/compound-v2/0x7e23c6ab8e21213f4a470df979d8e7348d30f756" },
   { key: "moonwell", path: "/base/moonwell/0x2d7a6b617f11b6755bfd3ab79f1d7cb963ff9e9c" },

@@ -3604,7 +3604,7 @@ async function checkLevelReadout(page, tag, now, r, rows) {
     check(`${tag}: stop ${now}, the level's figures are inside <Prov>s`, lv.provs >= 1, `${lv.provs}`);
 }
 
-/** The last stop against the card, and a redemption day's readout. */
+/** The last stop: the level today, or the close day on a closed Trove. */
 async function checkTroveEnd(page, tag, pg, rows, sl) {
   await sl.focus();
   await page.keyboard.press("End");
@@ -3615,52 +3615,22 @@ async function checkTroveEnd(page, tag, pg, rows, sl) {
       value: e.getAttribute("data-liq-value"),
     }))
     .catch(() => null);
+  // The card's halves of these checks are retired (ui-jobs 1061): the
+  // Trove's full page draws no position card, so no "Liquidates at",
+  // "Redemption" or queue row is on it to compare. The level's end is checked.
+  const today = Math.floor(Date.now() / 1000 / DAY);
   if (pg.noDebt) {
-    // An open Trove with no debt: the card says none, and the level draws no
-    // point today.
-    const today = Math.floor(Date.now() / 1000 / DAY);
-    const card = (
-      await page
-        .locator('[data-panel-row="liquidates-at"] dd')
-        .first()
-        .textContent()
-        .catch(() => null)
-    )?.trim();
+    // An open Trove with no debt: the level draws no point today.
     check(
-      `${tag}: with no debt the card's "Liquidates at" reads none, and the level has no point today`,
-      card === "None" && (end == null || Number(end.day) !== today),
-      `level ${end?.day} ${end?.value}, card ${card}`,
-    );
-    // ui-jobs 456: a zombie with no debt is outside the redemption order, so the
-    // card names that in one row and carries no Debt-in-front row.
-    const redemption = (
-      await page
-        .locator('[data-panel-row="redemption"] dd')
-        .first()
-        .textContent()
-        .catch(() => null)
-    )?.trim();
-    const queueRows = await page
-      .locator('[data-panel-row="debt-in-front"], [data-panel-row="troves-in-front"]')
-      .count();
-    check(
-      `${tag}: with no debt the card reads "Not redeemable" and has no Debt-in-front row`,
-      redemption === "Not redeemable" && queueRows === 0,
-      `redemption ${redemption}, queue rows ${queueRows}`,
+      `${tag}: with no debt the level has no point today`,
+      end == null || Number(end.day) !== today,
+      `level ${end?.day} ${end?.value}`,
     );
   } else if (pg.trove === "live" || pg.trove === "redeemed") {
-    const today = Math.floor(Date.now() / 1000 / DAY);
-    const card = (
-      await page
-        .locator('[data-panel-row="liquidates-at"] dd')
-        .first()
-        .textContent()
-        .catch(() => null)
-    )?.trim();
     check(
-      `${tag}: the level's last point is today's and equals the card's "Liquidates at"`,
-      end != null && Number(end.day) === today && card != null && formatLiquidationPrice(Number(end.value)) === card,
-      `level ${end?.day} ${end?.value} (${end ? formatLiquidationPrice(Number(end.value)) : "-"}), card ${card}`,
+      `${tag}: the level's last point is today's`,
+      end != null && Number(end.day) === today,
+      `level ${end?.day} ${end?.value} (${end ? formatLiquidationPrice(Number(end.value)) : "-"})`,
     );
   }
   if (pg.trove === "liquidated" || pg.trove === "closed") {
@@ -4255,7 +4225,10 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         body = await r.json();
       } catch {}
     });
-    await page.goto(`${BASE}${pg.path}`, { waitUntil: "domcontentloaded", timeout: 240000 });
+    // A Liquity V2 Trove's chart is on its full page; its default page is the
+    // first view (ui-jobs 1028).
+    const at = pg.path.includes("/liquity-v2/trove/") ? `${pg.path}?view=detail` : pg.path;
+    await page.goto(`${BASE}${at}`, { waitUntil: "domcontentloaded", timeout: 240000 });
     await page
       .waitForSelector("[data-flows-combined] [data-flow-strip] svg, [data-flows-combined] [data-flow-lw-box] canvas", {
         timeout: 180000,

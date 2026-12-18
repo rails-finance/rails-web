@@ -534,7 +534,7 @@ const FIXTURES = [
   {
     id: "control-liquity-v2",
     control: true,
-    path: "/ethereum/liquity-v2/trove/rETH/15819037836432619065432019909407415740867073754834407017193922594371690360030",
+    path: "/ethereum/liquity-v2/trove/rETH/15819037836432619065432019909407415740867073754834407017193922594371690360030?view=detail",
   },
   {
     // 910 transfers — under the cut.
@@ -1737,7 +1737,7 @@ for (const f of FIXTURES) {
 
 // ── The rewind run (ui-jobs 305) ───────────────────────────────────────────
 const REWIND_PATH =
-  "/ethereum/liquity-v2/trove/rETH/15819037836432619065432019909407415740867073754834407017193922594371690360030";
+  "/ethereum/liquity-v2/trove/rETH/15819037836432619065432019909407415740867073754834407017193922594371690360030?view=detail";
 /** The rewind's state as the page draws it. */
 const rewindRead = (page) =>
   page.evaluate(() => {
