@@ -371,11 +371,10 @@ const TITLE_SIZES = {
 /** The event page's pill for a word, by its status or its tone. */
 const PAGE_PILL: Record<string, string> = {
   open: `${TONE.positive.text} ${TONE.positive.soft}`,
-  // Close's rb-500 wash and caution's solid fill are the event page's own.
-  close: "bg-rb-500/20",
+  close: `${TONE.muted.text} ${TONE.muted.soft}`,
   party: `${TONE.party.text} ${TONE.party.soft}`,
   marker: `${TONE.marker.text} ${TONE.marker.soft}`,
-  caution: "text-white bg-caution-500",
+  caution: `${TONE.caution.text} ${TONE.caution.soft}`,
 };
 
 /** The event page's time slot: the date, the time and the number. */

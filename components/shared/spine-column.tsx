@@ -87,7 +87,7 @@ export type SpineNoteGlyph = "rate" | "terms" | "share";
  *  dotted stretch below a third party's act on the position. */
 export type SpineInk = "default" | "party" | Tone;
 export const SPINE_COLORS: Record<SpineInk, string> = {
-  default: "rgb(101 115 140)", // rb-500
+  default: "var(--color-rb-500)",
   party: "var(--color-pink-500)",
   caution: "var(--tone-caution)",
   critical: "var(--tone-critical)",
@@ -128,11 +128,9 @@ const MARK_DISC = SPINE_DISC;
 export const PILL_TONE: Record<SpinePillTone, string> = {
   owner: `${TONE.muted.text} font-medium`,
   open: `${TONE.positive.text} font-bold`,
-  // Close, critical and caution keep their light/dark step pair, apart
-  // from `TONE`'s danger and caution text.
-  close: "text-red-600 dark:text-red-400 font-bold",
-  caution: "text-caution-600 dark:text-caution-400 font-bold",
-  critical: "text-red-600 dark:text-red-400 font-bold",
+  close: `${TONE.danger.text} font-bold`,
+  caution: `${TONE.caution.text} font-bold`,
+  critical: `${TONE.danger.text} font-bold`,
   delegate: `${TONE.party.text} font-medium`,
 };
 
@@ -593,10 +591,10 @@ function SwapGlyph({ size }: { size: number }) {
   );
 }
 
-/** The Lifetime flows tower's axis hues (chain-truth-tower.tsx): blue the
- *  supplied side, green the debt. */
-const AXIS_BLUE = "var(--color-blue-500)";
-const AXIS_GREEN = "var(--color-green-400)";
+/** The swap's axis hues, the flanks' strands: blue the supplied side,
+ *  green the debt. */
+const AXIS_BLUE = "var(--strand-collateral)";
+const AXIS_GREEN = "var(--strand-debt)";
 
 /** The swap node — lucide `arrow-down-up` turned 45°, bare: a disc at token
  *  size read as one more asset on the spine (rails-ops TO-DO-ui-jobs §19). The
@@ -742,8 +740,7 @@ function TouchIcon({ size, color = "var(--color-rb-500)" }: { size: number; colo
 }
 
 function DirectionArrow({ direction, size }: { direction: "up" | "down"; size: number }) {
-  // Down keeps #EF4444, a step off `--tone-critical` (Tailwind's red-500).
-  const color = direction === "up" ? "var(--color-positive)" : "#EF4444";
+  const color = direction === "up" ? "var(--color-positive)" : "var(--tone-critical)";
   return (
     <svg
       width={size}
@@ -835,7 +832,8 @@ function ActorBadge({
         ...at,
         width: r,
         height: r,
-        backgroundColor: actor === "third-party" || actor === "governance" ? "#EC4899" : "var(--color-rb-500)",
+        backgroundColor:
+          actor === "third-party" || actor === "governance" ? "var(--color-pink-500)" : "var(--color-rb-500)",
         boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
       }}
       data-spine-actor-badge={actor}
@@ -921,7 +919,7 @@ function CrossBadge({ size }: { size: number }) {
       style={{
         width: r,
         height: r,
-        backgroundColor: "#EF4444",
+        backgroundColor: "var(--tone-critical)",
         boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
       }}
     >
@@ -1634,7 +1632,7 @@ export function SpineColumn({
         // pink external-party tint (color-grammar.md §4b) stands alone, with
         // no join/leave badge. Where the event moved tokens, the flow renders
         // and the person glyph rides it as the actor badge instead.
-        return nodeRow(<UserIcon size={T} color="#EC4899" />);
+        return nodeRow(<UserIcon size={T} color="var(--color-pink-500)" />);
       case "mint":
         return nodeRow(<MintIcon size={T} />);
       case "burn":

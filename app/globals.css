@@ -277,7 +277,7 @@
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
   /* The neutral line's ink (spine-column.tsx `SPINE_INK`); darker in dark
      mode. */
-  --spine-ink: rgb(101 115 140);
+  --spine-ink: var(--color-rb-500);
   /* A flank's strand on the timeline, the rail map's line for the side the
      flow moves (decision 0075, point 7; RAIL_STRAND_INK in
      lib/shared/rail-map/layout.ts). */

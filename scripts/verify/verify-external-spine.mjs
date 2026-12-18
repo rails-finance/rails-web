@@ -111,7 +111,7 @@ const READ_SPINE = `(el) => {
     // The actor badge naming a third party (spine-column.tsx ActorBadge).
     externalBadge: !!el.querySelector('[data-spine-actor-badge="third-party"]'),
     // The standalone glyph: a STROKED pink user icon, not a filled badge.
-    standaloneGlyph: svgs.some((s) => (s.getAttribute('stroke') || '').toUpperCase() === '#EC4899'),
+    standaloneGlyph: svgs.some((s) => (s.getAttribute('stroke') || '') === 'var(--color-pink-500)'),
     tokenIcons: el.querySelectorAll('img, [class*="token"]').length,
     checkBadge: [...el.querySelectorAll('div')].some(
       (d) => (d.style.backgroundColor || '').replace(/\\s/g, '') === 'rgb(34,197,94)',

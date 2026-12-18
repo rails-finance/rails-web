@@ -425,10 +425,9 @@ export const TONE = {
 
 /** The position card's status tag tones (C6): muted for an ending the owner
  *  chose, danger for a forced exit, caution for a third party's ending. A
- *  saved position's row draws its tag with them (ui-jobs 530). Muted's text
- *  is the foreground at 70%, not `TONE.muted.text`. */
+ *  saved position's row draws its tag with them (ui-jobs 530). */
 export const POSITION_TAG_TONE = {
-  muted: `${TONE.muted.soft} text-foreground/70`,
+  muted: `${TONE.muted.soft} ${TONE.muted.text}`,
   danger: `${TONE.danger.soft} ${TONE.danger.text}`,
   caution: `${TONE.caution.soft} ${TONE.caution.text}`,
 } as const;
