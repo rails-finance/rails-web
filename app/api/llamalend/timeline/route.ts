@@ -13,8 +13,9 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // cursor is an opaque token from the response — passed back verbatim, never
 // constructed. This proxy walks the cursor server-side, assembles the whole
 // history, and runs the presentation transform (buildLlamalendTimeline) →
-// BaseActivityEvent[]. Market identity is resolved from the factories' own
-// roster at head (nothing hardcodes 59 markets). Node runtime.
+// BaseActivityEvent[]. Market identity comes from rails-server's roster of the
+// factories' markets, or their chain sweep when the roster cannot answer
+// (nothing hardcodes 59 markets). Node runtime.
 //
 // The read and the shaping live in lib/llamalend/proxy-reads.ts, which the
 // position page's loader calls too.

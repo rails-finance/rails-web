@@ -25,8 +25,9 @@
 // n1/n2 are SIGNED (negatives valid) and stay strings end to end. `caller`
 // is V2-only (else null).
 //
-// MARKET IDENTITY IS NOT ON THE ROW — the proxy resolves it from the
-// factories' own roster at head and passes the map in. A row whose market is
+// MARKET IDENTITY IS NOT ON THE ROW — the proxy resolves it from
+// rails-server's roster of the three factories' markets (the chain sweep when
+// the roster cannot answer) and passes the map in. A row whose market is
 // unresolvable degrades to RAW integer amounts rather than a mis-scaled
 // figure (a 6-dp collateral defaulted to 18 renders 1e12× off).
 //
@@ -153,9 +154,9 @@ function rawVal(v: bigint | null): string | undefined {
  * Transform raw mv_llamalend_events rows → { controller, user, events,
  * totalEvents }. The replay lives in the MV (the after-image IS the emitted
  * absolute; the liquidation-paired Repay is pre-claimed there); only
- * presentation lives here. `markets` is the factories' own roster read at
- * head. `totalEvents` defaults to rows.length; the proxy overrides it with
- * the backend's whole-history count when paging.
+ * presentation lives here. `markets` is the factories' roster
+ * (llamalend-roster.ts). `totalEvents` defaults to rows.length; the proxy
+ * overrides it with the backend's whole-history count when paging.
  */
 export function buildLlamalendTimeline(
   rows: LlamalendMvRow[],
