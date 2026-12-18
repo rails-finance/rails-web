@@ -11,7 +11,15 @@ export interface PositionView {
   firstByDefault: boolean;
 }
 
-export function positionView(view: string | string[] | undefined, firstByDefault: boolean): PositionView {
+/** `at` is the page's `?at=`: a link to an event on the timeline (a share
+ *  link, an event page's View in timeline) opens the full page, where the
+ *  timeline is, unless `?view=` names one. */
+export function positionView(
+  view: string | string[] | undefined,
+  firstByDefault: boolean,
+  at?: string | string[],
+): PositionView {
   const v = Array.isArray(view) ? view[0] : view;
-  return { detail: firstByDefault ? v === "detail" : v !== "first", firstByDefault };
+  const asked = v ?? (at != null && at !== "" ? "detail" : undefined);
+  return { detail: firstByDefault ? asked === "detail" : v !== "first", firstByDefault };
 }

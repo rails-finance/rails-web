@@ -30,6 +30,8 @@ interface Props {
     fixture?: string | string[];
     view?: string | string[];
     line?: string | string[];
+    /** An event on the timeline: the full page opens on it. */
+    at?: string | string[];
   }>;
 }
 
@@ -99,7 +101,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   // The first view (ui-jobs 1028) unless `?view=detail` asks for the full
   // page; the first view draws the Trove's map, streamed.
-  const view = positionView(query?.view, true);
+  const view = positionView(query?.view, true, query?.at);
   const detail = view.detail;
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
