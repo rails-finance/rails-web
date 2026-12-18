@@ -99,7 +99,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   return (
     <>
       <div ref={spacer} className="h-[var(--header-full-h)]" aria-hidden="true" data-header-spacer="" />
-      <div ref={band} className={`${HEADER_BAND.band} ${HEADER_BAND.bottom}`} data-header-band="fixed">
+      <div ref={band} className={`${HEADER_BAND.band} ${v.bottom}`} data-header-band="fixed">
         <div
           style={
             {

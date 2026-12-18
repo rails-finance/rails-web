@@ -466,7 +466,7 @@ export function PositionWalletHeading({
           (`HEADER_STAGES`). */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {v.mark === "column" ? (
-          <div className={HEADER_COLUMN.grid}>
+          <div className={`${HEADER_COLUMN.grid} ${v.rowGap}`}>
             <div className={HEADER_COLUMN.cell}>{face}</div>
             {address}
             <div className={HEADER_COLUMN.cell}>

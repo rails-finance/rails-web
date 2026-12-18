@@ -484,6 +484,10 @@ export interface HeaderStageValues {
   icon: string;
   /** The band's top padding from md, px. */
   top: number;
+  /** Stage 3 and compact: the gap between the facehash's row and the mark's. */
+  rowGap: string;
+  /** The fixed band's padding under its last line. */
+  bottom: string;
 }
 
 const FULL: HeaderStageValues = {
@@ -498,6 +502,8 @@ const FULL: HeaderStageValues = {
   line: HEADING_PROTOCOL.protocol,
   icon: HEADING_PROTOCOL.icon,
   top: STUCK_TOP,
+  rowGap: "gap-y-[13px]",
+  bottom: "pb-3",
 };
 
 const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false };
@@ -522,13 +528,17 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
     ...STAGE_THREE,
     face: COMPACT_FACE,
     top: STUCK_TOP + PROFILE_CORNER.height / 2 - COMPACT_FACE / 2,
+    // The compact mock: the two lines 30px apart centre to centre (11 + 5
+    // + 14), the first card 26px under line 2.
+    rowGap: "gap-y-[5px]",
+    bottom: "pb-[18px]",
   },
 };
 
 /** Stage 3 and compact: the sidebar column (the cards' C20 bar, 40px) and
  *  the lines beside it, the facehash's row over the mark's. */
 export const HEADER_COLUMN = {
-  grid: `grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-[13px] ${HEADING.gapX}`,
+  grid: `grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-2 ${HEADING.gapX}`,
   cell: "flex justify-center",
 } as const;
 
@@ -537,7 +547,6 @@ export const HEADER_COLUMN = {
  *  every dropdown. */
 export const HEADER_BAND = {
   band: "fixed inset-x-0 top-0 z-30 bg-[var(--header-stuck-bg)] md:left-14",
-  bottom: "pb-3",
 } as const;
 
 export const FIRST_VIEW = {
