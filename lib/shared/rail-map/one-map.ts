@@ -61,6 +61,14 @@ export interface RailOneTrack extends RailTrack {
   fades?: true;
   /** Opens nothing: no press (a one-market map's stub, ui-jobs 1027). */
   inert?: true;
+  /** A rail of a split route (rails-ops standards/rail-map-shapes.md
+   *  section 3): the select of the flush stretch it splits from, so
+   *  whatever lights that stretch lights it (`railOneLit`). */
+  of?: string;
+  /** A holding it serves inside a wheel, where its end was re-aimed off
+   *  that holding's stop to the wheel's centre: choosing the holding lights
+   *  it and its far end (`railOneLit`). */
+  via?: string;
 }
 
 export interface RailOneLane extends RailLane {
@@ -86,10 +94,15 @@ export interface RailOneLane extends RailLane {
   via?: string;
   /** Drawn as a press area alone, over a line drawn by another lane. */
   hitOnly?: true;
+  /** Its name bold, in its line's ink. */
+  labelInk?: RailOneInk;
   /** A link that carries no value, drawn as a group's map draws a third
    *  party's footpath (decision 0075 point 3; `RAIL_ONE_LINK_W`): thin,
    *  solid, no markers. Compound V3's absorber to the absorb's △. */
   thin?: true;
+  /** A thin line Rails does not read: dotted (a shape map's third party
+   *  whose acts Rails does not count). */
+  dotted?: true;
 }
 
 /** A thin link's width: the footpath's on a group's map
@@ -269,6 +282,10 @@ export interface RailOneStation extends RailStation {
   nameSide?: RailStrandSide;
 }
 
+/** A line's name in its line's ink, bold: a side's colour or an act's tone
+ *  (the shape maps' used lines, Miles 18 Dec 2026). */
+export type RailOneInk = RailStrandSide | "caution" | "critical";
+
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
 export interface RailOneText {
   text: string;
@@ -284,6 +301,11 @@ export interface RailOneText {
   along?: "up" | "axis";
   /** Muted words after it ("market" after a market's name). */
   after?: string;
+  /** A caption shown only from the near zoom, as a flow's `labelNear`
+   *  (the shape maps' window names). */
+  near?: true;
+  /** Bold, in its line's ink. */
+  ink?: RailOneInk;
   /** A setting's mark after it, its own press (Aave's E-Mode on a market's
    *  heading, ui-jobs 998): its glyph, its words, and its name. */
   /** `off`: the setting not on, its mark in an unused line's ink. */
@@ -337,6 +359,9 @@ export interface RailOneBand {
   /** Its head is its title alone, no icon: where the lines carry the
    *  assets' icons (Liquity V2's bars map, Miles 14 Dec 2026). */
   plain?: true;
+  /** With `plain`: the title a watermark, bold, in the grammar's
+   *  watermark ink (`RAIL_MAP_GRAMMAR.watermark`). */
+  mark?: true;
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the
@@ -364,6 +389,11 @@ export interface RailOneParty {
   /** The asset it acts on, its icon first, where one line carries several
    *  assets (Aave, ui-jobs 998). */
   icon?: string;
+  /** Its symbol stands at `at`, the start of its own line, and none after
+   *  the station's name (a shape map's third party). */
+  on?: true;
+  /** No such party has a say here: its symbol in an unused line's ink. */
+  idle?: true;
 }
 
 /** A setting as one group after its station's name, in a faint pill
@@ -404,6 +434,10 @@ export interface RailOneIcon {
   /** Drawn smaller: a fraction of the value moving, as interest is
    *  (Miles, 12 Dec 2026). */
   small?: true;
+  /** With `small`: the asset's artwork at the small size in place of the
+   *  ink dot (Miles, 18 Dec 2026: "smaller lines can have smaller asset
+   *  icons"). */
+  art?: true;
   /** A pill naming how many more assets the line carries past its icons
    *  (Miles, 12 Dec 2026); its sheet lists them. */
   more?: number;
@@ -416,6 +450,9 @@ export interface RailOneMapView {
   gap?: true;
   /** The bands' boxes, `dim` where not used. */
   zones: RailZone[];
+  /** `raised`: the bands on the raised ground the Trove page's map uses
+   *  (`--surface-raised`) in place of `--one-band`. */
+  ground?: "raised";
   bands: RailOneBand[];
   /** The address's station (ui-jobs 1000), as Glasgow Central is drawn: an
    *  upright row of touching circles, one per route it sends (`idle` where
@@ -438,7 +475,23 @@ export interface RailOneMapView {
     name?: string;
     /** `px`: drawn no wider than this on screen at any zoom, its left
      *  edge kept (the Trove page's first view, Miles 14 Dec 2026). */
-    bar?: { x: number; y: number; w: number; h: number; px?: number };
+    bar?: {
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      px?: number;
+      /** Drawn as these pills in place of the whole bar, the face at each
+       *  top, as the protocol bar's `segments`. */
+      segments?: { y: number; h: number }[];
+    };
+    /** With `bar`: the station at the dotted link's far end drawn, as the
+     *  circles' hub draws it. */
+    annexDot?: true;
+    /** No name beside the circles: no facehash, "This address", short
+     *  address or protocol line, kept for a screen reader only (Miles,
+     *  18 Dec 2026). */
+    unnamed?: true;
   };
   /** The protocol's bar, upright where the address's lines enter the
    *  protocol: the card's sidebar in the protocol's hue, its mark at the
@@ -497,16 +550,22 @@ export function railOneRange(map: { w: number; h: number }, surface: { w: number
 
 /** The zoom's bounds: from md up (`wide`) the whole map fits the surface;
  *  on a phone the smallest zoom keeps the map `spread` times the screen's
- *  width. The largest is `max`, or twice the smallest where that is more. */
+ *  width. The largest is `max`, or twice the smallest where that is more.
+ *  `limits` hold both inside a floor and a cap (the full map's set range,
+ *  rails-ops standards/rail-map-shapes.md section 3); the fitted zoom
+ *  stands where it is above the floor. */
 export function railOneZoomBounds(
   map: { w: number; h: number },
   surface: { w: number; h: number },
   wide: boolean,
   spread: number,
   max: number,
+  limits?: { min: number; max: number },
 ): { min: number; max: number } {
-  const min = wide ? Math.min(surface.w / map.w, surface.h / map.h) : (spread * surface.w) / map.w;
-  return { min, max: Math.max(max, min * 2) };
+  const fit = wide ? Math.min(surface.w / map.w, surface.h / map.h) : (spread * surface.w) / map.w;
+  if (!limits) return { min: fit, max: Math.max(max, fit * 2) };
+  const min = Math.min(limits.max, Math.max(fit, limits.min));
+  return { min, max: limits.max };
 }
 
 /** The point a selection centres on: a station's, a route's name pill or
@@ -534,9 +593,10 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
 
 /** What a chosen station or the address lights besides itself, as the Tube
  *  app does (ui-jobs 1000): every route and flow ending on one of its
- *  circles or serving it through a trunk (`via`), a route's pip and number
+ *  circles or serving it through a trunk or a wheel (`via`), a route's pip and number
  *  with it, the third parties' symbols after its name, and the stations, or
- *  the address's hub, at those lines' far ends. A chosen third party lights its station. Empty for any other
+ *  the address's hub, at those lines' far ends. A chosen third party lights its station. A split
+ *  route's rails (`of`) light with their flush stretch, chosen or lit. Empty for any other
  *  selection. */
 export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
@@ -546,6 +606,14 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   if (rate) return new Set([rate.station]);
   for (const p of view.parties) if (p.station === sel) lit.add(`party:${p.id}`);
   for (const r of view.rates) if (r.station === sel) lit.add(r.select);
+  // A split route's rails, with whatever lights its flush stretch, and
+  // their icons.
+  const rails = (out: Set<string>): Set<string> => {
+    for (const t of view.tracks) if (t.of && (t.of === sel || out.has(t.of))) out.add(t.select);
+    for (const i of view.icons ?? []) if (out.has(i.line)) out.add(i.select);
+    out.delete(sel);
+    return out;
+  };
   const key = (p: Pt) => p.join(",");
   const hub = [
     view.hub.at,
@@ -561,7 +629,7 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
             .filter((x) => x.select === sel && x.shape !== "arrow")
             .flatMap((x) => (x.stops ?? [x.at]).map(key)),
         );
-  if (own.size === 0) return lit;
+  if (own.size === 0) return view.tracks.some((t) => t.of) ? rails(lit) : lit;
   const ends = new Map<string, string[]>();
   for (const x of view.stations)
     if (x.shape !== "arrow")
@@ -578,7 +646,7 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
     lit.add(l.select);
     for (const far of [a, b]) if (!own.has(far)) for (const s of ends.get(far) ?? []) lit.add(s);
   }
-  for (const l of view.lanes) {
+  for (const l of [...view.lanes, ...view.tracks]) {
     if (l.via !== sel) continue;
     lit.add(l.select);
     for (const p of [l.points[0], l.points[l.points.length - 1]]) for (const s of ends.get(key(p)) ?? []) lit.add(s);
@@ -586,7 +654,7 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   // The assets' icons on a lit line, with it.
   for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
   lit.delete(sel);
-  return lit;
+  return view.tracks.some((t) => t.of) ? rails(lit) : lit;
 }
 
 /** A band's centre, where its card moves the map. */

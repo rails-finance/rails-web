@@ -8,6 +8,7 @@
 //     Base, Compound V3 on Ethereum, Base and Arbitrum, Morpho);
 //   - the `?fixture=` names (Aave V3's map and protocol map, Liquity V2's map,
 //     Lido's wallet page and the first event it links to);
+//   - the rail map shape page (/dev/map-shapes) and each shape it opens;
 //   - Lido Lend's pages, when LIDO_LEND_FIXTURES=1 here and on the server
 //     (the server's switch, lib/sources/api/lido-lend.ts): its
 //     /api/lido-lend/* and /api/chain/lido-lend/* routes answer from the
@@ -18,6 +19,9 @@
 //
 //   BASE=http://localhost:3993 npx tsx --import scripts/verify/lib/server-only-hook.mjs \
 //     scripts/verify/verify-fixture-no-live-reads.ts
+//
+// FAMILIES=<family>,… opens only those families' pages (`map-shapes` for the
+// shape page).
 //
 // Fixture pages open only on a Vercel preview or under `next dev`
 // (`railFixturesAllowed`); against production every page reads live and this
@@ -50,6 +54,7 @@ import {
   lidoLendMapHref,
   lidoLendPositionHref,
 } from "../../lib/lido-lend/deployment";
+import { RAIL_SHAPE_FIXTURES } from "../../lib/shared/rail-map/shapes/fixtures";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { bypassHeaders } from "./lib/host.mjs";
@@ -153,6 +158,9 @@ const pages: FixturePage[] = [
     positionPages("aave-v3", "aave-v3-position-page", n, "/ethereum/aave-v3", "wallet", (j) => `&market=${j.market}`),
   ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
+  // The rail map shape page: every shape, then each opened.
+  { family: "map-shapes", url: "/dev/map-shapes" },
+  ...RAIL_SHAPE_FIXTURES.map((f) => ({ family: "map-shapes", url: `/dev/map-shapes?shape=${f.key}` })),
   ...(LIDO_LEND
     ? [
         { family: "lido-lend", url: LIDO_LEND_BASE_PATH },
@@ -173,6 +181,7 @@ const FIXTURE_MARK = [
   "[data-morpho-map-fixture]",
   "[data-lido-fixture]",
   "[data-lido-lend-fixtures]",
+  "[data-map-shapes-fixture]",
 ].join(", ");
 
 /** Lido Lend's routes, which answer from the fixtures under the switch. */
@@ -260,7 +269,9 @@ async function main() {
   }
 
   let skipped = 0;
-  for (const p of pages.filter(picked)) {
+  // FAMILIES=map-shapes,lido opens only those families' pages.
+  const only = process.env.FAMILIES?.split(",").filter(Boolean);
+  for (const p of pages.filter((x) => picked(x) && (!only || only.includes(x.family)))) {
     if (!shownRoute(p.url)) {
       skipped += 1;
       console.log(`- ${p.family} ${p.url}: ${pausedReason("skipped")}`);

@@ -24,10 +24,12 @@ import {
   RAIL_ONE_LINK_W,
   type RailOneCount,
   type RailOneChevron,
+  type RailOneInk,
   type RailOneLook,
   type RailOneMapView,
 } from "@/lib/shared/rail-map/one-map";
 import type { Pt, RailStrandSide } from "@/lib/shared/rail-map/types";
+import { RAIL_MAP_GRAMMAR } from "@/lib/shared/rail-map-grammar";
 
 /** The address the map is drawn for: its Facehash at its station. */
 export type RailOneHolder = { address: string; protocol: string; protocolName: string };
@@ -74,6 +76,13 @@ export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
   collateral: "var(--one-coll)",
   debt: "var(--one-debt)",
   "paid-in": "var(--one-paid)",
+};
+
+/** A line's name's ink (`RailOneText.ink`, `RailOneLane.labelInk`). */
+const NAME_INK: Record<RailOneInk, string> = {
+  ...RAIL_ONE_SIDE_INK,
+  caution: "var(--rail-hit-caution)",
+  critical: "var(--rail-hit-critical)",
 };
 
 /** The canvases the address's ink is held to 3:1 on: `--background`,
@@ -163,6 +172,8 @@ export const KM = "max(1, var(--one-k))";
 const ICON = 18;
 /** Interest's dots: a fraction of the value moving, no mark. */
 const ICON_SMALL = 8;
+/** A small icon's artwork (`RailOneIcon.art`): a smaller line's asset. */
+const ICON_ART = 12;
 /** A "+N more" pill's width after a line's first icons. */
 const MORE_W = 26;
 /** An icon's scale with the zoom, as a station's (Miles, 12 Dec 2026). */
@@ -359,6 +370,7 @@ export function RailOneStill({
         ...stillVars("p", crops.phone),
         ...stillVars("w", crops.wide),
         ...(textZ != null ? { ["--one-t" as string]: String(textZ) } : {}),
+        ...groundVars(view),
         // What is out of focus takes an unused line's ink.
         ["--one-mute" as string]: "var(--rail-idle)",
         ...(holder
@@ -412,6 +424,17 @@ export function RailOneStill({
     </div>
   );
 }
+
+/** A view's ground (`RailOneMapView.ground`) as custom properties over the
+ *  map's root: the raised ground the Trove page's map uses (app/globals.css,
+ *  `[data-first-view-map]`) for every band; nothing where unset. */
+export const groundVars = (view: RailOneMapView): Record<string, string> =>
+  view.ground === "raised" ? { "--one-band": "var(--surface-raised)", "--one-band-dim": "var(--surface-raised)" } : {};
+
+/** A watermarked band name's ink on each canvas (`RailOneBand.mark`). */
+const W = RAIL_MAP_GRAMMAR.watermark;
+const MARK_CSS = `[data-one-band-mark] { color: color-mix(in srgb, ${W.ink} ${W.opacity.light * 100}%, transparent); }
+:where(.dark) [data-one-band-mark] { color: color-mix(in srgb, ${W.ink} ${W.opacity.dark * 100}%, transparent); }`;
 
 /** `bg-brand-zone`'s tint (app/globals.css) as an SVG fill. */
 const BRAND_ZONE =
@@ -478,7 +501,7 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
  *  sits; grey with no face on a map for no address. Pressed as the
  *  address. */
 function HolderBar({
-  bar: { x, y, w, h, px },
+  bar: { x, y, w, h, px, segments },
   holder,
   part,
 }: {
@@ -495,23 +518,31 @@ function HolderBar({
   const face = px
     ? ({ transform: `translate(calc((${W} - ${w}px) / 2), calc(${W} / 2 - 10px))` } as React.CSSProperties)
     : undefined;
+  const fill = f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)";
   return (
     <g {...part("holder")} data-one-hub="" data-one-holder-bar="">
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={w / 2}
-        style={{ fill: f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)", ...rect }}
-      />
-      {holder && (
-        <g style={face}>
-          <svg x={x + (w - g) / 2} y={y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
-            <Facehash address={holder.address} size={g} />
-          </svg>
-        </g>
-      )}
+      {(segments ?? [{ y, h }]).map((s) => {
+        const body = (
+          <>
+            <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill, ...rect }} />
+            {holder && (
+              <g style={face}>
+                <svg x={x + (w - g) / 2} y={s.y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
+                  <Facehash address={holder.address} size={g} />
+                </svg>
+              </g>
+            )}
+          </>
+        );
+        // The whole bar as before; each pill a group.
+        return segments ? (
+          <g key={s.y} data-one-holder-segment="">
+            {body}
+          </g>
+        ) : (
+          <Fragment key={s.y}>{body}</Fragment>
+        );
+      })}
       <rect
         x={x}
         y={y}
@@ -812,7 +843,19 @@ export function Drawing({
               {(() => {
                 const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
                 // A link with no value on it: a footpath's thin line.
-                if (l.thin) return <path d={d} fill="none" stroke={ink} style={sw(RAIL_ONE_LINK_W)} data-one-thin="" />;
+                if (l.thin)
+                  return (
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={ink}
+                      style={sw(RAIL_ONE_LINK_W)}
+                      data-one-thin=""
+                      {...(l.dotted
+                        ? { strokeDasharray: "0.1 5", strokeLinecap: "round" as const, "data-one-dotted": "" }
+                        : {})}
+                    />
+                  );
                 // A cased line that fades: the casing seen through the
                 // fade's dashes, drawn from its far end.
                 const fadeId = l.dashed && l.fades ? `one-fade-${l.id.replace(/[^a-z0-9-]/gi, "-")}` : undefined;
@@ -1028,7 +1071,15 @@ export function Drawing({
             Central's do; one press area over the row, the stem and the
             link. */}
         {view.hub.bar ? (
-          <HolderBar bar={view.hub.bar} holder={holder} part={part} />
+          <>
+            <HolderBar bar={view.hub.bar} holder={holder} part={part} />
+            {view.hub.annexDot && view.hub.annex && (
+              <g {...part("holder")} data-one-hub-annex-dot="">
+                <Disc at={view.hub.annex} r={RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2} fill="var(--one-ring)" />
+                <Disc at={view.hub.annex} r={RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2} fill="var(--one-fill)" />
+              </g>
+            )}
+          </>
         ) : (
           <g {...part("holder")} data-one-hub="">
             {(() => {
@@ -1203,7 +1254,7 @@ export function Labels({
           ...halo,
         }}
         className={
-          view.hub.bar
+          view.hub.bar || view.hub.unnamed
             ? "sr-only"
             : "pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
         }
@@ -1237,17 +1288,26 @@ export function Labels({
         )}
       </div>
 
+      {view.bands.some((b) => b.plain && b.mark) && <style>{MARK_CSS}</style>}
       {/* Band heads: the asset's icon and symbol, or a plain band's title. */}
       {view.bands.map((b) => (
         <div
           key={b.key}
           style={{ ...place([b.head[0], b.head[1] + 12], "start"), fontSize: fs(13, 11, 16) }}
           className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${
-            // A plain band's title in the page's ground, muted on its zone
-            // (Miles, 14 Dec 2026).
-            b.used ? (b.plain ? "text-background" : "text-foreground") : "text-[var(--rail-idle-text)]"
+            // A watermark in the grammar's ink (`MARK_CSS`), used or not;
+            // else a plain band's title in the page's ground, muted on its
+            // zone (Miles, 14 Dec 2026).
+            b.plain && b.mark
+              ? ""
+              : b.used
+                ? b.plain
+                  ? "text-background"
+                  : "text-foreground"
+                : "text-[var(--rail-idle-text)]"
           }`}
           data-one-band={b.key}
+          {...(b.plain && b.mark ? { "data-one-band-mark": "" } : {})}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >
           {b.plain ? null : b.icons ? (
@@ -1347,7 +1407,8 @@ export function Labels({
         .filter(
           (s) =>
             s.name?.align === "end" &&
-            (view.parties.some((p) => p.station === s.select) || view.rates.some((r) => r.station === s.select)),
+            (view.parties.some((p) => p.station === s.select && !p.on) ||
+              view.rates.some((r) => r.station === s.select)),
         )
         .map((s) => (
           <div
@@ -1408,7 +1469,7 @@ export function Labels({
                 </span>
               ))}
             {view.parties
-              .filter((p) => p.station === s.select)
+              .filter((p) => p.station === s.select && !p.on)
               .map((p) => (
                 <span
                   key={p.id}
@@ -1507,14 +1568,21 @@ export function Labels({
         .map((l) => (
           <div
             key={l.id}
-            style={{ ...place(l.labelAt, l.anchor ?? "start"), fontSize: fs(11, 9, 13), ...halo }}
+            style={{
+              ...place(l.labelAt, l.anchor ?? "start"),
+              fontSize: fs(11, 9, 13),
+              ...halo,
+              ...(l.labelInk ? { color: NAME_INK[l.labelInk] } : {}),
+            }}
             {...(l.labelNear ? { "data-one-near": "" } : {})}
             className={`pointer-events-auto cursor-pointer ${
-              l.look === "critical"
-                ? "text-[var(--rail-hit-critical)]"
-                : idleText(l.group)
-                  ? "text-[var(--rail-idle-text)]"
-                  : "text-rb-500"
+              l.labelInk
+                ? "font-bold"
+                : l.look === "critical"
+                  ? "text-[var(--rail-hit-critical)]"
+                  : idleText(l.group)
+                    ? "text-[var(--rail-idle-text)]"
+                    : "text-rb-500"
             }`}
             {...part(l.select)}
             data-one-text=""
@@ -1548,13 +1616,15 @@ export function Labels({
                 : place(t.at, t.anchor)),
             fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13),
             ...halo,
+            ...(t.ink ? { color: NAME_INK[t.ink] } : {}),
           }}
-          className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}${
+          className={`${t.kind === "caps" || t.ink ? "font-bold" : ""}${t.kind === "caps" ? " tracking-wider" : ""} ${t.ink ? "" : idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}${
             t.after || t.mark || t.link ? " flex items-center gap-2" : ""
           }${t.select ? " pointer-events-auto cursor-pointer" : ""}`}
           {...(t.select
             ? { ...part(t.select), "data-one-select": t.select, ...(t.kind === "caps" ? {} : { "data-one-text": "" }) }
             : { "data-one-dim": "" })}
+          {...(t.near ? { "data-one-near": "" } : {})}
         >
           {t.text}
           {t.after && <span className="font-normal tracking-normal text-[var(--rail-idle-text)]">{t.after}</span>}
@@ -1591,6 +1661,27 @@ export function Labels({
         </div>
       ))}
 
+      {/* A third party's symbol at the start of its own line (a shape map):
+          its own press. */}
+      {view.parties
+        .filter((p) => p.on)
+        .map((p) => (
+          <span
+            key={`party@${p.id}`}
+            style={{ ...place(p.at), fontSize: fs(12) }}
+            className={`pointer-events-auto inline-flex cursor-pointer ${
+              p.idle ? "text-[var(--one-idle-name)]" : "text-[var(--rail-party)]"
+            }`}
+            aria-label={`${p.role}, ${p.does}${p.counted ? "" : ", not counted"}`}
+            {...part(`party:${p.id}`)}
+            {...press(`party:${p.id}`)}
+            data-one-party={p.id}
+            data-one-symbol={p.idle ? "idle" : p.counted ? "counted" : "not-counted"}
+          >
+            <PartySymbol counted={p.idle || p.counted} />
+          </span>
+        ))}
+
       {/* A trigger's lightning bolt over its dot (Compound V3's absorb). */}
       {(view.triggers ?? []).map((t) => (
         <div
@@ -1618,11 +1709,11 @@ export function Labels({
           key={`icon:${i.select}@${i.at}`}
           style={{
             ...place(i.at),
-            width: `calc(${i.small ? ICON_SMALL : i.more != null ? MORE_W : ICON}px * ${ICON_Z})`,
-            height: `calc(${i.small ? ICON_SMALL : ICON}px * ${ICON_Z})`,
+            width: `calc(${i.small ? (i.art ? ICON_ART : ICON_SMALL) : i.more != null ? MORE_W : ICON}px * ${ICON_Z})`,
+            height: `calc(${i.small ? (i.art ? ICON_ART : ICON_SMALL) : ICON}px * ${ICON_Z})`,
             // Interest's dot: its line's ink, rimmed in the band's ground so a
             // bunch reads as beads (Miles, 12 Dec 2026).
-            ...(i.small
+            ...(i.small && !i.art
               ? {
                   background: LOOK_INK[view.lanes.find((l) => l.select === i.line)?.look ?? "lane"],
                   boxShadow: `0 0 0 calc(1.5px * ${ICON_Z}) var(--one-band)`,
@@ -1644,9 +1735,9 @@ export function Labels({
               +{i.more}
             </span>
           ) : (
-            !i.small && (
+            (!i.small || i.art) && (
               <span className="flex h-full w-full [&_*]:!h-full [&_*]:!w-full">
-                <TokenChipIcon symbol={i.symbol} size={ICON} filterable={false} />
+                <TokenChipIcon symbol={i.symbol} size={i.art ? ICON_ART : ICON} filterable={false} />
               </span>
             )
           )}

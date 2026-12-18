@@ -22,7 +22,12 @@
 // (a transaction's routes) are lit the same way while nothing is chosen.
 // The family supplies its view, which parts a selection lights besides
 // itself, each selection's sheet, its key, its cards' lines, the parts it
-// marks and a strip over the map's top left.
+// marks and a strip over the map's top left. With `pop: "tooltip"` (the
+// shape page) there is no side panel: a part pressed or
+// reached by Tab shows its content in a tooltip beside it (hover opens none;
+// a line's name underlines), and on
+// a phone a press opens it in a sheet that slides up from the foot. `frame`
+// moves the map to a box; `over` draws over the labels in the map's units.
 
 import {
   createContext,
@@ -38,6 +43,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 import { facehashInk } from "@/lib/shared/facehash-colour";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
@@ -69,6 +75,7 @@ import {
   FADE_MS,
   RIM_CSS,
   nameOf,
+  groundVars,
   type PressFn,
   Drawing,
   Labels,
@@ -101,17 +108,27 @@ const HINT_MS = 3000;
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** The zoom's floor and cap (`RailOneMapProps.zoom`), the zoom the map
+ *  opens at, and the zoom its near-only names show from. */
+type RailOneZoom = { min: number; max: number; open?: number; near?: number };
+
 /** The first view on a surface: the band `focus` names centred, else the
- *  map's top left, at the smallest zoom (fitted from md up), kept in view. */
+ *  map's top left, at the smallest zoom (fitted from md up), or at `open`
+ *  where the zoom sets one, kept in view. */
 function firstView(
   view: RailOneMapView,
   s: { w: number; h: number },
   wide: boolean,
   focus: string | null,
+  limits?: RailOneZoom,
 ): { xf: Xf; bounds: { min: number; max: number } } {
-  const bounds = railOneZoomBounds(view.size, s, wide, PHONE_SPREAD, MAX_ZOOM);
+  const bounds = railOneZoomBounds(view.size, s, wide, PHONE_SPREAD, MAX_ZOOM, limits);
   const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
-  const z = band ? Math.min(bounds.max, Math.max(bounds.min, 0.8)) : bounds.min;
+  const z = band
+    ? Math.min(bounds.max, Math.max(bounds.min, 0.8))
+    : limits?.open != null
+      ? Math.min(bounds.max, Math.max(bounds.min, limits.open))
+      : bounds.min;
   const [px, py] = band ? railOneBandCentre(band) : [0, 0];
   const t = band ? { x: s.w / 2 - px * z, y: s.h / 2 - py * z } : { x: 0, y: 0 };
   const r = railOneRange(view.size, s, z);
@@ -129,11 +146,14 @@ const xfAttr = (t: Xf) => `translate(${t.x} ${t.y}) scale(${t.z})`;
  *  whenever the surface's size changes before the client takes over, which
  *  removes it once it has applied the same view.
  *  Without it (no script) the server's phone view stays. */
-function firstViewScript(id: string, view: RailOneMapView, focus: string | null): string {
+function firstViewScript(id: string, view: RailOneMapView, focus: string | null, limits?: RailOneZoom): string {
+  const lim = limits ? JSON.stringify([limits.min, limits.max]) : "null";
+  // Unset, the smallest zoom; else the zoom it opens at, inside the bounds.
+  const opened = limits?.open != null ? `Math.min(max,Math.max(min,${limits.open}))` : "min";
   const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
   const f = band ? JSON.stringify(railOneBandCentre(band)) : "null";
   const sel = JSON.stringify(`[data-one-map-id="${id}"]`);
-  return `(function(){var S=${sel},r=document.querySelector(S);if(!r)return;var t=document.createElement("style");t.id="one-first-${id}";document.head.appendChild(t);var s=r.querySelector("[data-one-surface]");function v(){var w=s&&s.clientWidth,h=s&&s.clientHeight;if(!w||!h)return;var W=${view.size.w},H=${view.size.h},F=${f},M=24;var min=matchMedia("(min-width: 768px)").matches?Math.min(w/W,h/H):${PHONE_SPREAD}*w/W,max=Math.max(${MAX_ZOOM},min*2);var z=F?Math.min(max,Math.max(min,0.8)):min;var x=F?w/2-F[0]*z:0,y=F?h/2-F[1]*z:0;function a(m,n){return m+2*M<=n?[(n-m)/2,(n-m)/2]:[n-m-M,M]}var A=a(W*z,w),B=a(H*z,h);x=Math.min(A[1],Math.max(A[0],x));y=Math.min(B[1],Math.max(B[0],y));t.textContent=S+"{--one-z:"+z+"!important;--one-k:"+1/Math.sqrt(z)+"!important}"+S+" [data-one-g]{transform:translate("+x+"px,"+y+"px) scale("+z+")!important}"+S+" [data-one-layer]{transform:translate("+x+"px,"+y+"px)!important}"}v();if(s&&window.ResizeObserver){var o=new ResizeObserver(function(){if(!t.isConnected)return o.disconnect();v()});o.observe(s)}})();`;
+  return `(function(){var S=${sel},r=document.querySelector(S);if(!r)return;var t=document.createElement("style");t.id="one-first-${id}";document.head.appendChild(t);var s=r.querySelector("[data-one-surface]");function v(){var w=s&&s.clientWidth,h=s&&s.clientHeight;if(!w||!h)return;var W=${view.size.w},H=${view.size.h},F=${f},M=24;var L=${lim},min=matchMedia("(min-width: 768px)").matches?Math.min(w/W,h/H):${PHONE_SPREAD}*w/W,max=Math.max(${MAX_ZOOM},min*2);if(L){min=Math.min(L[1],Math.max(min,L[0]));max=L[1]}var z=F?Math.min(max,Math.max(min,0.8)):${opened};var x=F?w/2-F[0]*z:0,y=F?h/2-F[1]*z:0;function a(m,n){return m+2*M<=n?[(n-m)/2,(n-m)/2]:[n-m-M,M]}var A=a(W*z,w),B=a(H*z,h);x=Math.min(A[1],Math.max(A[0],x));y=Math.min(B[1],Math.max(B[0],y));t.textContent=S+"{--one-z:"+z+"!important;--one-k:"+1/Math.sqrt(z)+"!important}"+S+" [data-one-g]{transform:translate("+x+"px,"+y+"px) scale("+z+")!important}"+S+" [data-one-layer]{transform:translate("+x+"px,"+y+"px)!important}"}v();if(s&&window.ResizeObserver){var o=new ResizeObserver(function(){if(!t.isConnected)return o.disconnect();v()});o.observe(s)}})();`;
 }
 
 /** The sheet's title id, for its head's h2, and the head's word that it
@@ -182,6 +202,21 @@ export interface RailOneMapProps {
   /** Bands whose heads keep their own ink while something is lit: the
    *  position's, where the map opens with one lit (ui-jobs 987). */
   bright?: readonly string[];
+  /** `tooltip`: no side panel; `chosen` shows in a tooltip beside the part
+   *  pressed or focused, and in a sheet from the foot on a phone
+   *  (rails-ops standards/rail-map-shapes.md section 3). */
+  pop?: "tooltip";
+  /** A box to move the map to, fitted (a chosen position window); a new
+   *  box moves it again. */
+  frame?: { x: number; y: number; w: number; h: number } | null;
+  /** Drawn over the labels in the map's units, moving with it (the shape
+   *  page's position windows); takes no presses unless a part asks. */
+  over?: ReactNode;
+  /** The zoom's floor and cap in place of the fitted floor and the shared
+   *  cap: the full map's set range (rails-ops standards/rail-map-shapes.md
+   *  section 3). `open`: the zoom the map opens at in place of the floor;
+   *  `near`: the zoom its near-only names show from in place of `NEAR_Z`. */
+  zoom?: RailOneZoom;
 }
 
 export function RailOneMap({
@@ -202,16 +237,34 @@ export function RailOneMap({
   anatomy,
   onClose,
   bright,
+  pop,
+  frame: box,
+  over,
+  zoom: limits,
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<SVGGElement>(null);
   const layer = useRef<HTMLDivElement>(null);
+  /** The tooltip's layer and the overlay's group, moved with the map. */
+  const tipLayer = useRef<HTMLDivElement>(null);
+  const overG = useRef<SVGGElement>(null);
+  const tips = pop === "tooltip";
+  /** The part focused, and where (map units): its tooltip while nothing is
+   *  pressed. */
+  const [hover, setHover] = useState<{ sel: string; at: Pt } | null>(null);
+  /** Where the pressed part was pressed (map units), for its tooltip. */
+  const [pressAt, setPressAt] = useState<Pt | null>(null);
+  /** Below md: a press opens a sheet from the foot in place of a tooltip. */
+  const [phone, setPhone] = useState(false);
   // The server draws the first view on a phone's screen; the client draws
   // it on the real surface before its first paint.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const first = useMemo(() => firstView(view, PHONE, false, focus), [view]);
+  const first = useMemo(() => firstView(view, PHONE, false, focus, limits), [view]);
   const mapId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  /** The zoom its near-only names show from. */
+  const nearZ = limits?.near ?? NEAR_Z;
+  const nearRef = useRef(nearZ);
   const xf = useRef<Xf>(first.xf);
   const bounds = useRef(first.bounds);
   const [sel, setSel] = useState<string | null>(null);
@@ -261,14 +314,16 @@ export function RailOneMap({
   const apply = useCallback((t: Xf) => {
     xf.current = t;
     drawing.current?.setAttribute("transform", `translate(${t.x} ${t.y}) scale(${t.z})`);
+    overG.current?.setAttribute("transform", `translate(${t.x} ${t.y}) scale(${t.z})`);
     if (layer.current) layer.current.style.transform = `translate(${t.x}px, ${t.y}px)`;
+    if (tipLayer.current) tipLayer.current.style.transform = `translate(${t.x}px, ${t.y}px)`;
     const r = root.current;
     if (r) {
       r.style.setProperty("--one-z", String(t.z));
       r.style.setProperty("--one-k", String(1 / Math.sqrt(t.z)));
       // Below the near zoom its near-only names take no presses (keyboard
       // focus still reveals them).
-      r.toggleAttribute("data-one-far", t.z < NEAR_Z);
+      r.toggleAttribute("data-one-far", t.z < nearRef.current);
     }
   }, []);
 
@@ -320,12 +375,12 @@ export function RailOneMap({
   // band `focus` names centred.
   useLayoutEffect(() => {
     const wide = () => window.matchMedia("(min-width: 768px)").matches;
-    const f = firstView(view, size(), wide(), focus);
+    const f = firstView(view, size(), wide(), focus, limits);
     bounds.current = f.bounds;
     apply(f.xf);
     document.getElementById(`one-first-${mapId}`)?.remove();
     const onResize = () => {
-      bounds.current = railOneZoomBounds(view.size, size(), wide(), PHONE_SPREAD, MAX_ZOOM);
+      bounds.current = railOneZoomBounds(view.size, size(), wide(), PHONE_SPREAD, MAX_ZOOM, limits);
       apply(clamp(xf.current));
     };
     window.addEventListener("resize", onResize);
@@ -333,6 +388,16 @@ export function RailOneMap({
     // The first view only: a later `focus` does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apply, clamp, view]);
+
+  // Below md, a tooltip map's press opens a sheet from the foot.
+  useEffect(() => {
+    if (!tips) return;
+    const m = window.matchMedia("(max-width: 767px)");
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [tips]);
 
   const moving = useCallback(() => {
     if (restTimer.current) clearTimeout(restTimer.current);
@@ -409,6 +474,11 @@ export function RailOneMap({
     const r = surface.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  /** A surface point in the map's units. */
+  const toMap = (p: { x: number; y: number }): Pt => [
+    (p.x - xf.current.x) / xf.current.z,
+    (p.y - xf.current.y) / xf.current.z,
+  ];
   const pinchOf = () => {
     const [a, b] = [...pointers.current.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
@@ -481,6 +551,7 @@ export function RailOneMap({
     gesture.current = null;
     if (!g) return;
     if (!g.moved && !g.two && !g.stopped && e.type === "pointerup") {
+      setPressAt(toMap(g.p0));
       choose(g.target, g.el);
       return;
     }
@@ -557,14 +628,19 @@ export function RailOneMap({
       // On a phone, centre it in the top half the map keeps while the sheet
       // is up; from md up the panel is already there and the map holds.
       if (window.matchMedia("(min-width: 768px)").matches) return;
-      frame(() => glide(centred(p, Math.max(xf.current.z, Math.min(1, bounds.current.max)))));
+      const z = Math.max(xf.current.z, Math.min(1, bounds.current.max));
+      // A tooltip map's sheet rises over the surface's foot: the part in
+      // the top half's middle.
+      const c = centred(p, z);
+      frame(() => glide(tips ? { ...c, y: c.y - size().h / 4 } : c));
     },
-    [centred, frame, glide, view],
+    [centred, frame, glide, view, tips],
   );
 
   const close = useCallback(() => {
     setSel(null);
     setKey(false);
+    setHover(null);
     const o = opener.current;
     opener.current = null;
     frame(() => {
@@ -574,7 +650,8 @@ export function RailOneMap({
   }, [apply, clamp, frame]);
 
   /** A part reached by Tab: the surface back at its origin (a browser
-   *  scrolls it to the focused part) and the map moved to the part. */
+   *  scrolls it to the focused part) and the map moved to the part; on a
+   *  tooltip map, its tooltip shown. */
   const reveal = useCallback(
     (s: string, el: Element) => {
       const sf = surface.current;
@@ -585,9 +662,32 @@ export function RailOneMap({
       if (!el.matches(":focus-visible")) return;
       const p = railOnePointOf(view, s);
       if (p) glide(centred(p, xf.current.z));
+      if (p && tips) setHover({ sel: s, at: p });
     },
-    [centred, glide, view],
+    [centred, glide, view, tips],
   );
+
+  // A new frame moves the map to it, fitted with a margin.
+  useEffect(() => {
+    if (!box) return;
+    const { w, h } = size();
+    const m = 48;
+    const z = Math.min(
+      bounds.current.max,
+      Math.max(bounds.current.min, Math.min((w - 2 * m) / box.w, (h - 2 * m) / box.h)),
+    );
+    glide(centred([box.x + box.w / 2, box.y + box.h / 2], z));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [box?.x, box?.y, box?.w, box?.h]);
+
+  // A phone's sheet opens after the press's click, which would land on
+  // its scrim and close it.
+  const [sheetSel, setSheetSel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tips || !phone) return;
+    const t = setTimeout(() => setSheetSel(sel), 0);
+    return () => clearTimeout(t);
+  }, [sel, tips, phone]);
 
   // Escape closes the sheet.
   useEffect(() => {
@@ -614,11 +714,16 @@ export function RailOneMap({
     onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
+        setPressAt(null);
         choose(s, e.currentTarget);
       }
     },
     onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => reveal(s, e.currentTarget),
+    ...(tips ? { onBlur: () => setHover((h) => (h?.sel === s ? null : h)) } : {}),
   });
+  // The tooltip: the pressed part's, else the focused one's.
+  const tip =
+    tips && !phone ? (sel != null ? { sel, at: pressAt ?? railOnePointOf(view, sel) ?? view.hub.at } : hover) : null;
 
   return (
     <div
@@ -633,15 +738,17 @@ export function RailOneMap({
               ["--one-holder-d" as string]: facehashInk(holder.address, CANVAS_RGB.dark),
             }
           : {}),
+        ...groundVars(view),
       }}
       data-one-map=""
       // The first view's zoom on the server too: near-only names take no
       // presses from the first paint (`apply` keeps it after).
-      {...(first.xf.z < NEAR_Z ? { "data-one-far": "" } : {})}
+      {...(first.xf.z < nearZ ? { "data-one-far": "" } : {})}
       data-one-map-id={mapId}
       data-anatomy={anatomy}
       {...(greyed ? { "data-selecting": "" } : {})}
-      {...(sel != null ? { "data-one-open": "" } : {})}
+      {...(sel != null && !tips ? { "data-one-open": "" } : {})}
+      {...(tips ? { "data-one-pop": "tooltip" } : {})}
     >
       <style>{`
         [data-one-map] [data-one-name] { opacity: 1; transition: opacity ${FADE_MS}ms ease ${REST_MS}ms; }
@@ -649,9 +756,14 @@ export function RailOneMap({
         [data-one-map][data-moving], [data-one-map][data-moving] * { cursor: grabbing !important; }
         [data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }
         [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
-        [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }
+        [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }${
+          limits?.near != null
+            ? `\n        [data-one-map][data-one-map-id="${mapId}"] [data-one-near]:not(:focus-visible) { opacity: clamp(0, calc((var(--one-z) - ${limits.near}) * 1000), 1); }`
+            : ""
+        }
         ${RIM_CSS}
         [data-one-map] [data-one-hit][data-one-select] { cursor: pointer; }
+        [data-one-map][data-one-pop="tooltip"] [data-one-text]:not([data-one-station], [data-one-rate], [data-one-party], [data-one-count]):is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
         [data-one-map] svg [data-one-select]:focus { outline: none; }
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
@@ -664,7 +776,11 @@ export function RailOneMap({
       <div
         ref={surface}
         className={`absolute left-0 top-0 touch-none select-none overflow-hidden ${
-          open ? "right-0 h-1/2 md:right-[380px] md:h-full" : "right-0 h-full md:right-[380px]"
+          tips
+            ? "right-0 h-full"
+            : open
+              ? "right-0 h-1/2 md:right-[380px] md:h-full"
+              : "right-0 h-full md:right-[380px]"
         }`}
         data-one-surface=""
         style={{ cursor: "grab" }}
@@ -693,6 +809,26 @@ export function RailOneMap({
           transform={`translate(${first.xf.x}px, ${first.xf.y}px)`}
           bright={sel == null ? bright : undefined}
         />
+        {over != null && (
+          <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-one-over="">
+            <g ref={overG} transform={xfAttr(first.xf)}>
+              {over}
+            </g>
+          </svg>
+        )}
+        {tips && (
+          <div
+            ref={tipLayer}
+            className="pointer-events-none absolute left-0 top-0"
+            style={{ transform: `translate(${xf.current.x}px, ${xf.current.y}px)` }}
+          >
+            {tip && (
+              <Tip at={tip.at} xf={xf.current} surface={size()} label={nameOf(view, tip.sel)}>
+                <div data-one-chosen={tip.sel}>{chosen(tip.sel)}</div>
+              </Tip>
+            )}
+          </div>
+        )}
       </div>
       <MovingFlag root={root} rest={rest} />
 
@@ -728,7 +864,9 @@ export function RailOneMap({
       )}
 
       {/* The pill of controls, top right. */}
-      <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--one-float)] p-1 shadow-md md:right-[396px] md:top-4 dark:border-rb-800">
+      <div
+        className={`absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--one-float)] p-1 shadow-md ${tips ? "md:right-4" : "md:right-[396px]"} md:top-4 dark:border-rb-800`}
+      >
         {recency && (
           <span className="hidden pl-2 text-xs text-rb-500 md:inline-flex" data-one-recency="">
             {recency}
@@ -796,7 +934,7 @@ export function RailOneMap({
       )}
 
       {/* From md up the panel stands empty until a part is chosen. */}
-      {!open && (
+      {!open && !tips && (
         <div
           className="absolute right-0 top-0 hidden h-full w-[380px] border-l border-rb-200 px-5 pt-4 md:block dark:border-rb-800"
           style={{ background: "var(--one-float)" }}
@@ -805,7 +943,19 @@ export function RailOneMap({
           <p className="text-[15px] leading-7 text-rb-500">Press a line or a station to see what it does.</p>
         </div>
       )}
-      {open && (
+      {tips && phone && sel != null && sheetSel === sel && (
+        <MobileSheet
+          label={nameOf(view, sel)}
+          onClose={close}
+          mode="live"
+          dismiss
+          height="half"
+          data={{ "data-one-pop-sheet": sel }}
+        >
+          <div data-one-chosen={sel}>{chosen(sel)}</div>
+        </MobileSheet>
+      )}
+      {(tips ? key : open) && (
         <Sheet
           onClose={close}
           white={!key && !(sel ?? "").startsWith("route:") && !(sel ?? "").startsWith("hit:")}
@@ -816,8 +966,49 @@ export function RailOneMap({
       )}
       {/* A layer mounts on the client only, where a script never runs. */}
       {!onClose && (
-        <script dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus) }} suppressHydrationWarning />
+        <script
+          dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus, limits) }}
+          suppressHydrationWarning
+        />
       )}
+    </div>
+  );
+}
+
+/** A tooltip beside a part (`pop: "tooltip"`): at `at` on the map, moved
+ *  with it, 12 px off the point and turned to the side with room on the
+ *  surface. A press inside it is its own. */
+function Tip({
+  at: [x, y],
+  xf,
+  surface,
+  label,
+  children,
+}: {
+  at: Pt;
+  xf: Xf;
+  surface: { w: number; h: number };
+  label: string;
+  children: ReactNode;
+}) {
+  const sx = x * xf.z + xf.x;
+  const sy = y * xf.z + xf.y;
+  const left = sx > surface.w - 300;
+  const up = sy > surface.h - 160;
+  return (
+    <div
+      role="tooltip"
+      aria-label={label}
+      className="pointer-events-auto absolute w-max max-w-[280px] rounded-xl border border-rb-200 bg-[var(--one-float)] px-3 py-2 text-sm shadow-lg dark:border-rb-800"
+      style={{
+        left: `calc(${x}px * var(--one-z))`,
+        top: `calc(${y}px * var(--one-z))`,
+        transform: `translate(${left ? "calc(-100% - 12px)" : "12px"}, ${up ? "calc(-100% - 12px)" : "12px"})`,
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      data-one-tip=""
+    >
+      {children}
     </div>
   );
 }
