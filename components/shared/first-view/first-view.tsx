@@ -202,6 +202,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
     protocol: heading.protocol,
     market: heading.market,
     id: heading.id,
+    name: heading.name,
     status: heading.status
       ? { word: heading.status.word, tone: heading.status.tone, tip: heading.status.tip }
       : outcome

@@ -58,9 +58,13 @@ export interface CardMenuCrumb {
 }
 
 /** The protocol row's words from a first view (ui-jobs 1066): the
- *  protocol, the market and ID after it, the dot's status and the ⋯ pill. */
+ *  protocol, the position's name with the market's and ID's tips, the dot's
+ *  status and the ⋯ pill. */
 export interface ProtocolRowWords {
   protocol: { icon: string; text: ReactNode; label: string; tip?: string };
+  /** The position's name, which the row reads into its segments as it reads
+   *  a card's. */
+  name?: PositionName;
   market: { text: ReactNode; label: string; tip?: string } | null;
   id: { text: ReactNode; label: string; tip?: string } | null;
   status: TrailStatus | null;

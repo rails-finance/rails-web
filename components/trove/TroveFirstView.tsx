@@ -21,6 +21,7 @@ import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/fir
 import type { FirstViewSlots } from "@/components/shared/first-view/slots";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionName } from "@/lib/shared/position-name";
 import { LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import { calculateEconomicsFromEvents, isLiquityMinimal, type MinimalEvent } from "@/lib/liquity/economics";
 import { formatDate } from "@/lib/date";
@@ -160,6 +161,8 @@ export function TroveFirstView({
         label: troveWords("first_view_id_label"),
         tip: troveWords("first_view_tip_id", { trove_id: trove.id }),
       },
+      // The protocol row's segments, as the card names the Trove.
+      name: positionName({ market: collSymbol, noun: POSITION_NOUN["liquity-v2"], id: trove.id }),
       // The menu's header states it (`TroveHeadingMenuRows`).
       status: null,
       menu,

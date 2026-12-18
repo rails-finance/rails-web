@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardMetaProps } from "@/components/shared/position-card-meta";
 import type { PositionCardDetailSlots, PositionCardHead, PositionCardStatus } from "@/components/shared/position-card";
+import type { PositionName } from "@/lib/shared/position-name";
 import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
 
 /** The headline row holds three: the glance and two headlines, or three
@@ -34,6 +35,10 @@ export interface FirstViewHeading {
   market: FirstViewTipped | null;
   /** The position's ID, short; the menu copies the whole of it. */
   id: FirstViewTipped | null;
+  /** The position's name, which the protocol row reads into its segments
+   *  as it reads a card's (`positionSegments`); `market` and `id` lend it
+   *  their tips. */
+  name?: PositionName;
   /** The status the menu's header states; `null` for a live position. */
   status: PositionCardStatus | null;
   /** The ⋯ after the ID (`DetailMenu` with `pill`). */
@@ -173,7 +178,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
   const { extra: _extra, ...counters } = card.counters ?? {};
   return {
     ...own,
-    heading: { ...heading, status: card.status },
+    heading: { name: card.name, ...heading, status: card.status },
     headlines: lead.map((h) => ({
       hook: h.id,
       label: h.label,

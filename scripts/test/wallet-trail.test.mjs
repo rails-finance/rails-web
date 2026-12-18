@@ -231,3 +231,33 @@ test("with Include testnets off, the Polaris rows are gone from the row's menus 
     await browser.close();
   }
 });
+
+test("a first view's row reads its name by the card's rule: the same segments, the dot before the last (ui-jobs 1066)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const { page } = await openPage(browser, {
+      html,
+      js,
+      json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
+    });
+    // The crumbs after the protocol, the first view's tips' words (a
+    // screen reader's, in the tip's label) left out.
+    const after = async (name) =>
+      (await trailText(page, name)).crumbs
+        .slice(1)
+        .map((c) => c.replace(/ID\. The ID, explained$/, "").replace(/(\S+)\. \1, explained$/, ""));
+    const trove = await after("liquity-first");
+    assert.deepEqual(trove, await after("liquity"));
+    assert.equal(trove.length, 2, "the collateral and the ID, a › between them");
+    assert.match(trove[1], /^Open\d{6}…\d{4}$/, "the dot before the ID, cut 6…4");
+    assert.deepEqual(await after("aave-first"), await after("aave"));
+    assert.deepEqual(await after("aave-first"), ["OpenCore"]);
+    // Sky's card names its account by its chain; the first view now does too.
+    assert.deepEqual(await after("sky-first"), await after("sky"));
+    assert.deepEqual(await after("sky-first"), ["OpenEthereum"]);
+  } finally {
+    await browser.close();
+  }
+});

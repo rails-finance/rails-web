@@ -45,6 +45,7 @@ import {
 import { protocolForPathname } from "@/lib/shared/protocols";
 import { protocolEntryOf } from "@/lib/wallet/position-protocol";
 import { positionSegments } from "@/lib/shared/position-name";
+import { chainMeta } from "@/lib/shared/chains";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
 /** The wallet's protocols in the pill (H13.2), headed; `after` rules it off
@@ -117,11 +118,24 @@ export function ProtocolRow({
   if (!icon || !label) return null;
   const name: ReactNode = words?.protocol.text ?? label;
 
-  const idNode = words?.id ? (
-    <Tipped tip={words.id.tip} label={words.id.label}>
-      <span className={HEADING_PROTOCOL.id}>{words.id.text}</span>
-    </Tipped>
-  ) : null;
+  // The position's name, the first view's or the card's, read into its
+  // segments by one rule (`positionSegments`); the first view's tips ride on
+  // the market and the ID.
+  const named = words ? words.name : card?.name;
+  const chainName = words ? (entry ? chainMeta(entry.chainId).name : undefined) : card?.chainName;
+  const pieces = named && wallet ? positionSegments(named, wallet, chainName) : [];
+  const tipped = (s: string, i: number): ReactNode =>
+    words?.market && named?.market === s ? (
+      <Tipped tip={words.market.tip} label={words.market.label}>
+        {s}
+      </Tipped>
+    ) : words?.id && i === pieces.length - 1 && named && s.endsWith(named.id) ? (
+      <Tipped tip={words.id.tip} label={words.id.label}>
+        {s}
+      </Tipped>
+    ) : (
+      s
+    );
   // The segments after the protocol; none where the protocol is the page.
   const segments: ReactNode[] =
     page === "event"
@@ -130,21 +144,7 @@ export function ProtocolRow({
         ? [<span data-wallet-trail-map-page="">{t.map.title}</span>]
         : page !== "position" || t.crumb?.current
           ? []
-          : words
-            ? words.market
-              ? [
-                  <Tipped tip={words.market.tip} label={words.market.label}>
-                    {words.market.text}
-                  </Tipped>,
-                ]
-              : idNode
-                ? [idNode]
-                : []
-            : card && wallet
-              ? positionSegments(card.name, wallet, card.chainName)
-              : [];
-  // The first view's ID after its market; with no market, the segment.
-  const id = words?.market ? idNode : null;
+          : pieces.map(tipped);
   const status = short ? null : (words?.status ?? card?.status ?? null);
 
   const mark = (
@@ -234,7 +234,6 @@ export function ProtocolRow({
                 <span className="min-w-0" aria-current={i === last ? "page" : undefined}>
                   {s}
                 </span>
-                {i === last && !short && id}
               </li>
             ))}
           </ol>

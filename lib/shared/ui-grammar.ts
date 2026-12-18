@@ -352,8 +352,6 @@ export const HEADING_PROTOCOL = {
   segment: "flex min-w-0 items-center gap-x-2 sm:gap-x-3",
   chevron: "size-5 shrink-0 text-rb-500 sm:size-6",
   chevronStroke: 1.25,
-  /** The position's ID after the market, a step smaller. */
-  id: "text-lg tabular-nums sm:text-xl",
   /** The status dot's box before the last segment. */
   dot: "flex size-5 shrink-0 items-center justify-center",
   /** The protocol name as its menu's trigger (H13.5): muted, lit on hover

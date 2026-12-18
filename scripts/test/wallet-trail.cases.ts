@@ -78,6 +78,54 @@ export const WALLET_TRAIL_CASES = {
     owner: { wallet: TRAIL_WALLET },
     card: { market: "Core", noun: "Position", id: TRAIL_WALLET, status: { word: "Open", tone: "open" } },
   },
+  // A first view's words for the same positions: the row reads its name
+  // into the same segments as a card's (ui-jobs 1066).
+  "liquity-first": {
+    session: "liquity-v2",
+    pathname: `/ethereum/liquity-v2/trove/weth/${TROVE}`,
+    owner: { wallet: TRAIL_WALLET, pending: false },
+    firstView: {
+      protocol: "Liquity V2",
+      icon: "liquity",
+      market: "WETH",
+      noun: "Trove",
+      id: TROVE,
+      idText: `${TROVE.slice(0, 6)}…`,
+      status: { word: "Open", tone: "open" },
+    },
+  },
+  "aave-first": {
+    session: "aave-v3",
+    pathname: `/ethereum/aave-v3/${TRAIL_WALLET}`,
+    owner: { wallet: TRAIL_WALLET },
+    firstView: {
+      protocol: "Aave V3",
+      icon: "aave-v3",
+      market: "Core",
+      noun: "Position",
+      id: TRAIL_WALLET,
+      status: { word: "Open", tone: "open" },
+    },
+  },
+  sky: {
+    session: "sky-savings",
+    pathname: `/ethereum/sky-savings/${TRAIL_WALLET}`,
+    owner: { wallet: TRAIL_WALLET },
+    card: { noun: "Position", id: TRAIL_WALLET, status: { word: "Open", tone: "open" }, chainName: "Ethereum" },
+  },
+  "sky-first": {
+    session: "sky-savings",
+    pathname: `/ethereum/sky-savings/${TRAIL_WALLET}`,
+    owner: { wallet: TRAIL_WALLET },
+    firstView: {
+      protocol: "Sky",
+      icon: "sky-savings",
+      marketText: "sUSDS",
+      noun: "Position",
+      id: TRAIL_WALLET,
+      status: { word: "Open", tone: "open" },
+    },
+  },
   "polaris-cdp": {
     session: "polaris",
     pathname: "/sepolia/polaris/goldp/93277",
