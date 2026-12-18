@@ -911,7 +911,7 @@ export function liquityRateMarks(
         tx: r.hash,
         time: r.time,
         by: act.key === "batch-rate" ? "delegate" : "own",
-        what: RATE_WHAT[act.key] ?? act.head,
+        what: LIQUITY_RATE_WHAT[act.key] ?? act.head,
       });
       for (const h of r.routes) {
         if (h.branch !== b.key || !h.troveId || (h.kind !== "borrow" && h.kind !== "rate")) continue;
@@ -972,8 +972,9 @@ export function liquityRateMarks(
   });
 }
 
-/** What each rate act did, for the rate sheet's list of changes. */
-const RATE_WHAT: Record<string, string> = {
+/** What each rate act did, for the rate sheet's list of changes (and the
+ *  shape facts, which read a batch joined or left from it). */
+export const LIQUITY_RATE_WHAT: Record<string, string> = {
   rate: "Changed the rate",
   delegate: "Joined a batch",
   undelegate: "Left the batch",

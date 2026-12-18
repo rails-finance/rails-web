@@ -40,6 +40,7 @@ async function readTrove(owner: string | null, branch: string, troveId: string, 
     address,
     model: state.model,
     unserved: fixture?.unserved ?? [],
+    notCounted: answer?.notCounted ?? [],
     branch: lit.branch,
     marked: lit.marked,
     fixture: fixture ? fixtureName : null,
@@ -82,7 +83,9 @@ export async function loadLiquityTroveLayer(
 ): Promise<LiquityTroveLayer | null> {
   try {
     const t = await readTrove(owner, branch, troveId, fixtureName);
-    return t ? { model: t.model, unserved: t.unserved, branch: t.branch, marked: t.marked } : null;
+    return t
+      ? { model: t.model, unserved: t.unserved, notCounted: t.notCounted, branch: t.branch, marked: t.marked }
+      : null;
   } catch (err) {
     console.error("liquity v2 trove map layer read failed:", err);
     return null;
@@ -106,6 +109,7 @@ export async function loadLiquityTroveOne(
       others,
       model: t.model,
       unserved: t.unserved,
+      notCounted: t.notCounted,
       branch: t.branch,
       marked: t.marked,
       owner: t.address,

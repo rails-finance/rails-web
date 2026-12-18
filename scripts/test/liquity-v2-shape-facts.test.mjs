@@ -25,6 +25,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const Q = await import("../../lib/liquity-v2/rail-map.ts");
 const F = await import("../../lib/liquity-v2/rail-shape-facts.ts");
 const EL = await import("../../lib/liquity-v2/trove-event-lines.ts");
+const O = await import("../../lib/liquity-v2/rail-one-map.ts");
 const { railShapeLayout } = await import("../../lib/shared/rail-map/shapes/index.ts");
 const { CDP_FIXTURE } = await import("../../lib/shared/rail-map/shapes/fixtures/cdp.ts");
 
@@ -85,7 +86,7 @@ test("shape facts: crossings are the assets each route's flows moved, sorted to 
 
 test("shape facts: acts from the lanes' hits, the rate mark, the reserve, the third parties' counted state", () => {
   const { j, m } = modelOf("one-map");
-  const f = F.liquityShapeFacts(cfg, m, { ...OPTS, unserved: j._unserved_parties });
+  const f = F.liquityShapeFacts(cfg, m, { ...OPTS, unserved: j._unserved_parties, notCounted: j.not_counted });
   const weth = band(f, "weth");
   const wsteth = band(f, "wsteth");
   assert.deepEqual(weth.acts, [{ actor: "redeemer", station: "position", assets: ["WETH"] }]);
@@ -96,27 +97,36 @@ test("shape facts: acts from the lanes' hits, the rate mark, the reserve, the th
   assert.deepEqual(weth.services, [{ kind: "reserve", used: true }]);
   assert.deepEqual(band(f, "reth").services, [{ kind: "reserve", used: false }]);
   // A batch manager holds WETH's rate and the fixture serves its changes:
-  // counted. Rails sees no individual rate delegate: always unread.
+  // counted. The answer lists rate-delegate:individual (liquityRateMarks'
+  // rule): an individual delegate's rate changes read as the owner's, its
+  // line dotted.
   assert.deepEqual(
     weth.parties.map((p) => [p.role, p.counted]),
     [["Batch manager", true]],
   );
+  assert.ok(j.not_counted.includes("rate-delegate:individual"));
   assert.deepEqual(weth.unread, ["Rate delegate"]);
+  // An answer that does not list it leaves nothing about the delegate
+  // uncounted: no act, its line muted.
+  assert.deepEqual(band(F.liquityShapeFacts(cfg, m, OPTS), "weth").unread, []);
   // The fixture's add/remove manager has no line in the shape: left off.
   assert.ok(!f.sections[0].bands.some((b) => (b.parties ?? []).some((p) => /add/i.test(p.role))));
-  // Where the answer serves no batch rate change, the batch manager is dotted.
-  const s = modelOf("sample").m;
-  const fs = F.liquityShapeFacts(cfg, s, OPTS);
-  assert.deepEqual(band(fs, "weth").unread, ["Rate delegate", "Batch manager"]);
+  // Where the answer serves no batch rate change, the batch manager is
+  // dotted. The sample's answer predates rate-delegate:individual.
+  const { j: sj, m: s } = modelOf("sample");
+  const fs = F.liquityShapeFacts(cfg, s, { ...OPTS, notCounted: sj.not_counted });
+  assert.deepEqual(band(fs, "weth").unread, ["Batch manager"]);
   assert.deepEqual(
     band(fs, "weth").parties.map((p) => [p.role, p.counted]),
     [["Batch manager", false]],
   );
 });
 
-test("shape facts: the map draws them, the batch manager solid where counted and the delegate dotted", () => {
+test("shape facts: the map draws them, the batch manager solid where counted and the delegate dotted where uncounted", () => {
   const { j, m } = modelOf("one-map");
-  const { view } = railShapeLayout(F.liquityShapeFacts(cfg, m, { ...OPTS, unserved: j._unserved_parties }));
+  const { view } = railShapeLayout(
+    F.liquityShapeFacts(cfg, m, { ...OPTS, unserved: j._unserved_parties, notCounted: j.not_counted }),
+  );
   const lane = (sel) => view.lanes.find((l) => l.select === sel);
   assert.equal(lane("party:batch-manager:weth").dotted, undefined);
   // wstETH has none, and the answer serves batch rate changes: muted solid.
@@ -124,6 +134,10 @@ test("shape facts: the map draws them, the batch manager solid where counted and
   assert.equal(lane("party:batch-manager:wsteth").look, "idle");
   assert.equal(lane("party:rate-delegate:weth").dotted, true);
   assert.equal(lane("party:rate-delegate:weth").look, "idle");
+  // Not listed: muted solid.
+  const quiet = railShapeLayout(F.liquityShapeFacts(cfg, m, OPTS)).view;
+  const qd = quiet.lanes.find((l) => l.select === "party:rate-delegate:weth");
+  assert.deepEqual([qd.dotted, qd.look], [undefined, "idle"]);
   assert.ok(view.lanes.some((l) => l.select === "hit:redeemer:weth"));
   assert.ok(view.lanes.some((l) => l.select === "hit:liquidator:wsteth"));
   // The shape page's fixture is drawn as before: its batch manager dotted.
@@ -142,7 +156,9 @@ const OPS_SIDES = EL.LIQUITY_EVENT_LINE_OPS.flatMap((op) => [
 test("each Trove event's lines: every line any operation can carry is a select in its Trove's window, redeemed and liquidated or not", () => {
   for (const name of ["one-map", "sample", "trove-page", "trove-page-2"]) {
     const { j, m } = modelOf(name);
-    const layout = railShapeLayout(F.liquityShapeFacts(cfg, m, { ...OPTS, unserved: j._unserved_parties ?? [] }));
+    const layout = railShapeLayout(
+      F.liquityShapeFacts(cfg, m, { ...OPTS, unserved: j._unserved_parties ?? [], notCounted: j.not_counted }),
+    );
     const selects = new Set([
       ...layout.view.tracks.map((t) => t.select),
       ...layout.view.lanes.map((l) => l.select),
@@ -189,10 +205,148 @@ test("each Trove event's lines: both Trove fixtures' events map; Borrow's shared
   assert.ok(EL.liquityEventLines("liquidate", "weth").includes("service:reserve:weth"));
   assert.ok(!EL.liquityEventLines("adjustTrove", "weth").includes("service:reserve:weth"));
   assert.deepEqual(EL.liquityEventLines("adjustTrove", "WETH", { debt: true }), ["route:borrow:weth:debt"]);
-  assert.deepEqual(EL.liquityEventLines("setBatchManagerAnnualInterestRate", "weth"), ["party:batch-manager:weth"]);
+  assert.deepEqual(EL.liquityEventLines("setBatchManagerAnnualInterestRate", "weth"), [
+    "party:batch-manager:weth",
+    "setting:position:weth",
+  ]);
+  // The timeline's delegate join and leave: the settings line and the batch
+  // manager's; an open into a batch, Borrow's rails and the manager's.
+  for (const op of ["setInterestBatchManager", "removeFromBatch"])
+    assert.deepEqual(EL.liquityEventLines(op, "WETH"), ["setting:position:weth", "party:batch-manager:weth"]);
+  assert.deepEqual(EL.liquityEventLines("openTroveAndJoinBatch", "weth"), [
+    "route:borrow:weth:collateral",
+    "route:borrow:weth:debt",
+    "party:batch-manager:weth",
+    "service:reserve:weth",
+  ]);
+  // No operation lands on the individual delegate's line.
+  for (const op of EL.LIQUITY_EVENT_LINE_OPS)
+    assert.ok(!EL.liquityLineHas(EL.liquityEventLines(op, "weth"), "party:rate-delegate:weth"), op);
+  assert.equal(EL.liquityLineName("party:rate-delegate:weth"), "Delegate");
   assert.deepEqual(EL.liquityEventLines("adjustTroveInterestRate", "weth"), ["setting:position:weth"]);
   assert.ok(EL.liquityLineHas(["route:borrow:weth:debt"], "route:borrow:weth"));
   assert.ok(!EL.liquityLineHas(["route:borrow:weth:debt"], "route:borrow:weth:collateral"));
   assert.equal(EL.liquityLineName("route:borrow:weth"), "Borrow");
   assert.equal(EL.liquityLineName("hit:liquidator:weth"), "Liquidation");
+});
+
+test("shape facts: a batch joined or left in the history uses the batch manager's line", () => {
+  const { m } = modelOf("trove-page");
+  const mark = m.stationMarks.find((x) => x.id === "rate:weth");
+  assert.ok(mark);
+  const joined = {
+    ...m,
+    stationMarks: m.stationMarks.map((x) =>
+      x === mark ? { ...x, log: [{ tx: "0x1", time: 1, by: "own", what: Q.LIQUITY_RATE_WHAT.delegate }] } : x,
+    ),
+  };
+  assert.deepEqual(band(F.liquityShapeFacts(cfg, m, OPTS), "weth").parties, undefined);
+  assert.deepEqual(
+    band(F.liquityShapeFacts(cfg, joined, OPTS), "weth").parties.map((p) => [p.role, p.counted]),
+    [["Batch manager", false]],
+  );
+});
+
+// The Trove page's lines before the CDP shape (ffa4feec3^): each operation's
+// selects on the one map's Trove segment.
+function oldLines(op, k, moved = {}) {
+  const gas = ["openTrove", "openTroveAndJoinBatch", "closeTrove", "liquidate"].includes(op)
+    ? [`lane:gas-deposit:${k}`]
+    : [];
+  const both = (id) => [`hit:${id}:${k}`, `lane:${id}:${k}`];
+  const T = {
+    adjustTroveInterestRate: `mark:rate:${k}`,
+    setInterestBatchManager: `mark:rate:${k}`,
+    removeFromBatch: `mark:rate:${k}`,
+    setBatchManagerAnnualInterestRate: `mark:rate:${k}`,
+    applyPendingDebt: `lane:interest:${k}`,
+    redeemCollateral: both("from-redemptions"),
+    adjustUnredeemableZombieTrove: both("from-redemptions"),
+    liquidate: both("liquidations"),
+    transferTrove: "holder",
+  };
+  if (T[op]) return [].concat(T[op], gas);
+  const sides = ["collateral", "debt"].filter((s) => moved[s]);
+  return [...(sides.length ? sides : ["collateral", "debt"]).map((s) => `route:borrow:${k}:${s}`), ...gas];
+}
+
+/** The old ids a `?line=` link could carry: the ones the old page named. */
+const OLD_NAMED = (k) => [
+  `route:borrow:${k}:collateral`,
+  `route:borrow:${k}:debt`,
+  `mark:rate:${k}`,
+  `lane:interest:${k}`,
+  `hit:from-redemptions:${k}`,
+  `lane:from-redemptions:${k}`,
+  `hit:liquidations:${k}`,
+  `lane:liquidations:${k}`,
+  "holder",
+  `lane:gas-deposit:${k}`,
+];
+
+/** Old ids with no part on the shape map: kept as they came, naming no
+ *  line, so a `?line=` link with one opens the whole timeline. */
+const OLD_NONE = new Set([
+  "route:stake-vote",
+  "station:staking",
+  "lane:votes",
+  "lane:lowest-rate",
+  "lane:gov-interest",
+  "lane:gas-comp",
+  "route:pools",
+  "route:dex-swaps",
+]);
+
+/** An actor's tap's select where the branch was redeemed against or
+ *  liquidated: its `hit:` (every act event carries both). */
+const hitOf = (sel) => sel.replace(/^lane:tap:(redeemer|liquidator):position:/, "hit:$1:");
+
+test("?line= aliases: every id the old Trove map could emit resolves to a select the new map draws", () => {
+  for (const name of ["one-map", "sample", "trove-page", "trove-page-2"]) {
+    const { j, m } = modelOf(name);
+    const unserved = j._unserved_parties ?? [];
+    const layout = railShapeLayout(F.liquityShapeFacts(cfg, m, { ...OPTS, unserved, notCounted: j.not_counted }));
+    const drawn = new Set([
+      ...["tracks", "lanes", "stations"].flatMap((p) => layout.view[p].map((x) => x.select)),
+      "holder",
+    ]);
+    const old = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m, unserved), { bar: true, trove: true });
+    const oldSelects = new Set(
+      ["tracks", "lanes", "stations", "icons", "counts", "rates", "hits"]
+        .flatMap((p) => old[p] ?? [])
+        .map((x) => x.select)
+        .filter((x) => typeof x === "string" && !x.startsWith("stub:")),
+    );
+    for (const b of cfg.branches) {
+      const k = b.key;
+      const win = layout.windows.find((w) => w.id === `position:${k}`);
+      const inWin = new Set([...win.lines, ...win.stations, "holder"]);
+      const mine = [...oldSelects].filter((x) => !cfg.branches.some((o) => o.key !== k && x.endsWith(`:${o.key}`)));
+      for (const id of [...mine, ...OLD_NAMED(k), `route:borrow:${k}`]) {
+        const to = EL.liquityLineAlias(id);
+        if (OLD_NONE.has(id)) {
+          assert.equal(to, id, `${name}: ${id} kept`);
+          continue;
+        }
+        assert.ok(drawn.has(to) || drawn.has(hitOf(to)), `${name}: ${id} → ${to} drawn`);
+      }
+      // A line an event landed on resolves to a named select in the
+      // Trove's window, and filters the same events it did.
+      for (const id of OLD_NAMED(k)) {
+        const to = EL.liquityLineAlias(id);
+        assert.ok(inWin.has(to) || inWin.has(hitOf(to)), `${name}: ${id} → ${to} in the ${k} window`);
+        assert.ok(EL.liquityLineName(to), `${id} → ${to} named`);
+        for (const [op, sides] of OPS_SIDES)
+          assert.equal(
+            EL.liquityLineHas(EL.liquityEventLines(op, b.symbol, sides), to),
+            oldLines(op, k, sides).includes(id),
+            `${op} ${JSON.stringify(sides)} on ${id} → ${to}`,
+          );
+      }
+    }
+  }
+  assert.equal(EL.liquityLineAlias("mark:rate:weth"), "setting:position:weth");
+  assert.equal(EL.liquityLineAlias("lane:gas-deposit:weth"), "service:reserve:weth");
+  assert.equal(EL.liquityLineAlias("setting:position:weth"), "setting:position:weth");
+  assert.equal(EL.liquityLineAlias("route:borrow:weth:debt"), "route:borrow:weth:debt");
 });

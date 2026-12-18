@@ -4,9 +4,12 @@
 // name; the value is the part's select on the CDP shape's map
 // (lib/shared/rail-map/shapes/, `liquityShapeFacts`): Collateral and Debt
 // each a rail of Borrow's, the rate on the Trove's settings line, a batch
+// joined or left on the settings line and the batch manager's, a batch
 // manager's rate change on its line, another address's act on its actor's
-// line, the liquidation reserve on its service line. An operation not listed
-// is unmapped: its event joins the unfiltered list and lights nothing.
+// line, the liquidation reserve on its service line. An individual rate
+// delegate has no operation of its own (a rate it sets is an
+// `adjustTroveInterestRate`), so no event lands on its line. An operation not
+// listed is unmapped: its event joins the unfiltered list and lights nothing.
 
 export type LiquityTroveSide = "collateral" | "debt";
 
@@ -27,6 +30,10 @@ function act(actor: "redeemer" | "liquidator", k: string): string[] {
  *  on a liquidation. */
 const GAS = new Set(["openTrove", "openTroveAndJoinBatch", "closeTrove", "liquidate"]);
 
+/** The operations that open a Trove into a batch: Borrow's rails and the
+ *  batch manager's line. */
+const JOIN_OPEN = new Set(["openTroveAndJoinBatch"]);
+
 /** An operation's lines, for branch `k`; "borrow" for the owner's moves on
  *  Collateral and Debt, each side it moved. */
 const LINES: Record<string, "borrow" | ((k: string) => string | string[])> = {
@@ -35,13 +42,15 @@ const LINES: Record<string, "borrow" | ((k: string) => string | string[])> = {
   adjustTrove: "borrow",
   adjustZombieTrove: "borrow",
   closeTrove: "borrow",
-  // The owner's rate, or the owner handing it to a batch manager or taking
-  // it back: the Trove's settings line.
+  // The owner's rate: the Trove's settings line. The owner handing it to a
+  // batch manager or taking it back: the settings line and the manager's
+  // (the timeline's delegate join and leave).
   adjustTroveInterestRate: (k) => `setting:position:${k}`,
-  setInterestBatchManager: (k) => `setting:position:${k}`,
-  removeFromBatch: (k) => `setting:position:${k}`,
-  // The batch manager's own act: its line.
-  setBatchManagerAnnualInterestRate: (k) => `party:batch-manager:${k}`,
+  setInterestBatchManager: (k) => [`setting:position:${k}`, `party:batch-manager:${k}`],
+  removeFromBatch: (k) => [`setting:position:${k}`, `party:batch-manager:${k}`],
+  // The batch manager's own act: its line, and the Trove's rate it set on
+  // the settings line (the rate mark counts it, `byDelegate`).
+  setBatchManagerAnnualInterestRate: (k) => [`party:batch-manager:${k}`, `setting:position:${k}`],
   // Interest and redistributed debt added to the Trove.
   applyPendingDebt: (k) => `lane:interest:${k}`,
   redeemCollateral: (k) => act("redeemer", k),
@@ -65,7 +74,12 @@ export function liquityEventLines(
   const gas = GAS.has(operation!) ? [`service:reserve:${k}`] : [];
   if (f !== "borrow") return ([] as string[]).concat(f(k), gas);
   const sides = (["collateral", "debt"] as const).filter((s) => moved[s]);
-  return [...(sides.length ? sides : (["collateral", "debt"] as const)).map((s) => liquityTroveSide(k, s)), ...gas];
+  const join = JOIN_OPEN.has(operation!) ? [`party:batch-manager:${k}`] : [];
+  return [
+    ...(sides.length ? sides : (["collateral", "debt"] as const)).map((s) => liquityTroveSide(k, s)),
+    ...join,
+    ...gas,
+  ];
 }
 
 /** Whether an event on `lines` moved on line `sel`: Borrow's stretch
@@ -83,6 +97,7 @@ export function liquityLineName(sel: string): string | null {
   if (/^route:borrow:[^:]+:debt$/.test(sel)) return "Debt";
   if (sel.startsWith("setting:position:")) return "Interest rate";
   if (sel.startsWith("party:batch-manager:")) return "Batch manager";
+  if (sel.startsWith("party:rate-delegate:")) return "Delegate";
   if (sel.startsWith("lane:interest:")) return "Interest";
   if (/^(hit:redeemer|lane:tap:redeemer:position):/.test(sel)) return "Redemption";
   if (/^(hit:liquidator|lane:tap:liquidator:position):/.test(sel)) return "Liquidation";
@@ -96,6 +111,46 @@ export function liquityLineName(sel: string): string | null {
 export function liquityLineOnWords(sel: string): string | null {
   const name = liquityLineName(sel);
   return name ? `on this Trove's ${name.toLowerCase()} line` : null;
+}
+
+/** The Trove map's selects before the CDP shape (the one map's Trove
+ *  segment, `liquityOneMapView`), each the shape's part that took its place,
+ *  so a `?line=` link made then still filters: keyed by the old id's head,
+ *  its branch key after it. An id the shape keeps (`route:borrow:<k>`, its
+ *  two rails, `lane:interest:<k>`, `lane:surplus:<k>`, `holder`) or has no
+ *  part for is kept as it came. */
+const OLD_BRANCH: Record<string, string> = {
+  "mark:rate": "setting:position",
+  "lane:gas-deposit": "service:reserve",
+  "hit:from-redemptions": "lane:tap:redeemer:position",
+  "lane:from-redemptions": "lane:tap:redeemer:position",
+  "hit:liquidations": "lane:tap:liquidator:position",
+  "lane:liquidations": "lane:tap:liquidator:position",
+  "station:troves": "station:position",
+  "route:surplus": "route:claim",
+  "station:stability-pool": "station:pool",
+  "station:coll-surplus": "station:surplus",
+  "station:interest-router": "station:split",
+  "lane:interest-pool": "lane:pool-share",
+  "lane:interest-gov": "lane:fee-share",
+};
+
+/** The old map's selects with no branch, each the shape's part. */
+const OLD_WHOLE: Record<string, string> = {
+  "station:gas-pool": "station:trunk:gas-pool",
+  "station:redemptions": "station:trunk:redemptions",
+  "station:initiatives": "station:trunk:fees",
+  "route:other-addresses": "route:transfers",
+};
+
+/** The select a `?line=` id names on the CDP shape's map: an old one-map
+ *  id as the part that took its place, any other as it came. */
+export function liquityLineAlias(sel: string): string {
+  if (OLD_WHOLE[sel]) return OLD_WHOLE[sel];
+  const at = sel.lastIndexOf(":");
+  const head = at > 0 ? sel.slice(0, at) : "";
+  const to = OLD_BRANCH[head];
+  return to ? `${to}:${sel.slice(at + 1)}` : sel;
 }
 
 /** Every operation the table maps, for its test. */

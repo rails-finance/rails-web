@@ -10,9 +10,15 @@
 // - the interest rate's settings line is used where the rate mark counts a
 //   change, by the address or by a batch manager;
 // - the batch manager's line is used where a footpath or the `batched:<k>`
-//   signal names one, and dotted unless the rate mark says the answer serves
-//   its rate changes (`delegateServed`); an individual rate delegate's line is
-//   always dotted, since Rails sees none (`liquityBatchFootpaths`);
+//   signal names one, or the rate mark's log has a batch joined or left
+//   (`liquityRateMarks`); dotted unless the rate mark says the answer serves
+//   the manager's rate changes (`delegateServed`, from `liquityRailAnswer`'s
+//   `batchRateServed`: Rails stores no batch rate change per Trove yet);
+// - an individual rate delegate emits no Trove operation: a rate it sets
+//   reads as the owner's `adjustTroveInterestRate`, and no act of its own
+//   reaches the model or the Trove's timeline. Its line is dotted where the
+//   answer lists `rate-delegate:individual` in not_counted (the rule
+//   `liquityRateMarks` reads for the rate mark's note), muted where not;
 // - the liquidation reserve is used where its lane is touched; its asset is
 //   not in the model, so its line carries no icon;
 // - surplus claims, staking and votes, pools and DEX swaps are never counted
@@ -25,6 +31,7 @@ import type { RailModel, RailRoute } from "../shared/rail-map/types";
 import type { RailShapeAssets, RailShapeBand, RailShapeFacts, RailShapeRoute } from "../shared/rail-map/shapes/types";
 import type { LiquityRailConfig } from "./rail-map-layout";
 import { liquityOneMapState, type LiquityUnservedParty } from "./rail-one-map";
+import { LIQUITY_RATE_WHAT } from "./rail-map";
 
 /** The model's parts the facts read. */
 export type LiquityShapeModel = Pick<
@@ -79,13 +86,22 @@ function took(model: LiquityShapeModel, lane: string, symbol: string): string[] 
 export function liquityShapeFacts(
   cfg: LiquityRailConfig,
   model: LiquityShapeModel,
-  opts: { chainId: number; protocol: string; unserved?: readonly LiquityUnservedParty[]; timeline?: string } = {
+  opts: {
+    chainId: number;
+    protocol: string;
+    unserved?: readonly LiquityUnservedParty[];
+    /** The answer's not_counted list ("rate-delegate:individual"). */
+    notCounted?: readonly string[];
+    timeline?: string;
+  } = {
     chainId: 1,
     protocol: "liquity",
   },
 ): RailShapeFacts {
   const state = liquityOneMapState(cfg, model, opts.unserved ?? []);
   const gap = model.gap != null;
+  const delegateUncounted = (opts.notCounted ?? []).includes("rate-delegate:individual");
+  const batchActs = new Set([LIQUITY_RATE_WHAT.delegate, LIQUITY_RATE_WHAT.undelegate]);
   const stable = cfg.stable;
   const bands = cfg.branches.map((b): RailShapeBand => {
     const k = b.key;
@@ -100,9 +116,13 @@ export function liquityShapeFacts(
     const mark = model.stationMarks?.find((m) => m.id === `rate:${k}`);
     const changed = !!mark && (mark.changes ?? mark.txs.length) + (mark.byDelegate ?? 0) > 0;
     const parties: NonNullable<RailShapeBand["parties"]> = [];
-    const batched = (model.footpaths ?? []).some((f) => f.market === k) || model.signals.includes(`batched:${k}`);
+    const batched =
+      (model.footpaths ?? []).some((f) => f.market === k) ||
+      model.signals.includes(`batched:${k}`) ||
+      (mark?.log ?? []).some((x) => x.by === "delegate" || batchActs.has(x.what));
     const unserved = (opts.unserved ?? []).filter((p) => p.branch.toLowerCase() === k);
     const unservedBatch = unserved.some((p) => /batch manager/i.test(p.role));
+    const unservedDelegate = unserved.some((p) => /interest delegate|rate delegate/i.test(p.role));
     if (batched || unservedBatch)
       parties.push({
         role: BATCH_MANAGER,
@@ -111,7 +131,7 @@ export function liquityShapeFacts(
         does: "sets the interest rate of the Troves in its batch",
         setting: "Interest rate",
       });
-    if (unserved.some((p) => /interest delegate|rate delegate/i.test(p.role)))
+    if (unservedDelegate)
       parties.push({
         role: RATE_DELEGATE,
         station: "position",
@@ -133,9 +153,13 @@ export function liquityShapeFacts(
       ...(changed ? { marks: [{ setting: "Interest rate", station: "position", on: true }] } : {}),
       services: [{ kind: "reserve", used: reserve }],
       ...(parties.length ? { parties } : {}),
-      // Rails sees no individual rate delegate; a batch manager's rate
-      // changes only where the answer serves them.
-      unread: [RATE_DELEGATE, ...(mark?.delegateServed === true ? [] : [BATCH_MANAGER])],
+      // An individual rate delegate where the answer cannot tell its rate
+      // changes from the owner's; a batch manager's rate changes only where
+      // the answer serves them.
+      unread: [
+        ...(delegateUncounted || unservedDelegate ? [RATE_DELEGATE] : []),
+        ...(mark?.delegateServed === true ? [] : [BATCH_MANAGER]),
+      ],
     };
   });
   const uncounted = (

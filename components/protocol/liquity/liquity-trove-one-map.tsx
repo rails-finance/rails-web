@@ -150,9 +150,10 @@ function useTroveLayout(one: LiquityTroveOne) {
           chainId: LIQUITY_V2_RAIL.chainId,
           protocol: "liquity",
           unserved: one.unserved,
+          notCounted: one.notCounted,
         }),
       ),
-    [one.model, one.unserved],
+    [one.model, one.unserved, one.notCounted],
   );
 }
 

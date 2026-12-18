@@ -15,6 +15,7 @@ import { PositionViewScope } from "@/components/shared/first-view/default";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
 import { loadLiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip-load";
+import { liquityLineAlias } from "@/lib/liquity-v2/trove-event-lines";
 import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
 import { troveHolder } from "@/lib/liquity/trove-holder";
 
@@ -105,7 +106,10 @@ export default async function TrovePage({ params, searchParams }: Props) {
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
     view: "detail",
   })}`;
-  const line = detail ? ((Array.isArray(query?.line) ? query.line[0] : query?.line) ?? null) : null;
+  // A link made on the Trove's earlier map names its old select: read as
+  // the shape map's.
+  const lineRaw = detail ? ((Array.isArray(query?.line) ? query.line[0] : query?.line) ?? null) : null;
+  const line = lineRaw ? liquityLineAlias(lineRaw) : null;
   const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
     // Under a fixture the client reads nothing keyed on the page's address
