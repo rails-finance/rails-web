@@ -20,6 +20,7 @@ import { timedRead } from "@/lib/shared/position-read-server";
 // `?view=first`: the position first view (ui-jobs 1033), in review.
 
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { chainRead } from "@/lib/shared/position-read";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -74,6 +75,9 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
   const fixtureName = first(query?.fixture);
   const fixtureFile = skyFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readSkyFixture(fixtureFile, holder) : null;
+  // A fixture made for another holder is a 404: a fixture page never falls
+  // through to live reads.
+  if (fixtureFile && !fixture) notFound();
   const data = fixture ?? (await loadSkyPosition(holder));
   if (!data) notFound();
   const view = positionView(query?.view, false);
@@ -87,31 +91,35 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
 
   // The sealed block the figures were read at (ui-jobs 512).
   return (
-    <PositionReadProvider
-      focus={{ source: data.position.data }}
-      key={holder}
-      read={
-        fixture
-          ? chainRead(data.asOf.block, data.asOf.timestamp)
-          : await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)
-      }
-    >
-      <PositionViewScope view={view}>
-        <SkySavingsPositionView
-          key={holder}
-          position={data.position.data}
-          asOf={data.asOf}
-          gate={data.position.gate!}
-          events={data.timeline.events}
-          totalEvents={data.timeline.total}
-          rateNotes={data.timeline.marketNotes}
-          days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
-          rates={data.rates}
-          firstAt={data.position.data.activity.firstTimestamp ?? data.firstAt}
-          todayDay={Math.floor(Date.now() / 86_400_000)}
-          firstView={firstView ? { detailHref } : undefined}
-        />
-      </PositionViewScope>
-    </PositionReadProvider>
+    // Under a fixture the client reads nothing keyed on the page's address
+    // (components/shared/page-fixture.tsx).
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: data.position.data }}
+        key={holder}
+        read={
+          fixture
+            ? chainRead(data.asOf.block, data.asOf.timestamp)
+            : await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)
+        }
+      >
+        <PositionViewScope view={view}>
+          <SkySavingsPositionView
+            key={holder}
+            position={data.position.data}
+            asOf={data.asOf}
+            gate={data.position.gate!}
+            events={data.timeline.events}
+            totalEvents={data.timeline.total}
+            rateNotes={data.timeline.marketNotes}
+            days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
+            rates={data.rates}
+            firstAt={data.position.data.activity.firstTimestamp ?? data.firstAt}
+            todayDay={Math.floor(Date.now() / 86_400_000)}
+            firstView={firstView ? { detailHref } : undefined}
+          />
+        </PositionViewScope>
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }

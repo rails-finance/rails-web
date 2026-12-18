@@ -5,6 +5,7 @@ import { loadTroveTail } from "@/lib/liquity/trove-page-data";
 import { indexReadAt } from "@/lib/shared/position-read-server";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import TroveView from "./trove-view";
@@ -79,6 +80,9 @@ export default async function TrovePage({ params, searchParams }: Props) {
   const fixtureName = Array.isArray(query?.fixture) ? query.fixture[0] : query?.fixture;
   const fixtureFile = troveFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readTroveFixture(fixtureFile, collateralType, troveId) : null;
+  // A fixture made for another Trove is a 404, as Aave's is: a fixture page
+  // never falls through to live reads.
+  if (fixtureFile && !fixture) notFound();
   const [tail, read, routeTxs] = await Promise.all([
     fixture ?? loadTroveTail(collateralType, troveId),
     indexReadAt(MAINNET_CHAIN_ID),
@@ -108,37 +112,41 @@ export default async function TrovePage({ params, searchParams }: Props) {
   const line = detail ? ((Array.isArray(query?.line) ? query.line[0] : query?.line) ?? null) : null;
   const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
-    <PositionReadProvider
-      focus={{ source: tail.trove }}
-      key={`${collateralType}:${troveId}`}
-      read={tail.trove ? read : null}
-    >
-      <PositionViewScope view={view}>
-        <TroveView
-          // Keyed on the trove so a client-side navigation to another position
-          // remounts with the new server tail as its initial state, rather than
-          // holding the previous trove's numbers in state under new props.
-          // A line's filter (`?line=`) remounts it too: the filter is read
-          // once, as a map route's is.
-          key={`${collateralType}:${troveId}:${line ?? ""}`}
-          collateralType={collateralType}
-          troveId={troveId}
-          initialTrove={tail.trove}
-          initialEvents={tail.events}
-          initialTotalEvents={tail.hasMore ? tail.totalEvents : null}
-          initialPrices={tail.prices}
-          renderedAt={Date.now() / 1000}
-          routeTxs={routeTxs}
-          routeName={liquityRouteName(box)}
-          routeOnWords={liquityBoxOnWords(box) ?? null}
-          detail={detail}
-          line={line}
-          mapHref={mapHref}
-          detailHref={detailHref}
-          mapOne={mapOne}
-          readBlock={read?.block ?? (fixture ? fixtureReadOf(fixture)?.block : null) ?? null}
-        />
-      </PositionViewScope>
-    </PositionReadProvider>
+    // Under a fixture the client reads nothing keyed on the page's address
+    // (components/shared/page-fixture.tsx).
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.trove }}
+        key={`${collateralType}:${troveId}`}
+        read={tail.trove ? read : null}
+      >
+        <PositionViewScope view={view}>
+          <TroveView
+            // Keyed on the trove so a client-side navigation to another position
+            // remounts with the new server tail as its initial state, rather than
+            // holding the previous trove's numbers in state under new props.
+            // A line's filter (`?line=`) remounts it too: the filter is read
+            // once, as a map route's is.
+            key={`${collateralType}:${troveId}:${line ?? ""}`}
+            collateralType={collateralType}
+            troveId={troveId}
+            initialTrove={tail.trove}
+            initialEvents={tail.events}
+            initialTotalEvents={tail.hasMore ? tail.totalEvents : null}
+            initialPrices={tail.prices}
+            renderedAt={Date.now() / 1000}
+            routeTxs={routeTxs}
+            routeName={liquityRouteName(box)}
+            routeOnWords={liquityBoxOnWords(box) ?? null}
+            detail={detail}
+            line={line}
+            mapHref={mapHref}
+            detailHref={detailHref}
+            mapOne={mapOne}
+            readBlock={read?.block ?? (fixture ? fixtureReadOf(fixture)?.block : null) ?? null}
+          />
+        </PositionViewScope>
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }

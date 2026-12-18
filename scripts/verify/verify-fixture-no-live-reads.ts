@@ -37,6 +37,9 @@ import {
 import { MORPHO_RAIL_FIXTURE_ADDRESSES } from "../../lib/morpho/rail-map-fixture";
 import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
+import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
+import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
+import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
 import { eventRowId } from "../../lib/lido/history";
 import { lidoEventHref } from "../../lib/lido/explorer";
@@ -77,6 +80,35 @@ interface FixturePage {
   noted?: boolean;
 }
 
+/** A Trove fixture's page, first view and full page: the Trove the file was
+ *  read for. Neither draws a fixture note. */
+function trovePages(name: string): FixturePage[] {
+  const j = JSON.parse(readFileSync(path.join(ROOT, "scripts/fixtures/liquity-v2-trove-page", `${name}.json`), "utf8"));
+  const href = `/ethereum/liquity-v2/trove/${j.collateralType}/${j.troveId}?fixture=${name}`;
+  return [
+    { family: "liquity-v2", url: href, noted: false },
+    { family: "liquity-v2", url: `${href}&view=detail`, noted: false },
+  ];
+}
+
+/** A position page fixture's full page and first view, at the account the
+ *  file was read for (`key` names it; `extra` adds the file's market). */
+function positionPages(
+  family: string,
+  dir: string,
+  name: string,
+  prefix: string,
+  key: string,
+  extra?: (j: Record<string, unknown>) => string,
+): FixturePage[] {
+  const j = JSON.parse(readFileSync(path.join(ROOT, "scripts/fixtures", dir, `${name}.json`), "utf8"));
+  const href = `${prefix}/${String(j[key]).toLowerCase()}?fixture=${name}${extra ? extra(j) : ""}`;
+  return [
+    { family, url: href, noted: false },
+    { family, url: `${href}&view=first`, noted: false },
+  ];
+}
+
 /** A table's made-up addresses, whichever side of it holds them. */
 const byAddress = (family: string, prefix: string, table: Record<string, string>): FixturePage[] =>
   Object.entries(table).map(([k, v]) => ({ family, url: `${prefix}/${(k.startsWith("0x") ? k : v).toLowerCase()}` }));
@@ -113,6 +145,13 @@ const pages: FixturePage[] = [
     family: "liquity-v2",
     url: `/ethereum/liquity-v2/map/${fileAddress("liquity-v2-rail-map", n) ?? MADE_UP}?fixture=${n}`,
   })),
+  ...[...TROVE_FIXTURE_NAMES].flatMap(trovePages),
+  ...[...SKY_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("sky-savings", "sky-savings-position-page", n, "/ethereum/sky-savings", "holder"),
+  ),
+  ...[...AAVE_V3_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("aave-v3", "aave-v3-position-page", n, "/ethereum/aave-v3", "wallet", (j) => `&market=${j.market}`),
+  ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   ...(LIDO_LEND
     ? [

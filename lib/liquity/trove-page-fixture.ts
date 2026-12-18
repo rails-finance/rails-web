@@ -9,7 +9,8 @@ import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
 import type { TroveTail } from "./trove-page-data";
 
-const NAMES = new Set(["sample", "sample2"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "sample2"]);
 
 /** The rail-map fixture beside each Trove fixture: its owner's answer
  *  (scripts/fixtures/liquity-v2-rail-map/<name>.json). */
@@ -22,7 +23,7 @@ export function troveMapFixture(name: string | null | undefined): string | null 
 
 /** The fixture file `name` names, or null. */
 export function troveFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {
-  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  if (!name || !TROVE_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/liquity-v2-trove-page", `${name}.json`);
 }
 

@@ -13,11 +13,12 @@ import type { SkyDrip, SkyEnvelope, SkyFlowDay, SkyPosition, SkyRates, SkyTimeli
 
 type SkyPage = NonNullable<Awaited<ReturnType<typeof loadSkyPosition>>>;
 
-const NAMES = new Set(["sample"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+export const SKY_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
 
 /** The fixture file `name` names, or null. */
 export function skyFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {
-  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  if (!name || !SKY_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/sky-savings-position-page", `${name}.json`);
 }
 

@@ -12,7 +12,8 @@ import type { AaveV3PositionRow } from "../api/fetch-aave-v3-positions";
 import type { AaveV3TimelineResponse } from "../api/fetch-aave-v3-timeline";
 import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position";
 
-const NAMES = new Set(["sample"]);
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
 
 /** The rail-map fixture beside each page fixture: its account's answer
  *  (scripts/fixtures/aave-v3-rail-map/<name>.json). */
@@ -29,7 +30,7 @@ export function aaveV3PageFixturePath(
   env: RailFixtureEnv,
   cwd: string,
 ): string | null {
-  if (!name || !NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  if (!name || !AAVE_V3_PAGE_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
   return path.join(cwd, "scripts/fixtures/aave-v3-position-page", `${name}.json`);
 }
 
