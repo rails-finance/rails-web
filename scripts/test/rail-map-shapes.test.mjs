@@ -3,11 +3,14 @@
 // invariants: no coordinate in the facts, each band's stations in slot
 // order, the trunks in rule 9's east order, every act met by its actor's
 // trunk on the station it took from, holdings checked together joined,
-// Borrow one route of two strands, flush out of its station then a rail per
-// side, no count anywhere on the map, each used route's assets on its
-// strands just east of the protocol bar, each line's sheet leading to the
-// filtered timeline, settings and service flows as thin service lines, the
-// liquidation reserve's line to the gas pool.
+// Borrow one route of two strands, flush out of its station, a rail per side,
+// then one line again before the protocol bar; no count anywhere on the map,
+// each used route's assets east of the protocol bar, each line's sheet
+// leading to the filtered timeline, settings and service flows as thin
+// service lines, the liquidation reserve's line to the gas pool; the wallet
+// a bar beside the protocol bar, both a pill per position window; the layout
+// set in stone whatever the wallet did; each window holding its station, the
+// lines that meet it and their names.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +30,9 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
-const { railShapeMap, RAIL_SHAPE_TEMPLATES } = await import("../../lib/shared/rail-map/shapes/index.ts");
+const { railShapeMap, railShapeLayout, RAIL_SHAPE_TEMPLATES } = await import(
+  "../../lib/shared/rail-map/shapes/index.ts"
+);
 const { railShapeTrunkOrder } = await import("../../lib/shared/rail-map/shapes/frame.ts");
 const { RAIL_SHAPE_FIXTURES } = await import("../../lib/shared/rail-map/shapes/fixtures/index.ts");
 const { railShapeTimelineBox, railShapeTimelineHref, railShapeTitle } = await import(
@@ -114,11 +119,32 @@ for (const f of RAIL_SHAPE_FIXTURES) {
         }
   });
 
-  test(`${f.key}: the wallet is a column of circles with the protocol bar between it and the bands`, () => {
-    const routes = view.tracks.filter((t) => t.pill || t.route === "transfers");
-    assert.ok(view.hub.circles.length >= routes.length - 1);
+  test(`${f.key}: the wallet is a bar west of the protocol bar, every line leaving it level with its row`, () => {
+    const H = RAIL_MAP_GRAMMAR.hub;
+    const bar = view.hub.bar;
+    assert.ok(bar, "the wallet drawn as a bar, so no circle is drawn");
     const west = Math.min(...view.bands.map((b) => b.box.x));
-    assert.ok(view.wall && view.wall.box.x + view.wall.box.w < west && view.wall.box.x > view.hub.at[0]);
+    assert.ok(view.wall.box.x + view.wall.box.w < west, "the protocol bar west of the bands");
+    assert.equal(view.wall.box.x - (bar.x + bar.w), H.barGap, "the bars the token gap apart");
+    assert.equal(bar.w, view.wall.box.w);
+    assert.ok(bar.y <= view.wall.box.y && bar.y + bar.h >= view.wall.box.y + view.wall.box.h, "the full height");
+    // Every circle stands on the bar's edge (none drawn apart from it).
+    for (const c of view.hub.circles) assert.ok(c.at[0] === bar.x + bar.w || c.at[0] === bar.x, c.at.join(","));
+    // Each line from the wallet meets the bar's east edge at its own row,
+    // level, with no bend to gather it.
+    const fromWallet = [...view.tracks, ...view.lanes].filter(
+      (l) => l.points[0][0] === bar.x + bar.w || l.points.at(-1)[0] === bar.x + bar.w,
+    );
+    assert.ok(fromWallet.length > 0);
+    const rows = new Map();
+    for (const l of fromWallet) {
+      const [a, b] = l.points[0][0] === bar.x + bar.w ? [l.points[0], l.points[1]] : [l.points.at(-1), l.points.at(-2)];
+      assert.equal(a[1], b[1], `${l.select}: level out of the bar`);
+      assert.ok(a[1] > bar.y && a[1] < bar.y + bar.h, `${l.select}: on the bar`);
+      const was = rows.get(a[1]);
+      assert.ok(!was || was === l.select, `${l.select}: a row of its own (${was})`);
+      rows.set(a[1], l.select);
+    }
   });
 
   test(`${f.key}: the wallet carries no name and no outside heading`, () => {
@@ -164,7 +190,9 @@ for (const f of RAIL_SHAPE_FIXTURES) {
               continue;
             }
             const t = view.tracks.find((x) => x.select === sel);
-            const y = t.points.find((p) => p[0] > wallEast)[1];
+            // A rail's icons ride its apart stretch; any other route's its
+            // run east of the bar.
+            const y = split ? t.points[2][1] : t.points.find((p) => p[0] > wallEast)[1];
             const shown = ics.filter((i) => i.more == null).map((i) => i.symbol);
             const more = ics.reduce((n, i) => n + (i.more ?? 0), 0);
             assert.equal(shown.length + more, want.length, `${sel}: every asset named`);
@@ -260,40 +288,53 @@ test("pooled lending: past three assets on a strand, two icons and a pill naming
   assert.ok(view.rates.every((r) => !r.icon));
 });
 
-test("CDP: Borrow leaves Troves flush, then a collateral rail and a debt rail, set apart, each with its icon", () => {
-  const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+test("CDP: Borrow leaves Troves flush, splits into a collateral rail and a debt rail, and rejoins before the bar", () => {
+  const f = RAIL_SHAPE_FIXTURES.find((x) => x.key === "cdp");
+  const view = railShapeMap(f.facts);
   const S = RAIL_MAP_GRAMMAR.split;
   const wallEast = view.wall.box.x + view.wall.box.w;
+  const bar = view.hub.bar;
   const st = view.stations.find((x) => x.select === "station:position:weth");
   const node = (st.stops ?? [st.at])[0];
-  // The flush stretch: one track of both strands, pressed for both sides.
-  const flush = view.tracks.find((t) => t.select === "route:borrow:weth");
-  assert.deepEqual(
-    flush.strands.map((s) => s.side),
-    ["collateral", "debt"],
-  );
-  assert.deepEqual(flush.points[flush.points.length - 1], node);
+  // Two stretches of both strands, pressed for both sides: the flush one
+  // out of the station, and the rejoined one over the protocol bar.
+  const both = view.tracks.filter((t) => t.select === "route:borrow:weth");
+  assert.equal(both.length, 2);
+  for (const t of both)
+    assert.deepEqual(
+      t.strands.map((x) => x.side),
+      ["collateral", "debt"],
+    );
+  const flush = both.find((t) => t.points.at(-1).join(",") === node.join(","));
+  const joined = both.find((t) => t !== flush);
   assert.equal(node[0] - flush.points[0][0], S.flush, "a short stretch out of the station");
   assert.equal(flush.pill, undefined);
-  assert.equal(railShapeTimelineBox(RAIL_SHAPE_FIXTURES[0].facts, "route:borrow:weth"), "borrow:weth");
-  // Then one rail per side, its own select, set apart by the gap.
+  assert.deepEqual(joined.points[0], [bar.x + bar.w, node[1]], "one line from the wallet bar at the row");
+  assert.ok(joined.points.at(-1)[0] > wallEast, "rejoined before the bar, east of it");
+  assert.equal(joined.points.at(-1)[1], node[1]);
+  assert.equal(railShapeTimelineBox(f.facts, "route:borrow:weth"), "borrow:weth");
+  // Between them, one rail per side, its own select, set apart by the gap.
   const coll = view.tracks.find((t) => t.select === "route:borrow:weth:collateral");
   const debt = view.tracks.find((t) => t.select === "route:borrow:weth:debt");
   assert.deepEqual(coll.strands, [{ side: "collateral", offset: 0 }]);
   assert.deepEqual(debt.strands, [{ side: "debt", offset: 0 }]);
-  const rowAt = (t) => t.points.find((p) => p[0] > wallEast && p[0] <= flush.points[0][0] - S.bend)[1];
+  const apart = (t) => t.points[2][1];
   const w = RAIL_MAP_GRAMMAR.stroke.strand;
-  assert.ok(rowAt(debt) - rowAt(coll) - w >= S.gap, "the rails' edges a clear gap apart");
-  assert.ok(rowAt(coll) < node[1] && rowAt(debt) > node[1], "collateral above, debt below");
-  // Each rail runs on into its strand of the flush stretch.
-  assert.deepEqual(coll.points.at(-1)[1], node[1] - 2);
-  assert.deepEqual(debt.points.at(-1)[1], node[1] + 2);
-  assert.ok(coll.points.at(-1)[0] > flush.points[0][0]);
-  // Each to a circle of its own.
-  const hub = view.hub.circles.map((c) => c.at.join(","));
-  assert.ok(hub.includes(coll.points[0].join(",")) && hub.includes(debt.points[0].join(",")));
-  assert.notDeepEqual(coll.points[0], debt.points[0]);
-  // Each rail carries its own asset east of the bar, on its row.
+  assert.ok(apart(debt) - apart(coll) - w >= S.gap, "the rails' edges a clear gap apart");
+  assert.ok(apart(coll) < node[1] && apart(debt) > node[1], "collateral above, debt below");
+  for (const [t, off] of [
+    [coll, -2],
+    [debt, 2],
+  ]) {
+    // Each end overlaps its two-strand stretch on its strand.
+    assert.equal(t.points[0][1], node[1] + off);
+    assert.equal(t.points.at(-1)[1], node[1] + off);
+    assert.ok(t.points[0][0] < joined.points.at(-1)[0], "west end under the rejoined stretch");
+    assert.ok(t.points.at(-1)[0] > flush.points[0][0], "east end under the flush stretch");
+    assert.ok(t.points[0][0] > wallEast, "the rails all east of the bar");
+  }
+  // Each rail's icon at the west end of its apart stretch, nearest the bar;
+  // none on the stretches of both strands.
   const icon = (sel) => view.icons.filter((i) => i.select === sel);
   assert.deepEqual(
     icon("route:borrow:weth:collateral").map((i) => i.symbol),
@@ -303,14 +344,13 @@ test("CDP: Borrow leaves Troves flush, then a collateral rail and a debt rail, s
     icon("route:borrow:weth:debt").map((i) => i.symbol),
     ["BOLD"],
   );
-  for (const [sel, t] of [
-    ["route:borrow:weth:collateral", coll],
-    ["route:borrow:weth:debt", debt],
-  ])
-    for (const i of icon(sel)) {
-      assert.equal(i.at[1], rowAt(t));
-      assert.ok(i.at[0] - RAIL_MAP_GRAMMAR.crossing.icon / 2 > wallEast);
-    }
+  assert.equal(icon("route:borrow:weth").length, 0);
+  for (const t of [coll, debt]) {
+    const [i] = icon(t.select);
+    assert.equal(i.at[1], apart(t));
+    assert.equal(i.at[0], t.points[2][0] + S.icon, "just past the west bend");
+    assert.ok(i.at[0] < (t.points[2][0] + t.points[3][0]) / 2, "in the west half of the apart stretch");
+  }
 });
 
 test("CDP: the liquidation reserve is a thin line to the gas pool trunk with a small WETH icon", () => {
@@ -358,7 +398,10 @@ test("value leaving for another address has a line to flow to, with its icons", 
   // Sent to other addresses: on the line out to "Other addresses".
   const tr = icon(cdp, "route:transfers", "BOLD");
   const line = cdp.tracks.find((t) => t.select === "route:transfers");
-  assert.ok(tr && tr.at[0] === line.points[0][0]);
+  assert.ok(tr && tr.at[1] === line.points[0][1]);
+  // Off the wallet bar's west side, to Other addresses.
+  assert.equal(line.points[0][0], cdp.hub.bar.x);
+  assert.ok(line.points.at(-1)[0] < cdp.hub.bar.x && tr.at[0] < cdp.hub.bar.x);
   // A redeemer's take, on its line to Redemptions.
   const red = icon(cdp, "hit:redeemer:weth", "WETH");
   const redX = cdp.stations.find((s) => s.select === "station:trunk:redemptions").at[0];
@@ -421,3 +464,199 @@ test("CDP: a third party is a symbol after the position's name; the rate rides t
   assert.equal(reth.used, false);
   assert.ok(view.lanes.filter((l) => l.group === "reth").every((l) => l.look === "idle"));
 });
+
+/** `facts` with every `used` flag set to `on`; off, with no setting changed
+ *  and no other address's act. */
+function flip(facts, on) {
+  const c = structuredClone(facts);
+  for (const s of c.sections) {
+    if (s.redeem) s.redeem.used = on;
+    for (const b of s.bands) {
+      b.used = on;
+      for (const r of b.routes) r.used = on;
+      for (const sv of b.services ?? []) sv.used = on;
+      if (!on) {
+        b.marks = [];
+        b.acts = [];
+      }
+    }
+  }
+  if (c.outside?.transfers) c.outside.transfers.used = on;
+  return c;
+}
+
+/** Every place a layout sets: stations, tracks, lanes (a trunk by its
+ *  whole span, which its used stretch only colours), the wallet, the bars,
+ *  the bands, the windows and the pills. */
+function places({ view: v, windows, wallet }) {
+  const trunks = {};
+  for (const l of v.lanes.filter((x) => x.id.startsWith("trunk:"))) {
+    const id = l.id.split(":")[1];
+    const ys = [...(trunks[id] ?? []).slice(0, 2), ...l.points.map((p) => p[1])];
+    trunks[id] = [Math.min(...ys), Math.max(...ys), l.points[0][0]];
+  }
+  return {
+    stations: v.stations.map((x) => [x.id, x.at, x.stops ?? null]),
+    tracks: v.tracks.map((t) => [t.route, t.points]),
+    lanes: v.lanes.filter((l) => !l.id.startsWith("trunk:")).map((l) => [l.id, l.points]),
+    trunks,
+    hub: [v.hub.at, v.hub.circles.map((c) => c.at), v.hub.stem, v.hub.annex ?? null, v.hub.bar],
+    wall: v.wall,
+    bands: v.bands.map((b) => [b.key, b.box]),
+    size: v.size,
+    windows: windows.map((w) => [w.id, w.box]),
+    pills: wallet.pills,
+  };
+}
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const layout = railShapeLayout(f.facts);
+  const { view, windows, wallet } = layout;
+
+  test(`${f.key}: set in stone, every place the same whatever the wallet did`, () => {
+    const want = places(layout);
+    assert.deepEqual(places(railShapeLayout(flip(f.facts, false))), want, "nothing used");
+    assert.deepEqual(places(railShapeLayout(flip(f.facts, true))), want, "everything used");
+  });
+
+  test(`${f.key}: every station with settings draws its settings line, muted where none changed`, () => {
+    for (const s of f.facts.sections)
+      for (const band of s.bands) {
+        const tpl = RAIL_SHAPE_TEMPLATES[s.shape](band, s);
+        for (const slot of tpl.settings ?? []) {
+          const l = view.lanes.find((x) => x.select === `setting:${slot}:${band.key}`);
+          assert.ok(l && l.thin, `${slot}:${band.key}: drawn`);
+          const changed = band.used && (band.marks ?? []).some((m) => m.station === slot);
+          assert.equal(l.look, changed ? "lane" : "idle", `${slot}:${band.key}`);
+        }
+      }
+  });
+
+  test(`${f.key}: a window per position, each with its own pills a set gap apart`, () => {
+    const want = f.facts.sections.flatMap((s) =>
+      s.bands.flatMap((b) => (RAIL_SHAPE_TEMPLATES[s.shape](b, s).positions ?? []).map((p) => `${p.id}:${b.key}`)),
+    );
+    assert.deepEqual(
+      windows.map((w) => w.id),
+      want,
+    );
+    const W = RAIL_MAP_GRAMMAR.window;
+    for (const w of windows) {
+      assert.ok(
+        wallet.pills.some((p) => p.window === w.id && p.y === w.box.y && p.h === w.box.h),
+        `${w.id}: a wallet pill`,
+      );
+      assert.ok(
+        view.wall.segments.some((g) => g.y === w.box.y && g.h === w.box.h && g.chain && !g.bare),
+        `${w.id}: a protocol pill, its mark and the chain's`,
+      );
+    }
+    for (const list of [wallet.pills, view.wall.segments]) {
+      const sorted = [...list].sort((a, b) => a.y - b.y);
+      for (let i = 1; i < sorted.length; i++)
+        assert.ok(sorted[i].y - (sorted[i - 1].y + sorted[i - 1].h) >= W.gap - 1e-9, `pill ${i}: the gap`);
+    }
+    const bar = view.hub.bar;
+    for (const p of wallet.pills) assert.ok(p.y >= bar.y && p.y + p.h <= bar.y + bar.h, "inside the wallet bar");
+  });
+
+  test(`${f.key}: each window holds its stations, the bars and the lines that meet them`, () => {
+    const inside = (b, p) => p[0] >= b.x && p[0] <= b.x + b.w && p[1] >= b.y && p[1] <= b.y + b.h;
+    const barE = view.hub.bar.x + view.hub.bar.w;
+    for (const w of windows) {
+      const b = w.box;
+      assert.ok(b.x <= view.hub.bar.x && b.x + b.w >= view.wall.box.x + view.wall.box.w, `${w.id}: both bars`);
+      const st = w.stations.map((sel) => view.stations.find((x) => x.select === sel));
+      const nodes = st.flatMap((x) => x.stops ?? [x.at]);
+      for (const p of nodes) assert.ok(inside(b, p), `${w.id}: its station at ${p}`);
+      const keys = new Set(nodes.map((p) => p.join(",")));
+      // The mechanics side: east of its stations' last node.
+      const M = Math.max(...nodes.map((p) => p[0])) + RAIL_MAP_GRAMMAR.station.r;
+      const lines = [...view.tracks.map((t) => ({ ...t, track: true })), ...view.lanes].filter(
+        (l) => l.group === w.band && w.lines.includes(l.select),
+      );
+      assert.ok(lines.length > 0, `${w.id}: some line`);
+      for (const l of lines) {
+        const pts = l.points;
+        const a = keys.has(pts[0].join(","));
+        const z = keys.has(pts.at(-1).join(","));
+        const fromBar = pts[0][0] === barE || pts.at(-1)[0] === barE;
+        if (!a && !z && !fromBar && !l.track) continue; // another station's line under a shared select
+        if (a !== z) {
+          // From its station until it passes to the mechanics side.
+          for (const p of a ? pts : [...pts].reverse()) {
+            if (p[0] > M) break;
+            assert.ok(inside(b, p), `${w.id}: ${l.select} at ${p}`);
+          }
+          continue;
+        }
+        for (const p of pts) assert.ok(inside(b, p), `${w.id}: ${l.select} at ${p}`);
+      }
+    }
+  });
+}
+
+test("the cut-outs: Liquity a Troves and a Stability Pool per branch, Aave an account per market, none for swaps", () => {
+  const ids = (key) => railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === key).facts).windows.map((w) => w.id);
+  assert.deepEqual(ids("cdp"), [
+    "position:weth",
+    "pool:weth",
+    "position:wsteth",
+    "pool:wsteth",
+    "position:reth",
+    "pool:reth",
+  ]);
+  assert.deepEqual(ids("pooled"), ["account:core", "account:prime"]);
+  assert.deepEqual(ids("swaps"), []);
+  // The liquidation reserve rides the Troves window.
+  const cdp = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  assert.ok(cdp.windows[0].lines.includes("service:reserve:weth"));
+  assert.ok(!cdp.windows[1].lines.includes("service:reserve:weth"));
+});
+
+const { railShapeFits } = await import("../../lib/shared/rail-map/shapes/frame.ts");
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const { view, windows } = railShapeLayout(f.facts);
+
+  test(`${f.key}: each window names every line it holds, inside it, and its band's first holds the band's name`, () => {
+    // The lines a shape leaves unnamed: flows and actors' lines with no
+    // label in the template.
+    const unnamed = new Set();
+    for (const s of f.facts.sections)
+      for (const band of s.bands) {
+        const tpl = RAIL_SHAPE_TEMPLATES[s.shape](band, s);
+        for (const fl of tpl.flows) if (!fl.label) unnamed.add(`${fl.id}:${band.key}`);
+        for (const t of tpl.taps) if (!t.label) unnamed.add(`tap:${t.actor}:${t.slot}:${band.key}`);
+      }
+    const named = (select) => view.texts.filter((t) => t.select === select);
+    const seenBand = new Set();
+    for (const w of windows) {
+      const st = w.stations.map((sel) => view.stations.find((x) => x.select === sel));
+      const keys = new Set(st.flatMap((x) => x.stops ?? [x.at]).map((p) => p.join(",")));
+      const meets = (l) => keys.has(l.points[0].join(",")) || keys.has(l.points.at(-1).join(","));
+      // Each flow meeting its stations: its caption, or a name the window
+      // placed, wholly inside.
+      for (const l of view.lanes) {
+        if (l.group !== w.band || !meets(l) || unnamed.has(l.id)) continue;
+        const ok =
+          (l.label && railShapeFits(w.box, l.labelAt, l.anchor ?? "start", l.label)) ||
+          named(l.select).some((t) => railShapeFits(w.box, t.at, t.anchor, t.text));
+        assert.ok(ok, `${w.id}: ${l.id} named inside`);
+      }
+      // Each route the window holds: every name it carries, wholly inside.
+      for (const t of view.tracks) {
+        if (t.group !== w.band || !w.lines.includes(t.select)) continue;
+        for (const x of named(t.select))
+          assert.ok(railShapeFits(w.box, x.at, x.anchor, x.text), `${w.id}: "${x.text}" inside`);
+      }
+      // The band's name in its first window: its icon and name.
+      if (!seenBand.has(w.band)) {
+        seenBand.add(w.band);
+        const b = view.bands.find((x) => x.key === w.band);
+        const name = b.title ?? b.symbol;
+        assert.ok(railShapeFits(w.box, [b.head[0], b.head[1] + 8], "start", `MM ${name}`), `${w.id}: ${name}`);
+      }
+    }
+  });
+}

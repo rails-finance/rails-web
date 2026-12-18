@@ -3,7 +3,7 @@
 // imports nothing through `@/`.
 
 import type { RailOneMapView } from "../one-map";
-import { railShapeFrame, type RailShapeTemplateFn } from "./frame";
+import { railShapeFrame, type RailShapeLayout, type RailShapeTemplateFn } from "./frame";
 import { railCdpTemplate } from "./cdp";
 import { railPooledTemplate } from "./pooled-lending";
 import { railIsolatedTemplate } from "./isolated-markets";
@@ -19,5 +19,9 @@ export const RAIL_SHAPE_TEMPLATES: Record<RailShapeKind, RailShapeTemplateFn> = 
   swaps: railSwapsTemplate,
 };
 
+/** The one map's drawing for `facts`, each position's window and the
+ *  wallet's pills. */
+export const railShapeLayout = (facts: RailShapeFacts): RailShapeLayout => railShapeFrame(facts, RAIL_SHAPE_TEMPLATES);
+
 /** The one map's drawing for `facts`. */
-export const railShapeMap = (facts: RailShapeFacts): RailOneMapView => railShapeFrame(facts, RAIL_SHAPE_TEMPLATES);
+export const railShapeMap = (facts: RailShapeFacts): RailOneMapView => railShapeLayout(facts).view;

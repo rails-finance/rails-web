@@ -152,6 +152,8 @@ export interface RailShapeRouteDef {
   toWallet?: true;
   /** A route between two stations (repay with aTokens): from `to` to this. */
   back?: string;
+  /** Each side's rail's name, where the route splits ("Collateral"). */
+  rails?: Partial<Record<RailStrandSide, string>>;
 }
 
 /** One end of a mechanic: a slot, the band's split, a mechanic station of
@@ -181,6 +183,8 @@ export interface RailShapeFlowDef {
 export interface RailShapeServiceDef {
   kind: string;
   label: string;
+  /** The station it serves: its window holds the line. */
+  slot?: string;
   trunk: string;
   act?: { actor: RailShapeActor; label: string };
 }
@@ -216,4 +220,25 @@ export interface RailShapeTemplate {
   taps: RailShapeTapDef[];
   /** The actor trunk each act kind meets. */
   actors: Partial<Record<RailShapeActor, string>>;
+  /** The stations that carry a settings line, drawn whether or not the
+   *  wallet changed one (standard section 3, set in stone). */
+  settings?: string[];
+  /** The positions a position page shows, each its stations (standard
+   *  section 3, the cut-outs). */
+  positions?: { id: string; label: string; slots: string[] }[];
+}
+
+/** A position's window on the full map (standard section 3, the
+ *  cut-outs): the rect its position page shows, fixed by the layout. */
+export interface RailShapeWindow {
+  /** `<position>:<band>`. */
+  id: string;
+  band: string;
+  /** Its name ("WETH Troves"). */
+  label: string;
+  box: { x: number; y: number; w: number; h: number };
+  /** Its stations' selects. */
+  stations: string[];
+  /** The selects of the lines that meet them. */
+  lines: string[];
 }

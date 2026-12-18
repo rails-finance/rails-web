@@ -20,5 +20,7 @@ export function railSwapsTemplate(band: RailShapeBand): RailShapeTemplate {
     flows: paths.map((p) => ({ id: `settle-${p.id}`, from: { slot: p.id }, to: { trunk: "settlement" }, label: "" })),
     taps: [],
     actors: {},
+    // No position page: a trade leaves nothing held.
+    positions: [],
   };
 }

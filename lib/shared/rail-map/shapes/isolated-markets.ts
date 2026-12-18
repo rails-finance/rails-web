@@ -39,12 +39,13 @@ export function railIsolatedTemplate(band: RailShapeBand, section: RailShapeSect
     for (const c of coll) taps.push({ actor: "liquidator", slot: c.id, cased: true, label: "seized" });
     taps.push({ actor: "liquidator", slot: "debt", cased: true, label: "repaid", inward: true });
   }
+  const slots = [
+    { id: "supply", label: band.words?.supply ?? "Supply" },
+    ...coll,
+    { id: "debt", label: "Debt", account: "account" },
+  ];
   return {
-    slots: [
-      { id: "supply", label: band.words?.supply ?? "Supply" },
-      ...coll,
-      { id: "debt", label: "Debt", account: "account" },
-    ],
+    slots,
     routes: [
       { kind: "supply", label: "Supply", to: "supply", sides: ["collateral"] },
       ...assets.map((a, i) => ({
@@ -53,12 +54,19 @@ export function railIsolatedTemplate(band: RailShapeBand, section: RailShapeSect
         to: coll[i].id,
         sides: ["collateral" as const],
       })),
-      { kind: "borrow", label: "Borrow", to: "debt", sides: ["collateral", "debt"] },
+      {
+        kind: "borrow",
+        label: "Borrow",
+        to: "debt",
+        sides: ["collateral", "debt"],
+        rails: { collateral: "Collateral", debt: "Debt" },
+      },
     ],
     split: "debt",
     ...(reserves ? { mechs: [{ id: "reserves", label: "Reserves", row: "debt" }] } : {}),
     flows,
     taps,
     actors: reserves ? { absorber: "absorbers" } : { liquidator: "liquidators" },
+    positions: [{ id: "market", label: band.name ?? band.symbol, slots: slots.map((s) => s.id) }],
   };
 }

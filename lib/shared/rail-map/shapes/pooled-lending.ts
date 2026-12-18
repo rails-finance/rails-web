@@ -16,7 +16,13 @@ export function railPooledTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     routes: [
       { kind: "supply", label: "Supply", to: "supply", sides: ["collateral"] },
-      { kind: "borrow", label: "Borrow", to: "debt", sides: ["collateral", "debt"] },
+      {
+        kind: "borrow",
+        label: "Borrow",
+        to: "debt",
+        sides: ["collateral", "debt"],
+        rails: { collateral: "Collateral", debt: "Debt" },
+      },
       { kind: "repay-atokens", label: "repay with aTokens", to: "supply", back: "debt", sides: ["collateral", "debt"] },
     ],
     split: "debt",
@@ -24,12 +30,14 @@ export function railPooledTemplate(band: RailShapeBand): RailShapeTemplate {
       { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "interest", service: true },
       { id: "to-suppliers", from: { split: true }, to: { slot: "supply" }, label: "to suppliers", service: true },
       { id: "reserve-factor", from: { split: true }, to: { trunk: "treasury" }, label: "", service: true },
-      { id: "rewards", from: { slot: "supply" }, to: { trunk: "rewards" }, label: "", dotted: true },
+      { id: "rewards", from: { slot: "supply" }, to: { trunk: "rewards" }, label: "rewards", dotted: true },
     ],
     taps: [
       { actor: "liquidator", slot: "supply", cased: true, label: "seized" },
       { actor: "liquidator", slot: "debt", cased: true, label: "repaid", inward: true },
     ],
     actors: { liquidator: "liquidators" },
+    settings: ["supply"],
+    positions: [{ id: "account", label: `${band.name ?? band.symbol} account`, slots: ["supply", "debt"] }],
   };
 }

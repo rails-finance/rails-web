@@ -16,17 +16,31 @@ const SLOTS: RailShapeSlot[] = [
 
 export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
   const has = (id: string) => !band.stations || band.stations.includes(id);
+  const slots = SLOTS.filter((s) => has(s.id)).map((s) => ({ ...s, label: band.words?.[s.id] ?? s.label }));
+  const name = band.name ?? band.symbol;
   return {
-    slots: SLOTS.filter((s) => has(s.id)).map((s) => ({ ...s, label: band.words?.[s.id] ?? s.label })),
+    slots,
     routes: [
-      { kind: "borrow", label: "Borrow", to: "position", sides: ["collateral", "debt"] },
-      { kind: "earn", label: "Earn", to: "pool", sides: ["collateral", "paid-in"] },
+      {
+        kind: "borrow",
+        label: "Borrow",
+        to: "position",
+        sides: ["collateral", "debt"],
+        rails: { collateral: "Collateral", debt: "Debt" },
+      },
+      {
+        kind: "earn",
+        label: "Earn",
+        to: "pool",
+        sides: ["collateral", "paid-in"],
+        rails: { collateral: "Gains", "paid-in": "Deposit" },
+      },
       { kind: "claim", label: "Surplus claim", to: "surplus", sides: ["collateral"], toWallet: true },
     ],
     split: "position",
     flows: [
       { id: "interest", from: { slot: "position" }, to: { split: true }, label: "interest", service: true },
-      { id: "pool-share", from: { split: true }, to: { slot: "pool" }, label: "", service: true },
+      { id: "pool-share", from: { split: true }, to: { slot: "pool" }, label: "interest share", service: true },
       { id: "fee-share", from: { split: true }, to: { trunk: "fees" }, label: "", service: true },
       { id: "offset", from: { slot: "position" }, to: { slot: "pool" }, label: "liquidations", act: "liquidator" },
       { id: "surplus", from: { slot: "position" }, to: { slot: "surplus" }, label: "surplus" },
@@ -35,6 +49,7 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
       {
         kind: "reserve",
         label: "Liquidation reserve",
+        slot: "position",
         trunk: "gas-pool",
         act: { actor: "liquidator", label: "gas compensation" },
       },
@@ -42,8 +57,12 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
     taps: [
       { actor: "redeemer", slot: "position", cased: true, label: "redeemed" },
       // The collateral part of the liquidator's compensation.
-      { actor: "liquidator", slot: "position", cased: true, label: "", small: true },
+      { actor: "liquidator", slot: "position", cased: true, label: "collateral compensation", small: true },
     ],
     actors: { redeemer: "redemptions", liquidator: "liquidators" },
+    settings: ["position"],
+    positions: slots
+      .filter((s) => s.id !== "surplus")
+      .map((s) => ({ id: s.id, label: `${name} ${s.label}`, slots: [s.id] })),
   };
 }

@@ -27,37 +27,69 @@ export const RAIL_MAP_GRAMMAR = {
   /** Vertical steps: bands one `bandGap` apart, a station row `row` under
    *  the one above it, a section's heading `heading` above its first band,
    *  a band's first row `first` under its top and its foot `foot` under its
-   *  last row, the band head's icon and name `head` under its top. */
-  band: { gap: 24, row: 64, heading: 34, first: 64, foot: 26, head: 10 },
+   *  last row, the band head's icon and name `head` under its top; the
+   *  CDP's Redeem row `redeem` above its first band. Set for room over
+   *  compactness (standard section 3, set in stone). */
+  band: { gap: 48, row: 120, heading: 44, first: 96, foot: 44, head: 10, redeem: 64 },
   /** Horizontal steps: a route's pip `pip` into its band, the station
-   *  column `station` into it, a station's name ending `nameEnd` west of
-   *  its node, a mechanic's turn `lane` past the one before, the first trunk
-   *  `trunk` past the bands' east edge and each further one `trunkStep` on. */
-  column: { pip: 26, station: 250, nameEnd: 78, lane: 40, trunk: 40, trunkStep: 50 },
+   *  column `station` into it (the stretch from the crossing to the
+   *  stations), a station's name ending `nameEnd` west of its node, a
+   *  mechanic's turn `lane` past the one before, the first trunk `trunk`
+   *  past the bands' east edge and each further one `trunkStep` on. */
+  column: { pip: 26, station: 360, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84 },
   /** A route's crossing (standard section 3): its first icon's centre
    *  `first` from the bands' west edge (in the gap east of the protocol
    *  bar), each further icon `step` on, an icon `icon` wide; past `most`
    *  icons on a strand, the first `most - 1` and a "+N" pill `more` wide,
-   *  its centre `morePast` past the last icon's. */
-  crossing: { first: -9, step: 20, icon: 18, most: 3, more: 26, morePast: 24 },
+   *  its centre `morePast` past the last icon's. A route's name stands
+   *  `name` past the room its icons can take. */
+  crossing: { first: -9, step: 20, icon: 18, most: 3, more: 26, morePast: 24, name: 8 },
   /** Two sides leave together, then split (standard section 3): a
    *  two-strand route leaves its station flush for `flush` west of the
-   *  station column, bends over `bend` and runs to the wallet as one rail
-   *  per side, the rails' edges `gap` apart. */
-  split: { flush: 112, bend: 12, gap: 20 },
+   *  station column, bends over `bend` into one rail per side, the rails'
+   *  edges `gap` apart, and bends back to one two-strand line `join` east
+   *  of the bands' west edge, which crosses the protocol bar to the
+   *  wallet. Each rail's icon stands `icon` past the west bend's end. */
+  split: { flush: 120, bend: 16, gap: 28, join: 44, icon: 18 },
   /** A service line (standard section 3): a station's settings line on a
    *  row `row` under the station, meeting its node at 45 degrees; a
    *  dedicated line (Liquity's liquidation reserve) `row` under the band's
    *  last row; each line's name `label` under it. */
-  service: { row: 26, label: 11 },
+  service: { row: 44, label: 11 },
   /** Where an actor's line meets a station: a node `node` east of the one
    *  before, its tap's level run `tapRise` above the station's row per
    *  node. */
-  tap: { node: 20, rise: 14 },
-  /** The wallet: its circles' x, its routes' turns `lane` apart with a
-   *  `chamfer`, the protocol bar `wall` wide standing `wallGap` west of the
-   *  bands, the stem's circle `stem` west of the row. */
-  hub: { x: 228, lane: 14, chamfer: 10, wall: 40, wallGap: 22, stem: 20 },
+  tap: { node: 20, rise: 20 },
+  /** The wallet (standard section 3, the wallet's drawing): an upright bar
+   *  `wall` wide, its west edge at `x`, `barGap` west of the protocol bar,
+   *  which is as wide and stands `wallGap` west of the bands. Off the
+   *  wallet bar's west side, the outside block: the line to other
+   *  addresses `out` long, `foot` above the bars' foot, the dotted link to
+   *  the places Rails does not count `outStep` above it. */
+  hub: { x: 230, wall: 40, barGap: 10, wallGap: 22, out: 84, foot: 30, outStep: 34 },
+  /** A position's window (standard section 3, the cut-outs): `pad` west
+   *  and east of what it holds, `top` above its highest line (room for the
+   *  names over it and the protocol's mark), `foot` under its lowest (for
+   *  the names under it and the chain's glyph), `gap` between one window's
+   *  pills and the next; a protocol pill under `mark` tall draws no mark;
+   *  a mechanic station's name `name` east of its node, at most; a band's
+   *  first window from `head` above the band's top, its head inside. A
+   *  line's name the window places itself stands `caption` under the line
+   *  and `inset` short of the turn it ends at; a name taken as `letter` a
+   *  letter wide and `line` tall. */
+  window: {
+    pad: 16,
+    top: 36,
+    foot: 40,
+    gap: 12,
+    mark: 56,
+    name: 40,
+    head: 4,
+    caption: 13,
+    inset: 6,
+    letter: 6.5,
+    line: 14,
+  },
   /** A station's circle: its radius, ring, an interchange's connector, and
    *  how far a name stands off its centre. */
   station: { r: 5, ring: 2, link: 8, edge: 7 },

@@ -1,20 +1,24 @@
 // The frame every shape shares (rails-ops standards/rail-map-shapes.md
 // sections 2, 3 and 5): a family's facts and each band's shape template
-// turned into the one map's drawing (`RailOneMapView`). The wallet a column
-// of touching circles on the west edge, the protocol bar between it and the
-// bands, the outside block off its west side; sections under caps headings,
-// bands one step apart, each band's stations in one column in side order,
+// turned into the one map's drawing (`RailOneMapView`) and each position's
+// window on it. The wallet an upright bar on the west edge, each line
+// leaving it level with its own row, the protocol bar beside it, both cut
+// into a pill per position window; the outside block off the wallet's west
+// side; sections under caps headings, bands one step apart, each band's
+// stations in one column in side order,
 // holdings checked together joined by a connector, the band's mechanics east
 // of the column; the trunks east of the bands in rule 9's order, each
 // actor's thin trunk in its act's tone, its line meeting the station the act
 // took from on a node of its own, from above; marks and third parties after
 // a station's name; each route's crossing, the icons of the assets it moved
 // on each strand just east of the protocol bar; a two-strand route flush out
-// of its station, then one rail per side to the wallet; the service lines
+// of its station, one rail per side set apart, then one line again before
+// the protocol bar, each rail's icon nearest the bar; the service lines
 // thin and muted, a station's settings on one line from the wallet, a
 // dedicated line where an asset passes (standard section 3). The map
-// carries no count: used or not shows as solid or muted. Every place comes
-// from lib/shared/rail-map-grammar.ts.
+// carries no count: used or not shows as solid or muted. Set in stone: no
+// place depends on what the wallet did, only on the shape and the
+// deployment's bands. Every place comes from lib/shared/rail-map-grammar.ts.
 // Pure, and imports nothing through `@/`.
 
 import type { Pt, RailStrandSide, RailZone } from "../types";
@@ -32,7 +36,7 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../one-map";
-import { railOneDotted, railOneFan, railOneFinish, railOneShift } from "../one-map";
+import { railOneDotted, railOneFinish, railOneShift } from "../one-map";
 import { RAIL_MAP_GRAMMAR as G } from "../../rail-map-grammar";
 import type {
   RailShapeActor,
@@ -48,10 +52,28 @@ import type {
   RailShapeTapDef,
   RailShapeTemplate,
   RailShapeTrunk,
+  RailShapeWindow,
 } from "./types";
 
 /** A shape's band template from a band's facts. */
 export type RailShapeTemplateFn = (band: RailShapeBand, section: RailShapeSection) => RailShapeTemplate;
+
+/** A pill of the wallet's bar and of the protocol's: a window's, or one
+ *  for lines no window holds. */
+export interface RailShapePill {
+  y: number;
+  h: number;
+  /** The window it stands beside. */
+  window?: string;
+}
+
+/** A shape layout's result: the drawing, each position's window, and the
+ *  wallet bar's pills (`hub.bar` draws the bar whole). */
+export interface RailShapeLayout {
+  view: RailOneMapView;
+  windows: RailShapeWindow[];
+  wallet: { x: number; w: number; pills: RailShapePill[] };
+}
 
 /** An act's tone (decision 0075 point 6). */
 const TONE: Record<RailShapeActor, "caution" | "critical"> = {
@@ -72,12 +94,19 @@ export const railShapeTrunkOrder = (trunks: readonly RailShapeTrunk[]): RailShap
 
 const TOP = 24;
 const SX = G.column.station;
+/** The wallet's bar, the protocol bar, and the bands' west edge (x 0 while
+ *  laying out, `DX` once moved). */
+const BAR_X = G.hub.x;
+const BAR_E = BAR_X + G.hub.wall;
+const WALL_X = BAR_E + G.hub.barGap;
+const DX = WALL_X + G.hub.wall + G.hub.wallGap;
+/** Where every line from the wallet starts, before the move: the wallet
+ *  bar's east edge. */
+const WEST = BAR_E - DX;
 /** A yield's return under its row. */
 const UNDER = 22;
 /** A route between two stations: its upright this far west of the column. */
 const BACK = 34;
-/** The CDP's Redeem row above its first band. */
-const REDEEM_ROOM = 44;
 
 interface SlotAt {
   slot: RailShapeSlot;
@@ -104,17 +133,10 @@ interface BandAt {
   east: number;
   /** The settings the wallet changed, by slot id. */
   settings: Map<string, string[]>;
+  /** The stations that carry a settings line. */
+  settingSlots: Set<string>;
   /** Each dedicated service line's row, by kind. */
   serviceRows: Map<string, number>;
-}
-
-/** A line from the wallet drawn as a service line: laid out with the
- *  routes so the wallet gives it a circle, then turned into a thin lane;
- *  `tail` its run past the routes' end, before the shift. */
-interface HubLine {
-  track: RailOneTrack;
-  tail: Pt[];
-  lane: Omit<RailOneLane, "points" | "way">;
 }
 
 /** The settings the wallet changed on a band, by slot. */
@@ -134,7 +156,8 @@ const routeOf = (band: RailShapeBand, kind: string): RailShapeRoute =>
 const stateOf = (r: RailShapeRoute) => (r.counted === "not-counted" ? "not-counted" : r.used ? "used" : "untouched");
 
 /** A route's crossing (standard section 3): the icons of the assets it
- *  moved, on each strand just east of the protocol bar, in strand order,
+ *  moved, on each strand just east of the protocol bar (or from `from`, a
+ *  rail's west end), in strand order,
  *  side by side; past `most` on one strand, the first `most - 1` and a
  *  "+N" pill whose words name the rest. `flip` where the route's points
  *  run east to west (its strands' offsets turn over). Pushes the icons;
@@ -144,13 +167,13 @@ function crossing(
   assets: RailShapeAssets | undefined,
   sides: readonly RailStrandSide[],
   y: number,
-  line: { select: string; group: string; label: string; flip?: boolean },
+  line: { select: string; group: string; label: string; flip?: boolean; from?: number },
 ): number | null {
   const X = G.crossing;
   const strands: { side: RailStrandSide | "own"; offset: number }[] = sides.length
     ? railStrands(sides)
     : [{ side: "own", offset: 0 }];
-  let x = X.first;
+  let x = line.from ?? X.first;
   let end: number | null = null;
   for (const s of strands) {
     const list = assets?.[s.side] ?? [];
@@ -179,9 +202,11 @@ function crossing(
   return end;
 }
 
-/** Where a lane's caption goes: over its longest level stretch, else
- *  beside its longest upright one. */
-function captionAt(points: Pt[]): { at: Pt; anchor: "start" | "middle" } {
+/** Where a lane's caption goes: over its longest level stretch (under it
+ *  where `under`, clear of the actors' lines over a station's row), else
+ *  beside its longest upright one, in the widest gap between the rows in
+ *  `rows` that it passes. */
+function captionAt(points: Pt[], rows: readonly number[] = [], under = false): { at: Pt; anchor: "start" | "middle" } {
   let best = 0;
   let len = -1;
   for (let i = 1; i < points.length; i++) {
@@ -192,9 +217,74 @@ function captionAt(points: Pt[]): { at: Pt; anchor: "start" | "middle" } {
     }
   }
   const [a, b] = [points[best - 1], points[best]];
-  return a[1] === b[1]
-    ? { at: [(a[0] + b[0]) / 2, a[1] - 9], anchor: "middle" }
-    : { at: [a[0] + 9, (a[1] + b[1]) / 2], anchor: "start" };
+  if (a[1] === b[1]) return { at: [(a[0] + b[0]) / 2, a[1] + (under ? 13 : -9)], anchor: "middle" };
+  const [lo, hi] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  const stops = [lo, ...rows.filter((y) => y > lo && y < hi), hi].sort((x, y) => x - y);
+  let mid = (lo + hi) / 2;
+  let gap = -1;
+  for (let i = 1; i < stops.length; i++)
+    if (stops[i] - stops[i - 1] > gap) {
+      gap = stops[i] - stops[i - 1];
+      mid = (stops[i] + stops[i - 1]) / 2;
+    }
+  return { at: [a[0] + 9, mid], anchor: "start" };
+}
+
+/** A name's rough width at the base caption size. */
+export const railShapeTextW = (text: string): number => text.length * G.window.letter;
+
+/** Whether a name at `at`, anchored so, lies wholly inside `box`. */
+export function railShapeFits(
+  box: { x: number; y: number; w: number; h: number },
+  at: Pt,
+  anchor: "start" | "middle" | "end",
+  text: string,
+): boolean {
+  const w = railShapeTextW(text);
+  const x0 = anchor === "start" ? at[0] : anchor === "end" ? at[0] - w : at[0] - w / 2;
+  const half = G.window.line / 2;
+  return x0 >= box.x && x0 + w <= box.x + box.w && at[1] - half >= box.y && at[1] + half <= box.y + box.h;
+}
+
+/** Where a window names a line it holds: under the longest level run of the
+ *  line inside the window, short of the turn the run ends at (centred where
+ *  it ends at none); else beside its longest upright run. Null where no run
+ *  takes the name. */
+function nameIn(
+  points: Pt[],
+  box: { x: number; y: number; w: number; h: number },
+  text: string,
+): { at: Pt; anchor: "start" | "middle" | "end" } | null {
+  const W = G.window;
+  const [x0, x1, y0, y1] = [box.x, box.x + box.w, box.y, box.y + box.h];
+  const tries: { at: Pt; anchor: "start" | "middle" | "end"; len: number }[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    if (a[1] === b[1]) {
+      if (a[1] < y0 || a[1] > y1) continue;
+      const lo = Math.max(x0, Math.min(a[0], b[0]));
+      const hi = Math.min(x1, Math.max(a[0], b[0]));
+      if (hi <= lo) continue;
+      // The turn: an inner point of the line, inside the window.
+      const east = a[0] > b[0] ? [a, i - 1] : [b, i];
+      const west = a[0] > b[0] ? [b, i] : [a, i - 1];
+      const inner = (pt: [Pt, number]) => pt[1] > 0 && pt[1] < points.length - 1 && pt[0][0] >= x0 && pt[0][0] <= x1;
+      const y = a[1] + W.caption;
+      const at: { at: Pt; anchor: "start" | "middle" | "end" } = inner(east as [Pt, number])
+        ? { at: [hi - W.inset, y], anchor: "end" }
+        : inner(west as [Pt, number])
+          ? { at: [lo + W.inset, y], anchor: "start" }
+          : { at: [(lo + hi) / 2, y], anchor: "middle" };
+      tries.push({ ...at, len: hi - lo });
+    } else if (a[0] === b[0] && a[0] >= x0 && a[0] <= x1) {
+      const lo = Math.max(y0, Math.min(a[1], b[1]));
+      const hi = Math.min(y1, Math.max(a[1], b[1]));
+      if (hi > lo) tries.push({ at: [a[0] + 9, (lo + hi) / 2], anchor: "start", len: (hi - lo) / 4 });
+    }
+  }
+  tries.sort((p, q) => q.len - p.len);
+  const fit = tries.find((t) => railShapeFits(box, t.at, t.anchor, text));
+  return fit ? { at: fit.at, anchor: fit.anchor } : null;
 }
 
 /** Where each later lane crosses an earlier one at a right angle, away from
@@ -220,11 +310,11 @@ function bridge(lanes: RailOneLane[], from: number): void {
 }
 
 /** The map for `facts`, each section's bands laid out by its shape's
- *  template. */
+ *  template, and each position's window on it. */
 export function railShapeFrame(
   facts: RailShapeFacts,
   templates: Record<RailShapeKind, RailShapeTemplateFn>,
-): RailOneMapView {
+): RailShapeLayout {
   const B = G.band;
   const C = G.column;
   const known = new Map(facts.trunks.map((t) => [t.id, t]));
@@ -241,17 +331,28 @@ export function railShapeFrame(
     const trunks = sectionTrunks(section);
     if (section.shape === "cdp" && trunks.has("redemptions")) {
       redeemRows.set(section, y + 8);
-      y += REDEEM_ROOM;
+      y += B.redeem;
     }
     for (const band of section.bands) {
       const tpl = templates[section.shape](band, section);
       const trunkOf = (t: RailShapeTapDef) => t.trunk ?? tpl.actors[t.actor];
       const Z = y;
-      const slots: SlotAt[] = tpl.slots.map((slot, i) => {
+      const S = G.service;
+      // A station's settings line on the row under it, then the dedicated
+      // lines that serve it; the next station a row step past them.
+      const settingSlots = new Set(tpl.settings ?? []);
+      const tied = (id: string) => (tpl.services ?? []).filter((sv) => sv.slot === id && trunks.has(sv.trunk));
+      const serviceRows = new Map<string, number>();
+      let sy = Z + B.first;
+      const slots: SlotAt[] = tpl.slots.map((slot) => {
         const taps = tpl.taps.filter((t) => t.slot === slot.id && trunks.has(trunkOf(t) ?? ""));
+        const at = sy;
+        let below = settingSlots.has(slot.id) ? S.row : 0;
+        for (const sv of tied(slot.id)) serviceRows.set(sv.kind, at + (below += S.row));
+        sy = at + B.row + below;
         return {
           slot,
-          y: Z + B.first + B.row * i,
+          y: at,
           nodes: [SX, ...taps.map((_, j) => SX + G.tap.node * (j + 1))],
           taps,
         };
@@ -293,13 +394,15 @@ export function railShapeFrame(
       const lastMech = [...mechs.values()].reduce((x, p) => Math.max(x, p[0]), 0);
       const under = flows.some((f) => f.under);
       const last = slots[slots.length - 1].y;
-      // The service rows: a station's settings line under it, then each
-      // dedicated line under the band's last row.
+      // The dedicated lines that serve no one station, under the band's
+      // last row and anything under it.
       const settings = settingsOf(band);
-      const S = G.service;
-      let low = last + (settings.has(slots[slots.length - 1].slot.id) ? S.row : 0);
-      const serviceRows = new Map<string, number>();
-      for (const sv of tpl.services ?? []) if (trunks.has(sv.trunk)) serviceRows.set(sv.kind, (low += S.row));
+      let low = Math.max(
+        last + (settingSlots.has(slots[slots.length - 1].slot.id) ? S.row : 0),
+        ...serviceRows.values(),
+      );
+      for (const sv of tpl.services ?? [])
+        if (trunks.has(sv.trunk) && !serviceRows.has(sv.kind)) serviceRows.set(sv.kind, (low += S.row));
       const serviceFoot = low > last ? low + S.label + 14 : 0;
       list.push({
         section,
@@ -314,6 +417,7 @@ export function railShapeFrame(
         flows,
         east: Math.max(east + C.lane * (k + 1), lastMech ? lastMech + 84 : 0),
         settings,
+        settingSlots,
         serviceRows,
       });
       y += list[list.length - 1].h + B.gap;
@@ -357,14 +461,13 @@ export function railShapeFrame(
    *  an actor acted on). */
   const meets = new Map<string, { y: number; hot: boolean }[]>();
   const meet = (id: string, at: number, hot: boolean) => meets.set(id, [...(meets.get(id) ?? []), { y: at, hot }]);
-  /** The wallet's routes, for the hub. */
-  const fan: RailOneTrack[] = [];
-  /** The service lines from the wallet, laid out as routes first. */
-  const hubLines: HubLine[] = [];
-  /** Each rail's run past the fan's end into its route's flush stretch,
-   *  before the shift. */
-  const railTails = new Map<RailOneTrack, Pt[]>();
-  const toWallet = new Set<string>();
+  /** The service lines from the wallet, drawn over the trunks. */
+  const hubLanes: RailOneLane[] = [];
+  /** Where each line from the wallet leaves it, by band (or "redeem"). */
+  const walletEnds: { y: number; band: string }[] = [];
+  /** A route's name: past the room its crossing's icons can take. */
+  const X = G.crossing;
+  const NAME_X = X.first + (X.most - 1) * X.step + X.morePast + X.more / 2 + X.name;
 
   for (const h of headings) texts.push({ text: h.text, at: [0, h.y], anchor: "start", group: null, kind: "caps" });
 
@@ -475,54 +578,87 @@ export function railShapeFrame(
         texts.push({ text: r.label, at: [ux - 8, (s.y + o.y) / 2 + 6], anchor: "end", group: g, select });
         continue;
       }
+      walletEnds.push({ y: s.y, band: k });
       if (r.sides.length > 1 && !r.toWallet) {
-        // Two sides leave together, then split (standard section 3): the
-        // flush stretch out of the station, pressed for both sides, then a
-        // rail per side to the wallet, set apart, its asset at its crossing.
+        // Two sides leave together, then split (standard section 3): one
+        // line of both strands from the wallet across the protocol bar,
+        // pressed for both sides; a rail per side set apart, its asset's
+        // icon at its west end, nearest the bar; the flush stretch into the
+        // station, pressed for both sides.
         const P = G.split;
         const xf = SX - P.flush;
         const xs = xf - P.bend;
+        const xj = P.join;
         const apart = P.gap / 2 + G.stroke.strand / 2;
         const both = railStrands(r.sides);
+        const look: RailOneLook = state === "used" ? "own" : "idle";
+        const dot = railOneDotted(state, rt.counted === "gap");
+        tracks.push({
+          route: `${id}:joined`,
+          select,
+          group: g,
+          look,
+          points: [
+            [WEST, s.y],
+            [xj, s.y],
+          ],
+          strands: both,
+          pill: [X.first, s.y],
+          ...dot,
+        });
         tracks.push({
           route: id,
           select,
           group: g,
-          look: state === "used" ? "own" : "idle",
+          look,
           points: [
             [xf, s.y],
             [SX, s.y],
           ],
           strands: both,
-          ...railOneDotted(state, rt.counted === "gap"),
+          ...dot,
         });
         for (const st of both) {
           const side = st.side;
           const list = rt.assets?.[side] ?? [];
           const lit = state === "used" && (!rt.assets || list.length > 0);
           const yc = s.y + Math.sign(st.offset) * apart;
+          const ys = s.y + st.offset;
           const rsel = `${select}:${side}`;
-          const rail: RailOneTrack = {
+          // Each end overlaps its two-strand stretch, level where they meet.
+          tracks.push({
             route: `${id}:${side}`,
             select: rsel,
             group: g,
             look: lit ? "own" : "idle",
             points: [
-              [0, yc],
+              [xj - P.bend / 2, ys],
+              [xj, ys],
+              [xj + P.bend, yc],
               [xs, yc],
+              [xf, ys],
+              [xf + P.bend / 2, ys],
             ],
             strands: [{ side, offset: 0 }],
-            pill: [G.crossing.first, yc],
-            ...railOneDotted(state, rt.counted === "gap"),
-          };
-          // On into the flush stretch, level where they meet.
-          railTails.set(rail, [
-            [xf, s.y + st.offset],
-            [xf + 6, s.y + st.offset],
-          ]);
-          tracks.push(rail);
-          fan.push(rail);
-          if (lit) crossing(icons, { own: list }, [], yc, { select: rsel, group: g, label: `${r.label} ${side}` });
+            ...dot,
+          });
+          if (lit)
+            crossing(icons, { own: list }, [], yc, {
+              select: rsel,
+              group: g,
+              label: `${r.label} ${side}`,
+              from: xj + P.bend + P.icon,
+            });
+          // Its name past its icon, over the upper rail and under the lower.
+          const word = r.rails?.[side];
+          if (word)
+            texts.push({
+              text: word,
+              at: [xj + P.bend + P.icon + X.icon / 2 + X.name, st.offset < 0 ? yc - 9 : yc + 13],
+              anchor: "start",
+              group: g,
+              select: rsel,
+            });
         }
         texts.push({ text: r.label, at: [xf + 6, s.y + 13], anchor: "start", group: g, select });
         continue;
@@ -535,60 +671,47 @@ export function railShapeFrame(
         points: r.toWallet
           ? [
               [SX, s.y],
-              [0, s.y],
+              [WEST, s.y],
             ]
           : [
-              [0, s.y],
+              [WEST, s.y],
               [SX, s.y],
             ],
         ...strands,
-        pill: [G.crossing.first, s.y],
+        pill: [X.first, s.y],
         ...railOneDotted(state, rt.counted === "gap"),
       };
       tracks.push(t);
-      fan.push(t);
-      if (r.toWallet) toWallet.add(id);
-      const end =
-        state === "used"
-          ? crossing(icons, rt.assets, r.sides, s.y, { select, group: g, label: r.label, flip: r.toWallet })
-          : null;
-      const nameX = Math.max(C.pip - 6, end != null ? end + 6 : -Infinity);
-      texts.push({ text: r.label, at: [nameX, s.y + 13], anchor: "start", group: g, select });
+      if (state === "used")
+        crossing(icons, rt.assets, r.sides, s.y, { select, group: g, label: r.label, flip: r.toWallet });
+      texts.push({ text: r.label, at: [NAME_X, s.y + 13], anchor: "start", group: g, select });
     }
 
     // The service lines from the wallet (standard section 3). Each station
-    // whose settings the wallet changed: one line on a row under it, into
-    // its node at 45 degrees, named "Settings", its sheet named for them.
+    // that has settings: one line on a row under it, into its node at 45
+    // degrees, named "Settings", its sheet named for them; muted where the
+    // wallet changed none.
     const S = G.service;
     for (const s of slots) {
-      if (!b.settings.has(s.slot.id)) continue;
+      if (!b.settingSlots.has(s.slot.id)) continue;
       const ys = s.y + S.row;
       const sel = `setting:${s.slot.id}:${k}`;
-      const track: RailOneTrack = {
-        route: sel,
+      walletEnds.push({ y: ys, band: k });
+      hubLanes.push({
+        id: sel,
         select: sel,
         group: g,
-        look,
+        look: b.settings.has(s.slot.id) ? look : "idle",
         points: [
-          [0, ys],
+          [WEST, ys],
           [SX - S.row, ys],
+          [SX, s.y],
         ],
-      };
-      tracks.push(track);
-      fan.push(track);
-      hubLines.push({
-        track,
-        tail: [[SX, s.y]],
-        lane: {
-          id: sel,
-          select: sel,
-          group: g,
-          look,
-          thin: true,
-          label: "Settings",
-          labelAt: [C.pip - 6, ys + S.label],
-          anchor: "start",
-        },
+        way: "two",
+        thin: true,
+        label: "Settings",
+        labelAt: [C.pip - 6, ys + S.label],
+        anchor: "start",
       });
     }
     // A dedicated line where an asset passes: to its trunk, a small icon at
@@ -601,32 +724,22 @@ export function railShapeFrame(
       const sel = `service:${sv.kind}:${k}`;
       const tx = TX.get(sv.trunk)!;
       const svLook: RailOneLook = on ? "lane" : "idle";
-      const track: RailOneTrack = {
-        route: sel,
+      meet(sv.trunk, yr, on);
+      walletEnds.push({ y: yr, band: k });
+      hubLanes.push({
+        id: sel,
         select: sel,
         group: g,
         look: svLook,
         points: [
-          [0, yr],
+          [WEST, yr],
           [tx, yr],
         ],
-      };
-      tracks.push(track);
-      fan.push(track);
-      meet(sv.trunk, yr, on);
-      hubLines.push({
-        track,
-        tail: [],
-        lane: {
-          id: sel,
-          select: sel,
-          group: g,
-          look: svLook,
-          thin: true,
-          label: sv.label,
-          labelAt: [C.pip - 6, yr + S.label],
-          anchor: "start",
-        },
+        way: "two",
+        thin: true,
+        label: sv.label,
+        labelAt: [C.pip - 6, yr + S.label],
+        anchor: "start",
       });
       if (on)
         (fact.assets ?? []).forEach((symbol, i) =>
@@ -657,7 +770,7 @@ export function railShapeFrame(
           ],
           way: "one",
           dashed: true,
-          label: hit ? sv.act.label : "",
+          label: sv.act.label,
           labelAt: [tx + 10, yr - 9],
           anchor: "start",
           labelNear: true,
@@ -734,7 +847,17 @@ export function railShapeFrame(
       }
       const trunk = "trunk" in f.to ? f.to.trunk : "trunk" in f.from ? f.from.trunk : null;
       if (trunk) meet(trunk, points[0][1] === points[1][1] ? points[0][1] : points[points.length - 1][1], band.used);
-      const cap = captionAt(points);
+      const rows = [
+        ...slots.flatMap((s) => [s.y, ...s.taps.map((_, j) => s.y - G.tap.rise * (s.taps.length - j))]),
+        ...[...b.slots].filter((s) => b.settingSlots.has(s.slot.id)).map((s) => s.y + G.service.row),
+        ...b.serviceRows.values(),
+      ];
+      // A flow into a trunk names itself near its start, short of the
+      // trunks it crosses.
+      const cap =
+        "trunk" in f.to && points[0][1] === points[1][1]
+          ? { at: [points[0][0] + G.window.inset, points[0][1] + G.window.caption] as Pt, anchor: "start" as const }
+          : captionAt(points, rows, !!f.service);
       if (f.dotted) {
         // Rails cannot see it: a dotted line (decision 0075 point 6).
         tracks.push({ route: `flow:${f.id}:${k}`, select: `lane:${f.id}:${k}`, group: g, look, dotted: true, points });
@@ -810,7 +933,7 @@ export function railShapeFrame(
           points,
           way: "two",
           ...(t.cased ? { dashed: true as const } : { thin: true as const }),
-          label: n ? t.label : "",
+          label: t.label,
           labelAt: [x + 8, ty - 9],
           anchor: "start",
           labelNear: true,
@@ -924,91 +1047,178 @@ export function railShapeFrame(
       group: null,
       look: state === "used" ? "own" : "idle",
       points: [
-        [0, ry],
+        [WEST, ry],
         [TX.get("redemptions")!, ry],
       ],
-      pill: [G.crossing.first, ry],
+      pill: [X.first, ry],
       ...railOneDotted(state, r.counted === "gap"),
     };
     tracks.push(t);
-    fan.push(t);
-    const end =
-      state === "used"
-        ? crossing(icons, r.assets, [], ry, { select: "route:redeem", group: "redeem", label: "Redeem" })
-        : null;
-    const nameX = Math.max(C.pip - 6, end != null ? end + 6 : -Infinity);
-    texts.push({ text: "Redeem", at: [nameX, ry + 13], anchor: "start", group: null, select: "route:redeem" });
+    walletEnds.push({ y: ry, band: "redeem" });
+    if (state === "used")
+      crossing(icons, r.assets, [], ry, { select: "route:redeem", group: "redeem", label: "Redeem" });
+    texts.push({ text: "Redeem", at: [NAME_X, ry + 13], anchor: "start", group: null, select: "route:redeem" });
   }
 
   const lanes = [...service, ...trunkLanes, ...intoTrunks, ...actLanes, ...tapLanes];
   bridge(lanes, service.length);
-
-  // ── The wallet, the protocol bar and the outside block ──
-  fan.sort((a, b) => a.points[0][1] - b.points[0][1]);
-  const H = G.hub;
-  const half = Math.ceil(fan.length / 2);
-  const WALL_X = H.x + 20 + H.lane * half + 14;
-  const DX = WALL_X + H.wall + H.wallGap;
-  railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, triggers: [], icons }, DX);
-  const { circles, ry: RY } = railOneFan(fan, H.x, (t) => toWallet.has(t.route), BOTTOM / 2, H.lane, H.chamfer);
-  // The rails on into their flush stretches; the service lines from the
-  // wallet turned into thin lanes, bridged where they cross a trunk.
-  // A route whose circle stands within two chamfers of its row: one short
-  // diagonal in place of the fan's two chamfers, so it draws no kink.
-  for (const t of fan) {
-    const p = t.points;
-    if (p.length !== 6 || Math.abs(p[5][1] - p[0][1]) >= 2 * H.chamfer) continue;
-    const [a, b, x] = [p[0], p[5], p[2][0]];
-    const d = Math.abs(b[1] - a[1]) / 2;
-    const w = Math.sign(b[0] - a[0]);
-    const mid: Pt[] = d
-      ? [
-          [x - w * d, a[1]],
-          [x + w * d, b[1]],
-        ]
-      : [];
-    t.points = [a, ...mid, b];
-  }
-  const sx = (p: Pt): Pt => [p[0] + DX, p[1]];
-  for (const [t, tail] of railTails) t.points = [...t.points, ...tail.map(sx)];
+  // The service lines from the wallet over the trunks they cross.
   const fromHub = lanes.length;
-  for (const h of hubLines) {
-    tracks.splice(tracks.indexOf(h.track), 1);
-    lanes.push({ ...h.lane, points: [...h.track.points, ...h.tail.map(sx)], labelAt: sx(h.lane.labelAt), way: "two" });
-  }
+  lanes.push(...hubLanes);
   bridge(lanes, fromHub);
-  const stem: Pt = [H.x - H.stem, RY];
-  const firstZ = list[0].Z;
-  const lastB = list[list.length - 1];
-  const WALL_TOP = firstZ - 8;
-  const WALL_END = lastB.Z + lastB.h + 8;
-  const segments =
-    list.length > 1
-      ? list.map((b, i) => {
-          const top = i === 0 ? WALL_TOP : b.Z - 4;
-          const foot = i === list.length - 1 ? WALL_END : b.Z + b.h + 4;
-          return { y: top, h: foot - top, ...(i === list.length - 1 ? { chain: true as const } : {}) };
-        })
-      : undefined;
-  const wall = {
-    box: { x: WALL_X, y: WALL_TOP, w: H.wall, h: WALL_END - WALL_TOP },
-    protocol: facts.protocol,
-    chainId: facts.chainId,
-    ...(segments ? { segments } : {}),
-  };
-  const label = circles[0]?.at ?? ([H.x, RY] as Pt);
-  let annex: Pt | undefined;
-  if (facts.outside?.uncounted) {
-    annex = [stem[0] - 30, stem[1] + 56];
-    texts.push({ text: facts.outside.uncounted, at: [annex[0] - 12, annex[1]], anchor: "end", group: null });
+  railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, triggers: [], icons }, DX);
+
+  // ── Each position's window (standard section 3, the cut-outs) ──
+  // A window holds its stations; every line that meets them, from the
+  // wallet bar to the station and on until the line passes east of the
+  // station column (the mechanics side, where it leaves for another
+  // station or a trunk); the split routes' rails and stretches over the
+  // bar; the dedicated lines that serve its stations; the wallet bar and
+  // the protocol bar beside it. East, it reaches the farthest point of
+  // those lines.
+  const W = G.window;
+  const H = G.hub;
+  const key = (p: Pt) => p.join(",");
+  const lines: { select: string; group: string | null; points: Pt[]; id?: string }[] = [...tracks, ...lanes];
+  const windows: RailShapeWindow[] = [];
+  /** The flows each window holds, by window id, for their names. */
+  const heldLanes = new Map<string, RailOneLane[]>();
+  const laneSet = new Set<unknown>(lanes);
+  for (const b of list) {
+    const k = b.band.key;
+    let firstOfBand = true;
+    for (const pos of b.tpl.positions ?? []) {
+      const own = b.slots.filter((s) => pos.slots.includes(s.slot.id));
+      if (!own.length) continue;
+      const nodes = new Set(own.flatMap((s) => s.nodes.map((x) => key([x + DX, s.y]))));
+      const M = Math.max(...own.flatMap((s) => s.nodes)) + DX + G.station.r;
+      const held = new Set<string>();
+      const flows: RailOneLane[] = [];
+      const near: Pt[] = own.map((s): Pt => [SX + DX, s.y]);
+      const far: Pt[] = [];
+      const tied = (b.tpl.services ?? []).filter((sv) => sv.slot && pos.slots.includes(sv.slot)).map((sv) => sv.kind);
+      for (const l of lines) {
+        if (l.group !== k) continue;
+        const pts = l.points;
+        const a = nodes.has(key(pts[0]));
+        const z = nodes.has(key(pts[pts.length - 1]));
+        const serves = tied.some((kind) => l.select === `service:${kind}:${k}` || l.id === `${kind}-out:${k}`);
+        if (!a && !z && !serves) continue;
+        held.add(l.select);
+        if (laneSet.has(l)) flows.push(l as RailOneLane);
+        far.push(...pts);
+        if ((a && z) || serves) {
+          near.push(...pts);
+          continue;
+        }
+        for (const p of a ? pts : [...pts].reverse()) {
+          if (p[0] > M) break;
+          near.push(p);
+        }
+      }
+      for (const t of tracks)
+        if (
+          t.group === k &&
+          [...held].some((h) => h.startsWith("route:") && (t.select === h || t.select.startsWith(`${h}:`)))
+        ) {
+          held.add(t.select);
+          near.push(...t.points);
+          far.push(...t.points);
+        }
+      // A position that is its whole band (a market, a vault) holds the
+      // band's mechanic stations and their names too.
+      if (b.slots.every((sl) => pos.slots.includes(sl.slot.id)))
+        for (const m of b.mechs.values()) far.push([m[0] + DX + W.name, m[1]]);
+      // A band's first window holds its head, the band's name.
+      if (firstOfBand) near.push([SX + DX, b.Z - W.head + W.top]);
+      firstOfBand = false;
+      const top = Math.min(...near.map((p) => p[1])) - W.top;
+      const foot = Math.max(...near.map((p) => p[1])) + W.foot;
+      const x = BAR_X - W.pad;
+      const east = Math.max(M, ...far.map((p) => p[0])) + W.pad;
+      windows.push({
+        id: `${pos.id}:${k}`,
+        band: k,
+        label: pos.label,
+        box: { x, y: top, w: east - x, h: foot - top },
+        stations: own.map((s) => `station:${s.slot.id}:${k}`),
+        lines: [...held],
+      });
+      heldLanes.set(`${pos.id}:${k}`, flows);
+    }
   }
-  let outEnd = 0;
-  const tr = facts.outside?.transfers;
-  if (tr) {
+
+  // ── The pills: one per window, one per band for the wallet's lines no
+  // window holds (the CDP's Redeem its own), a set gap between each ──
+  const inWindow = (y: number) => windows.some((w) => y >= w.box.y && y <= w.box.y + w.box.h);
+  const loose = new Map<string, number[]>();
+  for (const e of walletEnds) if (!inWindow(e.y)) loose.set(e.band, [...(loose.get(e.band) ?? []), e.y]);
+  const pills: (RailShapePill & { win?: RailShapeWindow })[] = [
+    ...windows.map((w) => ({ y: w.box.y, h: w.box.h, window: w.id, win: w })),
+    ...[...loose.values()].map((ys) => {
+      const y = Math.min(...ys) - W.top;
+      return { y, h: Math.max(...ys) + W.foot - y };
+    }),
+  ].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < pills.length; i++) {
+    const [a, b] = [pills[i - 1], pills[i]];
+    if (b.y >= a.y + a.h + W.gap) continue;
+    const mid = (a.y + a.h + b.y) / 2;
+    const bFoot = b.y + b.h;
+    a.h = mid - W.gap / 2 - a.y;
+    b.y = mid + W.gap / 2;
+    b.h = bFoot - b.y;
+  }
+  for (const p of pills) if (p.win) p.win.box = { ...p.win.box, y: p.y, h: p.h };
+
+  // ── Each window names the flows it holds (standard section 3, the
+  // cut-outs): a caption outside every window that holds its flow goes,
+  // and each window whose box misses the caption places one on the stretch
+  // it holds, under its longest level run, short of the turn it ends at ──
+  const byLane = new Map<RailOneLane, RailShapeWindow[]>();
+  for (const w of windows) for (const l of heldLanes.get(w.id) ?? []) byLane.set(l, [...(byLane.get(l) ?? []), w]);
+  for (const [l, ws] of byLane) {
+    if (!l.label) continue;
+    const anchor = l.anchor ?? "start";
+    const shown = ws.filter((w) => railShapeFits(w.box, l.labelAt, anchor, l.label));
+    for (const w of ws) {
+      if (shown.includes(w)) continue;
+      const at = nameIn(l.points, w.box, l.label);
+      if (at) texts.push({ text: l.label, at: at.at, anchor: at.anchor, group: l.group, select: l.select });
+    }
+    if (!shown.length) l.label = "";
+  }
+  const pillTop = pills[0].y;
+  const pillFoot = Math.max(...pills.map((p) => p.y + p.h));
+
+  // ── The outside block: a pill of the wallet's under the rest, its lines
+  // leaving the wallet bar's west side ──
+  const out = facts.outside;
+  let outPill: RailShapePill | null = null;
+  let annexY: number | null = null;
+  let trY: number | null = null;
+  if (out?.uncounted || out?.transfers) {
+    const top = pillFoot + W.gap;
+    let row = top + H.foot;
+    if (out.uncounted) {
+      annexY = row;
+      row += H.outStep;
+    }
+    if (out.transfers) trY = row;
+    outPill = { y: top, h: (trY ?? annexY!) + H.foot - top };
+  }
+  const walletFoot = outPill ? outPill.y + outPill.h : pillFoot;
+  const mid = (pillTop + pillFoot) / 2;
+  const stem: Pt = [BAR_X, annexY ?? trY ?? mid];
+  let annex: Pt | undefined;
+  if (out?.uncounted && annexY != null) {
+    annex = [BAR_X - H.out, annexY];
+    texts.push({ text: out.uncounted, at: [annex[0] - 12, annex[1]], anchor: "end", group: null });
+  }
+  const tr = out?.transfers;
+  if (tr && trY != null) {
     const state = stateOf(tr);
-    const low = Math.max(stem[1] + 70, (circles[circles.length - 1]?.at[1] ?? stem[1]) + 28);
-    const end = low + 80;
-    outEnd = end;
+    const end: Pt = [BAR_X - H.out, trY];
     tracks.push({
       route: "transfers",
       select: "route:transfers",
@@ -1016,8 +1226,8 @@ export function railShapeFrame(
       look: state === "used" ? "own" : "idle",
       holderInk: true,
       leaves: true,
-      points: [stem, [stem[0], end]],
-      pill: [stem[0], (stem[1] + low) / 2],
+      points: [[BAR_X, trY], end],
+      pill: [BAR_X - H.out / 2, trY],
       ...railOneDotted(state, tr.counted === "gap"),
     });
     // What left for other addresses: its icons on the line out.
@@ -1027,7 +1237,7 @@ export function railShapeFrame(
           select: "route:transfers",
           group: "transfers",
           line: "route:transfers",
-          at: [stem[0], low + i * G.crossing.step],
+          at: [BAR_X - X.step - i * X.step, trY],
           symbol,
           words: `${symbol}, sent to other addresses`,
         }),
@@ -1036,20 +1246,48 @@ export function railShapeFrame(
       id: "transfers",
       select: "route:transfers",
       group: null,
-      at: [stem[0], end],
+      at: end,
       shape: "arrow",
       label: "Other addresses",
-      labelAt: [stem[0] - 10, end - 4],
+      labelAt: [end[0] - 12, trY + 4],
       anchor: "end",
     });
   }
-  // The wallet is its circles alone (Miles, 18 Dec 2026).
-  const hub = { at: [H.x, RY] as Pt, circles, stem, label, unnamed: true as const, ...(annex ? { annex } : {}) };
+
+  // The protocol bar a segment per pill, its mark at each top; the chain's
+  // glyph at the foot of each window's, so each cut-out has both. A pill too
+  // short for the mark is bare.
+  const wall = {
+    box: { x: WALL_X, y: pillTop, w: H.wall, h: pillFoot - pillTop },
+    protocol: facts.protocol,
+    chainId: facts.chainId,
+    segments: pills.map((p) => ({
+      y: p.y,
+      h: p.h,
+      ...(p.window ? { chain: true as const } : p.h < W.mark ? { bare: true as const } : {}),
+    })),
+  };
+  // The wallet's bar whole (`hub.bar`); its pills ride the layout's result.
+  // Each line leaves its east edge level with its row: a circle there for
+  // what a press on the wallet lights, none drawn.
+  const circles = [
+    ...walletEnds.map((e) => ({ at: [BAR_E, e.y] as Pt })),
+    ...(trY != null ? [{ at: [BAR_X, trY] as Pt }] : []),
+  ];
+  const hub = {
+    at: [BAR_X + H.wall / 2, mid] as Pt,
+    circles,
+    stem,
+    label: [BAR_X + H.wall / 2, pillTop + 8] as Pt,
+    bar: { x: BAR_X, y: pillTop, w: H.wall, h: walletFoot - pillTop },
+    unnamed: true as const,
+    ...(annex ? { annex } : {}),
+  };
   railOneFinish({ zones, stations, tracks, lanes, counts, hub, icons });
 
   const lastX = order.length ? TX.get(order[order.length - 1].id)! : BAND_W;
-  const lowest = Math.max(BOTTOM, ...lanes.flatMap((l) => l.points.map((p) => p[1])), outEnd + 30);
-  return {
+  const lowest = Math.max(BOTTOM, ...lanes.flatMap((l) => l.points.map((p) => p[1])), walletFoot);
+  const view: RailOneMapView = {
     size: { w: DX + lastX + 120, h: lowest + 32 },
     zones,
     bands,
@@ -1063,5 +1301,14 @@ export function railShapeFrame(
     counts,
     icons,
     texts,
+  };
+  return {
+    view,
+    windows,
+    wallet: {
+      x: BAR_X,
+      w: H.wall,
+      pills: [...pills.map(({ win: _, ...p }) => p), ...(outPill ? [outPill] : [])],
+    },
   };
 }

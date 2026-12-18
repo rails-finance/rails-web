@@ -28,5 +28,7 @@ export function railVaultsTemplate(band: RailShapeBand, section: RailShapeSectio
     ],
     taps: [],
     actors: {},
+    settings: ["shares"],
+    positions: [{ id: "vault", label: band.name ?? band.symbol, slots: ["shares"] }],
   };
 }
