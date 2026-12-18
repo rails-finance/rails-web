@@ -11,6 +11,7 @@
 // something the borrower did. A SELF-liquidation (liquidator == borrower) is
 // the user's own close from soft-liquidation and flows normally.
 
+import type { RailStrandSide } from "@/lib/shared/rail-map/types";
 import type { BaseActivityEvent, LlamalendContext } from "@/lib/shared/types/event-shape";
 import { useMemo } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
@@ -85,6 +86,7 @@ export function LlamalendEventCard({
     address?: string;
     direction: "left" | "right";
     value: number;
+    side: RailStrandSide;
   }[] = [];
   const coll = Number(ctx.collateralDelta ?? "0") || 0;
   const debt = Number(ctx.debtDelta ?? "0") || 0;
@@ -94,6 +96,7 @@ export function LlamalendEventCard({
       address: soleFlowAddress(event.flows, ctx.collateralSymbol),
       direction: coll > 0 ? "right" : "left",
       value: Math.abs(coll),
+      side: "collateral",
     });
   if (debt !== 0)
     tokens.push({
@@ -101,6 +104,7 @@ export function LlamalendEventCard({
       address: soleFlowAddress(event.flows, ctx.borrowedSymbol),
       direction: debt > 0 ? "left" : "right",
       value: Math.abs(debt),
+      side: "debt",
     });
 
   // A third party's liquidation: the warning node's flank carries the legs,

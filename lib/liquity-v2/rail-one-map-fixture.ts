@@ -11,7 +11,13 @@ import { liquityRailAnswer, type LiquityRailAnswer } from "./rail-map";
 import type { LiquityUnservedParty } from "./rail-one-map";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
-export const LIQUITY_ONE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "rate-now", "one-map"]);
+export const LIQUITY_ONE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "rate-now",
+  "one-map",
+  "trove-page",
+  "trove-page-2",
+]);
 
 /** The fixture file `name` names, or null. */
 export function liquityOneFixturePath(

@@ -94,7 +94,7 @@ async function samples() {
     const tl = await json(`/api/trove/${t.collateralType}/${t.id}/timeline`);
     out.push({
       label: `Liquity V2 ${label}`,
-      path: `/ethereum/liquity-v2/trove/${t.collateralType}/${t.id}`,
+      path: `/ethereum/liquity-v2/trove/${t.collateralType}/${t.id}?view=detail`,
       events: tl.events ?? [],
       opOf: (e) => e.context?.data?.operation,
       want: label === "idle" ? "none" : "inside",

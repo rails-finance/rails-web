@@ -178,8 +178,9 @@ export function skySavingsCardSlots({
     status,
     heads,
     counters,
-    // The position's name: the holder (lib/shared/position-name.ts).
-    name: positionName({ noun: POSITION_NOUN["sky-savings"], id: p.holder }),
+    // The position's name: the savings token it holds, then the holder
+    // (lib/shared/position-name.ts); the row reads "sUSDS" (Miles, 18 Dec 2026).
+    name: positionName({ market: SUSDS.symbol, noun: POSITION_NOUN["sky-savings"], id: p.holder }),
     panel: [
       [
         {

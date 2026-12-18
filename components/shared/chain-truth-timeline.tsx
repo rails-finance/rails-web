@@ -95,7 +95,7 @@ import { BlockTransactionsContext, blockTransactionsOf } from "@/components/shar
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname } from "next/navigation";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { SingleWalletProvider, useTimelineScale } from "@/components/shared/activity-timeline";
@@ -115,6 +115,7 @@ import {
 } from "@/components/shared/timeline-toolbar";
 import { usePublishLifeCount, type LifeCount } from "@/lib/shared/life-count-store";
 import { NoteGap, noteRowHeight, type GapItem } from "@/components/shared/note-gap";
+import { SpineBreakRow } from "@/components/shared/spine-break";
 import { protocolChangeNotes, statingNote, type ProtocolChangeNote } from "@/lib/shared/protocol-change-note";
 import { lifeChanges } from "@/lib/shared/flows-combined";
 import { SpineLine } from "@/components/shared/spine-line";
@@ -166,6 +167,7 @@ import {
   monthStartTs,
   newestLifeDayBefore,
 } from "@/lib/shared/timeline-segments";
+import { TIMELINE_BOX, TIMELINE_GROUND, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -192,15 +194,16 @@ const SUBJECT_PARAMS = ["market", "epoch", "loan", "fixture"] as const;
  *  already mounted by the time the landing runs, so writing `card-open-store`
  *  after the fact can't retroactively flip a mount effect that already ran.
  *  `[data-anatomy="T2"]` is the detail panel (`EventCard`), mounted exactly
- *  while it is open. */
+ *  while it is open, in the row from 640px and in the event drawer below. */
 function clickToOpenIfClosed(id: string): void {
   if (typeof document === "undefined") return;
   const wrapper = document.getElementById(`event-${id}`);
   if (!wrapper || wrapper.querySelector('[data-anatomy="T2"]')) return;
   // The row's controls: the phone segment's button, then the header. Either
-  // opens the card at the viewport's width.
+  // opens the card at the viewport's width. On a phone the open card's panel
+  // is in the event drawer, outside the row: the control says it is open.
   const toggle = wrapper.querySelector('[data-spine-toggle], [role="button"]');
-  if (toggle instanceof HTMLElement) toggle.click();
+  if (toggle instanceof HTMLElement && toggle.getAttribute("aria-expanded") !== "true") toggle.click();
 }
 
 /** The window's timers, for `restartTimer`. */
@@ -314,7 +317,7 @@ function SegmentSkeleton({ monthIdx, lifeDays }: { monthIdx: number; lifeDays: R
   const holds = eventsWithin(lifeDays, monthStartTs(monthIdx), monthEndTs(monthIdx));
   const count = Math.max(1, Math.min(SEGMENT_SKELETON_ROWS, holds));
   return (
-    <div data-segment-skeleton={monthIdx} aria-busy="true" className="flex flex-col gap-2">
+    <div data-segment-skeleton={monthIdx} aria-busy="true" className={`flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
       <div className="px-1 text-xs text-rb-500">{monthLabel(monthIdx)}</div>
       {Array.from({ length: count }, (_, i) => (
         <SkeletonBlock key={i} height={SEGMENT_SKELETON_ROW} />
@@ -1921,6 +1924,7 @@ function ChainTruthTimelineBody({
   }, [hasMore, events]);
 
   const windowed = hasMore ? rows.slice(0, windowSize) : rows;
+  const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
 
   // Each drawn row stamps its own moment as `data-row-at`, which lets a
   // check assert that every row of a loaded segment falls inside its month.
@@ -1951,6 +1955,15 @@ function ChainTruthTimelineBody({
   /** Whether a drawn row opens a new day, so its newest event carries the
    *  day's mark. A folder spanning days marks its newest day; a row on the
    *  day a folder above it ends does not open that day again. */
+  /** Whether a filter hides events between a drawn row and the one above
+   *  it: a served event falls strictly between the two rows' moments. The
+   *  line breaks there (`SpineBreakRow`). */
+  const hiddenAbove = (rowIdx: number): boolean => {
+    if (!tl.isFiltered || rowIdx === 0) return false;
+    const lo = rowSpan(windowed[rowIdx]).top;
+    const hi = rowSpan(windowed[rowIdx - 1]).bottom;
+    return hi - lo > 1 && anyServedBetween(servedTimes, lo, hi);
+  };
   const opensDay = (rowIdx: number): boolean =>
     dayMarks &&
     (rowIdx === 0 || utcDay(rowSpan(windowed[rowIdx - 1]).bottom) !== utcDay(rowSpan(windowed[rowIdx]).top));
@@ -2271,23 +2284,15 @@ function ChainTruthTimelineBody({
     // read as a defect in the rule for a day). The toolbar pill states the
     // whole count throughout; these two say when the list agrees with it.
     <SpineViewProvider>
-      {/* The card's sidebar carried on (P3.1, TO-DO-position-card 427). A row
-        whose card declares the contract its transaction entered
-        (`useTimelineEntry`) stands beside that contract's owner where the
-        registry names one (P3.1.1, ui-jobs 439); the rule is in the sidebar. */}
+      {/* The timeline's frame (P3.1, TO-DO-position-card 427), with no bar.
+        A run of rows whose cards declare the contract their transactions
+        entered (`useTimelineEntry`) takes that contract's product disc on
+        the spine where the registry names one (P3.1.1, ui-jobs 439); the
+        rule is in the sidebar. */}
       <SectionSidebar section="timeline">
         <div
-          className={boxed ? "space-y-3 rounded-2xl bg-raised px-3 py-4 md:px-5" : "space-y-3"}
-          style={
-            boxed
-              ? ({
-                  "--spine-ground": "var(--surface-raised)",
-                  "--event-ground": "var(--background)",
-                  "--event-cell": "var(--surface-raised)",
-                  "--color-note": "var(--background)",
-                } as CSSProperties)
-              : undefined
-          }
+          className={boxed ? TIMELINE_BOX : "space-y-3"}
+          style={boxed ? TIMELINE_GROUND : undefined}
           data-anatomy="P3"
           data-timeline-rows-drawn={Math.min(windowSize, rows.length)}
           data-timeline-rows-loaded={rows.length}
@@ -2385,7 +2390,7 @@ function ChainTruthTimelineBody({
             ) : rows.length > 0 ? (
               <>
                 {segmentNotice && <div className="pb-2">{segmentNotice}</div>}
-                <div className="relative flex flex-col gap-2">
+                <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                   <SpineLine />
                   {/* The top is the NEWEST end, so the only omission that can stand
                 here is the TIP's — drawn when the newest events the page holds
@@ -2538,7 +2543,16 @@ function ChainTruthTimelineBody({
                           : row.kind === "folder"
                             ? `folderrow_${row.folder.responseId}`
                             : `runrow_${row.events[0].id}`;
-                      if (rowNotes.length === 0) return rowNode;
+                      const gap = hiddenAbove(rowIdx) ? <SpineBreakRow /> : null;
+                      if (rowNotes.length === 0)
+                        return gap ? (
+                          <Fragment key={rowKey}>
+                            {gap}
+                            {rowNode}
+                          </Fragment>
+                        ) : (
+                          rowNode
+                        );
                       // Below is older, so a note FOLLOWS the event it is known to
                       // have happened before. The row itself is untouched — this only
                       // wraps it.
@@ -2546,6 +2560,7 @@ function ChainTruthTimelineBody({
                       const noteRows = <NoteGap notes={rowNotes} datePrefixFor={(note) => noteDatePrefixAfter(note)} />;
                       return (
                         <Fragment key={rowKey}>
+                          {gap}
                           {rowNode}
                           {noteRows}
                         </Fragment>
@@ -2604,7 +2619,7 @@ function ChainTruthTimelineBody({
                 says so; the boundary card would state the window's opening,
                 a day after the cut. */}
                 {effectiveBoundary && !tl.isFiltered && !(cut != null && !segments) ? (
-                  <div className="relative flex flex-col gap-2">
+                  <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                     <SpineLine />
                     <TimelineBoundaryCard
                       boundary={effectiveBoundary}
@@ -2618,7 +2633,7 @@ function ChainTruthTimelineBody({
                     {/* The notes stay when a filter hides every event (item 118):
                     they describe the market, not the account. */}
                     {tl.isFiltered && topNotes.length > 0 && (
-                      <div className="relative flex flex-col gap-2">
+                      <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                         <SpineLine />
                         <NoteGap notes={topNotes} datePrefixFor={headDatePrefix} head={{ tip: null }} />
                       </div>
@@ -2705,4 +2720,16 @@ function SyncChartButton({
       <span className="hidden sm:inline">{on ? "Follows chart" : "Sync to chart"}</span>
     </button>
   );
+}
+
+/** Whether any of `times` (ascending) falls strictly between `lo` and `hi`. */
+function anyServedBetween(times: readonly number[], lo: number, hi: number): boolean {
+  let a = 0;
+  let b = times.length;
+  while (a < b) {
+    const m = (a + b) >> 1;
+    if (times[m] <= lo) a = m + 1;
+    else b = m;
+  }
+  return a < times.length && times[a] < hi;
 }

@@ -6,18 +6,17 @@
 // chevron is hidden until its row is hovered or focused; on a touch screen it
 // always shows, muted.
 //
-// Liquity V2 (the story Trove): the position card's price strip in its footer
-// row and the card menu opened from the wallet trail's position crumb (both
-// since ui-jobs 856), no card chevron, the Collateral,
-// Debt and Collateral ratio rows each on a chevron (the first two open
-// by default, the ratio closed, remembered per row, the card-wide key of 209
-// dropped on read); the Lifetime flows header's chevron after its heading and
-// its ⋮ at the right end; the Repaid #148 card's chevron after "Repaid", the
-// number pill last on the line and no ⋮; the opened card's Explanation |
-// Figures strip (ui-jobs 370), T2's breakdown switch at its row's right end on
-// the Figures tab. Aave V3: the event ⋮ in the header before the pill,
-// a press on it opening the menu (rows unchanged) and leaving the card closed,
-// and T6 holding the "?" alone.
+// Liquity V2 (the story Trove), on its full page (`?view=detail`; the default
+// page is the first view): no position card, the
+// card menu opened from the position heading's ⋯; the Lifetime flows
+// header's chevron after its heading, no ⋮; the Repaid #148 card's chevron
+// after "Repaid", the number in the number column; the opened card's
+// Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
+// row's right end on the Figures tab; at 390 px no overflow on either view
+// and no row chevron. Aave V3: the event ⋮ in the header, a press on it
+// opening the menu and leaving the card closed, T6 holding the "?" alone,
+// and the position card's price strip, no card chevron and its liquidation
+// stat.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
 // cluster, after the verb, the amounts and icons that show and any rate pill;
@@ -37,7 +36,9 @@
 //
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
 // 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
-// and 1g and 4f read the menu and the strip alone.
+// and 1g and 4f read the menu and the strip alone. Repointed again:
+// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i, 5j reads that no
+// phone row draws a chevron.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
 
@@ -49,6 +50,9 @@ import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
+// The Trove's full page: its default page is the first view,
+// which draws no timeline, Lifetime flows or position card.
+const TROVE_FULL = `${TROVE}?view=detail`;
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
 const STORE = "rails-open-cards-v1";
 
@@ -86,10 +90,10 @@ async function open(width, path, { touch = false, store = null } = {}) {
   return { ctx, page, errors };
 }
 
-/** The opacity of the chevron inside `sel`'s first match. */
-const chevOpacity = (loc) =>
-  loc
-    .locator("[data-disc-chev]")
+/** The opacity of a timeline row's tools (its ⋮ and chevron). */
+const toolsOpacity = (card) =>
+  card
+    .locator('[data-anatomy="T1"] [data-row-tools]')
     .first()
     .evaluate((el) => Number(getComputedStyle(el).opacity))
     .catch(() => null);
@@ -144,84 +148,53 @@ const headerLayout = (card) =>
     };
   });
 
-// ── 1. Liquity V2 at 1280, a pointer that hovers ─────────────────────────
+// ── 1. Liquity V2's full page at 1280, a pointer that hovers ───────────
+// The full page draws no position card; the card's ⋮ (C17)
+// opens from the position heading's ⋯. The card's parts are read on Aave V3
+// in section 4: 1a by 4f, 1c and 1h as 4h and 4i.
 {
-  const { ctx, page, errors } = await open(1280, TROVE);
+  const { ctx, page, errors } = await open(1280, TROVE_FULL);
   check("1280 reports a pointer that hovers", await page.evaluate(() => matchMedia("(hover: hover)").matches));
-  const card = page.locator('[data-anatomy~="P1"]').first();
-  await card
-    .locator("[data-card-header]")
-    .waitFor({ timeout: 120000 })
-    .catch(() => {});
-  await card
-    .locator("[data-card-head]")
-    .first()
-    .waitFor({ timeout: 60000 })
-    .catch(() => {});
-  // ui-jobs 856: with the wallet trail drawn, the page's price strip stands
-  // in the card's footer row. The strip is handed to the card after it mounts
-  // (position-card-strip.tsx), so it is waited for.
-  await card
-    .locator("[data-position-strip] [data-latest-prices]")
-    .first()
-    .waitFor({ state: "attached", timeout: 60000 })
-    .catch(() => {});
-  const stripPlace = await card
-    .evaluate((c) => ({
-      inCard: c.querySelectorAll("[data-position-strip] [data-latest-prices]").length,
-      inHeader: c.querySelectorAll("[data-card-header] [data-position-strip]").length,
+  const headingMenu = page.locator("[data-position-heading-menu] [data-card-menu]").first();
+  await headingMenu.waitFor({ state: "attached", timeout: 120000 }).catch(() => {});
+  const cards = await page.locator("[data-position-card-shell]").count();
+  check("1a2. the full page draws no position card", cards === 0, `${cards} found`);
+  const menuPlace = await headingMenu
+    .evaluate((menu) => ({
+      button: !!menu.querySelector(":scope > button[aria-haspopup]"),
+      anatomy: menu.getAttribute("data-anatomy"),
     }))
     .catch(() => null);
   check(
-    "1a. the position card carries the price strip in its footer row, none in its heading row",
-    !!stripPlace && stripPlace.inCard === 1 && stripPlace.inHeader === 0,
-    JSON.stringify(stripPlace),
-  );
-  // ui-jobs 856: the card ⋮ menu opens from the trail's position crumb.
-  const menuPlace = await page
-    .evaluate(() => {
-      const crumb = document.querySelector("[data-wallet-trail-position]");
-      const menu = crumb?.querySelector("[data-position-crumb-menu][data-card-menu]");
-      const card = document.querySelector('[data-anatomy~="P1"]');
-      return {
-        crumb: !!crumb,
-        crumbMenu: !!menu,
-        crumbButton: !!menu?.querySelector(":scope > button[aria-haspopup]"),
-        inCard: card?.querySelectorAll("[data-card-menu]").length ?? -1,
-      };
-    })
-    .catch(() => null);
-  check(
-    "1b. the card ⋮ (C17) opens from the trail's position crumb, none in the card",
-    !!menuPlace && menuPlace.crumbMenu && menuPlace.crumbButton && menuPlace.inCard === 0,
+    "1b. the card ⋮ (C17) opens from the position heading's ⋯",
+    !!menuPlace && menuPlace.button && menuPlace.anatomy === "C17",
     JSON.stringify(menuPlace),
   );
-  const oldChevron = await page.locator("[data-card-disclosure-toggle], [data-card-chevron]").count();
-  check("1c. no card chevron", oldChevron === 0, `${oldChevron} found`);
   // 1d, 1e, 1f dropped: they read the card rows' toggles and chevrons
   // ([data-card-row-toggle]); 322/330 made every card line a stat (C18) and
   // retired the toggle with the card chevron (C9, ui-jobs 295).
 
-  // The crumb opens the card menu. Pressed until it does: a press before
+  // The ⋯ opens the card menu. Pressed until it does: a press before
   // hydration is lost with no trace.
+  const menuRows = page.locator('[data-position-heading-menu] [data-card-menu] [role="menu"]').first();
   let menuOpen = false;
   for (let i = 0; i < 6 && !menuOpen; i++) {
-    await page
-      .locator("[data-wallet-trail-position] [data-card-menu] > button")
+    await headingMenu
+      .locator(":scope > button")
       .click({ timeout: 10000 })
       .catch(() => {});
-    menuOpen = await page
-      .locator('[data-position-crumb-menu] [role="menu"]')
+    menuOpen = await menuRows
       .waitFor({ state: "visible", timeout: 5000 })
       .then(() => true)
       .catch(() => false);
   }
-  check("1g. a press on the position crumb opens the card menu", menuOpen);
+  check("1g. a press on the heading's ⋯ opens the card menu", menuOpen);
   // ui-jobs 530: C17 carries "Save position" after the identity rows, before
   // the exports and the provenance row.
-  const c17Rows = await page
-    .locator('[data-position-crumb-menu] [role="menu"] [role="menuitem"]')
-    .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item") ?? e.textContent.trim().split("\n")[0]));
+  const c17Rows = await menuRows
+    .locator('[role="menuitem"]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item") ?? e.textContent.trim().split("\n")[0]))
+    .catch(() => []);
   const saveAt = c17Rows.indexOf("save-position");
   const exportAt = c17Rows.findIndex((t) => /^Copy (Position|Account)/.test(t));
   check(
@@ -230,14 +203,6 @@ const headerLayout = (card) =>
     JSON.stringify(c17Rows),
   );
   await page.keyboard.press("Escape");
-
-  // 1h repointed (330): "Liquidates at" is a stat in the card's panel (C18).
-  const liq = await card
-    .locator('[data-position-panel] [data-panel-row="liquidates-at"]', { hasText: "Liquidates at" })
-    .waitFor({ timeout: 5000 })
-    .then(() => true)
-    .catch(() => false);
-  check("1h. the card's stats carry Liquidates at", liq);
   // 1i, 1j, 1k dropped: they read the opened row's key in rails-open-cards-v1
   // and the 209 card key; no card row opens since 322/330.
   await ctx.close();
@@ -246,7 +211,7 @@ const headerLayout = (card) =>
 
 // ── 2. Liquity V2: Lifetime flows and the Repay #148 card, 1280 ──────────
 {
-  const { ctx, page, errors } = await open(1280, TROVE);
+  const { ctx, page, errors } = await open(1280, TROVE_FULL);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -302,29 +267,33 @@ const headerLayout = (card) =>
       (await card.locator("[data-number-column] [data-event-number]").count()) > 0,
     JSON.stringify(layout),
   );
-  const headGap = await card
+  // Repointed: a timeline row's chevron stands at the row's
+  // right end after its ⋮, in the row's tools, which show while the row is
+  // hovered.
+  const toolsPlace = await card
     .locator('[data-anatomy="T1"]')
     .evaluate((t1) => {
-      const chev = t1.querySelector("[data-evt-head-chev]");
-      const word = [...t1.querySelectorAll("span")].find((s) => s.textContent === "Repaid");
-      if (!chev || !word) return null;
-      return Math.round(chev.getBoundingClientRect().left - word.getBoundingClientRect().right);
+      const tools = t1.querySelector("[data-row-tools]");
+      const chev = tools?.querySelector("[data-evt-head-chev]");
+      const menu = tools?.querySelector("[data-event-menu]");
+      if (!chev || !menu) return null;
+      return Math.round(chev.getBoundingClientRect().left - menu.getBoundingClientRect().right);
     })
     .catch(() => null);
   check(
-    "2e. #148: the chevron follows the word Repaid",
-    headGap != null && headGap >= 0 && headGap <= 8,
-    `${headGap}px`,
+    "2e. #148: the chevron stands in the row's tools, after the ⋮",
+    toolsPlace != null && toolsPlace >= 0 && toolsPlace <= 12,
+    `${toolsPlace}px`,
   );
   const head = card.locator('[data-anatomy="T1"] > div').first();
   await page.mouse.move(2, 2);
   await page.waitForTimeout(400);
-  const restOp = await chevOpacity(card.locator("[data-evt-head-chev]"));
+  const restOp = await toolsOpacity(card);
   await head.hover({ position: { x: 200, y: 20 } });
-  await page.waitForTimeout(800);
-  const hoverOp = await chevOpacity(card.locator("[data-evt-head-chev]"));
+  await page.waitForTimeout(400);
+  const hoverOp = await toolsOpacity(card);
   check(
-    "2f. #148: the header's chevron is hidden until the header is hovered",
+    "2f. #148: the row's ⋮ and chevron are hidden until the row is hovered",
     restOp === 0 && hoverOp === 1,
     `${restOp} → ${hoverOp}`,
   );
@@ -388,20 +357,23 @@ const headerLayout = (card) =>
   await ctx.close();
 }
 
-// ── 3. Liquity V2 at 390, a touch screen ─────────────────────────────────
-{
-  const { ctx, page, errors } = await open(390, TROVE, { touch: true });
-  check("390 reports no hover", await page.evaluate(() => !matchMedia("(hover: hover)").matches));
+// ── 3. Liquity V2 at 390, a touch screen: the first view and the full page ──
+for (const [name, path, ready] of [
+  ["first view", TROVE, "[data-first-view-headline], [data-first-view-outcome]"],
+  ["full page", TROVE_FULL, "[data-event-id]"],
+]) {
+  const { ctx, page, errors } = await open(390, path, { touch: true });
+  check(`390 ${name} reports no hover`, await page.evaluate(() => !matchMedia("(hover: hover)").matches));
   await page
-    .locator("[data-card-head]")
+    .locator(ready)
     .first()
     .waitFor({ timeout: 120000 })
     .catch(() => {});
   // 3a dropped: it read the card rows' chevrons on touch ([data-card-row]
   // [data-disc-chev]); 322/330 retired the row toggles.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  check("3b. no horizontal overflow", overflow <= 0, `${overflow}px`);
-  check("3c. no page error", errors.length === 0, errors.join("; "));
+  check(`3b. ${name}: no horizontal overflow`, overflow <= 0, `${overflow}px`);
+  check(`3c. ${name}: no page error`, errors.length === 0, errors.join("; "));
   await ctx.close();
 }
 
@@ -496,6 +468,33 @@ const headerLayout = (card) =>
     summary === 1 && inHead === 0,
     `${summary} strip, ${inHead} in the heading row`,
   );
+  const oldChevron = await page.locator("[data-card-disclosure-toggle], [data-card-chevron]").count();
+  check("4h. no card chevron", oldChevron === 0, `${oldChevron} found`);
+  // 1h moved here from Liquity V2: a card that reads a health
+  // factor carries a liquidation row, under the name the card gives it
+  // (aave-v3-position-card.tsx: liquidates-at, liquidation-drop, or
+  // liquidation when one token is supplied and borrowed).
+  await page
+    .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]')
+    .first()
+    .waitFor({ timeout: 30000 })
+    .catch(() => {});
+  await page
+    .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row="health-factor"]')
+    .first()
+    .waitFor({ timeout: 15000 })
+    .catch(() => {});
+  const rowIds = await page
+    .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-panel-row")))
+    .catch(() => []);
+  const hf = rowIds.includes("health-factor");
+  const liqRow = rowIds.find((id) => ["liquidates-at", "liquidation-drop", "liquidation"].includes(id));
+  check(
+    "4i. a card with a health factor carries its liquidation row",
+    rowIds.length > 0 && (!hf || !!liqRow),
+    `${liqRow ?? (hf ? "none" : "no health factor read")} of ${JSON.stringify(rowIds)}`,
+  );
   check("4g. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
@@ -556,8 +555,10 @@ async function waitHeads(page) {
 
 // 5a. Liquity V2 at 1280. Values is retired (0045): the head reads words, a
 // past participle and at most one clause, with the chevron after the last.
+// A timeline row's word is drawn twice in T1, as the
+// spine's node and first on T1's line.
 {
-  const { ctx, page, errors } = await open(1280, TROVE);
+  const { ctx, page, errors } = await open(1280, TROVE_FULL);
   await waitHeads(page);
   await openFolder(page);
   const { card } = cardWith(page, 148);
@@ -568,7 +569,7 @@ async function waitHeads(page) {
       !repay.items.includes("IMG") &&
       repay.last &&
       repay.items[0] === "Repaid" &&
-      repay.items.filter((t) => t !== "CHEV").length === 1,
+      repay.items.filter((t) => t !== "CHEV").every((t) => t === "Repaid"),
     JSON.stringify(repay?.items),
   );
   const heads = await allHeads(page);
@@ -605,19 +606,34 @@ async function waitHeads(page) {
 // 5f and 5g retired (0045): they were the Values-off pass of 5a and 5d, and
 // Values no longer exists, so 5a and 5d cover the one head.
 
-// 5c. Liquity V2 at 390: amounts and icons show, the chevron last.
+// 5c. Liquity V2 at 390: a phone row's caption carries no chevron.
 {
-  const { ctx, page, errors } = await open(390, TROVE);
-  await waitHeads(page);
-  const { card } = cardWith(page, 148);
-  await card.scrollIntoViewIfNeeded().catch(() => {});
+  const { ctx, page, errors } = await open(390, TROVE_FULL);
+  await page
+    .locator("[data-event-id]")
+    .first()
+    .waitFor({ timeout: 180000 })
+    .catch(() => {});
+  await page.waitForTimeout(3000);
   // 5i retired (ui-jobs 309 step 11): "390: Repay #148 reads Repay, the
   // amount, the icon, the chevron". Below 640px the timeline draws no T1
   // header; the caption on the spine carries the row and the spine its
   // amounts and icons (mobile decision 16, event-card.tsx).
-  const heads = await allHeads(page);
-  const strays = heads.filter((h) => !h.last);
-  check("5j. 390: every Liquity head ends on its chevron", strays.length === 0, JSON.stringify(strays));
+  // 5j repointed: below 640px an event row carries no words
+  // (a tap opens its drawer) and a note row's caption holds only its date,
+  // so no row draws a chevron.
+  const rows = await page.locator("[data-event-id]").count();
+  const chevs = await page
+    .locator("[data-evt-head-chev], [data-note-caption] [data-disc-chev]")
+    .evaluateAll(
+      (els) =>
+        els.filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+        }).length,
+    )
+    .catch(() => -1);
+  check("5j. 390: no Liquity row draws a chevron", rows > 0 && chevs === 0, `${chevs} shown over ${rows} rows`);
   check("5k. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
@@ -653,30 +669,29 @@ for (const [name, path, strict] of [
   await ctx.close();
 }
 
-// 5e. The reveal: a half second on T1, instant on the position card's rows,
-// instant on keyboard focus.
+// 5e. The reveal: a timeline row's tools show while the row is hovered and
+// hide on leave, a 150 ms fade each way; instant on keyboard
+// focus.
 {
-  const { ctx, page, errors } = await open(1280, TROVE);
+  const { ctx, page, errors } = await open(1280, TROVE_FULL);
   await waitHeads(page);
   const { card } = cardWith(page, 148);
   await card.scrollIntoViewIfNeeded();
   const head = card.locator('[data-anatomy="T1"] > div').first();
-  const op = () => chevOpacity(card.locator("[data-evt-head-chev]"));
+  const op = () => toolsOpacity(card);
   await page.mouse.move(2, 2);
   await page.waitForTimeout(600);
   const rest = await op();
   await head.hover({ position: { x: 200, y: 20 } });
-  await page.waitForTimeout(150);
-  const early = await op();
-  await page.waitForTimeout(650);
-  const late = await op();
+  await page.waitForTimeout(400);
+  const shown = await op();
   await page.mouse.move(2, 2);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(400);
   const left = await op();
   check(
-    "5o. T1: hidden at rest, still hidden 150 ms after entering, shown by 800 ms, hidden 250 ms after leaving",
-    rest === 0 && early === 0 && late === 1 && left === 0,
-    `${rest} · ${early} · ${late} · ${left}`,
+    "5o. T1: the row's tools hidden at rest, shown 400 ms after entering, hidden 400 ms after leaving",
+    rest === 0 && shown === 1 && left === 0,
+    `${rest} · ${shown} · ${left}`,
   );
   // 5p dropped: it read the card row's chevron on hover ([data-card-row]
   // [data-disc-chev]); 322/330 retired the row toggles.
@@ -705,13 +720,13 @@ for (const [name, path, strict] of [
     await page.waitForTimeout(250);
     const focusOp = inside ? await op() : null;
     check(
-      "5q. keyboard focus in the T1 header shows its chevron within 250 ms",
+      "5q. keyboard focus in the T1 header shows its ⋮ and chevron within 250 ms",
       inside && focusOp === 1,
       `${inside} · ${focusOp}`,
     );
   } else {
     check(
-      "5q. keyboard focus in the T1 header shows its chevron within 250 ms",
+      "5q. keyboard focus in the T1 header shows its ⋮ and chevron within 250 ms",
       false,
       "no focusable control in the header",
     );
@@ -727,7 +742,7 @@ for (const [name, path, strict] of [
 const SHEET_WORDS_SUBJECTS = [
   {
     name: "Liquity V2 Trove …545773770 #3",
-    path: "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770",
+    path: "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770?view=detail",
     id: "0xe5509980170a44f3f5878afd1b13d3e797cba9789b1509de475fcb9fb97ad930_1",
     risk: ["LTV", "Liquidates at"],
     limits: ["Interest Rate"],
@@ -981,7 +996,14 @@ if (pausedSubjects.length)
   console.log(
     pausedReason(`skipped ${pausedSubjects.length} sheet subject(s) (${pausedSubjects.map((s) => s.name).join(", ")})`),
   );
-for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path))) {
+// SHEET=<name>,<name> runs only the subjects whose name starts with one of
+// them (a run scoped to the families a change reaches).
+const SHEET = (process.env.SHEET ?? "")
+  .split(",")
+  .map((x) => x.trim())
+  .filter(Boolean);
+const sheetPicked = (s) => SHEET.length === 0 || SHEET.some((x) => s.name.startsWith(x));
+for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPicked(s))) {
   // A path may carry its subject's query (PWN's `?loan=`); `at` joins it.
   const { ctx, page, errors } = await open(
     1280,

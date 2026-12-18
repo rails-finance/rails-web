@@ -18,7 +18,7 @@ export function AppFooter() {
       {/* The hairline spans the text's width, in the muted text tone at half strength.
           96px under the last line keep it clear of the feedback button (H26). */}
       <div className="max-w-7xl mx-auto px-4">
-        <div className="border-t border-rb-500/50 pt-6 pb-24">
+        <div className="border-t border-rb-500/50 pt-6 pb-24" data-footer-foot="">
           <div className="flex flex-col md:flex-row justify-between items-center md:items-start gap-6 md:gap-4">
             <div className="flex flex-col md:flex-row items-center gap-4">
               <p className="text-xs text-rb-500">© {new Date().getUTCFullYear()} Rails</p>

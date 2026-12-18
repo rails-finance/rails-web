@@ -42,9 +42,16 @@ export interface PositionCardIdentity {
   hue: number | null;
 }
 
+/** True on a view that draws its sections on the page's ground, with no
+ *  sidebar and no raised box (the Trove page's first view):
+ *  the sections inside it read no card identity. */
+export const PlainSectionsContext = createContext(false);
+
 export function usePositionCardIdentity(): PositionCardIdentity | null {
   const edge = useContext(PositionCardEdgeContext);
+  const plain = useContext(PlainSectionsContext);
   const pathname = usePathname();
+  if (plain) return null;
   if (edge?.protocol && edge.chain) {
     return { protocol: edge.protocol, chain: edge.chain, hue: protocolBrand(edge.protocol.id)?.hue ?? null };
   }

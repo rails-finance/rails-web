@@ -16,13 +16,13 @@
 // One store object for the layout's life, read with `useSyncExternalStore`:
 // the row republishes on every render and only the slot re-renders.
 //
-// The same store carries the other way the position's name (H13.4): each
-// detail card registers its `PositionName`, and the wallet heading's trail
-// reads the first card's as its position crumb.
+// The same store carries the other way the position's name: each detail
+// card registers its `PositionName`, and the wallet heading
+// (position-heading.tsx) reads the first card's as its segments. A
+// first view publishes its heading's words to it the same way.
 
 import type { PositionName } from "@/lib/shared/position-name";
 import type { ChainId } from "@/lib/shared/chains";
-import type { Provenance } from "@/components/shared/provenance";
 import {
   createContext,
   useCallback,
@@ -35,23 +35,28 @@ import {
   type ReactNode,
 } from "react";
 
-/** The card's lifecycle as the trail draws it (H13.4): the pill's word and
- *  tone, "open" for the OPEN pill. */
-export interface TrailStatus {
-  word: string;
-  tone: "open" | "muted" | "danger" | "caution";
-  tip?: string;
-  /** The word's receipt, where the pill carried one (ui-jobs 747). */
-  prov?: Provenance;
-}
-
-/** What the position crumb hands the card's ⋮ menu to open it from the
- *  trail: the trigger's content, the menu's accessible name and the rows
- *  before the card's (the status row). */
+/** What the heading hands the card's ⋮ menu to open it from there: the
+ *  trigger's content, the menu's accessible name and the rows before the
+ *  card's (the status row). With `pill` the menu opens from the protocol
+ *  row's ⋯ pill, named `label` and headed `pill`. */
 export interface CardMenuCrumb {
-  trigger: (open: boolean) => ReactNode;
+  trigger?: (open: boolean) => ReactNode;
   label: string;
   top?: ReactNode;
+  pill?: string;
+}
+
+/** The position heading's words from a first view: the
+ *  protocol, the position's name with the market's and ID's tips, and the ⋯
+ *  pill. */
+export interface ProtocolRowWords {
+  protocol: { icon: string; text: ReactNode; label: string; tip?: string };
+  /** The position's name, which the row reads into its segments as it reads
+   *  a card's. */
+  name?: PositionName;
+  market: { text: ReactNode; label: string; tip?: string } | null;
+  id: { text: ReactNode; label: string; tip?: string } | null;
+  menu: ReactNode;
 }
 
 /** The card's protocol and chain, which the trail draws on a phone where
@@ -73,7 +78,6 @@ interface StripStore {
   names: {
     id: string;
     name: PositionName;
-    status: TrailStatus | null;
     mark: TrailMark | null;
     /** The card's chain, which names a position with no market. */
     chainName?: string;
@@ -82,6 +86,11 @@ interface StripStore {
   trails: string[];
   /** The detail cards' menus, by the card's id. */
   menus: Map<string, CardMenuRender>;
+  /** The first view's heading words, while one is mounted. */
+  words: ProtocolRowWords | null;
+  /** The wallet heading's address, which the card's ⋮ carries copy and save
+   *  for on a touch screen. */
+  wallet: { wallet: string; bookmark: boolean } | null;
   /** What the server's render and the hydrating one learn as they render,
    *  read as the trail hooks' server snapshot so the first paint agrees
    *  with the client's (ui-jobs 856): a heading that will draw the trail,
@@ -97,6 +106,8 @@ function createStore(): StripStore {
     names: [],
     trails: [],
     menus: new Map(),
+    words: null,
+    wallet: null,
     seed: { trail: false, name: null },
     listeners: new Set(),
   };
@@ -173,35 +184,30 @@ export function PositionCardStripSlot({ children }: { children: (strip: ReactNod
   return node ? children(node) : null;
 }
 
-/** The detail card's half of the name: registers `name` and the card's
- *  lifecycle while the card is mounted, kept current as they change. */
+/** The detail card's half of the name: registers `name`, the card's mark
+ *  and chain while the card is mounted, kept current as they change. */
 export function usePublishPositionCardName(
   name: PositionName | undefined,
-  status: TrailStatus | null,
   mark: TrailMark | null = null,
   chainName?: string,
 ): string {
   const store = useContext(PositionCardStripContext);
   const id = useId();
   const text = name?.text;
-  const word = status?.word;
-  const tone = status?.tone;
-  const tip = status?.tip;
   // Seeded in render: the heading renders above the card, so the server's
   // paint knows which card the trail names (ui-jobs 856).
   if (store && name && store.seed.name == null) store.seed.name = id;
   useLayoutEffect(() => {
     if (!store || !name) return;
-    store.names = [...store.names.filter((n) => n.id !== id), { id, name, status, mark, chainName }];
+    store.names = [...store.names.filter((n) => n.id !== id), { id, name, mark, chainName }];
     notify(store);
     return () => {
       store.names = store.names.filter((n) => n.id !== id);
       notify(store);
     };
-    // The name and status are new objects each render; their words are
-    // what change.
+    // The name is a new object each render; its words are what change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, id, text, word, tone, tip, mark?.protocolId, mark?.chainId, chainName]);
+  }, [store, id, text, mark?.protocolId, mark?.chainId, chainName]);
   return id;
 }
 
@@ -223,6 +229,60 @@ export function usePublishPositionCardMenu(id: string, render: CardMenuRender | 
   }, [store, id]);
 }
 
+/** The first view's half of the position heading: its words, republished on
+ *  every render (the menu is new each time). */
+export function usePublishProtocolRowWords(words: ProtocolRowWords) {
+  const store = useContext(PositionCardStripContext);
+  useLayoutEffect(() => {
+    if (!store) return;
+    store.words = words;
+    notify(store);
+  });
+  useEffect(() => {
+    if (!store) return;
+    return () => {
+      store.words = null;
+      notify(store);
+    };
+  }, [store]);
+}
+
+/** The position heading's half: the first view's words, or null. */
+export function useProtocolRowWords(): ProtocolRowWords | null {
+  const store = useContext(PositionCardStripContext);
+  const subscribe = useSubscribe(store);
+  return useSyncExternalStore(
+    subscribe,
+    () => store?.words ?? null,
+    () => null,
+  );
+}
+
+/** The wallet heading's half of its address: published while it is read. */
+export function usePublishHeadingWallet(wallet: string | null | undefined, bookmark: boolean) {
+  const store = useContext(PositionCardStripContext);
+  useLayoutEffect(() => {
+    if (!store || !wallet) return;
+    store.wallet = { wallet, bookmark };
+    notify(store);
+    return () => {
+      store.wallet = null;
+      notify(store);
+    };
+  }, [store, wallet, bookmark]);
+}
+
+/** The card menu's half: the heading's address, or null. */
+export function useHeadingWallet(): { wallet: string; bookmark: boolean } | null {
+  const store = useContext(PositionCardStripContext);
+  const subscribe = useSubscribe(store);
+  return useSyncExternalStore(
+    subscribe,
+    () => store?.wallet ?? null,
+    () => null,
+  );
+}
+
 /** The wallet heading's half: the menu of the card the trail names. */
 export function usePositionCardMenu(): CardMenuRender | null {
   const store = useContext(PositionCardStripContext);
@@ -234,11 +294,10 @@ export function usePositionCardMenu(): CardMenuRender | null {
   );
 }
 
-/** The wallet heading's half: the first detail card's name and lifecycle,
+/** The wallet heading's half: the first detail card's name, mark and chain,
  *  or null while none is mounted (and on the server). */
 export function usePositionCardName(): {
   name: PositionName;
-  status: TrailStatus | null;
   mark: TrailMark | null;
   chainName?: string;
 } | null {
@@ -252,7 +311,7 @@ export function usePositionCardName(): {
 }
 
 /** The wallet heading's half of the hand-over the other way: while `on`, the
- *  heading's trail names the page's position and its lifecycle, so a detail
+ *  heading's trail names the page's position, so a detail
  *  card leaves its name (the tag) and its pill out of its heading row
  *  (ui-jobs 856). */
 export function useRegisterPositionTrail(on: boolean) {

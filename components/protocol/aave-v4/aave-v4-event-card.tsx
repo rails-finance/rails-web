@@ -144,17 +144,41 @@ export function AaveV4EventCard({
           // spine and the header's "by …" chip carry that fact instead.
           {
             tokens: [{ symbol: sym, address: symAddress, badge: ctx.enabled ? "check" : "cross" }],
+            // The shield, the switch's mark on the timeline (decision 0075);
+            // the reserve's token stays on the flank.
+            mark: ctx.enabled ? "collateral-on" : "collateral-off",
             externalParty: !!extBy,
             isLast: !!isLast,
           }
         : alsoToggled
           ? {
-              tokens: [{ symbol: sym, address: symAddress, badge: "check", direction: "right", value: amt }],
+              tokens: [
+                {
+                  symbol: sym,
+                  address: symAddress,
+                  badge: "check",
+                  direction: "right",
+                  value: amt,
+                  side: "collateral",
+                },
+              ],
+              // The supply keeps its word; the shield names the switch
+              // (decision 0075, Miles 18 Dec 2026).
+              mark: "collateral-on",
+              markWord: AAVE_V4_HEAD_WORDS.enabled,
               externalParty: !!extBy,
               isLast: !!isLast,
             }
           : {
-              tokens: [{ symbol: sym, address: symAddress, direction: isIncoming ? "left" : "right", value: amt }],
+              tokens: [
+                {
+                  symbol: sym,
+                  address: symAddress,
+                  direction: isIncoming ? "left" : "right",
+                  value: amt,
+                  side: ctx.eventType === "borrow" || ctx.eventType === "repay" ? "debt" : "collateral",
+                },
+              ],
               externalParty: !!extBy,
               isLast: !!isLast,
             };
@@ -196,7 +220,7 @@ export function AaveV4EventCard({
   });
 
   const cow = ctx.swap ? aaveV4CowView(ctx.swap) : null;
-  // A swap row names CoW's settlement on the timeline's side bar, its Trade log the evidence (anatomy P3.1.1).
+  // A swap row names CoW's settlement, whose disc heads its run on the spine, its Trade log the evidence (anatomy P3.1.1).
   // Other V4 rows declare no entry: the V4 timeline serves none.
   useTimelineEntry(ctx.swap ? event.id : undefined, {
     address: GPV2_SETTLEMENT,

@@ -1,6 +1,7 @@
 // The lifecycle as a filled dot (Miles, 26 Nov 2026, ui-jobs 856): the
-// trail's position crumb, the positions menu, and the listing card's status
-// in place of the OPEN/CLOSED pill. 7px, centred on the text beside it.
+// position heading, the positions menu, and the listing card's status in
+// place of the OPEN/CLOSED pill. 7px, centred on the text beside it; the
+// heading's sized to its type (`size`).
 
 /** The dot's tone: "open", or the pill's tone for a status word. */
 export type DotTone = "open" | "muted" | "danger" | "caution";
@@ -12,6 +13,6 @@ const DOT_TONE: Record<DotTone, string> = {
   caution: "bg-caution-500",
 };
 
-export function StatusDot({ tone }: { tone: DotTone }) {
-  return <span className={`block size-[7px] shrink-0 rounded-full ${DOT_TONE[tone]}`} aria-hidden="true" />;
+export function StatusDot({ tone, size = "size-[7px]" }: { tone: DotTone; size?: string }) {
+  return <span className={`block ${size} shrink-0 rounded-full ${DOT_TONE[tone]}`} aria-hidden="true" />;
 }

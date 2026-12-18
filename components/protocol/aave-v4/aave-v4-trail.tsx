@@ -1,4 +1,4 @@
-// Aave V4's input to the wallet heading's trail (H13.4; ui-jobs 963, 982):
+// Aave V4's input to the wallet heading (ui-jobs 963, 982):
 // its protocol menu leads with the Aave V4 map of the whole wallet on the
 // page's chain, Ethereum or Base, as Aave V3's and SparkLend's do
 // (components/protocol/spark/spark-trail.tsx).

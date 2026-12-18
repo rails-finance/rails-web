@@ -24,12 +24,14 @@ test("a liquidated Trove's strip reads its last owner, not the zero address", ()
   assert.equal(troveHolder(null).address, null);
 });
 
-// The strip is off the Trove page until ui-jobs 1028; the holder stays for its return.
-test("the Trove page loads no map strip while the maps are off", () => {
+// The first view draws the Trove's map; the full page
+// (`?view=detail`) keeps it off, and the map reads the Trove's holder.
+test("the Trove page loads its map in the first view only, from the holder", () => {
   const page = readFileSync(
     new URL("../../app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/page.tsx", import.meta.url),
     "utf8",
   );
-  assert.doesNotMatch(page, /loadLiquityTroveStrip|mapStrip/);
+  assert.match(page, /detail \|\| !tail\.trove \? undefined : loadLiquityTroveOne\(holder/);
+  assert.match(page, /const holder = troveHolder\(tail\.trove\)\.address;/);
   assert.doesNotMatch(page, /owner \?\? tail\.trove\?\.lastOwner/);
 });

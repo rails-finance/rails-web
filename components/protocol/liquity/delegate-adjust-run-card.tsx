@@ -16,7 +16,14 @@ import { isLiquityEvent, type BaseActivityEvent } from "@/lib/shared/types/activ
 import { batchRateDebtMove } from "@/lib/liquity/batch-rate-move";
 import { CountChip } from "@/components/shared/count-chip";
 import type { SpineColumnProps } from "@/components/shared/spine-column";
-import { GroupFrame, GroupNumbersContext, groupMenuWords, groupRangeText } from "@/components/shared/group-frame";
+import {
+  GroupFrame,
+  GroupHeadRange,
+  GroupNumbersContext,
+  GroupTxContext,
+  groupMenuWords,
+  groupRangeText,
+} from "@/components/shared/group-frame";
 import {
   groupExplainer,
   MAX_BULLETS,
@@ -27,7 +34,7 @@ import {
 } from "@/components/shared/timeline-run-card";
 import { LinkedAddress } from "@/components/shared/linked-address";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { formatDate } from "@/lib/date";
+import { formatDate, formatDaySpan } from "@/lib/date";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { troveNodes } from "@/lib/liquity/trove-nodes";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -288,12 +295,15 @@ export function DelegateAdjustRunCard({
         {troveWords("run_adjusted")}
         <CountChip count={count} />
       </span>
-      <span className="evt-meta ml-auto inline-flex items-center gap-2 whitespace-nowrap">
-        <span className="text-xs text-foreground">{range}</span>
-      </span>
+      <GroupHeadRange>
+        <span className="evt-meta ml-auto inline-flex items-center gap-2 whitespace-nowrap">
+          <span className="text-xs text-foreground">{range}</span>
+        </span>
+      </GroupHeadRange>
     </div>
   );
   const numberRange = useContext(GroupNumbersContext);
+  const groupTxs = useContext(GroupTxContext);
   const rangeText = groupRangeText(numberRange);
   // The group opens from its row's ⋮ ("Show 48 grouped events") and closes
   // from a member's ("Group 48 events"); the range rides the items' sub-line.
@@ -408,6 +418,12 @@ export function DelegateAdjustRunCard({
         <EventCard
           avatar={null}
           groupMenu={showMenu}
+          columnDate={
+            <span className="whitespace-nowrap text-xs text-foreground" title={spokenRange}>
+              {formatDaySpan(fromTs, toTs)}
+            </span>
+          }
+          columnTxs={groupTxs}
           slots={{
             spine: column,
             head: { row: <div className="pl-5 pt-4 pb-3">{words}</div> },

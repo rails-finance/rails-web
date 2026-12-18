@@ -252,6 +252,10 @@ export interface RailOneStation extends RailStation {
   stops?: Pt[];
   /** Its name for a screen reader where it draws no label. */
   title?: string;
+  /** Drawn as a wheel over its stops (Miles, 14 Dec 2026): one circle
+   *  round them all, its border and tyre a station's at any size, the hub
+   *  inked. Lines run in to it from any side. */
+  wheel?: true;
   /** Where its name sits outside it, as on the Tube map: the side of the
    *  circle (or connector point) `at` it hangs from, clear of the circle at
    *  any zoom, and how it lines up there (`middle` by default). */
@@ -330,6 +334,9 @@ export interface RailOneBand {
   party?: { select: string; label: string };
   /** No head: its lines' icons name its asset (ui-jobs 998). */
   bare?: true;
+  /** Its head is its title alone, no icon: where the lines carry the
+   *  assets' icons (Liquity V2's bars map, Miles 14 Dec 2026). */
+  plain?: true;
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the
@@ -429,7 +436,9 @@ export interface RailOneMapView {
     annex?: Pt;
     label: Pt;
     name?: string;
-    bar?: { x: number; y: number; w: number; h: number };
+    /** `px`: drawn no wider than this on screen at any zoom, its left
+     *  edge kept (the Trove page's first view, Miles 14 Dec 2026). */
+    bar?: { x: number; y: number; w: number; h: number; px?: number };
     /** No name beside the circles: no facehash, "This address", short
      *  address or protocol line, kept for a screen reader only (ui-jobs
      *  1072, Miles 18 Dec 2026). */
@@ -446,6 +455,9 @@ export interface RailOneMapView {
      *  each top; `chain`: the chain's mark at its foot; `bare`: neither
      *  (Aave's protocol map, Miles 13 Dec 2026). */
     segments?: { y: number; h: number; chain?: true; bare?: true }[];
+    /** Drawn no wider than this on screen at any zoom, moved left by what
+     *  the address's bar gives up, so the gap between them holds. */
+    px?: number;
   };
   stations: RailOneStation[];
   tracks: RailOneTrack[];

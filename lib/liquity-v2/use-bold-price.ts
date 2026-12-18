@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import {
   BOLD_PRICE_MAX_AGE_S,
   BOLD_PRICE_NO_POOL,
@@ -30,8 +31,11 @@ export type BoldPriceState =
  *  known, or a page with no use for the head price). */
 export function useBoldPrice(block?: number | null): BoldPriceState {
   const [s, setS] = useState<BoldPriceState>({ state: "loading" });
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // BOLD's row names it with no figure.
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (block === null) return;
+    if (fixture || block === null) return;
     if (block != null && block < BOLD_USDC_POOL_FROM_BLOCK) {
       setS({ state: "no-pool" });
       return;
@@ -73,7 +77,7 @@ export function useBoldPrice(block?: number | null): BoldPriceState {
       live = false;
       if (timer) clearInterval(timer);
     };
-  }, [block]);
+  }, [block, fixture]);
   return s;
 }
 

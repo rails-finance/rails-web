@@ -6,7 +6,7 @@
 // page that draws only the still loads none of the map's gestures, sheets or
 // key. The map draws through the same `Drawing` and `Labels`.
 
-import { Fragment, useRef } from "react";
+import { Fragment, useRef, useState } from "react";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 import { UserGlyph } from "@/components/shared/rate-pill";
@@ -16,7 +16,7 @@ import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
 import { protocolBrand } from "@/lib/shared/protocols";
 import type { ChainId } from "@/lib/shared/chains";
-import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
+import { railPathD, railStrandPoints, RAIL_CASED, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_ONE_STATION,
   railOneGround,
@@ -38,9 +38,9 @@ export type RailOneHolder = { address: string; protocol: string; protocolName: s
 const FADE_DASH = "2 5 4 4 6 3 9 2 100000 0";
 
 export const ONE_VARS = [
-  "[--one-coll:#3B82F6] dark:[--one-coll:#60A5FA]",
-  "[--one-debt:#16A34A] dark:[--one-debt:#22C55E]",
-  "[--one-paid:#8B5CF6] dark:[--one-paid:#A78BFA]",
+  "[--one-coll:var(--strand-collateral)]",
+  "[--one-debt:var(--strand-debt)]",
+  "[--one-paid:var(--strand-paid-in)]",
   "[--one-lane:#6B7280] dark:[--one-lane:#8B93A1]",
   "[--one-caution:#EA580C] dark:[--one-caution:#FB923C]",
   "[--one-critical:#FB2C36] dark:[--one-critical:#FB2C36]",
@@ -111,8 +111,9 @@ export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` }
  *  goes to the canvas; a band's icon to a flat shape of the same neutral. */
 export const OFF = [
   // The still's only: its style sits on the wallet page under the full map,
-  // which keeps every line's colour (Miles, 12 Dec 2026).
-  "[data-one-still][data-selecting] [data-one-part]:not([data-on])",
+  // which keeps every line's colour (Miles, 12 Dec 2026). The holder's bar
+  // keeps its Facehash colours whatever is chosen (Miles, 14 Dec 2026).
+  "[data-one-still][data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar])",
   "[data-one-still][data-selecting] [data-one-dim]",
 ];
 export const offAll = (tail: string) =>
@@ -173,13 +174,35 @@ const stationD = (pts: readonly (readonly [number, number])[]) =>
     ? railPathD(pts as [number, number][])
     : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
 
+/** A wheel's centre, the middle of its stops, and the distance from there
+ *  to the farthest: the hub's radius. */
+const wheelOf = (pts: readonly (readonly [number, number])[]) => {
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const at: [number, number] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  return { at, half: Math.max(...pts.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1]))) };
+};
+
+/** A wheel's size: its hole reaching the farthest stop, then a border,
+ *  a station's white and a border round it. */
+const TYRE = RAIL_ONE_STATION.r;
+/** How far the tyre reaches into the hole, the wheel no bigger (Miles,
+ *  14 Dec 2026). */
+const CHUNK = 2.5;
+/** A wheel's radius `k` (scaled as a station is) out from its hole, which
+ *  reaches the farthest stop and is never under a station's radius. */
+const wheelR = (half: number, k: number) => `calc(max(${half}px, ${RAIL_ONE_STATION.r}px * ${KM}) + ${k}px * ${KM})`;
+
 /** A count standing on an asset's icon, or over a row of them bunched. */
 const iconed = (view: RailOneMapView, c: RailOneCount) =>
   (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
 export const swm = (w: number) => ({ strokeWidth: `calc(${w}px * ${KM})` });
 
-/** A label's size: `base` at zoom 1, between `floor` and `cap`. */
-export const fs = (base: number, floor = 10, cap = 15) => `clamp(${floor}px, calc(${base}px * var(--one-z)), ${cap}px)`;
+/** A label's size: `base` at zoom 1, between `floor` and `cap`, scaled by
+ *  the text's zoom `--one-t`, which is the drawing's `--one-z` unless a
+ *  still pins it (`RailOneStill`'s `textZ`). */
+export const fs = (base: number, floor = 10, cap = 15) =>
+  `clamp(${floor}px, calc(${base}px * var(--one-t, var(--one-z))), ${cap}px)`;
 
 /** A point on the label layer. */
 export const at = ([x, y]: Pt) => ({ left: `calc(${x}px * var(--one-z))`, top: `calc(${y}px * var(--one-z))` });
@@ -252,6 +275,22 @@ export const STILL_CSS = [
   `@media (min-width: 768px) { ${stillCrop("w")} }`,
 ].join("\n        ");
 
+/** The rim round a hovered part of a still that presses (Miles, 17 Dec
+ *  2026): a line, an interchange or the address's bar outlined in the
+ *  page's ink, a fixed width on screen at any zoom; its name underlined. */
+const HOVER_RIM = "calc(1.5px / var(--one-z, 1))";
+const STILL_HOVER_CSS = [
+  `[data-one-still] svg [data-one-part][data-hover] { filter: ${[
+    [HOVER_RIM, "0"],
+    [`calc(-1 * ${HOVER_RIM})`, "0"],
+    ["0", HOVER_RIM],
+    ["0", `calc(-1 * ${HOVER_RIM})`],
+  ]
+    .map(([x, y]) => `drop-shadow(${x} ${y} 0 var(--foreground))`)
+    .join(" ")}; }`,
+  `[data-one-still] [data-one-text][data-hover] { text-decoration: underline; text-underline-offset: 3px; }`,
+].join("\n");
+
 /** A still of the one map (ui-jobs 987): the drawing and its labels drawn
  *  once, at the phone's crop below md and the wide crop from md up (the
  *  switch is CSS), cut hard at the edges; no presses, sheets, key or zoom.
@@ -266,6 +305,8 @@ export function RailOneStill({
   holder,
   label,
   bright,
+  textZ,
+  pick,
 }: {
   view: RailOneMapView;
   crops: { phone: RailOneStillCrop; wide: RailOneStillCrop };
@@ -275,11 +316,41 @@ export function RailOneStill({
   label: string;
   /** The position's bands: their heads stay in their own ink. */
   bright?: readonly string[];
+  /** The labels' zoom at every width (`--one-t`, read by `fs`); unset, the
+   *  labels scale with the crop's zoom. */
+  textZ?: number;
+  /** A still whose parts press (the Trove page's first view): a press
+   *  chooses a part, which is lit in place of `marked`, and
+   *  the page says what it is beside the map. Unset, the still is a picture. */
+  pick?: { sel: string | null; choose: (sel: string | null) => void; inert?: readonly string[] };
 }) {
   const none = useRef(null);
-  const lit = (s: string) => marked.some((m) => m === s || (lights?.(m, s) ?? false));
-  const part: PartFn = (s) => ({ "data-one-part": s, ...(lit(s) ? { "data-on": "" } : {}) });
-  const press: PressFn = (s) => ({ "data-one-select": s });
+  const sel = pick?.sel ?? null;
+  // The part under the pointer, on a still that presses: its line, its
+  // name and its press area share the select, so a hover on any of them
+  // rims the drawn part (`STILL_HOVER_CSS`; Miles, 17 Dec 2026).
+  const [hover, setHover] = useState<string | null>(null);
+  const lit = (s: string) =>
+    sel != null ? s === sel || (lights?.(sel, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
+  const part: PartFn = (s) => ({
+    "data-one-part": s,
+    ...(lit(s) ? { "data-on": "" } : {}),
+    ...(s === hover && !pick?.inert?.includes(s) ? { "data-hover": "" } : {}),
+  });
+  const press: PressFn = pick
+    ? (s) => ({
+        "data-one-select": s,
+        role: "button" as const,
+        tabIndex: 0,
+        "aria-pressed": s === sel,
+        onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            pick.choose(s === sel ? null : s);
+          }
+        },
+      })
+    : (s) => ({ "data-one-select": s });
   const far = Math.max(crops.phone.z, crops.wide.z) < NEAR_Z;
   return (
     <div
@@ -287,6 +358,7 @@ export function RailOneStill({
       style={{
         ...stillVars("p", crops.phone),
         ...stillVars("w", crops.wide),
+        ...(textZ != null ? { ["--one-t" as string]: String(textZ) } : {}),
         // What is out of focus takes an unused line's ink.
         ["--one-mute" as string]: "var(--rail-idle)",
         ...(holder
@@ -299,11 +371,30 @@ export function RailOneStill({
       data-one-map=""
       data-one-still=""
       {...(far ? { "data-one-far": "" } : {})}
-      {...(marked.length > 0 ? { "data-selecting": "" } : {})}
-      aria-hidden="true"
-      inert
+      {...(marked.length > 0 || sel != null ? { "data-selecting": "" } : {})}
+      {...(pick
+        ? {
+            role: "group",
+            "aria-label": label,
+            onPointerOver: (e: React.PointerEvent) => {
+              if (e.pointerType !== "mouse") return;
+              const el = (e.target as Element).closest("[data-one-select]");
+              setHover(el?.getAttribute("data-one-select") ?? null);
+            },
+            onPointerLeave: () => setHover(null),
+            onClick: (e: React.MouseEvent) => {
+              const el = (e.target as Element).closest("[data-one-select]");
+              const s = el?.getAttribute("data-one-select") ?? null;
+              if (s && pick.inert?.includes(s)) return;
+              pick.choose(s == null || s === sel ? null : s);
+            },
+          }
+        : { "aria-hidden": "true" as const, inert: true })}
     >
       <style>{STILL_CSS}</style>
+      {pick && (
+        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}`}</style>
+      )}
       <div className="relative shrink-0" data-one-still-box="">
         <Drawing
           view={view}
@@ -312,8 +403,9 @@ export function RailOneStill({
           press={press}
           transform=""
           label={label}
-          sel={null}
+          sel={sel}
           holder={holder}
+          inert={pick?.inert}
         />
         <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} still />
       </div>
@@ -327,10 +419,23 @@ const BRAND_ZONE =
   "calc((var(--brand-zone-c) + var(--brand-zone-blue-c) * var(--brand-blue)) * var(--brand-strength, 1)) " +
   "var(--brand-hue, 0))";
 
+/** A bar's width: `w` in the drawing's units, or no more than `px` on
+ *  screen. */
+const barW = (w: number, px?: number) => (px ? `min(${w}px, calc(${px}px / var(--one-z)))` : `${w}px`);
+
 function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
   const hue = protocolBrand(wall.protocol)?.hue;
   const { x, y, w, h } = wall.box;
   const g = 16;
+  const W = barW(w, wall.px);
+  // Narrowed, it moves left by what the address's bar gives up; each mark
+  // stays centred, the protocol's top on the end of the bar's top curve
+  // and the chain's foot on the start of its bottom one.
+  const rect = wall.px
+    ? ({ x: `calc(${x - w}px + ${W})`, width: W, rx: `calc(${W} / 2)` } as React.CSSProperties)
+    : undefined;
+  const shift = (dy: string) =>
+    wall.px ? ({ transform: `translate(calc((${W} - ${w}px) * 1.5), ${dy})` } as React.CSSProperties) : undefined;
   // All SVG: a foreignObject's HTML is placed wrongly under a transform in
   // WebKit.
   return (
@@ -347,16 +452,20 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
     >
       {(wall.segments ?? [{ y, h, chain: true as const }]).map((s) => (
         <g key={s.y} {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
-          <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE }} />
+          <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE, ...rect }} />
           {!s.bare && (
-            <svg x={x + (w - g) / 2} y={s.y + 12} width={g} height={g} overflow="visible">
-              <ProtocolIcon id={wall.protocol} className="size-4" />
-            </svg>
+            <g style={shift(`calc(${W} / 2 - 12px)`)}>
+              <svg x={x + (w - g) / 2} y={s.y + 12} width={g} height={g} overflow="visible">
+                <ProtocolIcon id={wall.protocol} className="size-4" />
+              </svg>
+            </g>
           )}
           {s.chain && (
-            <svg x={x + (w - g) / 2} y={s.y + s.h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
-              <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
-            </svg>
+            <g style={shift(`calc(12px - ${W} / 2)`)}>
+              <svg x={x + (w - g) / 2} y={s.y + s.h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
+                <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
+              </svg>
+            </g>
           )}
         </g>
       ))}
@@ -369,7 +478,7 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
  *  sits; grey with no face on a map for no address. Pressed as the
  *  address. */
 function HolderBar({
-  bar: { x, y, w, h },
+  bar: { x, y, w, h, px },
   holder,
   part,
 }: {
@@ -379,6 +488,13 @@ function HolderBar({
 }) {
   const f = holder ? facehashHsl(holder.address) : null;
   const g = 20;
+  // Narrowed (`px`), from its left edge; the face keeps its size, centred,
+  // its top on the end of the bar's top curve.
+  const W = barW(w, px);
+  const rect = px ? ({ width: W, rx: `calc(${W} / 2)` } as React.CSSProperties) : {};
+  const face = px
+    ? ({ transform: `translate(calc((${W} - ${w}px) / 2), calc(${W} / 2 - 10px))` } as React.CSSProperties)
+    : undefined;
   return (
     <g {...part("holder")} data-one-hub="" data-one-holder-bar="">
       <rect
@@ -387,14 +503,26 @@ function HolderBar({
         width={w}
         height={h}
         rx={w / 2}
-        style={{ fill: f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)" }}
+        style={{ fill: f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)", ...rect }}
       />
       {holder && (
-        <svg x={x + (w - g) / 2} y={y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
-          <Facehash address={holder.address} size={g} />
-        </svg>
+        <g style={face}>
+          <svg x={x + (w - g) / 2} y={y + 10} width={g} height={g} overflow="visible" aria-hidden="true">
+            <Facehash address={holder.address} size={g} />
+          </svg>
+        </g>
       )}
-      <rect x={x} y={y} width={w} height={h} rx={w / 2} fill="transparent" data-one-hit="" data-one-select="holder" />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={w / 2}
+        style={rect}
+        fill="transparent"
+        data-one-hit=""
+        data-one-select="holder"
+      />
     </g>
   );
 }
@@ -809,6 +937,28 @@ export function Drawing({
           const pts = s.stops ?? [s.at];
           const { r, ring, link } = RAIL_ONE_STATION;
           const d = stationD(pts);
+          if (s.wheel) {
+            const w = wheelOf(pts);
+            // A hoop: its band's ground (or the canvas) through its middle, an inner and an outer
+            // border of ink, the white tyre between; the borders and the
+            // tyre a fixed width at any size (Miles, 14 Dec 2026).
+            const rim = (k: number) => ({ r: wheelR(w.half, k) }) as React.CSSProperties;
+            return (
+              <g key={s.id} {...part(s.select)} data-one-stops={pts.length} data-one-wheel="">
+                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(2 * ring + TYRE)} aria-hidden="true" />
+                <circle
+                  cx={w.at[0]}
+                  cy={w.at[1]}
+                  fill={fill}
+                  style={rim(ring + TYRE)}
+                  aria-hidden="true"
+                  data-one-stop=""
+                />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(ring - CHUNK)} aria-hidden="true" />
+                <circle cx={w.at[0]} cy={w.at[1]} fill={groundAt(w.at)} style={rim(-CHUNK)} aria-hidden="true" />
+              </g>
+            );
+          }
           return (
             <g key={s.id} {...part(s.select)} data-one-stops={pts.length}>
               {/* One shape, as the Tube draws an interchange: every circle and
@@ -842,19 +992,36 @@ export function Drawing({
         {[...view.stations]
           .filter((s) => s.shape !== "arrow")
           .sort((a, b) => Number((a.stops?.length ?? 1) === 1) - Number((b.stops?.length ?? 1) === 1))
-          .map((s) => (
-            <path
-              key={`hit:${s.id}`}
-              d={stationD(s.stops ?? [s.at])}
-              fill="none"
-              stroke="transparent"
-              strokeLinecap="round"
-              style={{ strokeWidth: "calc(32px / var(--one-z))" }}
-              {...part(s.select)}
-              data-one-hit=""
-              {...tab(s.select, s.label || s.title)}
-            />
-          ))}
+          .map((s) =>
+            s.wheel ? (
+              <circle
+                key={`hit:${s.id}`}
+                cx={wheelOf(s.stops ?? [s.at]).at[0]}
+                cy={wheelOf(s.stops ?? [s.at]).at[1]}
+                fill="transparent"
+                style={
+                  {
+                    r: `max(${wheelR(wheelOf(s.stops ?? [s.at]).half, 2 * RAIL_ONE_STATION.ring + TYRE)}, calc(16px / var(--one-z)))`,
+                  } as React.CSSProperties
+                }
+                {...part(s.select)}
+                data-one-hit=""
+                {...tab(s.select, s.label || s.title)}
+              />
+            ) : (
+              <path
+                key={`hit:${s.id}`}
+                d={stationD(s.stops ?? [s.at])}
+                fill="none"
+                stroke="transparent"
+                strokeLinecap="round"
+                style={{ strokeWidth: "calc(32px / var(--one-z))" }}
+                {...part(s.select)}
+                data-one-hit=""
+                {...tab(s.select, s.label || s.title)}
+              />
+            ),
+          )}
 
         {/* The address's circles, over the routes leaving them: every ring
             first, then every white, so touching rings merge as Glasgow
@@ -1070,16 +1237,20 @@ export function Labels({
         )}
       </div>
 
-      {/* Band heads: the asset's icon and symbol. */}
+      {/* Band heads: the asset's icon and symbol, or a plain band's title. */}
       {view.bands.map((b) => (
         <div
           key={b.key}
           style={{ ...place([b.head[0], b.head[1] + 12], "start"), fontSize: fs(13, 11, 16) }}
-          className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${b.used ? "text-foreground" : "text-[var(--rail-idle-text)]"}`}
+          className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${
+            // A plain band's title in the page's ground, muted on its zone
+            // (Miles, 14 Dec 2026).
+            b.used ? (b.plain ? "text-background" : "text-foreground") : "text-[var(--rail-idle-text)]"
+          }`}
           data-one-band={b.key}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >
-          {b.icons ? (
+          {b.plain ? null : b.icons ? (
             // A band of several assets: their icons overlapped.
             <span className={`inline-flex shrink-0 ${b.used ? "" : "opacity-50 grayscale"}`} aria-hidden="true">
               {b.icons.map((s, i) => (
@@ -1105,7 +1276,7 @@ export function Labels({
                   // Ending inside the band: from the title's start (the
                   // head's left, its icons and their gap) to the band's
                   // right edge less its inset.
-                  maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
+                  maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${b.plain ? 0 : 20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
                 }}
                 data-one-band-names={b.key}
               >
@@ -1716,9 +1887,12 @@ export function railOneRateSwatch() {
  *  (ui-jobs 1000). */
 export const LANE_W = 5;
 
-/** A dashed act's casing: its width, its border either side at zoom 1,
- *  and the canvas dashes inside. */
-export const CASED = { w: 5, edge: 1.5, dash: "6 5" } as const;
+/** A dashed act's casing on the map (`RAIL_CASED`): its width, its border
+ *  either side at zoom 1, and the canvas dashes inside. */
+export const CASED = {
+  ...RAIL_CASED.map,
+  dash: `${RAIL_CASED.dash} ${RAIL_CASED.gap}`,
+} as const;
 
 /** A cased act's swatch, as the map draws one. */
 export function railOneCasedSwatch(ink: string) {

@@ -1,5 +1,5 @@
 // Product entry contracts that are not in the known-infrastructure registry,
-// by chain and address, for the timeline's side bar (barSubjectOf in
+// by chain and address, for the product disc on the timeline's spine (barSubjectOf in
 // known-infrastructure.ts; anatomy P3.1.1). A smart account's transaction
 // enters these past the account: a Safe or DSProxy delegatecalls DeFi Saver's
 // recipe executor or one of its actions, and DeFi Saver's automation sends to

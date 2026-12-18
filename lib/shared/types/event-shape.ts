@@ -813,7 +813,8 @@ export interface AaveV3Context {
   sale?: RouterSale;
   /** The contract the transaction entered (rails-server services/tx-entry.ts):
    *  its `to`, and past a smart account the first contract it called. Names
-   *  the row's stretch of the timeline's side bar (anatomy P3.1.1). Absent
+   *  the product whose disc heads the row's run on the spine (anatomy
+   *  P3.1.1). Absent
    *  until the server has read the transaction. */
   entry?: TxEntry;
   /** Raw log integers behind the scaled fields above. */

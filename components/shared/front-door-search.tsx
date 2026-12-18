@@ -33,7 +33,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { NAV_BUTTON, ctrlWaking } from "@/lib/shared/ui-grammar";
+import { NAV_BUTTON, RAIL, ctrlWaking } from "@/lib/shared/ui-grammar";
 import { useHydrated } from "@/hooks/useHydrated";
 import { toggleWalletPanel, useWalletPanelOpen } from "@/components/nav/wallet-panel";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
@@ -915,7 +915,8 @@ export function SearchLauncher({
     <button
       type="button"
       onClick={(e) => toggleWalletPanel(e.currentTarget)}
-      className={`group relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-lg text-rb-600 transition-colors hover:text-foreground focus-ring dark:text-rb-300 ${CHROME_HOVER}`}
+      className={`group relative flex cursor-pointer items-center justify-center rounded-lg text-rb-600 transition-colors hover:text-foreground focus-ring dark:text-rb-300 ${CHROME_HOVER}`}
+      style={{ width: RAIL.toggle, height: RAIL.toggle }}
       aria-label={open ? "Close search and explorers" : "Open search and explorers"}
       aria-expanded={open}
       aria-keyshortcuts="/ Meta+K"

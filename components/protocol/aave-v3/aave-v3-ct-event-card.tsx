@@ -36,6 +36,7 @@ import { useRouterSale } from "@/hooks/useRouterSale";
 import { useTimelineEntry } from "@/components/shared/section-sidebar";
 import { GPV2_SETTLEMENT } from "@/lib/aave-v3/event-provenance";
 import { entryAddress } from "@/lib/shared/tx-entry";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export interface AaveV3CtEventCardProps {
   event: BaseActivityEvent & { context: { protocol: "aave-v3"; data: AaveV3Context } };
@@ -103,9 +104,9 @@ export function AaveV3CtEventCard({
     wallet: event.wallet,
     counterparty: indexed.counterparty,
   });
-  // The contract the transaction entered names the row's stretch of the
-  // timeline's side bar: the server's entry contract or `to`, else the sale
-  // read's receipt `to` (anatomy P3.1.1).
+  // The contract the transaction entered names the product whose disc
+  // heads the row's run on the spine: the server's entry contract or `to`,
+  // else the sale read's receipt `to` (anatomy P3.1.1).
   // A swap paired on a CoW Trade log names CoW's settlement, whatever contract the transaction entered (a
   // flash-loan router, a solver contract): the Trade log is the evidence.
   const cowSwap = indexed.swap && indexed.swap.route !== "paraswap" && indexed.swap.orderUid ? indexed.swap : undefined;
@@ -121,8 +122,10 @@ export function AaveV3CtEventCard({
   // Pointer-over or focus of the row starts the position reads the open card
   // makes (this transaction's and the previous one's), so the state is
   // usually in hand by the time the card opens.
+  const fixture = usePageFixture() != null;
   const prefetch = () => {
-    if (!market) return;
+    // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+    if (!market || fixture) return;
     const wallet = event.wallet;
     const feeRow = !!feeLiquidation(ctx, siblings, chainId);
     if (feeRow) return;
@@ -206,10 +209,20 @@ export function AaveV3CtEventCard({
               direction: isSupplySwap ? ("right" as const) : ("left" as const),
               value: mag,
               badge: "swap" as const,
+              side: "collateral" as const,
             },
           ]
         : outFlow
-          ? [{ symbol: ctx.reserveSymbol ?? "?", address: reserveAddress, direction: "left" as const, value: mag }]
+          ? [
+              {
+                symbol: ctx.reserveSymbol ?? "?",
+                address: reserveAddress,
+                direction: "left" as const,
+                value: mag,
+                // A liquidation's fee to the treasury is a service line: neutral.
+                ...(feeOf ? {} : { side: "collateral" as const }),
+              },
+            ]
           : isTransfer
             ? [
                 {
@@ -219,6 +232,7 @@ export function AaveV3CtEventCard({
                   direction: kind === "transfer_out" ? ("left" as const) : ("right" as const),
                   value: mag,
                   verb: kind === "transfer_out" ? V3_HEAD_WORDS.legSent : V3_HEAD_WORDS.legReceived,
+                  side: "collateral" as const,
                 },
               ]
             : [
@@ -227,6 +241,10 @@ export function AaveV3CtEventCard({
                   address: reserveAddress,
                   direction: DIRECTION[kind as keyof typeof DIRECTION],
                   value: mag,
+                  side:
+                    kind === "borrow" || kind === "repay" || kind === "bad_debt_written_off"
+                      ? ("debt" as const)
+                      : ("collateral" as const),
                 },
               ];
 

@@ -1,0 +1,1636 @@
+{
+  "_note": [
+    "SYNTHETIC: made by hand for layout review (ui-jobs 1033, the position first view). No figure here was read from the chain or the api; the holder address is made up.",
+    "Each key is the raw answer of one GET the page's loader makes (lib/sky-savings/position-page-data.ts), so a real capture can replace this file key for key:",
+    "position: GET /api/sky-savings/position/<holder>",
+    "timeline: GET /api/sky-savings/position/<holder>/timeline?limit=1000&order=desc",
+    "flowsDaily: GET /api/sky-savings/position/<holder>/flows/daily",
+    "rates: GET /api/sky-savings/rates (chiDaily is weekly here; a real answer has one row a day)",
+    "drip: GET /api/at-block/sky-savings/drip?block=<asOf.block>",
+    "The vault total the first view's glance reads is gate.totalSupply (sUSDS shares) in the envelope; no chain read."
+  ],
+  "holder": "0x5a7e00000000000000000000000000000000c0de",
+  "position": {
+    "success": true,
+    "data": {
+      "holder": "0x5a7e00000000000000000000000000000000c0de",
+      "status": "open",
+      "shares": {
+        "raw": "74233950229587006452739783",
+        "formatted": 74233950.229587
+      },
+      "value": {
+        "raw": "83049785901841891324056149",
+        "formatted": 83049785.9018419
+      },
+      "usdsIn": {
+        "raw": "87604308683290682500000435",
+        "formatted": 87604308.68329068
+      },
+      "usdsOut": {
+        "raw": "9298811316829578800000000",
+        "formatted": 9298811.316829579
+      },
+      "netContributed": {
+        "raw": "78305497366461103700000435",
+        "formatted": 78305497.3664611
+      },
+      "earned": {
+        "raw": "4744288535380787624055714",
+        "formatted": 4744288.535380788
+      },
+      "activity": {
+        "firstBlock": 21638036,
+        "lastBlock": 26570036,
+        "firstTimestamp": 1736863643,
+        "lastTimestamp": 1796047643,
+        "events": 11,
+        "deposits": 5,
+        "withdrawals": 2,
+        "received": 2,
+        "sent": 1
+      },
+      "plumbing": null,
+      "accountUrl": "https://etherscan.io/address/0x5a7e00000000000000000000000000000000c0de"
+    },
+    "asOf": {
+      "block": 26669336,
+      "timestamp": 1797239243,
+      "chi": "1118757464003865000000000000",
+      "ssr": "1000000001319814646461804288",
+      "ssrAnnual": "0.042500"
+    },
+    "gate": {
+      "ok": true,
+      "ranAt": "2026-12-14T09:28:23.000Z",
+      "block": 26669336,
+      "timestamp": 1797239243,
+      "totalSupply": "2310457918553201774001337042",
+      "supplyReplayed": "2310457918553201774001337042",
+      "supplyFromTransfers": "2310457918553201774001337042",
+      "supplyFromDepositsLessWithdrawals": "2310457918553201774001337042",
+      "negativeBalances": 0,
+      "holdersChecked": 418392,
+      "openHoldersChecked": 61204,
+      "balanceMismatches": 0,
+      "valueMismatches": 0,
+      "chiDerived": "1118757464003865000000000000",
+      "chiChain": "1118757464003865000000000000",
+      "depositChiDisagree": 0,
+      "withdrawChiDisagree": 0
+    },
+    "coverage": {
+      "firstBlock": 20677434,
+      "capturedThroughBlock": 26669376,
+      "sealedThroughBlock": 26669336,
+      "psmFeesCapturedThroughBlock": 26669336,
+      "holdersEver": 418392,
+      "holdersOpen": 61204,
+      "supplyReplayed": {
+        "raw": "2310457918553201774001337042",
+        "formatted": 2310457918.5532017
+      }
+    }
+  },
+  "timeline": {
+    "success": true,
+    "data": {
+      "events": [
+        {
+          "id": "0x736b792d666978747572652d74782d3130232323232323232323232323232323:20",
+          "txHash": "0x736b792d666978747572652d74782d3130232323232323232323232323232323",
+          "blockNumber": 26570036,
+          "timestamp": 1796047643,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "deposit",
+          "actionLabel": "Deposit",
+          "flows": [
+            {
+              "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "tokenSymbol": "USDS",
+              "tokenDecimals": 18,
+              "amount": "8000000000000000000000000",
+              "amountFormatted": 8000000,
+              "direction": "out",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            },
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "7162045112980972290741788",
+              "amountFormatted": 7162045.112980972,
+              "direction": "in",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3130232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "deposit",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x5a7e00000000000000000000000000000000c0de",
+              "actor": null,
+              "sharesDelta": "7162045112980972290741788",
+              "usds": "8000000000000000000000000",
+              "usdsSource": "log",
+              "chi": "1116999386879072000000000000",
+              "ssr": "1000000001319814646461804288",
+              "sharesAfter": "74233950229587006452739783",
+              "valueAfter": "82919276892060232337511884",
+              "usdsInAfter": "87604308683290682500000435",
+              "usdsOutAfter": "9298811316829578800000000",
+              "earnedAfter": "4613779525599128637511449",
+              "referral": 1001
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3923232323232323232323232323232323:19",
+          "txHash": "0x736b792d666978747572652d74782d3923232323232323232323232323232323",
+          "blockNumber": 26195636,
+          "timestamp": 1791554843,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "self",
+          "actionLabel": "Transfer to self",
+          "flows": [],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3923232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "self",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x5a7e00000000000000000000000000000000c0de",
+              "actor": null,
+              "sharesDelta": "0",
+              "usds": "0",
+              "usdsSource": "chi",
+              "chi": "1110395555270039000000000000",
+              "ssr": "1000000001319814646461804288",
+              "sharesAfter": "67071905116606034161997995",
+              "valueAfter": "74476345324973127205443900",
+              "usdsInAfter": "79604308683290682500000435",
+              "usdsOutAfter": "9298811316829578800000000",
+              "earnedAfter": "4170847958512023505443465",
+              "referral": null
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3823232323232323232323232323232323:18",
+          "txHash": "0x736b792d666978747572652d74782d3823232323232323232323232323232323",
+          "blockNumber": 25842836,
+          "timestamp": 1787321243,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "withdrawal",
+          "actionLabel": "Withdrawal",
+          "flows": [
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "2716431576524049699093806",
+              "amountFormatted": 2716431.5765240495,
+              "direction": "out",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            },
+            {
+              "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "tokenSymbol": "USDS",
+              "tokenDecimals": 18,
+              "amount": "3000000000000000000000000",
+              "amountFormatted": 3000000,
+              "direction": "in",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3823232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "withdrawal",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x5a7e00000000000000000000000000000000c0de",
+              "actor": "0x5a7e00000000000000000000000000000000c0de",
+              "sharesDelta": "-2716431576524049699093806",
+              "usds": "3000000000000000000000000",
+              "usdsSource": "log",
+              "chi": "1104390048299617000000000000",
+              "ssr": "1000000001243680655545449472",
+              "sharesAfter": "67071905116606034161997995",
+              "valueAfter": "74073544531275866660580755",
+              "usdsInAfter": "79604308683290682500000435",
+              "usdsOutAfter": "9298811316829578800000000",
+              "earnedAfter": "3768047164814762960580320",
+              "referral": null
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3723232323232323232323232323232323:17",
+          "txHash": "0x736b792d666978747572652d74782d3723232323232323232323232323232323",
+          "blockNumber": 25079636,
+          "timestamp": 1778162843,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "deposit",
+          "actionLabel": "Deposit",
+          "flows": [
+            {
+              "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "tokenSymbol": "USDS",
+              "tokenDecimals": 18,
+              "amount": "12000000000000000000000000",
+              "amountFormatted": 12000000,
+              "direction": "out",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            },
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "10990195801908341892965067",
+              "amountFormatted": 10990195.801908342,
+              "direction": "in",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3723232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "deposit",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x5a7e00000000000000000000000000000000c0de",
+              "actor": null,
+              "sharesDelta": "10990195801908341892965067",
+              "usds": "12000000000000000000000000",
+              "usdsSource": "log",
+              "chi": "1091882275465585000000000000",
+              "ssr": "1000000001243680655545449472",
+              "sharesAfter": "69788336693130083861091801",
+              "valueAfter": "76200647869453255576460669",
+              "usdsInAfter": "79604308683290682500000435",
+              "usdsOutAfter": "6298811316829578800000000",
+              "earnedAfter": "2895150502992151876460234",
+              "referral": null
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3623232323232323232323232323232323:16",
+          "txHash": "0x736b792d666978747572652d74782d3623232323232323232323232323232323",
+          "blockNumber": 24518036,
+          "timestamp": 1771423643,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "sent",
+          "actionLabel": "Sent",
+          "flows": [
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "1200000000000000000000000",
+              "amountFormatted": 1200000,
+              "direction": "out",
+              "counterparty": "0x9a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7c"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3623232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "sent",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x9a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7c",
+              "actor": null,
+              "sharesDelta": "-1200000000000000000000000",
+              "usds": "1298811316829578800000000",
+              "usdsSource": "chi",
+              "chi": "1082342764024649000000000000",
+              "ssr": "1000000001471536428657906688",
+              "sharesAfter": "58798140891221741968126734",
+              "valueAfter": "63639742331715678913504813",
+              "usdsInAfter": "67604308683290682500000435",
+              "usdsOutAfter": "6298811316829578800000000",
+              "earnedAfter": "2334244965254575213504378",
+              "referral": null
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3523232323232323232323232323232323:15",
+          "txHash": "0x736b792d666978747572652d74782d3523232323232323232323232323232323",
+          "blockNumber": 23754836,
+          "timestamp": 1762265243,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "deposit",
+          "actionLabel": "Deposit",
+          "flows": [
+            {
+              "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "tokenSymbol": "USDS",
+              "tokenDecimals": 18,
+              "amount": "30000000000000000000000000",
+              "amountFormatted": 30000000,
+              "direction": "out",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            },
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "28093728972040491939273977",
+              "amountFormatted": 28093728.972040493,
+              "direction": "in",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3523232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "deposit",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x3225737a9bbb6473cb4a45b7244aca2befdb276a",
+              "actor": null,
+              "sharesDelta": "28093728972040491939273977",
+              "usds": "30000000000000000000000000",
+              "usdsSource": "log",
+              "chi": "1067853969469723000000000000",
+              "ssr": "1000000001471536428657906688",
+              "sharesAfter": "59998140891221741968126734",
+              "valueAfter": "64069252911494841153605354",
+              "usdsInAfter": "67604308683290682500000435",
+              "usdsOutAfter": "5000000000000000000000000",
+              "earnedAfter": "1464944228204158653604919",
+              "referral": 1001
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3423232323232323232323232323232323:14",
+          "txHash": "0x736b792d666978747572652d74782d3423232323232323232323232323232323",
+          "blockNumber": 23200436,
+          "timestamp": 1755612443,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "received",
+          "actionLabel": "Received",
+          "flows": [
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "412",
+              "amountFormatted": 4.12e-16,
+              "direction": "in",
+              "counterparty": "0x00000000000000000000000000000000dead0d57"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3423232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "received",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x00000000000000000000000000000000dead0d57",
+              "actor": null,
+              "sharesDelta": "412",
+              "usds": "435",
+              "usdsSource": "chi",
+              "chi": "1057935554264574000000000000",
+              "ssr": "1000000001395766280339114752",
+              "sharesAfter": "31904411919181250028852757",
+              "valueAfter": "33752811707204296854792317",
+              "usdsInAfter": "37604308683290682500000435",
+              "usdsOutAfter": "5000000000000000000000000",
+              "earnedAfter": "1148503023913614354791882",
+              "referral": null
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3323232323232323232323232323232323:13",
+          "txHash": "0x736b792d666978747572652d74782d3323232323232323232323232323232323",
+          "blockNumber": 22840436,
+          "timestamp": 1751292443,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "withdrawal",
+          "actionLabel": "Withdrawal",
+          "flows": [
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "4754769426037212510354530",
+              "amountFormatted": 4754769.426037213,
+              "direction": "out",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            },
+            {
+              "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "tokenSymbol": "USDS",
+              "tokenDecimals": 18,
+              "amount": "5000000000000000000000000",
+              "amountFormatted": 5000000,
+              "direction": "in",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3323232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "withdrawal",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x5a7e00000000000000000000000000000000c0de",
+              "actor": "0x5a7e00000000000000000000000000000000c0de",
+              "sharesDelta": "-4754769426037212510354530",
+              "usds": "5000000000000000000000000",
+              "usdsSource": "log",
+              "chi": "1051575702623959000000000000",
+              "ssr": "1000000001395766280339114752",
+              "sharesAfter": "31904411919181250028852345",
+              "valueAfter": "33549904380717235221008338",
+              "usdsInAfter": "37604308683290682500000000",
+              "usdsOutAfter": "5000000000000000000000000",
+              "earnedAfter": "945595697426552721008338",
+              "referral": null
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3223232323232323232323232323232323:12",
+          "txHash": "0x736b792d666978747572652d74782d3223232323232323232323232323232323",
+          "blockNumber": 22343636,
+          "timestamp": 1745330843,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "received",
+          "actionLabel": "Received",
+          "flows": [
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "2500000000000000000000000",
+              "amountFormatted": 2500000,
+              "direction": "in",
+              "counterparty": "0x7d1afa7b718fb893db30a3abc0cfc608aacfebb0"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3223232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "received",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x7d1afa7b718fb893db30a3abc0cfc608aacfebb0",
+              "actor": null,
+              "sharesDelta": "2500000000000000000000000",
+              "usds": "2604308683290682500000000",
+              "usdsSource": "chi",
+              "chi": "1041723473316273000000000000",
+              "ssr": "1000000002659864408317544960",
+              "sharesAfter": "36659181345218462539206875",
+              "valueAfter": "38188729719872098001659263",
+              "usdsInAfter": "37604308683290682500000000",
+              "usdsOutAfter": "0",
+              "earnedAfter": "584421036581415501659263",
+              "referral": null
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3123232323232323232323232323232323:11",
+          "txHash": "0x736b792d666978747572652d74782d3123232323232323232323232323232323",
+          "blockNumber": 21983636,
+          "timestamp": 1741010843,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "deposit",
+          "actionLabel": "Deposit",
+          "flows": [
+            {
+              "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "tokenSymbol": "USDS",
+              "tokenDecimals": 18,
+              "amount": "15000000000000000000000000",
+              "amountFormatted": 15000000,
+              "direction": "out",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            },
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "14565624815748355161320298",
+              "amountFormatted": 14565624.815748356,
+              "direction": "in",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3123232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "deposit",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x5a7e00000000000000000000000000000000c0de",
+              "actor": null,
+              "sharesDelta": "14565624815748355161320298",
+              "usds": "15000000000000000000000000",
+              "usdsSource": "log",
+              "chi": "1029821939652187000000000000",
+              "ssr": "1000000002659864408317544960",
+              "sharesAfter": "34159181345218462539206875",
+              "valueAfter": "35177874389863679474718880",
+              "usdsInAfter": "35000000000000000000000000",
+              "usdsOutAfter": "0",
+              "earnedAfter": "177874389863679474718880",
+              "referral": 1001
+            }
+          }
+        },
+        {
+          "id": "0x736b792d666978747572652d74782d3023232323232323232323232323232323:10",
+          "txHash": "0x736b792d666978747572652d74782d3023232323232323232323232323232323",
+          "blockNumber": 21638036,
+          "timestamp": 1736863643,
+          "wallet": "0x5a7e00000000000000000000000000000000c0de",
+          "actionType": "deposit",
+          "actionLabel": "Deposit",
+          "flows": [
+            {
+              "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "tokenSymbol": "USDS",
+              "tokenDecimals": 18,
+              "amount": "20000000000000000000000000",
+              "amountFormatted": 20000000,
+              "direction": "out",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            },
+            {
+              "token": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+              "tokenSymbol": "sUSDS",
+              "tokenDecimals": 18,
+              "amount": "19593556529470107377886577",
+              "amountFormatted": 19593556.52947011,
+              "direction": "in",
+              "counterparty": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd"
+            }
+          ],
+          "etherscanUrl": "https://etherscan.io/tx/0x736b792d666978747572652d74782d3023232323232323232323232323232323",
+          "context": {
+            "protocol": "sky-savings",
+            "data": {
+              "eventType": "deposit",
+              "holder": "0x5a7e00000000000000000000000000000000c0de",
+              "counterparty": "0x5a7e00000000000000000000000000000000c0de",
+              "actor": null,
+              "sharesDelta": "19593556529470107377886577",
+              "usds": "20000000000000000000000000",
+              "usdsSource": "log",
+              "chi": "1020743731232182000000000000",
+              "ssr": "1000000001996917781626980096",
+              "sharesAfter": "19593556529470107377886577",
+              "valueAfter": "19999999999999999999999999",
+              "usdsInAfter": "20000000000000000000000000",
+              "usdsOutAfter": "0",
+              "earnedAfter": "-1",
+              "referral": null
+            }
+          }
+        }
+      ],
+      "marketNotes": [
+        {
+          "blockNumber": 21911636,
+          "timestamp": 1740146843,
+          "txHash": "0x736b792d666978747572652d7373722d30232323232323232323232323232323",
+          "ssr": "1000000002659864408317544960",
+          "annualRate": "0.087500",
+          "previousAnnualRate": "0.065000",
+          "type": "rate_change"
+        },
+        {
+          "blockNumber": 22415636,
+          "timestamp": 1746194843,
+          "txHash": "0x736b792d666978747572652d7373722d31232323232323232323232323232323",
+          "ssr": "1000000001395766280339114752",
+          "annualRate": "0.045000",
+          "previousAnnualRate": "0.087500",
+          "type": "rate_change"
+        },
+        {
+          "blockNumber": 23704436,
+          "timestamp": 1761660443,
+          "txHash": "0x736b792d666978747572652d7373722d32232323232323232323232323232323",
+          "ssr": "1000000001471536428657906688",
+          "annualRate": "0.047500",
+          "previousAnnualRate": "0.045000",
+          "type": "rate_change"
+        },
+        {
+          "blockNumber": 24662036,
+          "timestamp": 1773151643,
+          "txHash": "0x736b792d666978747572652d7373722d33232323232323232323232323232323",
+          "ssr": "1000000001243680655545449472",
+          "annualRate": "0.040000",
+          "previousAnnualRate": "0.047500",
+          "type": "rate_change"
+        },
+        {
+          "blockNumber": 26022836,
+          "timestamp": 1789481243,
+          "txHash": "0x736b792d666978747572652d7373722d34232323232323232323232323232323",
+          "ssr": "1000000001319814646461804288",
+          "annualRate": "0.042500",
+          "previousAnnualRate": "0.040000",
+          "type": "rate_change"
+        }
+      ]
+    },
+    "pagination": {
+      "total": 11,
+      "limit": 1000,
+      "offset": 0,
+      "hasMore": false
+    },
+    "asOf": {
+      "block": 26669336,
+      "timestamp": 1797239243,
+      "chi": "1118757464003865000000000000",
+      "ssr": "1000000001319814646461804288",
+      "ssrAnnual": "0.042500"
+    },
+    "gate": {
+      "ok": true,
+      "ranAt": "2026-12-14T09:28:23.000Z",
+      "block": 26669336,
+      "timestamp": 1797239243,
+      "totalSupply": "2310457918553201774001337042",
+      "supplyReplayed": "2310457918553201774001337042",
+      "supplyFromTransfers": "2310457918553201774001337042",
+      "supplyFromDepositsLessWithdrawals": "2310457918553201774001337042",
+      "negativeBalances": 0,
+      "holdersChecked": 418392,
+      "openHoldersChecked": 61204,
+      "balanceMismatches": 0,
+      "valueMismatches": 0,
+      "chiDerived": "1118757464003865000000000000",
+      "chiChain": "1118757464003865000000000000",
+      "depositChiDisagree": 0,
+      "withdrawChiDisagree": 0
+    },
+    "coverage": {
+      "firstBlock": 20677434,
+      "capturedThroughBlock": 26669376,
+      "sealedThroughBlock": 26669336,
+      "psmFeesCapturedThroughBlock": 26669336,
+      "holdersEver": 418392,
+      "holdersOpen": 61204,
+      "supplyReplayed": {
+        "raw": "2310457918553201774001337042",
+        "formatted": 2310457918.5532017
+      }
+    }
+  },
+  "flowsDaily": {
+    "success": true,
+    "data": {
+      "days": [
+        {
+          "day": 20102,
+          "events": 1,
+          "deposited": "20000000000000000000000000",
+          "received": "0",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "19593556529470107377886577",
+          "chi": "1020743731232182000000000000",
+          "lastBlock": 21638036
+        },
+        {
+          "day": 20150,
+          "events": 1,
+          "deposited": "15000000000000000000000000",
+          "received": "0",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "34159181345218462539206875",
+          "chi": "1029821939652187000000000000",
+          "lastBlock": 21983636
+        },
+        {
+          "day": 20200,
+          "events": 1,
+          "deposited": "0",
+          "received": "2604308683290682500000000",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "36659181345218462539206875",
+          "chi": "1041723473316273000000000000",
+          "lastBlock": 22343636
+        },
+        {
+          "day": 20269,
+          "events": 1,
+          "deposited": "0",
+          "received": "0",
+          "withdrawn": "5000000000000000000000000",
+          "sent": "0",
+          "sharesAfter": "31904411919181250028852345",
+          "chi": "1051575702623959000000000000",
+          "lastBlock": 22840436
+        },
+        {
+          "day": 20319,
+          "events": 1,
+          "deposited": "0",
+          "received": "435",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "31904411919181250028852757",
+          "chi": "1057935554264574000000000000",
+          "lastBlock": 23200436
+        },
+        {
+          "day": 20396,
+          "events": 1,
+          "deposited": "30000000000000000000000000",
+          "received": "0",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "59998140891221741968126734",
+          "chi": "1067853969469723000000000000",
+          "lastBlock": 23754836
+        },
+        {
+          "day": 20502,
+          "events": 1,
+          "deposited": "0",
+          "received": "0",
+          "withdrawn": "0",
+          "sent": "1298811316829578800000000",
+          "sharesAfter": "58798140891221741968126734",
+          "chi": "1082342764024649000000000000",
+          "lastBlock": 24518036
+        },
+        {
+          "day": 20580,
+          "events": 1,
+          "deposited": "12000000000000000000000000",
+          "received": "0",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "69788336693130083861091801",
+          "chi": "1091882275465585000000000000",
+          "lastBlock": 25079636
+        },
+        {
+          "day": 20686,
+          "events": 1,
+          "deposited": "0",
+          "received": "0",
+          "withdrawn": "3000000000000000000000000",
+          "sent": "0",
+          "sharesAfter": "67071905116606034161997995",
+          "chi": "1104390048299617000000000000",
+          "lastBlock": 25842836
+        },
+        {
+          "day": 20735,
+          "events": 1,
+          "deposited": "0",
+          "received": "0",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "67071905116606034161997995",
+          "chi": "1110395555270039000000000000",
+          "lastBlock": 26195636
+        },
+        {
+          "day": 20787,
+          "events": 1,
+          "deposited": "8000000000000000000000000",
+          "received": "0",
+          "withdrawn": "0",
+          "sent": "0",
+          "sharesAfter": "74233950229587006452739783",
+          "chi": "1116999386879072000000000000",
+          "lastBlock": 26570036
+        }
+      ]
+    }
+  },
+  "rates": {
+    "success": true,
+    "data": {
+      "ssr": [
+        {
+          "blockNumber": 21911636,
+          "timestamp": 1740146843,
+          "txHash": "0x736b792d666978747572652d7373722d30232323232323232323232323232323",
+          "ssr": "1000000002659864408317544960",
+          "annualRate": "0.087500",
+          "previousAnnualRate": "0.065000"
+        },
+        {
+          "blockNumber": 22415636,
+          "timestamp": 1746194843,
+          "txHash": "0x736b792d666978747572652d7373722d31232323232323232323232323232323",
+          "ssr": "1000000001395766280339114752",
+          "annualRate": "0.045000",
+          "previousAnnualRate": "0.087500"
+        },
+        {
+          "blockNumber": 23704436,
+          "timestamp": 1761660443,
+          "txHash": "0x736b792d666978747572652d7373722d32232323232323232323232323232323",
+          "ssr": "1000000001471536428657906688",
+          "annualRate": "0.047500",
+          "previousAnnualRate": "0.045000"
+        },
+        {
+          "blockNumber": 24662036,
+          "timestamp": 1773151643,
+          "txHash": "0x736b792d666978747572652d7373722d33232323232323232323232323232323",
+          "ssr": "1000000001243680655545449472",
+          "annualRate": "0.040000",
+          "previousAnnualRate": "0.047500"
+        },
+        {
+          "blockNumber": 26022836,
+          "timestamp": 1789481243,
+          "txHash": "0x736b792d666978747572652d7373722d34232323232323232323232323232323",
+          "ssr": "1000000001319814646461804288",
+          "annualRate": "0.042500",
+          "previousAnnualRate": "0.040000"
+        }
+      ],
+      "chiDaily": [
+        {
+          "day": 19984,
+          "date": "2024-09-18",
+          "lastDripBlock": 20791399,
+          "chiAtDayEnd": "1000243565762301000000000000"
+        },
+        {
+          "day": 19991,
+          "date": "2024-09-25",
+          "lastDripBlock": 20841799,
+          "chiAtDayEnd": "1001452325584110000000000000"
+        },
+        {
+          "day": 19998,
+          "date": "2024-10-02",
+          "lastDripBlock": 20892199,
+          "chiAtDayEnd": "1002662546150440000000000000"
+        },
+        {
+          "day": 20005,
+          "date": "2024-10-09",
+          "lastDripBlock": 20942599,
+          "chiAtDayEnd": "1003874229226548000000000000"
+        },
+        {
+          "day": 20012,
+          "date": "2024-10-16",
+          "lastDripBlock": 20992999,
+          "chiAtDayEnd": "1005087376579827000000000000"
+        },
+        {
+          "day": 20019,
+          "date": "2024-10-23",
+          "lastDripBlock": 21043399,
+          "chiAtDayEnd": "1006301989979806000000000000"
+        },
+        {
+          "day": 20026,
+          "date": "2024-10-30",
+          "lastDripBlock": 21093799,
+          "chiAtDayEnd": "1007518071198152000000000000"
+        },
+        {
+          "day": 20033,
+          "date": "2024-11-06",
+          "lastDripBlock": 21144199,
+          "chiAtDayEnd": "1008735622008672000000000000"
+        },
+        {
+          "day": 20040,
+          "date": "2024-11-13",
+          "lastDripBlock": 21194599,
+          "chiAtDayEnd": "1009954644187318000000000000"
+        },
+        {
+          "day": 20047,
+          "date": "2024-11-20",
+          "lastDripBlock": 21244999,
+          "chiAtDayEnd": "1011175139512187000000000000"
+        },
+        {
+          "day": 20054,
+          "date": "2024-11-27",
+          "lastDripBlock": 21295399,
+          "chiAtDayEnd": "1012397109763527000000000000"
+        },
+        {
+          "day": 20061,
+          "date": "2024-12-04",
+          "lastDripBlock": 21345799,
+          "chiAtDayEnd": "1013620556723734000000000000"
+        },
+        {
+          "day": 20068,
+          "date": "2024-12-11",
+          "lastDripBlock": 21396199,
+          "chiAtDayEnd": "1014845482177360000000000000"
+        },
+        {
+          "day": 20075,
+          "date": "2024-12-18",
+          "lastDripBlock": 21446599,
+          "chiAtDayEnd": "1016071887911113000000000000"
+        },
+        {
+          "day": 20082,
+          "date": "2024-12-25",
+          "lastDripBlock": 21496999,
+          "chiAtDayEnd": "1017299775713862000000000000"
+        },
+        {
+          "day": 20089,
+          "date": "2025-01-01",
+          "lastDripBlock": 21547399,
+          "chiAtDayEnd": "1018529147376634000000000000"
+        },
+        {
+          "day": 20096,
+          "date": "2025-01-08",
+          "lastDripBlock": 21597799,
+          "chiAtDayEnd": "1019760004692625000000000000"
+        },
+        {
+          "day": 20103,
+          "date": "2025-01-15",
+          "lastDripBlock": 21648199,
+          "chiAtDayEnd": "1020992349457194000000000000"
+        },
+        {
+          "day": 20110,
+          "date": "2025-01-22",
+          "lastDripBlock": 21698599,
+          "chiAtDayEnd": "1022226183467871000000000000"
+        },
+        {
+          "day": 20117,
+          "date": "2025-01-29",
+          "lastDripBlock": 21748999,
+          "chiAtDayEnd": "1023461508524360000000000000"
+        },
+        {
+          "day": 20124,
+          "date": "2025-02-05",
+          "lastDripBlock": 21799399,
+          "chiAtDayEnd": "1024698326428537000000000000"
+        },
+        {
+          "day": 20131,
+          "date": "2025-02-12",
+          "lastDripBlock": 21849799,
+          "chiAtDayEnd": "1025936638984458000000000000"
+        },
+        {
+          "day": 20138,
+          "date": "2025-02-19",
+          "lastDripBlock": 21900199,
+          "chiAtDayEnd": "1027176447998357000000000000"
+        },
+        {
+          "day": 20145,
+          "date": "2025-02-26",
+          "lastDripBlock": 21950599,
+          "chiAtDayEnd": "1028736577861180000000000000"
+        },
+        {
+          "day": 20152,
+          "date": "2025-03-05",
+          "lastDripBlock": 22000999,
+          "chiAtDayEnd": "1030392823818313000000000000"
+        },
+        {
+          "day": 20159,
+          "date": "2025-03-12",
+          "lastDripBlock": 22051399,
+          "chiAtDayEnd": "1032051736299345000000000000"
+        },
+        {
+          "day": 20166,
+          "date": "2025-03-19",
+          "lastDripBlock": 22101799,
+          "chiAtDayEnd": "1033713319597329000000000000"
+        },
+        {
+          "day": 20173,
+          "date": "2025-03-26",
+          "lastDripBlock": 22152199,
+          "chiAtDayEnd": "1035377578012226000000000000"
+        },
+        {
+          "day": 20180,
+          "date": "2025-04-02",
+          "lastDripBlock": 22202599,
+          "chiAtDayEnd": "1037044515850924000000000000"
+        },
+        {
+          "day": 20187,
+          "date": "2025-04-09",
+          "lastDripBlock": 22252999,
+          "chiAtDayEnd": "1038714137427243000000000000"
+        },
+        {
+          "day": 20194,
+          "date": "2025-04-16",
+          "lastDripBlock": 22303399,
+          "chiAtDayEnd": "1040386447061948000000000000"
+        },
+        {
+          "day": 20201,
+          "date": "2025-04-23",
+          "lastDripBlock": 22353799,
+          "chiAtDayEnd": "1042061449082762000000000000"
+        },
+        {
+          "day": 20208,
+          "date": "2025-04-30",
+          "lastDripBlock": 22404199,
+          "chiAtDayEnd": "1043739147824374000000000000"
+        },
+        {
+          "day": 20215,
+          "date": "2025-05-07",
+          "lastDripBlock": 22454599,
+          "chiAtDayEnd": "1044801848905480000000000000"
+        },
+        {
+          "day": 20222,
+          "date": "2025-05-14",
+          "lastDripBlock": 22504999,
+          "chiAtDayEnd": "1045684200626169000000000000"
+        },
+        {
+          "day": 20229,
+          "date": "2025-05-21",
+          "lastDripBlock": 22555399,
+          "chiAtDayEnd": "1046567297506871000000000000"
+        },
+        {
+          "day": 20236,
+          "date": "2025-05-28",
+          "lastDripBlock": 22605799,
+          "chiAtDayEnd": "1047451140176885000000000000"
+        },
+        {
+          "day": 20243,
+          "date": "2025-06-04",
+          "lastDripBlock": 22656199,
+          "chiAtDayEnd": "1048335729266042000000000000"
+        },
+        {
+          "day": 20250,
+          "date": "2025-06-11",
+          "lastDripBlock": 22706599,
+          "chiAtDayEnd": "1049221065404705000000000000"
+        },
+        {
+          "day": 20257,
+          "date": "2025-06-18",
+          "lastDripBlock": 22756999,
+          "chiAtDayEnd": "1050107149223769000000000000"
+        },
+        {
+          "day": 20264,
+          "date": "2025-06-25",
+          "lastDripBlock": 22807399,
+          "chiAtDayEnd": "1050993981354661000000000000"
+        },
+        {
+          "day": 20271,
+          "date": "2025-07-02",
+          "lastDripBlock": 22857799,
+          "chiAtDayEnd": "1051881562429345000000000000"
+        },
+        {
+          "day": 20278,
+          "date": "2025-07-09",
+          "lastDripBlock": 22908199,
+          "chiAtDayEnd": "1052769893080312000000000000"
+        },
+        {
+          "day": 20285,
+          "date": "2025-07-16",
+          "lastDripBlock": 22958599,
+          "chiAtDayEnd": "1053658973940595000000000000"
+        },
+        {
+          "day": 20292,
+          "date": "2025-07-23",
+          "lastDripBlock": 23008999,
+          "chiAtDayEnd": "1054548805643754000000000000"
+        },
+        {
+          "day": 20299,
+          "date": "2025-07-30",
+          "lastDripBlock": 23059399,
+          "chiAtDayEnd": "1055439388823891000000000000"
+        },
+        {
+          "day": 20306,
+          "date": "2025-08-06",
+          "lastDripBlock": 23109799,
+          "chiAtDayEnd": "1056330724115638000000000000"
+        },
+        {
+          "day": 20313,
+          "date": "2025-08-13",
+          "lastDripBlock": 23160199,
+          "chiAtDayEnd": "1057222812154165000000000000"
+        },
+        {
+          "day": 20320,
+          "date": "2025-08-20",
+          "lastDripBlock": 23210599,
+          "chiAtDayEnd": "1058115653575181000000000000"
+        },
+        {
+          "day": 20327,
+          "date": "2025-08-27",
+          "lastDripBlock": 23260999,
+          "chiAtDayEnd": "1059009249014927000000000000"
+        },
+        {
+          "day": 20334,
+          "date": "2025-09-03",
+          "lastDripBlock": 23311399,
+          "chiAtDayEnd": "1059903599110184000000000000"
+        },
+        {
+          "day": 20341,
+          "date": "2025-09-10",
+          "lastDripBlock": 23361799,
+          "chiAtDayEnd": "1060798704498273000000000000"
+        },
+        {
+          "day": 20348,
+          "date": "2025-09-17",
+          "lastDripBlock": 23412199,
+          "chiAtDayEnd": "1061694565817047000000000000"
+        },
+        {
+          "day": 20355,
+          "date": "2025-09-24",
+          "lastDripBlock": 23462599,
+          "chiAtDayEnd": "1062591183704905000000000000"
+        },
+        {
+          "day": 20362,
+          "date": "2025-10-01",
+          "lastDripBlock": 23512999,
+          "chiAtDayEnd": "1063488558800779000000000000"
+        },
+        {
+          "day": 20369,
+          "date": "2025-10-08",
+          "lastDripBlock": 23563399,
+          "chiAtDayEnd": "1064386691744145000000000000"
+        },
+        {
+          "day": 20376,
+          "date": "2025-10-15",
+          "lastDripBlock": 23613799,
+          "chiAtDayEnd": "1065285583175015000000000000"
+        },
+        {
+          "day": 20383,
+          "date": "2025-10-22",
+          "lastDripBlock": 23664199,
+          "chiAtDayEnd": "1066185233733946000000000000"
+        },
+        {
+          "day": 20390,
+          "date": "2025-10-29",
+          "lastDripBlock": 23714599,
+          "chiAtDayEnd": "1067095504645027000000000000"
+        },
+        {
+          "day": 20397,
+          "date": "2025-11-05",
+          "lastDripBlock": 23764999,
+          "chiAtDayEnd": "1068045626619899000000000000"
+        },
+        {
+          "day": 20404,
+          "date": "2025-11-12",
+          "lastDripBlock": 23815399,
+          "chiAtDayEnd": "1068996594565693000000000000"
+        },
+        {
+          "day": 20411,
+          "date": "2025-11-19",
+          "lastDripBlock": 23865799,
+          "chiAtDayEnd": "1069948409235646000000000000"
+        },
+        {
+          "day": 20418,
+          "date": "2025-11-26",
+          "lastDripBlock": 23916199,
+          "chiAtDayEnd": "1070901071383663000000000000"
+        },
+        {
+          "day": 20425,
+          "date": "2025-12-03",
+          "lastDripBlock": 23966599,
+          "chiAtDayEnd": "1071854581764324000000000000"
+        },
+        {
+          "day": 20432,
+          "date": "2025-12-10",
+          "lastDripBlock": 24016999,
+          "chiAtDayEnd": "1072808941132881000000000000"
+        },
+        {
+          "day": 20439,
+          "date": "2025-12-17",
+          "lastDripBlock": 24067399,
+          "chiAtDayEnd": "1073764150245255000000000000"
+        },
+        {
+          "day": 20446,
+          "date": "2025-12-24",
+          "lastDripBlock": 24117799,
+          "chiAtDayEnd": "1074720209858043000000000000"
+        },
+        {
+          "day": 20453,
+          "date": "2025-12-31",
+          "lastDripBlock": 24168199,
+          "chiAtDayEnd": "1075677120728514000000000000"
+        },
+        {
+          "day": 20460,
+          "date": "2026-01-07",
+          "lastDripBlock": 24218599,
+          "chiAtDayEnd": "1076634883614613000000000000"
+        },
+        {
+          "day": 20467,
+          "date": "2026-01-14",
+          "lastDripBlock": 24268999,
+          "chiAtDayEnd": "1077593499274958000000000000"
+        },
+        {
+          "day": 20474,
+          "date": "2026-01-21",
+          "lastDripBlock": 24319399,
+          "chiAtDayEnd": "1078552968468844000000000000"
+        },
+        {
+          "day": 20481,
+          "date": "2026-01-28",
+          "lastDripBlock": 24369799,
+          "chiAtDayEnd": "1079513291956241000000000000"
+        },
+        {
+          "day": 20488,
+          "date": "2026-02-04",
+          "lastDripBlock": 24420199,
+          "chiAtDayEnd": "1080474470497796000000000000"
+        },
+        {
+          "day": 20495,
+          "date": "2026-02-11",
+          "lastDripBlock": 24470599,
+          "chiAtDayEnd": "1081436504854834000000000000"
+        },
+        {
+          "day": 20502,
+          "date": "2026-02-18",
+          "lastDripBlock": 24520999,
+          "chiAtDayEnd": "1082399395789356000000000000"
+        },
+        {
+          "day": 20509,
+          "date": "2026-02-25",
+          "lastDripBlock": 24571399,
+          "chiAtDayEnd": "1083363144064044000000000000"
+        },
+        {
+          "day": 20516,
+          "date": "2026-03-04",
+          "lastDripBlock": 24621799,
+          "chiAtDayEnd": "1084327750442256000000000000"
+        },
+        {
+          "day": 20523,
+          "date": "2026-03-11",
+          "lastDripBlock": 24672199,
+          "chiAtDayEnd": "1085263057568217000000000000"
+        },
+        {
+          "day": 20530,
+          "date": "2026-03-18",
+          "lastDripBlock": 24722599,
+          "chiAtDayEnd": "1086079675712587000000000000"
+        },
+        {
+          "day": 20537,
+          "date": "2026-03-25",
+          "lastDripBlock": 24772999,
+          "chiAtDayEnd": "1086896908330277000000000000"
+        },
+        {
+          "day": 20544,
+          "date": "2026-04-01",
+          "lastDripBlock": 24823399,
+          "chiAtDayEnd": "1087714755883653000000000000"
+        },
+        {
+          "day": 20551,
+          "date": "2026-04-08",
+          "lastDripBlock": 24873799,
+          "chiAtDayEnd": "1088533218835432000000000000"
+        },
+        {
+          "day": 20558,
+          "date": "2026-04-15",
+          "lastDripBlock": 24924199,
+          "chiAtDayEnd": "1089352297648676000000000000"
+        },
+        {
+          "day": 20565,
+          "date": "2026-04-22",
+          "lastDripBlock": 24974599,
+          "chiAtDayEnd": "1090171992786797000000000000"
+        },
+        {
+          "day": 20572,
+          "date": "2026-04-29",
+          "lastDripBlock": 25024999,
+          "chiAtDayEnd": "1090992304713556000000000000"
+        },
+        {
+          "day": 20579,
+          "date": "2026-05-06",
+          "lastDripBlock": 25075399,
+          "chiAtDayEnd": "1091813233893061000000000000"
+        },
+        {
+          "day": 20586,
+          "date": "2026-05-13",
+          "lastDripBlock": 25125799,
+          "chiAtDayEnd": "1092634780789772000000000000"
+        },
+        {
+          "day": 20593,
+          "date": "2026-05-20",
+          "lastDripBlock": 25176199,
+          "chiAtDayEnd": "1093456945868497000000000000"
+        },
+        {
+          "day": 20600,
+          "date": "2026-05-27",
+          "lastDripBlock": 25226599,
+          "chiAtDayEnd": "1094279729594393000000000000"
+        },
+        {
+          "day": 20607,
+          "date": "2026-06-03",
+          "lastDripBlock": 25276999,
+          "chiAtDayEnd": "1095103132432969000000000000"
+        },
+        {
+          "day": 20614,
+          "date": "2026-06-10",
+          "lastDripBlock": 25327399,
+          "chiAtDayEnd": "1095927154850082000000000000"
+        },
+        {
+          "day": 20621,
+          "date": "2026-06-17",
+          "lastDripBlock": 25377799,
+          "chiAtDayEnd": "1096751797311942000000000000"
+        },
+        {
+          "day": 20628,
+          "date": "2026-06-24",
+          "lastDripBlock": 25428199,
+          "chiAtDayEnd": "1097577060285107000000000000"
+        },
+        {
+          "day": 20635,
+          "date": "2026-07-01",
+          "lastDripBlock": 25478599,
+          "chiAtDayEnd": "1098402944236489000000000000"
+        },
+        {
+          "day": 20642,
+          "date": "2026-07-08",
+          "lastDripBlock": 25528999,
+          "chiAtDayEnd": "1099229449633349000000000000"
+        },
+        {
+          "day": 20649,
+          "date": "2026-07-15",
+          "lastDripBlock": 25579399,
+          "chiAtDayEnd": "1100056576943301000000000000"
+        },
+        {
+          "day": 20656,
+          "date": "2026-07-22",
+          "lastDripBlock": 25629799,
+          "chiAtDayEnd": "1100884326634310000000000000"
+        },
+        {
+          "day": 20663,
+          "date": "2026-07-29",
+          "lastDripBlock": 25680199,
+          "chiAtDayEnd": "1101712699174693000000000000"
+        },
+        {
+          "day": 20670,
+          "date": "2026-08-05",
+          "lastDripBlock": 25730599,
+          "chiAtDayEnd": "1102541695033121000000000000"
+        },
+        {
+          "day": 20677,
+          "date": "2026-08-12",
+          "lastDripBlock": 25780999,
+          "chiAtDayEnd": "1103371314678616000000000000"
+        },
+        {
+          "day": 20684,
+          "date": "2026-08-19",
+          "lastDripBlock": 25831399,
+          "chiAtDayEnd": "1104201558580553000000000000"
+        },
+        {
+          "day": 20691,
+          "date": "2026-08-26",
+          "lastDripBlock": 25881799,
+          "chiAtDayEnd": "1105032427208662000000000000"
+        },
+        {
+          "day": 20698,
+          "date": "2026-09-02",
+          "lastDripBlock": 25932199,
+          "chiAtDayEnd": "1105863921033023000000000000"
+        },
+        {
+          "day": 20705,
+          "date": "2026-09-09",
+          "lastDripBlock": 25982599,
+          "chiAtDayEnd": "1106696040524074000000000000"
+        },
+        {
+          "day": 20712,
+          "date": "2026-09-16",
+          "lastDripBlock": 26032999,
+          "chiAtDayEnd": "1107539069601797000000000000"
+        },
+        {
+          "day": 20719,
+          "date": "2026-09-23",
+          "lastDripBlock": 26083399,
+          "chiAtDayEnd": "1108423486689789000000000000"
+        },
+        {
+          "day": 20726,
+          "date": "2026-09-30",
+          "lastDripBlock": 26133799,
+          "chiAtDayEnd": "1109308610022471000000000000"
+        },
+        {
+          "day": 20733,
+          "date": "2026-10-07",
+          "lastDripBlock": 26184199,
+          "chiAtDayEnd": "1110194440163807000000000000"
+        },
+        {
+          "day": 20740,
+          "date": "2026-10-14",
+          "lastDripBlock": 26234599,
+          "chiAtDayEnd": "1111080977678215000000000000"
+        },
+        {
+          "day": 20747,
+          "date": "2026-10-21",
+          "lastDripBlock": 26284999,
+          "chiAtDayEnd": "1111968223130563000000000000"
+        },
+        {
+          "day": 20754,
+          "date": "2026-10-28",
+          "lastDripBlock": 26335399,
+          "chiAtDayEnd": "1112856177086169000000000000"
+        },
+        {
+          "day": 20761,
+          "date": "2026-11-04",
+          "lastDripBlock": 26385799,
+          "chiAtDayEnd": "1113744840110803000000000000"
+        },
+        {
+          "day": 20768,
+          "date": "2026-11-11",
+          "lastDripBlock": 26436199,
+          "chiAtDayEnd": "1114634212770688000000000000"
+        },
+        {
+          "day": 20775,
+          "date": "2026-11-18",
+          "lastDripBlock": 26486599,
+          "chiAtDayEnd": "1115524295632496000000000000"
+        },
+        {
+          "day": 20782,
+          "date": "2026-11-25",
+          "lastDripBlock": 26536999,
+          "chiAtDayEnd": "1116415089263354000000000000"
+        },
+        {
+          "day": 20789,
+          "date": "2026-12-02",
+          "lastDripBlock": 26587399,
+          "chiAtDayEnd": "1117306594230842000000000000"
+        },
+        {
+          "day": 20796,
+          "date": "2026-12-09",
+          "lastDripBlock": 26637799,
+          "chiAtDayEnd": "1118198811102992000000000000"
+        }
+      ],
+      "psm": {
+        "rule": "USDS → USDC at the LitePSM: 1 / (1 + tout)",
+        "wrapper": "0xa188eec8f81263234da3622a406892f3d630f98c",
+        "psm": "0xf6e72db5454dd049d0788e411b06cfaf16853042",
+        "deployedBlock": 20677434,
+        "feeChanges": 0,
+        "series": [
+          {
+            "fromBlock": 20677434,
+            "fromTimestamp": 1725926400,
+            "txHash": null,
+            "tin": "0",
+            "tout": "0",
+            "usdcPerUsds": "1.000000"
+          }
+        ]
+      }
+    },
+    "asOf": {
+      "block": 26669336,
+      "timestamp": 1797239243,
+      "chi": "1118757464003865000000000000",
+      "ssr": "1000000001319814646461804288",
+      "ssrAnnual": "0.042500"
+    },
+    "gate": {
+      "ok": true,
+      "ranAt": "2026-12-14T09:28:23.000Z",
+      "block": 26669336,
+      "timestamp": 1797239243,
+      "totalSupply": "2310457918553201774001337042",
+      "supplyReplayed": "2310457918553201774001337042",
+      "supplyFromTransfers": "2310457918553201774001337042",
+      "supplyFromDepositsLessWithdrawals": "2310457918553201774001337042",
+      "negativeBalances": 0,
+      "holdersChecked": 418392,
+      "openHoldersChecked": 61204,
+      "balanceMismatches": 0,
+      "valueMismatches": 0,
+      "chiDerived": "1118757464003865000000000000",
+      "chiChain": "1118757464003865000000000000",
+      "depositChiDisagree": 0,
+      "withdrawChiDisagree": 0
+    },
+    "coverage": {
+      "firstBlock": 20677434,
+      "capturedThroughBlock": 26669376,
+      "sealedThroughBlock": 26669336,
+      "psmFeesCapturedThroughBlock": 26669336,
+      "holdersEver": 418392,
+      "holdersOpen": 61204,
+      "supplyReplayed": {
+        "raw": "2310457918553201774001337042",
+        "formatted": 2310457918.5532017
+      }
+    }
+  },
+  "drip": {
+    "block": 26669336,
+    "chi": "1118757464002865000000000000",
+    "rho": 1797235632
+  }
+}

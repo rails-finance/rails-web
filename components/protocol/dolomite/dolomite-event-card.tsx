@@ -15,6 +15,7 @@
 // liquidator-side legs (`seize_in`, `liquidation_payout`) are that account's
 // own acts and flow normally.
 
+import type { RailStrandSide } from "@/lib/shared/rail-map/types";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
 import { ownerPaidGas } from "@/components/shared/event-price-row";
@@ -60,6 +61,18 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
 
   // direction "right" = tokens moving toward the protocol (balance up), "left" = toward the wallet.
   const dir = d > 0 ? ("right" as const) : ("left" as const);
+  // The position side (rails-ops decision 0075, point 7): a deposit while the
+  // signed par balance stays at or above zero across the move, debt while it
+  // stays at or below. A move that crosses zero names no single side.
+  const side = ((): RailStrandSide | undefined => {
+    const before = Number(ctx.parBefore);
+    const after = Number(ctx.parAfter);
+    if (ctx.parBefore == null || ctx.parAfter == null || !Number.isFinite(before) || !Number.isFinite(after))
+      return undefined;
+    if (before >= 0 && after >= 0) return "collateral";
+    if (before <= 0 && after <= 0) return "debt";
+    return undefined;
+  })();
   const coords: DolomiteCoords = {
     txHash: event.txHash,
     blockNumber: event.blockNumber,
@@ -82,6 +95,7 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
             address: soleFlowAddress(event.flows, ctx.marketSymbol),
             direction: dir,
             value: mag,
+            side,
           },
         ];
 

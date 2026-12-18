@@ -11,11 +11,14 @@ import {
   type LiquityV2BranchCcrResponse,
   type LiquityV2CcrBranch,
 } from "@/lib/liquity-v2/branch-ccr";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export function useLiquityV2BranchCcr(enabled = true): Partial<Record<LiquityV2CcrBranch, LiquityV2BranchCcr>> {
   const [res, setRes] = useState<LiquityV2BranchCcrResponse | null>(null);
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (!enabled) return;
+    if (fixture || !enabled) return;
     let cancelled = false;
     fetch("/api/chain/liquity-v2/branch-ccr", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<LiquityV2BranchCcrResponse>) : null))
@@ -26,6 +29,6 @@ export function useLiquityV2BranchCcr(enabled = true): Partial<Record<LiquityV2C
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, fixture]);
   return useMemo(() => settleAllBranchCcr(res), [res]);
 }

@@ -104,6 +104,7 @@ export function LiquityV1EventCard({
                 address: COLLATERAL_ADDRESS,
                 direction: collDelta > 0 ? ("right" as const) : ("left" as const),
                 value: Math.abs(collDelta),
+                side: "collateral" as const,
               }
             : null,
           debtDelta !== 0
@@ -112,6 +113,7 @@ export function LiquityV1EventCard({
                 address: LIQUITY_V1_ADDRESSES.LUSD,
                 direction: debtDelta > 0 ? ("left" as const) : ("right" as const),
                 value: debtSpineValue,
+                side: "debt" as const,
               }
             : null,
         ] as (SpineTokenRow | null)[]

@@ -59,13 +59,19 @@ import { ExactTip } from "@/components/shared/amount-text";
 import { HeadingTip, TipLabel } from "@/components/shared/tip-label";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
-import { usePublishSpineLegs, WARNING_TONE_TEXT, type SpineWarningLeg } from "@/components/shared/spine-column";
+import {
+  usePublishSpineLegs,
+  WARNING_TONE_TEXT,
+  type SpinePill,
+  type SpineWarningLeg,
+} from "@/components/shared/spine-column";
 import { usdAt } from "@/components/shared/event-ledger";
 import { EventLedgerContext, ledgerFigure } from "@/components/shared/event-ledger-context";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { TONE } from "@/lib/shared/ui-grammar";
 
 /** Compact a full grouped number string ("10,967,283.723" → "10.97M") for the
  *  snapshot grid; the full string rides the tooltip + provenance trace. Passes
@@ -369,11 +375,11 @@ const TITLE_SIZES = {
 
 /** The event page's pill for a word, by its status or its tone. */
 const PAGE_PILL: Record<string, string> = {
-  open: "text-positive bg-positive/20",
-  close: "bg-rb-500/20",
-  party: "text-pink-700 dark:text-pink-400 bg-pink-500/20",
-  marker: "text-foreground bg-marker",
-  caution: "text-white bg-caution-500",
+  open: `${TONE.positive.text} ${TONE.positive.soft}`,
+  close: `${TONE.muted.text} ${TONE.muted.soft}`,
+  party: `${TONE.party.text} ${TONE.party.soft}`,
+  marker: `${TONE.marker.text} ${TONE.marker.soft}`,
+  caution: `${TONE.caution.text} ${TONE.caution.soft}`,
 };
 
 /** The event page's time slot: the date, the time and the number. */
@@ -660,6 +666,48 @@ export function chainTruthCaption(spec: ChainTruthRowSpec): string | undefined {
   return verbs.length ? verbs.join(" + ") : undefined;
 }
 
+/** A pill drops "collateral" from Added and Withdrew, and LlamaLend's
+ *  "Removed collateral" reads "Withdrew": the flank's asset and its strand
+ *  carry it. Filters, headings and the panel keep the full
+ *  label. */
+const PILL_VERB: Record<string, string> = {
+  "Added collateral": "Added",
+  "Withdrew collateral": "Withdrew",
+  "Removed collateral": "Withdrew",
+};
+const pillVerb = (part: string) => PILL_VERB[part] ?? part;
+
+/** The pill's words in full: the label, or a combined adjust's per-axis
+ *  verbs. The row's screen-reader word reads them unshortened. */
+const pillWords = (spec: ChainTruthRowSpec) =>
+  spec.label || spec.deltas.flatMap((d) => (d.label && d.axisVerb ? [d.label] : [])).join(" · ");
+
+/** The row's word as the spine's pill node: the label, or a
+ *  combined adjust's per-axis verbs, in the tone the head gives the word.
+ *  Null where the row states no word (a custody move), which keeps its
+ *  glyph node. */
+export function chainTruthPill(spec: ChainTruthRowSpec): SpinePill | null {
+  if (spec.custody && !spec.custodyLabel) return null;
+  const full = pillWords(spec);
+  if (!full) return null;
+  const words = full.split(" · ").map(pillVerb).join(" · ");
+  const adverse = !!spec.critical || !!spec.labelOnSpine;
+  const tone: SpinePill["tone"] = spec.critical
+    ? "critical"
+    : spec.labelOnSpine
+      ? "caution"
+      : spec.status === "open"
+        ? "open"
+        : spec.status === "close"
+          ? "close"
+          : spec.status === "marker"
+            ? "critical"
+            : spec.status === "party" || spec.labelTone === "delegate"
+              ? "delegate"
+              : "owner";
+  return { words, tone, adverse };
+}
+
 /** A leg on the debt side: flagged, or labelled so ("Cleared", "Debt …",
  *  "Repaid"). */
 const isDebtLeg = (d: ChainTruthDelta) => !!d.debtSide || /^(cleared|debt|repaid|covered)/i.test(d.label ?? "");
@@ -673,8 +721,13 @@ export function ChainTruthRow({
   eventNumber,
   eventNumberLast,
   variant = "row",
+  labelOnNode,
 }: {
   spec: ChainTruthRowSpec;
+  /** The word stands on the spine as the pill node (`chainTruthPill`): the
+   *  head keeps it for screen readers alone, and a combined adjust's verbs go
+   *  with their figures to the flanks. */
+  labelOnNode?: boolean;
   timestamp: number;
   eventNumber?: number;
   /** A row drawing several events (one transaction's logs as one card) ends
@@ -804,7 +857,13 @@ export function ChainTruthRow({
     );
   }
 
-  const labelNode = adverse ? (
+  const onNode = !!labelOnNode && variant === "row";
+  const labelNode = onNode ? (
+    // The row's word for screen readers; `data-spine-pill` names its tone.
+    <span className="sr-only" data-spine-pill={chainTruthPill(spec)?.tone}>
+      {chainTruthPill(spec) && pillWords(spec)}
+    </span>
+  ) : adverse ? (
     // T1 reads the word in the event's tone (caution, or the critical red);
     // the legs follow it on a pinned page below sm.
     <span
@@ -898,7 +957,7 @@ export function ChainTruthRow({
     // lozenge hands off (so a combined adjust reads "Deposit ◊ Borrow ♭" at
     // desktop, its numbers on the spine — never an empty header). The value
     // still owns the whole Prov, so the lozenge never paints empty.
-    if (d.axisVerb) {
+    if (d.axisVerb && !onNode) {
       return (
         <span key={i} className={`inline-flex items-center ${sz.gap} whitespace-nowrap ${sz.txt}`}>
           {d.label && <span className={toneClass}>{d.label}</span>}
@@ -983,7 +1042,7 @@ export function ChainTruthRow({
       )}
       {spec.clauses?.map((c, i) => (
         <Fragment key={`clause-${i}`}>
-          {(i > 0 || labelNode) && (
+          {(i > 0 || (labelNode && !onNode)) && (
             <span className={`${sz.txt} text-rb-500`} aria-hidden="true">
               &middot;
             </span>

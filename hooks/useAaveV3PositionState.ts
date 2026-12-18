@@ -25,6 +25,7 @@
 
 import { useEffect, useState } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export type AaveV3PositionStateResult =
   | { status: "loading" }
@@ -177,7 +178,10 @@ export function useAaveV3PositionState(args: {
   txHash?: string;
 }): AaveV3PositionStateResult | null {
   const { wallet, market, block, txHash } = args;
-  const enabled = !!wallet && !!market && block != null && !!txHash;
+  // A fixture page asks nothing live (components/shared/page-fixture.tsx):
+  // its cards keep the replayed line, as a card with no market does.
+  const fixture = usePageFixture() != null;
+  const enabled = !fixture && !!wallet && !!market && block != null && !!txHash;
   const key = enabled ? `${wallet.toLowerCase()}:${market}:${block}:${txHash.toLowerCase()}` : "";
   const [result, setResult] = useState<AaveV3PositionStateResult>(() => settled.get(key) ?? LOADING);
 

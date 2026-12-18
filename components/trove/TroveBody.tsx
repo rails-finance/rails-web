@@ -9,7 +9,7 @@
 // the browser; the example's arrive with the home page, and it draws no top
 // row, no export shapes and a still timeline toolbar.
 
-import { liquityV2BoldPriceNote, liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
+import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import { useCallback, useMemo, type ReactNode } from "react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
@@ -24,7 +24,7 @@ import type { TimelineBoundary } from "@/lib/shared/timeline-boundary";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import type { LiquityTroveSurplus } from "@/components/protocol/liquity-family/types";
 import { troveWords } from "@/lib/liquity/event-templates";
-import { debtFacePrice, liquityAgainstHolding, liquityNoBlockNote } from "@/lib/liquity/against-holding";
+import { useTroveAgainstHolding, wadOf } from "@/components/trove/use-trove-against-holding";
 import type { BoldPriceState } from "@/lib/liquity-v2/use-bold-price";
 import { TroveSummaryStack } from "@/components/trove/TroveSummaryStack";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
@@ -57,13 +57,6 @@ import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate
 import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
 import { PreviousEventContext } from "@/components/protocol/liquity/delegate-run-sheet";
 import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
-
-/** A wei figure in whole tokens, from its raw read where it is one; else
- *  the formatted figure. */
-const wadOf = (raw: string | null | undefined, formatted: number): number => {
-  const n = raw != null && /^\d+$/.test(raw) ? Number(raw) / 1e18 : Number.NaN;
-  return Number.isFinite(n) ? n : formatted;
-};
 
 /** The Lifetime flows replay and the day focus the panel and the timeline
  *  share (components/shared/flow-focus-context.tsx). The timeline waits for
@@ -219,11 +212,6 @@ export interface TroveBodyProps {
   holding?: { ownerChanged: boolean; bold: BoldPriceState | null } | null;
 }
 
-/** Liquity V2's gas compensation: 0.0375 WETH into the GasPool at the
- *  opening, back at the close, the liquidator's at a liquidation
- *  (Constants.sol `ETH_GAS_COMPENSATION`). */
-const V2_GAS_COMP_WETH = 0.0375;
-
 export function TroveBody({
   trove,
   liveState,
@@ -318,49 +306,18 @@ export function TroveBody({
   const flowsDone = flowsRead === "done";
   const collSymbol = trove.collateralType;
   const debtSymbol = trove.assetType || "BOLD";
-  const againstHolding = useMemo(() => {
-    if (!holding || !flowsDone) return null;
-    // BOLD at the Curve pool's price the page reads at head; its $1 face
-    // where the page makes no head read or the read failed. Not while it reads.
-    const bold = holding.bold;
-    if (bold?.state === "loading") return null;
-    const p = prices?.[collSymbol.toLowerCase() as keyof OraclePricesData];
-    const weth = prices?.weth;
-    // The collateral route names no block or time: read with this page.
-    const priced = (usd: number | undefined, note: string) =>
-      usd != null && usd > 0 ? { usd, note: liquityNoBlockNote(note) } : null;
-    // The live read's figures are the chain's raws: one that does not parse
-    // gives no line.
-    try {
-      return liquityAgainstHolding({
-        events: flowEvents,
-        collSymbol,
-        debtSymbol,
-        open: !closed,
-        live: liveState
-          ? {
-              coll: wadOf(liveState.collateral.entireRaw, liveState.collateral.entire),
-              debt: wadOf(liveState.debt.entireRaw, liveState.debt.entire),
-              collRedist: wadOf(liveState.collateral.redistGainRaw, liveState.collateral.redistGain),
-              debtRecorded: wadOf(liveState.debt.recordedRaw, liveState.debt.recorded),
-              batched: trove.batch?.isMember === true,
-              ...(liveState.debt.batchDebtSharesRaw != null ? { batchShares: liveState.debt.batchDebtSharesRaw } : {}),
-            }
-          : null,
-        collPrice: priced(p, liquityV2PriceNote(collSymbol)),
-        debtPrice:
-          bold?.state === "ok"
-            ? { usd: bold.price, note: liquityV2BoldPriceNote(bold.read.blockNumber) }
-            : debtFacePrice(debtSymbol, bold == null ? "unread" : bold.state === "no-pool" ? "no-pool" : "failed"),
-        surplusClaimed,
-        gasComp: { symbol: "WETH", amount: V2_GAS_COMP_WETH, price: priced(weth, liquityV2PriceNote("WETH")) },
-        ownerChanged: holding.ownerChanged,
-        pricedAt: "page",
-      });
-    } catch {
-      return null;
-    }
-  }, [holding, flowsDone, prices, collSymbol, debtSymbol, flowEvents, closed, liveState, surplusClaimed, trove.batch]);
+  const againstHolding = useTroveAgainstHolding({
+    holding,
+    flowsDone,
+    prices,
+    collSymbol,
+    debtSymbol,
+    flowEvents,
+    closed,
+    liveState,
+    surplusClaimed,
+    batched: trove.batch?.isMember === true,
+  });
 
   return (
     <FlowFocusContext.Provider value={flowFocus}>

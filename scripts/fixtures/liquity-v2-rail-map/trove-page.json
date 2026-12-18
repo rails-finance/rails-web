@@ -1,0 +1,1680 @@
+{
+  "status": "ok",
+  "reason": null,
+  "address": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+  "deployment": "liquity-v2",
+  "branches": ["WETH", "wstETH", "rETH"],
+  "tokens": {
+    "BOLD": { "symbol": "BOLD", "decimals": 18 },
+    "WETH": { "symbol": "WETH", "decimals": 18 },
+    "wstETH": { "symbol": "wstETH", "decimals": 18 },
+    "rETH": { "symbol": "rETH", "decimals": 18 }
+  },
+  "not_counted": ["surplus:WETH", "surplus:wstETH", "surplus:rETH", "via-multiply", "rate-delegate:individual"],
+  "not_counted_reason": {
+    "surplus": "Rails stores no per-address CollSurplusPool claim, so a collateral surplus claim is not counted.",
+    "via-multiply": "Rails stores no transaction recipient (tx.to), so a Multiply zapper call is not told apart from a direct one.",
+    "rate-delegate": "Rails stores no BorrowerOperations events, so an individual interest delegate's Trove shows its rate as owner-set."
+  },
+  "served_thru_block": { "trove_operations": "26624141", "sp_operations": "26624045", "transfer_events": "26616197" },
+  "ownership_gaps": [],
+  "route_totals": {
+    "borrow:WETH": 84,
+    "borrow:wstETH": 0,
+    "borrow:rETH": 0,
+    "earn:WETH": 0,
+    "earn:wstETH": 0,
+    "earn:rETH": 0,
+    "redeem": 0,
+    "other-addresses": 0
+  },
+  "rate_totals": { "rate:WETH": 5, "rate:wstETH": 0, "rate:rETH": 0 },
+  "signal_totals": {
+    "redeemed_against:WETH": 0,
+    "redeemed_against:wstETH": 0,
+    "redeemed_against:rETH": 0,
+    "liquidated:WETH": 0,
+    "liquidated:wstETH": 0,
+    "liquidated:rETH": 0,
+    "in_batch:WETH": 0,
+    "in_batch:wstETH": 0,
+    "in_batch:rETH": 0
+  },
+  "flows": {
+    "WETH": { "redeemed_against": false, "liquidated": false, "in_batch": false, "interest": true, "sp_gain": false },
+    "wstETH": {
+      "redeemed_against": false,
+      "liquidated": false,
+      "in_batch": false,
+      "interest": false,
+      "sp_gain": false
+    },
+    "rETH": { "redeemed_against": false, "liquidated": false, "in_batch": false, "interest": false, "sp_gain": false }
+  },
+  "marks": {
+    "rate": [
+      {
+        "branch": "WETH",
+        "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "rate_raw": "52000000010000000",
+        "decimals": 18,
+        "set_by": "owner",
+        "delegate": null,
+        "management_fee_raw": null,
+        "as_of_block": "26620839",
+        "as_of_tx": "0xd6c2d162a01f8af6f34d6beb175def125f43ac07a9dcb7e5761f6ad50c146161"
+      }
+    ]
+  },
+  "footpaths": [],
+  "total_rows": 89,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0xd6c2d162a01f8af6f34d6beb175def125f43ac07a9dcb7e5761f6ad50c146161",
+      "block_number": "26620839",
+      "block_timestamp": "1797158903",
+      "transaction_index": 129,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTroveInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xd65d3526c82f47614cdfecbeebcec65e81c542d570b4182795f41f519fa17cca",
+      "block_number": "26602184",
+      "block_timestamp": "1796934395",
+      "transaction_index": 64,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "4158828419962311410",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "5000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xe2a0d3e6767a1f5509c54113482688792a67400b8c4bee6582579b3c4f9635f6",
+      "block_number": "26567557",
+      "block_timestamp": "1796516795",
+      "transaction_index": 144,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTroveInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xfcb9c3bce36f3ae82e9d65858fc44fa501c8422b2b0c3d707b09edb4f88ece0f",
+      "block_number": "26560500",
+      "block_timestamp": "1796431919",
+      "transaction_index": 45,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "13688207732056418727262" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x76e05896fd49cf0051ccf5677005b14aaf7c82a137f5d110f034e761c8ed6a49",
+      "block_number": "26560209",
+      "block_timestamp": "1796428427",
+      "transaction_index": 74,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "3500000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x3a66eabde3d36d7a1b83e18406bb21125dd2a531614a035d130677da29b07b7d",
+      "block_number": "26557891",
+      "block_timestamp": "1796400563",
+      "transaction_index": 213,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "600000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xaf1a741cf231642f9e7b2afbf7ba02c77ed9136c7277129e22e3b0183f985903",
+      "block_number": "26552842",
+      "block_timestamp": "1796339723",
+      "transaction_index": 93,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1200000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xb2202021d91306afe023ff3bb0a6c36ef154d5028ce8a90d46bec3d7342d9131",
+      "block_number": "26514326",
+      "block_timestamp": "1795876067",
+      "transaction_index": 98,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTroveInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xeb0c014bc4a567921cb4bfe2d4bd0e429252eb54ea537efc9b422637d00ee046",
+      "block_number": "26493688",
+      "block_timestamp": "1795627679",
+      "transaction_index": 165,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "31000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xe4d72a4b97c69e3ca2af7592316d32d39a0bafb830f78c2d4f91895b8c36b49a",
+      "block_number": "26459028",
+      "block_timestamp": "1795210535",
+      "transaction_index": 200,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x8528acbdd8e9016515a9cdada16eacc249d970927897e38bdf5128639ecbb14f",
+      "block_number": "26458895",
+      "block_timestamp": "1795208927",
+      "transaction_index": 239,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2800000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x4d5c454f65ff4803b29dfaafb54356507ccc852528b278f53e56fe8eada2c8a5",
+      "block_number": "26458212",
+      "block_timestamp": "1795200683",
+      "transaction_index": 138,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "521000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x233fe36ee1affaea062bc13714db783b8d7e2e94c1b3d72b37fcf79f036dfb5a",
+      "block_number": "26438721",
+      "block_timestamp": "1794966131",
+      "transaction_index": 115,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x07827b5e8ec4e7d99c66c7e9ffcff7e6cb57dc394b142119a6b27a6d543eb3bc",
+      "block_number": "26416856",
+      "block_timestamp": "1794703055",
+      "transaction_index": 192,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "4879038457843837290360" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xa6cfb4661409ecb8d2229cfcf18b93820f0de4df95712ec636cf7d22c9793cd5",
+      "block_number": "26416692",
+      "block_timestamp": "1794701075",
+      "transaction_index": 187,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2700000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xa45074fa071fb2765d79d9495f7a95a0a4b7b820374bdca10df109f8a18ebcef",
+      "block_number": "26373454",
+      "block_timestamp": "1794180611",
+      "transaction_index": 97,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x8425f8d1311756dbe96765839f5b99facf874bbcccadc42403e537c98ec8f44d",
+      "block_number": "26247717",
+      "block_timestamp": "1792666847",
+      "transaction_index": 168,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "9910869116358270698",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "15000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x94d485ef27a5e62cdb841f73dd50642bcd03f0df42f49b2e9cf0c22ea90f7e3b",
+      "block_number": "25681171",
+      "block_timestamp": "1785841931",
+      "transaction_index": 222,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "6776056714265196738663" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xa3f22dcd68b38747d28eb4ed1e8cd58e648766c843d4478c06e216d8bba7db19",
+      "block_number": "25680600",
+      "block_timestamp": "1785835079",
+      "transaction_index": 86,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "2195450366785305898718" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xe627164fb419af7b07d25b879580411b3f4bbe3fc29af7c95b51a1e8f0047ee2",
+      "block_number": "25655294",
+      "block_timestamp": "1785530423",
+      "transaction_index": 99,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "10105217342110795780",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "20000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xfb57ddfc504c05204e70552c1f08e580472a0280b85f07dc9dbfa89bcf041af7",
+      "block_number": "25501912",
+      "block_timestamp": "1783683167",
+      "transaction_index": 107,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "3500000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x837198344fcd2ff1fa9f68ef9f77a3c6f492ed2fef5136a5e33acf2fba66c3a7",
+      "block_number": "25489739",
+      "block_timestamp": "1783536479",
+      "transaction_index": 96,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "out", "raw": "8000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xbb5dd4c0c46830e226319c19f0b6863199ca8d16beba933a6b242aea0bf2b80f",
+      "block_number": "25451381",
+      "block_timestamp": "1783074395",
+      "transaction_index": 72,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "out", "raw": "89200000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x9e19be47a7ba67c1b9e9216158cd2aa1f9b3416b1359f9d5ada72eea33d351d6",
+      "block_number": "25447830",
+      "block_timestamp": "1783031507",
+      "transaction_index": 147,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "6400000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x70dbfad68e36d6de657c6b58c04ef494fb41f3e1b77ad53ce53cefdc3c91c2ec",
+      "block_number": "25444375",
+      "block_timestamp": "1782989843",
+      "transaction_index": 381,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "11182576111634168367890" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x56a8fa5db8ce56bc1476ebee204f0217f17de91cdcc8eadff187a45d44fe1c90",
+      "block_number": "25424388",
+      "block_timestamp": "1782748955",
+      "transaction_index": 151,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "33553230948278241638777" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x3f5383b43a80957351a7f275a21ff770bf843977b1db9e26850f5548d208cf81",
+      "block_number": "25421553",
+      "block_timestamp": "1782714779",
+      "transaction_index": 160,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "19542230362053145181431" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xf17f866537ad7ea7e27a332534d95c0a186dc80c679efafa30552c06b77f39d4",
+      "block_number": "25401994",
+      "block_timestamp": "1782479171",
+      "transaction_index": 171,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "10038796871703493523513" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x8620827b744d18d1d5017807d113de5246fd1af39d69096e0a1ec0302e550a68",
+      "block_number": "25401273",
+      "block_timestamp": "1782470483",
+      "transaction_index": 167,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "3775437283784548337976" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x51c4489d05f4969b9c395bbc07b29580911b37dd7dad4eb44bea02c680660121",
+      "block_number": "25288857",
+      "block_timestamp": "1781116343",
+      "transaction_index": 38,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "1614919437515532898",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "4000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x1aaf6154175a15c4385d3fbf8282b10e7a9644325de7486632bee272f4ca5739",
+      "block_number": "25253604",
+      "block_timestamp": "1780691759",
+      "transaction_index": 55,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove", "adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "out", "raw": "20000000000000000000" },
+            { "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "31686337762162149236472" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x9eefd7671116a5d663c17758ea9630a7d43579f7ebeb2ffa47ba2c7d58b32362",
+      "block_number": "25253593",
+      "block_timestamp": "1780691627",
+      "transaction_index": 17,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove", "adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "out", "raw": "1000000000000000000" },
+            { "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "1588930095047366464536" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xf5ac1128d9f53730090fafde2a2051d5eded7c9e21aca0e823147108cd9e7ea4",
+      "block_number": "25252172",
+      "block_timestamp": "1780674503",
+      "transaction_index": 365,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "156984310247038023932" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x80ead85b1a46d96054208d3db15aa23990baea60f6bf19213d1f3d0f6945e4b4",
+      "block_number": "25251166",
+      "block_timestamp": "1780662395",
+      "transaction_index": 158,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xde8dc883d3d0c57e3dffffe53afb30ae1311606e41ac8fd98da8c3eb56a29343",
+      "block_number": "25232527",
+      "block_timestamp": "1780437443",
+      "transaction_index": 82,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "3000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xbab10c1d7668868f692b3a7535dbddef222f81057f1bc0534bc948ad750f30b1",
+      "block_number": "25063672",
+      "block_timestamp": "1778403767",
+      "transaction_index": 140,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "6683515824880630102",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "12500000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x8bd23e0bcfc214c174989cdda64df7d25fd4c807f5c1a9ea3465ed4fce923d10",
+      "block_number": "24995623",
+      "block_timestamp": "1777584659",
+      "transaction_index": 78,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "1879198938390907997",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "3500000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x28699ba391db9c3a1797ce89ecaa9143aaa8a0b969640e8269781bfc6197fee9",
+      "block_number": "24915364",
+      "block_timestamp": "1776618887",
+      "transaction_index": 159,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "4869938416727714572",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "9000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x45098277e45ea972c7993634b617849073f145ca368d6fc7d3f994e4ca4b6296",
+      "block_number": "24791783",
+      "block_timestamp": "1775131199",
+      "transaction_index": 12,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "350000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x90a355975bf3ff4a7f530d800fcd102c0b7117554c3b4d8d3a74d3c4609da238",
+      "block_number": "24571037",
+      "block_timestamp": "1772469911",
+      "transaction_index": 186,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "2878602263128994586",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "4000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x5e311a01d64629f6496f727092286b00500c6c879108a19bfc39083df8df80d0",
+      "block_number": "24393606",
+      "block_timestamp": "1770330479",
+      "transaction_index": 173,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "88000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x8ddb241ae1ca750697c24bcf13b29a750080527df0a6a75ae44b240af71fd0ea",
+      "block_number": "24393116",
+      "block_timestamp": "1770324515",
+      "transaction_index": 25,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove", "adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "out", "raw": "3000000000000000000" },
+            { "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "5528274331038623219341" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x45bb66eeaa03f34605c0e7e3282a6c96d11f364644c45e48ed5f31cf34b15a35",
+      "block_number": "24378021",
+      "block_timestamp": "1770142127",
+      "transaction_index": 96,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "820000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x3f176e9909929c3220632b30edff8cdba374c9a68968ed2ede05af94f38ce211",
+      "block_number": "24368233",
+      "block_timestamp": "1770023951",
+      "transaction_index": 212,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "700000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x3c1e6d846b89e0f3c2181a74467001e4f6850879bec80c082c53ba39e76dcbe5",
+      "block_number": "24364437",
+      "block_timestamp": "1769978159",
+      "transaction_index": 115,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "6500000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xca85a6e3f930aab5e0220c3f0ea2bf927c7f19a2af8612c3f1d1a03728af3aa0",
+      "block_number": "24356880",
+      "block_timestamp": "1769886923",
+      "transaction_index": 251,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "10750000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x3bf56ce96a606bc546f480dfeb7f3fd9beebc1eddb6082f7dfa0558817649f89",
+      "block_number": "24356519",
+      "block_timestamp": "1769882555",
+      "transaction_index": 101,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTroveInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xc0e9faa33fe08a335dcb576153fac4bbde1207b1e25222bc9a57ff3f8339c782",
+      "block_number": "24355695",
+      "block_timestamp": "1769872595",
+      "transaction_index": 33,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x434d58384ed92af6162a91c872417150b81a585ce19984c810d67df3b506f3a5",
+      "block_number": "24350811",
+      "block_timestamp": "1769813783",
+      "transaction_index": 74,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "6100000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x432496db00a737fc3f87d6d1c4adc0fe11b618822769ab87775692d5ea96bca0",
+      "block_number": "24350670",
+      "block_timestamp": "1769812091",
+      "transaction_index": 110,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2050000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xb657f275ee03d97a2628cb9bf13211619c71071942c82f06781ed1e0b17a7572",
+      "block_number": "24349538",
+      "block_timestamp": "1769798423",
+      "transaction_index": 82,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "350000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x9af723c09d2b76063855ca5b447a0fafefecf199eb20bd016b596f862d7c49ad",
+      "block_number": "24349330",
+      "block_timestamp": "1769795915",
+      "transaction_index": 139,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x84c923b0e8167f0b807226f92e1a4d7b09a815a079fcde5202e3fea2ebbd916d",
+      "block_number": "24343230",
+      "block_timestamp": "1769722451",
+      "transaction_index": 115,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2990000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x9050bbc405842ce927a312f6884e9461470769b61dbfa33d9ff18ee3f754df75",
+      "block_number": "24314415",
+      "block_timestamp": "1769375279",
+      "transaction_index": 85,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xaf364bd5b143dd6efed96e2384c7d77c179497cb8a3bf8724cad2f52f3da8c28",
+      "block_number": "24278411",
+      "block_timestamp": "1768941275",
+      "transaction_index": 64,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "150000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xba823e56a7ebc1caa3ecfa548cc0af2e7f666cc468db02858ca5d0789ccb70ed",
+      "block_number": "24277882",
+      "block_timestamp": "1768934891",
+      "transaction_index": 39,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1100000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xce45091be323e1be793b91a5c7d51954762310d444c53da61822ed1674d677a5",
+      "block_number": "24276028",
+      "block_timestamp": "1768912583",
+      "transaction_index": 60,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "4086780527504512158",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "6000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x028eed3936adb1127d40064ea7ed9c0e9d3a9ca98c06be652f7398b15e8f3a01",
+      "block_number": "24240165",
+      "block_timestamp": "1768480751",
+      "transaction_index": 87,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "1739626602802465760",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "2500000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x7b5e5d6b161302e6e82509be5dc249dbddf17c62caf6889b93a98d59b652076e",
+      "block_number": "24216512",
+      "block_timestamp": "1768195283",
+      "transaction_index": 92,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "1674513643375827780",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "2400000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x18fdac2041429bcfa132d0966213c2fb59e7f6a0a8cb04c268649b3bc3a1a3d1",
+      "block_number": "24149557",
+      "block_timestamp": "1767388283",
+      "transaction_index": 120,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "1043434770252619500",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "1500000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x25325e7ea8120f9f30b9a2167f7fca1a69cca1e8433b8dadc8f39af371fa6e58",
+      "block_number": "24135687",
+      "block_timestamp": "1767221207",
+      "transaction_index": 127,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1950000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x3be58914f657e04b673f7b6a8aea78e12fa7acc9fe71439f84f65f76052130b6",
+      "block_number": "24134910",
+      "block_timestamp": "1767211847",
+      "transaction_index": 124,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "4172914489728738197",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "6000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x983fd3f1c045153cf07f0352d5163672baaada8755a28204ca2aad539dd0c079",
+      "block_number": "24103495",
+      "block_timestamp": "1766832815",
+      "transaction_index": 156,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "1738949762971988671",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "2500000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x5085baef5780ff48d3933f3b5dde17e47111e1c0d02557d560460c0b2ab19d38",
+      "block_number": "24041872",
+      "block_timestamp": "1766089703",
+      "transaction_index": 69,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "4436500000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x6bfa0ce6f274bc16aff90b85621117d28b03316a1b3f34db93feb8049b774857",
+      "block_number": "23981266",
+      "block_timestamp": "1765357031",
+      "transaction_index": 161,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "out", "raw": "2870000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xd8b3fc9881244c0741dae825ed82dc2dae4f324dd811f1cb4fdc13f3d52ca7e8",
+      "block_number": "23919647",
+      "block_timestamp": "1764604379",
+      "transaction_index": 169,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x905414e35e199daa1485b95035c7c35ff05dd7725ecab787f8b3b4a812b1deaa",
+      "block_number": "23916105",
+      "block_timestamp": "1764561527",
+      "transaction_index": 70,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "2900000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x1b8c07cf2e13a413f3c54907c726cf6fd6479af7b306d57b0baeb6f309d8ea70",
+      "block_number": "23915182",
+      "block_timestamp": "1764550367",
+      "transaction_index": 105,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1090000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x52753615b563beffd6fcc69076b32d81a5bfde4e9477c6b47743c585c427aca6",
+      "block_number": "23915024",
+      "block_timestamp": "1764548459",
+      "transaction_index": 153,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "3100000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x0d87b247e7fa66988bb950c60b851826ca2defad65462dfc9d5e1a1c9fb0235b",
+      "block_number": "23914395",
+      "block_timestamp": "1764540875",
+      "transaction_index": 176,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "13233216663742927216",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "21000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x6cc7ff337d2de43a1f800f772d6dba58a1f5c8d058e6b2f74cb00617fb433f17",
+      "block_number": "23914393",
+      "block_timestamp": "1764540851",
+      "transaction_index": 75,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1800000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xf2ac2c0468d921162674170a24b5f2a151fc8511e92a691bdb402995bf8c701c",
+      "block_number": "23841684",
+      "block_timestamp": "1763659079",
+      "transaction_index": 186,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove", "adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "out", "raw": "5000000000000000000" },
+            { "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "in", "raw": "13983924491332855344480" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x217b4c74a4c967c9104bc6ea402228342cd9909a7c9ce17f654c1245ec09a96a",
+      "block_number": "23792250",
+      "block_timestamp": "1763060675",
+      "transaction_index": 75,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "730000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xfdb831143cfb38a3be10eb465e84859ad783da9ec227014f2788479da06378ed",
+      "block_number": "23728574",
+      "block_timestamp": "1762290959",
+      "transaction_index": 170,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "7000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xe3e6f8f8b8a0a440dbaffdf14545e0b132322d4a1536b2e278a697dbbd1d45ef",
+      "block_number": "23728312",
+      "block_timestamp": "1762287791",
+      "transaction_index": 53,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "700000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x19efae809fb49fe5ab85bd90b8395689d598d028daf731d6c5a44c79dc199c52",
+      "block_number": "23724287",
+      "block_timestamp": "1762239131",
+      "transaction_index": 112,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1300000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xbd50f56e7346e5275e8b8b1d9a0989f9a05c4a524cf5801b5df4c5bd2843848b",
+      "block_number": "23611438",
+      "block_timestamp": "1760873915",
+      "transaction_index": 61,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "4000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xcfb1ed93cfadc821873e5b82d4c91ef064289b8fbc736e78be1129445ecfc0a8",
+      "block_number": "23603620",
+      "block_timestamp": "1760779463",
+      "transaction_index": 68,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "2137594210516542338",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "3600000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x2891244a47ab2eb6732000bcf3b237c4be9f21afddf7dead3c8d31530455f3d7",
+      "block_number": "23550713",
+      "block_timestamp": "1760140199",
+      "transaction_index": 120,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "400000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xdc74c155b207bcaca3e7d6628461a97ad132897ba13c2fa24bf5490009eed705",
+      "block_number": "23550539",
+      "block_timestamp": "1760138099",
+      "transaction_index": 54,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [{ "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "630000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xcbf261e878f25462c748cb3145b12a8cb4c8f708e0369c07c10b6240ca6519a3",
+      "block_number": "23550492",
+      "block_timestamp": "1760137535",
+      "transaction_index": 20,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1100000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x32b88c9ce694ff0961bac3cbad856e54cf8b4ceb5f1a579a90be1a39d3572933",
+      "block_number": "23471482",
+      "block_timestamp": "1759183091",
+      "transaction_index": 36,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "12334231328767949424",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "20000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xe5dee57aa64b33e51c81cbb574f986f54450836d19ae315ce2a69fbb2e795e37",
+      "block_number": "23457421",
+      "block_timestamp": "1759013279",
+      "transaction_index": 111,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "7500000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xe02e8bf9c5acfdafaf7ddfeac5d59df7411e1e6ed26a2d99febbc8914279d9c8",
+      "block_number": "23414684",
+      "block_timestamp": "1758497135",
+      "transaction_index": 34,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "9153455151818646410",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "15000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x99d8db8029ce4b895cb6c67dd37d4b20061fe2fc27eff9b76d1e456676ce3eb8",
+      "block_number": "23385581",
+      "block_timestamp": "1758145631",
+      "transaction_index": 129,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTroveInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x1cc625a09819d7e5875fa8b31ad621288681e886cd7582346b47d70b7edfe2a5",
+      "block_number": "23363540",
+      "block_timestamp": "1757879663",
+      "transaction_index": 93,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "3207844549241750465",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "5000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xe40e6d8cbf0a1b488ffb3c5bef36288ad417d0040a89d51fa6e977ef39ff6cce",
+      "block_number": "23203515",
+      "block_timestamp": "1755948815",
+      "transaction_index": 67,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "61199109793168972493",
+          "legs": [{ "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "88000000000000000000000" }]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x6c386e642dd8a91fdba8bb51e2a3c29ee1b894c97a264a2baede78e6095d285d",
+      "block_number": "23203501",
+      "block_timestamp": "1755948647",
+      "transaction_index": 57,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "36000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x57acd46ffe812bacf594677eed3ed0eca892d81b62022db16fed683b214ac7f7",
+      "block_number": "23203223",
+      "block_timestamp": "1755945299",
+      "transaction_index": 27,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+          "operations": ["openTrove"],
+          "upfront_fee_raw": "1383357962134023380",
+          "legs": [
+            { "symbol": "WETH", "decimals": 18, "kind": "collateral", "dir": "in", "raw": "1000000000000000000" },
+            { "symbol": "BOLD", "decimals": 18, "kind": "debt", "dir": "out", "raw": "2000000000000000000000" }
+          ]
+        }
+      ],
+      "signals": []
+    }
+  ]
+}

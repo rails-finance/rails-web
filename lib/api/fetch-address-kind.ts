@@ -35,8 +35,8 @@ export interface AccountManager {
 
 // `owners` is who may act for a contract account, read at the same block: a
 // Safe's `getOwners()`, the `owner()` a DSProxy or a DPM answers, a DSA's
-// authorities. The timeline's "not yours" mark tests a row's sender against
-// it (anatomy P3.1.1). `account` names a product account kind the chain
+// authorities. `notTheirs` (lib/shared/tx-entry.ts) tests a row's sender
+// against it (anatomy P3.1.2, drawn by no page since the timeline's bar went). `account` names a product account kind the chain
 // states: a DSProxy (`owner()`, `authority()` and `cache()` answer), an
 // Instadapp DSA (InstaList's `accountID`), a Summer.fi DPM (`guard()` is
 // Summer's AccountGuard).

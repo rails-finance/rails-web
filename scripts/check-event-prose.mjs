@@ -106,6 +106,7 @@ const FAMILIES = {
         "components/trove/use-trove-explanation-items.tsx",
         "lib/liquity/trove-page-words.tsx",
         "lib/liquity/trove-card-tips.ts",
+        "components/trove/TroveFirstView.tsx",
       ],
     },
     faq: { file: "lib/shared/faq-urls.ts", table: "export const FAQ_URLS" },
@@ -318,7 +319,12 @@ const FAMILIES = {
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/aave-v3/aave-v3-position-explanation.tsx"],
+      readers: [
+        "components/protocol/aave-v3/aave-v3-position-explanation.tsx",
+        // The first view's headings and tips.
+        "components/protocol/aave-v3/aave-v3-first-view.tsx",
+        "components/protocol/aave-v3/aave-v3-first-view-map.tsx",
+      ],
     },
     faq: null,
     noProse: [

@@ -1254,7 +1254,7 @@
           [832, 131]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 143],
         "anchor": "start",
         "bridges": [[782, 151]],
@@ -1272,7 +1272,7 @@
           [832, 675]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 687],
         "anchor": "start",
         "bridges": [
@@ -1307,7 +1307,7 @@
           [512, 489]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 415],
         "anchor": "start",
         "bridges": [
@@ -1401,7 +1401,7 @@
         "group": null
       },
       {
-        "text": "Gas deposit",
+        "text": "Liquidation reserve",
         "at": [832, 221],
         "anchor": "middle",
         "group": null,
@@ -2673,7 +2673,7 @@
           [832, 131]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 143],
         "anchor": "start",
         "bridges": [[782, 151]],
@@ -2691,7 +2691,7 @@
           [832, 403]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 415],
         "anchor": "start",
         "bridges": [
@@ -2712,7 +2712,7 @@
           [832, 675]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 687],
         "anchor": "start",
         "bridges": [
@@ -2790,7 +2790,7 @@
         "group": null
       },
       {
-        "text": "Gas deposit",
+        "text": "Liquidation reserve",
         "at": [832, 221],
         "anchor": "middle",
         "group": null,
@@ -4062,7 +4062,7 @@
           [832, 131]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 143],
         "anchor": "start",
         "bridges": [[782, 151]],
@@ -4080,7 +4080,7 @@
           [832, 403]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 415],
         "anchor": "start",
         "bridges": [
@@ -4101,7 +4101,7 @@
           [832, 675]
         ],
         "way": "two",
-        "label": "",
+        "label": "liquidation reserve",
         "labelAt": [580, 687],
         "anchor": "start",
         "bridges": [
@@ -4192,7 +4192,7 @@
         "group": null
       },
       {
-        "text": "Gas deposit",
+        "text": "Liquidation reserve",
         "at": [832, 221],
         "anchor": "middle",
         "group": null,

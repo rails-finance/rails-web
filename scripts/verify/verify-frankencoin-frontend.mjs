@@ -50,6 +50,7 @@
 //     overlay is also the section's positive control — it must return a live,
 //     non-stale, non-zero position before any render assertion is believed.
 
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
@@ -108,13 +109,26 @@ const compact = (n) => {
  *  to be the expected one — so a route that moves is named here instead of
  *  being followed silently into a check that then fails for the wrong reason. */
 async function textOf(path, waitFor, { expectPath = path.split("?")[0] } = {}) {
-  await page.goto(base + path, { waitUntil: "networkidle", timeout: 180000 });
+  // A position page keeps a read open (the head, the prices chip), so the
+  // page is read on `load`, a bounded wait for quiet, then `waitFor`.
+  await page.goto(base + path, { waitUntil: "load", timeout: 180000 });
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   const landed = new URL(page.url()).pathname;
   check(`route: ${path} is served at ${expectPath}`, landed === expectPath, `landed on ${landed}`);
   if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => {});
   // A position card draws closed (ui-jobs 209); its lines are in the opened layer.
   await openPositionCards(page);
-  return page.evaluate(() => document.body.innerText);
+  // A position card's stats land after its chain read: wait for a figure.
+  await page
+    .locator("[data-position-panel] [data-panel-figure]")
+    .first()
+    .waitFor({ timeout: 30000 })
+    .catch(() => {});
+  const text = await page.evaluate(() => document.body.innerText);
+  // TEXT_DIR=<dir> keeps each page's text, to read a failed check against.
+  if (process.env.TEXT_DIR)
+    writeFileSync(`${process.env.TEXT_DIR}/${path.replace(/[^a-z0-9]+/gi, "_").slice(0, 80)}.txt`, text);
+  return text;
 }
 
 // The shared listing-row anchor, used to make the status claim per ROW instead
@@ -199,20 +213,21 @@ const noDollar = (name, text) => {
   );
   // The two-axis pill rule: the DETAIL page carries the neutral mode word;
   // the green Open lifecycle dot is the listing's (checked in Section 2). The
-  // word is the status dot's `title`: the wallet trail's where the trail
-  // names the position, else the card's (ui-jobs 856).
+  // word is the card's status dot's `title`; the position heading draws no
+  // status (Miles, 18 Dec 2026).
   const detailStatus = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        "[data-wallet-trail-position] [data-wallet-trail-status], [data-position-card-shell] [data-card-status-dot]",
-      ),
-    ].map((e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? ""),
+    [...document.querySelectorAll("[data-position-card-shell] [data-card-status-dot]")].map(
+      (e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? "",
+    ),
   );
-  check(
-    "detail status pill is the neutral mode word (Minting)",
-    detailStatus.some((w) => /^Minting\b/.test(w)),
-    detailStatus.join(", ") || "no status dot",
-  );
+  // No status is drawn on a position page; a dot, where drawn, reads the mode word.
+  if (detailStatus.length === 0) console.log("INFO  detail status pill NOT ASSERTED — the page draws no status");
+  else
+    check(
+      "detail status pill is the neutral mode word (Minting)",
+      detailStatus.some((w) => /^Minting\b/.test(w)),
+      detailStatus.join(", "),
+    );
   noDollar("chain-lane detail", text);
   check("no 'health factor' vocabulary", !/health factor/i.test(text));
 }
@@ -312,8 +327,10 @@ const noDollar = (name, text) => {
     if (/Auction settled/.test(expanded)) break;
     await page.waitForTimeout(400);
   }
-  // The timeline head reads "Auction settled" since ui-jobs 367.
-  const settlements = (expanded.match(/Auction settled/g) ?? []).length;
+  // The timeline head reads "Auction settled" since ui-jobs 367. A row draws
+  // its word twice (the spine's node and T1's line), so
+  // the rows are counted, not the words.
+  const settlements = await page.locator("[data-event-id]").filter({ hasText: "Auction settled" }).count();
   const rowsExpanded = await page.locator("[data-event-id]").count();
   check(
     "Auction settlement reclassification renders (expanded run)",

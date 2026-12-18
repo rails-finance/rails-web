@@ -98,16 +98,14 @@ const rowsOf = (j) => (Array.isArray(j) ? j : (j?.data ?? j?.rows ?? []));
 
 const body = async (page) => (await page.evaluate(() => document.body.textContent ?? "")).replace(/\s+/g, " ");
 
-/** The lifecycle badge's words (ui-jobs 856): the wallet trail's status dot
- *  where the trail names the position, else the card's status dot (C6). Each
- *  dot's `title` leads with the word in Title case. */
+/** The lifecycle badge's words: the card's status dot (C6); the position
+ *  heading draws no status (Miles, 18 Dec 2026). Each dot's `title` leads
+ *  with the word in Title case. */
 const badge = (page) =>
   page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        "[data-wallet-trail-position] [data-wallet-trail-status], [data-position-card-shell] [data-card-status-dot]",
-      ),
-    ].map((e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? ""),
+    [...document.querySelectorAll("[data-position-card-shell] [data-card-status-dot]")].map(
+      (e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? "",
+    ),
   );
 
 /** The page's own words, whitespace-flattened, in one of two states.
@@ -324,17 +322,18 @@ for (const spec of ROSTER) {
                 `served open, page said ${said ?? "nothing"}`,
               );
             }
-            // A page that draws no status dot at all passes no badge check:
-            // the words must be read before their absence of "Closed" counts.
-            check(
-              label(`2. ${spec.id(subject)} draws a status and no closed badge, ${when}`),
-              words.length > 0 && !spec.badgeClosed(words),
-              words.length === 0
-                ? "no status dot drawn, so no badge to read"
-                : spec.badgeClosed(words)
+            // A position page draws no status (Miles, 18 Dec 2026): the heading
+            // has none and the card leaves it to the heading. Where a dot is
+            // drawn, it must not read Closed on a served-open position.
+            if (words.length === 0) info(label(`2. ${spec.id(subject)} NOT ASSERTED`), "the page draws no status");
+            else
+              check(
+                label(`2. ${spec.id(subject)} draws no closed badge, ${when}`),
+                !spec.badgeClosed(words),
+                spec.badgeClosed(words)
                   ? `Closed badge on a served-open position (${words.join(", ")})`
                   : `no closed badge (${words.join(", ")})`,
-            );
+              );
           }
           await ctx.close();
         }
@@ -355,12 +354,14 @@ for (const spec of ROSTER) {
           `served closed, page said ${spec.said(text) ?? "nothing"} — without this, check 1 passes on a page that never says "closed"`,
         );
         // Without this, check 2 passes on a page whose badge reader never
-        // finds "Closed" at all.
-        check(
-          label(`3. a served-CLOSED position draws the closed badge (${spec.id(closed)})`),
-          spec.badgeClosed(closedWords),
-          `served closed, badge read ${closedWords.join(", ") || "nothing"}`,
-        );
+        // finds "Closed" at all; with no status drawn there is no reader to test.
+        if (closedWords.length === 0) info(label("3. badge NOT ASSERTED"), "the page draws no status");
+        else
+          check(
+            label(`3. a served-CLOSED position draws the closed badge (${spec.id(closed)})`),
+            spec.badgeClosed(closedWords),
+            `served closed, badge read ${closedWords.join(", ")}`,
+          );
         await ctx.close();
       }
     } finally {

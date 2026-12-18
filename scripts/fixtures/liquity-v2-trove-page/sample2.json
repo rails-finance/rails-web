@@ -1,0 +1,2084 @@
+{
+  "capturedAt": "2026-12-14T05:49Z",
+  "source": "production api, read-only",
+  "collateralType": "WETH",
+  "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+  "troves": {
+    "success": true,
+    "data": [
+      {
+        "id": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+        "owner": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "lastOwner": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "ownerEns": null,
+        "status": "open",
+        "isZombie": false,
+        "collateralType": "WETH",
+        "assetType": "BOLD",
+        "protocolId": "liquity-v2",
+        "debt": {
+          "current": 26853.03,
+          "currentRaw": "26853029370271045346875",
+          "peak": 26872.45,
+          "peakRaw": "26872453156394797246208"
+        },
+        "collateral": {
+          "amount": 25.76,
+          "amountRaw": "25758889520190104709",
+          "valueUsd": 37589.174710127816,
+          "symbol": "WETH",
+          "peakAmount": 25.76,
+          "peakAmountRaw": "25758889520190104709"
+        },
+        "metrics": { "collateralRatio": 139.98113282422705, "interestRate": 0.51 },
+        "activity": {
+          "createdAt": 1795127267,
+          "lastActivityAt": 1797062999,
+          "lifetimeDays": 22,
+          "transactionCount": "14",
+          "redemptionCount": 0
+        },
+        "batch": { "isMember": false, "manager": null, "interestRate": 0, "managementFee": 0 }
+      }
+    ],
+    "pagination": { "total": 1, "page": 1, "limit": 100 }
+  },
+  "timeline": {
+    "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+    "collateralType": "WETH",
+    "owner": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+    "events": [
+      {
+        "id": "0x208e8f974f2a0c3979472827a44503a5fd037ad8e4dbcc9fdf8001f74cae9caa_4",
+        "txHash": "0x208e8f974f2a0c3979472827a44503a5fd037ad8e4dbcc9fdf8001f74cae9caa",
+        "blockNumber": 26612865,
+        "timestamp": 1797062999,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTroveInterestRate",
+        "actionLabel": "Adjust Interest Rate",
+        "flows": [],
+        "gas": { "gasCostEth": 0.00016316506237728, "gasCostUsd": 0.23810188057529336 },
+        "etherscanUrl": "https://etherscan.io/tx/0x208e8f974f2a0c3979472827a44503a5fd037ad8e4dbcc9fdf8001f74cae9caa",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTroveInterestRate",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1459.27,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26838.52,
+              "coll": 25.7589,
+              "stake": 25.76,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.76792806680254,
+              "collateralInUsd": 37511.64045267204,
+              "raw": {
+                "debt": "26838517942931250631770",
+                "coll": "25758889520190104709",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26838517942931250631770" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25758889520190104709" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26853.03,
+              "coll": 25.7589,
+              "stake": 25.76,
+              "annualInterestRate": 0.51,
+              "collateralRatio": 139.98113282422705,
+              "collateralInUsd": 37589.174710127816,
+              "raw": {
+                "debt": "26853029370271045346875",
+                "coll": "25758889520190104709",
+                "annualInterestRate": "5100000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26853029370271045346875" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25758889520190104709" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "5100000000000000"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 0.51,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0,
+              "raw": {
+                "annualInterestRate": "5100000000000000",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "0"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "5100000000000000"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0137536615759928,
+              "emaUsd": 1.013753661577013,
+              "block": 26612865,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "986432935241278235",
+              "emaRaw": "986432935240285614"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x10549e2dc519970f5ad5b3b14db395680f783998543fade2f5da2cef2a1f6046_2",
+        "txHash": "0x10549e2dc519970f5ad5b3b14db395680f783998543fade2f5da2cef2a1f6046",
+        "blockNumber": 26579213,
+        "timestamp": 1796657015,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "19700000000000000",
+            "amountFormatted": 0.0197,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.00051235864218396, "gasCostUsd": 0.7461273962668136 },
+        "etherscanUrl": "https://etherscan.io/tx/0x10549e2dc519970f5ad5b3b14db395680f783998543fade2f5da2cef2a1f6046",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1456.26,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26838.51,
+              "coll": 25.7392,
+              "stake": 25.74,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.66115348376076,
+              "collateralInUsd": 37482.972954270845,
+              "raw": {
+                "debt": "26838510222263924580606",
+                "coll": "25739203819558902956",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26838510222263924580606" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25739203819558902956" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26838.52,
+              "coll": 25.7589,
+              "stake": 25.76,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.76792806680254,
+              "collateralInUsd": 37511.64045267204,
+              "raw": {
+                "debt": "26838517942931250631770",
+                "coll": "25758889520190104709",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26838517942931250631770" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25758889520190104709" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0.0197,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "19685700631201753"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "19685700631201753"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0076230110053181,
+              "emaUsd": 1.007623011005409,
+              "block": 26579213,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "992434659667297026",
+              "emaRaw": "992434659667207563"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xef6477deb176dec724455ad6541b7d71551209f56cd01ec15c632107da70c996_2",
+        "txHash": "0xef6477deb176dec724455ad6541b7d71551209f56cd01ec15c632107da70c996",
+        "blockNumber": 26579195,
+        "timestamp": 1796656799,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "19800000000000000",
+            "amountFormatted": 0.0198,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.00051135705327442, "gasCostUsd": 0.7446688224014069 },
+        "etherscanUrl": "https://etherscan.io/tx/0xef6477deb176dec724455ad6541b7d71551209f56cd01ec15c632107da70c996",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1456.26,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26838.45,
+              "coll": 25.7194,
+              "stake": 25.72,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.2505792042213,
+              "collateralInUsd": 37372.69074493934,
+              "raw": {
+                "debt": "26838445454599878310255",
+                "coll": "25719437417946391837",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26838445454599878310255" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25719437417946391837" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26838.51,
+              "coll": 25.7392,
+              "stake": 25.74,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.66115348376076,
+              "collateralInUsd": 37482.972954270845,
+              "raw": {
+                "debt": "26838510222263924580606",
+                "coll": "25739203819558902956",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26838510222263924580606" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25739203819558902956" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0.0198,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "19766401612511119"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "19766401612511119"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0076230110053181,
+              "emaUsd": 1.0076230110054347,
+              "block": 26579195,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "992434659667297026",
+              "emaRaw": "992434659667182220"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x5c92f55a1b2f48803112fff2aa4865af122d01a26a9fe92574331e8fb6ded77e_2",
+        "txHash": "0x5c92f55a1b2f48803112fff2aa4865af122d01a26a9fe92574331e8fb6ded77e",
+        "blockNumber": 26579045,
+        "timestamp": 1796654987,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "20300000000000000",
+            "amountFormatted": 0.0203,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.00046086404912551, "gasCostUsd": 0.6696775401241832 },
+        "etherscanUrl": "https://etherscan.io/tx/0x5c92f55a1b2f48803112fff2aa4865af122d01a26a9fe92574331e8fb6ded77e",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1453.09129969,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26838.33,
+              "coll": 25.6991,
+              "stake": 25.7,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.72239037654708,
+              "collateralInUsd": 37499.1599127407,
+              "raw": {
+                "debt": "26838332647818105713750",
+                "coll": "25699141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26838332647818105713750" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25699141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26838.45,
+              "coll": 25.7194,
+              "stake": 25.72,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.2505792042213,
+              "collateralInUsd": 37372.69074493934,
+              "raw": {
+                "debt": "26838445454599878310255",
+                "coll": "25719437417946391837",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26838445454599878310255" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25719437417946391837" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0.0203,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "20295505653908906"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "20295505653908906"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0076230110053181,
+              "emaUsd": 1.007623011006263,
+              "block": 26579045,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "992434659667297026",
+              "emaRaw": "992434659666366620"
+            }
+          }
+        }
+      },
+      {
+        "id": "nochange-run-26578782-26578782",
+        "txHash": "0xb44ecb8ca5a1880f0b4e456a46f82afe329b4de2257832b4e22376ba85456dd6",
+        "blockNumber": 26578782,
+        "timestamp": 1796651831,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [],
+        "gas": { "gasCostEth": 6.341532595105e-5, "gasCostUsd": 0.09253310701473412 },
+        "etherscanUrl": "https://etherscan.io/tx/0xb44ecb8ca5a1880f0b4e456a46f82afe329b4de2257832b4e22376ba85456dd6",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1459.16,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26838.33,
+              "coll": 25.6991,
+              "stake": 25.7,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.72239037654708,
+              "collateralInUsd": 37499.1599127407,
+              "raw": {
+                "debt": "26838332647818105713750",
+                "coll": "25699141912292482931",
+                "annualInterestRate": "42000000010000001"
+              }
+            },
+            "stateAfter": {
+              "debt": 26838.33,
+              "coll": 25.6991,
+              "stake": 25.7,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 139.72239037654708,
+              "collateralInUsd": 37499.1599127407,
+              "raw": {
+                "debt": "26838332647818105713750",
+                "coll": "25699141912292482931",
+                "annualInterestRate": "42000000010000001"
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0
+            },
+            "noChangeRun": {
+              "count": 1,
+              "firstTimestamp": 1796651831,
+              "lastTimestamp": 1796651831,
+              "firstBlock": 26578782,
+              "lastBlock": 26578782,
+              "totalDebtChange": 0,
+              "totalGasEth": 6.341532595105e-5,
+              "totalGasUsd": 0.09253310701473412
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0076230110053181,
+              "emaUsd": 1.007623011041458,
+              "block": 26578782,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "992434659667297026",
+              "emaRaw": "992434659631701955"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xf63c823bcae1ce37db16300dbe971e0b22db42296bb6156aa68e2804c078e201_2",
+        "txHash": "0xf63c823bcae1ce37db16300dbe971e0b22db42296bb6156aa68e2804c078e201",
+        "blockNumber": 26567098,
+        "timestamp": 1796511275,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "100000000000000000",
+            "amountFormatted": 0.1,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.00023652992495682, "gasCostUsd": 0.31452222672128916 },
+        "etherscanUrl": "https://etherscan.io/tx/0xf63c823bcae1ce37db16300dbe971e0b22db42296bb6156aa68e2804c078e201",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1329.7354522,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26831.11,
+              "coll": 25.5971,
+              "stake": 25.6,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 133.6281408727025,
+              "collateralInUsd": 35853.916676548084,
+              "raw": {
+                "debt": "26831112400720612642485",
+                "coll": "25597141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26831112400720612642485" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25597141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26833.31,
+              "coll": 25.6971,
+              "stake": 25.7,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 127.34322048105359,
+              "collateralInUsd": 34170.40062098982,
+              "raw": {
+                "debt": "26833309611542115347181",
+                "coll": "25697141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26833309611542115347181" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25697141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0.1,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "100000000000000000"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "100000000000000000"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0095667522492295,
+              "emaUsd": 1.0098533696477368,
+              "block": 26567098,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "990523903220945348",
+              "emaRaw": "990242771927201851"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xb8770824aa1dd56ecf77f6b8e8f9662bc5e1694f416bf65d6dca549ae85ddb18_2",
+        "txHash": "0xb8770824aa1dd56ecf77f6b8e8f9662bc5e1694f416bf65d6dca549ae85ddb18",
+        "blockNumber": 26561985,
+        "timestamp": 1796449787,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "557000000000000064",
+            "amountFormatted": 0.557,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.000324181267816663, "gasCostUsd": 0.45408070183079985 },
+        "etherscanUrl": "https://etherscan.io/tx/0xb8770824aa1dd56ecf77f6b8e8f9662bc5e1694f416bf65d6dca549ae85ddb18",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1400.7,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26830.88,
+              "coll": 25.0401,
+              "stake": 25.04,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 129.32700650793947,
+              "collateralInUsd": 34699.578900429515,
+              "raw": {
+                "debt": "26830883848146043538241",
+                "coll": "25040141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26830883848146043538241" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25040141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26831.11,
+              "coll": 25.5971,
+              "stake": 25.6,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 133.6281408727025,
+              "collateralInUsd": 35853.916676548084,
+              "raw": {
+                "debt": "26831112400720612642485",
+                "coll": "25597141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26831112400720612642485" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25597141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0.557,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "557000000000000000"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "557000000000000000"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0018716444671028,
+              "emaUsd": 1.0018692798400273,
+              "block": 26561985,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "998131852041687024",
+              "emaRaw": "998134207847628773"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2e0ffdd75c29bf965ef62ec0c28d66ee4fa15d731298e9b1197528abe74af8b4_13",
+        "txHash": "0x2e0ffdd75c29bf965ef62ec0c28d66ee4fa15d731298e9b1197528abe74af8b4",
+        "blockNumber": 26561453,
+        "timestamp": 1796443391,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0x6440f144b7e50d6a8439336510312d2f54beb01d",
+            "tokenSymbol": "BOLD",
+            "tokenDecimals": 18,
+            "amount": "41570000000000000000",
+            "amountFormatted": 41.57,
+            "direction": "out"
+          },
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "30000000000000000",
+            "amountFormatted": 0.03,
+            "direction": "in",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.00100446144966944, "gasCostUsd": 1.3919405667638862 },
+        "etherscanUrl": "https://etherscan.io/tx/0x2e0ffdd75c29bf965ef62ec0c28d66ee4fa15d731298e9b1197528abe74af8b4",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1385.75807685,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26872.24,
+              "coll": 25.0701,
+              "stake": 25.07,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 130.2593285829318,
+              "collateralInUsd": 35003.59398968925,
+              "raw": {
+                "debt": "26872235847126776275213",
+                "coll": "25070141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26872235847126776275213" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25070141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26830.88,
+              "coll": 25.0401,
+              "stake": 25.04,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 129.32700650793947,
+              "collateralInUsd": 34699.578900429515,
+              "raw": {
+                "debt": "26830883848146043538241",
+                "coll": "25040141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26830883848146043538241" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25040141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": -41.57,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": -0.03,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "-41569308248753707967",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "-30000000000000000"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "-41569308248753707967"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "-30000000000000000"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0009690810022391,
+              "emaUsd": 1.0010785501368178,
+              "block": 26561453,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "999031857206549506",
+              "emaRaw": "998922611880286129"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x32b1943a90d5b355034a20e15c3b2c9022c2eff0adc8df22af3659fa3438ab92_2",
+        "txHash": "0x32b1943a90d5b355034a20e15c3b2c9022c2eff0adc8df22af3659fa3438ab92",
+        "blockNumber": 26560950,
+        "timestamp": 1796437319,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "1900000000000000000",
+            "amountFormatted": 1.9,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.002651834188952949, "gasCostUsd": 3.7025609030386955 },
+        "etherscanUrl": "https://etherscan.io/tx/0x32b1943a90d5b355034a20e15c3b2c9022c2eff0adc8df22af3659fa3438ab92",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1396.2264,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26835.92,
+              "coll": 23.1701,
+              "stake": 23.17,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 148.58360459997877,
+              "collateralInUsd": 39873.777332526486,
+              "raw": {
+                "debt": "26835920046411487534245",
+                "coll": "23170141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26835920046411487534245" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "23170141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26872.24,
+              "coll": 25.0701,
+              "stake": 25.07,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 130.2593285829318,
+              "collateralInUsd": 35003.59398968925,
+              "raw": {
+                "debt": "26872235847126776275213",
+                "coll": "25070141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26872235847126776275213" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "25070141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 1.9,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "1900000000000000000"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "1900000000000000000"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.0018873171016887,
+              "emaUsd": 1.0019153534440572,
+              "block": 26560950,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "998116238154258413",
+              "emaRaw": "998088308121566089"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xc206034d3ee7546c1140716fc4b849ad69b9e7bc8727cf03af8b3e71fbf6472d_4",
+        "txHash": "0xc206034d3ee7546c1140716fc4b849ad69b9e7bc8727cf03af8b3e71fbf6472d",
+        "blockNumber": 26476532,
+        "timestamp": 1795421219,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTroveInterestRate",
+        "actionLabel": "Adjust Interest Rate",
+        "flows": [],
+        "gas": { "gasCostEth": 7.6840857304642e-5, "gasCostUsd": 0.1322363603038712 },
+        "etherscanUrl": "https://etherscan.io/tx/0xc206034d3ee7546c1140716fc4b849ad69b9e7bc8727cf03af8b3e71fbf6472d",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTroveInterestRate",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1720.91208951,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26803.09,
+              "coll": 23.1701,
+              "stake": 23.17,
+              "annualInterestRate": 4.8,
+              "collateralRatio": 140.8153030821929,
+              "collateralInUsd": 37742.84628161941,
+              "raw": {
+                "debt": "26803085641614658317929",
+                "coll": "23170141912292482931",
+                "annualInterestRate": "48000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26803085641614658317929" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "23170141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "48000000000000000"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26835.92,
+              "coll": 23.1701,
+              "stake": 23.17,
+              "annualInterestRate": 4.2,
+              "collateralRatio": 148.58360459997877,
+              "collateralInUsd": 39873.777332526486,
+              "raw": {
+                "debt": "26835920046411487534245",
+                "coll": "23170141912292482931",
+                "annualInterestRate": "42000000010000001"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26835920046411487534245" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "23170141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.2,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 23.59,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0,
+              "raw": {
+                "annualInterestRate": "42000000010000001",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "23592113402709707013",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "0"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "42000000010000001"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "23592113402709707013"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 1.001449116264777,
+              "emaUsd": 1.0014497153851614,
+              "block": 26476532,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "998552980634520946",
+              "emaRaw": "998552383247117001"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x13d1f4fa6e9d022519c0edebea0209042d3c24fb59b2854fbc199fb6eab216ef_2",
+        "txHash": "0x13d1f4fa6e9d022519c0edebea0209042d3c24fb59b2854fbc199fb6eab216ef",
+        "blockNumber": 26457713,
+        "timestamp": 1795194671,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTrove",
+        "actionLabel": "Adjust Trove",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "2790000000000000000",
+            "amountFormatted": 2.79,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.001173490018393, "gasCostUsd": 1.911548645013868 },
+        "etherscanUrl": "https://etherscan.io/tx/0x13d1f4fa6e9d022519c0edebea0209042d3c24fb59b2854fbc199fb6eab216ef",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1628.94325052,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26800.49,
+              "coll": 20.3801,
+              "stake": 20.38,
+              "annualInterestRate": 4.8,
+              "collateralRatio": 133.21527463045865,
+              "collateralInUsd": 35702.34020479221,
+              "raw": {
+                "debt": "26800485382649313420160",
+                "coll": "20380141912292482931",
+                "annualInterestRate": "48000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26800485382649313420160" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "20380141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "48000000000000000"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26803.09,
+              "coll": 23.1701,
+              "stake": 23.17,
+              "annualInterestRate": 4.8,
+              "collateralRatio": 140.8153030821929,
+              "collateralInUsd": 37742.84628161941,
+              "raw": {
+                "debt": "26803085641614658317929",
+                "coll": "23170141912292482931",
+                "annualInterestRate": "48000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26803085641614658317929" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "23170141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "48000000000000000"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.8,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 0,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 2.79,
+              "raw": {
+                "annualInterestRate": "48000000000000000",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "0",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "2790000000000000000"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "48000000000000000"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "2790000000000000000"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 0.9995902833451963,
+              "emaUsd": 0.9995894770347769,
+              "block": 26457713,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "1000409884591347410",
+              "emaRaw": "1000410691563541662"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x44ed9233c1f739e07ce69396fbc39c92a9d9409007ace9cbf63a5d4157f12ccd_4",
+        "txHash": "0x44ed9233c1f739e07ce69396fbc39c92a9d9409007ace9cbf63a5d4157f12ccd",
+        "blockNumber": 26452422,
+        "timestamp": 1795130927,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTroveInterestRate",
+        "actionLabel": "Adjust Interest Rate",
+        "flows": [],
+        "gas": { "gasCostEth": 9.6768072948447e-5, "gasCostUsd": 0.1695202455525484 },
+        "etherscanUrl": "https://etherscan.io/tx/0x44ed9233c1f739e07ce69396fbc39c92a9d9409007ace9cbf63a5d4157f12ccd",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTroveInterestRate",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1751.82,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26777.07,
+              "coll": 20.3801,
+              "stake": 20.38,
+              "annualInterestRate": 0.8,
+              "collateralRatio": 133.33174509000222,
+              "collateralInUsd": 35702.34020479221,
+              "raw": {
+                "debt": "26777074117414609894335",
+                "coll": "20380141912292482931",
+                "annualInterestRate": "8000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26777074117414609894335" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "20380141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "8000000000000000"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26800.49,
+              "coll": 20.3801,
+              "stake": 20.38,
+              "annualInterestRate": 4.8,
+              "collateralRatio": 133.21527463045865,
+              "collateralInUsd": 35702.34020479221,
+              "raw": {
+                "debt": "26800485382649313420160",
+                "coll": "20380141912292482931",
+                "annualInterestRate": "48000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26800485382649313420160" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "20380141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "48000000000000000"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 4.8,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 23.41,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0,
+              "raw": {
+                "annualInterestRate": "48000000000000000",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "23410042537255242053",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "0"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "48000000000000000"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "23410042537255242053"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 0.9990030704959874,
+              "emaUsd": 0.9990033985244658,
+              "block": 26452422,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "1000997924364254032",
+              "emaRaw": "1000997595680861661"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xb8556d88925731243f460c4e4cdab095bf2eb23be98e3a45a96f85fea3c26af7_4",
+        "txHash": "0xb8556d88925731243f460c4e4cdab095bf2eb23be98e3a45a96f85fea3c26af7",
+        "blockNumber": 26452407,
+        "timestamp": 1795130747,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "adjustTroveInterestRate",
+        "actionLabel": "Adjust Interest Rate",
+        "flows": [],
+        "gas": { "gasCostEth": 0.000116942780612112, "gasCostUsd": 0.20486270193191003 },
+        "etherscanUrl": "https://etherscan.io/tx/0xb8556d88925731243f460c4e4cdab095bf2eb23be98e3a45a96f85fea3c26af7",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "adjustTroveInterestRate",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1751.82,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 26753.57,
+              "coll": 20.3801,
+              "stake": 20.38,
+              "annualInterestRate": 5.5,
+              "collateralRatio": 133.20894075904081,
+              "collateralInUsd": 35638.142757768495,
+              "raw": {
+                "debt": "26753566656035250583323",
+                "coll": "20380141912292482931",
+                "annualInterestRate": "55000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26753566656035250583323" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "20380141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "55000000000000000"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26777.07,
+              "coll": 20.3801,
+              "stake": 20.38,
+              "annualInterestRate": 0.8,
+              "collateralRatio": 133.33174509000222,
+              "collateralInUsd": 35702.34020479221,
+              "raw": {
+                "debt": "26777074117414609894335",
+                "coll": "20380141912292482931",
+                "annualInterestRate": "8000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26777074117414609894335" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "20380141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "8000000000000000"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 0.8,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 23.35,
+              "debtChangeFromOperation": 0,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 0,
+              "raw": {
+                "annualInterestRate": "8000000000000000",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "23345087182949964648",
+                "debtChangeFromOperation": "0",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "0"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "8000000000000000"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "23345087182949964648"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "0"
+                }
+              }
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 0.9990030704959874,
+              "emaUsd": 0.9990034743093101,
+              "block": 26452407,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "1000997924364254032",
+              "emaRaw": "1000997519744742347"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x5919654d6932b66df13e2661d754d2cf6743bc41487098991ca9e3a5042554f2_14",
+        "txHash": "0x5919654d6932b66df13e2661d754d2cf6743bc41487098991ca9e3a5042554f2",
+        "blockNumber": 26452119,
+        "timestamp": 1795127267,
+        "wallet": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "protocol": "liquity-v2-troves",
+        "actionType": "openTrove",
+        "actionLabel": "Open Trove",
+        "flows": [
+          {
+            "token": "0x6440f144b7e50d6a8439336510312d2f54beb01d",
+            "tokenSymbol": "BOLD",
+            "tokenDecimals": 18,
+            "amount": "26730190000000000327680",
+            "amountFormatted": 26730.19,
+            "direction": "in"
+          },
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "20380100000000000000",
+            "amountFormatted": 20.3801,
+            "direction": "out",
+            "counterparty": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a"
+          }
+        ],
+        "gas": { "gasCostEth": 0.0003514059867896, "gasCostUsd": 0.6144931069193699 },
+        "etherscanUrl": "https://etherscan.io/tx/0x5919654d6932b66df13e2661d754d2cf6743bc41487098991ca9e3a5042554f2",
+        "context": {
+          "protocol": "liquity-v2-troves",
+          "data": {
+            "eventType": "trove",
+            "operation": "openTrove",
+            "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+            "collateralType": "WETH",
+            "collateralPrice": 1748.67,
+            "protocolName": "liquity-v2",
+            "assetType": "BOLD",
+            "stateBefore": {
+              "debt": 0,
+              "coll": 0,
+              "stake": 0,
+              "annualInterestRate": 0,
+              "collateralRatio": 0,
+              "collateralInUsd": 0,
+              "raw": { "debt": "0", "coll": "0", "annualInterestRate": "0" },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "0" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "0" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "0"
+                }
+              }
+            },
+            "stateAfter": {
+              "debt": 26753.57,
+              "coll": 20.3801,
+              "stake": 20.38,
+              "annualInterestRate": 5.5,
+              "collateralRatio": 133.20894075904081,
+              "collateralInUsd": 35638.142757768495,
+              "raw": {
+                "debt": "26753566656035250583323",
+                "coll": "20380141912292482931",
+                "annualInterestRate": "55000000000000000"
+              },
+              "origin": {
+                "debt": { "event": "TroveUpdated", "param": "_debt", "scale": 18, "raw": "26753566656035250583323" },
+                "coll": { "event": "TroveUpdated", "param": "_coll", "scale": 18, "raw": "20380141912292482931" },
+                "annualInterestRate": {
+                  "event": "TroveUpdated",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "55000000000000000"
+                }
+              }
+            },
+            "isInBatch": false,
+            "isZombieTrove": false,
+            "blockGrouping": { "isGrouped": false, "sameBlockCount": 1, "sameBlockIndex": 1 },
+            "troveOperation": {
+              "annualInterestRate": 5.5,
+              "debtIncreaseFromRedist": 0,
+              "debtIncreaseFromUpfrontFee": 23.38,
+              "debtChangeFromOperation": 26730.19,
+              "collIncreaseFromRedist": 0,
+              "collChangeFromOperation": 20.3801,
+              "raw": {
+                "annualInterestRate": "55000000000000000",
+                "debtIncreaseFromRedist": "0",
+                "debtIncreaseFromUpfrontFee": "23376656035250583323",
+                "debtChangeFromOperation": "26730190000000000000000",
+                "collIncreaseFromRedist": "0",
+                "collChangeFromOperation": "20380141912292482931"
+              },
+              "origin": {
+                "annualInterestRate": {
+                  "event": "TroveOperation",
+                  "param": "_annualInterestRate",
+                  "scale": 16,
+                  "raw": "55000000000000000"
+                },
+                "debtIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "debtIncreaseFromUpfrontFee": {
+                  "event": "TroveOperation",
+                  "param": "_debtIncreaseFromUpfrontFee",
+                  "scale": 18,
+                  "raw": "23376656035250583323"
+                },
+                "debtChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_debtChangeFromOperation",
+                  "scale": 18,
+                  "raw": "26730190000000000000000"
+                },
+                "collIncreaseFromRedist": {
+                  "event": "TroveOperation",
+                  "param": "_collIncreaseFromRedist",
+                  "scale": 18,
+                  "raw": "0"
+                },
+                "collChangeFromOperation": {
+                  "event": "TroveOperation",
+                  "param": "_collChangeFromOperation",
+                  "scale": 18,
+                  "raw": "20380141912292482931"
+                }
+              }
+            },
+            "transfer": {
+              "transferType": "mint",
+              "fromAddress": "0x0000000000000000000000000000000000000000",
+              "toAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+            },
+            "actorRole": "owner",
+            "actorAddress": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+            "boldPrice": {
+              "usd": 0.9990030704959874,
+              "emaUsd": 0.9990255295818434,
+              "block": 26452119,
+              "source": "curve-usdc-bold",
+              "pool": "0xefc6516323fbd28e80b85a497b65a86243a54b3e",
+              "tokenIndex": 0,
+              "quoteSymbol": "USDC",
+              "lastPriceRaw": "1000997924364254032",
+              "emaRaw": "1000975420937004894"
+            }
+          }
+        }
+      }
+    ],
+    "totalEvents": 13,
+    "pagination": { "limit": 1000, "offset": 0, "hasMore": false }
+  },
+  "prices": {
+    "success": true,
+    "data": { "weth": 1475.20448339, "reth": 1686.387395679459, "wsteth": 1844.8280786418577 }
+  }
+}

@@ -83,6 +83,11 @@ function spine(d: AlchemixV2Context, a: Amount | null): SpineTokenRow[] {
       address: a.address,
       direction: toward,
       value: a.shares ? `${formatCompactTitled(a.value).display} shares` : a.value,
+      ...(d.eventType === "deposit" || d.eventType === "withdraw"
+        ? { side: "collateral" as const }
+        : d.eventType === "mint" || d.eventType === "burn" || d.eventType === "repay"
+          ? { side: "debt" as const }
+          : {}),
     },
   ];
 }

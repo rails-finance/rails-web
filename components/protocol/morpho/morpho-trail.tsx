@@ -1,4 +1,4 @@
-// Morpho's input to the wallet heading's trail (H13.4; ui-jobs 963): its
+// Morpho's input to the wallet heading (ui-jobs 963): its
 // protocol menu leads with the Morpho map of the whole wallet, as Aave V3's
 // does (components/protocol/aave-v3/aave-v3-trail.tsx).
 

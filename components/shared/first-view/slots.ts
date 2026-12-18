@@ -1,0 +1,193 @@
+// The position first view's contract (the decision draft is
+// "the first view is one shell every family fills"). The shell
+// (`FirstView`) owns which parts exist and where; a family hands it a
+// `FirstViewSlots`, the figures and words only. `firstViewFromCard` builds
+// one from the family's position card slots, so a family writes no second
+// builder and the card's receipts come across with its figures.
+
+import type { ReactNode } from "react";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
+import type { PositionCardMetaProps } from "@/components/shared/position-card-meta";
+import type { PositionCardDetailSlots, PositionCardHead, PositionCardStatus } from "@/components/shared/position-card";
+import type { PositionName } from "@/lib/shared/position-name";
+import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
+
+/** The headline row holds three: the glance and two headlines, or three
+ *  headlines where a family has no glance. */
+export const FIRST_VIEW_MAX_HEADLINES = 3;
+export const FIRST_VIEW_MAX_FIGURES = 4;
+
+/** The families' units that are names, capitalised in a sentence. */
+export const FIRST_VIEW_NAMED_UNITS: ReadonlySet<string> = new Set(["Trove"]);
+
+/** Words that explain themselves: a press opens `tip`. `label` names the
+ *  part for a screen reader where `text` is short ("WETH" → "WETH branch"). */
+export interface FirstViewTipped {
+  text: ReactNode;
+  label: string;
+  tip?: string;
+}
+
+export interface FirstViewHeading {
+  /** The protocol's glyph id (`ProtocolIcon`) and its name. */
+  protocol: { icon: string } & FirstViewTipped;
+  /** The market, branch or vault the position sits in. */
+  market: FirstViewTipped | null;
+  /** The position's ID, short; the menu copies the whole of it. */
+  id: FirstViewTipped | null;
+  /** The position's name, which the position heading reads into its segments
+   *  as it reads a card's (`positionSegments`); `market` and `id` lend it
+   *  their tips. */
+  name?: PositionName;
+  /** The status the menu's header states; `null` for a live position. */
+  status: PositionCardStatus | null;
+  /** The ⋯ after the ID (`DetailMenu` with `pill`). */
+  menu: ReactNode;
+}
+
+/** The glance: the position's two sides as bars on one scale, the first the
+ *  whole track, and a mark where the protocol acts (Liquity's Max LTV). */
+export interface FirstViewGlance {
+  label: string;
+  tip?: string;
+  /** The second side as a share of the first, 0 to 1; `null` dims the
+   *  track and draws no bar. */
+  share: number | null;
+  /** The mark's place on the track, 0 to 1; `null` draws none. */
+  mark: number | null;
+}
+
+/** A closed position's outcome, in the glance's place (Miles, 17 Dec 2026):
+ *  how it ended, large, and the day under it. The tone is the position
+ *  card's status tag's (`POSITION_TAG_TONE`): muted for an ending the owner
+ *  chose, danger for a forced exit, caution for a third party's ending. */
+export interface FirstViewOutcome {
+  label: string;
+  tip?: string;
+  /** "Closed", "Liquidated". */
+  word: string;
+  /** The day it ended, as the page says dates ("25 Sep 2025"). */
+  date: string | null;
+  tone: "muted" | "danger" | "caution";
+}
+
+/** A headline: the amount large, its asset beside it, its USD under it. */
+export interface FirstViewHeadline {
+  /** `data-first-view-headline`, and the React key. */
+  hook: string;
+  label: string;
+  tip?: string;
+  value: ReactNode;
+  assets?: ReactNode;
+  /** The USD line; absent or `null` draws none. */
+  usd?: ReactNode | null;
+  /** The amount as the summary says it, where `value` leaves its asset to
+   *  the icon ("25.76 WETH"); absent, `value`. */
+  said?: ReactNode;
+  /** Drawn in the muted ink: a closed position's peak, a past amount. */
+  muted?: boolean;
+}
+
+/** One of the figures beside the summary. */
+export interface FirstViewFigure {
+  label: string;
+  tip?: string;
+  value: ReactNode;
+}
+
+/** The info bar under the headline: the read's block and the price strip at
+ *  the left, the activity counters at the right. */
+export interface FirstViewFoot {
+  readBlock: number | null;
+  /** `at`: a closed position's prices at its closing row, drawn muted. */
+  prices: { assets: LatestPriceAsset[]; reason?: string; subject: string; at?: PricesAt };
+  counters: PositionCardMetaProps | null;
+}
+
+export interface FirstViewSlots {
+  /** The root's `data-<hook>` (the Trove's `trove-first-view`). */
+  hook: string;
+  /** The family's unit, capitalised ("Trove", "Position"), for the shared
+   *  summary. */
+  noun: string;
+  heading: FirstViewHeading;
+  /** `null` where a position has no two sides to compare. */
+  glance: FirstViewGlance | null;
+  /** A closed position's outcome, drawn in the glance's place. */
+  outcome?: FirstViewOutcome | null;
+  /** Up to three, the glance counted. */
+  headlines: FirstViewHeadline[];
+  /** The family's own summary, in place of the shared one
+   *  (`FirstViewSummary`); absent, the shared one. */
+  summary?: ReactNode;
+  /** Up to four. */
+  figures: FirstViewFigure[];
+  /** A line under the summary (the Trove's "Against holding"). */
+  note?: ReactNode;
+  foot: FirstViewFoot;
+  /** The map row (`FirstViewMapRow`). */
+  map: ReactNode;
+}
+
+/** What the card does not hold, for `firstViewFromCard`. */
+export interface FirstViewFromCard extends Omit<FirstViewSlots, "headlines" | "figures" | "heading" | "foot"> {
+  heading: Omit<FirstViewHeading, "status">;
+  foot: Omit<FirstViewFoot, "counters">;
+  /** The card's heads that lead, by id. Absent, its amounts lead. */
+  headlines?: string[];
+  /** The figures, by head or panel-row id, in order. Absent, the heads
+   *  that do not lead, then the panel's rows, column by column. */
+  figures?: string[];
+}
+
+const tipText = (t: ReactNode): string | undefined => (typeof t === "string" ? t : undefined);
+
+/** A head is an amount by its tier, or, unset, by carrying an asset, a USD
+ *  line or a breakdown (`PositionCardHead.tier`). */
+const isAmount = (h: PositionCardHead) =>
+  h.tier ? h.tier === "amount" : h.assets != null || h.usd !== undefined || h.breakdown != null;
+
+const shown = (v: ReactNode | null, unavailable?: true | string): ReactNode =>
+  unavailable ? unavailableWords(unavailable) : (v ?? "—");
+
+/** A first view from the family's position card: its heads lead, its
+ *  measures and panel rows become the figures, its status heads the menu
+ *  and its counters end the info bar. */
+export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstViewFromCard): FirstViewSlots {
+  const { headlines: leadIds, figures: figureIds, heading, foot, ...own } = rest;
+  const room = FIRST_VIEW_MAX_HEADLINES - (rest.glance ? 1 : 0);
+  const lead = (leadIds ? card.heads.filter((h) => leadIds.includes(h.id)) : card.heads.filter(isAmount)).slice(
+    0,
+    room,
+  );
+  const pool: { id: string; figure: FirstViewFigure }[] = [
+    ...card.heads
+      .filter((h) => !lead.includes(h))
+      .map((h) => ({
+        id: h.id,
+        figure: { label: h.label, tip: tipText(h.labelTip), value: shown(h.value, h.unavailable) },
+      })),
+    ...(card.panel ?? []).flat().map((r: PositionPanelRow) => ({
+      id: r.id,
+      figure: { label: r.label, tip: tipText(r.tip), value: shown(r.value, r.unavailable) },
+    })),
+  ];
+  const figures = figureIds
+    ? figureIds.flatMap((id) => pool.filter((p) => p.id === id).map((p) => p.figure))
+    : pool.map((p) => p.figure);
+  const { extra: _extra, ...counters } = card.counters ?? {};
+  return {
+    ...own,
+    heading: { name: card.name, ...heading, status: card.status },
+    headlines: lead.map((h) => ({
+      hook: h.id,
+      label: h.label,
+      tip: tipText(h.labelTip),
+      value: shown(h.value, h.unavailable),
+      assets: h.assets,
+      usd: h.usd,
+    })),
+    figures: figures.slice(0, FIRST_VIEW_MAX_FIGURES),
+    foot: { ...foot, counters: card.counters ? counters : null },
+  };
+}

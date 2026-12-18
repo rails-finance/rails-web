@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { branchShutdownState, type BranchShutdownLive, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { recordedShutdown } from "@/lib/shared/liquity-family-shutdown";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export function useBranchShutdown(
   protocol: string,
@@ -15,8 +16,11 @@ export function useBranchShutdown(
   enabled: boolean,
 ): BranchShutdownState | null {
   const [live, setLive] = useState<BranchShutdownLive | null>(null);
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // the catalog's record draws alone.
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (!enabled || !branch) return;
+    if (fixture || !enabled || !branch) return;
     let cancelled = false;
     const qs = new URLSearchParams({ protocol, branch });
     fetch(`/api/chain/liquity-family/shutdown?${qs.toString()}`, { cache: "no-store" })
@@ -28,7 +32,7 @@ export function useBranchShutdown(
     return () => {
       cancelled = true;
     };
-  }, [protocol, branch, enabled]);
+  }, [protocol, branch, enabled, fixture]);
   return useMemo(
     () => (enabled ? branchShutdownState(recordedShutdown(protocol, branch), live) : null),
     [protocol, branch, enabled, live],

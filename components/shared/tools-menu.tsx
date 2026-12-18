@@ -17,7 +17,7 @@ import { PILL_NEUTRAL } from "@/components/shared/filter-bar/filter-pill";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, EllipsisVertical, Wrench } from "lucide-react";
-import { CTRL_GHOST, CTRL_OFF, CTRL_ON, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, CTRL_ON, ELLIPSIS_PILL, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 
@@ -140,6 +140,8 @@ export function ToolsMenu({
   trigger,
   current = false,
   hooks,
+  glyph,
+  triggerClass,
   children,
 }: {
   /** `tools`: the spanner trigger of a page row. `card`: the position card's
@@ -149,14 +151,22 @@ export function ToolsMenu({
    *  right end of its sort and filter row (N1.7, ui-jobs 521), named like
    *  `event`. */
   variant?: "tools" | "card" | "event" | "panel" | "view" | "crumb";
-  /** The `crumb` menu's trigger content, handed whether the menu is open: the
-   *  card menu's rows opened from the wallet heading's position crumb
-   *  (H13.4; ui-jobs 856), its panel opening left. */
+  /** The `crumb` menu's trigger content, handed whether the menu is open:
+   *  the wallet view's trail and the position heading's protocol name, its
+   *  panel opening left. */
   trigger?: (open: boolean) => ReactNode;
   /** The `crumb` menu's trigger is the current page (`aria-current`). */
   current?: boolean;
-  /** The `crumb` menu's wrapper hooks, in place of the card menu's: the
-   *  trail's positions and protocol menus (H13.2, H13.5). */
+  /** The `card` menu's glyph in a dark pill in place of the ⋮ (the Trove
+   *  page's ⋯ after its ID, Miles 15 Dec 2026); `label` then names the menu
+   *  and `heading` heads its sheet. */
+  glyph?: ReactNode;
+  /** The `crumb` menu's trigger classes in place of the trail's small
+   *  crumb (the position heading's protocol name). */
+  triggerClass?: string;
+  /** The wrapper's hooks in place of the card menu's: the trail's
+   *  positions and protocol menus (H13.2, H13.5), the position heading's
+   *  positions pill. */
   hooks?: Record<string, string>;
   /** Rows above the export shapes (the card's ID, NFT and page link), handed
    *  the menu's close like `children`. */
@@ -246,25 +256,17 @@ export function ToolsMenu({
   if (!leading && !children) return null;
 
   if (card) {
-    const name = eventMenu || (crumb && label) ? (label ?? "") : `${noun[0].toUpperCase()}${noun.slice(1)} menu`;
+    const name =
+      eventMenu || ((crumb || glyph) && label) ? (label ?? "") : `${noun[0].toUpperCase()}${noun.slice(1)} menu`;
     const wrapperData =
-      variant === "panel"
+      hooks ??
+      (variant === "panel"
         ? { "data-panel-menu": "" }
         : variant === "view"
           ? { "data-view-menu": "", "data-anatomy": "N1.7" }
           : eventMenu
             ? { "data-event-menu": "" }
-            : crumb
-              ? (hooks ?? {
-                  "data-export-menu": "",
-                  "data-tools-menu": "",
-                  "data-card-menu": "",
-                  "data-position-crumb-menu": "",
-                  // The card's menu opened from the position crumb keeps
-                  // its anatomy (ui-jobs 856).
-                  "data-anatomy": "C17",
-                })
-              : { "data-export-menu": "", "data-tools-menu": "", "data-card-menu": "", "data-anatomy": "C17" };
+            : { "data-export-menu": "", "data-tools-menu": "", "data-card-menu": "", "data-anatomy": "C17" });
     return (
       <div ref={ref} className={crumb ? "relative flex min-w-0" : "relative flex"} {...wrapperData}>
         <button
@@ -278,16 +280,23 @@ export function ToolsMenu({
           // A 28px glyph with a 44px press area: the after: box reaches past
           // the button without moving the strip.
           className={
-            crumb
-              ? // The crumb's words: a 20px row with a 36px press area. No
-                // max-w-full: the -mx-1 makes the wrapper 8px narrower than
-                // the button, and a 100% cap cut the name by that much.
-                `group/crumb relative -mx-1 flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-left transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']`
-              : variant === "view"
-                ? // The listing's ⋮ as a neutral pill button, beside the sort
-                  // (ui-jobs 735).
-                  `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
-                : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
+            crumb && triggerClass
+              ? triggerClass
+              : crumb
+                ? // The crumb's words: a 20px row with a 36px press area. No
+                  // max-w-full: the -mx-1 makes the wrapper 8px narrower than
+                  // the button, and a 100% cap cut the name by that much.
+                  `group/crumb relative -mx-1 flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-left transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']`
+                : variant === "view"
+                  ? // The listing's ⋮ as a neutral pill button, beside the sort
+                    // (ui-jobs 735).
+                    `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
+                  : glyph
+                    ? // The glyph in a dark pill, of the heading tools'
+                      // family (the Trove page's ⋯, Miles 15 Dec 2026),
+                      // its ground on hover and focus alone (ELLIPSIS_PILL).
+                      `${ELLIPSIS_PILL.base} ${open ? ELLIPSIS_PILL.open : ELLIPSIS_PILL.rest}`
+                    : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
           }
         >
           {crumb && trigger ? (
@@ -295,7 +304,7 @@ export function ToolsMenu({
           ) : copied ? (
             <Check className="h-4 w-4" aria-hidden="true" />
           ) : (
-            <EllipsisVertical className="h-4 w-4" aria-hidden="true" />
+            (glyph ?? <EllipsisVertical className="h-4 w-4" aria-hidden="true" />)
           )}
         </button>
         {open &&
@@ -305,7 +314,7 @@ export function ToolsMenu({
               onClose={closeToTrigger}
               header={
                 <div className={`${OVERLAY_HEADING} px-1 pb-2`}>
-                  {eventMenu || (crumb && heading) ? heading : "Position"}
+                  {eventMenu || ((crumb || glyph) && heading) ? heading : "Position"}
                 </div>
               }
             >

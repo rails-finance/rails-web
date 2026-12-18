@@ -13,6 +13,8 @@ import { renderRunFolders, runMemo } from "@/lib/shared/run-folders";
 import { DelegateAdjustRunCard } from "@/components/protocol/liquity/delegate-adjust-run-card";
 import { getBatchManagerName } from "@/lib/liquity/batch-managers";
 import { MIN_DELEGATE_ADJUST_RUN, MIN_REDEMPTION_RUN } from "@/lib/liquity/timeline-run-kinds";
+import { troveWords } from "@/lib/liquity/event-templates";
+import type { FirstViewRun } from "@/components/shared/first-view/events";
 
 /** A redemption run's header sums: what it took, and the debt before the
  *  earliest and after the latest. Memoised per member list (`runMemo`). */
@@ -163,3 +165,56 @@ const DELEGATE_ADJUST_RUN: TimelineRunSpec = {
  *  collapse; owner actions always stand as their own rows. Module-scope array
  *  so the timeline's row memo keeps a stable id. */
 export const LIQUITY_TIMELINE_RUNS: TimelineRunSpec[] = [REDEMPTION_RUN, DELEGATE_ADJUST_RUN];
+
+/** The same two runs in the first view's panel (Miles, 17 Dec 2026): a
+ *  group's row draws the spine its timeline card draws, its words the card's
+ *  kind. `byId` finds each row's event. */
+export function liquityFirstViewRuns(byId: ReadonlyMap<string, BaseActivityEvent>): FirstViewRun[] {
+  const op = (id: string) => {
+    const e = byId.get(id);
+    return e && isLiquityEvent(e) ? e.context.data.operation : undefined;
+  };
+  const events = (ids: readonly { id: string }[]) =>
+    ids.map((m) => byId.get(m.id)).filter((e): e is BaseActivityEvent => e != null);
+  return [
+    {
+      match: (e) => op(e.id) === "redeemCollateral",
+      actKeyOf: (e) => e.id,
+      row: (members) => {
+        const run = events(members);
+        const { totalColl, totalDebt } = runMemo(run, redemptionSums);
+        const first = isLiquityEvent(run[0]) ? run[0].context.data : undefined;
+        return {
+          label: "Redemptions",
+          spine: {
+            icon: "warning",
+            warningLegs: [
+              { label: "Reduced", value: totalColl, symbol: first?.collateralType ?? "", direction: "left" as const },
+              { label: "Cleared", value: totalDebt, symbol: first?.assetType ?? "BOLD", direction: "right" as const },
+            ].filter((l) => l.value > 0),
+            warningTone: "caution",
+            dotted: true,
+            isLast: false,
+          },
+        };
+      },
+    },
+    {
+      match: (e) => op(e.id) === "setBatchManagerAnnualInterestRate",
+      row: (members) => {
+        const { fromRate, toRate, moves } = runMemo(events(members), delegateSums);
+        return {
+          label: troveWords("run_adjusted"),
+          spine: {
+            icon: "rate-change",
+            rateSpan: toRate != null ? [fromRate ?? 0, toRate] : undefined,
+            rateMoves: moves,
+            rateTone: "delegate",
+            dotted: true,
+            isLast: false,
+          },
+        };
+      },
+    },
+  ];
+}

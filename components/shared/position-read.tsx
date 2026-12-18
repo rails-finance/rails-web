@@ -19,6 +19,7 @@ import { explorerUrl } from "@/lib/shared/chains";
 import { positionReadWords, sameRead, type PositionRead } from "@/lib/shared/position-read";
 import { AimGate } from "@/components/shared/aim-gate";
 import { rowAssetKeys } from "@/lib/shared/focus-row-keys";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 interface ReadStore {
   read: PositionRead | null;
@@ -47,8 +48,11 @@ export function PositionReadProvider({
   const [report] = useState(() => (r: PositionRead) => setLive((prev) => (sameRead(prev, r) ? prev : r)));
   const shown = live ?? read;
   const untimed = shown && shown.at == null ? shown.block : null;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // the stamp states the block alone.
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (untimed == null || times.has(untimed)) return;
+    if (fixture || untimed == null || times.has(untimed)) return;
     const ctl = new AbortController();
     fetch(`/api/chain/block-time?chain=${chainId}&block=${untimed}`, { signal: ctl.signal })
       .then((res) => (res.ok ? (res.json() as Promise<{ blockTimestamp?: number }>) : null))
@@ -58,7 +62,7 @@ export function PositionReadProvider({
       })
       .catch(() => undefined);
     return () => ctl.abort();
-  }, [chainId, untimed, times]);
+  }, [chainId, untimed, times, fixture]);
   const timed =
     shown && shown.at == null && shown.block != null ? { ...shown, at: times.get(shown.block) ?? null } : shown;
   const keys = focus ? rowAssetKeys(focus.source, chainId) : [];

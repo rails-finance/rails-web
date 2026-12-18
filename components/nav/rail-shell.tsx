@@ -11,9 +11,10 @@
 // the header bar (H2) carries the chrome.
 //
 // The app column: `md:-mt-[17px]` pulls it up so a page's first row (every
-// page's top wrapper carries `py-8`, 32px) centres on the rail's glyph, which
-// centres 31px below the viewport top (ui-jobs 71). H20 stands at the
-// column's top right, 32px down, centred on that first row, and reaches 10px
+// page's top wrapper carries `py-8`, 32px) centres on the rail's glyph
+// (ui-jobs 71; `PAGE_TOP`, `APP_PULL` in lib/shared/ui-grammar.ts). H20
+// stands at the column's top right, 32px down (`PROFILE_CORNER`), centred on
+// that first row, and reaches 10px
 // past the content edge as the bar's controls do; pages keep their top row's
 // right end clear of it (`PROFILE_CLEARANCE`).
 //
@@ -25,7 +26,8 @@
 // flex column (app/layout.tsx), the column fills what the strips and the header
 // bar leave, and the page grows to push the footer down (ui-jobs 509).
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { APP_PULL, PROFILE_CORNER } from "@/lib/shared/ui-grammar";
 import { ProfileMenu } from "@/components/nav/profile-menu";
 import { BrandRail } from "@/components/nav/brand-rail";
 import { AssetScopeStrip } from "@/components/shared/asset-scope-strip";
@@ -49,8 +51,21 @@ export function RailShell({
         <AssetScopeStrip />
         {column === "app" ? (
           <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 md:-mt-[17px] md:px-6">
-            <div className="absolute right-3.5 top-8 z-10 hidden items-center gap-2 md:flex" data-profile-corner="">
-              <ProfileMenu />
+            {/* Spanning main's padding box, so the control keeps its place;
+                while the fixed header stands it sticks at the viewport's top
+                over the band (app/globals.css). */}
+            <div
+              className="-mx-4 h-0 md:-mx-6"
+              style={{ "--app-pull": `${APP_PULL}px` } as CSSProperties}
+              data-profile-frame=""
+            >
+              <div
+                className="absolute right-3.5 z-10 hidden items-center gap-2 md:flex"
+                style={{ top: PROFILE_CORNER.top }}
+                data-profile-corner=""
+              >
+                <ProfileMenu />
+              </div>
             </div>
             <FocusChainGate>{children}</FocusChainGate>
           </main>

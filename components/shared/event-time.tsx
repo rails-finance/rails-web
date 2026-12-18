@@ -2,8 +2,9 @@
 
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { createContext, useContext, type ReactNode } from "react";
-import { formatDate } from "@/lib/date";
+import { formatDate, formatDateShortYear } from "@/lib/date";
 import { formatTimestamp } from "@/lib/shared/format-event";
+import { useRowColumns } from "@/components/shared/event-number-pill";
 
 /**
  * Optional date prefix for the next event's timestamp.
@@ -35,7 +36,11 @@ export const EventDayMarkContext = createContext<ReactNode>(null);
 export function EventTime({ ts }: { ts: number }) {
   const datePrefix = useContext(EventDateContext);
   const mark = useContext(EventDayMarkContext);
+  const columns = useRowColumns();
   const time = formatTimestamp(ts);
+  // A timeline row states its moment in the date column (`EventDateTime`);
+  // the header keeps the day's mark alone.
+  if (columns) return mark ? <>{mark}</> : null;
   return (
     <>
       {mark ? <>{mark} </> : datePrefix && <span className="text-xs">{datePrefix} </span>}
@@ -43,5 +48,18 @@ export function EventTime({ ts }: { ts: number }) {
         {time}
       </RevealTip>
     </>
+  );
+}
+
+/** The timeline row's date column: the full date and the
+ *  time on every row, "3 Dec '26 08:40", the time muted. The title names the
+ *  UTC day, as `EventTime`'s does. */
+export function EventDateTime({ ts }: { ts: number }) {
+  const time = formatTimestamp(ts);
+  return (
+    <RevealTip tip={`${formatDate(ts)} ${time} UTC`} align="end" className="whitespace-nowrap text-row">
+      <span className="text-foreground">{formatDateShortYear(ts)}</span>
+      <span className="ml-1 text-rb-500">{time}</span>
+    </RevealTip>
   );
 }

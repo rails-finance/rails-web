@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from "react";
 import { liquityBranchObs, type DayObs } from "@/lib/shared/price-series";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 export type LiquityDailyBranch = "WETH" | "wstETH" | "rETH";
 
@@ -36,8 +37,11 @@ export function useLiquityDailyPrices(branch: LiquityDailyBranch | null): {
   settled: boolean;
 } {
   const [state, setState] = useState<{ branch: LiquityDailyBranch; obs: DayObs[] | null } | null>(null);
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // the panel keeps each event's price, as after a failed read.
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (!branch) return;
+    if (fixture || !branch) return;
     let live = true;
     load(branch).then((obs) => {
       if (live) setState({ branch, obs });
@@ -45,8 +49,8 @@ export function useLiquityDailyPrices(branch: LiquityDailyBranch | null): {
     return () => {
       live = false;
     };
-  }, [branch]);
-  if (!branch) return { obs: null, settled: true };
+  }, [branch, fixture]);
+  if (fixture || !branch) return { obs: null, settled: true };
   const settled = state?.branch === branch;
   return { obs: settled ? (state?.obs ?? null) : null, settled };
 }

@@ -89,6 +89,7 @@ export function MoonwellEventCard({ event, isLast, eventNumber }: MoonwellEventC
               unit: symbol,
               fullValue: true,
               verb: kind === "transfer_out" ? MOONWELL_HEAD_WORDS.legSent : MOONWELL_HEAD_WORDS.legReceived,
+              side: "collateral" as const,
             },
           ]
         : [
@@ -107,6 +108,7 @@ export function MoonwellEventCard({ event, isLast, eventNumber }: MoonwellEventC
               address: soleFlowAddress(event.flows, ctx.marketSymbol),
               direction: DIRECTION[kind],
               value: mag,
+              side: kind === "borrow" || kind === "repay" ? ("debt" as const) : ("collateral" as const),
             },
           ];
 

@@ -132,13 +132,26 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
  *  edge to edge, as the Circle and District lines run (ui-jobs 1000). */
 export const RAIL_STRAND = { w: 4, step: 4 } as const;
 
-/** The strands' colours by side, light then dark (standards/color-grammar.md,
- *  position axes): blue-500, green-600 and violet-500 on the light canvas;
- *  blue-400, green-500 and violet-400 on the dark one. Each 3:1 on its canvas. */
+/** The strands' colours by side, the vars app/globals.css sets for each
+ *  theme (standards/color-grammar.md, position axes): blue-500, green-600
+ *  and violet-500 on the light canvas; blue-400, green-500 and violet-400 on
+ *  the dark one. Each 3:1 on its canvas. The map and the timeline's flanks
+ *  both read them. */
 export const RAIL_STRAND_INK = {
-  collateral: { light: "#3B82F6", dark: "#60A5FA" },
-  debt: { light: "#16A34A", dark: "#22C55E" },
-  "paid-in": { light: "#8B5CF6", dark: "#A78BFA" },
+  collateral: "var(--strand-collateral)",
+  debt: "var(--strand-debt)",
+  "paid-in": "var(--strand-paid-in)",
+} as const;
+
+/** A dashed act's casing: the canvas dashes inside (`dash` on, `gap` off,
+ *  in px), and per drawing its width and the border either side at zoom 1:
+ *  the map's (rail-one-drawing.tsx) and the timeline flanks' thinner one
+ *  (spine-column.tsx). */
+export const RAIL_CASED = {
+  dash: 6,
+  gap: 5,
+  map: { w: 5, edge: 1.5 },
+  flank: { w: 4, edge: 1 },
 } as const;
 
 /** One strand per side, their centres `RAIL_STRAND.step` apart around the

@@ -100,6 +100,7 @@ export function MapleEventCard({ event, isLast, eventNumber, times }: MapleEvent
               display: formatHeadlineAmount(mag, symbol),
               unit: symbol,
               verb: kind === "transfer_out" ? MAPLE_T1.legSent : MAPLE_T1.legReceived,
+              side: "collateral" as const,
             },
           ]
         : [
@@ -112,6 +113,7 @@ export function MapleEventCard({ event, isLast, eventNumber, times }: MapleEvent
               // The token named beside every amount: a request moves shares,
               // a fill pays the asset, and the icons alone look alike.
               unit: symbol,
+              side: "collateral" as const,
             },
             ...(shares
               ? [
@@ -122,6 +124,7 @@ export function MapleEventCard({ event, isLast, eventNumber, times }: MapleEvent
                     value: Math.abs(shares.value),
                     display: formatHeadlineAmount(Math.abs(shares.value), shares.symbol),
                     unit: shares.symbol,
+                    side: "collateral" as const,
                   },
                 ]
               : []),

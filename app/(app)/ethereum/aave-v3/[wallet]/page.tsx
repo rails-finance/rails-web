@@ -1,5 +1,7 @@
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -8,9 +10,17 @@ import { asV3Market, MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
-import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
+import { aaveV3FixturePath, readAaveV3FixtureOr } from "@/lib/aave-v3/rail-map-fixture";
 import { aaveBoxFilter, type AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
+import {
+  aaveV3PageFixturePath,
+  aaveV3PageMapFixture,
+  readAaveV3PageFixture,
+} from "@/lib/aave-v3/position-page-fixture";
+import { loadAaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import AaveV3PositionDetail from "./position-view";
+import { positionView } from "@/lib/shared/position-view";
+import { PositionViewScope } from "@/components/shared/first-view/default";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -76,36 +86,69 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
 
   // The index head beside the tail: the block the card states (ui-jobs 512);
   // the map's answer for a line's filter beside both.
+  //
+  // `?fixture=<name>`: on a preview or in local dev, the tail and the live
+  // Pool read from scripts/fixtures/aave-v3-position-page.
+  const fixtureName = one(sp.fixture);
+  const fixtureFile = aaveV3PageFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readAaveV3PageFixture(fixtureFile, wallet, market) : null;
+  // A fixture made for another account or market (a link without its
+  // `?market=`) is a 404: a fixture page never falls through to live reads.
+  if (fixtureFile && !fixture) notFound();
   const [tail, read, boxFilter] = await Promise.all([
-    loadAaveV3PositionTail(wallet, market, grouped),
-    indexReadAt(MAINNET_CHAIN_ID),
+    fixture
+      ? { ...fixture, opening: null, grouped: null, laneInterest: null }
+      : loadAaveV3PositionTail(wallet, market, grouped),
+    // A fixture page states its newest event's block in place of the index head.
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
     aaveV3BoxFilter(sp),
   ]);
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
+  // The first view on `?view=first`, a layout under review:
+  // the default page stays the full one until Miles rules. It draws the
+  // account's market on the map, streamed.
+  const view = positionView(sp.view, false);
+  const first = !view.detail;
+  const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;
+  const firstMap = first ? loadAaveAccountStrip(wallet, mapFixture, market) : undefined;
+  const fullHref = `/ethereum/aave-v3/${wallet}?${new URLSearchParams({
+    market,
+    ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
+  })}`;
 
   return (
-    <PositionReadProvider
-      focus={{ source: tail.position }}
-      key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
-      read={tail.position ? read : null}
-    >
-      <AaveV3PositionDetail
-        // Keyed on the account, its market AND the shape of its history: all
-        // three change what this page is about, so a client-side navigation to
-        // any of them remounts with the new server tail rather than holding the
-        // previous numbers — or the previous partition — under new props.
+    // Under the position page's fixture the client reads nothing keyed on
+    // the page's address (components/shared/page-fixture.tsx); a rail-map
+    // `?fixture=` over a live account reads as before.
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.position }}
         key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
-        wallet={wallet}
-        market={market}
-        initialPosition={tail.position}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialGrouped={tail.grouped}
-        initialLaneInterest={tail.laneInterest}
-        boxFilter={boxFilter}
-        boxAsked={boxAsked(sp)}
-      />
-    </PositionReadProvider>
+        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+      >
+        <PositionViewScope view={view}>
+          <AaveV3PositionDetail
+            // Keyed on the account, its market AND the shape of its history: all
+            // three change what this page is about, so a client-side navigation to
+            // any of them remounts with the new server tail rather than holding the
+            // previous numbers — or the previous partition — under new props.
+            key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
+            wallet={wallet}
+            market={market}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialGrouped={tail.grouped}
+            initialLaneInterest={tail.laneInterest}
+            boxFilter={boxFilter}
+            boxAsked={boxAsked(sp)}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            first={first ? { map: firstMap, fullHref } : undefined}
+          />
+        </PositionViewScope>
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }
 
@@ -117,7 +160,7 @@ async function aaveV3BoxFilter(sp: Query): Promise<AaveBoxFilter | null> {
   const box = one(sp.box)!;
   const by = one(sp.by)!.toLowerCase();
   const file = aaveV3FixturePath(one(sp.fixture), process.env, process.cwd());
-  const read = (file ? await readAaveV3Fixture(file) : null) ?? (await loadAaveRail(by));
+  const read = await readAaveV3FixtureOr(file, () => loadAaveRail(by));
   return aaveBoxFilter(by, read, box);
 }
 

@@ -12,7 +12,7 @@
 // it as the shared timeline's landing does; "Show the newest trades" reads the
 // first page again.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -77,21 +77,12 @@ import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { assetKey } from "@/lib/shared/asset-family";
 import { FocusCountNote } from "@/components/shared/asset-scope-note";
+import { TIMELINE_BOX, TIMELINE_GROUND, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 
 const PAGE = 50;
 /** The most tokens the trades route filters by at once. */
 const MAX_FILTER = 20;
 const n = (v: number) => v.toLocaleString("en-US");
-
-/** The timeline's raised box and its grounds, as a position page's timeline draws them (chain-truth-timeline.tsx,
- *  `boxed`). */
-const TIMELINE_BOX = "space-y-3 rounded-2xl bg-raised px-3 py-4 md:px-5";
-const TIMELINE_GROUND = {
-  "--spine-ground": "var(--surface-raised)",
-  "--event-ground": "var(--background)",
-  "--event-cell": "var(--surface-raised)",
-  "--color-note": "var(--background)",
-} as CSSProperties;
 
 /** One trade's row on the timeline: the phone caption (the kind, the date and the number), the date once a day, the
  *  spine's tip, the landing's scroll target and ring, and the trade's event page (its ⋮ "Open event page" and Copy
@@ -113,7 +104,7 @@ function CowTradeRow({
   ringed: boolean;
   children: ReactNode;
 }) {
-  // A trade that served Aave stands in Aave's hue on the bar (P3.1.1); a plain trade declares nothing.
+  // A trade that served Aave takes Aave's disc on the spine (P3.1.1); a plain trade declares nothing.
   const family = cowTradeAaveFamily(trade);
   const subjectInfo = useMemo(() => (family ? cowAaveSubjectProv(trade, family) : undefined), [trade, family]);
   useTimelineEntry(family ? trade.id : undefined, {
@@ -581,7 +572,7 @@ export function CowWalletView({
             <ProvReceiptsScope registry={registry}>
               <SpineViewProvider>
                 <div
-                  className={`relative flex flex-col gap-2 ${loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}`}
+                  className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS} ${loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}`}
                   data-cow-trades=""
                   // Held hidden until the focus is read and its trades are in, so the
                   // server's unfiltered page does not draw and then vanish.

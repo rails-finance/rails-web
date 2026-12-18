@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 interface DebtInFrontResult {
   debtInFront: number | null;
@@ -45,10 +46,12 @@ export function useDebtInFront(
   // page's server render would otherwise state, the effect never having run
   // there, and what the first client frame stated before it did.
   const [settled, setSettled] = useState(false);
-  const willFetch = Boolean(collateralType && interestRate !== undefined && troveId);
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
+  const willFetch = Boolean(!fixture && collateralType && interestRate !== undefined && troveId);
 
   useEffect(() => {
-    if (!collateralType || interestRate === undefined || !troveId) return;
+    if (fixture || !collateralType || interestRate === undefined || !troveId) return;
 
     let cancelled = false;
 
@@ -82,7 +85,7 @@ export function useDebtInFront(
     return () => {
       cancelled = true;
     };
-  }, [collateralType, interestRate, troveId]);
+  }, [fixture, collateralType, interestRate, troveId]);
 
   return { debtInFront, trovesAhead, queueDebtTotal, lastZombieTroveId, loading: willFetch && !settled };
 }

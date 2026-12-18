@@ -55,6 +55,9 @@ export interface PricePillProps {
   /** A dollar stablecoin beyond DEPEG_BAND off $1 (`offPar`): the figure takes
    *  the caution orange. */
   band?: boolean;
+  /** A price that is not current (a closed position's, at its closing
+   *  block): the muted ink (Miles, 17 Dec 2026). */
+  past?: boolean;
 }
 
 export function PricePill({
@@ -68,6 +71,7 @@ export function PricePill({
   bare = false,
   figure,
   band = false,
+  past = false,
 }: PricePillProps) {
   return (
     <span
@@ -77,7 +81,7 @@ export function PricePill({
       <TokenChipIcon symbol={symbol} address={address} size={14} filterable={filterable} />
       {showSymbol && <span className="font-medium text-rb-500">{symbol}</span>}
       <span
-        className={`font-bold ${band ? OFF_PAR_BAND : "text-green-400"}`}
+        className={`font-bold ${past ? "text-rb-500" : band ? OFF_PAR_BAND : "text-green-400"}`}
         data-usd-off-par={band ? "band" : undefined}
       >
         {figure ?? (unit ? fmtNative(price, unit) : fmtPrice(price))}

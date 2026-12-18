@@ -1,4 +1,4 @@
-// Aave V3's input to the wallet heading's trail (H13.4; ui-jobs 963): its
+// Aave V3's input to the wallet heading (ui-jobs 963): its
 // protocol menu leads with the Aave V3 map of the whole wallet, as Liquity
 // V2's does (components/protocol/liquity/liquity-v2-trail.tsx).
 
