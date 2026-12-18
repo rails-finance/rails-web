@@ -11,15 +11,21 @@ export interface PositionView {
   firstByDefault: boolean;
 }
 
-/** `at` is the page's `?at=`: a link to an event on the timeline (a share
- *  link, an event page's View in timeline) opens the full page, where the
- *  timeline is, unless `?view=` names one. */
+/** A link into the timeline opens the full page, where the timeline is,
+ *  unless `?view=` names one: `at`, an event (a share link, an event page's
+ *  View in timeline); `box`, a map route's filter. */
+export interface TimelineLanding {
+  at?: string | string[];
+  box?: string | string[];
+}
+
 export function positionView(
   view: string | string[] | undefined,
   firstByDefault: boolean,
-  at?: string | string[],
+  landing: TimelineLanding = {},
 ): PositionView {
   const v = Array.isArray(view) ? view[0] : view;
-  const asked = v ?? (at != null && at !== "" ? "detail" : undefined);
+  const lands = Object.values(landing).some((x) => (Array.isArray(x) ? x[0] : x));
+  const asked = v ?? (lands ? "detail" : undefined);
   return { detail: firstByDefault ? asked === "detail" : v !== "first", firstByDefault };
 }

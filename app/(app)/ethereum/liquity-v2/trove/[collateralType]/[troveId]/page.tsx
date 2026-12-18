@@ -85,10 +85,15 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // A fixture made for another Trove is a 404, as Aave's is: a fixture page
   // never falls through to live reads.
   if (fixtureFile && !fixture) notFound();
+  // The first view unless `?view=detail`, an event or a map route asks for
+  // the full page; the first view draws the Trove's map, streamed.
+  const view = positionView(query?.view, true, { at: query?.at, box: query?.box });
+  const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([
     fixture ?? loadTroveTail(collateralType, troveId),
     indexReadAt(MAINNET_CHAIN_ID),
-    loadLiquityRouteTxs(query, null, troveId),
+    // A route's transactions filter the full page's timeline alone.
+    detail ? loadLiquityRouteTxs(query, null, troveId) : null,
   ]);
   // Only an answered-and-empty backend roster reaches this — a failed read
   // leaves `missing` false and hands the client an unseeded view to retry.
@@ -99,10 +104,6 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // 200. The body comes from `not-found.tsx` alongside this file.
   if (tail.missing) notFound();
 
-  // The first view (ui-jobs 1028) unless `?view=detail` asks for the full
-  // page; the first view draws the Trove's map, streamed.
-  const view = positionView(query?.view, true, query?.at);
-  const detail = view.detail;
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
   const mapOne = detail || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
