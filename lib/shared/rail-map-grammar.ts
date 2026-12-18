@@ -88,8 +88,12 @@ export const RAIL_MAP_GRAMMAR = {
    *  at; a name taken as `letter` a letter wide and `line` tall. */
   /** The full map's zoom range: never smaller than `min`, never larger than
    *  `max` (Miles, 18 Dec 2026: "stop the zoom from getting too small, so it
-   *  fixes at a certain level of small and the same getting larger"). */
-  zoom: { min: 0.32, max: 1.6 },
+   *  fixes at a certain level of small and the same getting larger"). It
+   *  opens at `open`, the scale of the Aave position page's map (its framed
+   *  still at the widest column: 700 px over the 634 the market's frame
+   *  spans; Miles, 18 Dec 2026: "open at that scale and fade the words"),
+   *  and the line words show from `near`, just under it. */
+  zoom: { min: 0.32, max: 1.6, open: 1.1, near: 1.09 },
   window: {
     w: 720,
     h: 480,

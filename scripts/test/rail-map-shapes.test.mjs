@@ -764,6 +764,9 @@ const { RAIL_ONE_STATION } = await import("../../lib/shared/rail-map/one-map.ts"
 const { readFileSync } = await import("node:fs");
 const DRAWING = readFileSync(new URL("../../components/shared/rail-map/rail-one-drawing.tsx", import.meta.url), "utf8");
 const NEAR_Z = Number(/export const NEAR_Z = ([\d.]+);/.exec(DRAWING)[1]);
+// The shape maps show their near-only names from the grammar's `near` zoom
+// (the renderer's `zoom.near`), in place of NEAR_Z.
+const NEAR = RAIL_MAP_GRAMMAR.zoom.near ?? NEAR_Z;
 
 const { railShapeLabelEm: ems } = await import("../../lib/shared/rail-map/shapes/frame.ts");
 
@@ -771,13 +774,14 @@ const { railShapeLabelEm: ems } = await import("../../lib/shared/rail-map/shapes
 function labelBoxes(view, windows, z) {
   const T = RAIL_MAP_GRAMMAR.type;
   const em = (t) => Math.min(t.cap, Math.max(t.floor, t.base * z)) / z;
-  const near = z >= NEAR_Z;
+  const near = z >= NEAR;
   const out = [];
   // `x` the anchor, `cy` the line box's centre, `f` the font on the map.
-  const add = (text, x, cy, anchor, f, { bold = false, track = 0 } = {}) => {
+  // `sel` the part it names (none for a heading, a band's or a window's).
+  const add = (text, x, cy, anchor, f, { bold = false, track = 0, sel = null, kind = "label" } = {}) => {
     const w = ems(text, bold) * f + text.length * track * f;
     const x0 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
-    out.push({ text, x0, x1: x0 + w, y0: cy - f / 2, y1: cy + f / 2 });
+    out.push({ text, sel, kind, x0, x1: x0 + w, y0: cy - f / 2, y1: cy + f / 2 });
   };
   const k = 1 / Math.sqrt(z);
   for (const s of view.stations) {
@@ -788,17 +792,22 @@ function labelBoxes(view, windows, z) {
       assert.equal(s.name.side, "above", `${s.id}: only names above are modelled`);
       // `beside`: its foot the station's edge (× max(1, k)) and 3 px over the point.
       const foot = s.name.at[1] - RAIL_ONE_STATION.edge * Math.max(1, k) - 3 / z;
-      add(s.label, s.name.at[0], foot - (1.25 * f) / 2, s.name.align ?? "middle", f, { bold: true });
-    } else add(s.label, (s.labelAt ?? s.at)[0], (s.labelAt ?? s.at)[1], s.anchor ?? "middle", f, { bold: true });
+      add(s.label, s.name.at[0], foot - (1.25 * f) / 2, s.name.align ?? "middle", f, { bold: true, sel: s.select });
+    } else
+      add(s.label, (s.labelAt ?? s.at)[0], (s.labelAt ?? s.at)[1], s.anchor ?? "middle", f, {
+        bold: true,
+        sel: s.select,
+      });
   }
   for (const b of view.bands) {
     if (b.bare) continue;
     assert.ok(b.plain && !b.names, `${b.key}: only a plain band's title is modelled`);
-    add(b.title ?? b.symbol, b.head[0], b.head[1] + 12, "start", em(T.holder), { bold: true });
+    add(b.title ?? b.symbol, b.head[0], b.head[1] + 12, "start", em(T.holder), { bold: true, kind: "band" });
   }
   assert.ok(!view.tracks.some((t) => t.name), "a track's name is not modelled");
   for (const l of view.lanes)
-    if (l.label && (near || !l.labelNear)) add(l.label, l.labelAt[0], l.labelAt[1], l.anchor ?? "start", em(T.caption));
+    if (l.label && (near || !l.labelNear))
+      add(l.label, l.labelAt[0], l.labelAt[1], l.anchor ?? "start", em(T.caption), { sel: l.select });
   for (const t of view.texts) {
     assert.ok(!t.along && !t.after && !t.mark && !t.link, `${t.text}: only plain words are modelled`);
     if (t.near && !near) continue;
@@ -806,22 +815,24 @@ function labelBoxes(view, windows, z) {
     add(t.text, t.at[0], t.at[1], t.anchor ?? "middle", caps ? em(T.caps) : em(T.caption), {
       bold: caps,
       track: caps ? 0.05 : 0,
+      sel: t.select ?? null,
     });
   }
-  for (const w of windows) {
+  // Shown from the near zoom, as the line words are.
+  for (const w of near ? windows : []) {
     const f = 12 / z;
-    add(w.label, w.box.x - 6 / z, w.box.y + 14 / z - 0.25 * f, "end", f, { bold: true });
+    add(w.label, w.box.x - 6 / z, w.box.y + 14 / z - 0.25 * f, "end", f, { bold: true, kind: "window" });
   }
   return out;
 }
 
 const at = (b) => `[${[b.x0, b.x1, b.y0, b.y1].map(Math.round).join(" ")}]`;
 
-/** The zooms checked: the floor, the near zoom's first step, each tenth
- *  between, and the cap. */
+/** The zooms checked: the floor, the near zoom's first step, the zoom the
+ *  map opens at, each tenth between, and the cap. */
 const ZOOMS = (() => {
-  const { min, max } = RAIL_MAP_GRAMMAR.zoom;
-  const zs = [min, NEAR_Z + 0.001, max];
+  const { min, max, open } = RAIL_MAP_GRAMMAR.zoom;
+  const zs = [min, NEAR + 0.001, open, max];
   for (let z = Math.ceil(min * 10) / 10; z < max; z += 0.1) zs.push(Math.round(z * 100) / 100);
   return [...new Set(zs)].sort((a, b) => a - b);
 })();
@@ -842,5 +853,190 @@ for (const f of RAIL_SHAPE_FIXTURES) {
         }
     }
     assert.deepEqual(hits, []);
+  });
+}
+
+// ── The labels clear of the marks at every zoom from the floor to the cap ──
+// Each mark as components/shared/rail-map/rail-one-drawing.tsx draws it at
+// zoom z, on the map (k = 1/√z, KM = max(1, k)): a station's disc r + ring/2
+// (6) × KM round each stop, an interchange's connector `link` (8) × KM wide;
+// a wheel's disc out to its rim, max(half, r × KM) + (2 ring + r) × KM from
+// the middle of its stops; an asset's icon 18 × KM square (a small one's
+// artwork 12, a dot 8, a "+N" pill 26 by 18); a strand max(4, 4k) wide on its
+// offset, a one-line route 4 × KM, a flow 5k, a cased act 5k, a thin line
+// 2k, each through its corners as the drawing rounds them (`railPathD`, 14
+// for a route, 10 for a flow). A label keeps 3 px on screen from every mark
+// but the line it names (and that line's rails), which it may sit beside
+// but not on; an icon on its own line counts as any other mark.
+const STATION_DISC = RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2;
+
+/** A polyline through its rounded corners, each curve in short chords. */
+function rounded(points, r) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [p, c, n] = [points[i - 1], points[i], points[i + 1]];
+    const lin = Math.hypot(c[0] - p[0], c[1] - p[1]);
+    const lout = Math.hypot(n[0] - c[0], n[1] - c[1]);
+    const k = Math.min(r, lin / 2, lout / 2);
+    if (!lin || !lout) continue;
+    const a = [c[0] - ((c[0] - p[0]) / lin) * k, c[1] - ((c[1] - p[1]) / lin) * k];
+    const b = [c[0] + ((n[0] - c[0]) / lout) * k, c[1] + ((n[1] - c[1]) / lout) * k];
+    for (let s = 0; s <= 6; s++) {
+      const t = s / 6;
+      out.push([
+        (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t ** 2 * b[0],
+        (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t ** 2 * b[1],
+      ]);
+    }
+  }
+  out.push(points.at(-1));
+  return out;
+}
+
+/** A polyline moved `off` to the right of its way (y down), mitred. */
+function offsetLine(points, off) {
+  if (!off) return points;
+  const nrm = (a, b) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  };
+  return points.map((p, i) => {
+    const n0 = i > 0 ? nrm(points[i - 1], p) : null;
+    const n1 = i < points.length - 1 ? nrm(p, points[i + 1]) : null;
+    const a = n0 ?? n1;
+    const b = n1 ?? n0;
+    const m = [a[0] + b[0], a[1] + b[1]];
+    const d = m[0] * a[0] + m[1] * a[1] || 1;
+    return [p[0] + (m[0] / d) * off, p[1] + (m[1] / d) * off];
+  });
+}
+
+/** The distance from a point to a box (0 inside). */
+const toBox = (b, [x, y]) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
+
+/** The distance from a stretch to a box (0 where it crosses it). */
+function segToBox(b, p, q) {
+  const inside = (pt) => pt[0] >= b.x0 && pt[0] <= b.x1 && pt[1] >= b.y0 && pt[1] <= b.y1;
+  if (inside(p) || inside(q)) return 0;
+  // Liang-Barsky against the box.
+  const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+  let [t0, t1] = [0, 1];
+  const ok = [
+    [-dx, p[0] - b.x0],
+    [dx, b.x1 - p[0]],
+    [-dy, p[1] - b.y0],
+    [dy, b.y1 - p[1]],
+  ].every(([u, v]) => {
+    if (u === 0) return v >= 0;
+    const r = v / u;
+    if (u < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    return t0 <= t1;
+  });
+  if (ok) return 0;
+  const toSeg = (c) => {
+    const l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / l2));
+    return Math.hypot(c[0] - p[0] - t * dx, c[1] - p[1] - t * dy);
+  };
+  return Math.min(
+    toBox(b, p),
+    toBox(b, q),
+    ...[
+      [b.x0, b.y0],
+      [b.x1, b.y0],
+      [b.x0, b.y1],
+      [b.x1, b.y1],
+    ].map(toSeg),
+  );
+}
+
+/** Every mark drawn at zoom `z`: `gap(box)` its distance from a label's box
+ *  past its own edge; `sel` the part it draws, `own` the sels it belongs to. */
+function markList(view, z) {
+  const k = 1 / Math.sqrt(z);
+  const KM = Math.max(1, k);
+  const out = [];
+  for (const s of view.stations) {
+    if (s.shape === "arrow") continue;
+    const pts = s.stops ?? [s.at];
+    if (s.wheel) {
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      const c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+      const half = Math.max(...pts.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1])));
+      const R = Math.max(half, RAIL_ONE_STATION.r * KM) + (2 * RAIL_ONE_STATION.ring + RAIL_ONE_STATION.r) * KM;
+      out.push({ what: `wheel ${s.select}`, own: [s.select], gap: (b) => toBox(b, c) - R });
+      continue;
+    }
+    for (const p of pts)
+      out.push({ what: `station ${s.select}`, own: [s.select], gap: (b) => toBox(b, p) - STATION_DISC * KM });
+    for (let i = 1; i < pts.length; i++)
+      out.push({
+        what: `station ${s.select}`,
+        own: [s.select],
+        gap: (b) => segToBox(b, pts[i - 1], pts[i]) - (RAIL_ONE_STATION.link * KM) / 2,
+      });
+  }
+  for (const i of view.icons ?? []) {
+    const [w, h] = i.small ? (i.art ? [12, 12] : [8, 8]) : i.more != null ? [26, 18] : [18, 18];
+    const box = {
+      x0: i.at[0] - (w * KM) / 2,
+      x1: i.at[0] + (w * KM) / 2,
+      y0: i.at[1] - (h * KM) / 2,
+      y1: i.at[1] + (h * KM) / 2,
+    };
+    out.push({
+      what: `icon ${i.symbol || `+${i.more}`} on ${i.line}`,
+      own: [],
+      gap: (b) => Math.hypot(Math.max(box.x0 - b.x1, 0, b.x0 - box.x1), Math.max(box.y0 - b.y1, 0, b.y0 - box.y1)),
+    });
+  }
+  const line = (what, own, points, r, hw) => {
+    const pts = rounded(points, r);
+    out.push({
+      what,
+      own,
+      line: true,
+      gap: (b) => Math.min(...pts.slice(1).map((q, i) => segToBox(b, pts[i], q))) - hw,
+    });
+  };
+  for (const t of view.tracks) {
+    const own = [t.select, ...(t.of ? [t.of] : [])];
+    if (t.strands)
+      for (const s of t.strands)
+        line(`track ${t.select}`, own, offsetLine(t.points, s.offset), 14, Math.max(4, 4 * k) / 2);
+    else line(`track ${t.select}`, own, t.points, 14, (4 * KM) / 2);
+  }
+  for (const l of view.lanes) {
+    if (l.hitOnly) continue;
+    line(`lane ${l.id}`, [l.select], l.points, 10, ((l.thin ? 2 : 5) * k) / 2);
+  }
+  return out;
+}
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const { view, windows } = railShapeLayout(f.facts);
+  test(`${f.key}: every label clears every mark at any zoom from the floor to the cap`, () => {
+    const hits = new Map();
+    for (const z of ZOOMS) {
+      const clear = 3 / z;
+      const marks = markList(view, z);
+      for (const b of labelBoxes(view, windows, z)) {
+        if (b.kind === "window" && b.x0 < 0) hits.set(`"${b.text}" west of the map`, z);
+        for (const m of marks) {
+          const own = b.sel && m.own.includes(b.sel);
+          const g = m.gap(b);
+          if (g < (own ? 0 : clear)) {
+            const key = `"${b.text}" × ${m.what}`;
+            if (!hits.has(key)) hits.set(key, z);
+          }
+        }
+      }
+    }
+    assert.deepEqual(
+      [...hits].map(([k, z]) => `${k} (z ${z})`),
+      [],
+    );
   });
 }

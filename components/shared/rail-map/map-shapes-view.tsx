@@ -102,6 +102,8 @@ function Windows({
                 transformBox: "fill-box",
               }}
               className="pointer-events-auto cursor-pointer"
+              // Shown from the near zoom, as the line words are.
+              data-one-near=""
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onPick(on ? null : w.id)}
             >
