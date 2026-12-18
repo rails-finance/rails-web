@@ -27,7 +27,7 @@
 import { HEADING, HEADING_PROTOCOL, HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
@@ -402,12 +402,17 @@ export function PositionWalletHeading({
     )
   ) : null;
   return (
-    <div className={className} data-anatomy="H13" data-position-wallet-row="">
+    <div
+      className={`${className ?? ""} ${HEADING.drop}`}
+      style={HEADING.dropVars as CSSProperties}
+      data-anatomy="H13"
+      data-position-wallet-row=""
+    >
       {/* The wallet group (Miles's mock, 18 Dec 2026): the facehash on the
           cards' sidebar column, the address over the protocol, both lines
           centred on it. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div className={HEADING_PROTOCOL.group}>
+        <div className={`${HEADING_PROTOCOL.group} ${HEADING.groupBox}`}>
           <HeadingFace
             address={owner.wallet}
             dashboard={

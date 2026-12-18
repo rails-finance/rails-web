@@ -329,12 +329,38 @@ export const PROFILE_CLEARANCE = "md:pr-10";
  *  in px below md and from md, the same as a box's classes, its 21px gap to
  *  the words from md (`gapX` and `gap` change together) and the row's least
  *  height. */
+/** The brand rail's top stack in px (H1; components/nav/brand-rail.tsx draws
+ *  from these): the rail's top padding, the Rails mark's box and the air
+ *  under it, the gap, and the panel toggle (H15.1). */
+export const RAIL = { top: 16, mark: 38, markPad: 4, gap: 14, toggle: 38 } as const;
+
+/** The panel toggle's centre, px from the viewport top. */
+export const RAIL_TOGGLE_CENTRE = RAIL.top + RAIL.mark + RAIL.markPad + RAIL.gap + RAIL.toggle / 2;
+
+/** Where an app page's first row starts from md, px from the viewport top:
+ *  the page's `py-8` less the app column's 17px pull (rail-shell.tsx). */
+export const APP_FIRST_ROW = 32 - 17;
+
+/** The wallet group's height from md, px: the address line over the
+ *  protocol line, centred on the facehash. */
+const GROUP_HEIGHT = 52;
+
 export const HEADING = {
   face: { phone: 28, wide: 40 },
   faceBox: "size-7 md:size-10",
   gapX: "md:gap-x-[21px]",
   gap: "md:gap-[21px]",
   row: "min-h-[38px]",
+  /** From md the wallet heading drops so the facehash's centre is level with
+   *  the rail's panel toggle (Miles, 18 Dec 2026); everything under it moves
+   *  with it. A phone has no rail and keeps its top. Set as CSS variables on
+   *  the heading (`dropVars`), read by `drop` and `groupBox`. */
+  dropVars: {
+    "--heading-drop": `${RAIL_TOGGLE_CENTRE - APP_FIRST_ROW - GROUP_HEIGHT / 2}px`,
+    "--heading-group-h": `${GROUP_HEIGHT}px`,
+  },
+  drop: "md:mt-[var(--heading-drop)]",
+  groupBox: "md:min-h-[var(--heading-group-h)]",
 } as const;
 
 /** A wallet-keyed position page's heading (ui-jobs 1066, Miles's mock of
@@ -348,10 +374,10 @@ export const HEADING_PROTOCOL = {
   group: `flex min-w-0 items-center gap-x-2 ${HEADING.gapX}`,
   lines: "flex min-w-0 flex-col gap-y-0.5",
   /** The address line: the address, its kind and tags, small and muted. */
-  addressLine: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-rb-500",
+  addressLine: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-rb-500",
   /** The address as its menu's trigger. */
   addressTrigger:
-    "relative flex min-w-0 cursor-pointer items-center rounded-md text-xs text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+    "relative flex min-w-0 cursor-pointer items-center rounded-md text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   /** The protocol line: its mark and its name. */
   protocol: "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-400 sm:text-2xl",
   icon: "size-5 shrink-0 sm:size-6",
@@ -364,9 +390,9 @@ export const HEADING_PROTOCOL = {
   chevron:
     "size-4 shrink-0 text-rb-500 opacity-0 transition-opacity group-hover/crumb:opacity-100 group-focus-visible/crumb:opacity-100",
   link: "rounded-md transition-colors hover:text-foreground focus-ring",
-  /** The position heading: as far under the group as the cards are under
-   *  it, at the protocol name's size, its ⋯ at the line's end. */
-  titleGap: "mt-10",
+  /** The position heading: 48px under the group (the mock's 45px, 18 Dec
+   *  2026), at the protocol name's size, its ⋯ at the line's end. */
+  titleGap: "mt-12",
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
   title: "flex min-w-0 items-center gap-x-3 text-xl font-light text-rb-300 sm:text-2xl",
   titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",

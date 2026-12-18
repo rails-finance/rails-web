@@ -1,5 +1,5 @@
 {
-  "_note": "The Compound V3 Ethereum map golden: SHA-256 of each read, page state, model, view and server render scripts/test/compound-v3-rail-map.golden.render.mjs builds, recorded from 07dae66e3, before the family took a deployment setting for Base (ui-jobs 963). The renders' hashes are re-recorded for ui-jobs 996, whose one change to a server render is the svg's max-sm:!min-w-0 class. The states' and models' hashes are re-recorded for ui-jobs 998, whose one change to them is the absorb's act heads in plain words (\"Debt paid off by the market\", \"Collateral taken\", \"Left over, credited to this address\") and the absorbed lane's words (\"had its debt paid off by the market\"). The renders' hashes are re-recorded for ui-jobs 1028, whose one change to a server render is the wallet heading: the address a link to the wallet dashboard, with its copy and save icons beside it. The renders' hashes are re-recorded again for ui-jobs 1028: the wallet heading's name line as tall as the facehash, and its icons shown on hover. The renders' hashes are re-recorded a third time for ui-jobs 1028: the wallet heading's tools each in a dark circle. The renders' hashes are re-recorded a fourth time for ui-jobs 1028: on a touch screen the wallet heading's tools are a \u22ef menu. the heading's touch \u22ef held unseen until hydration; the logo's beta pill moved to the window's foot. The renders' hashes are re-recorded a fifth time for ui-jobs 1028: the wallet heading's address in the sans face. The renders' hashes are re-recorded for ui-jobs 1066, whose one change to a server render is the wallet heading: the wallet group (the small address over the protocol) and the position heading under it, in place of the trail (Miles's mock, 18 Dec 2026).",
+  "_note": "The Compound V3 Ethereum map golden: SHA-256 of each read, page state, model, view and server render scripts/test/compound-v3-rail-map.golden.render.mjs builds, recorded from 07dae66e3, before the family took a deployment setting for Base (ui-jobs 963). The renders' hashes are re-recorded for ui-jobs 996, whose one change to a server render is the svg's max-sm:!min-w-0 class. The states' and models' hashes are re-recorded for ui-jobs 998, whose one change to them is the absorb's act heads in plain words (\"Debt paid off by the market\", \"Collateral taken\", \"Left over, credited to this address\") and the absorbed lane's words (\"had its debt paid off by the market\"). The renders' hashes are re-recorded for ui-jobs 1028, whose one change to a server render is the wallet heading: the address a link to the wallet dashboard, with its copy and save icons beside it. The renders' hashes are re-recorded again for ui-jobs 1028: the wallet heading's name line as tall as the facehash, and its icons shown on hover. The renders' hashes are re-recorded a third time for ui-jobs 1028: the wallet heading's tools each in a dark circle. The renders' hashes are re-recorded a fourth time for ui-jobs 1028: on a touch screen the wallet heading's tools are a ⋯ menu. the heading's touch ⋯ held unseen until hydration; the logo's beta pill moved to the window's foot. The renders' hashes are re-recorded a fifth time for ui-jobs 1028: the wallet heading's address in the sans face. The renders' hashes are re-recorded for ui-jobs 1066, whose one change to a server render is the wallet heading: the wallet group (the small address over the protocol) and the position heading under it, in place of the trail (Miles's mock, 18 Dec 2026), then the address at 11px, the heading 48px under the group and the heading dropped to the rail's toggle.",
   "base": "07dae66e3",
   "reads": {
     "borrower": "646ca446ddad501b6ee3fd25478028fe95f447371d45fdab582532a20eb0406e",
@@ -265,25 +265,25 @@
     "bad-debt:row3:open:weth": "18dff242b7896f9e7fba0b49fc8bb0a954c9daba630a0526058abd3cf3c9070c"
   },
   "renders": {
-    "borrower:overview": "3044ed545334f9c6657c77b4a69e4f5a42c75df43e7dd3a2d9fa4033d2e711c2",
-    "borrower:usdc": "416ade5068baa3eccc48e386439d6770e2a943c49aed33f8f1c19f389ecf2a74",
-    "supplier:overview": "2747f44ce2e4ced918b1cd9537e39a0e0511e41211adfc45d8e6e7f5483c2416",
-    "supplier:usdc": "86bd27f711b104667b67e8e26da56cd03770e93e57213fc4051a5d69be9fc5fe",
-    "supplier:weth": "849794f0be0bc3b50c572098e220a77dc8436fc0908572cd58b9f3c5457a7367",
-    "funded:overview": "0b8a575cff818a4d0301a2a1038766563f203a7befdd3aa0fe424ad857344cd9",
-    "funded:usdc": "5b199dbe0a903ed77564f11a489c494c36c7048ea734b61c83cb17c4939df53f",
-    "funded:weth": "b68f696f341c3efd20cc4fed91258fda78ae3294139e2ced0e6002e9eeb61187",
-    "transfers:overview": "66bfc23c0a0964bb12e00f60cb13f68aa87deb40d5e486cd22ea79bddee0a6ea",
-    "transfers:usdc": "0d4cf32c54e58444bfffe28e8d67065122bc3f6a82b02dc00d4c6284d9b53507",
-    "crossing:overview": "7fca0520264b6a5b72385a8f2d4735bed507670d8714646b1b9d290a6d79a491",
-    "crossing:usdc": "da1a5e2d9e713359c3b5e9a4d60ce924b82be6138fb10eb1b85f508544252e91",
-    "too-heavy:overview": "1dd50f9bb5a7f2192f942789872921fa5f1973770ea5ec4edd39aa632cecf1e5",
-    "too-heavy:usdc": "9d3360c30ffa2cf9a875d94bc19aa0bf43426985e7d36924e7138d1dac0fb9e9",
-    "too-heavy:weth": "7b08306d40c842b14f0d0b953915d51ea2134f10649b1fe2c8aeb740695c5fdc",
-    "too-heavy:usdt": "44650da88b8bd7d5d03128f3ec65fb5fb9b88ba15203a3bb61ba836108180d0c",
-    "bad-debt:overview": "06e2dfa66547645eed9a789800f3696feaa9897bbf0a6fa4020d94605e851ba8",
-    "bad-debt:weth": "f513cf25e6933af6e4e8f4627fef7f526065752c3954567f15e65658a52a377b",
-    "unserved": "b49d6b150b69965f31d611b1523883f99bf64454ab62c8ffa30592af5435a150",
-    "error": "1096ccf64d14ea36300199389addb3a6b8fbe6c85fbb9a5f72fb77106694d6cd"
+    "borrower:overview": "4493752e19e10ee271b8d61d8629094a01bc27dad7c2701a0adf0c0bdac57791",
+    "borrower:usdc": "d15ac99e51b4ea9798117e6207b63f8159383d165c0633594388fa0b8c65baaa",
+    "supplier:overview": "952aa8b7c7b25d28590a4d00ab67b0ab3b5bed26be45ba01c0254b3865e6c8ca",
+    "supplier:usdc": "9f3b70d6817ff53d08bb00dcc5880931e51ba59d18088bad726f03cf17f331ef",
+    "supplier:weth": "889e2d97449afbcf07ebe6fede6fe63fbc4098be9ba735e305fee3eeeddf11e1",
+    "funded:overview": "59ca49e1538c3d3c7666c40f26185908dd01e5503ab757191a2b04eb2fd18dd9",
+    "funded:usdc": "88d93ff651476e8a8e289dacc2326cc41e385cf18d0c8f60ad333780fda34103",
+    "funded:weth": "0028a97e1f405ec9a6cddea1b25984a607fc19b4dc971db82f86a5815b11ff60",
+    "transfers:overview": "ad8c89ca8e187c17fc6cfc4e84387faccd234ad2f42b48d8f49a44a275b052b2",
+    "transfers:usdc": "f9139a242593525fe59ebece6074097461ccde8f966c5055039591dfb990bae7",
+    "crossing:overview": "5503f3aa9488dd1cd6f3b76dc3881ba7943cf6bf9bc0d2b101fcad457b4cddd9",
+    "crossing:usdc": "12d969a94ded68e64dd7571798e245915cbbfda2082229c511042a9a51405272",
+    "too-heavy:overview": "651773afdd31ac1f437385c1265d49ddfac28f153c551fbfe6c2a485d34be772",
+    "too-heavy:usdc": "305f784ece9cdf291b099d887af3d479cc37332c3e2ed707ad7e3370047e79f4",
+    "too-heavy:weth": "38e3cc0b94949d93d028ad3c82375976b7390b472c516b40edecf2f2fcb2ce76",
+    "too-heavy:usdt": "f55193b936f95b8a1ce90088331eec274425ecff0c784743acaf4a276dda78b7",
+    "bad-debt:overview": "188492cdda8c9b4fcd55b55c21f74c2dfb967c0716e8941aaf91fd34d5344200",
+    "bad-debt:weth": "9cf2b76b5bca4b060a7a7d2a00bdeee4742b1456ef23401244fab6ef729069bc",
+    "unserved": "965b907a2fc96c91f1383ecbcd85a6ad15349635f7d15459d1d21dddb5945d43",
+    "error": "d1539933e01fc7031be15bc40e5d26668d3ed46816af246d9656faad103475eb"
   }
 }
