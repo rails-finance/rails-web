@@ -113,15 +113,16 @@ export function NoteRowShell({
                 // From 640px: 56px tall, the marks row's height, so every note
                 // row stands the same height whichever shape it is
                 // (note-gap.tsx). Under it: the caption, centred on the spine
-                // on the page's ground — the words, a dot, the date, the chevron.
+                // on the page's ground — the date alone, as an event row's
+                // phone caption carries no words (ui-jobs 1061).
                 <div className="flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 sm:pr-[52px]">
                   <span
                     className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs leading-5 max-sm:flex-wrap max-sm:justify-center max-sm:px-2 sm:contents"
                     style={{ backgroundColor: "var(--spine-ground, var(--background))" }}
                     data-note-caption=""
                   >
-                    {header}
-                    <span className="inline-flex items-center self-center max-sm:order-last" data-evt-head-chev="">
+                    <span className="contents max-sm:hidden">{header}</span>
+                    <span className="inline-flex items-center self-center max-sm:hidden" data-evt-head-chev="">
                       <DiscChevron isOpen={open} />
                     </span>
                     {/* The date stays whole: under 640px the caption wraps
