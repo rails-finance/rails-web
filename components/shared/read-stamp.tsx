@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { serverReadVia, type ServerRead } from "@/lib/shared/server-head-read";
+import { usePageFixture } from "@/components/shared/page-fixture";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -29,7 +30,9 @@ const n = (v: number) => v.toLocaleString("en-US");
  *  it fails. */
 export function useBlockTime(chainId: ChainId, block: number | null | undefined, known?: number | null): number | null {
   const [asked, setAsked] = useState<{ block: number; at: number } | null>(null);
-  const need = known == null && block != null && block > 0 ? block : null;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
+  const need = !fixture && known == null && block != null && block > 0 ? block : null;
   useEffect(() => {
     if (need == null) return;
     const ctl = new AbortController();

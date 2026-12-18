@@ -48,6 +48,7 @@ import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { AaveHealthSource } from "@/lib/aave-v3/flows-health";
 import { useAaveFamilyHealth } from "@/hooks/useAaveFamilyHealth";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import type { AaveFamilyEmodeSwitch } from "@/lib/aave-v3/account-switches";
 
 type RouteSummary = Extract<AaveBaseFlowAnswer, { days: unknown }>;
@@ -153,8 +154,15 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
   const needRead = p.wholeEvents == null && !p.pending;
   const { fetchAll, family, wallet, elided, routeless } = p;
   const chain = p.chainId ?? BASE_CHAIN_ID;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // with no history in hand the panel draws nothing, and no daily prices.
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     if (!needRead) return;
+    if (fixture) {
+      setFetched({ events: null, route: null, read: "done", building: null });
+      return;
+    }
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const failed = (err?: unknown) => {
@@ -192,7 +200,7 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [needRead, fetchAll, family, wallet, elided, routeless]);
+  }, [needRead, fetchAll, family, wallet, elided, routeless, fixture]);
 
   const source = p.pending ? null : (p.wholeEvents ?? fetched.events);
   const route = p.pending || p.wholeEvents ? null : fetched.route;
@@ -224,7 +232,7 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (!want) return;
-    if (p.noDailyStore) {
+    if (p.noDailyStore || fixture) {
       setDaily({ key: want.key, prices: null });
       return;
     }
@@ -254,7 +262,7 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
     return () => ac.abort();
     // `want.key` stands for the reserves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [want?.key, want?.from, family, chain, p.noDailyStore]);
+  }, [want?.key, want?.from, family, chain, p.noDailyStore, fixture]);
   const dailySettled = want != null && daily?.key === want.key;
 
   // Set on mount, so the server's render and the first client render agree.

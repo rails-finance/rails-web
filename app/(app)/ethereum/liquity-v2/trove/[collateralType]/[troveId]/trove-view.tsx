@@ -82,6 +82,7 @@ import { liquityFirstViewRuns } from "@/lib/liquity/timeline-runs";
 import { chainTruthPill } from "@/components/shared/chain-truth-event";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 
@@ -156,6 +157,7 @@ export default function TroveView({
   // The page keys this component on the trove, so a client-side navigation to a
   // different trove remounts it with the new server-read tail as initial state.
   const seeded = initialTrove != null;
+  const fixture = usePageFixture() != null;
 
   const [troveData, setTroveData] = useState<TroveSummary | null>(initialTrove);
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
@@ -294,6 +296,9 @@ export default function TroveView({
   };
 
   const loadEnhancements = async () => {
+    // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+    // the replayed state stands.
+    if (fixture) return;
     // Second-wave live state, one lane — the api/chain source toggle this
     // comment used to describe is retired (rails-ops decision 0006). The
     // summary's replayed numbers lag to the last event, so this overlay

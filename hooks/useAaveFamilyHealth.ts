@@ -47,8 +47,10 @@ const logs = new Map<string, Promise<ChangeLogRead<AaveConfigLogAnswer>>>();
 /** The market's configurator logs, read once per tab. */
 function useConfigLog(market: string | null): ChangeLogRead<AaveConfigLogAnswer> {
   const [got, setGot] = useState<{ market: string; read: ChangeLogRead<AaveConfigLogAnswer> } | null>(null);
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (!market) return;
+    if (!market || fixture) return;
     let p = logs.get(market);
     if (!p) {
       p = fetchChangeLog<AaveConfigLogAnswer>(`/api/chain/aave-v3/config-log?market=${market}`);
@@ -64,8 +66,8 @@ function useConfigLog(market: string | null): ChangeLogRead<AaveConfigLogAnswer>
     return () => {
       live = false;
     };
-  }, [market]);
-  return got && got.market === market ? got.read : { log: null, unavailable: false };
+  }, [market, fixture]);
+  return !fixture && got && got.market === market ? got.read : { log: null, unavailable: false };
 }
 
 /** The configurator log for a position export: undefined where the market

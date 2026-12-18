@@ -68,6 +68,7 @@ import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHe
 import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { fetchAaveV3FlowSeries, type AaveV3FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
 import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
 import {
@@ -237,6 +238,9 @@ export default function AaveV3PositionDetail({
   const [tailTry, setTailTry] = useState(0);
   // A page fixture's Pool read stands in for the live one, answered.
   const fixtured = fixtureChain !== undefined;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx):
+  // the switches, the flows series, the reserve rates and the head below.
+  const fixture = usePageFixture() != null;
   const [chain, setChain] = useState<AaveV3PositionChainResponse | null>(fixtureChain ?? null);
   // Whether the live Pool read has ANSWERED, separate from whether it gave us
   // anything: a stale read leaves `chain` null, and the market notes have to
@@ -354,13 +358,14 @@ export default function AaveV3PositionDetail({
   useEffect(() => {
     const ac = new AbortController();
     setSwitches(null);
+    if (fixture) return;
     fetchAccountSwitches(`/api/chain/aave-v3/account-switches?market=${market}`, wallet, ac.signal)
       .then(setSwitches)
       .catch(() => {
         // The rows and the card read as they did without them.
       });
     return () => ac.abort();
-  }, [wallet, market]);
+  }, [wallet, market, fixture]);
   // The e-mode rows the timeline draws among the served ones: those inside the
   // loaded window (on a grouped answer, from its oldest row on).
   const emodeRows = useMemo(() => {
@@ -483,6 +488,7 @@ export default function AaveV3PositionDetail({
     const ctl = new AbortController();
     setFlowSeries(null);
     setFlowSeriesFailed(false);
+    if (fixture) return;
     fetchAaveV3FlowSeries({ wallet, market, signal: ctl.signal })
       .then(setFlowSeries)
       .catch((err) => {
@@ -491,7 +497,7 @@ export default function AaveV3PositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, market]);
+  }, [wallet, market, fixture]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -615,7 +621,7 @@ export default function AaveV3PositionDetail({
   useEffect(() => {
     let cancelled = false;
     setReserveRates(null);
-    if (rateRequests.length === 0) {
+    if (fixture || rateRequests.length === 0) {
       setRatesPending(false);
       return;
     }
@@ -637,12 +643,13 @@ export default function AaveV3PositionDetail({
       cancelled = true;
       ac.abort();
     };
-  }, [market, rateRequests]);
+  }, [market, rateRequests, fixture]);
 
   // The head's own timestamp, so a live note can state how long the stretch
   // has run rather than leaving its elapsed cell blank. The overlay states the
   // block it read at but not that block's time.
   useEffect(() => {
+    if (fixture) return;
     let cancelled = false;
     fetch("/api/head")
       .then((r) => (r.ok ? r.json() : null))
@@ -655,7 +662,7 @@ export default function AaveV3PositionDetail({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fixture]);
 
   const noteOptions = useMemo<AaveFamilyNoteOptions>(
     () => ({
@@ -852,11 +859,11 @@ export default function AaveV3PositionDetail({
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model],
+    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
   );
   // The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
@@ -1077,7 +1084,7 @@ export default function AaveV3PositionDetail({
                     off: "No against-holding line is stated for this position yet.",
                     standard: "S86",
                   }}
-                  read={flowSeries ? "done" : flowSeriesFailed ? "failed" : "reading"}
+                  read={flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading"}
                   explanation={aaveV3EconomicsExplanation(towerData)}
                   learnMore={aaveV3EconomicsContent({}, towerData)}
                   scrubber={
