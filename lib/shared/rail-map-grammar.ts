@@ -85,6 +85,10 @@ export const RAIL_MAP_GRAMMAR = {
    *  `mark` tall draws no mark. A line's name the window places itself
    *  stands `caption` under the line and `inset` short of the turn it ends
    *  at; a name taken as `letter` a letter wide and `line` tall. */
+  /** The full map's zoom range: never smaller than `min`, never larger than
+   *  `max` (Miles, 18 Dec 2026: "stop the zoom from getting too small, so it
+   *  fixes at a certain level of small and the same getting larger"). */
+  zoom: { min: 0.4, max: 1.6 },
   window: {
     w: 720,
     h: 480,

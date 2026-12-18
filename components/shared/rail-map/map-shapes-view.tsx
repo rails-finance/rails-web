@@ -22,6 +22,7 @@ import {
   railOneLineSwatch,
 } from "@/components/shared/rail-map/rail-one-drawing";
 import { railOneLit } from "@/lib/shared/rail-map/one-map";
+import { RAIL_MAP_GRAMMAR } from "@/lib/shared/rail-map-grammar";
 import { railShapeLayout } from "@/lib/shared/rail-map/shapes";
 import type { RailShapeLayout } from "@/lib/shared/rail-map/shapes/frame";
 import {
@@ -173,6 +174,7 @@ export function MapShapesView({ shape, windows = true }: { shape: string | null;
             holder={{ address: f.address, protocol: f.facts.protocol, protocolName: f.facts.protocolName }}
             lights={(sel, part) => railOneLit(view, sel).has(part)}
             pop="tooltip"
+            zoom={RAIL_MAP_GRAMMAR.zoom}
             frame={showWindows ? (layout.windows.find((w) => w.id === pick)?.box ?? null) : null}
             over={showWindows ? <Windows layout={layout} pick={pick} onPick={setPick} /> : undefined}
             chosen={(sel) => {

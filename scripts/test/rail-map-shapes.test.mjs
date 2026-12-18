@@ -734,3 +734,15 @@ test("CDP: choosing Borrow lights both its rails and their icons", () => {
   assert.ok(lit.has("route:borrow:weth:collateral") && lit.has("route:borrow:weth:debt"));
   assert.ok(!lit.has("route:borrow:wsteth:collateral"));
 });
+
+test("the full map's zoom stays inside its floor and cap", async () => {
+  const { railOneZoomBounds } = await import("../../lib/shared/rail-map/one-map.ts");
+  const Z = RAIL_MAP_GRAMMAR.zoom;
+  const tall = railOneZoomBounds({ w: 1700, h: 2500 }, { w: 1400, h: 800 }, true, 1.6, 2.4, Z);
+  assert.deepEqual(tall, { min: Z.min, max: Z.max }, "a map fitted below the floor opens at the floor");
+  const small = railOneZoomBounds({ w: 1200, h: 500 }, { w: 1400, h: 800 }, true, 1.6, 2.4, Z);
+  assert.equal(small.min, Math.min(1400 / 1200, 800 / 500), "a map fitted above the floor stays fitted");
+  assert.equal(small.max, Z.max);
+  const live = railOneZoomBounds({ w: 1700, h: 2500 }, { w: 1400, h: 800 }, true, 1.6, 2.4);
+  assert.deepEqual(live, { min: 800 / 2500, max: 2.4 }, "without limits the fitted floor and shared cap stand");
+});
