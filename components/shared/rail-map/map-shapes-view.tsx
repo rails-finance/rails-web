@@ -48,23 +48,34 @@ const crop = (size: { w: number; h: number }, w: number) => {
   return { z, place: { w, x: 0, y: 0 }, h: Math.ceil(size.h * z) };
 };
 
-type Box = { x: number; y: number; w: number; h: number };
-
-/** A postcard's crop: the window `b` at zoom `z`, cut hard to its edges. */
-const postcard = (b: Box, z: number) => ({
-  z,
-  place: { w: Math.round(b.w * z), x: -b.x * z, y: -b.y * z },
-  h: Math.round(b.h * z),
-});
-
-/** A gallery card's crops: the shape's first position window at the open
- *  zoom, the words as `?shape=` shows them there; on a phone the window
- *  fitted to 360 px. A shape with no window: the whole map, fitted. */
-const cardCrops = (layout: RailShapeLayout) => {
+/** A gallery card from md up: the shape's first position window at the open
+ *  zoom, the words as `?shape=` shows them there. The still draws the whole
+ *  map at that zoom from its corner, and an HTML box cuts the window out of it
+ *  (the SVG takes no translation, which drew the lines apart from their words
+ *  in one browser). Null for a shape with no window. */
+function Postcard({ layout, children }: { layout: RailShapeLayout; children: (z: number) => React.ReactNode }) {
   const b = layout.windows[0]?.box;
-  if (!b) return { phone: crop(layout.view.size, 360), wide: crop(layout.view.size, 1060) };
-  return { phone: postcard(b, Math.min(1, 360 / b.w)), wide: postcard(b, RAIL_MAP_GRAMMAR.zoom.open) };
-};
+  if (!b) return null;
+  const z = RAIL_MAP_GRAMMAR.zoom.open;
+  const size = layout.view.size;
+  return (
+    <div className="relative overflow-hidden" style={{ width: Math.round(b.w * z), height: Math.round(b.h * z) }}>
+      <div
+        className="absolute"
+        style={{ left: -b.x * z, top: -b.y * z, width: Math.ceil(size.w * z), height: Math.ceil(size.h * z) }}
+      >
+        {children(z)}
+      </div>
+    </div>
+  );
+}
+
+/** The whole map at zoom `z`, from its corner. */
+const whole = (size: { w: number; h: number }, z: number) => ({
+  z,
+  place: { w: Math.ceil(size.w * z), x: 0, y: 0 },
+  h: Math.ceil(size.h * z),
+});
 
 /** The shape page's own look over the renderer's: the protocol bar
  *  slightly clear, so the lines read beneath it. */
@@ -304,13 +315,29 @@ export function MapShapesView({ shape, windows = true }: { shape: string | null;
               href={`${PATH}?shape=${f.key}`}
               className="block w-fit max-w-full overflow-hidden rounded-xl border border-rb-200 dark:border-rb-800"
             >
-              <RailOneStill
-                view={view}
-                crops={cardCrops(layout)}
-                marked={[]}
-                holder={{ address: f.address, protocol: f.facts.protocol, protocolName: f.facts.protocolName }}
-                label={`${f.name} rail map`}
-              />
+              {(() => {
+                const still = (crops: Parameters<typeof RailOneStill>[0]["crops"]) => (
+                  <RailOneStill
+                    view={view}
+                    crops={crops}
+                    marked={[]}
+                    holder={{ address: f.address, protocol: f.facts.protocol, protocolName: f.facts.protocolName }}
+                    label={`${f.name} rail map`}
+                  />
+                );
+                const fitted = still({ phone: crop(view.size, 360), wide: crop(view.size, 1060) });
+                if (!layout.windows[0]) return fitted;
+                return (
+                  <>
+                    <div className="md:hidden">{fitted}</div>
+                    <div className="hidden md:block">
+                      <Postcard layout={layout}>
+                        {(z) => still({ phone: whole(view.size, z), wide: whole(view.size, z) })}
+                      </Postcard>
+                    </div>
+                  </>
+                );
+              })()}
             </Link>
             <Answer f={f} />
           </section>
