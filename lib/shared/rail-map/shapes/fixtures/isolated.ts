@@ -7,7 +7,7 @@ import type { RailShapeFixture } from "./fixture";
 export const ISOLATED_FIXTURE: RailShapeFixture = {
   key: "isolated",
   name: "Isolated markets · Compound V3",
-  words: "Two Comets; WETH and wstETH collateral in cUSDCv3, absorbed once; a supply in cWETHv3.",
+  words: "Two Comets; WETH and wstETH collateral in cUSDCv3, absorbed; a supply in cWETHv3.",
   address: "0x9630000000000000000000000000000000000003",
   facts: {
     protocol: "compound",
@@ -30,11 +30,11 @@ export const ISOLATED_FIXTURE: RailShapeFixture = {
               { key: "wsteth", symbol: "wstETH" },
             ],
             routes: [
-              { kind: "collateral-weth", n: 2 },
-              { kind: "collateral-wsteth", n: 1 },
-              { kind: "borrow", n: 3 },
+              { kind: "collateral-weth", used: true, assets: { collateral: ["WETH"] } },
+              { kind: "collateral-wsteth", used: true, assets: { collateral: ["wstETH"] } },
+              { kind: "borrow", used: true, assets: { debt: ["USDC"] } },
             ],
-            acts: [{ actor: "absorber", station: "coll-weth", n: 1 }],
+            acts: [{ actor: "absorber", station: "coll-weth" }],
           },
           {
             key: "cwethv3",
@@ -42,20 +42,17 @@ export const ISOLATED_FIXTURE: RailShapeFixture = {
             name: "cWETHv3",
             used: true,
             assets: [{ key: "wsteth", symbol: "wstETH" }],
-            routes: [{ kind: "supply", n: 2 }],
+            routes: [{ kind: "supply", used: true, assets: { collateral: ["WETH"] } }],
           },
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", n: 0 } },
+    outside: { transfers: { kind: "transfers", used: false } },
+    timeline: "/dev/map-shapes?shape=isolated",
   },
   answer: {
     holds: ["WETH and wstETH collateral and a USDC debt in cUSDCv3", "a WETH supply in cWETHv3"],
-    did: [
-      "added WETH collateral twice and wstETH once in cUSDCv3",
-      "borrowed USDC 3 times",
-      "supplied WETH twice in cWETHv3",
-    ],
-    others: ["an absorber absorbed the cUSDCv3 position once, taking the WETH collateral into reserves"],
+    did: ["added WETH and wstETH collateral in cUSDCv3", "borrowed USDC", "supplied WETH in cWETHv3"],
+    others: ["an absorber absorbed the cUSDCv3 position, taking the WETH collateral into reserves"],
   },
 };

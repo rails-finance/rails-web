@@ -7,7 +7,7 @@ import type { RailShapeFixture } from "./fixture";
 export const MORPHO_FIXTURE: RailShapeFixture = {
   key: "morpho",
   name: "Morpho · markets and vaults",
-  words: "A wstETH / WETH market liquidated once, an authorization Rails does not count, and a USDC vault.",
+  words: "A wstETH / WETH market liquidated, an authorization Rails does not count, and a USDC vault.",
   address: "0x9630000000000000000000000000000000000007",
   facts: {
     protocol: "morpho",
@@ -27,12 +27,17 @@ export const MORPHO_FIXTURE: RailShapeFixture = {
             used: true,
             assets: [{ key: "wsteth", symbol: "wstETH" }],
             routes: [
-              { kind: "collateral-wsteth", n: 1 },
-              { kind: "borrow", n: 2 },
+              { kind: "collateral-wsteth", used: true, assets: { collateral: ["wstETH"] } },
+              { kind: "borrow", used: true, assets: { debt: ["WETH"] } },
             ],
-            acts: [{ actor: "liquidator", station: "coll-wsteth", n: 1 }],
+            acts: [{ actor: "liquidator", station: "coll-wsteth" }],
             parties: [
-              { role: "Authorized address", station: "debt", does: "can borrow and withdraw for this address" },
+              {
+                role: "Authorized address",
+                station: "debt",
+                counted: false,
+                does: "can borrow and withdraw for this address",
+              },
             ],
           },
           {
@@ -55,23 +60,24 @@ export const MORPHO_FIXTURE: RailShapeFixture = {
             symbol: "USDC",
             name: "Steakhouse USDC",
             used: true,
-            routes: [{ kind: "deposit", n: 2 }],
+            routes: [{ kind: "deposit", used: true, assets: { collateral: ["USDC"] } }],
           },
           { key: "other-vaults", symbol: "WETH", name: "12 other vaults", used: false, routes: [] },
         ],
       },
     ],
-    outside: { transfers: { kind: "transfers", n: 1 } },
+    outside: { transfers: { kind: "transfers", used: true } },
+    timeline: "/dev/map-shapes?shape=morpho",
   },
   answer: {
     holds: ["wstETH collateral and a WETH debt in wstETH / WETH", "shares in Steakhouse USDC"],
     did: [
-      "added wstETH collateral once",
-      "borrowed WETH twice",
-      "deposited in Steakhouse USDC twice",
-      "sent vault shares to another address once",
+      "added wstETH collateral",
+      "borrowed WETH",
+      "deposited USDC in Steakhouse USDC",
+      "sent vault shares to another address",
     ],
-    others: ["a liquidator liquidated the wstETH / WETH position once", "an authorized address (not counted)"],
+    others: ["a liquidator liquidated the wstETH / WETH position", "an authorized address (not counted)"],
   },
 };
 
@@ -98,18 +104,19 @@ export const LIDO_LEND_FIXTURE: RailShapeFixture = {
             used: true,
             assets: [{ key: "wsteth", symbol: "wstETH" }],
             routes: [
-              { kind: "supply", n: 1 },
-              { kind: "collateral-wsteth", n: 2 },
-              { kind: "borrow", n: 1 },
+              { kind: "supply", used: true, assets: { collateral: ["WETH"] } },
+              { kind: "collateral-wsteth", used: true, assets: { collateral: ["wstETH"] } },
+              { kind: "borrow", used: true, assets: { debt: ["WETH"] } },
             ],
           },
         ],
       },
     ],
+    timeline: "/dev/map-shapes?shape=lido-lend",
   },
   answer: {
     holds: ["a WETH supply, wstETH collateral and a WETH debt in one market"],
-    did: ["supplied WETH once", "added wstETH collateral twice", "borrowed WETH once"],
+    did: ["supplied WETH", "added wstETH collateral", "borrowed WETH"],
     others: ["no other address acted"],
   },
 };

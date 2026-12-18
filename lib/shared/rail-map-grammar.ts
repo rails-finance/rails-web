@@ -34,6 +34,12 @@ export const RAIL_MAP_GRAMMAR = {
    *  its node, a mechanic's turn `lane` past the one before, the first trunk
    *  `trunk` past the bands' east edge and each further one `trunkStep` on. */
   column: { pip: 26, station: 250, nameEnd: 78, lane: 40, trunk: 40, trunkStep: 50 },
+  /** A route's crossing (standard section 3): its first icon's centre
+   *  `first` from the bands' west edge (in the gap east of the protocol
+   *  bar), each further icon `step` on, an icon `icon` wide; past `most`
+   *  icons on a strand, the first `most - 1` and a "+N" pill `more` wide,
+   *  its centre `morePast` past the last icon's. */
+  crossing: { first: -9, step: 20, icon: 18, most: 3, more: 26, morePast: 24 },
   /** Where an actor's line meets a station: a node `node` east of the one
    *  before, its tap's level run `tapRise` above the station's row per
    *  node. */

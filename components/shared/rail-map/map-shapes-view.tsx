@@ -3,8 +3,10 @@
 // The shape page (rails-ops standards/rail-map-shapes.md section 7, step 4;
 // ui-jobs 1072): every shape's fixture drawn by its shape layout
 // (lib/shared/rail-map/shapes/), stacked under headings as stills, each
-// opening the one map for it (`?shape=<key>`). Made-up wallets only: it
-// reads no route, no chain and no server.
+// opening the one map for it (`?shape=<key>`). A press on a line opens its
+// sheet, which links to the timeline filtered to it; the page draws no
+// timeline (standard section 3). Made-up wallets only: it reads no route, no
+// chain and no server.
 
 import { useMemo } from "react";
 import Link from "next/link";
@@ -17,13 +19,15 @@ import {
 } from "@/components/shared/rail-map/rail-one-drawing";
 import { railOneLit } from "@/lib/shared/rail-map/one-map";
 import { railShapeMap } from "@/lib/shared/rail-map/shapes";
+import { railShapeTimelineBox, railShapeTimelineHref } from "@/lib/shared/rail-map/shapes/timeline";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { RAIL_SHAPE_FIXTURES } from "@/lib/shared/rail-map/shapes/fixtures";
 import type { RailShapeFixture } from "@/lib/shared/rail-map/shapes/fixtures/fixture";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 
 const PATH = "/dev/map-shapes";
 
-/** No <Prov> figures (scripts/check-prov-scope.mjs): every count is made up. */
+/** No <Prov> figures (scripts/check-prov-scope.mjs): every wallet is made up. */
 const PROV_EXEMPT = "a local preview of the map shapes on made-up wallets; no figure on it is a reading";
 
 /** A still's crop: the whole map, fitted to `w`. */
@@ -79,12 +83,25 @@ export function MapShapesView({ shape }: { shape: string | null }) {
           view={view}
           holder={{ address: f.address, protocol: f.facts.protocol, protocolName: f.facts.protocolName }}
           lights={(sel, part) => railOneLit(view, sel).has(part)}
-          chosen={(sel) => (
-            <div data-one-chosen={sel}>
-              <RailOneSheetHead title={nameOf(view, sel)} />
-              <p className="text-sm text-rb-500">{f.words}</p>
-            </div>
-          )}
+          chosen={(sel) => {
+            const box = f.facts.timeline ? railShapeTimelineBox(f.facts, sel) : null;
+            return (
+              <div data-one-chosen={sel}>
+                <RailOneSheetHead title={nameOf(view, sel)} />
+                <p className="text-sm text-rb-500">{f.words}</p>
+                {box && (
+                  // A plain link: the fixture's placeholder page, no prefetch.
+                  <a
+                    href={railShapeTimelineHref(f.facts.timeline!, box, f.address)}
+                    className={`mt-3 block text-sm ${INLINE_LINK}`}
+                    data-rail-popup-timeline=""
+                  >
+                    Open in the timeline →
+                  </a>
+                )}
+              </div>
+            );
+          }}
           keyBody={<Key />}
           cardLine={(b) => (b.used ? "used" : "not used")}
           closeHref={PATH}

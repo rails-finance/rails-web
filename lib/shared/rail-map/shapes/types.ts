@@ -13,13 +13,19 @@ export type RailShapeKind = "cdp" | "pooled" | "isolated" | "vaults" | "swaps";
  *  not counted on this map because the history is too large (muted). */
 export type RailShapeCounted = "counted" | "not-counted" | "gap";
 
-/** One route the wallet sent: its kind from the shape's list, its count. */
+/** The assets a route moved, by strand: the icons its crossing carries
+ *  (standard section 3, the crossing). `own` is a route of no strands (a
+ *  trade, the CDP's Redeem), drawn in the wallet's ink. */
+export type RailShapeAssets = Partial<Record<RailStrandSide | "own", string[]>>;
+
+/** One route the wallet sent: its kind from the shape's list, whether the
+ *  wallet used it, the assets it moved. The map carries no count (standard
+ *  section 3); a press on it leads to the timeline filtered to it. */
 export interface RailShapeRoute {
   kind: string;
-  n: number;
+  used: boolean;
   counted?: RailShapeCounted;
-  /** The timeline it opens. */
-  timeline?: string | null;
+  assets?: RailShapeAssets;
 }
 
 /** A kind of other address that acts on the wallet's holdings. */
@@ -30,7 +36,6 @@ export interface RailShapeAct {
   actor: RailShapeActor;
   /** The station it took from (a slot id of the shape). */
   station: string;
-  n: number;
 }
 
 /** A setting that changes a holding's terms. */
@@ -39,7 +44,6 @@ export interface RailShapeMark {
   /** The slot it is set on, or "band" for the band's head. */
   station: string;
   on: boolean;
-  changes: number;
   /** The asset it is set on, where one station holds several. */
   asset?: string;
 }
@@ -48,9 +52,9 @@ export interface RailShapeMark {
 export interface RailShapeParty {
   role: string;
   station: string;
-  /** Its transactions on the wallet's holdings; absent where Rails does
-   *  not count them. */
-  n?: number;
+  /** Rails counts its transactions on the wallet's holdings: a filled
+   *  symbol, else an empty ring. */
+  counted: boolean;
   /** What it can do: "sets this Trove's interest rate". */
   does: string;
   /** The setting it acts through, where it sets one (its symbol joins
@@ -112,6 +116,9 @@ export interface RailShapeFacts {
   /** Value leaving the protocol: sent to other addresses, and the places
    *  Rails does not count (pools, DEX swaps). */
   outside?: { transfers?: RailShapeRoute; uncounted?: string };
+  /** The page whose timeline a line filters (the position page); its
+   *  sheet links there with the line in the query. */
+  timeline?: string;
 }
 
 /** A shape's slot: a station kind, in side order. */

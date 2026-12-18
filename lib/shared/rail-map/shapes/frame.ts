@@ -8,14 +8,18 @@
 // of the column; the trunks east of the bands in rule 9's order, each
 // actor's thin trunk in its act's tone, its line meeting the station the act
 // took from on a node of its own, from above; marks and third parties after
-// a station's name. Every place comes from lib/shared/rail-map-grammar.ts.
+// a station's name; each route's crossing, the icons of the assets it moved
+// on each strand just east of the protocol bar. The map carries no count
+// (standard section 3): used or not shows as solid or muted. Every place
+// comes from lib/shared/rail-map-grammar.ts.
 // Pure, and imports nothing through `@/`.
 
-import type { Pt, RailZone } from "../types";
+import type { Pt, RailStrandSide, RailZone } from "../types";
 import { railStrands } from "../layout";
 import type {
   RailOneBand,
   RailOneCount,
+  RailOneIcon,
   RailOneLane,
   RailOneLook,
   RailOneMapView,
@@ -29,6 +33,7 @@ import { railOneDotted, railOneFan, railOneFinish, railOneShift } from "../one-m
 import { RAIL_MAP_GRAMMAR as G } from "../../rail-map-grammar";
 import type {
   RailShapeActor,
+  RailShapeAssets,
   RailShapeBand,
   RailShapeEnd,
   RailShapeFacts,
@@ -95,12 +100,56 @@ interface BandAt {
 }
 
 const routeOf = (band: RailShapeBand, kind: string): RailShapeRoute =>
-  band.routes.find((r) => r.kind === kind) ?? { kind, n: 0 };
-
-const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
+  band.routes.find((r) => r.kind === kind) ?? { kind, used: false };
 
 /** A route's counted state as the one map draws it. */
-const stateOf = (r: RailShapeRoute) => (r.counted === "not-counted" ? "not-counted" : r.n > 0 ? "used" : "untouched");
+const stateOf = (r: RailShapeRoute) => (r.counted === "not-counted" ? "not-counted" : r.used ? "used" : "untouched");
+
+/** A route's crossing (standard section 3): the icons of the assets it
+ *  moved, on each strand just east of the protocol bar, in strand order,
+ *  side by side; past `most` on one strand, the first `most - 1` and a
+ *  "+N" pill whose words name the rest. `flip` where the route's points
+ *  run east to west (its strands' offsets turn over). Pushes the icons;
+ *  returns the east edge of the last, or null where it carries none. */
+function crossing(
+  icons: RailOneIcon[],
+  assets: RailShapeAssets | undefined,
+  sides: readonly RailStrandSide[],
+  y: number,
+  line: { select: string; group: string; label: string; flip?: boolean },
+): number | null {
+  const X = G.crossing;
+  const strands: { side: RailStrandSide | "own"; offset: number }[] = sides.length
+    ? railStrands(sides)
+    : [{ side: "own", offset: 0 }];
+  let x = X.first;
+  let end: number | null = null;
+  for (const s of strands) {
+    const list = assets?.[s.side] ?? [];
+    if (!list.length) continue;
+    const at = y + s.offset * (line.flip ? -1 : 1);
+    const shown = list.length > X.most ? X.most - 1 : list.length;
+    const base = { select: line.select, group: line.group, line: line.select };
+    for (const symbol of list.slice(0, shown)) {
+      icons.push({ ...base, at: [x, at], symbol, words: `${symbol}, ${line.label}` });
+      end = x + X.icon / 2;
+      x += X.step;
+    }
+    if (list.length > shown) {
+      const cx = x - X.step + X.morePast;
+      icons.push({
+        ...base,
+        at: [cx, at],
+        symbol: "",
+        words: `${list.length - shown} more on ${line.label}: ${list.slice(shown).join(", ")}`,
+        more: list.length - shown,
+      });
+      end = cx + X.more / 2;
+      x = end + X.step - X.icon / 2;
+    }
+  }
+  return end;
+}
 
 /** Where a lane's caption goes: over its longest level stretch, else
  *  beside its longest upright one. */
@@ -253,7 +302,9 @@ export function railShapeFrame(
   const bands: RailOneBand[] = [];
   const stations: RailOneStation[] = [];
   const tracks: RailOneTrack[] = [];
+  /** Always empty: the map carries no count (standard section 3). */
   const counts: RailOneCount[] = [];
+  const icons: RailOneIcon[] = [];
   const texts: RailOneText[] = [];
   const rates: RailOneRate[] = [];
   const parties: RailOneParty[] = [];
@@ -291,7 +342,6 @@ export function railShapeFrame(
     });
     zones.push({ id: `band:${k}`, box, ...(idle ? { dim: true } : {}) });
     const acted = (actor: RailShapeActor) => (band.acts ?? []).filter((a) => a.actor === actor);
-    const actN = (actor: RailShapeActor) => acted(actor).reduce((n, a) => n + a.n, 0);
     const hitSel = (actor: RailShapeActor) => `hit:${actor}:${k}`;
     const slotAt = (id: string) => slots.find((s) => s.slot.id === id)!;
     const stationSel = (id: string) => `station:${id}:${k}`;
@@ -309,7 +359,7 @@ export function railShapeFrame(
             glyph: "bolt",
             text: m.setting,
             select: `mark:${m.setting}:${k}`,
-            label: `${m.setting} ${m.on ? "on" : "off"}, ${plural(m.changes, "change")}`,
+            label: `${m.setting} ${m.on ? "on" : "off"}`,
             ...(m.on ? {} : { off: true as const }),
           },
         }),
@@ -330,15 +380,16 @@ export function railShapeFrame(
           group: g,
           station: sel,
           at: [SX, s.y],
-          own: m.changes,
-          delegates: ds.map((p) => ({ role: p.role, ...(p.n != null ? { n: p.n } : {}) })),
+          // No count (standard section 3): `own` 0 and a counted third
+          // party's `n` 0 draw the symbols without a number.
+          own: 0,
+          delegates: ds.map((p) => ({ role: p.role, ...(p.counted ? { n: 0 } : {}) })),
           label: [
-            `${m.setting}${m.asset ? ` on ${m.asset}` : ""} ${m.on ? "on" : "off"}: ${plural(m.changes, "change")} by this address`,
-            ...ds.map((p) => `${p.role}: ${p.n != null ? plural(p.n, "change") : "not counted"}`),
+            `${m.setting}${m.asset ? ` on ${m.asset}` : ""} ${m.on ? "on" : "off"}`,
+            ...ds.map((p) => `${p.role} sets it${p.counted ? "" : ", not counted"}`),
           ].join("; "),
           glyph: /rate/i.test(m.setting) ? "rate" : "tick",
           ...(m.on ? {} : { off: true as const }),
-          ...(m.asset ? { icon: m.asset } : {}),
         });
       }
       for (const p of loose)
@@ -346,26 +397,15 @@ export function railShapeFrame(
           id: `${p.role.toLowerCase().replace(/[^a-z0-9]+/g, "-")}:${k}`,
           group: g,
           role: p.role,
-          sub: p.n != null ? "" : "not counted",
-          counted: p.n != null,
+          sub: p.counted ? "" : "not counted",
+          counted: p.counted,
           words: p.does,
           does: p.does,
-          ...(p.n != null ? { n: p.n } : {}),
           station: sel,
           at: [SX, s.y],
         });
       // The symbols' room, so they end short of the station's circle.
-      const digits = (n: number) => String(n).length * 7;
-      const room =
-        marks.reduce(
-          (w, m) =>
-            w +
-            24 +
-            (m.asset ? 18 : 0) +
-            (m.changes ? digits(m.changes) + 4 : 0) +
-            setBy(m.setting).reduce((x, p) => x + 22 + (p.n ? digits(p.n) : 0), 0),
-          0,
-        ) + loose.reduce((w, p) => w + 18 + (p.n != null ? digits(p.n) : 0), 0);
+      const room = marks.reduce((w, m) => w + 24 + setBy(m.setting).length * 22, 0) + loose.reduce((w) => w + 18, 0);
       stations.push({
         id: `${s.slot.id}:${k}`,
         select: sel,
@@ -397,7 +437,8 @@ export function railShapeFrame(
           ...(idle ? { idle: true as const } : {}),
         });
 
-    // The wallet's routes: one strand per side, a pip for the count.
+    // The wallet's routes: one strand per side, the crossing's icons just
+    // east of the protocol bar, the name after them.
     for (const r of tpl.routes) {
       const s = slots.find((x) => x.slot.id === r.to);
       if (!s) continue;
@@ -425,16 +466,6 @@ export function railShapeFrame(
           ...railOneDotted(state, rt.counted === "gap"),
         });
         texts.push({ text: r.label, at: [ux - 8, (s.y + o.y) / 2], anchor: "end", group: g, select });
-        if (state === "used")
-          counts.push({
-            select,
-            at: [ux, (s.y + o.y) / 2],
-            n: rt.n,
-            tone: "own",
-            group: g,
-            side: "right",
-            words: plural(rt.n, "transaction"),
-          });
         continue;
       }
       const t: RailOneTrack = {
@@ -452,15 +483,18 @@ export function railShapeFrame(
               [SX, s.y],
             ],
         ...strands,
-        pill: [C.pip, s.y],
+        pill: [G.crossing.first, s.y],
         ...railOneDotted(state, rt.counted === "gap"),
       };
       tracks.push(t);
       fan.push(t);
       if (r.toWallet) toWallet.add(id);
-      texts.push({ text: r.label, at: [C.pip - 6, s.y + 13], anchor: "start", group: g, select });
-      if (state === "used")
-        counts.push({ select, at: [C.pip, s.y], n: rt.n, tone: "own", group: g, words: plural(rt.n, "transaction") });
+      const end =
+        state === "used"
+          ? crossing(icons, rt.assets, r.sides, s.y, { select, group: g, label: r.label, flip: r.toWallet })
+          : null;
+      const nameX = Math.max(C.pip - 6, end != null ? end + 6 : -Infinity);
+      texts.push({ text: r.label, at: [nameX, s.y + 13], anchor: "start", group: g, select });
     }
 
     // The split and the band's mechanic stations.
@@ -530,7 +564,7 @@ export function railShapeFrame(
       // An act's line out of a station is lit where the act took from that
       // station; its other lines wherever the band has the act.
       const from = "slot" in f.from ? f.from.slot : null;
-      const hit = !f.act ? 0 : from && !acted(f.act).some((a) => a.station === from) ? 0 : actN(f.act);
+      const hit = !f.act ? false : from ? acted(f.act).some((a) => a.station === from) : acted(f.act).length > 0;
       const lane: RailOneLane = {
         id: `${f.id}:${k}`,
         select: f.act && hit ? hitSel(f.act) : `lane:${f.id}:${k}`,
@@ -551,15 +585,14 @@ export function railShapeFrame(
     // The actors' lines: each from its trunk along a row above the station,
     // down onto a node of its own; thin where it carries no value, cased
     // where the act's value moves between the station and the trunk.
-    const counted = new Set<RailShapeActor>();
     for (const s of slots)
       s.taps.forEach((t, j) => {
         const trunk = t.trunk ?? tpl.actors[t.actor]!;
         const x = s.nodes[j + 1];
         const ty = s.y - G.tap.rise * (s.taps.length - j);
         const tx = TX.get(trunk)!;
-        const n = t.inward || acted(t.actor).some((a) => a.station === s.slot.id) ? actN(t.actor) : 0;
-        meet(trunk, ty, n > 0);
+        const n = acted(t.actor).length > 0 && (t.inward || acted(t.actor).some((a) => a.station === s.slot.id));
+        meet(trunk, ty, n);
         const points: Pt[] = t.inward
           ? [
               [tx, ty],
@@ -585,34 +618,7 @@ export function railShapeFrame(
           labelNear: true,
           ...(n ? { via: `station:trunk:${trunk}` } : {}),
         });
-        if (n && !counted.has(t.actor)) {
-          counted.add(t.actor);
-          counts.push({
-            select: hitSel(t.actor),
-            at: [BAND_W - 18, ty],
-            n,
-            tone: TONE[t.actor],
-            group: g,
-          });
-        }
       });
-    // An act with no line of its own onto a station: its count on its
-    // flow.
-    for (const a of band.acts ?? []) {
-      if (counted.has(a.actor)) continue;
-      const l = actLanes.find((x) => x.select === hitSel(a.actor));
-      if (!l) continue;
-      counted.add(a.actor);
-      const [p, q] = [l.points[0], l.points[1]];
-      counts.push({
-        select: hitSel(a.actor),
-        at: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2],
-        n: actN(a.actor),
-        tone: TONE[a.actor],
-        group: g,
-        side: p[0] === q[0] ? "right" : "below",
-      });
-    }
   }
 
   // ── The trunks, each drawn once beside the sections that use it ──
@@ -694,7 +700,7 @@ export function railShapeFrame(
 
   // CDP: the wallet's Redeem route along the top, to Redemptions.
   for (const [section, ry] of redeemRows) {
-    const r = section.redeem ?? { kind: "redeem", n: 0 };
+    const r = section.redeem ?? { kind: "redeem", used: false };
     const state = stateOf(r);
     const t: RailOneTrack = {
       route: `redeem:${section.heading}`,
@@ -705,21 +711,17 @@ export function railShapeFrame(
         [0, ry],
         [TX.get("redemptions")!, ry],
       ],
-      pill: [C.pip, ry],
+      pill: [G.crossing.first, ry],
       ...railOneDotted(state, r.counted === "gap"),
     };
     tracks.push(t);
     fan.push(t);
-    texts.push({ text: "Redeem", at: [C.pip - 6, ry + 13], anchor: "start", group: null, select: "route:redeem" });
-    if (state === "used")
-      counts.push({
-        select: "route:redeem",
-        at: [C.pip, ry],
-        n: r.n,
-        tone: "own",
-        group: null,
-        words: plural(r.n, "transaction"),
-      });
+    const end =
+      state === "used"
+        ? crossing(icons, r.assets, [], ry, { select: "route:redeem", group: "redeem", label: "Redeem" })
+        : null;
+    const nameX = Math.max(C.pip - 6, end != null ? end + 6 : -Infinity);
+    texts.push({ text: "Redeem", at: [nameX, ry + 13], anchor: "start", group: null, select: "route:redeem" });
   }
 
   const lanes = [...service, ...trunkLanes, ...intoTrunks, ...actLanes, ...tapLanes];
@@ -731,7 +733,7 @@ export function railShapeFrame(
   const half = Math.ceil(fan.length / 2);
   const WALL_X = H.x + 20 + H.lane * half + 14;
   const DX = WALL_X + H.wall + H.wallGap;
-  railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, triggers: [], icons: [] }, DX);
+  railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, triggers: [], icons }, DX);
   const { circles, ry: RY } = railOneFan(fan, H.x, (t) => toWallet.has(t.route), BOTTOM / 2, H.lane, H.chamfer);
   const stem: Pt = [H.x - H.stem, RY];
   const firstZ = list[0].Z;
@@ -793,19 +795,9 @@ export function railShapeFrame(
       labelAt: [stem[0] - 10, end - 4],
       anchor: "end",
     });
-    if (state === "used")
-      counts.push({
-        select: "route:transfers",
-        at: [stem[0], (stem[1] + low) / 2],
-        n: tr.n,
-        tone: "own",
-        group: null,
-        side: "left",
-        words: plural(tr.n, "transaction"),
-      });
   }
   const hub = { at: [H.x, RY] as Pt, circles, stem, label, ...(annex ? { annex } : {}) };
-  railOneFinish({ zones, stations, tracks, lanes, counts, hub });
+  railOneFinish({ zones, stations, tracks, lanes, counts, hub, icons });
 
   const lastX = order.length ? TX.get(order[order.length - 1].id)! : BAND_W;
   const lowest = Math.max(BOTTOM, ...lanes.flatMap((l) => l.points.map((p) => p[1])), outEnd + 30);
@@ -821,6 +813,7 @@ export function railShapeFrame(
     parties,
     rates,
     counts,
+    icons,
     texts,
   };
 }

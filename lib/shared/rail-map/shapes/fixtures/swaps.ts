@@ -36,8 +36,8 @@ export const SWAPS_FIXTURE: RailShapeFixture = {
             used: true,
             stations: ["direct", "eth-flow"],
             routes: [
-              { kind: "trade-direct", n: 3 },
-              { kind: "trade-eth-flow", n: 2 },
+              { kind: "trade-direct", used: true, assets: { own: ["WETH"] } },
+              { kind: "trade-eth-flow", used: true, assets: { own: ["ETH"] } },
             ],
           },
           {
@@ -46,17 +46,18 @@ export const SWAPS_FIXTURE: RailShapeFixture = {
             used: true,
             stations: ["direct", "aave"],
             routes: [
-              { kind: "trade-direct", n: 2 },
-              { kind: "trade-aave", n: 1 },
+              { kind: "trade-direct", used: true, assets: { own: ["USDC"] } },
+              { kind: "trade-aave", used: true, assets: { own: ["USDC"] } },
             ],
           },
         ],
       },
     ],
+    timeline: "/dev/map-shapes?shape=swaps",
   },
   answer: {
     holds: ["nothing between trades"],
-    did: ["traded WETH directly 3 times", "sold ETH twice", "traded USDC directly twice", "traded USDC for Aave once"],
+    did: ["traded WETH directly", "sold ETH", "traded USDC directly", "traded USDC for Aave"],
     others: ["solvers settled every trade (not counted)"],
   },
 };
@@ -64,7 +65,7 @@ export const SWAPS_FIXTURE: RailShapeFixture = {
 export const COW_FIXTURE: RailShapeFixture = {
   key: "cow",
   name: "CoW",
-  words: "A wallet that sold ETH once and traded wstETH directly.",
+  words: "A wallet that sold ETH and traded wstETH directly.",
   address: "0x9630000000000000000000000000000000000006",
   facts: {
     ...COW,
@@ -79,22 +80,23 @@ export const COW_FIXTURE: RailShapeFixture = {
             symbol: "WETH",
             used: true,
             stations: ["direct", "eth-flow"],
-            routes: [{ kind: "trade-eth-flow", n: 1 }],
+            routes: [{ kind: "trade-eth-flow", used: true, assets: { own: ["ETH"] } }],
           },
           {
             key: "wsteth",
             symbol: "wstETH",
             used: true,
             stations: ["direct"],
-            routes: [{ kind: "trade-direct", n: 4 }],
+            routes: [{ kind: "trade-direct", used: true, assets: { own: ["wstETH"] } }],
           },
         ],
       },
     ],
+    timeline: "/dev/map-shapes?shape=cow",
   },
   answer: {
     holds: ["nothing between trades"],
-    did: ["sold ETH once", "traded wstETH directly 4 times"],
+    did: ["sold ETH", "traded wstETH directly"],
     others: ["solvers settled every trade (not counted)"],
   },
 };

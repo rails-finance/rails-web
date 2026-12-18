@@ -3,7 +3,9 @@
 // invariants: no coordinate in the facts, each band's stations in slot
 // order, the trunks in rule 9's east order, every act met by its actor's
 // trunk on the station it took from, holdings checked together joined,
-// Borrow one route of two strands.
+// Borrow one route of two strands, no count anywhere on the map, each used
+// route's assets on its strands just east of the protocol bar, each line's
+// sheet leading to the filtered timeline.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -26,6 +28,8 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { railShapeMap, RAIL_SHAPE_TEMPLATES } = await import("../../lib/shared/rail-map/shapes/index.ts");
 const { railShapeTrunkOrder } = await import("../../lib/shared/rail-map/shapes/frame.ts");
 const { RAIL_SHAPE_FIXTURES } = await import("../../lib/shared/rail-map/shapes/fixtures/index.ts");
+const { railShapeTimelineBox, railShapeTimelineHref } = await import("../../lib/shared/rail-map/shapes/timeline.ts");
+const { RAIL_MAP_GRAMMAR } = await import("../../lib/shared/rail-map-grammar.ts");
 
 const COORD = new Set(["x", "y", "at", "box", "points", "w", "h", "size", "stops"]);
 
@@ -98,10 +102,6 @@ for (const f of RAIL_SHAPE_FIXTURES) {
             taps.some((l) => l.points.some((p) => p[0] === tx) && l.points.some((p) => nodes.has(p.join(",")))),
             `${sel}: a tap from x ${tx} onto ${a.station}`,
           );
-          assert.ok(
-            view.counts.some((c) => c.select === sel && c.n === a.n),
-            `${sel}: its △ count`,
-          );
           const tone = a.actor === "redeemer" ? "caution" : "critical";
           assert.ok(
             view.lanes.some((l) => l.id.startsWith(`trunk:${trunk}`) && l.look === tone && l.thin),
@@ -117,6 +117,84 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     assert.ok(view.wall && view.wall.box.x + view.wall.box.w < west && view.wall.box.x > view.hub.at[0]);
   });
 }
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const view = railShapeMap(f.facts);
+
+  test(`${f.key}: the map carries no count`, () => {
+    assert.deepEqual(view.counts, []);
+    for (const r of view.rates) {
+      assert.equal(r.own, 0, r.select);
+      for (const d of r.delegates) assert.ok(d.n == null || d.n === 0, r.select);
+      assert.doesNotMatch(r.label, /\d/, r.select);
+    }
+    for (const p of view.parties) assert.equal(p.n, undefined, p.id);
+    for (const t of view.texts) if (t.mark) assert.doesNotMatch(t.mark.label, /\d/, t.mark.select);
+    assert.doesNotMatch(JSON.stringify(f.answer), /\b(once|twice|\d+ times)\b/);
+  });
+
+  test(`${f.key}: each used route's assets ride its strands just east of the protocol bar`, () => {
+    const wallEast = view.wall.box.x + view.wall.box.w;
+    const C = RAIL_MAP_GRAMMAR.crossing;
+    for (const s of f.facts.sections)
+      for (const band of s.bands)
+        for (const r of band.routes) {
+          const sel = `route:${r.kind}:${band.key}`;
+          const ics = (view.icons ?? []).filter((i) => i.select === sel);
+          const want = Object.values(r.assets ?? {}).flat();
+          if (!r.used || !want.length) {
+            assert.equal(ics.length, 0, sel);
+            continue;
+          }
+          const t = view.tracks.find((x) => x.select === sel);
+          const y = t.points.find((p) => p[0] > wallEast)[1];
+          const shown = ics.filter((i) => i.more == null).map((i) => i.symbol);
+          const more = ics.reduce((n, i) => n + (i.more ?? 0), 0);
+          assert.equal(shown.length + more, want.length, `${sel}: every asset named`);
+          for (const i of ics) {
+            assert.ok(Math.abs(i.at[1] - y) <= 4, `${sel}: ${i.symbol} on the line`);
+            assert.ok(i.at[0] - C.icon / 2 > wallEast, `${sel}: ${i.symbol} east of the bar`);
+            assert.ok(i.at[0] < wallEast + 140, `${sel}: ${i.symbol} next to the bar`);
+          }
+          const xs = ics.map((i) => i.at[0]);
+          for (let k = 1; k < xs.length; k++) assert.ok(xs[k] - xs[k - 1] >= C.icon, `${sel}: side by side`);
+        }
+  });
+
+  test(`${f.key}: a used line's sheet links to the filtered timeline; an unused one to none`, () => {
+    for (const s of f.facts.sections)
+      for (const band of s.bands)
+        for (const r of band.routes) {
+          const box = railShapeTimelineBox(f.facts, `route:${r.kind}:${band.key}`);
+          assert.equal(box, r.used ? `${r.kind}:${band.key}` : null);
+        }
+    const href = railShapeTimelineHref(f.facts.timeline, "borrow:weth", f.address);
+    assert.ok(href.startsWith("/dev/map-shapes?shape="), "a placeholder page that reads nothing");
+    assert.match(href, /&box=route%3Aborrow%3Aweth&by=0x9630+[1-9]$/);
+  });
+}
+
+test("pooled lending: past three assets on a strand, two icons and a pill naming the rest", () => {
+  const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  const ics = view.icons.filter((i) => i.select === "route:supply:core");
+  assert.deepEqual(
+    ics.map((i) => i.symbol || `+${i.more}`),
+    ["WETH", "wstETH", "+2"],
+  );
+  assert.match(ics[2].words, /USDC, WBTC/);
+  // The reserve's icon is on the crossing, none on the station's mark.
+  assert.ok(view.rates.every((r) => !r.icon));
+});
+
+test("CDP: Borrow carries the collateral on its blue strand and BOLD on its green one", () => {
+  const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const ics = view.icons.filter((i) => i.select === "route:borrow:weth");
+  assert.deepEqual(
+    ics.map((i) => i.symbol),
+    ["WETH", "BOLD"],
+  );
+  assert.ok(ics[0].at[1] < ics[1].at[1], "collateral's strand above debt's");
+});
 
 test("pooled lending: Supply above Debt, joined as one account; Borrow two strands ending on Debt", () => {
   const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
@@ -156,8 +234,7 @@ test("Morpho's stack: MARKETS above VAULTS, the Liquidators trunk beside MARKETS
 test("CDP: a third party is a symbol after the position's name, in its setting's group", () => {
   const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
   const rate = view.rates.find((r) => r.station === "station:position:weth");
-  assert.equal(rate.own, 2);
-  assert.deepEqual(rate.delegates, [{ role: "Rate delegate", n: 4 }]);
+  assert.deepEqual(rate.delegates, [{ role: "Rate delegate", n: 0 }]);
   const st = view.stations.find((x) => x.select === "station:position:weth");
   assert.equal(st.symbols, "after");
   assert.equal(st.name.align, "end");
