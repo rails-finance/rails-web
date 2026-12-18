@@ -12,7 +12,8 @@ import type { ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { ArrowLeft } from "lucide-react";
-import { HEADING, NAV_BUTTON, PROFILE_CLEARANCE } from "@/lib/shared/ui-grammar";
+import { HEADER_STAGES, HEADING, NAV_BUTTON, PROFILE_CLEARANCE } from "@/lib/shared/ui-grammar";
+import { HeaderBand, useHeaderStage } from "@/components/shared/header-band";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { listingHrefForWallet, protocolForSession } from "@/lib/shared/protocols";
 import { RecencyStamp } from "@/components/shared/recency-stamp";
@@ -241,6 +242,10 @@ export function DetailTopRow({
   );
   const inCard = claimed || card;
   const page = eventPage ? "event" : walletPage ? "wallet" : "position";
+  // The fixed header's stage (header-band.tsx), `full` unless the address
+  // asks for another.
+  const stage = useHeaderStage();
+  const pageRow = HEADER_STAGES[stage].pageRow;
   const heading = owner && (
     // In the row's scope: a holder can carry a receipt (Polaris).
     <ProvReceiptsScope registry={registry}>
@@ -252,38 +257,48 @@ export function DetailTopRow({
         // control (H20) at the top right from md.
         className={PROFILE_CLEARANCE}
         tools={tools && !eventPage ? children : false}
+        stage={stage}
       />
       {/* A closing or closed explorer's state under the heading (H24.1; ui-jobs 621). */}
-      {lifecycleId && <LifecycleLine id={lifecycleId} className="mt-2" />}
+      {pageRow && lifecycleId && <LifecycleLine id={lifecycleId} className="mt-2" />}
       {/* The row under the heading (H7), held on every page; Back left it
           (Miles, 14 Dec 2026). With no card to hold them, the price and
           the chain's recency, price first (ui-jobs 272). */}
-      <HeadingRow
-        // On a phone the recency stands at the row's left.
-        endFirstOnPhone={trailing}
-        end={
-          trailing ? (
-            (stamped || (!inCard && priced)) && (
-              <>
-                {!inCard && priced && (
-                  <span className="flex items-center gap-1 sm:gap-2" data-position-strip="">
-                    {priced}
-                  </span>
-                )}
+      {pageRow && (
+        <HeadingRow
+          // On a phone the recency stands at the row's left.
+          endFirstOnPhone={trailing}
+          end={
+            trailing ? (
+              (stamped || (!inCard && priced)) && (
+                <>
+                  {!inCard && priced && (
+                    <span className="flex items-center gap-1 sm:gap-2" data-position-strip="">
+                      {priced}
+                    </span>
+                  )}
+                  {stamped && <RecencyStamp />}
+                </>
+              )
+            ) : !inCard && (priced || stamped) ? (
+              <span className="flex items-center gap-1 sm:gap-2" data-position-strip="">
+                {priced}
                 {stamped && <RecencyStamp />}
-              </>
-            )
-          ) : !inCard && (priced || stamped) ? (
-            <span className="flex items-center gap-1 sm:gap-2" data-position-strip="">
-              {priced}
-              {stamped && <RecencyStamp />}
-            </span>
-          ) : undefined
-        }
-      />
+              </span>
+            ) : undefined
+          }
+        />
+      )}
     </ProvReceiptsScope>
   );
-  if (heading) return <div className="mb-4">{heading}</div>;
+  if (heading)
+    return (
+      <div className="mb-4">
+        <HeaderBand stage={stage}>
+          <div data-header-stage={stage}>{heading}</div>
+        </HeaderBand>
+      </div>
+    );
   // A page without the heading: Back's row, with the strip and Tools.
   return (
     <div>

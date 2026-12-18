@@ -1,0 +1,117 @@
+"use client";
+
+// The fixed header (ui-jobs 1066; Miles, 18 Dec 2026): from stage 1 the
+// heading on a wallet-keyed page stands in a band fixed to the viewport's top
+// from md, its group level with the profile control, the page scrolling
+// under it. Its stages, and their values, are `HEADER_STAGES`
+// (lib/shared/ui-grammar.ts); `?header=full|1|2|3|compact` shows one without
+// scrolling, `full` (in flow) by default. Moving between them as the page
+// scrolls is motion, not built yet: the band holds the stage it is given.
+//
+// The server paints the heading in flow. After hydration, in one layout
+// effect, the band goes fixed and an in-flow spacer takes its place: the
+// band's height, less how far down the page the spacer starts, measured by a
+// ResizeObserver into `--header-full-h`. The band's content takes the
+// spacer's left edge and width, so the facehash stays on the cards' sidebar
+// column whatever the page's padding. While it is fixed, the root's
+// `--header-compact-h` is the band's height, anchors scroll clear of it and
+// the profile control holds its place over it (`html[data-header-fixed]` in
+// app/globals.css). A phone has no band: the heading scrolls as before.
+
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { HEADER_BAND, HEADER_STAGE_NAMES, HEADER_STAGES, type HeaderStage } from "@/lib/shared/ui-grammar";
+
+/** The query parameter naming the stage. */
+const PARAM = "header";
+
+/** The width the band stands from, the rail's breakpoint. */
+const WIDE = "(min-width: 768px)";
+
+/** The stage the address asks for, read once after hydration. */
+export function useHeaderStage(): HeaderStage {
+  const [stage, setStage] = useState<HeaderStage>("full");
+  useLayoutEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get(PARAM);
+    const found = HEADER_STAGE_NAMES.find((s) => s === asked);
+    if (found) setStage(found);
+  }, []);
+  return stage;
+}
+
+function useWide(): boolean {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const q = window.matchMedia(WIDE);
+    const on = () => setWide(q.matches);
+    on();
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+interface Box {
+  /** The spacer's left edge, less the band's, and its width. */
+  left: number;
+  width: number;
+}
+
+export function HeaderBand({ stage, children }: { stage: HeaderStage; children: ReactNode }) {
+  const v = HEADER_STAGES[stage];
+  const wide = useWide();
+  const on = v.fixed && wide;
+  const spacer = useRef<HTMLDivElement>(null);
+  const band = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Box | null>(null);
+
+  useLayoutEffect(() => {
+    const s = spacer.current;
+    const b = band.current;
+    if (!on || !s || !b) {
+      setBox(null);
+      return;
+    }
+    const root = document.documentElement;
+    const measure = () => {
+      const r = s.getBoundingClientRect();
+      const height = b.getBoundingClientRect().height;
+      const top = r.top + window.scrollY;
+      s.style.setProperty("--header-full-h", `${Math.max(0, height - top)}px`);
+      root.style.setProperty("--header-compact-h", `${height}px`);
+      const left = r.left - b.getBoundingClientRect().left;
+      setBox((was) => (was && was.left === left && was.width === r.width ? was : { left, width: r.width }));
+    };
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(b);
+    seen.observe(s);
+    window.addEventListener("resize", measure);
+    root.dataset.headerFixed = "";
+    return () => {
+      seen.disconnect();
+      window.removeEventListener("resize", measure);
+      delete root.dataset.headerFixed;
+      root.style.removeProperty("--header-compact-h");
+    };
+  }, [on]);
+
+  if (!on) return <div data-header-band="flow">{children}</div>;
+  return (
+    <>
+      <div ref={spacer} className="h-[var(--header-full-h)]" aria-hidden="true" data-header-spacer="" />
+      <div ref={band} className={`${HEADER_BAND.band} ${HEADER_BAND.bottom}`} data-header-band="fixed">
+        <div
+          style={
+            {
+              paddingTop: v.top,
+              marginLeft: box?.left ?? 0,
+              width: box?.width ?? "100%",
+            } as CSSProperties
+          }
+        >
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}

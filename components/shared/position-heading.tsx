@@ -23,7 +23,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { HEADING_PROTOCOL } from "@/lib/shared/ui-grammar";
+import { HEADER_FADE, HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot } from "@/components/shared/status-dot";
@@ -180,17 +180,54 @@ export function usePositionHeading({
 
 export type PositionHeadingModel = ReturnType<typeof usePositionHeading>;
 
-/** The protocol line under the address: its mark and its name, the page's
- *  h1 where no position heading is drawn (`asTitle`). */
-export function ProtocolName({ h, asTitle }: { h: PositionHeadingModel; asTitle: boolean }) {
+/** The protocol's mark, its tip where the first view gives one. */
+export function ProtocolMark({ h, className }: { h: PositionHeadingModel; className: string }) {
+  if (!h.icon || !h.label) return null;
+  const mark = (
+    <span role="img" aria-label={h.label} className="flex shrink-0" data-wallet-trail-mark="">
+      <ProtocolIcon id={h.icon} className={className} />
+    </span>
+  );
+  return h.tip ? (
+    <Tipped tip={h.tip.tip} label={h.tip.label}>
+      {mark}
+    </Tipped>
+  ) : (
+    mark
+  );
+}
+
+/** The position's words, as the heading draws them: its pieces, a map's
+ *  title, or an event's position linking back to it. */
+function TitleWords({ title, linkClass }: { title: NonNullable<Title>; linkClass: string }) {
+  return title.kind === "event" ? (
+    <Link href={title.href} prefetch={false} className={linkClass}>
+      {title.text}
+    </Link>
+  ) : title.kind === "map" ? (
+    <span data-wallet-trail-map-page="">{title.text}</span>
+  ) : (
+    <>{title.text}</>
+  );
+}
+
+/** The protocol line under the address: its mark (unless the stage stands
+ *  it under the facehash) and its name, then the position's small dot,
+ *  words and ⋯, shown from stage 2 and drawn hidden before it
+ *  (`HEADER_STAGES`). The page's h1 where the large heading is not shown
+ *  (`asTitle`). */
+export function ProtocolName({
+  h,
+  asTitle,
+  stage = HEADER_STAGES.full,
+}: {
+  h: PositionHeadingModel;
+  asTitle: boolean;
+  stage?: HeaderStageValues;
+}) {
   const { t, icon, label, name } = h;
   if (!icon || !label) return null;
   const row = t.crumb?.row ?? null;
-  const mark = (
-    <span role="img" aria-label={label} className="flex shrink-0" data-wallet-trail-mark="">
-      <ProtocolIcon id={icon} className={HEADING_PROTOCOL.icon} />
-    </span>
-  );
   const crumb =
     t.protocolMenu && row ? (
       <ToolsMenu
@@ -217,52 +254,74 @@ export function ProtocolName({ h, asTitle }: { h: PositionHeadingModel; asTitle:
         href={t.keep(t.crumb.href)}
         prefetch={false}
         className={HEADING_PROTOCOL.link}
-        data-wallet-trail-protocol={row?.key}
+        data-wallet-trail-protocol={row?.key ?? ""}
       >
         {name}
       </Link>
     ) : (
-      <span aria-current={t.crumb?.current ? "page" : undefined} data-wallet-trail-protocol={row?.key}>
+      <span aria-current={t.crumb?.current ? "page" : undefined} data-wallet-trail-protocol={row?.key ?? ""}>
         {name}
       </span>
     );
+  const title = h.title;
+  const shown = stage.small === "shown";
+  const fade = HEADER_FADE[stage.small];
   const Tag = asTitle ? "h1" : "div";
   return (
-    <Tag className={HEADING_PROTOCOL.protocol} data-protocol-line="">
-      {h.tip ? (
-        <Tipped tip={h.tip.tip} label={h.tip.label}>
-          {mark}
-        </Tipped>
-      ) : (
-        mark
-      )}
+    <Tag className={stage.line} data-protocol-line="">
+      {stage.mark === "line" && <ProtocolMark h={h} className={stage.icon} />}
       {crumb}
+      {title && (
+        <span
+          className={`flex min-w-0 items-center gap-x-2 ${fade}`}
+          aria-hidden={shown ? undefined : true}
+          data-position-words={stage.small}
+          data-wallet-trail-position={shown ? "" : undefined}
+        >
+          {title.kind === "position" && title.status && <Dot status={title.status} />}
+          <TitleWords title={title} linkClass={HEADING_PROTOCOL.titleLink} />
+        </span>
+      )}
+      {title?.kind === "position" && title.menu && (
+        <span
+          className={`flex shrink-0 ${fade}`}
+          aria-hidden={shown ? undefined : true}
+          data-position-heading-menu={shown ? "" : undefined}
+        >
+          {title.menu}
+        </span>
+      )}
     </Tag>
   );
 }
 
-/** The position's heading under the group: the page's h1, the status dot
- *  before it and the ⋯ at its end. An event page's links to its position
- *  and is no h1: the event's title is. */
-export function PositionTitle({ h }: { h: PositionHeadingModel }) {
+/** The position's large heading under the group: the page's h1 while it is
+ *  shown, the status dot before it and the ⋯ at its end; hidden from stage
+ *  2, gone from stage 3. An event page's links to its position and is no
+ *  h1: the event's title is. */
+export function PositionTitle({
+  h,
+  stage = HEADER_STAGES.full,
+}: {
+  h: PositionHeadingModel;
+  stage?: HeaderStageValues;
+}) {
   const title = h.title;
   if (!title) return null;
+  const shown = stage.large === "shown";
+  const Tag = title.kind === "event" || !shown ? "div" : "h1";
   return (
-    <div className={`${HEADING_PROTOCOL.titleGap} ${HEADING_PROTOCOL.titleLine}`} data-position-heading={title.kind}>
-      {title.kind === "event" ? (
-        <div className={HEADING_PROTOCOL.title} data-wallet-trail-position="">
-          <Link href={title.href} prefetch={false} className={HEADING_PROTOCOL.titleLink}>
-            {title.text}
-          </Link>
-        </div>
-      ) : (
-        <h1 className={HEADING_PROTOCOL.title} data-wallet-trail-position="">
-          {title.kind === "position" && title.status && <Dot status={title.status} />}
-          {title.kind === "map" ? <span data-wallet-trail-map-page="">{title.text}</span> : title.text}
-        </h1>
-      )}
+    <div
+      className={`${stage.titleGap} ${HEADING_PROTOCOL.titleLine} ${HEADER_FADE[stage.large]}`.trim()}
+      aria-hidden={shown ? undefined : true}
+      data-position-heading={title.kind}
+    >
+      <Tag className={HEADING_PROTOCOL.title} data-wallet-trail-position={shown ? "" : undefined}>
+        {title.kind === "position" && title.status && <Dot status={title.status} />}
+        <TitleWords title={title} linkClass={HEADING_PROTOCOL.titleLink} />
+      </Tag>
       {title.kind === "position" && title.menu && (
-        <div className="flex shrink-0" data-position-heading-menu="">
+        <div className="flex shrink-0" data-position-heading-menu={shown ? "" : undefined}>
           {title.menu}
         </div>
       )}

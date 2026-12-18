@@ -4,7 +4,7 @@
 // Focus on, the facehash carries a teal ring and a badge at its lower right
 // saying what is in focus: the asset's mark for one asset, the chain's for
 // chains alone, the count when several. Off, the facehash as it was. The
-// profile control draws a gear in its place (`glyph`).
+// profile control draws a person glyph in its place (`glyph`).
 
 import type { ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
@@ -26,7 +26,7 @@ export function FocusAvatar({
 }: {
   face: string | null;
   size?: number;
-  /** Drawn in the facehash's place (the profile control's gear). */
+  /** Drawn in the facehash's place (the profile control's person glyph). */
   glyph?: ReactNode;
 }) {
   const scope = useAssetScope();

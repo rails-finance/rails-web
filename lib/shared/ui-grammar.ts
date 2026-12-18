@@ -337,9 +337,14 @@ export const RAIL = { top: 16, mark: 38, markPad: 4, gap: 14, toggle: 38 } as co
 /** The panel toggle's centre, px from the viewport top. */
 export const RAIL_TOGGLE_CENTRE = RAIL.top + RAIL.mark + RAIL.markPad + RAIL.gap + RAIL.toggle / 2;
 
-/** Where an app page's first row starts from md, px from the viewport top:
- *  the page's `py-8` less the app column's 17px pull (rail-shell.tsx). */
-export const APP_FIRST_ROW = 32 - 17;
+/** An app page's top padding (`py-8`), px. */
+export const PAGE_TOP = 32;
+
+/** The app column's pull from md, px (rail-shell.tsx). */
+export const APP_PULL = 17;
+
+/** Where an app page's first row starts from md, px from the viewport top. */
+export const APP_FIRST_ROW = PAGE_TOP - APP_PULL;
 
 /** The wallet group's height from md, px: the address line over the
  *  protocol line, centred on the facehash. */
@@ -410,8 +415,129 @@ export const HEADING_PROTOCOL = {
   openWord: "Open",
 } as const;
 
-/** The profile control's glyph (H20) in place of a facehash. */
+/** The profile control's glyph (H20, lucide UserRound) in place of a facehash. */
 export const PROFILE_GLYPH = "size-5";
+
+/** The profile control (H20; components/nav/rail-shell.tsx): px from the app
+ *  column's top, and its height. From the top of a page with the fixed
+ *  header it stays put as the page scrolls, over the band. */
+export const PROFILE_CORNER = { top: PAGE_TOP, height: 38 } as const;
+
+/** Where the wallet group sticks, px from the viewport top: level with the
+ *  profile control's top. */
+const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
+
+/** The fixed header's stages (ui-jobs 1066; Miles, 18 Dec 2026:
+ *  components/shared/header-band.tsx), each a static layout of a moment in
+ *  the scroll: the group scrolls up to the profile control's level and
+ *  sticks, the band's ground darkens, the large position heading fades out
+ *  as small words fade in after the protocol's name, and the facehash and
+ *  the mark move into the sidebar column. `?header=full|1|2|3|compact`
+ *  shows one without scrolling; `full` is the default. The large heading
+ *  and the small words are both drawn in every stage, for the motion step to
+ *  cross-fade.
+ *
+ *  - full: in flow, as `HEADING` and `HEADING_PROTOCOL` draw it.
+ *  - 1, the group sticks: the band fixed, the group's top level with the
+ *    profile control's, its ground on, the large heading under it, the H7
+ *    row scrolled away.
+ *  - 2, the title swaps: the large heading hidden, the small words, the dot
+ *    and the ⋯ shown after the protocol's name.
+ *  - 3, the marks move: the large heading gone; the facehash 32px over the
+ *    20px mark in the cards' sidebar column, line 2 at 20px.
+ *  - compact: the facehash 22px, centred on the profile control. */
+export type HeaderStage = "full" | "1" | "2" | "3" | "compact";
+
+export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["full", "1", "2", "3", "compact"];
+
+/** Line 2 from stage 3. */
+const LINE_TWO = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400";
+
+/** The compact facehash, px. */
+const COMPACT_FACE = 22;
+
+/** How an element of the swap stands: shown, hidden in its place, or gone
+ *  (hidden, no height). */
+export const HEADER_FADE = {
+  shown: "visible opacity-100",
+  hidden: "invisible opacity-0",
+  gone: "invisible h-0 overflow-hidden opacity-0",
+} as const;
+
+export interface HeaderStageValues {
+  /** The band is fixed from md, its ground `--header-stuck-bg`. */
+  fixed: boolean;
+  /** The drop that levels the facehash with the rail's toggle. */
+  drop: boolean;
+  /** The facehash from md, px. */
+  face: number;
+  /** The H7 row and the lifecycle line under the heading. */
+  pageRow: boolean;
+  /** The large position heading under the group. */
+  large: keyof typeof HEADER_FADE;
+  /** The small position words after the protocol's name. */
+  small: keyof typeof HEADER_FADE;
+  titleGap: string;
+  /** The protocol's mark: on line 2, or under the facehash. */
+  mark: "line" | "column";
+  line: string;
+  icon: string;
+  /** The band's top padding from md, px. */
+  top: number;
+}
+
+const FULL: HeaderStageValues = {
+  fixed: false,
+  drop: true,
+  face: HEADING.face.wide,
+  pageRow: true,
+  large: "shown",
+  small: "hidden",
+  titleGap: HEADING_PROTOCOL.titleGap,
+  mark: "line",
+  line: HEADING_PROTOCOL.protocol,
+  icon: HEADING_PROTOCOL.icon,
+  top: STUCK_TOP,
+};
+
+const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false };
+
+const STAGE_THREE: HeaderStageValues = {
+  ...STAGE_ONE,
+  face: 32,
+  large: "gone",
+  small: "shown",
+  titleGap: "",
+  mark: "column",
+  line: LINE_TWO,
+  icon: "size-5 shrink-0",
+};
+
+export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
+  full: FULL,
+  "1": STAGE_ONE,
+  "2": { ...STAGE_ONE, large: "hidden", small: "shown" },
+  "3": STAGE_THREE,
+  compact: {
+    ...STAGE_THREE,
+    face: COMPACT_FACE,
+    top: STUCK_TOP + PROFILE_CORNER.height / 2 - COMPACT_FACE / 2,
+  },
+};
+
+/** Stage 3 and compact: the sidebar column (the cards' C20 bar, 40px) and
+ *  the lines beside it, the facehash's row over the mark's. */
+export const HEADER_COLUMN = {
+  grid: `grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-[13px] ${HEADING.gapX}`,
+  cell: "flex justify-center",
+} as const;
+
+/** The fixed band (H13 from md) on the page's ground, under the rail (z-40)
+ *  and every dropdown. */
+export const HEADER_BAND = {
+  band: "fixed inset-x-0 top-0 z-30 bg-background md:left-14",
+  bottom: "pb-3",
+} as const;
 
 export const FIRST_VIEW = {
   /** The page's frame round the heading and the first view. */

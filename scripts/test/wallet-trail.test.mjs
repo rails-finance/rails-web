@@ -79,9 +79,9 @@ async function trailText(page, name) {
   await page.evaluate((n) => window.probe.render(n), name);
   await page.waitForSelector("[data-wallet-trail-position]");
   await page.waitForTimeout(50);
-  // The protocol's name, then the position heading where one is drawn.
+  // The protocol's name, then the position words shown, where drawn.
   const crumbs = await page
-    .locator("[data-protocol-line], [data-wallet-trail-position]")
+    .locator("[data-wallet-trail-protocol], [data-wallet-trail-position]")
     .evaluateAll((ls) => ls.map((l) => l.textContent.replace(/\s+/g, " ").trim()));
   const out = { crumbs, back: await page.locator("[data-back-row] button").count() };
   const rowText = (c) =>

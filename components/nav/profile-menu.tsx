@@ -63,7 +63,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Check, ChevronDown, CircleHelp, Crosshair, FlaskConical, Settings, Signpost } from "lucide-react";
+import { Bookmark, Check, ChevronDown, CircleHelp, Crosshair, FlaskConical, UserRound, Signpost } from "lucide-react";
 
 import { Facehash } from "@/components/shared/facehash";
 import { FocusAvatar } from "@/components/shared/focus-avatar";
@@ -632,9 +632,9 @@ export function ProfileMenu() {
           open ? CHROME_HOVER_ON : CHROME_HOVER
         }`}
       >
-        {/* A gear in the facehash's place (Miles, 18 Dec 2026), Focus's ring
+        {/* A person (lucide UserRound) in the facehash's place (Miles, 18 Dec 2026), Focus's ring
             and badge on it as before. */}
-        <FocusAvatar face={face} glyph={<Settings className={PROFILE_GLYPH} aria-hidden="true" />} />
+        <FocusAvatar face={face} glyph={<UserRound className={PROFILE_GLYPH} aria-hidden="true" />} />
         <ChevronDown className={`size-3.5 shrink-0 ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {mounted &&

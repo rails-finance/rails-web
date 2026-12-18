@@ -24,7 +24,14 @@
 // inspector is reachable on a view that never resolves; the wallet joins it
 // when the page knows it (an id-keyed page learns its owner from the read).
 
-import { HEADING, HEADING_PROTOCOL, HOVER_ROW } from "@/lib/shared/ui-grammar";
+import {
+  HEADER_COLUMN,
+  HEADER_STAGES,
+  HEADING,
+  HEADING_PROTOCOL,
+  HOVER_ROW,
+  type HeaderStage,
+} from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
@@ -34,7 +41,7 @@ import { WalletPill } from "@/components/shared/wallet-pill";
 import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
-import { PositionTitle, ProtocolName, usePositionHeading } from "@/components/shared/position-heading";
+import { PositionTitle, ProtocolMark, ProtocolName, usePositionHeading } from "@/components/shared/position-heading";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
@@ -47,14 +54,14 @@ import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
 /** The facehash at `HEADING.face`'s two sizes, below md and from md. */
-function face(address: string) {
+function face(address: string, wide: number = HEADING.face.wide) {
   return (
     <>
       <span className="flex md:hidden">
         <Facehash address={address} size={HEADING.face.phone} />
       </span>
       <span className="hidden md:flex">
-        <Facehash address={address} size={HEADING.face.wide} />
+        <Facehash address={address} size={wide} />
       </span>
     </>
   );
@@ -62,7 +69,16 @@ function face(address: string) {
 
 /** The facehash, linking to the wallet dashboard where given, or its
  *  placeholder while the page has not read the wallet. */
-export function HeadingFace({ address, dashboard }: { address?: string | null; dashboard?: string }) {
+export function HeadingFace({
+  address,
+  dashboard,
+  size,
+}: {
+  address?: string | null;
+  dashboard?: string;
+  /** From md, px; `HEADING.face.wide` by default. */
+  size?: number;
+}) {
   return address && dashboard ? (
     <Link
       href={dashboard}
@@ -72,10 +88,10 @@ export function HeadingFace({ address, dashboard }: { address?: string | null; d
       className="flex shrink-0 rounded-[9px] focus-ring max-md:rounded-md"
       data-wallet-facehash-link=""
     >
-      {face(address)}
+      {face(address, size)}
     </Link>
   ) : address ? (
-    <span className="flex shrink-0">{face(address)}</span>
+    <span className="flex shrink-0">{face(address, size)}</span>
   ) : (
     <span
       className={`block ${HEADING.faceBox} shrink-0 rounded-md bg-rb-300/40 md:rounded-[9px] dark:bg-rb-700/40`}
@@ -347,8 +363,11 @@ export function PositionWalletHeading({
   tools,
   page = "position",
   className,
+  stage = "full",
 }: {
   owner: PositionOwner;
+  /** The fixed header's stage (`HEADER_STAGES`); `full` by default. */
+  stage?: HeaderStage;
   /** What the page is, for the position heading. */
   page?: TrailPage;
   className?: string;
@@ -401,50 +420,72 @@ export function PositionWalletHeading({
       />
     )
   ) : null;
+  const v = HEADER_STAGES[stage];
+  const face = (
+    <HeadingFace
+      address={owner.wallet}
+      dashboard={
+        owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
+      }
+      size={v.face}
+    />
+  );
+  const address = (
+    <div className={HEADING_PROTOCOL.addressLine}>
+      {pill && owner.prefix}
+      {pill && (owner.wrap ? owner.wrap(pill) : pill)}
+      {owner.wallet && chainId != null && (
+        <AddressKindLabel
+          wallet={owner.wallet}
+          chainId={chainId}
+          chainName={owner.chain != null ? CHAINS[owner.chain].name : undefined}
+        />
+      )}
+      {owner.wallet && <HolderLabelTag wallet={owner.wallet} chainId={chainId} className="" />}
+      {owner.extra}
+    </div>
+  );
+  // The page's h1 where the large heading is not shown or none is drawn; an
+  // event page's is the event's title.
+  const line = <ProtocolName h={h} stage={v} asTitle={page !== "event" && (v.large !== "shown" || !h.title)} />;
+  const end = tools && (
+    <span className="ml-auto flex min-h-7 shrink-0 items-center">
+      <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
+    </span>
+  );
   return (
     <div
-      className={`${className ?? ""} ${HEADING.drop}`}
-      style={HEADING.dropVars as CSSProperties}
+      className={`${className ?? ""} ${v.drop ? HEADING.drop : ""}`.trim()}
+      style={v.drop ? (HEADING.dropVars as CSSProperties) : undefined}
       data-anatomy="H13"
       data-position-wallet-row=""
     >
       {/* The wallet group (Miles's mock, 18 Dec 2026): the facehash on the
           cards' sidebar column, the address over the protocol, both lines
-          centred on it. */}
+          centred on it; from stage 3 the protocol's mark under the facehash
+          (`HEADER_STAGES`). */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div className={`${HEADING_PROTOCOL.group} ${HEADING.groupBox}`}>
-          <HeadingFace
-            address={owner.wallet}
-            dashboard={
-              owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
-            }
-          />
-          <div className={HEADING_PROTOCOL.lines}>
-            <div className={HEADING_PROTOCOL.addressLine}>
-              {pill && owner.prefix}
-              {pill && (owner.wrap ? owner.wrap(pill) : pill)}
-              {owner.wallet && chainId != null && (
-                <AddressKindLabel
-                  wallet={owner.wallet}
-                  chainId={chainId}
-                  chainName={owner.chain != null ? CHAINS[owner.chain].name : undefined}
-                />
-              )}
-              {owner.wallet && <HolderLabelTag wallet={owner.wallet} chainId={chainId} className="" />}
-              {owner.extra}
+        {v.mark === "column" ? (
+          <div className={HEADER_COLUMN.grid}>
+            <div className={HEADER_COLUMN.cell}>{face}</div>
+            {address}
+            <div className={HEADER_COLUMN.cell}>
+              <ProtocolMark h={h} className={v.icon} />
             </div>
-            {/* The page's h1 where no position heading is drawn; an event
-                page's is the event's title. */}
-            <ProtocolName h={h} asTitle={!h.title && page !== "event"} />
+            {line}
           </div>
-        </div>
-        {tools && (
-          <span className="ml-auto flex min-h-7 shrink-0 items-center">
-            <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
-          </span>
+        ) : (
+          <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
+            {face}
+            <div className={HEADING_PROTOCOL.lines}>
+              {address}
+              {line}
+            </div>
+          </div>
         )}
+        {end}
       </div>
-      <PositionTitle h={h} />
+      <PositionTitle h={h} stage={v} />
     </div>
   );
 }
