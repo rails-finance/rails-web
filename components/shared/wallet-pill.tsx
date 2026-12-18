@@ -44,6 +44,7 @@ function WalletPillInner({
   href: hrefOverride,
   hrefLabel,
   heading = false,
+  bare = false,
   chainId: chainIdProp,
 }: {
   wallet: string;
@@ -75,6 +76,9 @@ function WalletPillInner({
   /** The label as the page's h1 (the wallet heading, H13): heading type, no
    *  facehash. */
   heading?: boolean;
+  /** The position heading's address (ui-jobs 1066): small, with no
+   *  facehash (the group's stands beside it). */
+  bare?: boolean;
   /** The chain the holder label (C7.1) matches on. Defaults to
    *  `filterProtocol`'s chain, then the chain of the explorer whose route
    *  holds the page; with none of the three the label is not drawn. */
@@ -188,7 +192,7 @@ function WalletPillInner({
   );
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap" data-anatomy="C7">
-      {!heading && <Facehash address={wallet} size={16} />}
+      {!heading && !bare && <Facehash address={wallet} size={16} />}
       <span className={`inline-flex min-w-0 items-center text-rb-500 ${heading ? "gap-2.5" : "gap-1 text-xs"}`}>
         {heading ? (
           <>
@@ -224,7 +228,7 @@ function WalletPillInner({
           ))}
       </span>
       {/* The position heading draws it beside the address kind. */}
-      {!heading && <HolderLabelTag wallet={wallet} chainId={chainId} inCard />}
+      {!heading && !bare && <HolderLabelTag wallet={wallet} chainId={chainId} inCard />}
     </span>
   );
 }

@@ -152,7 +152,7 @@ export function ToolsMenu({
    *  `event`. */
   variant?: "tools" | "card" | "event" | "panel" | "view" | "crumb";
   /** The `crumb` menu's trigger content, handed whether the menu is open:
-   *  the wallet view's trail and the protocol row's protocol name (ui-jobs
+   *  the wallet view's trail and the position heading's protocol name (ui-jobs
    *  856, 1066), its panel opening left. */
   trigger?: (open: boolean) => ReactNode;
   /** The `crumb` menu's trigger is the current page (`aria-current`). */
@@ -162,10 +162,10 @@ export function ToolsMenu({
    *  and `heading` heads its sheet. */
   glyph?: ReactNode;
   /** The `crumb` menu's trigger classes in place of the trail's small
-   *  crumb (the protocol row's protocol name, ui-jobs 1066). */
+   *  crumb (the position heading's protocol name, ui-jobs 1066). */
   triggerClass?: string;
   /** The wrapper's hooks in place of the card menu's: the trail's
-   *  positions and protocol menus (H13.2, H13.5), the protocol row's
+   *  positions and protocol menus (H13.2, H13.5), the position heading's
    *  positions pill. */
   hooks?: Record<string, string>;
   /** Rows above the export shapes (the card's ID, NFT and page link), handed

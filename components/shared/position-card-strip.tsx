@@ -17,9 +17,9 @@
 // the row republishes on every render and only the slot re-renders.
 //
 // The same store carries the other way the position's name: each detail
-// card registers its `PositionName`, and the wallet heading's protocol row
-// (protocol-row.tsx; ui-jobs 1066) reads the first card's as its segments. A
-// first view publishes its heading's words to the row the same way.
+// card registers its `PositionName`, and the wallet heading
+// (position-heading.tsx; ui-jobs 1066) reads the first card's as its segments. A
+// first view publishes its heading's words to it the same way.
 
 import type { PositionName } from "@/lib/shared/position-name";
 import type { ChainId } from "@/lib/shared/chains";
@@ -36,7 +36,7 @@ import {
   type ReactNode,
 } from "react";
 
-/** The card's lifecycle as the protocol row draws it: the pill's word and
+/** The card's lifecycle as the position heading draws it: the pill's word and
  *  tone, "open" for the OPEN pill. */
 export interface TrailStatus {
   word: string;
@@ -57,7 +57,7 @@ export interface CardMenuCrumb {
   pill?: string;
 }
 
-/** The protocol row's words from a first view (ui-jobs 1066): the
+/** The position heading's words from a first view (ui-jobs 1066): the
  *  protocol, the position's name with the market's and ID's tips, the dot's
  *  status and the ⋯ pill. */
 export interface ProtocolRowWords {
@@ -70,11 +70,6 @@ export interface ProtocolRowWords {
   status: TrailStatus | null;
   menu: ReactNode;
 }
-
-/** The rows the protocol row adds to the ⋯ pill's menu (the wallet's
- *  protocols, H13.2), read by the card's and the first view's menus drawn
- *  inside the row. */
-export const ProtocolRowMenuRows = createContext<((close: () => void) => ReactNode) | null>(null);
 
 /** The card's protocol and chain, which the trail draws on a phone where
  *  the card's sidebar is a bare strip (C20.1, C20.2). */
@@ -252,7 +247,7 @@ export function usePublishPositionCardMenu(id: string, render: CardMenuRender | 
   }, [store, id]);
 }
 
-/** The first view's half of the protocol row: its words, republished on
+/** The first view's half of the position heading: its words, republished on
  *  every render (the menu is new each time). */
 export function usePublishProtocolRowWords(words: ProtocolRowWords) {
   const store = useContext(PositionCardStripContext);
@@ -270,7 +265,7 @@ export function usePublishProtocolRowWords(words: ProtocolRowWords) {
   }, [store]);
 }
 
-/** The protocol row's half: the first view's words, or null. */
+/** The position heading's half: the first view's words, or null. */
 export function useProtocolRowWords(): ProtocolRowWords | null {
   const store = useContext(PositionCardStripContext);
   const subscribe = useSubscribe(store);

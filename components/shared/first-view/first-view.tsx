@@ -4,9 +4,8 @@
 // opened for a reader new to its protocol, on the page background with no
 // raised card. Top to bottom: the headline (the glance and the headlines,
 // the summary beside the figures, the info bar) and the map row. The
-// heading's words (protocol, market, ID, the ⋯ menu) go to the wallet
-// heading's protocol row (protocol-row.tsx; ui-jobs 1066), which draws
-// them. The shell owns the layout and its values (`FIRST_VIEW` in
+// heading's words (protocol, market, ID, the ⋯ menu) go to the position
+// heading (position-heading.tsx; ui-jobs 1066), which draws them. The shell owns the layout and its values (`FIRST_VIEW` in
 // lib/shared/ui-grammar.ts); the family's `FirstViewSlots` (./slots.ts)
 // carry the figures and words.
 
@@ -196,7 +195,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const hue = usePositionCardIdentity()?.hue ?? null;
-  // The heading's words to the protocol row; the dot's status from the
+  // The heading's words to the position heading; the dot's status from the
   // menu's, else the outcome's, else a live position's.
   usePublishProtocolRowWords({
     protocol: heading.protocol,

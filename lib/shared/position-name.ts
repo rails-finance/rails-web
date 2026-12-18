@@ -86,7 +86,7 @@ export function positionCrumb(name: PositionName, wallet: string, chainName?: st
   return positionSegments(name, wallet, chainName).join(" · ");
 }
 
-/** The same pieces as the protocol row's segments after the protocol
+/** The same pieces, as the position heading reads them
  *  (ui-jobs 1066): ["Core"], ["WETH", "#31245"], ["ETH-A", "Vault #31951"]. */
 export function positionSegments(name: PositionName, wallet: string, chainName?: string): string[] {
   // A lending account keyed by the wallet with no market (noun "Position")

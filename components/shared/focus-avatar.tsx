@@ -3,8 +3,10 @@
 // Focus mode on the profile control (ui-jobs 557, Miles 10 Nov 2026): with
 // Focus on, the facehash carries a teal ring and a badge at its lower right
 // saying what is in focus: the asset's mark for one asset, the chain's for
-// chains alone, the count when several. Off, the facehash as it was.
+// chains alone, the count when several. Off, the facehash as it was. The
+// profile control draws a gear in its place (`glyph`).
 
+import type { ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
@@ -17,7 +19,16 @@ const CHAIN_TINT: Record<number, string> = { 8453: "#0052FF" };
 const symbolOf = (p: AssetPick) => scopeLabelOf(p.chain, p.token) ?? p.token;
 
 /** The facehash (or its placeholder) with Focus's ring and badge. */
-export function FocusAvatar({ face, size = 20 }: { face: string | null; size?: number }) {
+export function FocusAvatar({
+  face,
+  size = 20,
+  glyph,
+}: {
+  face: string | null;
+  size?: number;
+  /** Drawn in the facehash's place (the profile control's gear). */
+  glyph?: ReactNode;
+}) {
   const scope = useAssetScope();
   const on = scope.ready && scope.on;
   const shown = on ? effectivePicks(scope.picks, scope.chains) : [];
@@ -35,7 +46,9 @@ export function FocusAvatar({ face, size = 20 }: { face: string | null; size?: n
       style={on ? { borderRadius: 5, boxShadow: "0 0 0 2px var(--color-teal-500)" } : undefined}
       data-focus-avatar={on ? (picks.length ? "assets" : "chains") : undefined}
     >
-      {face ? (
+      {glyph ? (
+        glyph
+      ) : face ? (
         <Facehash address={face} size={size} mono />
       ) : (
         <span className="block rounded-[4.4px] bg-current opacity-30" style={{ width: size, height: size }} />

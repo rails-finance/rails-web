@@ -337,40 +337,55 @@ export const HEADING = {
   row: "min-h-[38px]",
 } as const;
 
-/** The protocol row under the address on a wallet-keyed position page
- *  (ui-jobs 1066; components/shared/protocol-row.tsx): the protocol's mark
- *  on the facehash's column and as large, the trail in large type, the ⋯
- *  pill after it. Every family's row draws from these. */
+/** A wallet-keyed position page's heading (ui-jobs 1066, Miles's mock of
+ *  18 Dec 2026; components/shared/position-heading.tsx): the wallet group
+ *  (the facehash on the cards' sidebar column, the small address over the
+ *  protocol's mark and name, both lines centred on the facehash) and, under
+ *  it, the position's heading in large light type. Every route draws from
+ *  these. */
 export const HEADING_PROTOCOL = {
-  /** The row's distance under the address row. */
-  gap: "mt-5",
-  row: `grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 md:flex ${HEADING.gapX}`,
-  icon: `${HEADING.faceBox} shrink-0`,
-  /** The trail and the pill after it; the trail wraps on a phone. */
-  line: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3",
-  trail: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400 sm:gap-x-3 sm:text-2xl",
-  segment: "flex min-w-0 items-center gap-x-2 sm:gap-x-3",
-  chevron: "size-5 shrink-0 text-rb-500 sm:size-6",
-  chevronStroke: 1.25,
-  /** The status dot's box before the last segment. */
-  dot: "flex size-5 shrink-0 items-center justify-center",
+  /** The facehash and its two lines. */
+  group: `flex min-w-0 items-center gap-x-2 ${HEADING.gapX}`,
+  lines: "flex min-w-0 flex-col gap-y-0.5",
+  /** The address line: the address, its kind and tags, small and muted. */
+  addressLine: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-rb-500",
+  /** The address as its menu's trigger. */
+  addressTrigger:
+    "relative flex min-w-0 cursor-pointer items-center rounded-md text-xs text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+  /** The protocol line: its mark and its name. */
+  protocol: "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-400 sm:text-2xl",
+  icon: "size-5 shrink-0 sm:size-6",
   /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
-   *  and while open. */
+   *  and while open, its chevron shown on hover and focus alone. */
   crumb:
-    "group/crumb relative flex min-w-0 cursor-pointer items-center rounded-md text-left transition-colors focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+    "group/crumb relative flex min-w-0 cursor-pointer items-center gap-x-1 rounded-md text-left transition-colors focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   crumbIdle: "text-rb-400 group-hover/crumb:text-foreground",
   crumbOpen: "text-foreground",
+  chevron:
+    "size-4 shrink-0 text-rb-500 opacity-0 transition-opacity group-hover/crumb:opacity-100 group-focus-visible/crumb:opacity-100",
   link: "rounded-md transition-colors hover:text-foreground focus-ring",
-  /** The wallet's protocols in the ⋯ pill (H13.2): its heading, and the
-   *  rule before it after the pill's other rows. */
+  /** The position heading: as far under the group as the cards are under
+   *  it, at the protocol name's size, its ⋯ at the line's end. */
+  titleGap: "mt-10",
+  titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
+  title: "flex min-w-0 items-center gap-x-3 text-xl font-light text-rb-300 sm:text-2xl",
+  titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
+  /** The status dot before the heading, sized to its type. */
+  dot: "flex shrink-0 items-center justify-center",
+  dotSize: "size-2.5",
+  /** Between the position name's pieces, as the card's name joins them. */
+  join: " · ",
+  /** The wallet's protocols in the address menu (H13.2): its heading, and
+   *  the rule before it. */
   menuSection: `${OVERLAY_SUBHEADING} px-4 pb-1 pt-2`,
   menuRule: "mx-3 my-1 border-t border-rb-300 dark:border-rb-700",
   menuSectionWord: "Positions",
-  /** The short row's last segment on an event page. */
-  eventWord: "Event",
   /** The dot's word for a live position with no status word. */
   openWord: "Open",
 } as const;
+
+/** The profile control's glyph (H20) in place of a facehash. */
+export const PROFILE_GLYPH = "size-5";
 
 export const FIRST_VIEW = {
   /** The page's frame round the heading and the first view. */

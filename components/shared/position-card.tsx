@@ -55,7 +55,6 @@ import {
   usePositionTrailNamed,
   usePublishPositionCardMenu,
   usePublishPositionCardName,
-  ProtocolRowMenuRows,
   type CardMenuCrumb,
 } from "@/components/shared/position-card-strip";
 import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
@@ -894,7 +893,7 @@ export function DetailMenu({
   name?: string;
   ended?: SavedLink["ended"];
   /** Opened from the heading in place of the ⋮: its trigger or the
-   *  protocol row's ⋯ pill (`crumb.pill`), its name and the rows before
+   *  position heading's ⋯ (`crumb.pill`), its name and the rows before
    *  the card's. */
   crumb?: CardMenuCrumb;
   /** The Trove page's first view (Miles, 15 Dec 2026): a ⋯ in a dark pill
@@ -907,9 +906,6 @@ export function DetailMenu({
   // On a touch screen the heading's address first, its ⋯ gone (Miles, "one
   // menu", 14 Dec 2026); the Trove's ⋯ carries its own.
   const walletRows = useWalletMenuRows(useHeadingWallet());
-  // Drawn in the protocol row, the wallet's protocols after the rows
-  // (H13.2; ui-jobs 1066).
-  const rowRows = useContext(ProtocolRowMenuRows);
   // "Save position" after the family's identity rows, before the exports
   // (ui-jobs 530).
   const leading = withWalletRows(pill ? null : walletRows, (close: () => void) => (
@@ -917,7 +913,6 @@ export function DetailMenu({
       {crumb?.top}
       {menu.leading?.(close)}
       {!pill && <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />}
-      {rowRows?.(close)}
     </>
   ))!;
   const variant = crumb && !crumb.pill ? "crumb" : "card";
@@ -975,7 +970,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const registry = useReceiptRegistry();
   const detail = slots.surface === "detail";
   const firstViewDefault = useFirstViewDefault();
-  // The wallet heading's protocol row names the position from here (ui-jobs
+  // The wallet heading names the position from here (ui-jobs
   // 1066), its dot the pill's: OPEN where the card has a lifecycle and no
   // status word.
   const cardIdentity = usePositionCardIdentity();
@@ -1039,7 +1034,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     );
   const edge = useContext(PositionCardEdgeContext);
   const quietTips = useContext(QuietTipsContext);
-  // Where the protocol row names this card's position, its ⋮ menu opens
+  // Where the position heading names this card's position, its ⋮ menu opens
   // from the row's ⋯ pill (ui-jobs 1066). The menu renders in the heading,
   // so it takes the card's receipts scope, edge and tips with it.
   usePublishPositionCardMenu(
@@ -1062,7 +1057,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   // none (`sidebar: false`): a detail card's chain glyph at every width.
   const barred = identity != null && slots.sidebar !== false;
   const narrowOnly = barred ? "md:hidden" : "";
-  // Where the protocol row names this card's position, the protocol mark
+  // Where the position heading names this card's position, the protocol mark
   // stands in the row and the card draws neither it nor the chain glyph
   // (ui-jobs 856, 1066).
   const chainPill =
@@ -1127,7 +1122,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
             takes no gap. */}
         {/* A detail card reads market or ID (and the status tag) at the left,
             then the recency stamp, the price strip and the ⋮ at the right.
-            Where the wallet heading's protocol row names the position
+            Where the wallet heading names the position
             (ui-jobs 856, 1066), the name, the pill and the ⋮ are the row's, and
             the strip stands in the row under the heading (H7): the row holds
             the family's state labels, and from md goes when none are left.

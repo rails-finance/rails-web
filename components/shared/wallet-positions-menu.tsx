@@ -4,7 +4,7 @@
 // "5 positions › [mark] Aave V3", an ordered list of crumbs between thin
 // chevron dividers, each crumb muted until hovered or open. Its menus are
 // `ToolsMenu` variant `crumb` (a dropdown, a sheet below sm). A position
-// page draws the same menus from the protocol row (protocol-row.tsx; ui-jobs
+// page draws the same menus from the position heading (position-heading.tsx; ui-jobs
 // 1066), off `useWalletTrail` and the two row lists here.
 //
 // The positions menu (H13.2) lists the wallet's protocols: one row per
@@ -210,7 +210,7 @@ const andWords = (xs: string[]) =>
 
 /** What a trail reads from the summary answer (or the positions handed in):
  *  the positions menu (H13.2), the page's protocol crumb and its menu
- *  (H13.5). The wallet view's trail and the protocol row (protocol-row.tsx)
+ *  (H13.5). The wallet view's trail and the position heading (position-heading.tsx)
  *  draw from it. */
 export function useWalletTrail({
   wallet,
@@ -288,6 +288,8 @@ export function useWalletTrail({
         (mapRow ? { row: mapRow, href: mapRow.listing, current: false, keys: [] } : null),
       // The positions whose page this is, ticked in the protocol's menu.
       pageKeys: new Set(source.filter(isPage).map(positionKey)),
+      // On an event page, the position the event belongs to.
+      eventOf: source.find((p) => p.href && pathname?.startsWith(`${p.href}/event/`)) ?? null,
     };
   }, [source, listed.length, pathname, search, page, address, mapIsPage, map?.family]);
   const menu = derived?.menu ?? null;
@@ -321,6 +323,8 @@ export function useWalletTrail({
     protocolMap,
     /** The protocol crumb opens its positions: two or more, or a map. */
     protocolMenu: crumb != null && (protocolPositions.length >= 2 || protocolMap != null),
+    /** On an event page, its position's summary row: its name and page. */
+    eventPosition: derived?.eventOf ?? null,
   };
 }
 

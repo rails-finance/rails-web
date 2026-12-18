@@ -1,4 +1,4 @@
-// SparkLend's input to the wallet heading's protocol row (ui-jobs 963, 1066): its
+// SparkLend's input to the wallet heading (ui-jobs 963, 1066): its
 // protocol menu leads with the SparkLend map of the whole wallet, as Aave
 // V3's does (components/protocol/aave-v3/aave-v3-trail.tsx).
 

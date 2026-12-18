@@ -161,7 +161,7 @@ export function TroveFirstView({
         label: troveWords("first_view_id_label"),
         tip: troveWords("first_view_tip_id", { trove_id: trove.id }),
       },
-      // The protocol row's segments, as the card names the Trove.
+      // The position heading's segments, as the card names the Trove.
       name: positionName({ market: collSymbol, noun: POSITION_NOUN["liquity-v2"], id: trove.id }),
       // The menu's header states it (`TroveHeadingMenuRows`).
       status: null,

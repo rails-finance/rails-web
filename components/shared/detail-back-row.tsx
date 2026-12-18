@@ -131,7 +131,7 @@ export function closingPricesAt<E extends { blockNumber: number; timestamp: numb
  *  draws no prices, no recency stamp and no Tools (ui-jobs 236's design
  *  round, 6 Nov 2026); the event's ⋮ beside its h1 carries the actions.
  *
- *  Under the heading no Back (Miles, 14 Dec 2026): the protocol row's
+ *  Under the heading no Back (Miles, 14 Dec 2026): the position heading's
  *  menus and the address's link to the wallet dashboard lead out of the
  *  page. */
 /** A position page's open or closed state. The position is closed: today's
@@ -222,7 +222,7 @@ export function DetailTopRow({
     );
   const priced = prices(true);
   const stamped = showStamp && !closed && !eventPage;
-  // With the protocol row naming the position (a position page that knows
+  // With the position heading naming the position (a position page that knows
   // its wallet; ui-jobs 856, 1066), the card takes the price alone, into its footer row before the
   // counts, and the recency stays in the row under the heading (H7).
   const trailing = owner != null && !eventPage && !walletPage && !!owner.wallet;

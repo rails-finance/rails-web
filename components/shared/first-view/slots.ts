@@ -35,7 +35,7 @@ export interface FirstViewHeading {
   market: FirstViewTipped | null;
   /** The position's ID, short; the menu copies the whole of it. */
   id: FirstViewTipped | null;
-  /** The position's name, which the protocol row reads into its segments
+  /** The position's name, which the position heading reads into its segments
    *  as it reads a card's (`positionSegments`); `market` and `id` lend it
    *  their tips. */
   name?: PositionName;

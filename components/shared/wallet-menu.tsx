@@ -23,7 +23,14 @@ import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
 import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
-import { HEAD_TOOL, HOVER_TOOLS, OVERLAY_HEADING, TOUCH_ONLY, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
+import {
+  HEAD_TOOL,
+  HEADING_PROTOCOL,
+  HOVER_TOOLS,
+  OVERLAY_HEADING,
+  TOUCH_ONLY,
+  WALLET_HEADING_NAME,
+} from "@/lib/shared/ui-grammar";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -126,8 +133,10 @@ export function WalletMenu({
   searchedTag = null,
   bookmark = true,
   heading = false,
+  compact = false,
   view = true,
   items,
+  extraRows,
 }: {
   wallet: string;
   ensName: string | null;
@@ -143,6 +152,12 @@ export function WalletMenu({
   /** The trigger as the page's h1 (the wallet heading, H13): the name or
    *  address at heading type with no facehash. */
   heading?: boolean;
+  /** The position heading's address (ui-jobs 1066): small and muted, the
+   *  trigger of its menu at every width, no h1. */
+  compact?: boolean;
+  /** Rows after the address's in the compact menu: the wallet's other
+   *  protocols (H13.2). */
+  extraRows?: (close: () => void) => ReactNode;
   /** The Wallet dashboard row; false on the wallet view. */
   view?: boolean;
   /** The explorer's rows, after the dashboard (H13.6). */
@@ -268,6 +283,7 @@ export function WalletMenu({
           />
         </span>
       ))}
+      {compact && extraRows?.(close)}
     </>
   );
 
@@ -283,12 +299,44 @@ export function WalletMenu({
     </MobileSheet>
   ) : (
     <div
-      className={`overlay-panel absolute top-full z-[var(--z-dropdown)] mt-2 min-w-[240px] overflow-hidden py-1 ${heading ? "right-0" : "left-0"}`}
+      className={`overlay-panel absolute top-full z-[var(--z-dropdown)] mt-2 min-w-[240px] py-1 ${compact ? "max-h-[70vh] overflow-y-auto overscroll-contain" : "overflow-hidden"} ${heading ? "right-0" : "left-0"}`}
       role="menu"
     >
       {rows}
     </div>
   );
+
+  if (compact) {
+    return (
+      <div ref={ref} className="relative flex min-w-0 items-center" data-wallet-menu="" data-anatomy="C7">
+        <button
+          type="button"
+          onClick={(e) => {
+            // Inside a value the armed inspector can pick, the press belongs
+            // to the trace (decision 0062 point 4).
+            if (e.currentTarget.closest(PICKABLE_SELECTOR)) return;
+            setOpen((v) => !v);
+          }}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          aria-label={`${name ? `${name} · ` : ""}${wallet}${fav ? ", saved" : ""}: open the address menu`}
+          title={name ? `${name} · ${wallet}` : wallet}
+          className={HEADING_PROTOCOL.addressTrigger}
+          data-wallet-address-trigger=""
+        >
+          {labelEl}
+        </button>
+        {searchedTag ? (
+          <Suspense fallback={null}>
+            <SearchedNameTagFrom check={searchedTag} reverse={name} />
+          </Suspense>
+        ) : (
+          searched && <SearchedNameTag name={searched} />
+        )}
+        {open && sheetOrPanel}
+      </div>
+    );
+  }
 
   if (heading) {
     const copyLabel = copied ? "Copied" : "Copy the address";
