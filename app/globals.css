@@ -235,10 +235,6 @@
      spine-column.tsx). The number column and the market-note markers line up
      on it. lib/shared/spine-metrics.ts mirrors both for the TS maths. */
   --card-pad: 4px;
-  /* A position page's heading (`HEADING`, lib/shared/ui-grammar.ts): the gap
-     from the facehash to the words from md, and the row's least height. */
-  --heading-gap: 21px;
-  --heading-row: 38px;
   --spine-cell-top: 16px;
   --node-y: calc(var(--card-pad) + var(--spine-cell-top));
   /* A junction node where a flow meets the spine. */

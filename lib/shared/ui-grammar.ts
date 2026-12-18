@@ -326,15 +326,15 @@ export const PROFILE_CLEARANCE = "md:pr-10";
  *  these, so a change across the families is one edit here. */
 /** A position page's heading sizes, shared by the wallet heading, the first
  *  view's heading and the back row: the facehash (or the protocol's icon)
- *  in px below md and from md, the same as a box's classes, its gap to the
- *  words from md (`--heading-gap`) and the row's least height
- *  (`--heading-row`, app/globals.css). */
+ *  in px below md and from md, the same as a box's classes, its 21px gap to
+ *  the words from md (`gapX` and `gap` change together) and the row's least
+ *  height. */
 export const HEADING = {
   face: { phone: 28, wide: 40 },
   faceBox: "size-7 md:size-10",
-  gapX: "md:gap-x-(--heading-gap)",
-  gap: "md:gap-(--heading-gap)",
-  row: "min-h-(--heading-row)",
+  gapX: "md:gap-x-[21px]",
+  gap: "md:gap-[21px]",
+  row: "min-h-[38px]",
 } as const;
 
 export const FIRST_VIEW = {
