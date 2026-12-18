@@ -24,7 +24,7 @@ test("a liquidated Trove's strip reads its last owner, not the zero address", ()
   assert.equal(troveHolder(null).address, null);
 });
 
-// The first view draws the Trove's map; the full page
+// The first view draws the Trove's map (ui-jobs 1028); the full page
 // (`?view=detail`) keeps it off, and the map reads the Trove's holder.
 test("the Trove page loads its map in the first view only, from the holder", () => {
   const page = readFileSync(

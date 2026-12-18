@@ -421,7 +421,7 @@ export function WalletMenu({
         </span>
         {searchedTag ? (
           // Nothing until the check settles; the tag fills only its own
-          // slot.
+          // slot (ui-jobs 904).
           <Suspense fallback={null}>
             <SearchedNameTagFrom check={searchedTag} reverse={name} />
           </Suspense>

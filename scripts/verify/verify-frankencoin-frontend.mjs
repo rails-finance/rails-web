@@ -327,7 +327,7 @@ const noDollar = (name, text) => {
     if (/Auction settled/.test(expanded)) break;
     await page.waitForTimeout(400);
   }
-  // The timeline head reads "Auction settled". A row draws
+  // The timeline head reads "Auction settled" since ui-jobs 367. A row draws
   // its word twice (the spine's node and T1's line), so
   // the rows are counted, not the words.
   const settlements = await page.locator("[data-event-id]").filter({ hasText: "Auction settled" }).count();

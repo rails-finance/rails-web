@@ -1051,7 +1051,8 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const barred = identity != null && slots.sidebar !== false;
   const narrowOnly = barred ? "md:hidden" : "";
   // Where the position heading names this card's position, the protocol mark
-  // stands in the row and the card draws neither it nor the chain glyph.
+  // stands in the row and the card draws neither it nor the chain glyph
+  // (ui-jobs 856).
   const chainPill =
     identity && (barred || detail) && !(trailNamed && barred) ? (
       <span className={`flex items-center ${narrowOnly}`}>
@@ -1114,7 +1115,8 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
             takes no gap. */}
         {/* A detail card reads market or ID (and the status tag) at the left,
             then the recency stamp, the price strip and the ⋮ at the right.
-            Where the wallet heading names the position, the name, the pill and the ⋮ are the row's, and
+            Where the wallet heading names the position
+            (ui-jobs 856), the name, the pill and the ⋮ are the row's, and
             the strip stands in the row under the heading (H7): the row holds
             the family's state labels, and from md goes when none are left.
             Below md the right group dissolves into the row, so the strip

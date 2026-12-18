@@ -1,4 +1,4 @@
-// Polaris's inputs to the wallet heading. The
+// Polaris's inputs to the wallet heading (ui-jobs 944). The
 // summary keeps Sepolia out of the wallet's counts, so the trail on a Polaris
 // page counts and lists the wallet's Polaris positions from the same read
 // (`uncounted`): the pETH account first (every address but a protocol

@@ -288,7 +288,8 @@ export function ToolsMenu({
                   // the button, and a 100% cap cut the name by that much.
                   `group/crumb relative -mx-1 flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-left transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']`
                 : variant === "view"
-                  ? // The listing's ⋮ as a neutral pill button, beside the sort.
+                  ? // The listing's ⋮ as a neutral pill button, beside the sort
+                    // (ui-jobs 735).
                     `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
                   : glyph
                     ? // The glyph in a dark pill, of the heading tools'

@@ -93,8 +93,9 @@ export function EventNumberPill(props: { number: number; last?: number }) {
 
 /** The row's transaction column: the hash, abbreviated
  *  ("0x53e0…fac5"), as a link to the chain's explorer, pink on hover as a
- *  link that leaves Rails. It is a pointer and carries no
- *  receipt. A LinkedValue (anatomy L14):
+ *  link that leaves Rails (ui-jobs 535). It is a pointer and carries no
+ *  receipt: the spine carries none but the rate pill
+ *  (rails-ops standards/detail-page-anatomy.md). A LinkedValue (anatomy L14):
  *  the tooltip reads "Transaction 0x53e0…fac5", then "View on Etherscan ↗",
  *  and the accessible name holds the whole hash. */
 export function TxHashCell({ txHash }: { txHash: string }) {

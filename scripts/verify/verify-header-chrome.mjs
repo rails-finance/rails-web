@@ -243,7 +243,7 @@ if (!trovePath) {
     .waitForSelector("[data-position-wallet-row] [data-wallet-trail-protocol]", { timeout: 30000 })
     .catch(() => {});
   // Decision 0052: the wallet heading frames a position page. The chooser is
-  // in the wallet panel, whose glyph is drawn here once, in the rail.
+  // in the wallet panel (ui-jobs 503), whose glyph is drawn here once, in the rail.
   const posTrigger = await page.locator("button[data-search-launcher]:visible").count();
   const posRail = await page.locator('aside[data-anatomy="H1"] button[data-search-launcher]:visible').count();
   check(

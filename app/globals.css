@@ -787,8 +787,8 @@ body {
   .spine-col-tx {
     width: var(--col-tx-w);
   }
-  /* A group's bracket and its range (components/shared/group-frame.tsx): at
-     the number column's right edge, opening
+  /* A group's bracket and its range (components/shared/group-frame.tsx,
+     ui-jobs 331 point 4): at the number column's right edge, opening
      leftwards. The top edge runs through the centre of the number column's
      box, so the closed group's high number and the open group's first member
      number stand in one place. The range takes the column's box at its x: the

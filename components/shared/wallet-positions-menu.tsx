@@ -1,6 +1,6 @@
 "use client";
 
-// The wallet view's trail (H13.4; Miles 25–27 Nov 2026):
+// The wallet view's trail (H13.4; ui-jobs 856, Miles 25–27 Nov 2026):
 // "5 positions › [mark] Aave V3", an ordered list of crumbs between thin
 // chevron dividers, each crumb muted until hovered or open. Its menus are
 // `ToolsMenu` variant `crumb` (a dropdown, a sheet below sm). A position
@@ -339,7 +339,7 @@ export function useWalletTrail({
 export type WalletTrail = ReturnType<typeof useWalletTrail>;
 
 /** The positions menu's rows (H13.2): one per protocol across its chains
- *  (Miles, 27 Nov 2026), its status dots, the page's ticked.
+ *  (Miles, 27 Nov 2026, ui-jobs 856), its status dots, the page's ticked.
  *  The dashboard is in the address menu (C7) and the facehash. */
 export function WalletProtocolRows({ t, close }: { t: WalletTrail; close: () => void }) {
   if (!t.menu) return null;
@@ -478,7 +478,7 @@ export function ProtocolPositionRows({ t, close }: { t: WalletTrail; close: () =
               <ChainGlyph id={chainIdOf(p.chain)} className="size-3.5 shrink-0" />
             </span>
             {/* A vault share's asset, its symbol in the tip: steakUSDC and
-                gtUSDCp share USDC's mark. The census
+                gtUSDCp share USDC's mark (ui-jobs 862). The census
                 address finds a mark the symbol does not (mkUSD,
                 yPRISMA), under the row's chain. */}
             {p.asset && (

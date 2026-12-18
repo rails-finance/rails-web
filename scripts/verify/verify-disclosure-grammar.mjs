@@ -11,7 +11,7 @@
 // card menu opened from the position heading's ⋯; the Lifetime flows
 // header's chevron after its heading, no ⋮; the Repaid #148 card's chevron
 // after "Repaid", the number in the number column; the opened card's
-// Explanation | Figures strip, T2's breakdown switch at its
+// Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
 // row's right end on the Figures tab; at 390 px no overflow on either view
 // and no row chevron. Aave V3: the event ⋮ in the header, a press on it
 // opening the menu and leaving the card closed, T6 holding the "?" alone,

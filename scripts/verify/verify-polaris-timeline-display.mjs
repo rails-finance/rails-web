@@ -106,7 +106,8 @@ const pct1 = (pct) => {
   return `${fx(pct, d)}%`;
 };
 const pct2 = (pct) => `${pct.toFixed(2)}%`;
-// "Figures first" and "Date and time" as timeline-toolbar.tsx names them.
+// "Figures first" since ui-jobs 370 (FIGURES_FIRST_ITEM, timeline-toolbar.tsx),
+// and "Date and time".
 const MENU_LABELS = ["Date and time", "Transaction hashes", "Figures first"];
 
 // ── the routes, read at run time ────────────────────────────────────────────
