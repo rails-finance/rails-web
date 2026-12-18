@@ -51,6 +51,7 @@ import {
 } from "@/lib/llamalend/asset-catalog";
 import { scale1e18 } from "@/lib/llamalend/band-math";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
+import { sharedFill } from "./shared-fill";
 
 const ZERO = BigInt(0);
 
@@ -160,10 +161,20 @@ function addressWords(ret: `0x${string}` | undefined): string[] {
  * Discover every market across the three factories — identity only (tokens,
  * decimals, A). Cached for a few minutes; the per-market STATE reads are
  * never cached.
+ *
+ * Callers that arrive while a sweep runs share it: on a cold process the
+ * positions and timeline legs of one detail view would otherwise each start
+ * the three-factory sweep. `sharedFill` runs it outside any render's read
+ * deadline, so the positions leg giving up on its prices does not abandon the
+ * sweep the timeline leg waits on, and clears the slot when it settles, so a
+ * failed sweep is retried by the next call.
  */
-export async function discoverLlamalendMarkets(): Promise<LlamalendMarketMap> {
-  if (identityCache && Date.now() - identityCache.at < IDENTITY_TTL_MS) return identityCache.map;
+export function discoverLlamalendMarkets(): Promise<LlamalendMarketMap> {
+  if (identityCache && Date.now() - identityCache.at < IDENTITY_TTL_MS) return Promise.resolve(identityCache.map);
+  return sharedFill("llamalend:markets", sweepLlamalendMarkets);
+}
 
+async function sweepLlamalendMarkets(): Promise<LlamalendMarketMap> {
   const client = headReadsClient();
 
   const counts = (await client.multicall({
