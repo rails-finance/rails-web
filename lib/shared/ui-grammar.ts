@@ -405,9 +405,6 @@ export const HEADING_PROTOCOL = {
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
   title: "flex min-w-0 items-center gap-x-3 text-lg font-light text-rb-300 sm:text-xl",
   titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
-  /** The status dot before the heading, sized to its type. */
-  dot: "flex shrink-0 items-center justify-center",
-  dotSize: "size-2.5",
   /** Between the position name's pieces, as the card's name joins them. */
   join: " · ",
   /** The wallet's protocols in the address menu (H13.2): its heading, and

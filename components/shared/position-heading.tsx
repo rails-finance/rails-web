@@ -6,17 +6,16 @@
 // (`PositionTitle`). Sizes and words are `HEADING_PROTOCOL`
 // (lib/shared/ui-grammar.ts).
 //
-// The protocol's name opens the protocol's positions across chains, its map
-// first (H13.5), its chevron shown on hover and focus alone. The heading is
-// the position's name, its status dot before it and its ⋯ (the card's ⋮, or
-// the first view's ⋯) at the line's end. An event page's heading is its
+// The protocol's name is plain text (HEADING_PROTOCOL.protocolMenu). The
+// heading is the position's name, with no status dot, and its ⋯ (the card's
+// ⋮, or the first view's ⋯) at the line's end. An event page's heading is its
 // position's name, linking back to it; a map page's is the map's title, with
 // no ⋯; a page with no position name draws none. The wallet's other
 // protocols (H13.2) are rows of the address menu (`positionsRows`).
 //
 // The words come from the position card strip's store: a first view's
-// (`usePublishProtocolRowWords`), else the first detail card's name, status
-// and mark, else the route's roster entry. The positions come from the
+// (`usePublishProtocolRowWords`), else the first detail card's name and
+// mark, else the route's roster entry. The positions come from the
 // wallet summary read (`useWalletTrail`), made once per page.
 
 import Link from "next/link";
@@ -25,16 +24,9 @@ import { Fragment, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { HEADER_FADE, HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
-import { RevealTip } from "@/components/shared/reveal-tip";
-import { StatusDot } from "@/components/shared/status-dot";
 import { ToolsMenu } from "@/components/shared/tools-menu";
 import { Tipped } from "@/components/shared/first-view/first-view";
-import {
-  usePositionCardMenu,
-  usePositionCardName,
-  useProtocolRowWords,
-  type TrailStatus,
-} from "@/components/shared/position-card-strip";
+import { usePositionCardMenu, usePositionCardName, useProtocolRowWords } from "@/components/shared/position-card-strip";
 import {
   ProtocolPositionRows,
   WalletProtocolRows,
@@ -69,26 +61,9 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
   );
 }
 
-/** The dot before the heading, its words in a tip. */
-function Dot({ status }: { status: TrailStatus }) {
-  const tip = status.tip ? `${status.word}. ${status.tip}` : status.word;
-  return (
-    <RevealTip
-      tip={<span className="block max-w-72 whitespace-normal">{tip}</span>}
-      label={tip}
-      focusable
-      className="flex shrink-0 rounded-sm focus-ring"
-    >
-      <span className={HEADING_PROTOCOL.dot} data-status-word={tip} data-wallet-trail-status={status.tone}>
-        <StatusDot tone={status.tone} size={HEADING_PROTOCOL.dotSize} />
-      </span>
-    </RevealTip>
-  );
-}
-
 /** What the heading draws below the group. */
 type Title =
-  | { kind: "position"; text: ReactNode; status: TrailStatus | null; menu: ReactNode }
+  | { kind: "position"; text: ReactNode; menu: ReactNode }
   | { kind: "event"; text: string; href: string }
   | { kind: "map"; text: string }
   | null;
@@ -157,7 +132,6 @@ export function usePositionHeading({
                   {tipped(s, i)}
                 </Fragment>
               )),
-              status: words?.status ?? card?.status ?? null,
               menu: words
                 ? words.menu
                 : cardMenu && card
@@ -212,7 +186,7 @@ function TitleWords({ title, linkClass }: { title: NonNullable<Title>; linkClass
 }
 
 /** The protocol line under the address: its mark and its name, then the
- *  position's small words (no status dot) and ⋯, shown from stage 2 and
+ *  position's small words and ⋯, shown from stage 2 and
  *  drawn hidden before it (`HEADER_STAGES`). The page's h1 where the large heading is not shown
  *  (`asTitle`). */
 export function ProtocolName({
@@ -294,7 +268,7 @@ export function ProtocolName({
 }
 
 /** The position's large heading under the group: the page's h1 while it is
- *  shown, the status dot before it and the ⋯ at its end; hidden from stage
+ *  shown, its ⋯ at the end and no status dot (Miles, 18 Dec 2026); hidden from stage
  *  2, gone in compact. An event page's links to its position and is no
  *  h1: the event's title is. */
 export function PositionTitle({
@@ -315,7 +289,6 @@ export function PositionTitle({
       data-position-heading={title.kind}
     >
       <Tag className={HEADING_PROTOCOL.title} data-wallet-trail-position={shown ? "" : undefined}>
-        {title.kind === "position" && title.status && <Dot status={title.status} />}
         <TitleWords title={title} linkClass={HEADING_PROTOCOL.titleLink} />
       </Tag>
       {title.kind === "position" && title.menu && (

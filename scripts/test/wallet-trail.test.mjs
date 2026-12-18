@@ -148,7 +148,7 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
     // position is listed, not counted.
     assert.equal(liquity.elsewhere, "others");
     assert.equal(cdp.elsewhere, "all");
-    assert.deepEqual(cdp.crumbs, ["Polaris", "OpenGOLDp · Position #93277"]);
+    assert.deepEqual(cdp.crumbs, ["Polaris", "GOLDp · Position #93277"]);
     assert.equal(cdp.back, 0, "the heading replaces Back");
     assert.equal(cdp.protocolMenu, undefined, "no protocol menu");
     assert.deepEqual(cdp.positionsMenu, [
@@ -224,7 +224,7 @@ test("with Include testnets off, the Polaris rows are gone from the heading's me
   }
 });
 
-test("a first view's row reads its name by the card's rule: the same segments, the dot before the last (ui-jobs 1066)", async (t) => {
+test("a first view's row reads its name by the card's rule: the same segments, no status dot (ui-jobs 1066)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -242,12 +242,12 @@ test("a first view's row reads its name by the card's rule: the same segments, t
         .map((c) => c.replace(/ID\. The ID, explained/g, "").replace(/(\S+)\. \1, explained/g, ""));
     const trove = await after("liquity-first");
     assert.deepEqual(trove, await after("liquity"));
-    assert.match(trove[0], /^OpenWETH · \d{6}…\d{4}$/, "the dot, the collateral and the ID cut 6…4");
+    assert.match(trove[0], /^WETH · \d{6}…\d{4}$/, "the collateral and the ID cut 6…4");
     assert.deepEqual(await after("aave-first"), await after("aave"));
-    assert.deepEqual(await after("aave-first"), ["OpenCore"]);
+    assert.deepEqual(await after("aave-first"), ["Core"]);
     // Sky's card names its account by its chain; the first view now does too.
     assert.deepEqual(await after("sky-first"), await after("sky"));
-    assert.deepEqual(await after("sky-first"), ["OpenEthereum"]);
+    assert.deepEqual(await after("sky-first"), ["Ethereum"]);
   } finally {
     await browser.close();
   }
