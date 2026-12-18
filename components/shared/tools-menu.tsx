@@ -17,7 +17,7 @@ import { PILL_NEUTRAL } from "@/components/shared/filter-bar/filter-pill";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, EllipsisVertical, Wrench } from "lucide-react";
-import { CTRL_GHOST, CTRL_OFF, CTRL_ON, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, CTRL_ON, ELLIPSIS_PILL, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 
@@ -293,9 +293,9 @@ export function ToolsMenu({
                     `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
                   : glyph
                     ? // The glyph in a dark pill, of the heading tools'
-                      // family (the Trove page's ⋯, Miles 15 Dec 2026): 24px
-                      // tall with a 44px press area.
-                      `relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-rb-700 text-white transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] ${open ? "bg-rb-900" : "bg-black hover:bg-rb-900"}`
+                      // family (the Trove page's ⋯, Miles 15 Dec 2026),
+                      // its ground on hover and focus alone (ELLIPSIS_PILL).
+                      `${ELLIPSIS_PILL.base} ${open ? ELLIPSIS_PILL.open : ELLIPSIS_PILL.rest}`
                     : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
           }
         >

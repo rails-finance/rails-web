@@ -248,7 +248,7 @@ export function ProtocolName({
   const Tag = asTitle ? "h1" : "div";
   return (
     <Tag className={stage.line} data-protocol-line="">
-      <ProtocolMark h={h} className={HEADING_PROTOCOL.icon} />
+      <ProtocolMark h={h} className={stage.icon} />
       {crumb}
       {title && (
         <span

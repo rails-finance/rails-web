@@ -391,10 +391,14 @@ export const HEADING_PROTOCOL = {
   /** The full view's protocol line (Miles, 18 Dec 2026): from md the
    *  larger size; below md a step smaller, nested with the smaller facehash,
    *  following its breakpoint. */
-  protocol: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-2xl",
+  protocol: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-2xl md:leading-8",
   /** The compact header's: from md a step smaller than the full view's. */
-  protocolCompact: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-xl",
+  /** Its line height held at the full view's, so the address above it
+   *  keeps its place as the type steps down (Miles, 18 Dec 2026). */
+  protocolCompact: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-xl md:leading-8",
   icon: "size-4 shrink-0 md:size-6",
+  /** The compact header's mark: a step smaller with the line. */
+  iconCompact: "size-4 shrink-0 md:size-5",
   /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
    *  and while open, its chevron shown on hover and focus alone. */
   crumb:
@@ -423,6 +427,16 @@ export const HEADING_PROTOCOL = {
   menuSectionWord: "Positions",
   /** The dot's word for a live position with no status word. */
   openWord: "Open",
+} as const;
+
+/** The ⋯ pill (components/shared/tools-menu.tsx, a `card` menu with a
+ *  glyph; the heading's ⋯): 24px tall with a 44px press area, no border,
+ *  its dark ground only under the pointer, on keyboard focus and while open
+ *  (Miles, 18 Dec 2026). */
+export const ELLIPSIS_PILL = {
+  base: "relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
+  rest: "bg-transparent text-rb-400 hover:bg-black hover:text-white focus-visible:bg-black focus-visible:text-white",
+  open: "bg-black text-white",
 } as const;
 
 /** The profile control's glyph (H20, lucide UserRound) in place of a facehash. */
@@ -498,6 +512,8 @@ export interface HeaderStageValues {
   titleGap: string;
   /** The protocol's line: its mark, its name and the small words. */
   line: string;
+  /** The protocol's mark on that line. */
+  icon: string;
   /** The band's top padding from md, px. */
   top: number;
   /** The fixed band's padding under its last line. */
@@ -512,6 +528,7 @@ const FULL: HeaderStageValues = {
   small: "hidden",
   titleGap: HEADING_PROTOCOL.titleGap,
   line: HEADING_PROTOCOL.protocol,
+  icon: HEADING_PROTOCOL.icon,
   top: STUCK_TOP,
   bottom: "pb-3",
 };
@@ -525,7 +542,8 @@ const SCROLL: HeaderStageValues = {
   fixed: true,
   large: "out",
   small: "in",
-  line: `${HEADING_PROTOCOL.protocol} transition-[font-size,line-height] ${HEADER_EASE} group-data-[header-compact]/header:md:text-xl`,
+  line: `${HEADING_PROTOCOL.protocol} transition-[font-size] ${HEADER_EASE} group-data-[header-compact]/header:md:text-xl`,
+  icon: `${HEADING_PROTOCOL.icon} transition-[width,height] ${HEADER_EASE} group-data-[header-compact]/header:md:size-5`,
   bottom: "pb-[18px]",
 };
 
@@ -551,6 +569,7 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
     small: "shown",
     titleGap: "",
     line: HEADING_PROTOCOL.protocolCompact,
+    icon: HEADING_PROTOCOL.iconCompact,
     bottom: "pb-[18px]",
   },
 };
