@@ -430,6 +430,10 @@ export interface RailOneMapView {
     label: Pt;
     name?: string;
     bar?: { x: number; y: number; w: number; h: number };
+    /** No name beside the circles: no facehash, "This address", short
+     *  address or protocol line, kept for a screen reader only (ui-jobs
+     *  1072, Miles 18 Dec 2026). */
+    unnamed?: true;
   };
   /** The protocol's bar, upright where the address's lines enter the
    *  protocol: the card's sidebar in the protocol's hue, its mark at the

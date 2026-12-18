@@ -755,13 +755,6 @@ export function railShapeFrame(
     ...(segments ? { segments } : {}),
   };
   const label = circles[0]?.at ?? ([H.x, RY] as Pt);
-  texts.push({
-    text: `OUTSIDE ${facts.protocolName.toUpperCase()}`,
-    at: [stem[0] - 10, Math.max(stem[1] - 16, label[1] + 20)],
-    anchor: "end",
-    group: null,
-    kind: "caps",
-  });
   let annex: Pt | undefined;
   if (facts.outside?.uncounted) {
     annex = [stem[0] - 30, stem[1] + 56];
@@ -796,7 +789,8 @@ export function railShapeFrame(
       anchor: "end",
     });
   }
-  const hub = { at: [H.x, RY] as Pt, circles, stem, label, ...(annex ? { annex } : {}) };
+  // The wallet is its circles alone (Miles, 18 Dec 2026).
+  const hub = { at: [H.x, RY] as Pt, circles, stem, label, unnamed: true as const, ...(annex ? { annex } : {}) };
   railOneFinish({ zones, stations, tracks, lanes, counts, hub, icons });
 
   const lastX = order.length ? TX.get(order[order.length - 1].id)! : BAND_W;

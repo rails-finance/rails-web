@@ -1036,7 +1036,7 @@ export function Labels({
           ...halo,
         }}
         className={
-          view.hub.bar
+          view.hub.bar || view.hub.unnamed
             ? "sr-only"
             : "pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
         }

@@ -116,6 +116,11 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     const west = Math.min(...view.bands.map((b) => b.box.x));
     assert.ok(view.wall && view.wall.box.x + view.wall.box.w < west && view.wall.box.x > view.hub.at[0]);
   });
+
+  test(`${f.key}: the wallet carries no name and no outside heading`, () => {
+    assert.equal(view.hub.unnamed, true);
+    for (const t of view.texts) assert.doesNotMatch(t.text, /^OUTSIDE /, t.text);
+  });
 }
 
 for (const f of RAIL_SHAPE_FIXTURES) {
