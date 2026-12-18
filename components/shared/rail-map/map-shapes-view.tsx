@@ -3,7 +3,8 @@
 // The shape page (rails-ops standards/rail-map-shapes.md section 7, step 4;
 // ui-jobs 1072): every shape's fixture drawn by its shape layout
 // (lib/shared/rail-map/shapes/), stacked under headings as stills, each
-// opening the one map for it (`?shape=<key>`). On the open map a part
+// opening the one map for it (`?shape=<key>`); a still is a postcard of
+// the shape's first position window at the open zoom. On the open map a part
 // pressed or focused shows a tooltip, its name, one line and a link
 // to the timeline filtered to it; on a phone a press opens a sheet from the
 // foot; the page draws no timeline and no side sheet (standard section 3).
@@ -45,6 +46,24 @@ const PROV_EXEMPT = "a local preview of the map shapes on made-up wallets; no fi
 const crop = (size: { w: number; h: number }, w: number) => {
   const z = Math.min(1, w / size.w);
   return { z, place: { w, x: 0, y: 0 }, h: Math.ceil(size.h * z) };
+};
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/** A postcard's crop: the window `b` at zoom `z`, cut hard to its edges. */
+const postcard = (b: Box, z: number) => ({
+  z,
+  place: { w: Math.round(b.w * z), x: -b.x * z, y: -b.y * z },
+  h: Math.round(b.h * z),
+});
+
+/** A gallery card's crops: the shape's first position window at the open
+ *  zoom, the words as `?shape=` shows them there; on a phone the window
+ *  fitted to 360 px. A shape with no window: the whole map, fitted. */
+const cardCrops = (layout: RailShapeLayout) => {
+  const b = layout.windows[0]?.box;
+  if (!b) return { phone: crop(layout.view.size, 360), wide: crop(layout.view.size, 1060) };
+  return { phone: postcard(b, Math.min(1, 360 / b.w)), wide: postcard(b, RAIL_MAP_GRAMMAR.zoom.open) };
 };
 
 /** The shape page's own look over the renderer's: the protocol bar
@@ -273,7 +292,7 @@ export function MapShapesView({ shape, windows = true }: { shape: string | null;
             Every shape on made-up wallets. Open one to explore it.
           </p>
         </header>
-        {views.map(({ f, view }) => (
+        {views.map(({ f, view, layout }) => (
           <section key={f.key} className="space-y-2" data-map-shape={f.key}>
             <h2 className="text-base font-semibold text-foreground">
               <Link href={`${PATH}?shape=${f.key}`} className="hover:underline">
@@ -281,10 +300,13 @@ export function MapShapesView({ shape, windows = true }: { shape: string | null;
               </Link>
             </h2>
             <p className="text-sm text-rb-500">{f.words}</p>
-            <Link href={`${PATH}?shape=${f.key}`} className="block rounded-xl border border-rb-200 dark:border-rb-800">
+            <Link
+              href={`${PATH}?shape=${f.key}`}
+              className="block w-fit max-w-full overflow-hidden rounded-xl border border-rb-200 dark:border-rb-800"
+            >
               <RailOneStill
                 view={view}
-                crops={{ phone: crop(view.size, 360), wide: crop(view.size, 1060) }}
+                crops={cardCrops(layout)}
                 marked={[]}
                 holder={{ address: f.address, protocol: f.facts.protocol, protocolName: f.facts.protocolName }}
                 label={`${f.name} rail map`}
