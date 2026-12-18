@@ -165,7 +165,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
           ref={inner}
           style={
             {
-              // `scroll` places the band itself, per frame.
+              // `scroll` places the band per frame.
               ...(moving ? {} : { paddingTop: v.top }),
               marginLeft: box?.left ?? 0,
               width: box?.width ?? "100%",

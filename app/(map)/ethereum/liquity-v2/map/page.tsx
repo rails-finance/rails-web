@@ -26,7 +26,7 @@ export const metadata: Metadata = listingMetadata({
   title: "Liquity V2 protocol map on Ethereum",
   canonicalPath: LIQUITY_V2_MAP_PATH,
   description:
-    "A Rails map of Liquity V2 on Ethereum: each branch’s Troves and Stability Pool, redemptions, liquidations, BOLD staking and votes.",
+    "A Rails map of Liquity V2 on Ethereum: each branch's Troves and Stability Pool, redemptions, liquidations, LQTY staking and votes.",
 });
 
 export default function LiquityProtocolMapPage() {

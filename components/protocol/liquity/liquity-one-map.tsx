@@ -423,7 +423,7 @@ const LANE_TITLE: Record<string, string> = {
   "from-redemptions": "Redeemed collateral",
   "lowest-rate": "Redemptions",
   "gov-interest": "Interest to the PIL initiatives",
-  "gas-deposit": "Gas deposit",
+  "gas-deposit": "Liquidation reserve",
 };
 
 /** What a route does, for any address: the protocol map's route sheets

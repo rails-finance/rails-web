@@ -1401,7 +1401,7 @@
         "group": null
       },
       {
-        "text": "Gas deposit",
+        "text": "Liquidation reserve",
         "at": [832, 221],
         "anchor": "middle",
         "group": null,
@@ -2790,7 +2790,7 @@
         "group": null
       },
       {
-        "text": "Gas deposit",
+        "text": "Liquidation reserve",
         "at": [832, 221],
         "anchor": "middle",
         "group": null,
@@ -4192,7 +4192,7 @@
         "group": null
       },
       {
-        "text": "Gas deposit",
+        "text": "Liquidation reserve",
         "at": [832, 221],
         "anchor": "middle",
         "group": null,

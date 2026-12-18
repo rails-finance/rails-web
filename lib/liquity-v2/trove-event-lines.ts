@@ -84,10 +84,10 @@ export function liquityLineName(sel: string): string | null {
 }
 
 /** The full timeline's notice words while `?line=` filters it to a line
- *  ("on this Trove’s collateral line"); null for a part no event lands on. */
+ *  ("on this Trove's collateral line"); null for a part no event lands on. */
 export function liquityLineOnWords(sel: string): string | null {
   const name = liquityLineName(sel);
-  return name ? `on this Trove’s ${name.toLowerCase()} line` : null;
+  return name ? `on this Trove's ${name.toLowerCase()} line` : null;
 }
 
 /** Every operation the table maps, for its test. */

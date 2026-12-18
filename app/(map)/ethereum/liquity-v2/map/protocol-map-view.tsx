@@ -22,7 +22,7 @@ export default function ProtocolMapView({ model }: { model: RailModel }) {
     <div className="space-y-1" data-liquity-protocol-map-corner="">
       <p className="font-semibold text-foreground">Liquity V2 protocol map</p>
       <p className="max-w-xs leading-relaxed text-rb-500">
-        Every branch and line Liquity V2 has on Ethereum. A Trove’s map shows one address in one branch.
+        Every branch and line Liquity V2 has on Ethereum. A Trove's map shows one address in one branch.
       </p>
       <Link href={INFO} className="text-rb-500 hover:text-foreground" data-liquity-protocol-map-back="">
         ← Liquity V2 info

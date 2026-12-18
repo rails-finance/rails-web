@@ -404,6 +404,9 @@ export const HEADING_PROTOCOL = {
   titleGap: "mt-12",
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
   title: "flex min-w-0 items-center gap-x-3 text-base font-light text-rb-300 md:text-2xl",
+  /** The heading's line height at `title`'s sizes, held while the card's
+   *  name has not arrived. */
+  titleReserve: "min-h-6 md:min-h-8",
   titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
   /** Between the position name's pieces, as the card's name joins them. */
   join: " · ",

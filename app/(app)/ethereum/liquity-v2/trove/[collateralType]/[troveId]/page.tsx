@@ -85,13 +85,15 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // A fixture made for another Trove is a 404, as Aave's is: a fixture page
   // never falls through to live reads.
   if (fixtureFile && !fixture) notFound();
+  // Under a fixture the stamp states the fixture's newest block and its time.
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   // The first view unless `?view=detail`, an event or a map route asks for
   // the full page; the first view draws the Trove's map, streamed.
   const view = positionView(query?.view, true, { at: query?.at, box: query?.box });
   const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([
     fixture ?? loadTroveTail(collateralType, troveId),
-    indexReadAt(MAINNET_CHAIN_ID),
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
     // A route's transactions filter the full page's timeline alone.
     detail ? loadLiquityRouteTxs(query, null, troveId) : null,
   ]);
@@ -121,7 +123,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
       <PositionReadProvider
         focus={{ source: tail.trove }}
         key={`${collateralType}:${troveId}`}
-        read={tail.trove ? read : null}
+        read={tail.trove ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
       >
         <PositionViewScope view={view}>
           <TroveView
@@ -146,7 +148,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
             mapHref={mapHref}
             detailHref={detailHref}
             mapOne={mapOne}
-            readBlock={read?.block ?? (fixture ? fixtureReadOf(fixture)?.block : null) ?? null}
+            readBlock={(fixture ? fixtureRead?.block : read?.block) ?? null}
           />
         </PositionViewScope>
       </PositionReadProvider>

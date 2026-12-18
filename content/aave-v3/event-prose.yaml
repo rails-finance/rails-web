@@ -543,7 +543,7 @@ position_words:
   first_view_market_label: |-
     {market} market
   first_view_tip_market: |-
-    Each Aave V3 market is a separate Pool. This account is in {market}, with a health factor of its own.
+    Each Aave V3 market is a separate Pool with a separate health factor. This account is in {market}.
   first_view_glance: |-
     At a glance
   first_view_tip_glance: |-

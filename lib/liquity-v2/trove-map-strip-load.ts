@@ -25,6 +25,8 @@ import {
 async function readTrove(owner: string | null, branch: string, troveId: string, fixtureName: string | null) {
   const file = liquityOneFixturePath(fixtureName, process.env, process.cwd());
   const fixture = file ? await readLiquityOneFixture(file) : null;
+  // A named fixture that cannot be read is no strip: never the live read.
+  if (file && !fixture) return null;
   const address = (fixture ? fixture.address : owner)?.toLowerCase() ?? null;
   if (!address) return null;
   const answer = fixture ? fixture.answer : await loadLiquityRail(address, "strip");

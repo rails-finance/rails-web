@@ -168,7 +168,7 @@ test("strip: a word the crop's top, foot, left or right edge would cut is droppe
     // Across the wide strip's left edge.
     word("Left edge", [wide[0] + 10, y], "end"),
     // Upright, its middle in the rows, its run across the top.
-    word("Gas deposit", [hx + 40, y0 + 20], "middle", "up"),
+    word("Liquidation reserve", [hx + 40, y0 + 20], "middle", "up"),
     // Upright and short enough to stand whole.
     word("Gas", [hx + 40, y], "middle", "up"),
   ];

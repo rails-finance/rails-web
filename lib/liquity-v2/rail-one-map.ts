@@ -393,7 +393,7 @@ export function liquityOneMapView(
     // The gas trunk named along it, in the clear run under the first
     // band's gas deposit (ui-jobs 1000); the sheets say it comes back on
     // close.
-    { text: "Gas deposit", at: [GAS_X, TOP + ONE_BAND.gas + 70], anchor: "middle", group: null, along: "up" },
+    { text: "Liquidation reserve", at: [GAS_X, TOP + ONE_BAND.gas + 70], anchor: "middle", group: null, along: "up" },
   );
 
   // ── The address's routes ──

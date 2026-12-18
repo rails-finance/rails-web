@@ -803,7 +803,7 @@ test("one map: names only on the surface; the gas trunk named along it, the fact
   assert.equal(one.lanes.find((l) => l.id === "votes").label, "");
   assert.ok(!one.texts.some((t) => /votes direct/.test(t.text)));
   assert.match(oneModel.lanes.votes.note, /LQTY staking votes direct where the PIL initiatives’ 25% of interest goes/);
-  const gas = one.texts.find((t) => t.text === "Gas deposit");
+  const gas = one.texts.find((t) => t.text === "Liquidation reserve");
   assert.equal(gas?.along, "up");
   assert.equal(gas.at[0], one.stations.find((s) => s.id === "gas-pool").at[0]);
   assert.match(oneModel.stations["gas-pool"].blurb, /paid back on close/);
@@ -1137,7 +1137,7 @@ test("each Trove event's lines (ui-jobs 1028): every event in both Trove fixture
     "lane:from-redemptions:weth",
   ]);
   assert.equal(EL.liquityLineName("hit:from-redemptions:weth"), "Redemption");
-  // Opening and closing move the gas deposit on its lane.
+  // Opening and closing move the liquidation reserve on its lane.
   assert.ok(EL.liquityEventLines("openTrove", "weth").includes("lane:gas-deposit:weth"));
   assert.ok(EL.liquityEventLines("closeTrove", "weth", { debt: true }).includes("lane:gas-deposit:weth"));
   assert.ok(!EL.liquityEventLines("adjustTrove", "weth").includes("lane:gas-deposit:weth"));

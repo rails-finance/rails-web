@@ -340,7 +340,7 @@ export function WalletMenu({
 
   if (heading) {
     const copyLabel = copied ? "Copied" : "Copy the address";
-    const saveLabel = fav ? "Saved: press to remove it from your saved wallets" : "Save wallet";
+    const saveLabel = fav ? "Saved. Press to remove it from your saved wallets" : "Save wallet";
     return (
       <div ref={ref} className="relative flex min-w-0 items-center gap-x-2.5" data-wallet-menu="" data-anatomy="C7">
         <h1 className={`${WALLET_HEADING_NAME} flex min-w-0`}>

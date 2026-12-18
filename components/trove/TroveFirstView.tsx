@@ -66,6 +66,22 @@ function lastRate(events: readonly MinimalEvent[]): number | null {
   return rate;
 }
 
+/** When the Trove ended: its liquidation, or the event that left it with
+ *  no debt and no collateral; its last activity where the page does not
+ *  hold that event. A later event (a surplus claim) does not move it. */
+function endedAt(trove: TroveSummary, events: readonly MinimalEvent[]): number {
+  const liquidated = trove.status === "liquidated";
+  let at: number | null = null;
+  for (const e of events) {
+    if (!isLiquityMinimal(e) || (at != null && e.timestamp >= at)) continue;
+    const d = e.context.data;
+    const after = d.stateAfter;
+    if (liquidated ? d.operation === "liquidate" : after != null && after.debt === 0 && after.coll === 0)
+      at = e.timestamp;
+  }
+  return at ?? trove.activity.lastActivityAt;
+}
+
 /** The Trove's words on the map row. */
 export const TROVE_MAP_WORDS: FirstViewMapWords = {
   mapTip: troveWords("first_view_map_tip"),
@@ -280,7 +296,7 @@ function closedSlots({
   const econ = whole ? calculateEconomicsFromEvents([...events]) : null;
   const unread = troveWords("first_view_tip_unread_history");
   const opened = trove.activity.createdAt;
-  const ended = trove.activity.lastActivityAt;
+  const ended = endedAt(trove, events);
   const collPeak = trove.collateral.peakAmount;
   const debtPeak = trove.debt.peak;
   const rate = whole ? lastRate(events) : null;
