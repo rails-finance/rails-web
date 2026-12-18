@@ -60,7 +60,7 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { troveCardTips } from "@/lib/liquity/trove-card-tips";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type { PositionPanelRow } from "@/components/shared/position-card-panel";
-import { formatExactFromString, formatPrice, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
+import { formatExactFromString, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { getTokenAddress } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
@@ -74,7 +74,12 @@ import {
   type LiquityFamilyTerms,
 } from "@/lib/liquity/ltv";
 import { LIQUITY_FORK_CARD_CONFIGS, type LiquityForkCardConfig } from "@/lib/shared/liquity-fork-card-config";
-import { liquityTroveFaceProv, trovePeakCollProv, trovePeakDebtProv } from "@/lib/liquity/trove-card-provenance";
+import {
+  debtUsdProv,
+  liquityTroveFaceProv,
+  trovePeakCollProv,
+  trovePeakDebtProv,
+} from "@/lib/liquity/trove-card-provenance";
 import { liquityPositionContent } from "@/lib/shared/learn-more-content";
 import { liquityForkPositionContent } from "@/lib/shared/liquity-fork-position-content";
 import { forkMcrAt, type ForkMcrStep } from "@/lib/shared/liquity-fork-ops";
@@ -400,23 +405,6 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
         })(),
         docsLinks: cfg.positionDocsLinks ?? [cfg.docsLink],
       }),
-  };
-}
-
-/** The debt's dollar value at its $1 face: each family stablecoin is
- *  redeemable for $1 of collateral, and the card states no market price for
- *  it (ui-jobs 270: USD under every asset figure, the stablecoin's included).
- *  The debt leaf takes the class of the debt the card shows (the live read, or
- *  the indexed snapshot); the face is a definition and carries none. */
-function debtUsdProv(symbol: string, debt: number, debtRead: Provenance): Provenance {
-  return {
-    kind: "derived",
-    summary: `Debt value in USD. The ${symbol} debt at its $1 face: the protocol redeems ${symbol} for $1 of collateral.`,
-    formula: "debt × $1",
-    inputs: [
-      { label: "debt", value: `${formatPrice(debt)} ${symbol}`, kind: debtRead.kind, pclass: debtRead.pclass },
-      { label: "face", value: "$1", kind: "derived", definition: true, note: `${symbol} redeems at $1` },
-    ],
   };
 }
 
