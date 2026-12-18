@@ -65,13 +65,13 @@ export function Tipped({
 function Glance({ glance }: { glance: FirstViewGlance }) {
   const { share, mark } = glance;
   return (
-    <div className="col-span-2 shrink-0 sm:col-span-1" data-first-view-eyeball="">
+    <div data-first-view-eyeball="">
       <div className="text-sm text-rb-500">
         <Tipped tip={glance.tip} label={glance.label}>
           {glance.label}
         </Tipped>
       </div>
-      <div className="mt-3 w-36 space-y-1.5" aria-hidden>
+      <div className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`} aria-hidden>
         <div className="h-3 rounded-sm bg-blue-500" style={{ opacity: share == null ? 0.3 : 1 }} />
         <div className="relative h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60">
           {share != null && (
@@ -100,7 +100,7 @@ const OUTCOME_INK: Record<FirstViewOutcome["tone"], string> = {
  *  how it ended, the day under it. */
 function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
   return (
-    <div className="col-span-2 shrink-0 sm:col-span-1" data-first-view-outcome={o.tone}>
+    <div data-first-view-outcome={o.tone}>
       <div className="text-sm text-rb-500">
         <Tipped tip={o.tip} label={o.label}>
           {o.label}
@@ -207,15 +207,21 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
     <PlainSectionsContext.Provider value={true}>
       <FirstViewHueContext.Provider value={hue}>
         <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
-          {/* The headline: the glance and the headlines large; under them the
-            summary with the figures at its right (Miles, 14 Dec 2026); then
-            the info bar. */}
+          {/* The headline: the headlines large, the glance at their right over
+            the figures; under them the summary with the figures at its right
+            (Miles, 14 and 18 Dec 2026); then the info bar. */}
           <div className="space-y-10">
             <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
-              {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
-              {headlines.map((h) => (
-                <Headline key={h.hook} headline={h} />
-              ))}
+              <div className={FIRST_VIEW.headlinePair}>
+                {headlines.map((h) => (
+                  <Headline key={h.hook} headline={h} />
+                ))}
+              </div>
+              {(outcome || glance) && (
+                <div className={FIRST_VIEW.glanceCell}>
+                  {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
+                </div>
+              )}
             </div>
             <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
               <div className="max-w-3xl">

@@ -573,9 +573,18 @@ export const FIRST_VIEW = {
   page: "py-8",
   /** The parts top to bottom: headline, map row. */
   stack: "space-y-12 pb-16",
-  /** The glance and the headlines: three equal columns from sm, 230px each
-   *  from lg; below sm the glance over two headlines. */
-  headlines: "grid grid-cols-2 items-start gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(3,230px)] lg:gap-x-0",
+  /** The headline row: the headlines at the left and the glance at the
+   *  right from lg, on `split`'s columns, so the glance takes the figures'
+   *  edges (Miles, 18 Dec 2026); below lg the glance under the headlines. */
+  headlines: "grid grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+  /** The headlines' own columns: two equal halves of the summary's width,
+   *  so the second starts at the summary's midpoint (Miles, 18 Dec 2026). */
+  headlinePair: "grid max-w-3xl grid-cols-2 items-start [&>*]:pr-6",
+  /** The glance's cell: under the headlines below lg, the right column from lg. */
+  glanceCell: "min-w-0",
+  /** The glance's bars: the summary's width below lg (Miles, 18 Dec
+   *  2026), the cell's width from lg. */
+  glanceBars: "w-full max-w-3xl",
   /** The summary beside the figures: three parts to two from lg. */
   split: "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
   /** The map beside its list, three parts to two from the `split:` width
