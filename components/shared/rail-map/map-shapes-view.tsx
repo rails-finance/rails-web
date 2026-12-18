@@ -4,7 +4,7 @@
 // ui-jobs 1072): every shape's fixture drawn by its shape layout
 // (lib/shared/rail-map/shapes/), stacked under headings as stills, each
 // opening the one map for it (`?shape=<key>`). On the open map a part
-// hovered, pressed or focused shows a tooltip, its name, one line and a link
+// pressed or focused shows a tooltip, its name, one line and a link
 // to the timeline filtered to it; on a phone a press opens a sheet from the
 // foot; the page draws no timeline and no side sheet (standard section 3).
 // "Position windows", on unless `?windows=0`, outlines each position page's

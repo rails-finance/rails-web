@@ -24,6 +24,7 @@ import {
   RAIL_ONE_LINK_W,
   type RailOneCount,
   type RailOneChevron,
+  type RailOneInk,
   type RailOneLook,
   type RailOneMapView,
 } from "@/lib/shared/rail-map/one-map";
@@ -75,6 +76,13 @@ export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
   collateral: "var(--one-coll)",
   debt: "var(--one-debt)",
   "paid-in": "var(--one-paid)",
+};
+
+/** A line's name's ink (`RailOneText.ink`, `RailOneLane.labelInk`). */
+const NAME_INK: Record<RailOneInk, string> = {
+  ...RAIL_ONE_SIDE_INK,
+  caution: "var(--rail-hit-caution)",
+  critical: "var(--rail-hit-critical)",
 };
 
 /** The canvases the address's ink is held to 3:1 on: `--background`,
@@ -1547,14 +1555,21 @@ export function Labels({
         .map((l) => (
           <div
             key={l.id}
-            style={{ ...place(l.labelAt, l.anchor ?? "start"), fontSize: fs(11, 9, 13), ...halo }}
+            style={{
+              ...place(l.labelAt, l.anchor ?? "start"),
+              fontSize: fs(11, 9, 13),
+              ...halo,
+              ...(l.labelInk ? { color: NAME_INK[l.labelInk] } : {}),
+            }}
             {...(l.labelNear ? { "data-one-near": "" } : {})}
             className={`pointer-events-auto cursor-pointer ${
-              l.look === "critical"
-                ? "text-[var(--rail-hit-critical)]"
-                : idleText(l.group)
-                  ? "text-[var(--rail-idle-text)]"
-                  : "text-rb-500"
+              l.labelInk
+                ? "font-bold"
+                : l.look === "critical"
+                  ? "text-[var(--rail-hit-critical)]"
+                  : idleText(l.group)
+                    ? "text-[var(--rail-idle-text)]"
+                    : "text-rb-500"
             }`}
             {...part(l.select)}
             data-one-text=""
@@ -1588,8 +1603,9 @@ export function Labels({
                 : place(t.at, t.anchor)),
             fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13),
             ...halo,
+            ...(t.ink ? { color: NAME_INK[t.ink] } : {}),
           }}
-          className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}${
+          className={`${t.kind === "caps" || t.ink ? "font-bold" : ""}${t.kind === "caps" ? " tracking-wider" : ""} ${t.ink ? "" : idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}${
             t.after || t.mark || t.link ? " flex items-center gap-2" : ""
           }${t.select ? " pointer-events-auto cursor-pointer" : ""}`}
           {...(t.select

@@ -94,6 +94,8 @@ export interface RailOneLane extends RailLane {
   via?: string;
   /** Drawn as a press area alone, over a line drawn by another lane. */
   hitOnly?: true;
+  /** Its name bold, in its line's ink. */
+  labelInk?: RailOneInk;
   /** A link that carries no value, drawn as a group's map draws a third
    *  party's footpath (decision 0075 point 3; `RAIL_ONE_LINK_W`): thin,
    *  solid, no markers. Compound V3's absorber to the absorb's △. */
@@ -277,6 +279,10 @@ export interface RailOneStation extends RailStation {
   nameSide?: RailStrandSide;
 }
 
+/** A line's name in its line's ink, bold: a side's colour or an act's tone
+ *  (the shape maps' used lines, Miles 18 Dec 2026). */
+export type RailOneInk = RailStrandSide | "caution" | "critical";
+
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
 export interface RailOneText {
   text: string;
@@ -295,6 +301,8 @@ export interface RailOneText {
   /** A caption shown only from the near zoom, as a flow's `labelNear`
    *  (the shape maps' window names, ui-jobs 1072). */
   near?: true;
+  /** Bold, in its line's ink. */
+  ink?: RailOneInk;
   /** A setting's mark after it, its own press (Aave's E-Mode on a market's
    *  heading, ui-jobs 998): its glyph, its words, and its name. */
   /** `off`: the setting not on, its mark in an unused line's ink. */
