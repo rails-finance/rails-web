@@ -34,10 +34,12 @@ export const RAIL_MAP_GRAMMAR = {
   /** Horizontal steps: a route's pip `pip` into its band, the station
    *  column `station` into it (the stretch from the crossing to the
    *  stations), a station's name ending `nameEnd` west of its node, a
-   *  mechanic's turn `lane` past the one before, the first trunk `trunk`
-   *  past the bands' east edge and each further one `trunkStep` on. A
-   *  station's mechanics leave it east `fan` apart, centred on its row. */
-  column: { pip: 26, station: 298, nameEnd: 78, lane: 84, trunk: 64, trunkStep: 84, fan: 44 },
+   *  mechanic's turn `lane` past the one before, the first turn `out` past
+   *  the position window's east edge, the first trunk `trunkStep` past the
+   *  last turn and each further one `trunkStep` on (rule 9, packed west); a
+   *  trunk runs `trunk` / 2 past the lowest band it serves. A station's
+   *  mechanics leave it east `fan` apart, centred on its row. */
+  column: { pip: 26, station: 282, nameEnd: 78, lane: 84, out: 24, trunk: 64, trunkStep: 84, fan: 44 },
   /** A route's crossing (standard section 3): its first icon's centre
    *  `first` from the bands' west edge (in the gap east of the protocol
    *  bar), each further icon `step` on, an icon `icon` wide; past `most`
@@ -71,12 +73,14 @@ export const RAIL_MAP_GRAMMAR = {
    *  room for its icons beside the next one's name. */
   tap: { node: 20, rise: 32 },
   /** The wallet (standard section 3, the wallet's drawing): an upright bar
-   *  `wall` wide, its west edge at `x`, `barGap` west of the protocol bar,
+   *  `wall` wide, its west edge at `x`, `barGap` west of the protocol bar
+   *  (room for a third party's symbol, centred in the gap, at about 2.4
+   *  times its width at the open zoom),
    *  which is as wide and stands `wallGap` west of the bands. Off the
    *  wallet bar's west side, the outside block: the line to other
    *  addresses `out` long, `foot` above the bars' foot, the dotted link to
    *  the places Rails does not count `outStep` above it. */
-  hub: { x: 230, wall: 40, barGap: 10, wallGap: 22, out: 84, foot: 30, outStep: 34 },
+  hub: { x: 230, wall: 40, barGap: 26, wallGap: 22, out: 84, foot: 30, outStep: 34 },
   /** A position's window (standard section 3, the cut-outs; Miles, 18 Dec
    *  2026: "a single map cut-out shape ... a more postcard proportioned
    *  shape"): every window `w` by `h` (3:2), as narrow as the position's

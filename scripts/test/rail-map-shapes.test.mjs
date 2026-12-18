@@ -34,7 +34,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { railShapeMap, railShapeLayout, RAIL_SHAPE_TEMPLATES } = await import(
   "../../lib/shared/rail-map/shapes/index.ts"
 );
-const { railShapeTrunkOrder, railShapeFits, railShapeEnters } = await import(
+const { railShapeTrunkOrder, railShapeFits, railShapeEnters, railShapeLabelEm } = await import(
   "../../lib/shared/rail-map/shapes/frame.ts"
 );
 const { RAIL_SHAPE_FIXTURES } = await import("../../lib/shared/rail-map/shapes/fixtures/index.ts");
@@ -123,6 +123,29 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     );
     const east = Math.max(...view.bands.map((b) => b.box.x + b.box.w));
     for (const x of xs) assert.ok(x > east, "east of every band");
+  });
+
+  test(`${f.key}: east of each window the map packs west, the trunks a trunk step apart`, () => {
+    const C = RAIL_MAP_GRAMMAR.column;
+    const used = new Set(f.facts.sections.flatMap((s) => s.trunks));
+    const order = railShapeTrunkOrder(f.facts.trunks.filter((t) => used.has(t.id)));
+    const xs = order.map((t) => view.stations.find((x) => x.select === `station:trunk:${t.id}`).at[0]);
+    for (let i = 1; i < xs.length; i++) assert.equal(xs[i] - xs[i - 1], C.trunkStep, `${order[i].id}: one step on`);
+    for (const w of railShapeLayout(f.facts).windows) {
+      const edge = w.box.x + w.box.w;
+      const mine = (s) => s.group === w.band;
+      const marks = [
+        ...view.lanes.filter(mine).flatMap((l) => l.points.map((p) => p[0])),
+        ...view.stations.filter(mine).map((s) => s.at[0]),
+        ...xs,
+      ].filter((x) => x > edge + 0.5);
+      const first = Math.min(...marks);
+      // A split or a turn `out` past the edge; a mechanic as near as its
+      // name, over it, lets it stand at the floor.
+      const named = view.stations.find((s) => mine(s) && s.at[0] === first && s.label);
+      const room = named ? Math.max(C.out, (railShapeLabelEm(named.label, true) * 31.25) / 2 + 7) : C.out;
+      assert.ok(first - edge <= room + 0.5, `${w.id}: its first junction ${Math.round(first - edge)} past the edge`);
+    }
   });
 
   test(`${f.key}: every act is met by its actor's line on the station it took from`, () => {

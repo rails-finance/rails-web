@@ -213,6 +213,9 @@ export function railShapeLabelEm(text: string, bold = false): number {
   return 1.1 * w;
 }
 
+/** A mechanic's name's width at the floor, bold. */
+const mechW = (text: string) => railShapeLabelEm(text, true) * NAME;
+
 /** The wallet's route into a station (a route between two stations aside). */
 const ownRoute = (tpl: RailShapeTemplate, id: string) => tpl.routes.find((r) => r.to === id && !r.back);
 /** Whether a two-strand route comes into the station, split into rails. */
@@ -373,8 +376,11 @@ interface BandAt {
   cols: Map<string, number>;
   /** The flows whose ends the band has. */
   flows: RailShapeFlowDef[];
-  /** Its content's east edge. */
+  /** Its content's east edge: its last turn or mechanic (the window's east
+   *  edge where it has neither). */
   east: number;
+  /** How far east its mechanics' names reach at the floor. */
+  nameEast: number;
   /** The settings the wallet changed, by slot id. */
   settings: Map<string, string[]>;
   /** The stations that carry a settings line. */
@@ -594,6 +600,10 @@ function bridge(lanes: RailOneLane[], from: number): void {
 export function railShapeFrame(
   facts: RailShapeFacts,
   templates: Record<RailShapeKind, RailShapeTemplateFn>,
+  /** Room added over each section's start and under its Redeem line where
+   *  the trunks' names need it (the layout's own second pass). */
+  room: { above?: number[]; redeem?: number[] } = {},
+  pass = 0,
 ): RailShapeLayout {
   const B = G.band;
   const C = G.column;
@@ -608,14 +618,18 @@ export function railShapeFrame(
   /** The last position window so far: the middle of its rows, and the
    *  lowest line of its band. */
   let prev: { centre: number; low: number } | null = null;
-  for (const section of facts.sections) {
+  /** Each section's start, before the room its trunks' names take. */
+  const starts: number[] = [];
+  for (const [si, section] of facts.sections.entries()) {
+    starts.push(y);
+    y += room.above?.[si] ?? 0;
     headings.push({ text: section.heading.toUpperCase(), y: y + 12 });
     y += B.heading;
     const trunks = sectionTrunks(section);
     if (section.shape === "cdp" && trunks.has("redemptions")) {
       redeemRows.set(section, y + 8);
       // The trunks' names under the Redeem line at the floor.
-      y += Math.max(B.redeem, 8 + G.stroke.strand * F.km + F.gap + NAME_FOOT + NAME_H);
+      y += Math.max(B.redeem, 8 + G.stroke.strand * F.km + F.gap + NAME_FOOT + NAME_H) + (room.redeem?.[si] ?? 0);
     }
     for (const band of section.bands) {
       const tpl = templates[section.shape](band, section);
@@ -833,15 +847,17 @@ export function railShapeFrame(
               : {}),
           });
         });
-      // The mechanics east of every window: the first turn a lane past
-      // where a window holding the column ends.
+      // The mechanics east of every window (rule 9, packed west): the first
+      // turn `out` past where a window holding the column ends, each further
+      // turn a lane on.
       const mx = Math.max(east, SX + G.window.w - Math.round(G.window.at * G.window.w));
       // The turns: the split first, then each flow between two rows.
       const cols = new Map<string, number>();
       let k = 0;
+      const turn = () => mx + C.out + C.lane * k++;
       const into = flows.find((f) => "split" in f.to && "slot" in f.from && !f.under);
       const splitY = tpl.split != null ? (into ? fan.get(`${into.id}:from`)!.at[1] : rowOf(tpl.split)) : null;
-      const split: Pt | null = splitY != null ? [mx + C.lane * ++k, splitY] : null;
+      const split: Pt | null = splitY != null ? [turn(), splitY] : null;
       const yOf = (f: RailShapeFlowDef, end: "from" | "to"): number | null => {
         const e = f[end];
         return "slot" in e
@@ -855,14 +871,28 @@ export function railShapeFrame(
       for (const f of flows) {
         const [a, b] = [yOf(f, "from"), yOf(f, "to")];
         if (f.under || a == null || b == null || a === b || "split" in f.from) continue;
-        cols.set(f.id, mx + C.lane * ++k);
+        cols.set(f.id, turn());
       }
+      // Each mechanic a lane past the last turn (or `out` past the window),
+      // its name, over it, clear of the window, of the last turn's line and
+      // of the mechanic before at the floor.
+      const lastTurn = k ? mx + C.out + C.lane * (k - 1) : null;
       const mechs = new Map<string, Pt>();
-      (tpl.mechs ?? []).forEach((m, j) => {
+      let mechEast = 0;
+      let before: { x: number; w: number } | null = null;
+      for (const m of tpl.mechs ?? []) {
         const my = rowOf(m.row);
-        if (my != null) mechs.set(m.id, [mx + C.lane * (k + 2.5) + C.lane * 3 * j, my]);
-      });
-      const lastMech = [...mechs.values()].reduce((x, p) => Math.max(x, p[0]), 0);
+        if (my == null) continue;
+        const w = mechW(m.label);
+        const x: number = before
+          ? before.x + Math.max(C.lane, Math.ceil((before.w + w) / 2 + CLEAR))
+          : lastTurn != null
+            ? lastTurn + Math.max(C.lane, Math.ceil(w / 2 + (G.stroke.flow * F.km) / 2 + F.gap + CLEAR))
+            : mx + Math.max(C.out, Math.ceil(w / 2 + CLEAR));
+        mechs.set(m.id, [x, my]);
+        mechEast = Math.max(mechEast, x + w / 2);
+        before = { x, w };
+      }
       const under = flows.some((f) => f.under);
       const last = slots[slots.length - 1].y;
       // The dedicated lines that serve no one station, under the band's
@@ -888,7 +918,8 @@ export function railShapeFrame(
         mechs,
         cols,
         flows,
-        east: Math.max(mx + C.lane * (k + 1), lastMech ? lastMech + 84 : 0),
+        east: Math.max(lastTurn ?? mx, before?.x ?? 0),
+        nameEast: mechEast,
         fan,
         settings,
         settingSlots,
@@ -901,35 +932,75 @@ export function railShapeFrame(
       y += list[list.length - 1].h + B.gap;
     }
   }
-  const BAND_W = Math.max(...list.map((b) => b.east));
-  const BOTTOM = y - B.gap;
-
-  // ── The trunks' places, east of the bands in rule 9's order ──
+  // ── The trunks' places, east of the bands in rule 9's order, packed
+  // west: the first a trunk step past the last turn (clear of the
+  // mechanics' names), each further one a trunk step on ──
   const used = new Set(facts.sections.flatMap((s) => [...sectionTrunks(s)]));
   const order = railShapeTrunkOrder(facts.trunks.filter((t) => used.has(t.id)));
-  // Each trunk's top: Redemptions' at the Redeem row, else its first
-  // band's.
-  const topOf = (id: string) => {
+  const disc = (G.station.r + G.station.ring / 2) * F.km;
+  const turnsEast = Math.max(...list.map((b) => b.east));
+  const namesEast = Math.max(0, ...list.map((b) => b.nameEast));
+  const firstTrunk = Math.ceil(Math.max(turnsEast + C.trunkStep, namesEast + disc + F.gap));
+  /** The bands' ground: half a step short of the first trunk, past every
+   *  mechanic's name. */
+  const BAND_W = Math.max(order.length ? firstTrunk - C.trunkStep / 2 : turnsEast + C.lane / 2, namesEast + CLEAR);
+  const BOTTOM = y - B.gap;
+  const TX = new Map<string, number>(order.map((t, i) => [t.id, firstTrunk + C.trunkStep * i]));
+  // Each trunk's name ends at its top, over it. Its top: Redemptions' at the
+  // Redeem row, else its first band's; raised a name's height over each
+  // earlier trunk its name would reach, and clear of every window, so the
+  // names step up eastward and no line crosses one.
+  const baseOf = (id: string) => {
     const first = list.find((b) => sectionTrunks(b.section).has(id))!;
     return (id === "redemptions" ? redeemRows.get(first.section) : undefined) ?? first.Z;
   };
-  // Each further trunk a step on, wider where its name, over its top, would
-  // meet an earlier one's at the floor.
-  const TX = new Map<string, number>();
   const nameW = (t: RailShapeTrunk) => railShapeLabelEm(t.label, true) * NAME;
-  // Clear too of an earlier trunk's station and line where they pass its
-  // name, and of an earlier name its line passes, at the floor.
-  const disc = (G.station.r + G.station.ring / 2) * F.km;
-  order.forEach((t, i) => {
-    let x = i ? TX.get(order[i - 1].id)! + C.trunkStep : BAND_W + C.trunk;
-    for (const e of order.slice(0, i)) {
-      if (Math.abs(topOf(e.id) - topOf(t.id)) < NAME_H + CLEAR)
-        x = Math.max(x, TX.get(e.id)! + (nameW(e) + nameW(t)) / 2 + CLEAR);
-      if (topOf(e.id) - disc < topOf(t.id) - NAME_FOOT) x = Math.max(x, TX.get(e.id)! + nameW(t) / 2 + disc + F.gap);
-      if (topOf(t.id) - disc < topOf(e.id) - NAME_FOOT) x = Math.max(x, TX.get(e.id)! + nameW(e) / 2 + disc + F.gap);
+  const boxes = list.flatMap((b) =>
+    (b.tpl.positions ?? []).flatMap((pos) => {
+      const ys = b.slots.filter((s) => pos.slots.includes(s.slot.id)).map((s) => s.y);
+      if (!ys.length) return [];
+      const x0 = SX - Math.round(G.window.at * G.window.w);
+      const y0 = (Math.min(...ys) + Math.max(...ys)) / 2 - G.window.h / 2;
+      return [{ x0, x1: x0 + G.window.w, y0, y1: y0 + G.window.h }];
+    }),
+  );
+  const TT = new Map<string, number>();
+  for (const t of order) {
+    const x = TX.get(t.id)!;
+    const west = x - nameW(t) - disc - F.gap;
+    let top = baseOf(t.id);
+    for (const e of order.slice(0, order.indexOf(t)))
+      if (TX.get(e.id)! > west) top = Math.min(top, TT.get(e.id)! - NAME_H - CLEAR);
+    for (const w of boxes)
+      if (w.x1 > west && w.x0 < x && top - NAME_FOOT - NAME_H < w.y1 && top - NAME_FOOT > w.y0)
+        top = w.y0 - CLEAR + NAME_FOOT;
+    TT.set(t.id, top);
+  }
+  const topOf = (id: string) => TT.get(id)!;
+  // Where the names reach over a section's start, or over its Redeem line,
+  // more room above it: the layout again with that room.
+  const more = { above: [...(room.above ?? [])], redeem: [...(room.redeem ?? [])] };
+  let grow = false;
+  facts.sections.forEach((section, si) => {
+    const own = order.filter((t) => list.find((b) => sectionTrunks(b.section).has(t.id))?.section === section);
+    if (!own.length) return;
+    const nameTop = (t: RailShapeTrunk) => topOf(t.id) - NAME_FOOT - NAME_H;
+    const over = starts[si] - TOP / 3 - Math.min(...own.map(nameTop));
+    if (over > 0.5) {
+      more.above[si] = (more.above[si] ?? 0) + Math.ceil(over);
+      grow = true;
     }
-    TX.set(t.id, x);
+    const ry = redeemRows.get(section);
+    if (ry == null || !TX.has("redemptions")) return;
+    const line = ry + G.stroke.strand * F.km + F.gap;
+    const under = own.filter((t) => t.id !== "redemptions" && TX.get(t.id)! < TX.get("redemptions")!);
+    const short = under.length ? line - Math.min(...under.map(nameTop)) : 0;
+    if (short > 0.5) {
+      more.redeem[si] = (more.redeem[si] ?? 0) + Math.ceil(short);
+      grow = true;
+    }
   });
+  if (grow && pass < 4) return railShapeFrame(facts, templates, more, pass + 1);
 
   const zones: RailZone[] = [];
   const bands: RailOneBand[] = [];
@@ -1442,9 +1513,14 @@ export function railShapeFrame(
           way: "one",
           dashed: true,
           label: sv.act.label,
-          // Past the last trunk it crosses.
+          // Past the last trunk it crosses, or past the actor's trunk where
+          // the step between them is too short for the words.
           labelAt: [
-            Math.max(tx, ...[...TX.values()].filter((x) => x > tx && x < ax)) + 10,
+            (() => {
+              const from = Math.max(tx, ...[...TX.values()].filter((x) => x > tx && x < ax)) + 10;
+              const w = railShapeLabelEm(sv.act.label) * N.caption + N.clear + N.gap + F.thin;
+              return from + w < ax ? from : ax + 10;
+            })(),
             // Over the small icons on the line (12 px artwork, scaled as a
             // station is).
             yr - Math.ceil(6 * N.km + N.gap + N.caption / 2),
@@ -1737,9 +1813,7 @@ export function railShapeFrame(
   for (const t of order) {
     const x = TX.get(t.id)!;
     const served = list.filter((b) => sectionTrunks(b.section).has(t.id));
-    const first = served[0];
-    const redeem = t.id === "redemptions" ? redeemRows.get(first.section) : undefined;
-    const top = redeem ?? first.Z;
+    const top = topOf(t.id);
     const rows = meets.get(t.id) ?? [];
     const low = rows.length
       ? Math.max(...rows.map((r) => r.y))
@@ -1761,7 +1835,7 @@ export function railShapeFrame(
       at: [x, top],
       shape: "pill",
       label: t.label,
-      name: { side: "above", at: [x, top] },
+      name: { side: "above", at: [x, top], align: "end" },
     });
     if (t.dotted) {
       tracks.push({
@@ -2064,9 +2138,13 @@ export function railShapeFrame(
   railOneFinish({ zones, stations, tracks, lanes, counts, hub, icons });
 
   const lastX = order.length ? TX.get(order[order.length - 1].id)! : BAND_W;
+  /** An act's words past the last trunk (the lanes stand moved by now). */
+  const wordsEast = actLanes
+    .filter((l) => l.label && l.labelAt && l.labelAt[0] - DX > lastX)
+    .map((l) => Math.ceil(l.labelAt![0] - DX + railShapeLabelEm(l.label!) * N.caption + CLEAR));
   const lowest = Math.max(BOTTOM, ...lanes.flatMap((l) => l.points.map((p) => p[1])), walletFoot);
   let view: RailOneMapView = {
-    size: { w: DX + lastX + 120, h: lowest + 32 },
+    size: { w: DX + Math.max(lastX + C.trunk, ...wordsEast), h: lowest + 32 },
     ground: "raised",
     zones,
     bands,
