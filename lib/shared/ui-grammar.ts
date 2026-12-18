@@ -384,9 +384,12 @@ export const HEADING_PROTOCOL = {
   addressTrigger:
     "relative flex min-w-0 cursor-pointer items-center rounded-md text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   /** The protocol line: its mark and its name. */
-  /** Below md a step smaller, nested with the smaller facehash (Miles, 18
-   *  Dec 2026): the line follows the facehash's breakpoint. */
-  protocol: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-xl",
+  /** The full view's protocol line (Miles, 18 Dec 2026): from md the
+   *  larger size; below md a step smaller, nested with the smaller facehash,
+   *  following its breakpoint. */
+  protocol: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-2xl",
+  /** The compact header's: from md a step smaller than the full view's. */
+  protocolCompact: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-xl",
   icon: "size-4 shrink-0 md:size-6",
   /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
    *  and while open, its chevron shown on hover and focus alone. */
@@ -405,7 +408,7 @@ export const HEADING_PROTOCOL = {
    *  2026), at the protocol name's size, its ⋯ at the line's end. */
   titleGap: "mt-12",
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
-  title: "flex min-w-0 items-center gap-x-3 text-base font-light text-rb-300 md:text-xl",
+  title: "flex min-w-0 items-center gap-x-3 text-base font-light text-rb-300 md:text-2xl",
   titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
   /** Between the position name's pieces, as the card's name joins them. */
   join: " · ",
@@ -446,7 +449,7 @@ const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
  *  - 2, the title swaps: the large heading hidden, the small words and the
  *    ⋯ shown after the protocol's name.
  *  - compact (Miles, 18 Dec 2026): the same group as full, the large
- *    heading gone. */
+ *    heading gone, the protocol's line a step smaller from md. */
 export type HeaderStage = "full" | "1" | "2" | "compact";
 
 export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["full", "1", "2", "compact"];
@@ -502,6 +505,7 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
     large: "gone",
     small: "shown",
     titleGap: "",
+    line: HEADING_PROTOCOL.protocolCompact,
     bottom: "pb-[18px]",
   },
 };
