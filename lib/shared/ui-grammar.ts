@@ -360,6 +360,10 @@ export const HEADING = {
    *  the rail's panel toggle (Miles, 18 Dec 2026); everything under it moves
    *  with it. A phone has no rail and keeps its top. Set as CSS variables on
    *  the heading (`dropVars`), read by `drop` and `groupBox`. */
+  /** The drop, px. */
+  dropPx: RAIL_TOGGLE_CENTRE - APP_FIRST_ROW - GROUP_HEIGHT / 2,
+  /** The wallet group's height from md, px. */
+  groupPx: GROUP_HEIGHT,
   dropVars: {
     "--heading-drop": `${RAIL_TOGGLE_CENTRE - APP_FIRST_ROW - GROUP_HEIGHT / 2}px`,
     "--heading-group-h": `${GROUP_HEIGHT}px`,
@@ -438,9 +442,10 @@ const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
  *  the scroll: the group scrolls up to the profile control's level and
  *  sticks on the page's ground, and the large position heading, in the page
  *  under the band, gives way to small words after the protocol's name.
- *  `?header=full|1|2|compact` shows one without scrolling; `full` is the
- *  default. The large heading and the small words are both drawn in every
- *  stage, for the motion step to cross-fade.
+ *  `scroll`, the default, moves between them with the page (`SCROLL`,
+ *  `HEADER_SCROLL`); `?header=full|1|2|compact` holds one without
+ *  scrolling. The large heading and the small words are both drawn in every
+ *  stage, for the scroll to cross-fade.
  *
  *  - full: in flow, as `HEADING` and `HEADING_PROTOCOL` draw it.
  *  - 1, the group sticks: the band fixed, the group's top level with the
@@ -450,17 +455,34 @@ const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
  *    ⋯ shown after the protocol's name.
  *  - compact (Miles, 18 Dec 2026): the same group as full, the large
  *    heading gone, the protocol's line a step smaller from md. */
-export type HeaderStage = "full" | "1" | "2" | "compact";
+export type HeaderStage = "scroll" | "full" | "1" | "2" | "compact";
 
-export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["full", "1", "2", "compact"];
+export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["scroll", "full", "1", "2", "compact"];
+
+/** The scroll's motion (ui-jobs 1066): how long the swap takes once the
+ *  large heading has passed under the band. The band's own rise follows the
+ *  scroll. */
+const HEADER_EASE = "duration-300 ease-out motion-reduce:transition-none";
+
+/** The heading's root carries `data-header-compact` once the large heading
+ *  has passed under the band (components/shared/header-band.tsx); `scroll`'s
+ *  classes read it through this group. */
+export const HEADER_GROUP = "group/header";
 
 /** How an element of the swap stands: shown, hidden in its place, or gone
- *  (hidden, no height). */
+ *  (hidden, no height); in `scroll`, fading in or out as the root turns
+ *  compact. */
 export const HEADER_FADE = {
   shown: "visible opacity-100",
   hidden: "invisible opacity-0",
   gone: "invisible h-0 overflow-hidden opacity-0",
+  in: `invisible opacity-0 transition-[opacity,visibility] ${HEADER_EASE} group-data-[header-compact]/header:visible group-data-[header-compact]/header:opacity-100`,
+  out: `visible opacity-100 transition-[opacity,visibility] ${HEADER_EASE} group-data-[header-compact]/header:invisible group-data-[header-compact]/header:opacity-0`,
 } as const;
+
+/** Whether the large heading holds the page's h1 and its hooks: shown, or
+ *  shown until the scroll fades it. */
+export const holdsLarge = (k: keyof typeof HEADER_FADE): boolean => k === "shown" || k === "out";
 
 export interface HeaderStageValues {
   /** The band is fixed from md, its ground `--header-stuck-bg`. */
@@ -496,7 +518,30 @@ const FULL: HeaderStageValues = {
 
 const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false };
 
+/** `scroll`, the default: the full layout in flow, the band fixed over it
+ *  from md and placed by the scroll, the swap done by `data-header-compact`. */
+const SCROLL: HeaderStageValues = {
+  ...FULL,
+  fixed: true,
+  large: "out",
+  small: "in",
+  line: `${HEADING_PROTOCOL.protocol} transition-[font-size,line-height] ${HEADER_EASE} group-data-[header-compact]/header:md:text-xl`,
+  bottom: "pb-[18px]",
+};
+
+/** The band in `scroll`, px: the group stuck centred on the profile
+ *  control, how far the page scrolls before it sticks, and the slack before
+ *  a compact band turns full again as the large heading comes back out. */
+const STUCK_GROUP_TOP = STUCK_TOP + PROFILE_CORNER.height / 2 - GROUP_HEIGHT / 2;
+export const HEADER_SCROLL = {
+  stuckTop: STUCK_GROUP_TOP,
+  travel: STUCK_TOP + HEADING.dropPx - STUCK_GROUP_TOP,
+  bottom: 18,
+  slack: 8,
+} as const;
+
 export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
+  scroll: SCROLL,
   full: FULL,
   "1": STAGE_ONE,
   "2": { ...STAGE_ONE, large: "hidden", small: "shown" },

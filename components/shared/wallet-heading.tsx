@@ -24,7 +24,15 @@
 // inspector is reachable on a view that never resolves; the wallet joins it
 // when the page knows it (an id-keyed page learns its owner from the read).
 
-import { HEADER_STAGES, HEADING, HEADING_PROTOCOL, HOVER_ROW, type HeaderStage } from "@/lib/shared/ui-grammar";
+import {
+  HEADER_GROUP,
+  HEADER_STAGES,
+  HEADING,
+  HEADING_PROTOCOL,
+  holdsLarge,
+  HOVER_ROW,
+  type HeaderStage,
+} from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
@@ -441,7 +449,7 @@ export function PositionWalletHeading({
   );
   // The page's h1 where the large heading is not shown or none is drawn; an
   // event page's is the event's title.
-  const line = <ProtocolName h={h} stage={v} asTitle={page !== "event" && (v.large !== "shown" || !h.title)} />;
+  const line = <ProtocolName h={h} stage={v} asTitle={page !== "event" && (!holdsLarge(v.large) || !h.title)} />;
   const end = tools && (
     <span className="ml-auto flex min-h-7 shrink-0 items-center">
       <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
@@ -449,7 +457,7 @@ export function PositionWalletHeading({
   );
   return (
     <div
-      className={`${className ?? ""} ${v.drop ? HEADING.drop : ""}`.trim()}
+      className={`${HEADER_GROUP} ${className ?? ""} ${v.drop ? HEADING.drop : ""}`.trim()}
       style={v.drop ? (HEADING.dropVars as CSSProperties) : undefined}
       data-anatomy="H13"
       data-position-wallet-row=""

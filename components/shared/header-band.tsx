@@ -1,25 +1,38 @@
 "use client";
 
-// The fixed header (ui-jobs 1066; Miles, 18 Dec 2026): from stage 1 the
-// heading on a wallet-keyed page stands in a band fixed to the viewport's top
-// from md, its group level with the profile control, the page scrolling
-// under it. Its stages, and their values, are `HEADER_STAGES`
-// (lib/shared/ui-grammar.ts); `?header=full|1|2|3|compact` shows one without
-// scrolling, `full` (in flow) by default. Moving between them as the page
-// scrolls is motion, not built yet: the band holds the stage it is given.
+// The fixed header (ui-jobs 1066; Miles, 18 Dec 2026): from md the wallet
+// group on a wallet-keyed page stands in a band fixed to the viewport's top,
+// the page scrolling under it. Its stages, and their values, are
+// `HEADER_STAGES` (lib/shared/ui-grammar.ts).
+//
+// `scroll`, the default, moves with the page: the band rises with the scroll
+// until the group is centred on the profile control (`HEADER_SCROLL`), then
+// holds there. Once the large position heading has passed under the band the
+// heading's root takes `data-header-compact`, and the classes `scroll` draws
+// cross-fade the large heading into the small words after the protocol's
+// name and step the protocol's line down; coming back, the root lets it go
+// once the heading's bottom is `HEADER_SCROLL.slack` px below the band's.
+// The band's place and the flag are written to the DOM in one animation
+// frame per scroll, with no render. `?header=full|1|2|compact` holds one
+// static stage instead.
 //
 // The server paints the heading in flow. After hydration, in one layout
-// effect, the band goes fixed and an in-flow spacer takes its place: the
-// band's height, less how far down the page the spacer starts, measured by a
-// ResizeObserver into `--header-full-h`. The band's content takes the
+// effect, the band goes fixed and an in-flow spacer takes its place, measured
+// by a ResizeObserver into `--header-full-h`. The band's content takes the
 // spacer's left edge and width, so the facehash stays on the cards' sidebar
 // column whatever the page's padding. While it is fixed, the root's
-// `--header-compact-h` is the band's height, anchors scroll clear of it and
-// the profile control holds its place over it (`html[data-header-fixed]` in
-// app/globals.css). A phone has no band: the heading scrolls as before.
+// `--header-compact-h` is the stuck band's height, anchors scroll clear of it
+// and the profile control holds its place over it (`html[data-header-fixed]`
+// in app/globals.css). A phone has no band: the heading scrolls as before.
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { HEADER_BAND, HEADER_STAGE_NAMES, HEADER_STAGES, type HeaderStage } from "@/lib/shared/ui-grammar";
+import {
+  HEADER_BAND,
+  HEADER_SCROLL,
+  HEADER_STAGE_NAMES,
+  HEADER_STAGES,
+  type HeaderStage,
+} from "@/lib/shared/ui-grammar";
 
 /** The query parameter naming the stage. */
 const PARAM = "header";
@@ -27,9 +40,16 @@ const PARAM = "header";
 /** The width the band stands from, the rail's breakpoint. */
 const WIDE = "(min-width: 768px)";
 
-/** The stage the address asks for, read once after hydration. */
+/** The heading's root, which carries the compact flag. */
+const ROOT = "[data-position-wallet-row]";
+
+/** The large position heading, whose passing under the band turns it compact. */
+const LARGE = "[data-position-heading]";
+
+/** The stage the address asks for, read once after hydration; `scroll` by
+ *  default. */
 export function useHeaderStage(): HeaderStage {
-  const [stage, setStage] = useState<HeaderStage>("full");
+  const [stage, setStage] = useState<HeaderStage>("scroll");
   useLayoutEffect(() => {
     const asked = new URLSearchParams(window.location.search).get(PARAM);
     const found = HEADER_STAGE_NAMES.find((s) => s === asked);
@@ -60,40 +80,81 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   const v = HEADER_STAGES[stage];
   const wide = useWide();
   const on = v.fixed && wide;
+  const moving = stage === "scroll";
   const spacer = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
 
   useLayoutEffect(() => {
     const s = spacer.current;
     const b = band.current;
-    if (!on || !s || !b) {
+    const n = inner.current;
+    if (!on || !s || !b || !n) {
       setBox(null);
       return;
     }
     const root = document.documentElement;
+    const row = b.closest<HTMLElement>(ROOT);
+    // The group's height: the band's content less its top padding.
+    const groupHeight = () => n.getBoundingClientRect().height - parseFloat(n.style.paddingTop || "0");
     const measure = () => {
       const r = s.getBoundingClientRect();
-      const height = b.getBoundingClientRect().height;
-      const top = r.top + window.scrollY;
-      s.style.setProperty("--header-full-h", `${Math.max(0, height - top)}px`);
-      root.style.setProperty("--header-compact-h", `${height}px`);
       const left = r.left - b.getBoundingClientRect().left;
+      if (moving) {
+        // In flow the heading keeps its drop; the spacer holds the group.
+        const group = groupHeight();
+        s.style.setProperty("--header-full-h", `${group}px`);
+        root.style.setProperty("--header-compact-h", `${HEADER_SCROLL.stuckTop + group + HEADER_SCROLL.bottom}px`);
+      } else {
+        const height = b.getBoundingClientRect().height;
+        const top = r.top + window.scrollY;
+        s.style.setProperty("--header-full-h", `${Math.max(0, height - top)}px`);
+        root.style.setProperty("--header-compact-h", `${height}px`);
+      }
       setBox((was) => (was && was.left === left && was.width === r.width ? was : { left, width: r.width }));
+      // The spacer's height moves the large heading: judge the flag again.
+      place();
+    };
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      if (!moving) return;
+      n.style.paddingTop = `${HEADER_SCROLL.stuckTop + Math.max(0, HEADER_SCROLL.travel - window.scrollY)}px`;
+      if (!row) return;
+      const large = row.querySelector(LARGE);
+      const compact = row.dataset.headerCompact !== undefined;
+      const bandBottom = b.getBoundingClientRect().bottom;
+      const next = large
+        ? large.getBoundingClientRect().bottom < bandBottom + (compact ? HEADER_SCROLL.slack : 0)
+        : window.scrollY > HEADER_SCROLL.travel;
+      if (next !== compact) {
+        if (next) row.dataset.headerCompact = "";
+        else delete row.dataset.headerCompact;
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(place);
     };
     measure();
     const seen = new ResizeObserver(measure);
     seen.observe(b);
     seen.observe(s);
+    if (row) seen.observe(row);
     window.addEventListener("resize", measure);
+    window.addEventListener("scroll", onScroll, { passive: true });
     root.dataset.headerFixed = "";
     return () => {
       seen.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", onScroll);
       delete root.dataset.headerFixed;
+      if (row) delete row.dataset.headerCompact;
+      n.style.removeProperty("padding-top");
       root.style.removeProperty("--header-compact-h");
     };
-  }, [on]);
+  }, [on, moving]);
 
   if (!on) return <div data-header-band="flow">{children}</div>;
   return (
@@ -101,9 +162,11 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       <div ref={spacer} className="h-[var(--header-full-h)]" aria-hidden="true" data-header-spacer="" />
       <div ref={band} className={`${HEADER_BAND.band} ${v.bottom}`} data-header-band="fixed">
         <div
+          ref={inner}
           style={
             {
-              paddingTop: v.top,
+              // `scroll` places the band itself, per frame.
+              ...(moving ? {} : { paddingTop: v.top }),
               marginLeft: box?.left ?? 0,
               width: box?.width ?? "100%",
             } as CSSProperties

@@ -22,7 +22,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { HEADER_FADE, HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
+import {
+  HEADER_FADE,
+  HEADER_STAGES,
+  HEADING_PROTOCOL,
+  holdsLarge,
+  type HeaderStageValues,
+} from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ToolsMenu } from "@/components/shared/tools-menu";
 import { Tipped } from "@/components/shared/first-view/first-view";
@@ -280,7 +286,7 @@ export function PositionTitle({
 }) {
   const title = h.title;
   if (!title) return null;
-  const shown = stage.large === "shown";
+  const shown = holdsLarge(stage.large);
   const Tag = title.kind === "event" || !shown ? "div" : "h1";
   return (
     <div
