@@ -215,10 +215,17 @@ async function settle(page: Page) {
 let failed = 0;
 let opened = 0;
 
+// FIXTURES=<text>,<text> runs only the pages whose path holds one of them.
+const FIXTURES = (process.env.FIXTURES ?? "")
+  .split(",")
+  .map((x) => x.trim())
+  .filter(Boolean);
+const picked = (p: FixturePage) => FIXTURES.length === 0 || FIXTURES.some((x) => p.url.includes(x));
+
 async function main() {
   // DRY=1 lists the pages a run opens, one per line, and opens none.
   if (process.env.DRY === "1") {
-    const shown = pages.filter((p) => shownRoute(p.url));
+    const shown = pages.filter((p) => shownRoute(p.url) && picked(p));
     for (const p of shown) console.log(`${p.family} ${p.url}`);
     console.log(`${shown.length} page(s) a run opens`);
     return;
@@ -253,7 +260,7 @@ async function main() {
   }
 
   let skipped = 0;
-  for (const p of pages) {
+  for (const p of pages.filter(picked)) {
     if (!shownRoute(p.url)) {
       skipped += 1;
       console.log(`- ${p.family} ${p.url}: ${pausedReason("skipped")}`);
