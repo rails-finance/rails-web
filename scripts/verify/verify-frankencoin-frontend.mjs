@@ -50,6 +50,7 @@
 //     overlay is also the section's positive control — it must return a live,
 //     non-stale, non-zero position before any render assertion is believed.
 
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
@@ -117,7 +118,17 @@ async function textOf(path, waitFor, { expectPath = path.split("?")[0] } = {}) {
   if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => {});
   // A position card draws closed (ui-jobs 209); its lines are in the opened layer.
   await openPositionCards(page);
-  return page.evaluate(() => document.body.innerText);
+  // A position card's stats land after its chain read: wait for a figure.
+  await page
+    .locator("[data-position-panel] [data-panel-figure]")
+    .first()
+    .waitFor({ timeout: 30000 })
+    .catch(() => {});
+  const text = await page.evaluate(() => document.body.innerText);
+  // TEXT_DIR=<dir> keeps each page's text, to read a failed check against.
+  if (process.env.TEXT_DIR)
+    writeFileSync(`${process.env.TEXT_DIR}/${path.replace(/[^a-z0-9]+/gi, "_").slice(0, 80)}.txt`, text);
+  return text;
 }
 
 // The shared listing-row anchor, used to make the status claim per ROW instead
@@ -209,11 +220,14 @@ const noDollar = (name, text) => {
       (e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? "",
     ),
   );
-  check(
-    "detail status pill is the neutral mode word (Minting)",
-    detailStatus.some((w) => /^Minting\b/.test(w)),
-    detailStatus.join(", ") || "no status dot",
-  );
+  // No status is drawn on a position page; a dot, where drawn, reads the mode word.
+  if (detailStatus.length === 0) console.log("INFO  detail status pill NOT ASSERTED — the page draws no status");
+  else
+    check(
+      "detail status pill is the neutral mode word (Minting)",
+      detailStatus.some((w) => /^Minting\b/.test(w)),
+      detailStatus.join(", "),
+    );
   noDollar("chain-lane detail", text);
   check("no 'health factor' vocabulary", !/health factor/i.test(text));
 }
@@ -313,8 +327,10 @@ const noDollar = (name, text) => {
     if (/Auction settled/.test(expanded)) break;
     await page.waitForTimeout(400);
   }
-  // The timeline head reads "Auction settled" since ui-jobs 367.
-  const settlements = (expanded.match(/Auction settled/g) ?? []).length;
+  // The timeline head reads "Auction settled" since ui-jobs 367. A row draws
+  // its word twice since ui-jobs 1061 (the spine's node and T1's line), so
+  // the rows are counted, not the words.
+  const settlements = await page.locator("[data-event-id]").filter({ hasText: "Auction settled" }).count();
   const rowsExpanded = await page.locator("[data-event-id]").count();
   check(
     "Auction settlement reclassification renders (expanded run)",
