@@ -211,10 +211,9 @@ function TitleWords({ title, linkClass }: { title: NonNullable<Title>; linkClass
   );
 }
 
-/** The protocol line under the address: its mark (unless the stage stands
- *  it under the facehash) and its name, then the position's small dot,
- *  words and ⋯, shown from stage 2 and drawn hidden before it
- *  (`HEADER_STAGES`). The page's h1 where the large heading is not shown
+/** The protocol line under the address: its mark and its name, then the
+ *  position's small words (no status dot) and ⋯, shown from stage 2 and
+ *  drawn hidden before it (`HEADER_STAGES`). The page's h1 where the large heading is not shown
  *  (`asTitle`). */
 export function ProtocolName({
   h,
@@ -229,7 +228,7 @@ export function ProtocolName({
   if (!icon || !label) return null;
   const row = t.crumb?.row ?? null;
   const crumb =
-    t.protocolMenu && row ? (
+    HEADING_PROTOCOL.protocolMenu && t.protocolMenu && row ? (
       <ToolsMenu
         variant="crumb"
         triggerClass={HEADING_PROTOCOL.crumb}
@@ -269,7 +268,7 @@ export function ProtocolName({
   const Tag = asTitle ? "h1" : "div";
   return (
     <Tag className={stage.line} data-protocol-line="">
-      {stage.mark === "line" && <ProtocolMark h={h} className={stage.icon} />}
+      <ProtocolMark h={h} className={HEADING_PROTOCOL.icon} />
       {crumb}
       {title && (
         <span
@@ -278,7 +277,6 @@ export function ProtocolName({
           data-position-words={stage.small}
           data-wallet-trail-position={shown ? "" : undefined}
         >
-          {title.kind === "position" && title.status && <Dot status={title.status} />}
           <TitleWords title={title} linkClass={HEADING_PROTOCOL.titleLink} />
         </span>
       )}
@@ -297,7 +295,7 @@ export function ProtocolName({
 
 /** The position's large heading under the group: the page's h1 while it is
  *  shown, the status dot before it and the ⋯ at its end; hidden from stage
- *  2, gone from stage 3. An event page's links to its position and is no
+ *  2, gone in compact. An event page's links to its position and is no
  *  h1: the event's title is. */
 export function PositionTitle({
   h,

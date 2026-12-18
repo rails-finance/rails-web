@@ -407,10 +407,6 @@
 
   /* ── rails-explorer brand: dark mode ───────────────────────────────────── */
   --background: rgb(20 22 30); /* rb-800 */
-  /* The fixed header's ground once stuck (ui-jobs 1066): a step darker than
-     the page. */
-  --header-stuck-bg: color-mix(in oklab, var(--background), black 18%);
-
   /* rb-500 at low alpha: a lift in the palette's blue-grey that shows on any
      dark ground, the near-black menus included. */
   --surface-hover: rgb(104 119 144 / 0.12);

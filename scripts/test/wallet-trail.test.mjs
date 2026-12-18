@@ -1,6 +1,7 @@
 // The wallet heading's protocol row (ui-jobs 1066) is shared by every
 // family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
-// the protocol menu (H13.5) and the ⋯ pill's positions (H13.2), drawn in a
+// with no protocol menu (H13.5, off by HEADING_PROTOCOL.protocolMenu) and
+// the ⋯ pill's positions (H13.2), drawn in a
 // browser (dom-harness.mjs) from one summary answer, match the snapshot.
 // UPDATE_SNAPSHOTS=1 writes the snapshot. Skipped without a launchable
 // Chromium, a failure with REQUIRE_BROWSER=1.
@@ -60,7 +61,8 @@ test("the Liquity V2 and Aave V3 headings, their wallet group, position heading 
     });
     const got = { liquity: await capture(page, "liquity"), aave: await capture(page, "aave") };
     assert.match(got.liquity.heading, /data-position-heading="position"/);
-    assert.match(got.liquity.protocolMenu, /aria-current="page"/);
+    // The protocol name opens no menu (HEADING_PROTOCOL.protocolMenu).
+    assert.equal(got.liquity.protocolMenu, null);
     if (process.env.UPDATE_SNAPSHOTS === "1" || !existsSync(SNAPSHOT)) {
       writeFileSync(SNAPSHOT, `${JSON.stringify(got, null, 2)}\n`);
       if (process.env.UPDATE_SNAPSHOTS !== "1") assert.fail(`no snapshot: wrote ${SNAPSHOT}; run again`);
@@ -116,7 +118,7 @@ async function trailText(page, name) {
   return out;
 }
 
-test("Polaris pages on the shared heading: Polaris over the position, the map first in the protocol menu, the wallet's protocols in the address menu", async (t) => {
+test("Polaris pages on the shared heading: Polaris over the position, no protocol menu, the wallet's protocols in the address menu", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   const { BARE_SUMMARY, BARE_WALLET, EMPTY_SUMMARY, EMPTY_WALLET, FAILED_WALLET } = await import(
@@ -136,17 +138,6 @@ test("Polaris pages on the shared heading: Polaris over the position, the map fi
       },
     });
     const W = TRAIL_WALLET;
-    const protocolRows = (tick) => [
-      `Polaris map${tick === "map" ? " ✓" : ` -> /sepolia/polaris/map/${W}`}`,
-      "---",
-      `pETH account${tick === "peth" ? " ✓" : ` -> /sepolia/polaris/peth/${W}`}`,
-      `Open: GOLDp · Position #93277${tick === "cdp" ? " ✓" : " -> /sepolia/polaris/goldp/93277"}`,
-      "Closed: USDp · Position #12 -> /sepolia/polaris/usdp/12",
-      "Open: USDp · Deposit #7 -> /sepolia/polaris/stability-pool/usdp/7",
-      "Open: Floor Loan #28 -> /sepolia/polaris/reserve-loans/28",
-      // Six positions: five shown, the page's among them, then the rest.
-      "1 more -> /wallet/" + W + "?protocol=polaris",
-    ];
     const cdp = await trailText(page, "polaris-cdp");
     // The pill lists the wallet's protocols, as on the Liquity page of the
     // same wallet: Polaris listed among them, not counted. The card names
@@ -159,7 +150,7 @@ test("Polaris pages on the shared heading: Polaris over the position, the map fi
     assert.equal(cdp.elsewhere, "all");
     assert.deepEqual(cdp.crumbs, ["Polaris", "OpenGOLDp · Position #93277"]);
     assert.equal(cdp.back, 0, "the heading replaces Back");
-    assert.deepEqual(cdp.protocolMenu, protocolRows("cdp"));
+    assert.equal(cdp.protocolMenu, undefined, "no protocol menu");
     assert.deepEqual(cdp.positionsMenu, [
       `Aave V3 -> /wallet/${W}?protocol=aave-v3`,
       `Liquity V2 -> /wallet/${W}?protocol=liquity-v2`,
@@ -176,23 +167,18 @@ test("Polaris pages on the shared heading: Polaris over the position, the map fi
     const peth = await trailText(page, "polaris-peth");
     assert.deepEqual(peth.crumbs, ["Polaris", "pETH account"]);
     assert.equal(peth.elsewhere, "all");
-    assert.deepEqual(peth.protocolMenu, protocolRows("peth"));
+    assert.equal(peth.protocolMenu, undefined, "no protocol menu");
 
     const map = await trailText(page, "polaris-map");
     assert.deepEqual(map.crumbs, ["Polaris", "Polaris map"]);
     assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "a map page's heading draws no ⋯");
     assert.equal(map.back, 0);
-    assert.deepEqual(map.protocolMenu, protocolRows("map"), "?market= keeps the map ticked");
+    assert.equal(map.protocolMenu, undefined, "no protocol menu");
 
-    // No Polaris rows: the map and the pETH account; the wallet's one
-    // Aave V3 account counted.
+    // No Polaris rows; the wallet's one Aave V3 account counted.
     const bare = await trailText(page, "polaris-bare");
     assert.deepEqual(bare.crumbs, ["Polaris", "Polaris map"]);
-    assert.deepEqual(bare.protocolMenu, [
-      "Polaris map ✓",
-      "---",
-      `pETH account -> /sepolia/polaris/peth/${BARE_WALLET}`,
-    ]);
+    assert.equal(bare.protocolMenu, undefined, "no protocol menu");
 
     // Nothing counted: the row as on any map page.
     const empty = await trailText(page, "polaris-empty");

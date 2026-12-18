@@ -385,6 +385,8 @@ export const HEADING_PROTOCOL = {
     "relative flex min-w-0 cursor-pointer items-center rounded-md text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   /** The protocol line: its mark and its name. */
   protocol: "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-400 sm:text-2xl",
+  /** The protocol's line in the compact header: a step smaller. */
+  protocolCompact: "flex min-w-0 items-center gap-x-2 text-lg font-light text-rb-400 sm:text-xl",
   icon: "size-5 shrink-0 sm:size-6",
   /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
    *  and while open, its chevron shown on hover and focus alone. */
@@ -395,6 +397,9 @@ export const HEADING_PROTOCOL = {
   chevron:
     "size-4 shrink-0 text-rb-500 opacity-0 transition-opacity group-hover/crumb:opacity-100 group-focus-visible/crumb:opacity-100",
   link: "rounded-md transition-colors hover:text-foreground focus-ring",
+  /** The protocol name opens no menu of the protocol's positions (Miles, 18
+   *  Dec 2026: the wallet page and the profile's favourites list them). */
+  protocolMenu: false,
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
    *  2026), at the protocol name's size, its ⋯ at the line's end. */
   titleGap: "mt-12",
@@ -430,31 +435,23 @@ const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
 /** The fixed header's stages (ui-jobs 1066; Miles, 18 Dec 2026:
  *  components/shared/header-band.tsx), each a static layout of a moment in
  *  the scroll: the group scrolls up to the profile control's level and
- *  sticks, the band's ground darkens, the large position heading fades out
- *  as small words fade in after the protocol's name, and the facehash and
- *  the mark move into the sidebar column. `?header=full|1|2|3|compact`
- *  shows one without scrolling; `full` is the default. The large heading
- *  and the small words are both drawn in every stage, for the motion step to
- *  cross-fade.
+ *  sticks on the page's ground, and the large position heading, in the page
+ *  under the band, gives way to small words after the protocol's name.
+ *  `?header=full|1|2|compact` shows one without scrolling; `full` is the
+ *  default. The large heading and the small words are both drawn in every
+ *  stage, for the motion step to cross-fade.
  *
  *  - full: in flow, as `HEADING` and `HEADING_PROTOCOL` draw it.
  *  - 1, the group sticks: the band fixed, the group's top level with the
- *    profile control's, its ground on, the large heading under it, the H7
- *    row scrolled away.
- *  - 2, the title swaps: the large heading hidden, the small words, the dot
- *    and the ⋯ shown after the protocol's name.
- *  - 3, the marks move: the large heading gone; the facehash 32px over the
- *    20px mark in the cards' sidebar column, line 2 at 20px.
- *  - compact: the facehash 22px, centred on the profile control. */
-export type HeaderStage = "full" | "1" | "2" | "3" | "compact";
+ *    profile control's, the large heading in the page under it, the H7 row
+ *    scrolled away.
+ *  - 2, the title swaps: the large heading hidden, the small words and the
+ *    ⋯ shown after the protocol's name.
+ *  - compact (Miles, 18 Dec 2026): the same group as full, the large
+ *    heading gone, the protocol's line a step smaller. */
+export type HeaderStage = "full" | "1" | "2" | "compact";
 
-export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["full", "1", "2", "3", "compact"];
-
-/** Line 2 from stage 3. */
-const LINE_TWO = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400";
-
-/** The compact facehash, px. */
-const COMPACT_FACE = 22;
+export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["full", "1", "2", "compact"];
 
 /** How an element of the swap stands: shown, hidden in its place, or gone
  *  (hidden, no height). */
@@ -469,8 +466,6 @@ export interface HeaderStageValues {
   fixed: boolean;
   /** The drop that levels the facehash with the rail's toggle. */
   drop: boolean;
-  /** The facehash from md, px. */
-  face: number;
   /** The H7 row and the lifecycle line under the heading. */
   pageRow: boolean;
   /** The large position heading under the group. */
@@ -478,14 +473,10 @@ export interface HeaderStageValues {
   /** The small position words after the protocol's name. */
   small: keyof typeof HEADER_FADE;
   titleGap: string;
-  /** The protocol's mark: on line 2, or under the facehash. */
-  mark: "line" | "column";
+  /** The protocol's line: its mark, its name and the small words. */
   line: string;
-  icon: string;
   /** The band's top padding from md, px. */
   top: number;
-  /** Stage 3 and compact: the gap between the facehash's row and the mark's. */
-  rowGap: string;
   /** The fixed band's padding under its last line. */
   bottom: string;
 }
@@ -493,54 +484,30 @@ export interface HeaderStageValues {
 const FULL: HeaderStageValues = {
   fixed: false,
   drop: true,
-  face: HEADING.face.wide,
   pageRow: true,
   large: "shown",
   small: "hidden",
   titleGap: HEADING_PROTOCOL.titleGap,
-  mark: "line",
   line: HEADING_PROTOCOL.protocol,
-  icon: HEADING_PROTOCOL.icon,
   top: STUCK_TOP,
-  rowGap: "gap-y-[13px]",
   bottom: "pb-3",
 };
 
 const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false };
 
-const STAGE_THREE: HeaderStageValues = {
-  ...STAGE_ONE,
-  face: 32,
-  large: "gone",
-  small: "shown",
-  titleGap: "",
-  mark: "column",
-  line: LINE_TWO,
-  icon: "size-5 shrink-0",
-};
-
 export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
   full: FULL,
   "1": STAGE_ONE,
   "2": { ...STAGE_ONE, large: "hidden", small: "shown" },
-  "3": STAGE_THREE,
   compact: {
-    ...STAGE_THREE,
-    face: COMPACT_FACE,
-    top: STUCK_TOP + PROFILE_CORNER.height / 2 - COMPACT_FACE / 2,
-    // The compact mock: the two lines 30px apart centre to centre (11 + 5
-    // + 14), the first card 26px under line 2.
-    rowGap: "gap-y-[5px]",
+    ...STAGE_ONE,
+    large: "gone",
+    small: "shown",
+    titleGap: "",
+    line: HEADING_PROTOCOL.protocolCompact,
     bottom: "pb-[18px]",
   },
 };
-
-/** Stage 3 and compact: the sidebar column (the cards' C20 bar, 40px) and
- *  the lines beside it, the facehash's row over the mark's. */
-export const HEADER_COLUMN = {
-  grid: `grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-2 ${HEADING.gapX}`,
-  cell: "flex justify-center",
-} as const;
 
 /** The fixed band (H13 from md) on its stuck ground (`--header-stuck-bg`,
  *  app/globals.css), under the profile control and the rail (z-40) and

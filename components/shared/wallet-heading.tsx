@@ -24,14 +24,7 @@
 // inspector is reachable on a view that never resolves; the wallet joins it
 // when the page knows it (an id-keyed page learns its owner from the read).
 
-import {
-  HEADER_COLUMN,
-  HEADER_STAGES,
-  HEADING,
-  HEADING_PROTOCOL,
-  HOVER_ROW,
-  type HeaderStage,
-} from "@/lib/shared/ui-grammar";
+import { HEADER_STAGES, HEADING, HEADING_PROTOCOL, HOVER_ROW, type HeaderStage } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
@@ -42,7 +35,7 @@ import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/s
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
 import { HeaderBand } from "@/components/shared/header-band";
-import { PositionTitle, ProtocolMark, ProtocolName, usePositionHeading } from "@/components/shared/position-heading";
+import { PositionTitle, ProtocolName, usePositionHeading } from "@/components/shared/position-heading";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
@@ -428,7 +421,7 @@ export function PositionWalletHeading({
       dashboard={
         owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
       }
-      size={v.face}
+      size={HEADING.face.wide}
     />
   );
   const address = (
@@ -463,30 +456,18 @@ export function PositionWalletHeading({
     >
       {/* The wallet group (Miles's mock, 18 Dec 2026): the facehash on the
           cards' sidebar column, the address over the protocol, both lines
-          centred on it; from stage 3 the protocol's mark under the facehash
-          (`HEADER_STAGES`). */}
+          centred on it, in every stage (`HEADER_STAGES`). */}
       {/* The band holds the group alone; the large heading stays in the
           page under it and scrolls beneath it (Miles, 18 Dec 2026). */}
       <HeaderBand stage={stage}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-header-stage={stage}>
-          {v.mark === "column" ? (
-            <div className={`${HEADER_COLUMN.grid} ${v.rowGap}`}>
-              <div className={HEADER_COLUMN.cell}>{face}</div>
+          <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
+            {face}
+            <div className={HEADING_PROTOCOL.lines}>
               {address}
-              <div className={HEADER_COLUMN.cell}>
-                <ProtocolMark h={h} className={v.icon} />
-              </div>
               {line}
             </div>
-          ) : (
-            <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
-              {face}
-              <div className={HEADING_PROTOCOL.lines}>
-                {address}
-                {line}
-              </div>
-            </div>
-          )}
+          </div>
           {end}
         </div>
       </HeaderBand>
