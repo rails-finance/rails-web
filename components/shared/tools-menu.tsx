@@ -141,6 +141,7 @@ export function ToolsMenu({
   current = false,
   hooks,
   glyph,
+  triggerClass,
   children,
 }: {
   /** `tools`: the spanner trigger of a page row. `card`: the position card's
@@ -160,8 +161,12 @@ export function ToolsMenu({
    *  page's ⋯ after its ID, Miles 15 Dec 2026); `label` then names the menu
    *  and `heading` heads its sheet. */
   glyph?: ReactNode;
-  /** The `crumb` menu's wrapper hooks, in place of the card menu's: the
-   *  trail's positions and protocol menus (H13.2, H13.5). */
+  /** The `crumb` menu's trigger classes in place of the trail's small
+   *  crumb (the protocol row's protocol name, ui-jobs 1066). */
+  triggerClass?: string;
+  /** The wrapper's hooks in place of the card menu's: the trail's
+   *  positions and protocol menus (H13.2, H13.5), the protocol row's
+   *  positions pill. */
   hooks?: Record<string, string>;
   /** Rows above the export shapes (the card's ID, NFT and page link), handed
    *  the menu's close like `children`. */
@@ -254,23 +259,25 @@ export function ToolsMenu({
     const name =
       eventMenu || ((crumb || glyph) && label) ? (label ?? "") : `${noun[0].toUpperCase()}${noun.slice(1)} menu`;
     const wrapperData =
-      variant === "panel"
-        ? { "data-panel-menu": "" }
-        : variant === "view"
-          ? { "data-view-menu": "", "data-anatomy": "N1.7" }
-          : eventMenu
-            ? { "data-event-menu": "" }
-            : crumb
-              ? (hooks ?? {
-                  "data-export-menu": "",
-                  "data-tools-menu": "",
-                  "data-card-menu": "",
-                  "data-position-crumb-menu": "",
-                  // The card's menu opened from the position crumb keeps
-                  // its anatomy (ui-jobs 856).
-                  "data-anatomy": "C17",
-                })
-              : { "data-export-menu": "", "data-tools-menu": "", "data-card-menu": "", "data-anatomy": "C17" };
+      hooks && !crumb
+        ? hooks
+        : variant === "panel"
+          ? { "data-panel-menu": "" }
+          : variant === "view"
+            ? { "data-view-menu": "", "data-anatomy": "N1.7" }
+            : eventMenu
+              ? { "data-event-menu": "" }
+              : crumb
+                ? (hooks ?? {
+                    "data-export-menu": "",
+                    "data-tools-menu": "",
+                    "data-card-menu": "",
+                    "data-position-crumb-menu": "",
+                    // The card's menu opened from the position crumb keeps
+                    // its anatomy (ui-jobs 856).
+                    "data-anatomy": "C17",
+                  })
+                : { "data-export-menu": "", "data-tools-menu": "", "data-card-menu": "", "data-anatomy": "C17" };
     return (
       <div ref={ref} className={crumb ? "relative flex min-w-0" : "relative flex"} {...wrapperData}>
         <button
@@ -284,21 +291,23 @@ export function ToolsMenu({
           // A 28px glyph with a 44px press area: the after: box reaches past
           // the button without moving the strip.
           className={
-            crumb
-              ? // The crumb's words: a 20px row with a 36px press area. No
-                // max-w-full: the -mx-1 makes the wrapper 8px narrower than
-                // the button, and a 100% cap cut the name by that much.
-                `group/crumb relative -mx-1 flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-left transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']`
-              : variant === "view"
-                ? // The listing's ⋮ as a neutral pill button, beside the sort
-                  // (ui-jobs 735).
-                  `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
-                : glyph
-                  ? // The glyph in a dark pill, of the heading tools'
-                    // family (the Trove page's ⋯, Miles 15 Dec 2026): 24px
-                    // tall with a 44px press area.
-                    `relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-rb-700 text-white transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] ${open ? "bg-rb-900" : "bg-black hover:bg-rb-900"}`
-                  : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
+            crumb && triggerClass
+              ? triggerClass
+              : crumb
+                ? // The crumb's words: a 20px row with a 36px press area. No
+                  // max-w-full: the -mx-1 makes the wrapper 8px narrower than
+                  // the button, and a 100% cap cut the name by that much.
+                  `group/crumb relative -mx-1 flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-left transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']`
+                : variant === "view"
+                  ? // The listing's ⋮ as a neutral pill button, beside the sort
+                    // (ui-jobs 735).
+                    `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
+                  : glyph
+                    ? // The glyph in a dark pill, of the heading tools'
+                      // family (the Trove page's ⋯, Miles 15 Dec 2026): 24px
+                      // tall with a 44px press area.
+                      `relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-rb-700 text-white transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] ${open ? "bg-rb-900" : "bg-black hover:bg-rb-900"}`
+                    : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
           }
         >
           {crumb && trigger ? (

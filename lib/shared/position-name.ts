@@ -83,13 +83,19 @@ export function positionTitle(
  *  whole name ("ETH-A · Vault #31951"). A Trove drops its noun and keeps the
  *  branch and id ("WETH · #31245"; Miles, 26 Nov 2026, ui-jobs 856). */
 export function positionCrumb(name: PositionName, wallet: string, chainName?: string): string {
+  return positionSegments(name, wallet, chainName).join(" · ");
+}
+
+/** The same pieces as the protocol row's segments after the protocol
+ *  (ui-jobs 1066): ["Core"], ["WETH", "#31245"], ["ETH-A", "Vault #31951"]. */
+export function positionSegments(name: PositionName, wallet: string, chainName?: string): string[] {
   // A lending account keyed by the wallet with no market (noun "Position")
   // takes its chain's name: "Arbitrum" for Aave V3 there (Miles, 27 Nov
   // 2026, ui-jobs 856). Any other noun stands as itself.
   if (name.id.toLowerCase() === shortPositionId(wallet).toLowerCase())
-    return name.market ?? (name.noun === "Position" ? chainName : undefined) ?? name.noun;
-  if (name.noun === "Trove") return name.market ? `${name.market} · ${name.id}` : name.id;
-  return name.text;
+    return [name.market ?? (name.noun === "Position" ? chainName : undefined) ?? name.noun];
+  const head = name.noun === "Trove" ? name.id : `${name.noun} ${name.id}`;
+  return name.market ? [name.market, head] : [head];
 }
 
 /** A wallet summary row's crumb in the trail's protocol menu (H13.5; ui-jobs

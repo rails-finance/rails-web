@@ -337,18 +337,48 @@ export const HEADING = {
   row: "min-h-[38px]",
 } as const;
 
+/** The protocol row under the address on a wallet-keyed position page
+ *  (ui-jobs 1066; components/shared/protocol-row.tsx): the protocol's mark
+ *  on the facehash's column and as large, the trail in large type, the ⋯
+ *  pill after it. Every family's row draws from these. */
+export const HEADING_PROTOCOL = {
+  /** The row's distance under the address row. */
+  gap: "mt-5",
+  row: `grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 md:flex ${HEADING.gapX}`,
+  icon: `${HEADING.faceBox} shrink-0`,
+  /** The trail and the pill after it; the trail wraps on a phone. */
+  line: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3",
+  trail: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400 sm:gap-x-3 sm:text-2xl",
+  segment: "flex min-w-0 items-center gap-x-2 sm:gap-x-3",
+  chevron: "size-5 shrink-0 text-rb-500 sm:size-6",
+  chevronStroke: 1.25,
+  /** The position's ID after the market, a step smaller. */
+  id: "text-lg tabular-nums sm:text-xl",
+  /** The status dot's box before the last segment. */
+  dot: "flex size-5 shrink-0 items-center justify-center",
+  /** The protocol name as its menu's trigger (H13.5): muted, lit on hover
+   *  and while open. */
+  crumb:
+    "group/crumb relative flex min-w-0 cursor-pointer items-center rounded-md text-left transition-colors focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+  crumbIdle: "text-rb-400 group-hover/crumb:text-foreground",
+  crumbOpen: "text-foreground",
+  link: "rounded-md transition-colors hover:text-foreground focus-ring",
+  /** The wallet's protocols in the ⋯ pill (H13.2): its heading, and the
+   *  rule before it after the pill's other rows. */
+  menuSection: `${OVERLAY_SUBHEADING} px-4 pb-1 pt-2`,
+  menuRule: "mx-3 my-1 border-t border-rb-300 dark:border-rb-700",
+  menuSectionWord: "Positions",
+  /** The short row's last segment on an event page. */
+  eventWord: "Event",
+  /** The dot's word for a live position with no status word. */
+  openWord: "Open",
+} as const;
+
 export const FIRST_VIEW = {
-  /** The page's frame round the back row and the first view, and the pull
-   *  that brings the first view's heading up under the back row. */
+  /** The page's frame round the heading and the first view. */
   page: "py-8",
-  pull: "-mt-4.5",
-  /** The parts top to bottom: heading, headline, map row. */
+  /** The parts top to bottom: headline, map row. */
   stack: "space-y-12 pb-16",
-  /** The heading row: the protocol's icon on the wallet facehash's column
-   *  and as large, as far from the words as the facehash is. */
-  heading: `grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 md:flex ${HEADING.gapX}`,
-  protocolIcon: `${HEADING.faceBox} shrink-0`,
-  title: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-light text-rb-400 sm:gap-x-3 sm:text-2xl",
   /** The glance and the headlines: three equal columns from sm, 230px each
    *  from lg; below sm the glance over two headlines. */
   headlines: "grid grid-cols-2 items-start gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(3,230px)] lg:gap-x-0",

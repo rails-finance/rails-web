@@ -778,30 +778,27 @@ export default function TroveView({
       <WalletToolsInShare.Provider value={true}>
         <div className={FIRST_VIEW.page}>
           {topRow}
-          {/* The heading 36px nearer the wallet's (Miles, 15 Dec 2026). */}
-          <div className={FIRST_VIEW.pull}>
-            <TroveFirstView
-              trove={troveData}
-              liveState={liveState}
-              prices={prices}
-              // A closed Trove's strip: its closing row's prices, muted.
-              againstHolding={againstHolding}
-              priceAssets={closing?.assets ?? stripAssets}
-              {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
-              priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
-              menu={menu}
-              flowTimeline={flowTimeline}
-              readBlock={readBlock}
-              events={tl.sortedEvents}
-              whole={totalEvents == null}
-              map={
-                mapOne ? (
-                  <LiquityTroveOneMap data={mapOne} events={lineEvents} runs={lineRuns} detailHref={detailHref} />
-                ) : null
-              }
-              mapHref={mapHref}
-            />
-          </div>
+          <TroveFirstView
+            trove={troveData}
+            liveState={liveState}
+            prices={prices}
+            // A closed Trove's strip: its closing row's prices, muted.
+            againstHolding={againstHolding}
+            priceAssets={closing?.assets ?? stripAssets}
+            {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
+            priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
+            menu={menu}
+            flowTimeline={flowTimeline}
+            readBlock={readBlock}
+            events={tl.sortedEvents}
+            whole={totalEvents == null}
+            map={
+              mapOne ? (
+                <LiquityTroveOneMap data={mapOne} events={lineEvents} runs={lineRuns} detailHref={detailHref} />
+              ) : null
+            }
+            mapHref={mapHref}
+          />
         </div>
         <ProvInspectorLayer />
       </WalletToolsInShare.Provider>

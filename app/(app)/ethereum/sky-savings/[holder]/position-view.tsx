@@ -252,19 +252,16 @@ export default function SkySavingsPositionView({
             showPrices={false}
             showStamp={false}
           />
-          {/* The heading 36px nearer the wallet's, as the Trove's. */}
-          <div className={FIRST_VIEW.pull}>
-            <SkySavingsFirstView
-              position={position}
-              asOf={asOf}
-              gate={gate}
-              events={[...skyEvents].sort((a, b) => b.blockNumber - a.blockNumber)}
-              priceAssets={priceAssets}
-              priceReason={ORACLE_USD_REASON["sky-savings"]}
-              menu={menu}
-              detailHref={firstView.detailHref}
-            />
-          </div>
+          <SkySavingsFirstView
+            position={position}
+            asOf={asOf}
+            gate={gate}
+            events={[...skyEvents].sort((a, b) => b.blockNumber - a.blockNumber)}
+            priceAssets={priceAssets}
+            priceReason={ORACLE_USD_REASON["sky-savings"]}
+            menu={menu}
+            detailHref={firstView.detailHref}
+          />
         </div>
         <ProvInspectorLayer />
       </WalletToolsInShare.Provider>

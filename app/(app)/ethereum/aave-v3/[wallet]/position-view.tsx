@@ -976,39 +976,36 @@ export default function AaveV3PositionDetail({
                 showPrices={false}
                 showStamp={false}
               />
-              {/* The heading 36px nearer the wallet's, as the Trove's. */}
-              <div className={FIRST_VIEW.pull}>
-                <AaveV3FirstView
-                  card={{
-                    v: cardView,
-                    receipts: true,
-                    captions: captions ?? undefined,
-                    chain,
-                    hfPending: !chainSettled,
-                    pricesPending: heldKey == null ? !chainSettled : !cardPriced,
-                    notCollateral,
-                    exports,
-                    flows: peakFlows,
-                  }}
-                  market={market}
-                  chain={chain}
-                  priceAssets={stripAssets}
-                  menu={menu}
-                  map={
-                    first.map ? (
-                      <AaveV3FirstViewMap
-                        data={first.map}
-                        events={aaveV3LineEvents(aaveEvents as AaveV3Event[], market)}
-                        wallet={wallet}
-                        market={market}
-                        held={held}
-                        detailHref={first.fullHref}
-                      />
-                    ) : null
-                  }
-                  mapHref={null}
-                />
-              </div>
+              <AaveV3FirstView
+                card={{
+                  v: cardView,
+                  receipts: true,
+                  captions: captions ?? undefined,
+                  chain,
+                  hfPending: !chainSettled,
+                  pricesPending: heldKey == null ? !chainSettled : !cardPriced,
+                  notCollateral,
+                  exports,
+                  flows: peakFlows,
+                }}
+                market={market}
+                chain={chain}
+                priceAssets={stripAssets}
+                menu={menu}
+                map={
+                  first.map ? (
+                    <AaveV3FirstViewMap
+                      data={first.map}
+                      events={aaveV3LineEvents(aaveEvents as AaveV3Event[], market)}
+                      wallet={wallet}
+                      market={market}
+                      held={held}
+                      detailHref={first.fullHref}
+                    />
+                  ) : null
+                }
+                mapHref={null}
+              />
             </div>
             <ProvInspectorLayer />
           </WalletToolsInShare.Provider>

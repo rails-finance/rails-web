@@ -55,6 +55,7 @@ import {
   usePositionTrailNamed,
   usePublishPositionCardMenu,
   usePublishPositionCardName,
+  ProtocolRowMenuRows,
   type CardMenuCrumb,
 } from "@/components/shared/position-card-strip";
 import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
@@ -892,8 +893,9 @@ export function DetailMenu({
   identityText: () => string;
   name?: string;
   ended?: SavedLink["ended"];
-  /** Opened from the wallet heading's position crumb (H13.4) in place of
-   *  the ⋮: its trigger, its name and the rows before the card's. */
+  /** Opened from the heading in place of the ⋮: its trigger or the
+   *  protocol row's ⋯ pill (`crumb.pill`), its name and the rows before
+   *  the card's. */
   crumb?: CardMenuCrumb;
   /** The Trove page's first view (Miles, 15 Dec 2026): a ⋯ in a dark pill
    *  after the position's ID, named for `pill.noun` ("Trove menu"); the
@@ -905,6 +907,9 @@ export function DetailMenu({
   // On a touch screen the heading's address first, its ⋯ gone (Miles, "one
   // menu", 14 Dec 2026); the Trove's ⋯ carries its own.
   const walletRows = useWalletMenuRows(useHeadingWallet());
+  // Drawn in the protocol row, the wallet's protocols after the rows
+  // (H13.2; ui-jobs 1066).
+  const rowRows = useContext(ProtocolRowMenuRows);
   // "Save position" after the family's identity rows, before the exports
   // (ui-jobs 530).
   const leading = withWalletRows(pill ? null : walletRows, (close: () => void) => (
@@ -912,13 +917,17 @@ export function DetailMenu({
       {crumb?.top}
       {menu.leading?.(close)}
       {!pill && <SavePositionRow identityText={identityText} name={name} ended={ended} noun={menu.noun} />}
+      {rowRows?.(close)}
     </>
   ))!;
-  const variant = crumb ? "crumb" : "card";
+  const variant = crumb && !crumb.pill ? "crumb" : "card";
   const exports = featureOn(menu.exports);
+  const ellipsis = <Ellipsis className="size-4" aria-hidden="true" />;
   const pillProps = pill
-    ? { glyph: <Ellipsis className="size-4" aria-hidden="true" />, label: `${pill.noun} menu`, heading: pill.noun }
-    : { label: crumb?.label };
+    ? { glyph: ellipsis, label: `${pill.noun} menu`, heading: pill.noun }
+    : crumb?.pill
+      ? { glyph: ellipsis, label: crumb.label, heading: crumb.pill }
+      : { label: crumb?.label };
   // The rows are in `leading`: an outer `MenuWalletTools` adds none.
   return exports ? (
     <MenuWalletTools.Provider value={null}>

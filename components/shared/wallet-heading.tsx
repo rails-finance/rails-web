@@ -8,10 +8,10 @@
 // the right end.
 //
 // On a position page (`PositionWalletHeading`) the h1 is the address menu's
-// trigger, the address kind sits beside it, and under it the trail (H13.4):
-// the menu of the wallet's positions on Rails (H13.2), the protocol, and the
-// position the card names. The facehash links to the wallet dashboard.
-// Tools takes the right end where the page passes it.
+// trigger, the address kind sits beside it, and under the address row the
+// protocol row (protocol-row.tsx; ui-jobs 1066): the protocol, the
+// position's segments and the ⋯ pill. The facehash links to the wallet
+// dashboard. Tools takes the right end where the page passes it.
 //
 // Under the heading every page holds one row (`HeadingRow`, H7; Miles, 25
 // Nov 2026, ui-jobs 856), 38px tall whether or not anything stands in it,
@@ -32,8 +32,8 @@ import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { MenuWalletTools, WalletMenu, WalletToolsInShare, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
-import { WalletPositionsMenu, type TrailInput } from "@/components/shared/wallet-positions-menu";
-import { SkeletonBar } from "@/components/shared/skeleton-card";
+import type { TrailInput } from "@/components/shared/wallet-positions-menu";
+import { ProtocolRow } from "@/components/shared/protocol-row";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
@@ -44,10 +44,8 @@ import { managerProv } from "@/lib/shared/manager-provenance";
 import {
   usePositionCardMenu,
   usePublishHeadingWallet,
-  usePositionCardName,
   useRegisterPositionTrail,
 } from "@/components/shared/position-card-strip";
-import { positionCrumb } from "@/lib/shared/position-name";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
@@ -335,7 +333,7 @@ export interface PositionOwner {
    *  Polaris's pETH account (ui-jobs 865). With them a page that passes
    *  `href` draws the menu, and carries that link as one of these rows. */
   menuItems?: WalletMenuItem[];
-  /** The family's inputs to the trail (H13.4): its positions where the
+  /** The family's inputs to the protocol row: its positions where the
    *  summary does not count its chain, and its protocol's map (ui-jobs 944). */
   trail?: TrailInput;
 }
@@ -346,12 +344,9 @@ export function PositionWalletHeading({
   tools,
   page = "position",
   className,
-  onCrumb,
 }: {
   owner: PositionOwner;
-  /** Told whether the trail found the page's protocol (H13.4). */
-  onCrumb?: (found: boolean) => void;
-  /** What the page is, for the trail (H13.4). */
+  /** What the page is, for the protocol row. */
   page?: TrailPage;
   className?: string;
   /** The page's explorer: the chain of the address kind, and the default for
@@ -368,20 +363,18 @@ export function PositionWalletHeading({
   // A wallet is its address menu (ui-jobs 271); a vault or a page that links
   // the address elsewhere (PWN's other side) keeps the pill.
   const plain = !owner.vault && (!owner.href || (owner.menuItems?.length ?? 0) > 0);
-  // The detail card's name, as the trail's last crumb.
-  const card = usePositionCardName();
   const cardMenu = usePositionCardMenu();
-  // On a touch screen the card's ⋮ or the page's Tools menu carries the
-  // address's copy and save, and the heading draws no ⋯ (Miles, "one menu",
-  // 14 Dec 2026); a page with neither keeps it.
+  // On a touch screen the protocol row's ⋯ (the card's menu) or the page's
+  // Tools menu carries the address's copy and save, and the address draws
+  // no ⋯ (Miles, "one menu", 14 Dec 2026); a page with neither keeps it.
   usePublishHeadingWallet(owner.wallet, bookmark);
   const inShare = useContext(WalletToolsInShare);
   const menuWallet = useMemo(
     () => (owner.wallet ? { wallet: owner.wallet, bookmark } : null),
     [owner.wallet, bookmark],
   );
-  const position = card && owner.wallet ? positionCrumb(card.name, owner.wallet, card.chainName) : null;
-  // The trail names the position on a position page: the card leaves it out.
+  // The protocol row names the position on a position page: the card
+  // leaves its name, its pill and its ⋮ to it.
   useRegisterPositionTrail(page === "position" && !!owner.wallet);
   const pill = owner.wallet ? (
     plain ? (
@@ -409,61 +402,39 @@ export function PositionWalletHeading({
     )
   ) : null;
   return (
-    <WalletHeading
-      address={owner.wallet}
-      dashboard={
-        owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
-      }
-      className={className}
-      data-anatomy="H13"
-      data-position-wallet-row=""
-      title={
-        <>
-          {pill && owner.prefix}
-          {pill && (owner.wrap ? owner.wrap(pill) : pill)}
-          {owner.wallet && chainId != null && (
-            <AddressKindLabel
-              wallet={owner.wallet}
-              chainId={chainId}
-              chainName={owner.chain != null ? CHAINS[owner.chain].name : undefined}
-            />
-          )}
-          {owner.wallet && <HolderLabelTag wallet={owner.wallet} chainId={chainId} className="" />}
-          {owner.extra}
-        </>
-      }
-      // The positions line is held whether or not the wallet is read yet, so
-      // the heading keeps one height (the loading grammar, skeleton-card.tsx).
-      // It shows a bar only while the owner read is pending; settled with no
-      // wallet, it stays empty.
-      lines={
-        owner.wallet ? (
-          <WalletPositionsMenu
-            wallet={owner.wallet}
-            page={page}
-            position={position}
-            status={card?.status}
-            mark={card?.mark}
-            cardMenu={cardMenu}
-            onCrumb={onCrumb}
-            searchedName={owner.searchedName}
-            trail={owner.trail}
-          />
-        ) : (
-          <div className="flex h-5 items-center" data-wallet-positions-held="">
-            {owner.pending && <SkeletonBar width={72} />}
-          </div>
-        )
-      }
-      end={
-        <>
-          {tools && (
-            <span className="ml-auto flex min-h-7 shrink-0 items-center">
-              <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
-            </span>
-          )}
-        </>
-      }
-    />
+    <div className={className} data-anatomy="H13" data-position-wallet-row="">
+      <WalletHeading
+        address={owner.wallet}
+        dashboard={
+          owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
+        }
+        title={
+          <>
+            {pill && owner.prefix}
+            {pill && (owner.wrap ? owner.wrap(pill) : pill)}
+            {owner.wallet && chainId != null && (
+              <AddressKindLabel
+                wallet={owner.wallet}
+                chainId={chainId}
+                chainName={owner.chain != null ? CHAINS[owner.chain].name : undefined}
+              />
+            )}
+            {owner.wallet && <HolderLabelTag wallet={owner.wallet} chainId={chainId} className="" />}
+            {owner.extra}
+          </>
+        }
+        end={
+          <>
+            {tools && (
+              <span className="ml-auto flex min-h-7 shrink-0 items-center">
+                <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
+              </span>
+            )}
+          </>
+        }
+      />
+      {/* The protocol row under the address (ui-jobs 1066). */}
+      <ProtocolRow wallet={owner.wallet} page={page} searchedName={owner.searchedName} trail={owner.trail} />
+    </div>
   );
 }

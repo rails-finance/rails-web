@@ -2,20 +2,22 @@
 
 // The position first view's shell (ui-jobs 1028, 1033): a position's page
 // opened for a reader new to its protocol, on the page background with no
-// raised card. Top to bottom: the heading (protocol, market, ID, the ⋯
-// menu), the headline (the glance and the headlines, the summary beside the
-// figures, the info bar), and the map row. The shell owns the layout and
-// its values (`FIRST_VIEW` in lib/shared/ui-grammar.ts); the family's
-// `FirstViewSlots` (./slots.ts) carry the figures and words.
+// raised card. Top to bottom: the headline (the glance and the headlines,
+// the summary beside the figures, the info bar) and the map row. The
+// heading's words (protocol, market, ID, the ⋯ menu) go to the wallet
+// heading's protocol row (protocol-row.tsx; ui-jobs 1066), which draws
+// them. The shell owns the layout and its values (`FIRST_VIEW` in
+// lib/shared/ui-grammar.ts); the family's `FirstViewSlots` (./slots.ts)
+// carry the figures and words.
 
 import { Fragment, type ReactNode } from "react";
-import { Box, ChevronRight } from "lucide-react";
-import { FIRST_VIEW, TONE } from "@/lib/shared/ui-grammar";
+import { Box } from "lucide-react";
+import { FIRST_VIEW, HEADING_PROTOCOL, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
 import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
-import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { PlainSectionsContext, usePositionCardIdentity } from "@/components/shared/position-card-edge";
+import { usePublishProtocolRowWords } from "@/components/shared/position-card-strip";
 import { FirstViewHueContext } from "@/components/shared/first-view/hue";
 import type {
   FirstViewFigure,
@@ -23,7 +25,6 @@ import type {
   FirstViewOutcome,
   FirstViewHeadline,
   FirstViewSlots,
-  FirstViewTipped,
 } from "@/components/shared/first-view/slots";
 import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 
@@ -59,12 +60,6 @@ export function Tipped({
     </RevealTip>
   );
 }
-
-const Said = ({ part }: { part: FirstViewTipped }) => (
-  <Tipped tip={part.tip} label={part.label}>
-    {part.text}
-  </Tipped>
-);
 
 /** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
  *  scale, the first the whole track, and a mark on the second's row. */
@@ -201,37 +196,23 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const hue = usePositionCardIdentity()?.hue ?? null;
+  // The heading's words to the protocol row; the dot's status from the
+  // menu's, else the outcome's, else a live position's.
+  usePublishProtocolRowWords({
+    protocol: heading.protocol,
+    market: heading.market,
+    id: heading.id,
+    status: heading.status
+      ? { word: heading.status.word, tone: heading.status.tone, tip: heading.status.tip }
+      : outcome
+        ? { word: outcome.word, tone: outcome.tone }
+        : { word: HEADING_PROTOCOL.openWord, tone: "open" },
+    menu: heading.menu,
+  });
   return (
     <PlainSectionsContext.Provider value={true}>
       <FirstViewHueContext.Provider value={hue}>
         <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
-          {/* The heading (Miles, 15 Dec 2026): the protocol's icon as large
-            as the wallet's facehash above it and on its column, the
-            protocol's name under the address, a chevron, the market and the
-            ID's head, and the ⋯ menu after them. */}
-          <div className={FIRST_VIEW.heading} data-first-view-heading="">
-            <ProtocolIcon id={heading.protocol.icon} className={FIRST_VIEW.protocolIcon} />
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
-              <h1 className={FIRST_VIEW.title}>
-                <Said part={heading.protocol} />
-                {heading.market && (
-                  <>
-                    <ChevronRight className="size-5 shrink-0 text-rb-500 sm:size-6" strokeWidth={1.25} aria-hidden />
-                    <Said part={heading.market} />
-                  </>
-                )}
-                {heading.id && (
-                  <Tipped tip={heading.id.tip} label={heading.id.label}>
-                    <span className="text-lg tabular-nums sm:text-xl">{heading.id.text}</span>
-                  </Tipped>
-                )}
-              </h1>
-              <div className="flex shrink-0" data-first-view-menu="">
-                {heading.menu}
-              </div>
-            </div>
-          </div>
-
           {/* The headline: the glance and the headlines large; under them the
             summary with the figures at its right (Miles, 14 Dec 2026); then
             the info bar. */}
