@@ -158,6 +158,10 @@ export interface RailShapeRouteDef {
   back?: string;
   /** Each side's rail's name, where the route splits ("Collateral"). */
   rails?: Partial<Record<RailStrandSide, string>>;
+  /** The slot a side's assets are held in where it is not `to` (Aave's
+   *  collateral, held in Supply): the route and that side's rail reach it
+   *  too. */
+  holds?: Partial<Record<RailStrandSide, string>>;
 }
 
 /** One end of a mechanic: a slot, the band's split, a mechanic station of
@@ -208,6 +212,9 @@ export interface RailShapeTapDef {
   /** What it takes is service-level (a liquidator's compensation): its
    *  icon small. */
   small?: true;
+  /** Into a wheel from under it, on the side of the holdings the act
+   *  seizes, where the rim's top is the wrong side for them. */
+  below?: true;
 }
 
 /** A third party's line: the role it matches in the band's parties, the
@@ -224,8 +231,10 @@ export interface RailShapePartyDef {
 export interface RailShapeTemplate {
   slots: RailShapeSlot[];
   routes: RailShapeRouteDef[];
-  /** Mechanic stations east of the column, each on a slot's row. */
-  mechs?: { id: string; label: string; row: string }[];
+  /** Mechanic stations east of the column, each on a slot's row; one
+   *  `atSplit` stands over the interest split, on the row of the line it
+   *  feeds into a station, the split's line rising straight into it. */
+  mechs?: { id: string; label: string; row: string; atSplit?: true }[];
   /** The interest split's row, where the band has one. */
   split?: string;
   flows: RailShapeFlowDef[];

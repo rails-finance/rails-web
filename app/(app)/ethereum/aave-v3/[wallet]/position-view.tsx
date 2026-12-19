@@ -125,7 +125,7 @@ import type { MarketNote } from "@/lib/shared/market-note";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AAVE_V3_ETHEREUM_RULES } from "@/lib/aave-v3/liquidation-terms";
 import { AaveV3FirstView, AaveV3HeadingMenuRows } from "@/components/protocol/aave-v3/aave-v3-first-view";
-import { AaveV3FirstViewMap, aaveV3LineEvents } from "@/components/protocol/aave-v3/aave-v3-first-view-map";
+import { AaveV3FirstViewMap } from "@/components/protocol/aave-v3/aave-v3-first-view-map";
 import { DetailMenu } from "@/components/shared/position-card";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -1003,7 +1003,7 @@ export default function AaveV3PositionDetail({
                   first.map ? (
                     <AaveV3FirstViewMap
                       data={first.map}
-                      events={aaveV3LineEvents(aaveEvents as AaveV3Event[], market)}
+                      events={aaveEvents as AaveV3Event[]}
                       wallet={wallet}
                       market={market}
                       held={held}

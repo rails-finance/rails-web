@@ -92,21 +92,66 @@ test("shape facts: one pooled section of every market, the fixture's trunks, the
   assert.equal(facts.chainId, 1);
 });
 
-test("shape facts: crossings are the reserves each route moved; Borrow's Collateral rail carries none", () => {
+test("shape facts: crossings are the reserves each route moved; collateral rides Borrow's Collateral rail, collateral off Supply", () => {
   const { facts } = build("sample");
   const core = band(facts, "core");
-  assert.deepEqual(route(core, "supply"), { kind: "supply", used: true, assets: { collateral: ["WETH", "wstETH"] } });
-  assert.deepEqual(route(core, "borrow"), { kind: "borrow", used: true, assets: { debt: ["USDC"] } });
+  // Core: WETH collateral now, wstETH switched off since.
+  assert.deepEqual(route(core, "supply"), { kind: "supply", used: true, assets: { collateral: ["wstETH"] } });
+  assert.deepEqual(route(core, "borrow"), {
+    kind: "borrow",
+    used: true,
+    assets: { collateral: ["WETH"], debt: ["USDC"] },
+  });
   assert.deepEqual(route(core, "repay-atokens"), { kind: "repay-atokens", used: true });
   assert.deepEqual(route(band(facts, "prime"), "supply"), { kind: "supply", used: false });
   // Other addresses: the asset the transfers' flows name.
   assert.deepEqual(facts.outside.transfers, { kind: "transfers", used: true, assets: { own: ["WETH"] } });
   assert.equal(facts.outside.uncounted, "Flash loans and liquidating others");
+  // The page fixture's Prime: wstETH and the PT supplied as collateral (the
+  // answer's switches on), the debts standing on them; nothing on Supply.
   const p = build("position-page").facts;
-  assert.deepEqual(route(band(p, "prime"), "supply").assets, { collateral: ["wstETH", "PT-sUSDE-27NOV2025"] });
-  assert.deepEqual(route(band(p, "prime"), "borrow").assets, { debt: ["USDC", "cbBTC"] });
+  assert.deepEqual(route(band(p, "prime"), "supply"), { kind: "supply", used: false });
+  assert.deepEqual(route(band(p, "prime"), "borrow").assets, {
+    collateral: ["wstETH", "PT-sUSDE-27NOV2025"],
+    debt: ["USDC", "cbBTC"],
+  });
   assert.equal(route(band(p, "prime"), "repay-atokens").used, false);
   assert.equal(p.outside.transfers.used, false);
+});
+
+test("shape facts: a reserve's collateral now is its latest switch; none means never, not counted means unknown", () => {
+  const { one, model } = build("position-page");
+  assert.equal(F.aaveCollateralNow(one, model, "prime-pt-susde-27nov2025"), true);
+  assert.equal(F.aaveCollateralNow(one, model, "prime-wsteth"), true);
+  // Borrowed only: no switch, so never collateral.
+  assert.equal(F.aaveCollateralNow(one, model, "prime-usdc"), false);
+  assert.deepEqual(F.aaveCollateralKeys(one, model), ["prime-wsteth", "prime-pt-susde-27nov2025"]);
+  const s = build("sample");
+  assert.equal(F.aaveCollateralNow(s.one, s.model, "core-weth"), true);
+  assert.equal(F.aaveCollateralNow(s.one, s.model, "core-wsteth"), false);
+  // A market whose switches are not counted: unknown, so the reserve stays
+  // on Supply, where its supply events put it.
+  const blind = {
+    ...s.model,
+    stationMarks: [{ id: "collateral:core-wbtc", notCounted: "Not counted.", txs: [] }],
+  };
+  assert.equal(F.aaveCollateralNow(s.one, blind, "core-wbtc"), null);
+  // Under a gap nothing is known.
+  assert.equal(F.aaveCollateralNow({ ...s.one, gap: { kind: "too-heavy" } }, s.model, "core-weth"), null);
+});
+
+test("shape facts: every band with a debt has its Collateral rail lit", () => {
+  for (const name of ["sample", "position-page"]) {
+    const { facts } = build(name);
+    const { view } = railShapeLayout(facts);
+    for (const b of facts.sections[0].bands) {
+      if (!route(b, "borrow").assets?.debt?.length) continue;
+      assert.ok(route(b, "borrow").assets.collateral?.length, `${name} ${b.key}: a debt with no collateral`);
+      const rail = view.tracks.find((t) => t.select === `route:borrow:${b.key}:collateral`);
+      assert.equal(rail.look, "own", `${name} ${b.key}`);
+      assert.ok(view.icons.some((i) => i.select === `route:borrow:${b.key}:collateral`));
+    }
+  }
 });
 
 test("shape facts: the liquidation, the settings the model counts, the credit delegate", () => {
@@ -161,6 +206,8 @@ test("shape facts: the map draws them, the liquidator's act and the credit deleg
 const EVENTS = [
   ...EL.AAVE_EVENT_LINE_KINDS.map((eventType) => ({ eventType })),
   { eventType: "repay", useATokens: true },
+  { eventType: "supply", reserve: "0xc0" },
+  { eventType: "withdraw", reserve: "0xc0" },
   { eventType: "borrow", txFrom: "0xd", poolCaller: "0xd" },
   ...["collateral_swap", "debt_swap", "repay_with_collateral", "withdraw_and_swap", "supply_from_swap"].map((kind) => ({
     eventType: "swap",
@@ -184,7 +231,7 @@ test("each event's lines: every line any event can carry is a select in its mark
       assert.ok(win, `${name}: ${b.key} window`);
       const inWin = new Set([...win.lines, ...win.stations, "holder"]);
       for (const e of EVENTS) {
-        const lines = EL.aaveEventLines(e, b.key, OWNER);
+        const lines = EL.aaveEventLines(e, b.key, OWNER, new Set(["0xc0"]));
         if (e.eventType === "swap" && !e.swap) {
           assert.deepEqual(lines, []);
           continue;
@@ -227,6 +274,38 @@ test("each event's lines: the page fixture's events map; Borrow's shared stretch
     "hit:liquidator:core",
     "lane:tap:liquidator:account:core",
   ]);
+  // A supply of a reserve that backs borrowing moves on Borrow's Collateral
+  // rail; one with collateral off on Supply.
+  const coll = new Set(["0xc0"]);
+  assert.deepEqual(EL.aaveEventLines({ eventType: "supply", reserve: "0xC0" }, "core", OWNER, coll), [
+    "route:borrow:core:collateral",
+  ]);
+  assert.deepEqual(EL.aaveEventLines({ eventType: "withdraw", reserve: "0xd0" }, "core", OWNER, coll), [
+    "route:supply:core",
+  ]);
+  assert.deepEqual(EL.aaveEventLines({ eventType: "supply", reserve: "0xc0" }, "core", OWNER), ["route:supply:core"]);
+  assert.deepEqual(
+    EL.aaveEventLines(
+      { eventType: "swap", reserve: "0xc0", swap: { kind: "repay_with_collateral" } },
+      "core",
+      OWNER,
+      coll,
+    ),
+    ["route:borrow:core:collateral", "route:borrow:core:debt"],
+  );
+  assert.ok(EL.aaveLineHas(["route:borrow:core:collateral"], "route:borrow:core"));
+  assert.equal(EL.aaveLineName("route:borrow:core:collateral"), "Collateral");
+  // The page fixture's supplies all land on Prime's Collateral rail.
+  const strip = build("position-page");
+  const backing = new Set(
+    strip.one.reserves
+      .filter((r) => F.aaveCollateralKeys(strip.one, strip.model).includes(r.key))
+      .map((r) => r.address),
+  );
+  for (const e of page.timeline.events.filter((x) => ["supply", "withdraw"].includes(x.context.data.eventType)))
+    assert.deepEqual(EL.aaveEventLines(e.context.data, page.market, page.wallet, backing), [
+      "route:borrow:prime:collateral",
+    ]);
   assert.ok(EL.aaveLineHas(["route:borrow:core:debt"], "route:borrow:core"));
   assert.ok(!EL.aaveLineHas(["route:borrow:core:debt"], "route:borrow:core:collateral"));
   assert.equal(EL.aaveLineName("route:borrow:core"), "Borrow");

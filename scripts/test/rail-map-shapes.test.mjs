@@ -347,12 +347,12 @@ for (const f of RAIL_SHAPE_FIXTURES) {
 
 test("pooled lending: past three assets on a strand, two icons and a pill naming the rest", () => {
   const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
-  const ics = view.icons.filter((i) => i.select === "route:supply:core");
+  const ics = view.icons.filter((i) => i.select === "route:borrow:core:collateral");
   assert.deepEqual(
     ics.map((i) => i.symbol || `+${i.more}`),
     ["WETH", "wstETH", "+2"],
   );
-  assert.match(ics[2].words, /USDC, WBTC/);
+  assert.match(ics[2].words, /USDC, LINK/);
   // The reserve's icon is on the crossing, none on the station's mark.
   assert.ok(view.rates.every((r) => !r.icon));
 });
@@ -1479,4 +1479,107 @@ test("a window's lit route lights the stations it reaches and its band's heading
   assert.ok(lights("route:supply:prime", "station:supply:prime"));
   assert.ok(lights("route:borrow:prime:debt", "station:debt:prime"));
   assert.ok(!lights("route:supply:prime", "station:debt:prime"));
+  // Borrow's Collateral rail lights the Supply holding, where the collateral
+  // is held.
+  assert.ok(lights("route:borrow:prime:collateral", "station:supply:prime"));
+});
+
+// The pooled lending shape as the standard's section 4.2 has it (Miles, 19
+// Dec 2026): collateral on Borrow's Collateral rail, repay with aTokens on
+// the debt side, two interest lines, the reserve factor, the liquidation
+// from under the wheel.
+const pooledView = () => railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+const iconsOn = (view, sel) => view.icons.filter((i) => i.select === sel).map((i) => i.symbol || `+${i.more}`);
+
+test("pooled lending: a reserve supplied as collateral rides Borrow's Collateral rail; one with collateral off, Supply", () => {
+  const view = pooledView();
+  assert.deepEqual(iconsOn(view, "route:supply:core"), ["WBTC"]);
+  assert.deepEqual(iconsOn(view, "route:borrow:core:collateral"), ["WETH", "wstETH", "+2"]);
+  assert.deepEqual(iconsOn(view, "route:borrow:core:debt"), ["USDC"]);
+  // Prime: collateral and no debt; Supply unused.
+  assert.deepEqual(iconsOn(view, "route:borrow:prime:collateral"), ["wstETH"]);
+  const look = (sel) => view.tracks.find((t) => t.select === sel).look;
+  assert.equal(look("route:borrow:prime:collateral"), "own");
+  assert.equal(look("route:borrow:prime:debt"), "idle");
+  assert.equal(look("route:supply:prime"), "idle");
+});
+
+test("pooled lending: a debt stands on lit collateral, and the blue strand runs unbroken from the wallet into the wheel", () => {
+  const view = pooledView();
+  const tracks = (sel) => view.tracks.filter((t) => t.select === sel);
+  assert.equal(tracks("route:borrow:core:debt")[0].look, "own");
+  assert.equal(tracks("route:borrow:core:collateral")[0].look, "own");
+  // Every stretch of Borrow carrying the collateral strand is lit.
+  for (const t of view.tracks.filter((t) => /^borrow:core(:joined|:collateral)?$/.test(t.route)))
+    assert.equal(t.look, "own", t.route);
+});
+
+test("pooled lending: repay with aTokens runs into Debt from the supply, named over Debt's name, drawn muted when unused", () => {
+  const view = pooledView();
+  const u = (b) => view.tracks.find((t) => t.select === `route:repay-atokens:${b}`);
+  assert.equal(u("core").look, "own");
+  assert.ok(u("prime"), "drawn where the wallet never used it");
+  assert.equal(u("prime").look, "idle");
+  for (const b of ["core", "prime"]) {
+    const word = view.texts.find((t) => t.select === `route:repay-atokens:${b}`);
+    const debt = view.stations.find((x) => x.select === `station:debt:${b}`);
+    const acc = view.stations.find((x) => x.select === `station:account:${b}`);
+    // Over the Debt holding's name, under the wheel's centre's row's top:
+    // on the debt side of the loop.
+    assert.ok(word.at[1] < debt.name.at[1], `${b}: over Debt's name`);
+    assert.ok(debt.name.at[1] - word.at[1] < 40, `${b}: next to Debt's name`);
+    assert.ok(word.at[1] > acc.at[1] - RAIL_MAP_GRAMMAR.wheel.r, `${b}: on the debt side of the loop`);
+    assert.equal(word.anchor, "end");
+  }
+});
+
+test("pooled lending: the interest the debt owes and the interest earned are two lines; the reserve factor runs to the treasury", () => {
+  const view = pooledView();
+  const lane = (id) => view.lanes.find((l) => l.select === `lane:${id}:core`);
+  const owed = lane("interest");
+  const earned = lane("interest-earned");
+  const suppliers = view.stations.find((x) => x.select === "station:suppliers:core");
+  const split = view.stations.find((x) => x.select === "station:split:core");
+  const acc = view.stations.find((x) => x.select === "station:account:core");
+  assert.equal(owed.label, "interest owed");
+  assert.equal(earned.label, "interest earned");
+  assert.ok(owed.thin && earned.thin);
+  // Owed: out of the wheel to the split. Earned: from the suppliers into the
+  // wheel, on a row over the owed line's, sharing no point with it.
+  const inWheel = (p) => Math.hypot(p[0] - acc.at[0], p[1] - acc.at[1]) <= RAIL_MAP_GRAMMAR.wheel.r + 0.5;
+  assert.ok(inWheel(owed.points[0]) && owed.points.at(-1).join() === split.at.join());
+  assert.ok(earned.points[0].join() === suppliers.at.join() && inWheel(earned.points.at(-1)));
+  const key = (p) => p.join();
+  assert.ok(!owed.points.some((p) => earned.points.map(key).includes(key(p))), "apart");
+  assert.ok(suppliers.at[1] < split.at[1] && suppliers.at[0] === split.at[0], "the suppliers over the split");
+  assert.equal(suppliers.label, "Suppliers");
+  // The split on up to the suppliers and on to the treasury, the reserve factor.
+  const up = lane("to-suppliers");
+  assert.deepEqual([up.points[0], up.points.at(-1)], [split.at, suppliers.at]);
+  const rf = lane("reserve-factor");
+  const treasury = view.stations.find((x) => x.select === "station:trunk:treasury");
+  assert.equal(rf.label, "reserve factor");
+  assert.deepEqual(rf.points[0], split.at);
+  assert.equal(rf.points.at(-1)[0], treasury.at[0]);
+});
+
+test("pooled lending: the liquidation's line comes into the wheel once, from under it, on the collateral's side", () => {
+  const view = pooledView();
+  const rim = RAIL_MAP_GRAMMAR.wheel.r + 2 * RAIL_MAP_GRAMMAR.station.ring + RAIL_MAP_GRAMMAR.station.r;
+  for (const b of ["core", "prime"]) {
+    const acc = view.stations.find((x) => x.select === `station:account:${b}`);
+    const taps = view.lanes.filter((l) => l.id.startsWith(`tap:liquidator:`) && l.group === b);
+    assert.equal(taps.length, 1, `${b}: one line`);
+    const pts = taps[0].points;
+    const end = pts[0].join() === acc.at.join() ? pts[1] : pts.at(-2);
+    assert.ok(end[1] > acc.at[1] + rim, `${b}: from under the rim`);
+    // The Borrow route, which carries the collateral, comes in under the
+    // centre too.
+    const borrow = view.tracks.find((t) => t.route === `borrow:${b}`);
+    assert.ok(borrow.points.at(-2)[1] > acc.at[1]);
+    assert.equal(taps[0].label, "seized and repaid");
+  }
+  // Its name under its row, clear of the mechanics' lines over it.
+  const hit = view.lanes.find((l) => l.select === "hit:liquidator:core" && l.id.startsWith("tap:"));
+  assert.ok(hit.labelAt[1] > hit.points[1][1]);
 });

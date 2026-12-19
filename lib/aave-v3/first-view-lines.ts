@@ -2,8 +2,11 @@
 // the first view's side panel lists a line's events when the line is
 // pressed, and lights the lines its listed events moved on. The value is the
 // part's select on the pooled lending shape's map
-// (lib/shared/rail-map/shapes/, `aaveShapeFacts`): Supply's route, Borrow's
-// Debt rail, repay with aTokens' U, Supply's settings line (E-Mode), the
+// (lib/shared/rail-map/shapes/, `aaveShapeFacts`): Supply's route for a
+// reserve supplied with collateral off, Borrow's Collateral rail for one
+// supplied as collateral (its collateral now, as the map draws it, so a
+// reserve's every supply event lands where its icon stands), Borrow's Debt
+// rail, repay with aTokens' U, Supply's settings line (E-Mode), the
 // credit delegate's line, the liquidator's line, and the wallet's bar for
 // aToken transfers (Other addresses stands outside the window). An event of
 // no line (a bad debt write-off's row sits beside its liquidation's) joins the
@@ -13,6 +16,8 @@
 /** The parts of an event's context the lines read. */
 export interface AaveLineEventFacts {
   eventType: string;
+  /** The row's reserve, lowercase. */
+  reserve?: string;
   useATokens?: boolean;
   txFrom?: string;
   poolCaller?: string;
@@ -21,6 +26,9 @@ export interface AaveLineEventFacts {
 
 /** The select of Borrow's Debt rail in market `m`. */
 export const aaveDebtRail = (m: string) => `route:borrow:${m}:debt`;
+
+/** The select of Borrow's Collateral rail in market `m`. */
+export const aaveCollateralRail = (m: string) => `route:borrow:${m}:collateral`;
 
 /** The liquidator's line onto the account: `hit:` where the market was
  *  liquidated, its tap's `lane:` where not (the shape's frame), so an event
@@ -38,10 +46,19 @@ const SWAP: Record<string, ("supply" | "debt")[]> = {
 };
 
 /** The lines event `e` of the account `owner` moved on in market `market`;
- *  none where its kind has no line. */
-export function aaveEventLines(e: AaveLineEventFacts, market: string, owner: string): string[] {
+ *  none where its kind has no line. `collateral`: the market's reserves the
+ *  account's supply backs borrowing with now, lowercase
+ *  (`aaveCollateralKeys`); a supply of one moves on Borrow's Collateral
+ *  rail. */
+export function aaveEventLines(
+  e: AaveLineEventFacts,
+  market: string,
+  owner: string,
+  collateral: ReadonlySet<string> = new Set(),
+): string[] {
   const m = market.toLowerCase();
-  const supply = `route:supply:${m}`;
+  const supply =
+    e.reserve != null && collateral.has(e.reserve.toLowerCase()) ? aaveCollateralRail(m) : `route:supply:${m}`;
   const debt = aaveDebtRail(m);
   switch (e.eventType) {
     case "supply":
@@ -81,6 +98,7 @@ export function aaveLineName(sel: string): string | null {
   if (/^route:supply:[^:]+$/.test(sel)) return "Supply";
   if (/^route:borrow:[^:]+$/.test(sel)) return "Borrow";
   if (/^route:borrow:[^:]+:debt$/.test(sel)) return "Debt";
+  if (/^route:borrow:[^:]+:collateral$/.test(sel)) return "Collateral";
   if (/^route:repay-atokens:/.test(sel)) return "Repay with aTokens";
   if (sel.startsWith("setting:supply:")) return "Settings";
   if (sel.startsWith("party:credit-delegate:")) return "Credit delegate";

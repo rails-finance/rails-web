@@ -78,7 +78,8 @@ export interface RailShapeLayout {
   windows: RailShapeWindow[];
   wallet: { x: number; w: number; pills: RailShapePill[] };
   /** The stations each of the wallet's routes reaches, by its select: its
-   *  `to`, and its `back` where it runs between two. */
+   *  `to`, its `back` where it runs between two, and where a side's assets
+   *  are held (`holds`), which that side's rail reaches too. */
   reaches: Record<string, string[]>;
 }
 
@@ -324,7 +325,7 @@ interface WheelAt {
   c: Pt;
   half: number;
   R: number;
-  taps: { actor: RailShapeActor; defs: RailShapeTapDef[]; x: number; ty: number }[];
+  taps: { actor: RailShapeActor; defs: RailShapeTapDef[]; x: number; ty: number; below?: true }[];
 }
 
 /** The lines a template draws into the slots `ids`: routes, settings and
@@ -674,6 +675,7 @@ export function railShapeFrame(
         const actors = new Set(
           tpl.taps
             .filter((t) => (wd ? wd.slots : [id]).includes(t.slot) && trunks.has(trunkOf(t) ?? ""))
+            .filter((t) => !wd || !t.below)
             .map((t) => t.actor),
         ).size;
         const settings = settingRise(tpl, id) ? settingRise(tpl, id) + 24 : 0;
@@ -774,18 +776,31 @@ export function railShapeFrame(
         for (const t of tpl.taps)
           if (wd.slots.includes(t.slot) && trunks.has(trunkOf(t) ?? ""))
             byActor.set(t.actor, [...(byActor.get(t.actor) ?? []), t]);
-        const m = byActor.size;
+        // Those that come in from under it on rows of their own, set once
+        // the mechanics' lines out of its east side are (`low`).
+        const overs = [...byActor].filter(([, defs]) => !defs.every((t) => t.below));
+        const unders = [...byActor].filter(([, defs]) => defs.every((t) => t.below));
+        const m = overs.length;
         return {
           ...wd,
           c,
           half,
           R,
-          taps: [...byActor].map(([actor, defs], j) => ({
-            actor,
-            defs,
-            x: c[0] + (j - (m - 1) / 2) * G.wheel.tap,
-            ty: top - G.tap.rise * (m - j),
-          })),
+          taps: [
+            ...overs.map(([actor, defs], j) => ({
+              actor,
+              defs,
+              x: c[0] + (j - (m - 1) / 2) * G.wheel.tap,
+              ty: top - G.tap.rise * (m - j),
+            })),
+            ...unders.map(([actor, defs], j) => ({
+              actor,
+              defs,
+              below: true as const,
+              x: c[0] + (j - (unders.length - 1) / 2) * G.wheel.tap,
+              ty: c[1] + R + G.tap.rise * (j + 1),
+            })),
+          ],
         };
       });
       const rowOf = (id: string) => slots.find((s) => s.slot.id === id)?.y ?? null;
@@ -850,6 +865,15 @@ export function railShapeFrame(
               : {}),
           });
         });
+      // A wheel's actors' lines from under it: a tap rise apart, the first
+      // a tap rise under its rim and under the lowest of its mechanics'
+      // lines out of its east side, clear of that line's name.
+      for (const w of wheels) {
+        const out = [...fan.values()].filter((e) => e.node === w.c).map((e) => e.at[1] + G.window.caption);
+        const low = Math.max(w.c[1] + w.R, ...out);
+        w.taps.filter((t) => t.below).forEach((t, j) => (t.ty = low + G.tap.rise * (j + 1)));
+      }
+      const underFoot = Math.max(0, ...wheels.flatMap((w) => w.taps.filter((t) => t.below).map((t) => t.ty)));
       // The mechanics east of every window (rule 9, packed west): the first
       // turn `out` past where a window holding the column ends, each further
       // turn a lane on.
@@ -861,6 +885,14 @@ export function railShapeFrame(
       const into = flows.find((f) => "split" in f.to && "slot" in f.from && !f.under);
       const splitY = tpl.split != null ? (into ? fan.get(`${into.id}:from`)!.at[1] : rowOf(tpl.split)) : null;
       const split: Pt | null = splitY != null ? [turn(), splitY] : null;
+      // A mechanic's row: over the split, the row of the line it feeds into
+      // a station; else its slot's.
+      const mechY = (id: string): number | null => {
+        const m = (tpl.mechs ?? []).find((x) => x.id === id)!;
+        const feed = flows.find((f) => "mech" in f.from && f.from.mech === id && "slot" in f.to);
+        const over = m.atSplit && split && feed ? fan.get(`${feed.id}:to`)?.at[1] : undefined;
+        return over ?? rowOf(m.row);
+      };
       const yOf = (f: RailShapeFlowDef, end: "from" | "to"): number | null => {
         const e = f[end];
         return "slot" in e
@@ -868,7 +900,7 @@ export function railShapeFrame(
           : "split" in e
             ? splitY
             : "mech" in e
-              ? rowOf((tpl.mechs ?? []).find((m) => m.id === e.mech)!.row)
+              ? mechY(e.mech)
               : null;
       };
       for (const f of flows) {
@@ -884,9 +916,14 @@ export function railShapeFrame(
       let mechEast = 0;
       let before: { x: number; w: number } | null = null;
       for (const m of tpl.mechs ?? []) {
-        const my = rowOf(m.row);
+        const my = mechY(m.id);
         if (my == null) continue;
         const w = mechW(m.label);
+        if (m.atSplit && split) {
+          mechs.set(m.id, [split[0], my]);
+          mechEast = Math.max(mechEast, split[0] + w);
+          continue;
+        }
         const x: number = before
           ? before.x + Math.max(C.lane, Math.ceil((before.w + w) / 2 + CLEAR))
           : lastTurn != null
@@ -915,7 +952,7 @@ export function railShapeFrame(
         band,
         tpl,
         Z,
-        h: Math.max(last + B.foot + (under ? UNDER : 0), serviceFoot) - Z,
+        h: Math.max(last + B.foot + (under ? UNDER : 0), serviceFoot, underFoot ? underFoot + B.foot : 0) - Z,
         slots,
         split,
         mechs,
@@ -1188,7 +1225,9 @@ export function railShapeFrame(
       const rt = routeOf(band, r.kind);
       const state = stateOf(rt);
       const select = `route:${id}`;
-      reaches[select] = [stationSel(r.to), ...(r.back ? [stationSel(r.back)] : [])];
+      const holds = Object.values(r.holds ?? {}).filter((x): x is string => x != null && x !== r.to);
+      reaches[select] = [stationSel(r.to), ...(r.back ? [stationSel(r.back)] : []), ...holds.map(stationSel)];
+      for (const [side, at] of Object.entries(r.holds ?? {})) if (at) reaches[`${select}:${side}`] = [stationSel(at)];
       const strands = r.sides.length ? { strands: railStrands(r.sides) } : {};
       if (r.back) {
         // Between two stations, west of the column: a U; west of the rim
@@ -1215,10 +1254,15 @@ export function railShapeFrame(
           ...(w ? { via: stationSel(r.to) } : {}),
         });
         // Its name below the middle, clear of a settings line under `to`;
-        // a wheel's beside the loop, on a line of its own under the upper
-        // holding's words.
+        // a wheel's beside the loop on the side of the holding it goes to,
+        // over that holding's name where the holding is the lower, on a line
+        // of its own under the upper holding's words where it is the upper.
         const up = s.y < o.y ? s : o;
-        const ny = w ? up.y + wordFoot(tpl, up.slot.id) + N.clear + N.caption / 2 : (y0 + y1) / 2 + 6;
+        const ny = !w
+          ? (y0 + y1) / 2 + 6
+          : up === s
+            ? up.y + wordFoot(tpl, up.slot.id) + N.clear + N.caption / 2
+            : s.y - nameTop(tpl, s.slot.id, N) - N.clear - N.caption / 2;
         texts.push({ text: r.label, at: [ux - 8, ny], anchor: "end", group: g, select, near: true });
         continue;
       }
@@ -1576,7 +1620,9 @@ export function railShapeFrame(
           at,
           shape: "pill",
           label: m.label,
-          name: { side: "above", at, align: "middle" },
+          // Over the split its name starts at it, so none of it reaches
+          // back into the window it stands just east of.
+          name: m.atSplit ? { side: "above", at, align: "start" } : { side: "above", at, align: "middle" },
           ...(idle ? { idle: true as const } : {}),
         });
     }
@@ -1795,7 +1841,9 @@ export function railShapeFrame(
           way: "two",
           ...(wt.defs.some((t) => t.cased) ? { dashed: true as const } : { thin: true as const }),
           label,
-          labelAt: [wt.x + 8, wt.ty - 9],
+          // Under its row where it comes in from under the wheel, clear of
+          // the mechanics' lines over it.
+          labelAt: [wt.x + 8, wt.below ? wt.ty + G.window.caption : wt.ty - 9],
           anchor: "start",
           labelNear: true,
           ...(n ? { via: `station:trunk:${trunk}`, labelInk: TONE[wt.actor] } : {}),

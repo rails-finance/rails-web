@@ -19,7 +19,7 @@ import {
   type AaveOneMapState,
   type AaveOneStub,
 } from "@/lib/aave-v3/rail-one-map";
-import { aaveShapeFacts } from "@/lib/aave-v3/rail-shape-facts";
+import { aaveCollateralKeys, aaveShapeFacts } from "@/lib/aave-v3/rail-shape-facts";
 import { railStripView } from "@/lib/shared/rail-map/strip";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailShapeFacts } from "@/lib/shared/rail-map/shapes/types";
@@ -35,6 +35,10 @@ export interface AaveAccountStrip {
   still: RailOneMapView;
   facts: RailShapeFacts;
   used: { key: string; market: string; address: string; symbol: string }[];
+  /** The reserves the address's supply backs borrowing with now
+   *  (`aaveCollateralKeys`): the first view's lines put their supply events
+   *  on Borrow's Collateral rail. */
+  collateral: { market: string; address: string }[];
   deployment: { id: string; name: string };
   fixture: string | null;
 }
@@ -96,11 +100,16 @@ export async function loadAaveAccountStrip(
     const used = one.reserves
       .filter((r) => one.used[r.key])
       .map((r) => ({ key: r.key, market: r.market, address: r.address, symbol: r.symbol }));
+    const backing = new Set(aaveCollateralKeys(one, state.model));
+    const collateral = one.reserves
+      .filter((r) => backing.has(r.key))
+      .map((r) => ({ market: r.market, address: r.address.toLowerCase() }));
     const cut = oneMarket(wallet, one, market, fixture);
     return {
       still: railStripView(aaveOneMapView(cut.one, { stubs: cut.stubs })),
       facts: aaveShapeFacts(one, state.model, { protocol: one.deployment.id }),
       used,
+      collateral,
       deployment: { id: one.deployment.id, name: one.deployment.name },
       fixture,
     };

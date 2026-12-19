@@ -5,11 +5,16 @@
 // `RailShapeFacts`, which the shape's layout (lib/shared/rail-map/shapes/)
 // draws. A band per market. Every fact comes from the model or the
 // deployment; what the model cannot say is left out:
-// - Supply and Borrow are used where the market's line is (`supply:<market>`,
-//   `borrow:<market>`, the moves the address sent); a crossing's icons are
-//   the reserves whose route was used, supplied on Supply's strand, borrowed
-//   on Borrow's Debt rail. Borrow's Collateral rail carries none: an Aave
-//   borrow moves no collateral;
+// - a reserve supplied as collateral rides Borrow's Collateral rail, a debt
+//   standing on it; one supplied with collateral off rides Supply. Which is
+//   which is each reserve's collateral now (`aaveCollateralNow`), so a
+//   reserve switched off since it backed a debt draws on Supply. Where the
+//   switches are not counted, a reserve stays on Supply, where its supply
+//   events put it;
+// - Supply is used where a reserve supplied with collateral off was;
+//   Borrow where the market's borrow line is or a collateral reserve was
+//   supplied; a crossing's icons are the reserves whose route was used,
+//   borrowed on Borrow's Debt rail;
 // - repay with aTokens is used where a reserve of the market has an
 //   `atoken:<key>` route; the U carries no crossing;
 // - a liquidation is the liquidator's act, its icon the reserve it seized;
@@ -50,6 +55,28 @@ function moved(r: RailRoute | undefined): string[] {
   return out;
 }
 
+/** Whether reserve `key`'s supply backs borrowing now: its latest collateral
+ *  switch, from the Pool's ReserveUsedAsCollateralEnabled and
+ *  ReserveUsedAsCollateralDisabled logs (the answer's `marks.collateral`,
+ *  read into `one.collateral`). The Pool logs the switch it turns on by
+ *  itself at a first supply too, so a reserve with no switch was never
+ *  collateral. Null where the switches are not counted: under a gap, or
+ *  where the market's `collateral:<m>` mark is not counted. */
+export function aaveCollateralNow(one: AaveOneMapState, model: AaveShapeModel, key: string): boolean | null {
+  if (one.gap != null) return null;
+  const c = one.collateral[key];
+  if (c) return c.on;
+  if (model.stationMarks?.some((x) => x.id === `collateral:${key}` && x.notCounted)) return null;
+  return false;
+}
+
+/** The reserve keys of the address's supply that back borrowing now
+ *  (`aaveCollateralNow`): the first view's lines read their supply events
+ *  onto Borrow's Collateral rail. */
+export function aaveCollateralKeys(one: AaveOneMapState, model: AaveShapeModel): string[] {
+  return one.reserves.filter((r) => aaveCollateralNow(one, model, r.key) === true).map((r) => r.key);
+}
+
 const and = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
 
 /** Aave V3's facts for the pooled lending shape from the address's one map
@@ -71,10 +98,16 @@ export function aaveShapeFacts(
     const rs = one.reserves.filter((r) => r.market === m.key);
     const symbol = (key: string | null) => rs.find((r) => r.key === key)?.symbol;
     const usedOn = (kind: string) => rs.filter((r) => one.routes[`${kind}:${r.key}`]?.state === "used");
-    const supplied = usedOn("supply").map((r) => r.symbol);
+    const coll = (r: { key: string }) => aaveCollateralNow(one, model, r.key) === true;
+    const plain = usedOn("supply")
+      .filter((r) => !coll(r))
+      .map((r) => r.symbol);
+    const backing = usedOn("supply")
+      .filter(coll)
+      .map((r) => r.symbol);
     const borrowed = usedOn("borrow").map((r) => r.symbol);
-    const supply = one.routes[`supply:${m.key}`]?.state === "used";
-    const borrow = one.routes[`borrow:${m.key}`]?.state === "used";
+    const supply = plain.length > 0;
+    const borrow = one.routes[`borrow:${m.key}`]?.state === "used" || backing.length > 0;
     const atoken = usedOn("atoken").length > 0;
     const acts: NonNullable<RailShapeBand["acts"]> = [];
     const liqs = one.liquidations.filter((l) => rs.some((r) => r.key === l.seized || r.key === l.repaid));
@@ -96,8 +129,14 @@ export function aaveShapeFacts(
       name: m.name,
       used: rs.some((r) => one.used[r.key]) || emSwitched,
       routes: [
-        routeFacts("supply", supply, supplied.length ? { collateral: supplied } : undefined),
-        routeFacts("borrow", borrow, borrowed.length ? { debt: borrowed } : undefined),
+        routeFacts("supply", supply, plain.length ? { collateral: plain } : undefined),
+        routeFacts(
+          "borrow",
+          borrow,
+          backing.length || borrowed.length
+            ? { ...(backing.length ? { collateral: backing } : {}), ...(borrowed.length ? { debt: borrowed } : {}) }
+            : undefined,
+        ),
         routeFacts("repay-atokens", atoken),
       ],
       ...(acts.length ? { acts } : {}),

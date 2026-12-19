@@ -66,14 +66,19 @@ function eventSpine(e: AaveV3Event): SpineColumnProps {
   };
 }
 
-/** The account's events for the side panel, newest first. */
-export function aaveV3LineEvents(events: readonly AaveV3Event[], market: string): FirstViewLineEvent[] {
+/** The account's events for the side panel, newest first. `collateral`: the
+ *  market's reserves its supply backs borrowing with now, lowercase. */
+export function aaveV3LineEvents(
+  events: readonly AaveV3Event[],
+  market: string,
+  collateral: ReadonlySet<string> = new Set(),
+): FirstViewLineEvent[] {
   return events
     .slice()
     .sort((a, b) => b.blockNumber - a.blockNumber)
     .map((e) => ({
       id: e.id,
-      lines: aaveEventLines(e.context.data, market, e.wallet),
+      lines: aaveEventLines(e.context.data, market, e.wallet, collateral),
       label: aaveV3T1Caption(e.context.data, false, MAINNET_CHAIN_ID, e.wallet),
       spine: eventSpine(e),
       timestamp: e.timestamp,
@@ -89,7 +94,9 @@ export function AaveV3FirstViewMap({
   detailHref,
 }: {
   data: Promise<AaveAccountStrip | null>;
-  events: readonly FirstViewLineEvent[];
+  /** The account's events in the market: their lines read once the strip
+   *  says which reserves are collateral (`aaveV3LineEvents`). */
+  events: readonly AaveV3Event[];
   wallet: string;
   market: string;
   /** The reserves' addresses the position holds now, lower-cased. */
@@ -106,20 +113,25 @@ export function AaveV3FirstViewMap({
 
 function Drawn({
   strip,
-  events,
+  events: raw,
   wallet,
   market,
   held,
   detailHref,
 }: {
   strip: AaveAccountStrip;
-  events: readonly FirstViewLineEvent[];
+  events: readonly AaveV3Event[];
   wallet: string;
   market: string;
   held: readonly string[] | null;
   detailHref: string;
 }) {
   const layout = useMemo(() => railShapeLayout(strip.facts), [strip.facts]);
+  const events = useMemo(() => {
+    const m = market.toLowerCase();
+    const backing = new Set(strip.collateral.filter((c) => c.market.toLowerCase() === m).map((c) => c.address));
+    return aaveV3LineEvents(raw, market, backing);
+  }, [raw, market, strip.collateral]);
   const words = aaveV3MapWords(market);
   // Null: the account's wheel, chosen by default (a press on it or on its
   // holdings comes back here), its whole activity listed. A pressed line
