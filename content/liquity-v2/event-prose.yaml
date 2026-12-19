@@ -1078,6 +1078,10 @@ trove_words:
     Open the full Liquity V2 map
   first_view_map_unread: |-
     This Trove's activity could not be read.
+  first_view_line_unread_delegate: |-
+    Rails doesn't record an interest delegate's rate changes; they show as this Trove's interest rate changes.
+  first_view_line_unread_batch: |-
+    Rails doesn't record a batch manager's rate changes on each Trove yet; joining or leaving its batch shows here.
   first_view_outcome: |-
     Outcome
   first_view_outcome_closed: |-

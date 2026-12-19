@@ -75,6 +75,13 @@ export const TROVE_MAP_WORDS: FirstViewMapWords = {
   unread: troveWords("first_view_map_unread"),
 };
 
+/** Why a dotted third party's line lists nothing on the Trove's map (its
+ *  sheet's "not counted"), by the party's id before its branch. */
+export const TROVE_UNREAD_LINE_WORDS: Record<string, string> = {
+  "rate-delegate": troveWords("first_view_line_unread_delegate"),
+  "batch-manager": troveWords("first_view_line_unread_batch"),
+};
+
 export interface TroveFirstViewProps {
   trove: TroveSummary;
   liveState?: TroveStateData;

@@ -2201,12 +2201,24 @@ export function railShapeFrame(
  *  route's stretches either side, which both rails share; a route, or a
  *  line serving a station (`via`), the stations it reaches, so a station a
  *  used line comes into is named in full ink (standard section 3, the
- *  three line states); the window's station nothing more. */
+ *  three line states); any part of a band its band's head (`band:<key>`),
+ *  so the heading takes full ink with its parts; the window's station
+ *  nothing more. */
 export function railShapeLights(
   layout: RailShapeLayout,
   win: RailShapeWindow | undefined,
 ): (sel: string, part: string) => boolean {
   const { view } = layout;
+  const band = new Map<string, string>();
+  for (const x of [
+    ...view.tracks,
+    ...view.lanes,
+    ...view.stations,
+    ...view.rates,
+    ...view.parties.map((p) => ({ select: `party:${p.id}`, group: p.group })),
+    ...(view.icons ?? []),
+  ])
+    if (x.group != null && !band.has(x.select)) band.set(x.select, x.group);
   const sets = new Map<string, Set<string>>();
   const own = new Set(win?.stations ?? []);
   const of = new Map(view.tracks.flatMap((t) => (t.of ? [[t.select, t.of] as const] : [])));
@@ -2214,6 +2226,7 @@ export function railShapeLights(
   for (const l of [...view.tracks, ...view.lanes])
     if (l.via) reach.set(l.select, (reach.get(l.select) ?? new Set()).add(l.via));
   return (sel, part) => {
+    if (part.startsWith("band:")) return band.has(sel) && part === `band:${band.get(sel)}`;
     if (own.has(sel)) return false;
     if (of.get(sel) === part) return true;
     if (reach.get(sel)?.has(part) || reach.get(of.get(sel) ?? "")?.has(part)) return true;

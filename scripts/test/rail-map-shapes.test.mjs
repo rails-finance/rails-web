@@ -1451,7 +1451,7 @@ for (const f of RAIL_SHAPE_FIXTURES) {
   });
 }
 
-test("a window's lit route lights the stations it reaches, so their names take full ink", () => {
+test("a window's lit route lights the stations it reaches and its band's heading, so their names take full ink", () => {
   for (const f of RAIL_SHAPE_FIXTURES) {
     const layout = railShapeLayout(f.facts);
     for (const win of layout.windows) {
@@ -1460,7 +1460,13 @@ test("a window's lit route lights the stations it reaches, so their names take f
         const route = layout.view.tracks.find((t) => t.select === sel)?.of ?? sel;
         for (const st of layout.reaches[route] ?? [])
           assert.ok(lights(sel, st), `${f.key} ${win.id}: ${sel} leaves ${st} unlit`);
+        // Its band's heading takes full ink with it; no other band's.
+        assert.ok(lights(sel, `band:${win.band}`), `${f.key} ${win.id}: ${sel} leaves its band's head unlit`);
+        for (const b of layout.view.bands)
+          if (b.key !== win.band)
+            assert.ok(!lights(sel, `band:${b.key}`), `${f.key} ${win.id}: ${sel} lights ${b.key}'s head`);
       }
+      for (const st of win.stations) assert.ok(lights(st, `band:${win.band}`), `${f.key} ${win.id}: ${st}`);
     }
   }
   // Pooled: Supply lights the Supply holding, Borrow's Debt rail the Debt

@@ -282,6 +282,9 @@ const stillCrop = (p: "p" | "w") =>
 export const STILL_CSS = [
   `[data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }`,
   MUTE_CSS,
+  // A band whose parts are lit: its head in full ink with them
+  // (`lights(sel, "band:<key>")`).
+  `[data-one-still][data-selecting] [data-one-band][data-one-band-on] { color: var(--foreground); }`,
   stillCrop("p"),
   `@media (min-width: 768px) { ${stillCrop("w")} }`,
 ].join("\n        ");
@@ -1309,6 +1312,7 @@ export function Labels({
           data-one-band={b.key}
           {...(b.plain && b.mark ? { "data-one-band-mark": "" } : {})}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
+          {...(still && "data-on" in part(`band:${b.key}`) ? { "data-one-band-on": "" } : {})}
         >
           {b.plain ? null : b.icons ? (
             // A band of several assets: their icons overlapped.

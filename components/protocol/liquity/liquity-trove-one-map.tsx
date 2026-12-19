@@ -29,7 +29,7 @@ import {
   type FirstViewLineEvent,
   type FirstViewRun,
 } from "@/components/shared/first-view/events";
-import { TROVE_MAP_WORDS } from "@/components/trove/TroveFirstView";
+import { TROVE_MAP_WORDS, TROVE_UNREAD_LINE_WORDS } from "@/components/trove/TroveFirstView";
 
 /** One of the Trove's events for the side panel (`FirstViewLineEvent`):
  *  its lines on the map (`liquityEventLines`), its label, its spine column
@@ -84,6 +84,12 @@ function Drawn({
   // the full timeline filtered to it, or the whole of it.
   const lineName = line ? liquityLineName(line) : null;
   const heading = line ? (lineName ? `${lineName} events` : "Events on this line") : "Trove events";
+  // A dotted party's line says why Rails lists nothing on it; another line
+  // takes the plain empty message.
+  const unread = useMemo(() => {
+    const p = line ? layout.view.parties.find((x) => `party:${x.id}` === line && !x.counted) : undefined;
+    return (p && TROVE_UNREAD_LINE_WORDS[p.id.slice(0, p.id.lastIndexOf(":"))]) || null;
+  }, [layout, line]);
   const toFull = lineName ? `${lineName} events in the full activity timeline` : "The full activity timeline";
   // Every line the chosen part's events moved on is lit, the rows past the
   // list's room included: the Trove's whole activity on its own.
@@ -109,7 +115,7 @@ function Drawn({
             rows={rows}
             room={room}
             listKey={`${line}:${room}`}
-            empty={line ? "No activity on this line for this Trove." : "No activity read for this Trove."}
+            empty={line ? (unread ?? "No activity on this line for this Trove.") : "No activity read for this Trove."}
             from={line ? events : undefined}
             detail={{
               href: line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref,
