@@ -1484,6 +1484,41 @@ test("a window's lit route lights the stations it reaches and its band's heading
   assert.ok(lights("route:borrow:prime:collateral", "station:supply:prime"));
 });
 
+test("a pressed rail lights its side's strand on the shared stretches and mutes the other's; the shared stretch lights both", () => {
+  let routes = 0;
+  for (const f of RAIL_SHAPE_FIXTURES) {
+    const layout = railShapeLayout(f.facts);
+    const { tracks } = layout.view;
+    for (const win of layout.windows) {
+      const lights = railShapeLights(layout, win);
+      for (const shared of new Set(tracks.filter((t) => t.of && win.lines.includes(t.select)).map((t) => t.of))) {
+        const flush = tracks.filter((t) => t.select === shared);
+        const rails = tracks.filter((t) => t.of === shared);
+        assert.ok(flush.length >= 2, `${f.key} ${win.id}: ${shared} has its flush stretches`);
+        assert.ok(rails.length > 1, `${f.key} ${win.id}: ${shared} splits`);
+        for (const t of flush) {
+          assert.ok(t.sided, `${f.key} ${t.route}: sided`);
+          assert.ok(t.strands.length > 1, `${f.key} ${t.route}: both strands`);
+        }
+        const sides = flush[0].strands.map((s) => s.side);
+        for (const side of sides) assert.ok(lights(shared, `${shared}#${side}`), `${f.key} ${shared}: ${side} unlit`);
+        for (const rail of rails) {
+          const own = rail.strands[0].side;
+          assert.ok(lights(rail.select, shared), `${f.key} ${rail.select}: its shared stretch unlit`);
+          for (const side of sides)
+            assert.equal(
+              lights(rail.select, `${shared}#${side}`),
+              side === own,
+              `${f.key} ${win.id}: ${rail.select} on ${shared}'s ${side} strand`,
+            );
+        }
+        routes++;
+      }
+    }
+  }
+  assert.ok(routes > 0, "a split route in a window");
+});
+
 // The pooled lending shape as the standard's section 4.2 has it (Miles, 19
 // Dec 2026): collateral on Borrow's Collateral rail, repay with aTokens on
 // the debt side, two interest lines, the reserve factor, the liquidation

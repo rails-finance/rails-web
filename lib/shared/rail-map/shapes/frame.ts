@@ -1274,18 +1274,22 @@ export function railShapeFrame(
         // line of both strands from the wallet across the protocol bar,
         // pressed for both sides; a rail per side set apart, its asset's
         // icon at its west end, nearest the bar; the flush stretch into the
-        // station, pressed for both sides.
+        // station, pressed for both sides. Each flush stretch lights strand
+        // by strand (`sided`): a pressed rail lights its strand there too,
+        // and the other side's mutes.
         const P = G.split;
-        // Into an account's wheel, flush from where its diagonal starts at
-        // the latest.
+        // Into an account's wheel, flush a level run before its diagonal
+        // starts: the rails rejoin on the level, their ends inside the run,
+        // and the pair turns into the diagonal as one rounded stroke.
         const turn = into(r.to, s.y);
-        const xf = Math.min(SX - P.flush, turn[0][0]);
+        const xf = Math.min(SX - P.flush, turn[0][0] - P.bend * 1.5);
         const xs = xf - P.bend;
         const xj = P.join;
         const apart = APART;
         const both = railStrands(r.sides);
         const look: RailOneLook = state === "used" ? "own" : "idle";
         const dot = railOneDotted(state, rt.counted === "gap");
+        const flushAt = tracks.length;
         tracks.push({
           route: `${id}:joined`,
           select,
@@ -1296,6 +1300,7 @@ export function railShapeFrame(
             [xj, s.y],
           ],
           strands: both,
+          sided: true,
           pill: [X.first, s.y],
           ...dot,
         });
@@ -1306,6 +1311,7 @@ export function railShapeFrame(
           look,
           points: turn[0][0] === xf ? (turn.length > 1 ? turn : [[xf, s.y], ...turn]) : [[xf, s.y], ...turn],
           strands: both,
+          sided: true,
           ...dot,
           ...held,
         });
@@ -1355,6 +1361,9 @@ export function railShapeFrame(
               ...(lit ? { ink: side } : {}),
             });
         }
+        // The flush stretches over the rails, so a rail's end under its
+        // strand shows no cap where the two take different inks.
+        tracks.push(...tracks.splice(flushAt, 2));
         // No name between the rails: their side words name the route, and
         // its tooltip and aria label keep its name.
         continue;
