@@ -58,8 +58,8 @@ function moved(r: RailRoute | undefined): string[] {
 /** Whether reserve `key`'s supply backs borrowing now: its latest collateral
  *  switch, from the Pool's ReserveUsedAsCollateralEnabled and
  *  ReserveUsedAsCollateralDisabled logs (the answer's `marks.collateral`,
- *  read into `one.collateral`). The Pool logs the switch it turns on by
- *  itself at a first supply too, so a reserve with no switch was never
+ *  read into `one.collateral`). The Pool logs the switch it turns on
+ *  unasked at a first supply too, so a reserve with no switch was never
  *  collateral. Null where the switches are not counted: under a gap, or
  *  where the market's `collateral:<m>` mark is not counted. */
 export function aaveCollateralNow(one: AaveOneMapState, model: AaveShapeModel, key: string): boolean | null {

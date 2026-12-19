@@ -776,7 +776,7 @@ export function railShapeFrame(
         for (const t of tpl.taps)
           if (wd.slots.includes(t.slot) && trunks.has(trunkOf(t) ?? ""))
             byActor.set(t.actor, [...(byActor.get(t.actor) ?? []), t]);
-        // Those that come in from under it on rows of their own, set once
+        // Those that come in from under it on rows apart, set once
         // the mechanics' lines out of its east side are (`low`).
         const overs = [...byActor].filter(([, defs]) => !defs.every((t) => t.below));
         const unders = [...byActor].filter(([, defs]) => defs.every((t) => t.below));
@@ -1256,7 +1256,7 @@ export function railShapeFrame(
         // Its name below the middle, clear of a settings line under `to`;
         // a wheel's beside the loop on the side of the holding it goes to,
         // over that holding's name where the holding is the lower, on a line
-        // of its own under the upper holding's words where it is the upper.
+        // apart under the upper holding's words where it is the upper.
         const up = s.y < o.y ? s : o;
         const ny = !w
           ? (y0 + y1) / 2 + 6
