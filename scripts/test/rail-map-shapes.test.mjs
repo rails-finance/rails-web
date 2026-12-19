@@ -672,15 +672,17 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     assert.deepEqual(view.rates, []);
   });
 
-  test(`${f.key}: a split route shows no name between its rails`, () => {
+  // The lower rail's word stands over it, so between the two; no other.
+  test(`${f.key}: a split route shows no name between its rails but the lower rail's`, () => {
     for (const t of view.tracks.filter((x) => x.of)) {
       const pair = view.tracks.filter((x) => x.of === t.of);
       const ys = pair.map((x) => x.points[2][1]);
       const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
+      const lower = pair.find((x) => x.points[2][1] === hi).select;
       const [x0, x1] = [t.points[2][0], t.points[3][0]];
       for (const w of view.texts)
         assert.ok(
-          !(w.at[1] > lo && w.at[1] < hi && w.at[0] >= x0 && w.at[0] <= x1),
+          w.select === lower || !(w.at[1] > lo && w.at[1] < hi && w.at[0] >= x0 && w.at[0] <= x1),
           `"${w.text}" between the rails of ${t.of}`,
         );
       assert.ok(!view.texts.some((w) => w.select === t.of), `${t.of}: no name of its own on the map`);
@@ -1258,6 +1260,72 @@ for (const f of RAIL_SHAPE_FIXTURES) {
   });
 }
 
+// ── A line's name above its line (Miles, 19 Dec 2026) ──
+// Every name of a line (a route, a rail, a service line, a third party's,
+// a mechanic's flow, an act's, a window's) sits above the line it names:
+// at its x the label's foot is no lower than the line's stroke centre plus
+// its half width. A name beside an upright stretch, which no level or
+// slanted stretch of its line passes under, has no line at its x and is
+// left to the clash tests.
+/** The line's y at `x` on each stretch of `points` that spans it. */
+function ysAt(points, x) {
+  const out = [];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    if (a[0] === b[0]) continue;
+    const [lo, hi] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+    if (x < lo || x > hi) continue;
+    out.push(a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]));
+  }
+  return out;
+}
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const { view, windows } = railShapeLayout(f.facts);
+  test(`${f.key}: every line's name sits above its line at any zoom from the floor to the cap`, () => {
+    const caps = new Set(view.texts.filter((t) => t.kind === "caps").map((t) => t.text));
+    const misses = new Map();
+    let checked = 0;
+    for (const z of ZOOMS) {
+      const k = 1 / Math.sqrt(z);
+      const KM = Math.max(1, k);
+      // Each named line's stretches, each with its stroke's half width.
+      const lines = new Map();
+      const add = (sel, points, hw) => lines.set(sel, [...(lines.get(sel) ?? []), { points, hw }]);
+      for (const t of view.tracks) {
+        const hw = t.strands
+          ? Math.max(...t.strands.map((s) => Math.abs(s.offset))) + Math.max(4, 4 * k) / 2
+          : (4 * KM) / 2;
+        add(t.select, t.points, hw);
+      }
+      for (const l of view.lanes) if (!l.hitOnly) add(l.select, l.points, ((l.thin ? 2 : 5) * k) / 2);
+      for (const b of labelBoxes(view, windows, z)) {
+        if (b.kind !== "label" || !b.sel || caps.has(b.text) || !lines.has(b.sel)) continue;
+        if (view.stations.some((s) => s.select === b.sel && s.label === b.text)) continue;
+        const cy = (b.y0 + b.y1) / 2;
+        const cx = (b.x0 + b.x1) / 2;
+        // The line under (or nearest) the label, sampled across its width.
+        let best = null;
+        for (const { points, hw } of lines.get(b.sel))
+          for (const x of [b.x0, cx, b.x1])
+            for (const y of ysAt(points, x)) if (!best || Math.abs(y - cy) < Math.abs(best.y - cy)) best = { y, hw, x };
+        if (!best) continue;
+        checked++;
+        if (b.y1 > best.y + best.hw + 1e-6) {
+          const key = `"${b.text}" (${b.sel})`;
+          if (!misses.has(key))
+            misses.set(key, `foot ${b.y1.toFixed(1)} under its line at ${best.y.toFixed(1)}, z ${z}`);
+        }
+      }
+    }
+    assert.ok(checked > 0, "no line's name was checked");
+    assert.deepEqual(
+      [...misses].map(([key, at]) => `${key}: ${at}`),
+      [],
+    );
+  });
+}
+
 // ── Room for assets by the nucleus (Miles, 18 Dec 2026) ──
 // Every line that meets a position's station or wheel has room, on its
 // first level or upright run out of it, for an asset's icon (two side by
@@ -1614,7 +1682,7 @@ test("pooled lending: the liquidation's line comes into the wheel once, from und
     assert.ok(borrow.points.at(-2)[1] > acc.at[1]);
     assert.equal(taps[0].label, "seized and repaid");
   }
-  // Its name under its row, clear of the mechanics' lines over it.
+  // Its name over its row, as every line's.
   const hit = view.lanes.find((l) => l.select === "hit:liquidator:core" && l.id.startsWith("tap:"));
-  assert.ok(hit.labelAt[1] > hit.points[1][1]);
+  assert.ok(hit.labelAt[1] < hit.points[1][1]);
 });

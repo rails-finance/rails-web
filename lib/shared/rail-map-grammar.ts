@@ -57,7 +57,7 @@ export const RAIL_MAP_GRAMMAR = {
   /** A service line (standard section 3): a station's settings line on a
    *  row `row` under the station, meeting its node at 45 degrees; a
    *  dedicated line (Liquity's liquidation reserve) `row` under the band's
-   *  last row; each line's name `label` under it. */
+   *  last row; each line's name `label` over it. */
   service: { row: 64, label: 11 },
   /** A wheel (standard section 3, the wheel): one station's hole `r` in
    *  radius, centred on the station column; an account's holdings a row
@@ -90,9 +90,10 @@ export const RAIL_MAP_GRAMMAR = {
    *  centred on the station's row (an account's middle). Its pills span the
    *  rows they serve, from `top` above the highest to `foot` under the
    *  lowest, `gap` between one pill and the next; a protocol pill under
-   *  `mark` tall draws no mark. A line's name the window places
-   *  stands `caption` under the line and `inset` short of the turn it ends
-   *  at; a name taken as `letter` a letter wide and `line` tall. */
+   *  `mark` tall draws no mark. A line's name the window places (and a
+   *  mechanic's flow's own) stands `caption` over the line (Miles, 19 Dec
+   *  2026: "line names above the lines") and `inset` short of the turn it
+   *  ends at; a name taken as `letter` a letter wide and `line` tall. */
   /** The full map's zoom range: never smaller than `min`, never larger than
    *  `max` (Miles, 18 Dec 2026: "stop the zoom from getting too small, so it
    *  fixes at a certain level of small and the same getting larger"). It
@@ -107,10 +108,10 @@ export const RAIL_MAP_GRAMMAR = {
     at: 0.708,
     pad: 32,
     top: 36,
-    foot: 40,
+    foot: 32,
     gap: 12,
     mark: 56,
-    caption: 13,
+    caption: 9,
     inset: 6,
     letter: 6.5,
     line: 14,

@@ -111,8 +111,7 @@ const DX = WALL_X + G.hub.wall + G.hub.wallGap;
 /** Where every line from the wallet starts, before the move: the wallet
  *  bar's east edge. */
 const WEST = BAR_E - DX;
-/** A yield's return under its row, clear of the caption under the row's
- *  line. */
+/** A yield's return under its row, clear of the row's line and icons. */
 const UNDER = 26;
 /** A route between two stations: its upright this far west of the column. */
 const BACK = 34;
@@ -167,18 +166,11 @@ const NAME_H = F.nameH;
  *  `wheelR`: the hole, never under a station's radius, then two rings and a
  *  station's white). */
 const rimAt = (half: number) => Math.max(half, G.station.r * F.km) + (2 * G.station.ring + G.station.r) * F.km;
-/** A route's words: under its line (or over or under a split route's rail)
- *  by its line's half width and half the word, so the word sits beside the
- *  line. */
-const WORD = Math.ceil(N.pair + N.caption / 2) + 1;
-const WORD_UNDER = WORD;
-const WORD_OVER = WORD;
-/** A service line's name under it, by the same rule. */
+/** A route's words: over its line (or a split route's rail) by its line's
+ *  half width and half the word, so the word sits beside the line. */
+const WORD_OVER = Math.ceil(N.pair + N.caption / 2) + 1;
+/** A service line's name over it, by the same rule. */
 const SERVICE_WORD = Math.max(G.service.label, Math.ceil(N.thin + N.caption / 2) + 1);
-/** The room a crossing's icons can take east of the first one's centre:
- *  `most - 1` icons and the "+N" pill, which grows as a station does, then
- *  the gap. */
-const ICONS_ROOM = (G.crossing.most - 1) * G.crossing.step + G.crossing.morePast + (G.crossing.more / 2) * N.km + N.gap;
 /** A split route's rails' centres off its row. */
 const APART = G.split.gap / 2 + G.stroke.strand / 2;
 /** How far a station's name rises where a split route comes into it, so
@@ -237,9 +229,9 @@ const ICON_LIFT = Math.max(
 );
 /** How far over its row a station's settings line runs (standard section
  *  3, where third parties sit): over its route's upper rail (or icons) and
- *  that rail's word, its own name under it clear of the route's icons at
- *  the crossing, from the zoom the words show at; over the rail and icons
- *  at the floor. 0 where the station has none. */
+ *  the word over it, from the zoom the words show at; over the rail and
+ *  icons at the floor. Its name stands over it. 0 where the station has
+ *  none. */
 const settingRise = (tpl: RailShapeTemplate, id: string) => {
   if (!(tpl.settings ?? []).includes(id)) return 0;
   const route = !!ownRoute(tpl, id);
@@ -248,16 +240,35 @@ const settingRise = (tpl: RailShapeTemplate, id: string) => {
   const reach = (r: typeof F) => (route ? Math.max(split ? r.strand : r.pair, (G.crossing.icon / 2) * r.km) : 0);
   return Math.ceil(
     Math.max(
-      top + reach(N) + N.gap + SERVICE_WORD + N.caption / 2,
-      split ? APART + WORD_OVER + N.caption / 2 + N.clear + N.thin : 0,
+      top + reach(N) + N.gap + N.thin,
+      route ? top + WORD_OVER + N.caption / 2 + N.clear + N.thin : 0,
       top + reach(F) + F.gap + F.thin,
     ),
   );
 };
+/** A one-line route's name: past the room its crossing's icons can take. */
+const ROUTE_NAME_X =
+  G.crossing.first +
+  (G.crossing.most - 1) * G.crossing.step +
+  G.crossing.morePast +
+  G.crossing.more / 2 +
+  G.crossing.name;
+/** Whether a station's name, from the zoom the words show at, could reach
+ *  west over its one-line route's word: the name ending as far west as any
+ *  station's does (west of a wheel's rim and a loop beside it). */
+const overWord = (tpl: RailShapeTemplate, id: string) => {
+  const r = ownRoute(tpl, id);
+  const label = tpl.slots.find((s) => s.id === id)?.label;
+  if (!r || !label || splitInto(tpl, id)) return false;
+  const west = SX - rimAt(G.wheel.r) - BACK - railShapeLabelEm(label, true) * N.name;
+  return west < ROUTE_NAME_X + railShapeLabelEm(r.label, true) * N.caption + N.clear;
+};
 /** How far a station's name rises over its row: over a split route's upper
- *  rail, else over its route's icons, and over its settings line. */
+ *  rail, else over its route's icons, and its word where the name could
+ *  reach over it; and over its settings line. */
 const liftOf = (tpl: RailShapeTemplate, id: string) => {
-  const base = splitInto(tpl, id) ? LIFT : ownRoute(tpl, id) ? Math.ceil(ICON_LIFT) : 0;
+  const word = overWord(tpl, id) ? Math.ceil(WORD_OVER + N.caption / 2 + N.clear - N.nameFoot) : 0;
+  const base = splitInto(tpl, id) ? LIFT : ownRoute(tpl, id) ? Math.max(Math.ceil(ICON_LIFT), word) : 0;
   const rise = settingRise(tpl, id);
   if (!rise) return base;
   return Math.max(base, Math.ceil(rise + Math.max(...[F, N].map((r) => r.thin + r.gap - r.nameFoot))));
@@ -266,23 +277,36 @@ const liftOf = (tpl: RailShapeTemplate, id: string) => {
  *  floor's by default). */
 const nameTop = (tpl: RailShapeTemplate, id: string, r = F) =>
   tpl.slots.find((s) => s.id === id)?.label ? r.nameFoot + r.nameH + liftOf(tpl, id) : 0;
-/** How far its route's words reach under its row, from the zoom they show at. */
-const wordFoot = (tpl: RailShapeTemplate, id: string) =>
-  ownRoute(tpl, id) ? (splitInto(tpl, id) ? APART : 0) + WORD_UNDER + N.caption / 2 : 0;
+/** How far its route's line (a split route's lower rail) and icons reach
+ *  under its row, from the zoom the words show at: its words stand over it. */
+const wordFoot = (tpl: RailShapeTemplate, id: string) => {
+  if (!ownRoute(tpl, id)) return 0;
+  const icon = (G.crossing.icon / 2) * N.km;
+  return splitInto(tpl, id) ? APART + Math.max(N.strand, icon) : Math.max(N.pair, icon);
+};
+/** How far its route's words reach over its row, from the zoom they show at. */
+const wordTop = (tpl: RailShapeTemplate, id: string) =>
+  ownRoute(tpl, id) ? (splitInto(tpl, id) ? APART : 0) + WORD_OVER + N.caption / 2 : 0;
+/** How far a station's names reach over its row from the zoom the words
+ *  show at: its own, its route's word, its settings line's name. */
+const labelTop = (tpl: RailShapeTemplate, id: string) => {
+  const rise = settingRise(tpl, id);
+  return Math.max(nameTop(tpl, id, N), wordTop(tpl, id), rise ? rise + SERVICE_WORD + N.caption / 2 : 0);
+};
 /** How far its line (a split route's lower rail) reaches under its row at
  *  the floor. */
 const lineFoot = (tpl: RailShapeTemplate, id: string) => {
   const icon = ownRoute(tpl, id) ? (G.crossing.icon / 2) * F.km : 0;
   return splitInto(tpl, id) ? APART + Math.max(F.strand, icon) : Math.max(F.pair, icon);
 };
-/** The first line under a station's row: clear of its route's words from
- *  the zoom they show at, and of its line and icons at the floor (2 px, as
- *  one label from another, so a position's window takes it with its
- *  pill). */
+/** The first line under a station's row: its name over it clear of its
+ *  route's line and icons from the zoom the words show at, and the line
+ *  clear of them at the floor (2 px, as one label from another, so a
+ *  position's window takes it with its pill). */
 const underFirst = (tpl: RailShapeTemplate, id: string) =>
-  Math.ceil(Math.max(wordFoot(tpl, id) + N.clear + N.thin, lineFoot(tpl, id) + F.clear + F.thin));
-/** One line under a station to the next: room for the upper one's name
- *  under it and an asset's icon on the lower one. */
+  Math.ceil(Math.max(wordFoot(tpl, id) + N.gap + SERVICE_WORD + N.caption / 2, lineFoot(tpl, id) + F.clear + F.thin));
+/** One line under a station to the next: room for the lower one's name
+ *  over it and an asset's icon on the upper one. */
 const UNDER_STEP = Math.max(G.service.row / 2, Math.ceil(SERVICE_WORD + N.caption / 2 + N.clear + N.thin));
 
 /** A third party's line on a band: its def, and the band's party it
@@ -468,11 +492,10 @@ function crossing(
   return end;
 }
 
-/** Where a lane's caption goes: over its longest level stretch (under it
- *  where `under`, clear of the actors' lines over a station's row), else
+/** Where a lane's caption goes: over its longest level stretch, else
  *  beside its longest upright one, in the widest gap between the rows in
  *  `rows` that it passes. */
-function captionAt(points: Pt[], rows: readonly number[] = [], under = false): { at: Pt; anchor: "start" | "middle" } {
+function captionAt(points: Pt[], rows: readonly number[] = []): { at: Pt; anchor: "start" | "middle" } {
   let best = 0;
   let len = -1;
   for (let i = 1; i < points.length; i++) {
@@ -483,7 +506,7 @@ function captionAt(points: Pt[], rows: readonly number[] = [], under = false): {
     }
   }
   const [a, b] = [points[best - 1], points[best]];
-  if (a[1] === b[1]) return { at: [(a[0] + b[0]) / 2, a[1] + (under ? 13 : -9)], anchor: "middle" };
+  if (a[1] === b[1]) return { at: [(a[0] + b[0]) / 2, a[1] - 9], anchor: "middle" };
   const [lo, hi] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
   const stops = [lo, ...rows.filter((y) => y > lo && y < hi), hi].sort((x, y) => x - y);
   let mid = (lo + hi) / 2;
@@ -536,7 +559,7 @@ export function railShapeEnters(box: { x: number; y: number; w: number; h: numbe
   return false;
 }
 
-/** Where a window names a line it holds: under the longest level run of the
+/** Where a window names a line it holds: over the longest level run of the
  *  line inside the window, short of the turn the run ends at (centred where
  *  it ends at none); else beside its longest upright run. Null where no run
  *  takes the name. */
@@ -559,7 +582,7 @@ function nameIn(
       const east = a[0] > b[0] ? [a, i - 1] : [b, i];
       const west = a[0] > b[0] ? [b, i] : [a, i - 1];
       const inner = (pt: [Pt, number]) => pt[1] > 0 && pt[1] < points.length - 1 && pt[0][0] >= x0 && pt[0][0] <= x1;
-      const y = a[1] + W.caption;
+      const y = a[1] - W.caption;
       const at: { at: Pt; anchor: "start" | "middle" | "end" } = inner(east as [Pt, number])
         ? { at: [hi - W.inset, y], anchor: "end" }
         : inner(west as [Pt, number])
@@ -654,15 +677,15 @@ export function railShapeFrame(
       const wheelDefs = wheelsOf(tpl);
       const wheelOfSlot = (id: string) => wheelDefs.find((w) => w.slots.includes(id));
       // One holding of a wheel to the next: a wheel step, or room for the
-      // first's words, a route between the two on a line of its own, and
-      // the next one's name from the zoom the words show at; and for the
+      // first's line and icons, a route between the two on a line of its
+      // own, and the next one's names from the zoom the words show at; and for the
       // first's line and the next one's name at the floor.
       const holdStep = (wd: { slots: string[] }, i: number) => {
         const [a, b] = [wd.slots[i], wd.slots[i + 1]];
         const back = tpl.routes.some((r) => r.back && [r.to, r.back].includes(a) && [r.to, r.back].includes(b));
         return Math.max(
           Math.min(G.wheel.gap, G.wheel.span / (wd.slots.length - 1)),
-          wordFoot(tpl, a) + N.clear + (back ? N.caption + N.clear : 0) + nameTop(tpl, b, N),
+          wordFoot(tpl, a) + N.clear + (back ? N.caption + N.clear : 0) + labelTop(tpl, b),
           lineFoot(tpl, a) + F.gap + nameTop(tpl, b),
         );
       };
@@ -686,30 +709,31 @@ export function railShapeFrame(
       // next row's window takes none of this row's lines and this row's
       // window none of the next row's (standard section 3, the cut-outs).
       const posOf = (id: string) => (tpl.positions ?? []).findIndex((p) => p.slots.includes(id));
-      // Never under the room a row's words (or its service lines' names)
-      // and the next row's name take from the zoom the words show at, nor
+      // Never under the room a row's line and icons (or its service lines)
+      // and the next row's names over it take from the zoom the words show at, nor
       // under the room its lines (its station, a lone wheel's rim) and the
       // next row's name take at the floor.
       const step = (i: number, below: number) => {
         const next = tpl.slots[i + 1];
         const id = tpl.slots[i].id;
         const wd = wheelOfSlot(id);
-        const foot = Math.max(wordFoot(tpl, id), below ? below + SERVICE_WORD + N.caption / 2 : 0);
+        const foot = Math.max(wordFoot(tpl, id), below ? below + N.thin : 0);
         const mark = Math.max(
           lineFoot(tpl, id),
           wd && wd.slots.length === 1 ? rimAt(G.wheel.r) : (G.station.r + G.station.ring / 2) * F.km,
           below ? below + F.thin : 0,
         );
-        const room = next
-          ? Math.max(foot + N.clear + nameTop(tpl, next.id, N), mark + F.gap + nameTop(tpl, next.id))
-          : 0;
+        const room = next ? Math.max(foot + N.clear + labelTop(tpl, next.id), mark + F.gap + nameTop(tpl, next.id)) : 0;
         const [a, z] = [posOf(tpl.slots[i].id), next ? posOf(next.id) : -1];
         if (a < 0 || z < 0 || a === z) return Math.max(B.row + below, room);
         return Math.max(B.row + below, room, G.window.h / 2 + Math.max(below + 24, above(next.id)));
       };
       // The first row under the band's name, its own name clear of it at
       // the floor.
-      const first = Math.max(B.first, B.head + 12 + HOLDER / 2 + CLEAR + nameTop(tpl, tpl.slots[0].id));
+      const first = Math.max(
+        B.first,
+        B.head + 12 + HOLDER / 2 + CLEAR + Math.max(nameTop(tpl, tpl.slots[0].id), labelTop(tpl, tpl.slots[0].id)),
+      );
       // The same between two bands' windows: the band starts low enough that
       // the last window takes none of its lines, and its window none of the
       // last band's.
@@ -867,11 +891,19 @@ export function railShapeFrame(
         });
       // A wheel's actors' lines from under it: a tap rise apart, the first
       // a tap rise under its rim and under the lowest of its mechanics'
-      // lines out of its east side, clear of that line's name.
+      // lines out of its east side. Those from over it rise, where they
+      // must, so the highest of those lines' names stands clear under them.
+      // (A cased act's line is the widest over it: its half width at the
+      // near zoom.)
+      const fanWord = G.window.caption + N.caption / 2 + N.gap + G.stroke.cased.w / Math.sqrt(G.zoom.near) / 2;
       for (const w of wheels) {
-        const out = [...fan.values()].filter((e) => e.node === w.c).map((e) => e.at[1] + G.window.caption);
+        const out = [...fan.values()].filter((e) => e.node === w.c).map((e) => e.at[1]);
         const low = Math.max(w.c[1] + w.R, ...out);
         w.taps.filter((t) => t.below).forEach((t, j) => (t.ty = low + G.tap.rise * (j + 1)));
+        const overs = w.taps.filter((t) => !t.below);
+        if (!out.length || !overs.length) continue;
+        const short = Math.max(...overs.map((t) => t.ty)) - (Math.min(...out) - Math.ceil(fanWord));
+        if (short > 0) overs.forEach((t) => (t.ty -= short));
       }
       const underFoot = Math.max(0, ...wheels.flatMap((w) => w.taps.filter((t) => t.below).map((t) => t.ty)));
       // The mechanics east of every window (rule 9, packed west): the first
@@ -1074,7 +1106,7 @@ export function railShapeFrame(
   const walletEnds: { y: number; band: string; select: string; circle?: false }[] = [];
   /** A route's name: past the room its crossing's icons can take. */
   const X = G.crossing;
-  const NAME_X = X.first + (X.most - 1) * X.step + X.morePast + X.more / 2 + X.name;
+  const NAME_X = ROUTE_NAME_X;
 
   for (const h of headings) texts.push({ text: h.text, at: [0, h.y], anchor: "start", group: null, kind: "caps" });
 
@@ -1256,7 +1288,7 @@ export function railShapeFrame(
         // Its name below the middle, clear of a settings line under `to`;
         // a wheel's beside the loop on the side of the holding it goes to,
         // over that holding's name where the holding is the lower, on a line
-        // apart under the upper holding's words where it is the upper.
+        // apart under the upper holding's line where it is the upper.
         const up = s.y < o.y ? s : o;
         const ny = !w
           ? (y0 + y1) / 2 + 6
@@ -1315,6 +1347,11 @@ export function railShapeFrame(
           ...dot,
           ...held,
         });
+        // Each rail's word over it, both just past the icons the rails
+        // carry, so the lower rail's ends short of its bend back up.
+        const from = xj + P.bend + P.icon;
+        const words: { text: string; at: Pt; select: string; lit: boolean; side: RailStrandSide }[] = [];
+        let iconsEnd = from - X.icon / 2 - X.name;
         for (const st of both) {
           const side = st.side;
           const list = rt.assets?.[side] ?? [];
@@ -1340,27 +1377,23 @@ export function railShapeFrame(
             strands: [{ side, offset: 0 }],
             ...dot,
           });
-          if (lit)
-            crossing(icons, { own: list }, [], yc, {
-              select: rsel,
-              group: g,
-              label: `${r.label} ${side}`,
-              from: xj + P.bend + P.icon,
-            });
-          // Its name past the room its icons can take at the floor, over
-          // the upper rail and under the lower.
+          const end = lit
+            ? crossing(icons, { own: list }, [], yc, { select: rsel, group: g, label: `${r.label} ${side}`, from })
+            : null;
+          if (end != null) iconsEnd = Math.max(iconsEnd, end);
           const word = r.rails?.[side];
-          if (word)
-            texts.push({
-              text: word,
-              at: [xj + P.bend + P.icon + ICONS_ROOM, st.offset < 0 ? yc - WORD_OVER : yc + WORD_UNDER],
-              anchor: "start",
-              group: g,
-              select: rsel,
-              near: true,
-              ...(lit ? { ink: side } : {}),
-            });
+          if (word) words.push({ text: word, at: [0, yc - WORD_OVER], select: rsel, lit, side });
         }
+        for (const w of words)
+          texts.push({
+            text: w.text,
+            at: [iconsEnd + X.name, w.at[1]],
+            anchor: "start",
+            group: g,
+            select: w.select,
+            near: true,
+            ...(w.lit ? { ink: w.side } : {}),
+          });
         // The flush stretches over the rails, so a rail's end under its
         // strand shows no cap where the two take different inks.
         tracks.push(...tracks.splice(flushAt, 2));
@@ -1386,7 +1419,7 @@ export function railShapeFrame(
       const ink = state === "used" && r.sides.length === 1 ? { ink: r.sides[0] } : {};
       texts.push({
         text: r.label,
-        at: [NAME_X, s.y + WORD_UNDER],
+        at: [NAME_X, s.y - WORD_OVER],
         anchor: "start",
         group: g,
         select,
@@ -1439,7 +1472,7 @@ export function railShapeFrame(
         way: "two",
         thin: true,
         label: "Settings",
-        labelAt: [C.pip - 6, ys + SERVICE_WORD],
+        labelAt: [C.pip - 6, ys - SERVICE_WORD],
         anchor: "start",
         labelNear: true,
         ...(accountOf(s.slot.id) ? { via: stationSel(s.slot.id) } : {}),
@@ -1483,7 +1516,7 @@ export function railShapeFrame(
           thin: true,
           ...(counted ? {} : { dotted: true as const }),
           label: pa.def.label,
-          labelAt: [C.pip - 6, yp + SERVICE_WORD],
+          labelAt: [C.pip - 6, yp - SERVICE_WORD],
           anchor: "start",
           labelNear: true,
           via: stationSel(s.slot.id),
@@ -1540,7 +1573,7 @@ export function railShapeFrame(
         way: "two",
         thin: true,
         label: sv.label,
-        labelAt: [C.pip - 6, yr + SERVICE_WORD],
+        labelAt: [C.pip - 6, yr - SERVICE_WORD],
         anchor: "start",
         labelNear: true,
       });
@@ -1685,17 +1718,17 @@ export function railShapeFrame(
       // trunks it crosses.
       const cap =
         "trunk" in f.to && p
-          ? { at: [p[0] + G.window.inset, p[1] + G.window.caption] as Pt, anchor: "start" as const }
+          ? { at: [p[0] + G.window.inset + 8, p[1] - G.window.caption] as Pt, anchor: "start" as const }
           : fa || fz
             ? // On its fan stretch, near the station, so a window holds it.
               {
                 at: [
                   Math.max((fa ?? fz)!.at[0], (fa ?? fz)!.node[0] + (fa ?? fz)!.r) + G.window.inset + 8,
-                  (fa ?? fz)!.at[1] + G.window.caption,
+                  (fa ?? fz)!.at[1] - G.window.caption,
                 ] as Pt,
                 anchor: "start" as const,
               }
-            : captionAt(points, rows, true);
+            : captionAt(points, rows);
       if (f.dotted) {
         // Rails cannot see it: a dotted line (decision 0075 point 6).
         tracks.push({
@@ -1852,7 +1885,7 @@ export function railShapeFrame(
           label,
           // Under its row where it comes in from under the wheel, clear of
           // the mechanics' lines over it.
-          labelAt: [wt.x + 8, wt.below ? wt.ty + G.window.caption : wt.ty - 9],
+          labelAt: [wt.x + 8, wt.ty - 9],
           anchor: "start",
           labelNear: true,
           ...(n ? { via: `station:trunk:${trunk}`, labelInk: TONE[wt.actor] } : {}),
@@ -1971,7 +2004,7 @@ export function railShapeFrame(
       crossing(icons, r.assets, [], ry, { select: "route:redeem", group: "redeem", label: "Redeem" });
     texts.push({
       text: "Redeem",
-      at: [NAME_X, ry + WORD_UNDER],
+      at: [NAME_X, ry - WORD_OVER],
       anchor: "start",
       group: null,
       select: "route:redeem",
