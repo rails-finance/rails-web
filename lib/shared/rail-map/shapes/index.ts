@@ -9,14 +9,22 @@ import { railPooledTemplate } from "./pooled-lending";
 import { railIsolatedTemplate } from "./isolated-markets";
 import { railVaultsTemplate } from "./savings-vaults";
 import { railSwapsTemplate } from "./swaps";
+import { railShapeLineWords } from "./line-words";
 import type { RailShapeFacts, RailShapeKind } from "./types";
 
+/** A shape's template, its lines named in the band's words where it gives
+ *  them. */
+const worded =
+  (fn: RailShapeTemplateFn): RailShapeTemplateFn =>
+  (band, section) =>
+    railShapeLineWords(fn(band, section), band.lines);
+
 export const RAIL_SHAPE_TEMPLATES: Record<RailShapeKind, RailShapeTemplateFn> = {
-  cdp: railCdpTemplate,
-  pooled: railPooledTemplate,
-  isolated: railIsolatedTemplate,
-  vaults: railVaultsTemplate,
-  swaps: railSwapsTemplate,
+  cdp: worded(railCdpTemplate),
+  pooled: worded(railPooledTemplate),
+  isolated: worded(railIsolatedTemplate),
+  vaults: worded(railVaultsTemplate),
+  swaps: worded(railSwapsTemplate),
 };
 
 /** The one map's drawing for `facts`, each position's window and the

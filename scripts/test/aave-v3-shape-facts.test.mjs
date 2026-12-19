@@ -9,17 +9,28 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
 
+// The facts read the strings file's map words: a content .yaml parsed as the
+// app's loader parses it (scripts/yaml-loader.cjs).
 const hooks = `
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+const LOADER = ${JSON.stringify(new URL("../yaml-loader.cjs", import.meta.url).href)};
 export async function resolve(specifier, context, next) {
-  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+  if (specifier.startsWith(".") && !/\\.([cm]?[jt]sx?|yaml)$/.test(specifier) && context.parentURL) {
     for (const tail of [".ts", "/index.ts"]) {
       const url = new URL(specifier + tail, context.parentURL).href;
       if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
     }
   }
   return next(specifier, context);
+}
+export async function load(url, context, next) {
+  if (url.startsWith("file:") && url.endsWith(".yaml")) {
+    const { toModule } = createRequire(LOADER)(fileURLToPath(LOADER));
+    return { format: "module", source: toModule(readFileSync(new URL(url), "utf8")), shortCircuit: true };
+  }
+  return next(url, context);
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
@@ -200,6 +211,19 @@ test("shape facts: the map draws them, the liquidator's act and the credit deleg
   assert.equal(lane("party:credit-delegate:prime").look, "idle");
   assert.equal(lane("setting:supply:core").look, "lane");
   assert.equal(lane("setting:supply:prime").look, "idle");
+});
+
+test("shape facts: the liquidation and the borrow interest carry Aave's words from the strings file", () => {
+  const { view } = railShapeLayout(build("sample").facts);
+  for (const b of ["core", "prime"]) {
+    const tap = view.lanes.find((l) => l.id.startsWith("tap:liquidator:") && l.group === b);
+    assert.equal(tap.label, "liquidation", b);
+  }
+  const interest = view.lanes.find((l) => l.id.startsWith("interest:") && l.group === "core");
+  assert.equal(interest?.label, "borrow interest");
+  // The lines Aave names as the shape does keep the shape's names.
+  const rf = view.lanes.find((l) => l.id.startsWith("reserve-factor:") && l.group === "core");
+  assert.equal(rf.label, "reserve factor");
 });
 
 /** Every event kind the lines map, in each form it takes. */

@@ -404,6 +404,19 @@ page_words:
   description_seamless: |-
     One transaction from the Seamless account {account}, on {day}.
 
+# The one map's line names in Aave's words (rails-ops
+# standards/rail-map-shapes.md section 6), lowercase as every act and service
+# line's name. Read by lib/aave-v3/rail-shape-facts.ts, which keys each to the
+# shape's line; a line named nowhere here keeps the shape's name.
+map_words:
+  # The liquidator's line into the account: liquidationCall seizes the
+  # collateral and repays the debt in one call.
+  liquidation: |-
+    liquidation
+  # The interest the debt accrues, from Debt to the split.
+  borrow_interest: |-
+    borrow interest
+
 position_words:
   heading_holdings: |-
     Holdings

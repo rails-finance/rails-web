@@ -98,6 +98,12 @@ export interface RailShapeBand {
   unread?: string[];
   /** Station names in the protocol's words, by slot id ("Troves"). */
   words?: Record<string, string>;
+  /** Line names in the protocol's words, by line id: `route:<kind>`,
+   *  `rail:<kind>:<side>`, `flow:<id>`, `service:<kind>`,
+   *  `service:<kind>:act`, `tap:<actor>:<slot>`, `party:<role>`. A line with
+   *  no word keeps the shape's name (`railShapeLineWords`). A wheel's actor
+   *  line joins its taps' names, each once. */
+  lines?: Record<string, string>;
 }
 
 /** A trunk the deployment has: a shared station drawn once east of the

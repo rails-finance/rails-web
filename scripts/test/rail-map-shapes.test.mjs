@@ -1666,6 +1666,56 @@ test("pooled lending: the interest the debt owes and the interest earned are two
   assert.equal(rf.points.at(-1)[0], treasury.at[0]);
 });
 
+test("line words: a band's word names its line, and a line with no word keeps the shape's name", () => {
+  const fx = RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts;
+  const s = fx.sections[0];
+  const plain = RAIL_SHAPE_TEMPLATES.pooled(s.bands[0], s);
+  const lines = {
+    "tap:liquidator:supply": "liquidation",
+    "tap:liquidator:debt": "liquidation",
+    "flow:interest": "borrow interest",
+    "route:repay-atokens": "repayWithATokens",
+    "rail:borrow:debt": "Borrowed",
+    "party:Credit delegate": "Delegatee",
+  };
+  const worded = RAIL_SHAPE_TEMPLATES.pooled({ ...s.bands[0], lines }, s);
+  assert.deepEqual(
+    worded.taps.map((t) => t.label),
+    ["liquidation", "liquidation"],
+  );
+  const flow = (tpl, id) => tpl.flows.find((f) => f.id === id).label;
+  assert.equal(flow(worded, "interest"), "borrow interest");
+  assert.equal(flow(worded, "reserve-factor"), flow(plain, "reserve-factor"));
+  assert.equal(worded.routes.find((r) => r.kind === "repay-atokens").label, "repayWithATokens");
+  assert.deepEqual(worded.routes.find((r) => r.kind === "borrow").rails, {
+    collateral: "Collateral",
+    debt: "Borrowed",
+  });
+  assert.equal(worded.parties[0].label, "Delegatee");
+  // Absent words, the template as written.
+  assert.deepEqual(
+    plain.taps.map((t) => t.label),
+    ["seized", "repaid"],
+  );
+  assert.equal(flow(plain, "interest"), "interest owed");
+  // The wheel's one line carries the shared word once.
+  const view = railShapeMap({
+    ...fx,
+    sections: [{ ...s, bands: s.bands.map((b) => ({ ...b, lines })) }],
+  });
+  const tap = view.lanes.find((l) => l.id.startsWith("tap:liquidator:") && l.group === "core");
+  assert.equal(tap.label, "liquidation");
+  // A CDP band's word for its offset flow and its service act.
+  const cdp = RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts.sections[0];
+  const c = RAIL_SHAPE_TEMPLATES.cdp(
+    { ...cdp.bands[0], lines: { "flow:offset": "offsets", "service:reserve:act": "gas comp" } },
+    cdp,
+  );
+  assert.equal(flow(c, "offset"), "offsets");
+  assert.equal(c.services[0].act.label, "gas comp");
+  assert.equal(RAIL_SHAPE_TEMPLATES.cdp(cdp.bands[0], cdp).services[0].act.label, "gas compensation");
+});
+
 test("pooled lending: the liquidation's line comes into the wheel once, from under it, on the collateral's side", () => {
   const view = pooledView();
   const rim = RAIL_MAP_GRAMMAR.wheel.r + 2 * RAIL_MAP_GRAMMAR.station.ring + RAIL_MAP_GRAMMAR.station.r;
