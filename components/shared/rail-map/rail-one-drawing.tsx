@@ -949,6 +949,7 @@ export function Drawing({
                     strokeLinecap={cap}
                     style={{ strokeWidth: `max(${RAIL_STRAND.w}px, calc(${RAIL_STRAND.w}px * var(--one-k)))` }}
                     data-one-strand={s.side}
+                    {...(t.sided && !("data-on" in part(`${t.select}#${s.side}`)) ? { "data-one-dim": "" } : {})}
                   />
                 ))
               ) : (

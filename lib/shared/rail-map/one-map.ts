@@ -65,6 +65,11 @@ export interface RailOneTrack extends RailTrack {
    *  section 3): the select of the flush stretch it splits from, so
    *  whatever lights that stretch lights it (`railOneLit`). */
   of?: string;
+  /** A split route's flush stretch whose strands light apart: each strand
+   *  is a part of its own, `<select>#<side>`, so pressing one rail lights
+   *  that rail's strand here and mutes the other (`railOneLit`). Unset, the
+   *  stretch lights whole. */
+  sided?: true;
   /** A holding it serves inside a wheel, where its end was re-aimed off
    *  that holding's stop to the wheel's centre: choosing the holding lights
    *  it and its far end (`railOneLit`). */
@@ -596,8 +601,9 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
  *  circles or serving it through a trunk or a wheel (`via`), a route's pip and number
  *  with it, the third parties' symbols after its name, and the stations, or
  *  the address's hub, at those lines' far ends. A chosen third party lights its station. A split
- *  route's rails (`of`) light with their flush stretch, chosen or lit. Empty for any other
- *  selection. */
+ *  route's rails (`of`) light with their flush stretch, chosen or lit; a sided stretch's
+ *  strands (`<select>#<side>`) light with it, and a chosen rail its side's strand alone.
+ *  Empty for any other selection. */
 export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
   const party = view.parties.find((p) => `party:${p.id}` === sel);
@@ -629,7 +635,20 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
             .filter((x) => x.select === sel && x.shape !== "arrow")
             .flatMap((x) => (x.stops ?? [x.at]).map(key)),
         );
-  if (own.size === 0) return view.tracks.some((t) => t.of) ? rails(lit) : lit;
+  // A sided stretch's strands (`sided`): both with the stretch, chosen or
+  // lit; a chosen rail's side alone.
+  const strands = (out: Set<string>): Set<string> => {
+    const rail = view.tracks.find((t) => t.of && t.select === sel);
+    for (const t of view.tracks)
+      if (t.sided && t.strands)
+        for (const s of t.strands)
+          if (
+            rail?.of === t.select ? rail.strands?.some((r) => r.side === s.side) : t.select === sel || out.has(t.select)
+          )
+            out.add(`${t.select}#${s.side}`);
+    return out;
+  };
+  if (own.size === 0) return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
   const ends = new Map<string, string[]>();
   for (const x of view.stations)
     if (x.shape !== "arrow")
@@ -654,7 +673,7 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   // The assets' icons on a lit line, with it.
   for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
   lit.delete(sel);
-  return view.tracks.some((t) => t.of) ? rails(lit) : lit;
+  return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
 }
 
 /** A band's centre, where its card moves the map. */
