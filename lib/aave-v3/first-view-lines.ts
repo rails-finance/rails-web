@@ -3,9 +3,10 @@
 // pressed, and lights the lines its listed events moved on. The value is the
 // part's select on the pooled lending shape's map
 // (lib/shared/rail-map/shapes/, `aaveShapeFacts`): Supply's route for a
-// reserve supplied with collateral off, Borrow's Collateral rail for one
-// supplied as collateral (its collateral now, as the map draws it, so a
-// reserve's every supply event lands where its icon stands), Borrow's Debt
+// reserve supplied with collateral off or in a market with no debt,
+// Borrow's Collateral rail for one supplied as collateral where the market
+// owes (its state now, as the map draws it, so a reserve's every supply
+// event lands where its icon stands), Borrow's Debt
 // rail, repay with aTokens' U, Supply's settings line (E-Mode), the
 // credit delegate's line, the liquidator's line, and the wallet's bar for
 // aToken transfers (Other addresses stands outside the window). An event of
@@ -48,8 +49,8 @@ const SWAP: Record<string, ("supply" | "debt")[]> = {
 /** The lines event `e` of the account `owner` moved on in market `market`;
  *  none where its kind has no line. `collateral`: the market's reserves the
  *  account's supply backs borrowing with now, lowercase
- *  (`aaveCollateralKeys`); a supply of one moves on Borrow's Collateral
- *  rail. */
+ *  (`aaveCollateralKeys`, empty where the market owes nothing); a supply of
+ *  one moves on Borrow's Collateral rail, any other on Supply. */
 export function aaveEventLines(
   e: AaveLineEventFacts,
   market: string,

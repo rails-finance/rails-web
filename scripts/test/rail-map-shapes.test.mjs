@@ -1594,17 +1594,18 @@ test("a pressed rail lights its side's strand on the shared stretches and mutes 
 const pooledView = () => railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
 const iconsOn = (view, sel) => view.icons.filter((i) => i.select === sel).map((i) => i.symbol || `+${i.more}`);
 
-test("pooled lending: a reserve supplied as collateral rides Borrow's Collateral rail; one with collateral off, Supply", () => {
+test("pooled lending: where the account owes, a reserve supplied as collateral rides Borrow's Collateral rail; one with collateral off, Supply; with no debt, Supply", () => {
   const view = pooledView();
   assert.deepEqual(iconsOn(view, "route:supply:core"), ["WBTC"]);
   assert.deepEqual(iconsOn(view, "route:borrow:core:collateral"), ["WETH", "wstETH", "+2"]);
   assert.deepEqual(iconsOn(view, "route:borrow:core:debt"), ["USDC"]);
-  // Prime: collateral and no debt; Supply unused.
-  assert.deepEqual(iconsOn(view, "route:borrow:prime:collateral"), ["wstETH"]);
+  // Prime: supplied with no debt, so on Supply; Borrow unused.
+  assert.deepEqual(iconsOn(view, "route:supply:prime"), ["wstETH"]);
+  assert.deepEqual(iconsOn(view, "route:borrow:prime:collateral"), []);
   const look = (sel) => view.tracks.find((t) => t.select === sel).look;
-  assert.equal(look("route:borrow:prime:collateral"), "own");
+  assert.equal(look("route:supply:prime"), "own");
+  assert.equal(look("route:borrow:prime:collateral"), "idle");
   assert.equal(look("route:borrow:prime:debt"), "idle");
-  assert.equal(look("route:supply:prime"), "idle");
 });
 
 test("pooled lending: a debt stands on lit collateral, and the blue strand runs unbroken from the wallet into the wheel", () => {

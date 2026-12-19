@@ -48,8 +48,8 @@ const read = (dir, name) =>
 
 /** The one map's state and whole model for a rail fixture, as the page
  *  builds them (lib/aave-v3/rail-map-page.ts `aaveFamilyOneState`). */
-function build(name) {
-  const json = read("aave-v3-rail-map", name);
+function build(name, { edit = (j) => j, owes } = {}) {
+  const json = edit(read("aave-v3-rail-map", name));
   const dep = AL.AAVE_V3_RAIL;
   const answer = A.aaveRailAnswer(json);
   const delegates = {};
@@ -73,7 +73,7 @@ function build(name) {
     liquidation: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "liquidation"), ctx),
   };
   const one = O.aaveOneMapState(dep, reserves, answer, models, json.address, (m) => `/p/${m}`);
-  return { one, model: models.whole, facts: F.aaveShapeFacts(one, models.whole, { protocol: dep.id }) };
+  return { one, model: models.whole, facts: F.aaveShapeFacts(one, models.whole, { protocol: dep.id, owes }) };
 }
 const band = (facts, k) => facts.sections[0].bands.find((b) => b.key === k);
 const route = (b, kind) => b.routes.find((r) => r.kind === kind);
@@ -163,6 +163,64 @@ test("shape facts: every band with a debt has its Collateral rail lit", () => {
       assert.ok(view.icons.some((i) => i.select === `route:borrow:${b.key}:collateral`));
     }
   }
+});
+
+const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+
+/** The sample with Core's borrowing taken out: WETH and wstETH supplied,
+ *  WETH's collateral on as the Pool turns it on at a first supply, and no
+ *  borrow, delegate or liquidation. */
+function supplyOnly(j) {
+  const own = (id) => !id.startsWith("borrow:");
+  const keep = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([id]) => own(id)));
+  return {
+    ...j,
+    route_totals: keep(j.route_totals),
+    route_ways: keep(j.route_ways),
+    signal_totals: {},
+    footpaths: [],
+    rows: j.rows.filter((r) => r.routes.every((x) => own(x.id)) && r.signals.length === 0 && !r.footpath),
+  };
+}
+
+test("shape facts: a market with no debt puts every supplied reserve on Supply; Borrow and Collateral stay muted", () => {
+  const { one, model, facts } = build("sample", { edit: supplyOnly });
+  assert.equal(F.aaveMarketOwes(one, "core"), false);
+  const weth = one.reserves.find((r) => r.market === "core" && r.symbol === "WETH");
+  assert.equal(one.collateral[weth.key]?.on, true, "WETH's collateral is on");
+  const core = band(facts, "core");
+  assert.equal(route(core, "supply").used, true);
+  assert.ok(route(core, "supply").assets.collateral.includes("WETH"));
+  assert.equal(route(core, "borrow").used, false);
+  assert.equal(route(core, "borrow").assets, undefined);
+  assert.deepEqual(F.aaveCollateralKeys(one, model), []);
+  const { view } = railShapeLayout(facts);
+  const track = (sel) => view.tracks.find((t) => t.select === sel);
+  assert.equal(track("route:supply:core").look, "own");
+  assert.notEqual(track("route:borrow:core:collateral")?.look, "own");
+  assert.notEqual(track("route:borrow:core:debt")?.look, "own");
+  // Its supply events land on Supply.
+  const backing = new Set(
+    one.reserves.filter((r) => F.aaveCollateralKeys(one, model).includes(r.key)).map((r) => r.address.toLowerCase()),
+  );
+  assert.deepEqual(EL.aaveEventLines({ eventType: "supply", reserve: WETH }, "core", OWNER, backing), [
+    "route:supply:core",
+  ]);
+});
+
+test("shape facts: the position read decides: owing, collateral on rides Collateral; collateral off, or no debt, rides Supply", () => {
+  const owing = build("sample", { owes: { core: true } }).facts;
+  const core = band(owing, "core");
+  assert.ok(route(core, "borrow").assets.collateral.includes("WETH"));
+  // wstETH's collateral is off: it rides Supply with the debt standing.
+  assert.ok(route(core, "supply").assets.collateral.includes("wstETH"));
+  assert.ok(!route(core, "borrow").assets.collateral.includes("wstETH"));
+  // Debt repaid in full: the same history with no debt puts WETH on Supply.
+  const { one, model, facts } = build("sample", { owes: { core: false } });
+  const clear = band(facts, "core");
+  assert.ok(route(clear, "supply").assets.collateral.includes("WETH"));
+  assert.ok(!(route(clear, "borrow").assets?.collateral ?? []).includes("WETH"));
+  assert.deepEqual(F.aaveCollateralKeys(one, model, { core: false }), []);
 });
 
 test("shape facts: the liquidation, the settings the model counts, the credit delegate", () => {

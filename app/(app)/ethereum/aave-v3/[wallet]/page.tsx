@@ -110,7 +110,12 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const view = positionView(sp.view, false);
   const first = !view.detail;
   const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;
-  const firstMap = first ? loadAaveAccountStrip(wallet, mapFixture, market) : undefined;
+  // The market's debt now, from its position row: the map's supply rides
+  // Collateral only where the account owes.
+  const owes = tail.position
+    ? { [market]: tail.position.status === "open" && tail.position.debtAssetCount > 0 }
+    : undefined;
+  const firstMap = first ? loadAaveAccountStrip(wallet, mapFixture, market, owes) : undefined;
   const fullHref = `/ethereum/aave-v3/${wallet}?${new URLSearchParams({
     market,
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),

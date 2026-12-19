@@ -5,15 +5,17 @@
 // `RailShapeFacts`, which the shape's layout (lib/shared/rail-map/shapes/)
 // draws. A band per market. Every fact comes from the model or the
 // deployment; what the model cannot say is left out:
-// - a reserve supplied as collateral rides Borrow's Collateral rail, a debt
-//   standing on it; one supplied with collateral off rides Supply. Which is
-//   which is each reserve's collateral now (`aaveCollateralNow`), so a
-//   reserve switched off since it backed a debt draws on Supply. Where the
-//   switches are not counted, a reserve stays on Supply, where its supply
-//   events put it;
-// - Supply is used where a reserve supplied with collateral off was;
-//   Borrow where the market's borrow line is or a collateral reserve was
-//   supplied; a crossing's icons are the reserves whose route was used,
+// - where the market owes, a reserve supplied as collateral rides Borrow's
+//   Collateral rail, a debt standing on it; one supplied with collateral off
+//   rides Supply. Which is which is each reserve's collateral now
+//   (`aaveCollateralNow`), so a reserve switched off since it backed a debt
+//   draws on Supply. Where the switches are not counted, a reserve stays on
+//   Supply, where its supply events put it. With no debt every supplied
+//   reserve rides Supply, whatever its collateral flag (the Pool turns it on
+//   at a first supply): placement follows the state at the reading
+//   (`aaveMarketOwes`);
+// - Supply is used where a reserve on Supply was supplied; Borrow where the
+//   market's borrow line is or a collateral reserve was supplied; a crossing's icons are the reserves whose route was used,
 //   borrowed on Borrow's Debt rail;
 // - repay with aTokens is used where a reserve of the market has an
 //   `atoken:<key>` route; the U carries no crossing;
@@ -69,14 +71,42 @@ function moved(r: RailRoute | undefined): string[] {
   return out;
 }
 
-/** Whether reserve `key`'s supply backs borrowing now: its latest collateral
+/** Each market's debt now, from the position read (`status` open with a
+ *  debt asset), by market key; a market it does not name is unknown. */
+export type AaveMarketDebt = Partial<Record<string, boolean>>;
+
+/** Whether the address owes in market `market` now: the position read's
+ *  answer where `owes` gives one; else false where the address never
+ *  borrowed there (no borrow of its own, no credit delegate, no
+ *  liquidation, and no gap hiding one); else unknown (null). */
+export function aaveMarketOwes(one: AaveOneMapState, market: string, owes?: AaveMarketDebt): boolean | null {
+  const read = owes?.[market];
+  if (read != null) return read;
+  if (one.gap != null) return null;
+  const rs = one.reserves.filter((r) => r.market === market);
+  const borrowed =
+    one.routes[`borrow:${market}`]?.state === "used" ||
+    rs.some((r) => one.routes[`borrow:${r.key}`]?.state === "used" || one.delegates[r.key] != null) ||
+    one.liquidations.some((l) => rs.some((r) => r.key === l.seized || r.key === l.repaid));
+  return borrowed ? null : false;
+}
+
+/** Whether reserve `key`'s supply backs borrowing now: false where its
+ *  market owes nothing (`aaveMarketOwes`); else its latest collateral
  *  switch, from the Pool's ReserveUsedAsCollateralEnabled and
  *  ReserveUsedAsCollateralDisabled logs (the answer's `marks.collateral`,
  *  read into `one.collateral`). The Pool logs the switch it turns on
  *  unasked at a first supply too, so a reserve with no switch was never
  *  collateral. Null where the switches are not counted: under a gap, or
  *  where the market's `collateral:<m>` mark is not counted. */
-export function aaveCollateralNow(one: AaveOneMapState, model: AaveShapeModel, key: string): boolean | null {
+export function aaveCollateralNow(
+  one: AaveOneMapState,
+  model: AaveShapeModel,
+  key: string,
+  owes?: AaveMarketDebt,
+): boolean | null {
+  const market = one.reserves.find((r) => r.key === key)?.market;
+  if (market != null && aaveMarketOwes(one, market, owes) === false) return false;
   if (one.gap != null) return null;
   const c = one.collateral[key];
   if (c) return c.on;
@@ -87,8 +117,8 @@ export function aaveCollateralNow(one: AaveOneMapState, model: AaveShapeModel, k
 /** The reserve keys of the address's supply that back borrowing now
  *  (`aaveCollateralNow`): the first view's lines read their supply events
  *  onto Borrow's Collateral rail. */
-export function aaveCollateralKeys(one: AaveOneMapState, model: AaveShapeModel): string[] {
-  return one.reserves.filter((r) => aaveCollateralNow(one, model, r.key) === true).map((r) => r.key);
+export function aaveCollateralKeys(one: AaveOneMapState, model: AaveShapeModel, owes?: AaveMarketDebt): string[] {
+  return one.reserves.filter((r) => aaveCollateralNow(one, model, r.key, owes) === true).map((r) => r.key);
 }
 
 const and = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
@@ -98,7 +128,9 @@ const and = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(
 export function aaveShapeFacts(
   one: AaveOneMapState,
   model: AaveShapeModel,
-  opts: { protocol: string; timeline?: string },
+  /** `owes`: each market's debt now where the position was read
+   *  (`aaveMarketOwes`). */
+  opts: { protocol: string; timeline?: string; owes?: AaveMarketDebt },
 ): RailShapeFacts {
   const dep = one.deployment;
   const gap = one.gap != null;
@@ -112,7 +144,7 @@ export function aaveShapeFacts(
     const rs = one.reserves.filter((r) => r.market === m.key);
     const symbol = (key: string | null) => rs.find((r) => r.key === key)?.symbol;
     const usedOn = (kind: string) => rs.filter((r) => one.routes[`${kind}:${r.key}`]?.state === "used");
-    const coll = (r: { key: string }) => aaveCollateralNow(one, model, r.key) === true;
+    const coll = (r: { key: string }) => aaveCollateralNow(one, model, r.key, opts.owes) === true;
     const plain = usedOn("supply")
       .filter((r) => !coll(r))
       .map((r) => r.symbol);

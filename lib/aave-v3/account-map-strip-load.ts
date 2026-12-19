@@ -19,7 +19,7 @@ import {
   type AaveOneMapState,
   type AaveOneStub,
 } from "@/lib/aave-v3/rail-one-map";
-import { aaveCollateralKeys, aaveShapeFacts } from "@/lib/aave-v3/rail-shape-facts";
+import { aaveCollateralKeys, aaveShapeFacts, type AaveMarketDebt } from "@/lib/aave-v3/rail-shape-facts";
 import { railStripView } from "@/lib/shared/rail-map/strip";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailShapeFacts } from "@/lib/shared/rail-map/shapes/types";
@@ -91,6 +91,9 @@ export async function loadAaveAccountStrip(
   wallet: string,
   fixtureName: string | null,
   market: string,
+  /** Each market's debt now where the page read its position
+   *  (`aaveMarketOwes`): with none, a market's supply rides Supply. */
+  owes?: AaveMarketDebt,
 ): Promise<AaveAccountStrip | null> {
   try {
     const { read, fixture } = await readStripRail(wallet, fixtureName);
@@ -100,14 +103,14 @@ export async function loadAaveAccountStrip(
     const used = one.reserves
       .filter((r) => one.used[r.key])
       .map((r) => ({ key: r.key, market: r.market, address: r.address, symbol: r.symbol }));
-    const backing = new Set(aaveCollateralKeys(one, state.model));
+    const backing = new Set(aaveCollateralKeys(one, state.model, owes));
     const collateral = one.reserves
       .filter((r) => backing.has(r.key))
       .map((r) => ({ market: r.market, address: r.address.toLowerCase() }));
     const cut = oneMarket(wallet, one, market, fixture);
     return {
       still: railStripView(aaveOneMapView(cut.one, { stubs: cut.stubs })),
-      facts: aaveShapeFacts(one, state.model, { protocol: one.deployment.id }),
+      facts: aaveShapeFacts(one, state.model, { protocol: one.deployment.id, owes }),
       used,
       collateral,
       deployment: { id: one.deployment.id, name: one.deployment.name },

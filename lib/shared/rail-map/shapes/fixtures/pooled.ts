@@ -1,8 +1,8 @@
 // The pooled lending shape's fixture: a made-up Aave V3 wallet in two
 // markets: in Core four reserves supplied as collateral under a USDC debt,
 // WBTC supplied with collateral off, E-Mode on, a credit delegate and a
-// liquidation; in Prime wstETH supplied as collateral and no debt. Pure, and
-// imports only types.
+// liquidation; in Prime wstETH supplied and no debt, so it rides Supply.
+// Pure, and imports only types.
 
 import type { RailShapeFixture } from "./fixture";
 
@@ -10,7 +10,7 @@ export const POOLED_FIXTURE: RailShapeFixture = {
   key: "pooled",
   name: "Pooled lending · Aave V3",
   words:
-    "Two markets; in Core WETH, wstETH, USDC and LINK supplied as collateral under a USDC debt, WBTC switched off as collateral, E-Mode on, a credit delegate and a liquidation; wstETH supplied as collateral in Prime.",
+    "Two markets; in Core WETH, wstETH, USDC and LINK supplied as collateral under a USDC debt, WBTC switched off as collateral, E-Mode on, a credit delegate and a liquidation; wstETH supplied in Prime, with no debt.",
   address: "0x9630000000000000000000000000000000000002",
   facts: {
     protocol: "aave-v3",
@@ -63,8 +63,8 @@ export const POOLED_FIXTURE: RailShapeFixture = {
             name: "Prime",
             used: true,
             routes: [
-              { kind: "supply", used: false },
-              { kind: "borrow", used: true, assets: { collateral: ["wstETH"] } },
+              { kind: "supply", used: true, assets: { collateral: ["wstETH"] } },
+              { kind: "borrow", used: false },
               { kind: "repay-atokens", used: false },
             ],
             marks: [{ setting: "E-Mode", station: "supply", on: false }],
@@ -82,10 +82,10 @@ export const POOLED_FIXTURE: RailShapeFixture = {
   answer: {
     holds: [
       "WETH, wstETH, USDC and LINK as collateral under a USDC debt, and WBTC supplied with collateral off, in Core",
-      "wstETH as collateral in Prime",
+      "wstETH supplied in Prime, with no debt",
     ],
     did: [
-      "supplied WETH, wstETH, USDC and LINK as collateral and WBTC in Core, and wstETH as collateral in Prime",
+      "supplied WETH, wstETH, USDC and LINK as collateral and WBTC in Core, and wstETH in Prime",
       "borrowed USDC in Core",
       "repaid USDC debt with its USDC aTokens",
       "turned E-Mode on in Core and off in Prime",
