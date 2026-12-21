@@ -602,6 +602,19 @@ export const FIRST_VIEW = {
     "absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full text-rb-500 transition-colors hover:bg-black hover:text-white focus-ring",
 } as const;
 
+/** The first view summary's history, sentence by sentence: each inner list
+ *  is one sentence and the facts it joins, in order. The history comes
+ *  first and the paragraph ends on today's values (Miles, 21 Dec 2026). A
+ *  liquidation is told by the paragraph's close, as the Trove's end. */
+export const FIRST_VIEW_HISTORY_ORDER = [
+  ["opened"],
+  ["peak"],
+  ["redeemed"],
+  ["interest", "rate-changes", "delegate-joins"],
+] as const;
+
+export type FirstViewHistoryKind = (typeof FIRST_VIEW_HISTORY_ORDER)[number][number];
+
 /** The tones a status word, tag or dot takes, one row per tone: its text
  *  ink, its soft fill behind a tag and its dot. The maps below and in the
  *  timeline, the event page and the first view pick from it; where one draws

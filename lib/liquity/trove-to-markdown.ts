@@ -17,6 +17,7 @@ import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
 import { formatExact } from "@/lib/utils/format";
+import { actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCollSurplusClaimEvent, isLiquityEvent } from "@/lib/shared/types/event-shape";
 import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
@@ -245,7 +246,8 @@ function closedOrLiquidatedHeadlines(trove: TroveSummary): string[] {
   return out;
 }
 
-function timelineTable(events: BaseActivityEvent[], collateralType: string): string[] {
+/** The timeline table; exported for its unit test. */
+export function timelineTable(events: BaseActivityEvent[], collateralType: string): string[] {
   const out: string[] = [];
   out.push(`## Activity timeline (${events.length} event${events.length === 1 ? "" : "s"}, oldest first)`);
   out.push("");
@@ -253,12 +255,13 @@ function timelineTable(events: BaseActivityEvent[], collateralType: string): str
     out.push("_No transaction history available._");
     return out;
   }
-  out.push(`| # | Date | Action | Debt after (BOLD) | Collateral after (${collateralType}) | Transaction |`);
-  out.push("|---|------|--------|-------------------|------------------------|-------------|");
+  out.push(`| # | Date | Action | Debt after (BOLD) | Collateral after (${collateralType}) |${txHead()}`);
+  out.push(`|---|------|--------|-------------------|------------------------|${txRule()}`);
   events.forEach((e, i) => {
     if (isCollSurplusClaimEvent(e)) {
-      const tx = e.etherscanUrl ? `[${e.txHash.slice(0, 10)}…](${e.etherscanUrl})` : e.txHash.slice(0, 10) + "…";
-      out.push(`| ${i + 1} | ${fmtUtc(e.timestamp)} | ${claimMarkdownLabel(e.context.data)} | — | — | ${tx} |`);
+      out.push(
+        `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${actionCell(e, claimMarkdownLabel(e.context.data))} | — | — |${txTail(e)}`,
+      );
       return;
     }
     if (!isLiquityEvent(e)) return;
@@ -266,8 +269,9 @@ function timelineTable(events: BaseActivityEvent[], collateralType: string): str
     const debtAfter = d.stateAfter ? num(d.stateAfter.debt, 2) : "—";
     const collAfter = d.stateAfter ? amt(d.stateAfter.coll) : "—";
     const label = actionLabel(getEventActionKey(e), "liquity-v2-troves");
-    const tx = e.etherscanUrl ? `[${e.txHash.slice(0, 10)}…](${e.etherscanUrl})` : e.txHash.slice(0, 10) + "…";
-    out.push(`| ${i + 1} | ${fmtUtc(e.timestamp)} | ${label} | ${debtAfter} | ${collAfter} | ${tx} |`);
+    out.push(
+      `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${debtAfter} | ${collAfter} |${txTail(e)}`,
+    );
   });
   out.push("");
   return out;

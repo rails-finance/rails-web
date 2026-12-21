@@ -9,7 +9,7 @@ import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { LiquityFaceProvContext } from "@/components/protocol/liquity-family/types";
 import { formatNum, formatUsd } from "@/lib/shared/format-event";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, formatPrice } from "@/lib/utils/format";
 import { stateOriginVia } from "@/lib/shared/trove-state-origin";
 import { scalingOf, TROVE_MANAGER } from "@/lib/liquity/event-provenance";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
@@ -24,6 +24,21 @@ export interface LiquityFaceProv {
   collUsd: Provenance;
   cr: Provenance;
   liq: Provenance;
+}
+
+// The collateral's USD price: Chainlink feeds composed as the branch's
+// PriceFeed composes them, from the app's oracle read (lib/liquity-v2/
+// price-notes.ts) — one step of external trust beyond the trove's state.
+// Labelled "price" to match the formulas that name it (the pair rides the
+// note): the inspector traces operands by label.
+function priceInput(collateralType: string, priceUsd: number): ProvInput {
+  return {
+    label: "price",
+    value: formatUsd(priceUsd),
+    kind: "chain-derived",
+    pclass: "oracle",
+    note: `${liquityV2PriceNote(collateralType)}, at the latest read, which names no block`,
+  };
 }
 
 export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFaceProv {
@@ -97,22 +112,7 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
     pclass: stateClass,
     contract: tmContract,
   };
-  // The collateral's USD price: Chainlink feeds composed as the branch's
-  // PriceFeed composes them, from the app's oracle read (lib/liquity-v2/
-  // price-notes.ts) — one step of external trust beyond the trove's own state.
-  const priceLeaf: ProvInput[] = priceUsd
-    ? [
-        {
-          // Labelled "price" to match the formulas that name it (the pair rides
-          // the note) — the inspector traces operands by label.
-          label: "price",
-          value: formatUsd(priceUsd),
-          kind: "chain-derived",
-          pclass: "oracle",
-          note: `${liquityV2PriceNote(v.collateralType)}, at the latest read, which names no block`,
-        },
-      ]
-    : [];
+  const priceLeaf: ProvInput[] = priceUsd ? [priceInput(v.collateralType, priceUsd)] : [];
   // The USD line's rows rebuild it: the collateral at six decimals, the
   // price to six decimals (six significant figures below $1), their product
   // to the cent (lib/shared/holder-usd-receipt.ts).
@@ -141,6 +141,73 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
     inputs: [debtLeaf, collLeaf, maxLtvInput(sym), mcrInput(sym)],
   };
   return { coll: collProv, debt: debtProv, rate: rateProv, collUsd: collUsdProv, cr: crProv, liq: liqProv };
+}
+
+/** How far the collateral's price can fall before the trove reaches its
+ *  liquidation price: the liquidation price (the `liq` receipt's figure)
+ *  against Liquity's current price. */
+export function troveLiquidationDropProv(collateralType: string, liqPrice: number, priceUsd: number): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "oracle",
+    summary: `Liquidates on a drop of — how far ${collateralType} can fall from Liquity's current price before it reaches the trove's liquidation price.`,
+    formula: "(1 − liquidation price ÷ price) × 100",
+    inputs: [
+      {
+        label: "liquidation price",
+        value: formatUsd(liqPrice),
+        kind: "derived",
+        step: true,
+        note: LTV_LIQUIDATION_PRICE_FORMULA,
+      },
+      priceInput(collateralType, priceUsd),
+    ],
+  };
+}
+
+/** The debt's dollar value at its $1 face: each family stablecoin is
+ *  redeemable for $1 of collateral, and the card states no market price for
+ *  it (USD under every asset figure, the stablecoin's included). The debt
+ *  leaf takes the class of the debt the card shows (the live read, or the
+ *  indexed snapshot); the face is a definition and carries none. */
+export function debtUsdProv(symbol: string, debt: number, debtRead: Provenance): Provenance {
+  return {
+    kind: "derived",
+    summary: `Debt value in USD. The ${symbol} debt at its $1 face: the protocol redeems ${symbol} for $1 of collateral.`,
+    formula: "debt × $1",
+    inputs: [
+      { label: "debt", value: `${formatPrice(debt)} ${symbol}`, kind: debtRead.kind, pclass: debtRead.pclass },
+      { label: "face", value: "$1", kind: "derived", definition: true, note: `${symbol} redeems at $1` },
+    ],
+  };
+}
+
+/** The first view's yearly interest: the debt the trove owes now times its
+ *  annual rate and, in a delegate's batch, the delegate's fee rate. */
+export function troveYearlyCostProv(debt: number, ratePct: number, feePct: number, live: boolean): Provenance {
+  const legNote = live ? "TroveManager.getLatestTroveData()" : "as of the trove's last change";
+  return {
+    kind: "derived",
+    summary:
+      feePct > 0
+        ? "Yearly interest — the trove's debt times its annual interest rate plus the delegate's fee rate. It is a year's cost at today's rates; the rates can change."
+        : "Yearly interest — the trove's debt times its annual interest rate. It is a year's interest at today's rate; the rate can change.",
+    formula: feePct > 0 ? "debt × (rate + delegate fee) ÷ 100" : "debt × rate ÷ 100",
+    inputs: [
+      { label: "debt", value: `${formatExact(debt)} BOLD`, kind: "chain", note: legNote },
+      { label: "rate", value: `${formatExact(ratePct)}%`, kind: "chain", note: legNote },
+      ...(feePct > 0
+        ? [
+            {
+              label: "delegate fee",
+              value: `${formatExact(feePct)}%`,
+              kind: "chain" as const,
+              note: "the batch's most recent BatchUpdated log",
+            },
+          ]
+        : []),
+    ],
+  };
 }
 
 /** The yearly interest cost the card's panel and the (i) state: the debt at

@@ -29,6 +29,7 @@
 // opens it in a sheet that slides up from the foot. `frame`
 // moves the map to a box; `over` draws over the labels in the map's units.
 
+import { useServerScript } from "@/lib/shared/use-server-script";
 import {
   createContext,
   useCallback,
@@ -247,6 +248,7 @@ export function RailOneMap({
   over,
   zoom: limits,
 }: RailOneMapProps) {
+  const fromServer = useServerScript();
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<SVGGElement>(null);
@@ -974,8 +976,9 @@ export function RailOneMap({
           {key ? keyBody : sel ? <div data-one-chosen={sel}>{chosen(sel)}</div> : null}
         </Sheet>
       )}
-      {/* A layer mounts on the client only, where a script never runs. */}
-      {!onClose && (
+      {/* A layer mounts on the client only, where a script never runs; the
+          first-view layout effect places a client-mounted map. */}
+      {!onClose && fromServer && (
         <script
           dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus, limits) }}
           suppressHydrationWarning

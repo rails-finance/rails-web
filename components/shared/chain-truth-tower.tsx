@@ -39,7 +39,8 @@
 // opt-in; a feeder that sets none renders as before.
 
 import { SectionSidebar } from "@/components/shared/section-sidebar";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useServerScript } from "@/lib/shared/use-server-script";
+import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
@@ -132,7 +133,10 @@ export function ChainTruthTower({
   // the two in a fight that hydration could win.
   const [collapsed, setCollapsed] = useState(false);
   const [settled, setSettled] = useState(false);
-  useEffect(() => {
+  // The pre-paint script renders only from the server (useServerScript).
+  const fromServer = useServerScript();
+  // Before paint, so a client mount draws its stored state at its first frame.
+  useLayoutEffect(() => {
     if (!collapseKey) return;
     setCollapsed(isFlowsCollapsed(collapseKey));
     setSettled(true);
@@ -197,7 +201,9 @@ export function ChainTruthTower({
             tower the reader put away does not flash open on the way to
             hydration. Reads its key off this section — see
             lib/shared/flows-collapse-store.ts. */}
-          {collapseKey && <script dangerouslySetInnerHTML={{ __html: collapseScript() }} suppressHydrationWarning />}
+          {collapseKey && fromServer && (
+            <script dangerouslySetInnerHTML={{ __html: collapseScript() }} suppressHydrationWarning />
+          )}
           {/* Toolbar row: title left, legend + Lifetime-flows control right. The
           chart below pulls up underneath it (-mt-7 matching the row's min-h),
           so the towers' empty top band shares this line — title left, controls

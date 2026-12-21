@@ -19,13 +19,13 @@
 //
 // SERVER-ONLY (reads ALCHEMY_URL via lib/sources/chain/rpc).
 
-import { parseAbi, getAddress, stringToHex } from "viem";
+import { parseAbi, getAddress, stringToHex, type ContractFunctionParameters } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { MAKER_ADDRESSES, ilkToCollateralSymbol, isLseIlk } from "@/lib/makerdao/asset-catalog";
-import { readAuctionStop, readLockstakeUrn, readPriceCap } from "./makerdao-lse-oracle";
+import { DOG_ABI, readClipperStop, readLockstakeUrn, readPriceCap } from "./makerdao-lse-oracle";
 import { compoundedYearlyRate } from "./makerdao-fee";
 
 const RAY = BigInt(10) ** BigInt(27);
@@ -192,12 +192,8 @@ export async function loadMakerVaultStateFromChain(
     ilkB = i;
     cdpId = vaultId;
     lse = false;
+    // The DSProxy's owner is read in the state round below.
     owner = owns;
-    try {
-      owner = await client.readContract({ address: owns, abi: DSPROXY_ABI, functionName: "owner", args: [], ...blk });
-    } catch {
-      /* owns is already an EOA */
-    }
   } else {
     // A urn address: the LockStake engine's own owner record is the resolver —
     // urnOwners(urn) is nonzero exactly for engine-minted urns. Owner is the
@@ -226,23 +222,49 @@ export async function loadMakerVaultStateFromChain(
     }
   }
 
-  const [urnSlot, vatIlk, spotIlk, par, jugBase, jugIlk, vatDebt, vatLine, autoLine] = await client.multicall({
-    allowFailure: false,
-    contracts: [
-      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "urns", args: [ilkB, urn] },
-      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "ilks", args: [ilkB] },
-      { address: getAddress(MAKER_ADDRESSES.SPOTTER), abi: SPOTTER_ABI, functionName: "ilks", args: [ilkB] },
-      { address: getAddress(MAKER_ADDRESSES.SPOTTER), abi: SPOTTER_ABI, functionName: "par", args: [] },
-      { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "base", args: [] },
-      { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "ilks", args: [ilkB] },
-      // The global ceiling and the debt it bounds, as the system loader reads them (ui-jobs 895).
-      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "debt", args: [] },
-      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "Line", args: [] },
-      // The DssAutoLine's maximum for the ilk; 0 where it does not manage the line.
-      { address: getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE), abi: AUTO_LINE_ABI, functionName: "ilks", args: [ilkB] },
-    ],
-    ...blk,
-  });
+  // One round for the vault's state and what follows from its ilk and owner:
+  // the Dog's entry for the auctions, and on a cdp the DSProxy's owner. The
+  // owner probe may fail (an EOA, or a contract with no owner()), so the round
+  // allows failure and the state reads are checked one by one.
+  const VAT = getAddress(MAKER_ADDRESSES.VAT);
+  const SPOTTER = getAddress(MAKER_ADDRESSES.SPOTTER);
+  const JUG = getAddress(MAKER_ADDRESSES.JUG);
+  const contracts: ContractFunctionParameters[] = [
+    { address: VAT, abi: VAT_ABI, functionName: "urns", args: [ilkB, urn] },
+    { address: VAT, abi: VAT_ABI, functionName: "ilks", args: [ilkB] },
+    { address: SPOTTER, abi: SPOTTER_ABI, functionName: "ilks", args: [ilkB] },
+    { address: SPOTTER, abi: SPOTTER_ABI, functionName: "par", args: [] },
+    { address: JUG, abi: JUG_ABI, functionName: "base", args: [] },
+    { address: JUG, abi: JUG_ABI, functionName: "ilks", args: [ilkB] },
+    // The global ceiling and the debt it bounds, as makerdao-system.ts reads them.
+    { address: VAT, abi: VAT_ABI, functionName: "debt", args: [] },
+    { address: VAT, abi: VAT_ABI, functionName: "Line", args: [] },
+    // The DssAutoLine's maximum for the ilk; 0 where it does not manage the line.
+    { address: getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE), abi: AUTO_LINE_ABI, functionName: "ilks", args: [ilkB] },
+    { address: getAddress(MAKER_ADDRESSES.DOG), abi: DOG_ABI, functionName: "ilks", args: [ilkB] },
+  ];
+  if (isCdp) contracts.push({ address: getAddress(owner), abi: DSPROXY_ABI, functionName: "owner", args: [] });
+  const round = await client.multicall({ allowFailure: true, contracts, ...blk });
+  const must = <T>(r: { status: "success"; result: unknown } | { status: "failure"; error: Error }): T => {
+    if (r.status !== "success") throw r.error;
+    return r.result as T;
+  };
+  const urnSlot = must<readonly [bigint, bigint]>(round[0]);
+  const vatIlk = must<readonly [bigint, bigint, bigint, bigint, bigint]>(round[1]);
+  const spotIlk = must<readonly [`0x${string}`, bigint]>(round[2]);
+  const par = must<bigint>(round[3]);
+  const jugBase = must<bigint>(round[4]);
+  const jugIlk = must<readonly [bigint, bigint]>(round[5]);
+  const vatDebt = must<bigint>(round[6]);
+  const vatLine = must<bigint>(round[7]);
+  const autoLine = must<readonly [bigint, bigint, bigint, bigint, bigint]>(round[8]);
+  const dogIlk =
+    round[9].status === "success" ? (round[9].result as readonly [`0x${string}`, bigint, bigint, bigint]) : null;
+  // A cdp's `owns` is a DSProxy (its owner() names the wallet), an EOA or
+  // another contract: anything but an address answer leaves `owns` the owner.
+  const ownerRead = isCdp ? round[10] : undefined;
+  if (ownerRead?.status === "success" && /^0x[0-9a-fA-F]{40}$/.test(String(ownerRead.result)))
+    owner = String(ownerRead.result);
 
   const ink = urnSlot[0];
   const art = urnSlot[1];
@@ -268,7 +290,7 @@ export async function loadMakerVaultStateFromChain(
   const ilk = bytes32ToStr(ilkB);
   const [priceCap, auction, lockstake] = await Promise.all([
     isLseIlk(ilk) ? readPriceCap(client, spotIlk[0], head.number) : Promise.resolve(null),
-    readAuctionStop(client, ilkB, head.number),
+    dogIlk ? readClipperStop(client, dogIlk[0], dogIlk[1], head.number) : Promise.resolve(null),
     lse ? readLockstakeUrn(client, urn, head.number) : Promise.resolve(null),
   ]);
 

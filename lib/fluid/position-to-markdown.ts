@@ -14,7 +14,7 @@ import { isFluidEvent } from "@/lib/shared/types/event-shape";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
 import { fluidLegName, fluidPairText, type FluidPositionView } from "@/components/protocol/fluid/fluid-position-card";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
-import { num, amt, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -229,9 +229,9 @@ function timelineTable(
     return out;
   }
   out.push(
-    `| # | Date | Action | ${colSym} Δ | ${debtSym} Δ | ${colSym} after | ${debtSym} after | ${colSym} interest since previous | ${debtSym} interest since previous | Transaction |`,
+    `| # | Date | Action | ${colSym} Δ | ${debtSym} Δ | ${colSym} after | ${debtSym} after | ${colSym} interest since previous | ${debtSym} interest since previous |${txHead()}`,
   );
-  out.push("|---|------|--------|-------------|--------------|------|------|------|------|-------------|");
+  out.push(`|---|------|--------|-------------|--------------|------|------|------|------|${txRule()}`);
   const bal = (v: string | undefined) => (v == null ? "—" : amt(Number(v) || 0));
   const sign = (v: string | undefined) => {
     const n = Number(v ?? 0) || 0;
@@ -258,8 +258,8 @@ function timelineTable(
     const colAfter = bears ? bal(d.colAfter) : "—";
     const debtAfter = bears ? bal(d.debtAfter) : "—";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${action} | ${colD} | ${debtD} | ${colAfter} | ${debtAfter} | ` +
-        `${sign(d.colInterestSincePrevious)} | ${sign(d.debtInterestSincePrevious)} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${colD} | ${debtD} | ${colAfter} | ${debtAfter} | ` +
+        `${sign(d.colInterestSincePrevious)} | ${sign(d.debtInterestSincePrevious)} |${txTail(e)}`,
     );
   });
   out.push("");

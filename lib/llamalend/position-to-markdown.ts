@@ -15,7 +15,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import type { LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -163,17 +163,17 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     out.push("_No transaction history available._");
     return out;
   }
-  out.push("| # | Date | Action | Collateral Δ | Debt Δ | Collateral after | Debt after | Transaction |");
-  out.push("|---|------|--------|--------------|--------|------------------|------------|-------------|");
+  out.push(`| # | Date | Action | Collateral Δ | Debt Δ | Collateral after | Debt after |${txHead()}`);
+  out.push(`|---|------|--------|--------------|--------|------------------|------------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isLlamalendEvent(e)) return;
     const d = e.context.data;
     const cell = (v?: string, sym?: string) => (v != null ? `${amt(parseFloat(v))} ${sym}` : "—");
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${e.actionLabel} | ${cell(d.collateralDelta, d.collateralSymbol)} | ${cell(
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${cell(d.collateralDelta, d.collateralSymbol)} | ${cell(
         d.debtDelta,
         d.borrowedSymbol,
-      )} | ${cell(d.collateralAfter, d.collateralSymbol)} | ${cell(d.debtAfter, d.borrowedSymbol)} | ${txCell(e)} |`,
+      )} | ${cell(d.collateralAfter, d.collateralSymbol)} | ${cell(d.debtAfter, d.borrowedSymbol)} |${txTail(e)}`,
     );
   });
   out.push("");

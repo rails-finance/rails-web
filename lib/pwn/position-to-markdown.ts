@@ -15,7 +15,7 @@ import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-car
 import type { PwnAsset } from "@/lib/sources/api/pwn-positions";
 import { simpleLoanFor } from "@/lib/pwn/asset-catalog";
 import { aprText, interestRateText, loanCost, minutesText, pwnLoanState } from "@/lib/pwn/economics";
-import { amt, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { markdownTimelineSlice, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 
 export interface PwnPositionMarkdownArgs {
@@ -209,11 +209,11 @@ function timelineTable(
     out.push("_No transaction history available._");
     return out;
   }
-  out.push(`| # | Date | Event | What moved | Transaction |`);
-  out.push(`|---|------|-------|------------|-------------|`);
+  out.push(`| # | Date | Event | What moved |${txHead()}`);
+  out.push(`|---|------|-------|------------|${txRule()}`);
   rows.forEach((e, i) => {
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${e.actionLabel} | ${eventValue(e, creditSym)} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${eventValue(e, creditSym)} |${txTail(e)}`,
     );
   });
   out.push("");

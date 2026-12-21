@@ -11,7 +11,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { Box } from "lucide-react";
-import { FIRST_VIEW, TONE } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
 import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -23,8 +23,10 @@ import type {
   FirstViewGlance,
   FirstViewOutcome,
   FirstViewHeadline,
+  FirstViewHistory,
   FirstViewSlots,
 } from "@/components/shared/first-view/slots";
+import { historySentences } from "@/components/shared/first-view/history";
 import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 
 // check:prov reads this.
@@ -166,8 +168,9 @@ function listed(parts: ReactNode[]): ReactNode {
 
 /** The shared summary (Miles, 15 Dec 2026: "shared with overrides"): the
  *  position in words from its slots, its headlines and its first two
- *  figures. A family passes `summary` to say more. */
-export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
+ *  figures. A family passes `summary` to say more. `following`: the close
+ *  of a history, which has named the position, said as one sentence. */
+export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; following?: boolean }) {
   const { heading, headlines, figures, noun } = slots;
   const unit = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
   const held = headlines.map((h) => (
@@ -177,9 +180,16 @@ export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
   ));
   const said = figures.slice(0, 2).map((f, i) => (
     <Fragment key={f.label}>
-      {i === 0 ? "Its" : "its"} {inSentence(f.label)} is {f.value}
+      {i === 0 && !following ? "Its" : "its"} {inSentence(f.label)} is {f.said ?? f.value}
     </Fragment>
   ));
+  if (following)
+    return (
+      <>
+        Today it holds {listed(held)}
+        {said.length > 0 && <>; {listed(said)}</>}.
+      </>
+    );
   return (
     <>
       This {unit} on {heading.protocol.label}
@@ -190,8 +200,24 @@ export function FirstViewSummary({ slots }: { slots: FirstViewSlots }) {
   );
 }
 
+/** The summary as the position's history: its facts sentence by sentence
+ *  (`historySentences`), then the family's close. */
+function FirstViewHistorySummary({ history }: { history: FirstViewHistory }) {
+  const sentences = historySentences(history.facts, FIRST_VIEW_HISTORY_ORDER);
+  return (
+    <>
+      {sentences.map((facts) => (
+        <Fragment key={facts[0].kind}>
+          {listed(facts.map((f, i) => (i === 0 ? f.said : (f.joined ?? f.said))))}.{" "}
+        </Fragment>
+      ))}
+      {history.close}
+    </>
+  );
+}
+
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
-  const { heading, glance, outcome, headlines, summary, note, figures, foot, map } = slots;
+  const { heading, glance, outcome, headlines, summary, history, note, figures, foot, map } = slots;
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const hue = usePositionCardIdentity()?.hue ?? null;
@@ -226,7 +252,11 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
             <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
               <div className="max-w-3xl">
                 <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
-                  {summary ?? <FirstViewSummary slots={slots} />}
+                  {history ? (
+                    <FirstViewHistorySummary history={history} />
+                  ) : (
+                    (summary ?? <FirstViewSummary slots={slots} />)
+                  )}
                 </p>
                 {note && (
                   <div className="mt-3" data-first-view-note="">

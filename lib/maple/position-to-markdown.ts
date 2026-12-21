@@ -46,7 +46,7 @@ import type { MaplePositionView } from "@/components/protocol/maple/maple-positi
 import type { MapleCardCaptions } from "@/lib/maple/economics";
 import { mapleExitAssets } from "@/lib/maple/exit-value";
 import { MAPLE_POOL_BY_KEY } from "@/lib/maple/asset-catalog";
-import { num, amt, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -268,8 +268,8 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const n = Number(v ?? 0) || 0;
     return n === 0 ? "—" : `${n > 0 ? "+" : "−"}${amt(Math.abs(n))}`;
   };
-  out.push(`| # | Date | Action | Pool | Asset Δ | Share Δ | Shares after | Transaction |`);
-  out.push("|---|------|--------|------|---------|---------|--------------|-------------|");
+  out.push(`| # | Date | Action | Pool | Asset Δ | Share Δ | Shares after |${txHead()}`);
+  out.push(`|---|------|--------|------|---------|---------|--------------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isMapleEvent(e)) return;
     const d = e.context.data;
@@ -287,7 +287,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const assetCell = d.assetsDelta ? `${sign(d.assetsDelta)} ${d.assetSymbol}` : "—";
     const after = d.sharesAfter != null ? `${amt(Number(d.sharesAfter))} ${d.poolSymbol}` : "—";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${e.actionLabel} | ${d.poolSymbol} | ${assetCell} | ${shareCell} | ${after} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${d.poolSymbol} | ${assetCell} | ${shareCell} | ${after} |${txTail(e)}`,
     );
   });
   out.push("");

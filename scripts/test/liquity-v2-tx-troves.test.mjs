@@ -47,8 +47,8 @@ test('verbs: each operation in the app\'s words; an unknown one reads "acted on"
   assert.equal(troveOpVerb("redeemCollateral"), "redeemed");
   assert.equal(troveOpVerb("applyPendingDebt"), "had pending debt applied");
   assert.equal(troveOpVerb("openTroveAndJoinBatch"), "opened");
-  assert.equal(troveOpVerb("setInterestBatchManager"), "joined a delegate");
-  assert.equal(troveOpVerb("removeFromBatch"), "left a delegate");
+  assert.equal(troveOpVerb("setInterestBatchManager"), "joined a delegate's batch");
+  assert.equal(troveOpVerb("removeFromBatch"), "left a delegate's batch");
   assert.equal(troveOpVerb("somethingNew"), "acted on");
   assert.equal(joinWords(["a"]), "a");
   assert.equal(joinWords(["a", "b", "c"]), "a, b and c");

@@ -107,3 +107,108 @@ export const debtDelegateFeesProv: Provenance = {
   via: "added up across the trove's events",
   formula: "interest+mgmt × (mgmt rate ÷ total rate)",
 };
+
+// A closed trove's lifetime facts, on its first view.
+
+/** `opened` and `closed` as the page states dates; `closed` is the trove's
+ *  liquidation or the event that emptied it (lib/liquity-v2/trove-ended-at.ts),
+ *  its last activity where the page does not hold that event. */
+export const troveOpenForProv = (opened: string, closed: string): Provenance => ({
+  kind: "derived",
+  summary:
+    "Open for — the time from the trove's opening to the day it closed or was liquidated, in days up to 90, months up to two years, then years.",
+  via: "the trove's first event and the event that ended it",
+  formula: "closing date − opening date",
+  inputs: [
+    { label: "opening date", value: opened, kind: "chain", pclass: "indexed", note: "the trove's first event" },
+    { label: "closing date", value: closed, kind: "chain", pclass: "indexed", note: "the event that ended the trove" },
+  ],
+});
+
+/** The day the trove ended: the block time of its liquidation, or of the
+ *  event that emptied it. */
+export const troveEndedProv = (block: number | undefined, txHash: string | undefined): Provenance => ({
+  kind: "chain",
+  pclass: "indexed",
+  summary:
+    "The day the trove ended — the block time of its liquidation, or of the transaction that left it with no debt and no collateral.",
+  via: "the ending event's block timestamp, from the index",
+  ...(block != null || txHash
+    ? { source: { ...(block != null ? { block } : {}), ...(txHash ? { txHash } : {}) } }
+    : {}),
+});
+
+/** The count is the index's redemption count for the trove; the debt is
+ *  added up across its redemption events. */
+export const troveRedemptionsProv: Provenance = {
+  ...flow({
+    summary:
+      "Redemptions — how many redemptions reached the trove, and the BOLD debt they cleared from it, added up across its redemption events.",
+    formula: "count(redemption events) · Σ redemption debt changes",
+  }),
+  via: "the trove's redemption count from the index · its redemption events, added up",
+};
+
+/** The count alone, where the page holds the index's count and not the
+ *  redemption events behind it. */
+export const troveRedemptionCountProv: Provenance = {
+  ...flow({
+    summary: "Redemptions — how many redemptions reached the trove, from the index's count for it.",
+    formula: "count(redemption events)",
+  }),
+  via: "the trove's redemption count from the index",
+};
+
+/** The cleared debt alone, where the count stands beside it with its own
+ *  receipt. */
+export const troveRedemptionDebtProv: Provenance = {
+  ...flow({
+    summary: "Debt redeemed — the BOLD debt redemptions cleared from the trove, added up across its redemption events.",
+    formula: "Σ redemption debt changes",
+  }),
+  via: "the trove's redemption events, added up",
+};
+
+export const troveCollSeizedProv: Provenance = flow({
+  summary:
+    "Collateral seized — the collateral the liquidation took from the trove, less any surplus left over for the owner to claim.",
+  formula: "Σ |liquidation collateral changes| − Σ liquidation collateral surplus",
+});
+
+export const troveInterestPaidProv: Provenance = flow({
+  summary:
+    "Interest paid — everything repaid, redeemed or liquidated, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove was charged over its life.",
+  formula: "(repaid + redeemed + liquidated) − borrowed",
+});
+
+// The history in a trove's first view summary.
+
+/** The day the trove opened: the block time of its opening event. */
+export const troveOpenedProv = (block: number | undefined, txHash: string | undefined): Provenance => ({
+  kind: "chain",
+  pclass: "indexed",
+  summary: "The day the trove opened — the block time of the transaction that opened it.",
+  via: "the opening event's block timestamp, from the index",
+  ...(block != null || txHash
+    ? { source: { ...(block != null ? { block } : {}), ...(txHash ? { txHash } : {}) } }
+    : {}),
+});
+
+/** An open trove's interest to date: its debt now stands in for what a
+ *  closed trove repaid at its close. */
+export const troveInterestToDateProv: Provenance = flow({
+  summary:
+    "Interest charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove has been charged.",
+  formula: "(repaid + redeemed + liquidated + debt now) − borrowed",
+});
+
+export const troveRateChangesProv: Provenance = flow({
+  summary: "Rate changes — how many times the owner set a new interest rate, counted across the trove's events.",
+  formula: "count(adjustTroveInterestRate events)",
+});
+
+export const troveDelegateJoinsProv: Provenance = flow({
+  summary:
+    "Delegate joins — how many times the trove joined a delegate's batch, counted across its events. An opening inside a batch counts as one.",
+  formula: "count(setInterestBatchManager + openTroveAndJoinBatch events)",
+});

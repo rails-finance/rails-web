@@ -50,8 +50,8 @@ const VERB: Record<string, string> = {
   applyPendingDebt: "had pending debt applied",
   liquidate: "liquidated",
   redeemCollateral: "redeemed",
-  setInterestBatchManager: "joined a delegate",
-  removeFromBatch: "left a delegate",
+  setInterestBatchManager: "joined a delegate's batch",
+  removeFromBatch: "left a delegate's batch",
 };
 
 /** An operation's past-tense verb; one the app has no word for reads "acted on". */

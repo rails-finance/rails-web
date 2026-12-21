@@ -211,8 +211,8 @@ function Notice({
             ) : (
               <p>
                 Opening a Trove, closing one and borrowing more are blocked unless they bring the branch back to {ccr}.
-                A rate change inside the 7-day cooldown, and joining or switching a delegate, are blocked, since each
-                charges the upfront fee. Withdrawing collateral needs a repayment of at least its value in the same
+                A rate change inside the 7-day cooldown, and joining or switching a delegate's batch, are blocked, since
+                each charges the upfront fee. Withdrawing collateral needs a repayment of at least its value in the same
                 adjustment. For a Trove with a delegated rate, each change must leave it at or above {floor}.
               </p>
             )}

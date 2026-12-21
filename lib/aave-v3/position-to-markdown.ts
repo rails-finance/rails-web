@@ -23,7 +23,7 @@ import { aaveLtvLines } from "@/lib/shared/aave-ltv-lines";
 import type { ChangeLogRead } from "@/lib/shared/change-log-read";
 import type { AaveConfigLogAnswer } from "@/lib/aave-v3/config-changes";
 import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markdown-sections";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "./chain-truth-tower";
 import { AAVE_V3_SWAP_LABELS } from "./swap-kinds";
 import {
@@ -297,7 +297,8 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
   return lines.join("\n");
 }
 
-function timelineTable(
+/** The timeline table; exported for its unit test. */
+export function timelineTable(
   events: BaseActivityEvent[],
   history: MarkdownHistoryScope | undefined,
   /** The notes anchored to a row here, keyed by that row's event id — they
@@ -316,8 +317,8 @@ function timelineTable(
   // No balance columns: the rows carry a replayed principal that leaves out
   // interest, and the exact balance at an event is read only when its card opens
   // (rails-ops TO-DO-ui-jobs §19).
-  out.push("| # | Date | Action | Asset | Amount | Transaction |");
-  out.push("|---|------|--------|-------|--------|-------------|");
+  out.push(`| # | Date | Action | Asset | Amount |${txHead()}`);
+  out.push(`|---|------|--------|-------|--------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isAaveV3Event(e)) return;
     const d = e.context.data;
@@ -346,7 +347,7 @@ function timelineTable(
       : fig(rawAmount, given);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${asset} | ${amount} | ${txCell(e)}${noted ? ` — ${noted}` : ""} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${asset} | ${amount} |${txTail(e, noted)}`,
     );
   });
   out.push("");

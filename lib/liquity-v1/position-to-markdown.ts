@@ -13,7 +13,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLiquityV1Event, type LiquityV1EventType } from "@/lib/shared/types/event-shape";
 import type { LiquityV1PositionView } from "@/components/protocol/liquity-v1/liquity-v1-position-card";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -187,14 +187,14 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     out.push("_No transaction history available._");
     return out;
   }
-  out.push("| # | Date | Action | ETH Δ | LUSD Δ | ETH after | LUSD after | Transaction |");
-  out.push("|---|------|--------|-------|--------|-----------|------------|-------------|");
+  out.push(`| # | Date | Action | ETH Δ | LUSD Δ | ETH after | LUSD after |${txHead()}`);
+  out.push(`|---|------|--------|-------|--------|-----------|------------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isLiquityV1Event(e)) return;
     const d = e.context.data;
     const label = ACTION_LABEL[d.eventType] ?? d.eventType;
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${amt(parseFloat(d.collDelta))} | ${num(parseFloat(d.debtDelta), 2)} | ${amt(parseFloat(d.collAfter))} | ${num(parseFloat(d.debtAfter), 2)} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${amt(parseFloat(d.collDelta))} | ${num(parseFloat(d.debtDelta), 2)} | ${amt(parseFloat(d.collAfter))} | ${num(parseFloat(d.debtAfter), 2)} |${txTail(e)}`,
     );
   });
   out.push("");

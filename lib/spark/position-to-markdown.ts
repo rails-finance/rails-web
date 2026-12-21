@@ -23,7 +23,7 @@ import { aaveLtvLines } from "@/lib/shared/aave-ltv-lines";
 import type { ChangeLogRead } from "@/lib/shared/change-log-read";
 import type { AaveConfigLogAnswer } from "@/lib/aave-v3/config-changes";
 import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markdown-sections";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { sparkLiquidationRead, type SparkCardCaptions } from "./economics";
 import {
   markdownFirstTimestamp,
@@ -281,8 +281,8 @@ function timelineTable(
     out.push("_No transaction history available._");
     return out;
   }
-  out.push("| # | Date | Action | Asset | Amount | Supply after | Debt after | Transaction |");
-  out.push("|---|------|--------|-------|--------|--------------|------------|-------------|");
+  out.push(`| # | Date | Action | Asset | Amount | Supply after | Debt after |${txHead()}`);
+  out.push(`|---|------|--------|-------|--------|--------------|------------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isSparkEvent(e)) return;
     const d = e.context.data;
@@ -305,7 +305,7 @@ function timelineTable(
     const debtAfter = fig(d.debtAfter, d.reserveSymbol);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} | ${txCell(e)}${noted ? ` — ${noted}` : ""} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} |${txTail(e, noted)}`,
     );
   });
   out.push("");
