@@ -337,10 +337,12 @@ function MiniTimeline({
                 <SpineColumn {...e.spine} pill={pill} rateProv={undefined} bare tip={null} isLast={false} />
               </span>
               <span
-                className={`flex h-7 min-w-0 flex-1 items-center gap-1.5 text-row ${PILL_TONE[pill.tone]}`}
+                // A word longer than its room wraps under itself, clear of
+                // the date ("Adjusted rate" at a phone's width).
+                className={`flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-row leading-tight ${PILL_TONE[pill.tone]}`}
                 data-first-view-word=""
               >
-                <span className="shrink-0">{pill.words}</span>
+                <span className="min-w-0">{pill.words}</span>
                 {e.group && <CountChip count={e.group.count} />}
               </span>
               <span
