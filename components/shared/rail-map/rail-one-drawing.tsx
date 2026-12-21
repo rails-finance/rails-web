@@ -67,10 +67,9 @@ export const ONE_VARS = [
   "[--one-fill:#FFFFFF] dark:[--one-fill:#FFFFFF]",
   "[--one-ring:#2B303B] dark:[--one-ring:#0B0D12]",
   "[--one-fill-idle:#FFFFFF] dark:[--one-fill-idle:#2A2F3A]",
-  // Out of focus while something is chosen (ui-jobs 1000): one solid
-  // neutral, rb-300 on the light canvas; on the dark, rb-500 sunk toward
-  // rb-600, as rb-600 alone is too near the canvas to read.
-  "[--one-mute:var(--color-rb-300)] dark:[--one-mute:color-mix(in_oklab,var(--color-rb-500)_42%,var(--color-rb-600))]",
+  // The veil over a still's parts out of focus (`VEIL_CSS`): how much of
+  // the ground it lays over them, on each canvas.
+  "[--one-veil:0.7] dark:[--one-veil:0.7]",
 ].join(" ");
 
 export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
@@ -115,43 +114,34 @@ export const FADE_MS = 500;
 /** A stroke `w` wide at zoom 1, following the zoom's square root. */
 export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` });
 
-/** Out of focus while something is chosen (ui-jobs 1000): every shape and
- *  word not in focus recoloured to one solid neutral (`--one-mute`), no
- *  opacity, as a watermark under what is chosen. A station's white core
- *  goes to the canvas; a band's icon to a flat shape of the same neutral. */
-export const OFF = [
-  // The still's only: its style sits on the wallet page under the full map,
-  // which keeps every line's colour (Miles, 12 Dec 2026). The holder's bar
-  // keeps its Facehash colours whatever is chosen (Miles, 14 Dec 2026), and
-  // a wheel and its name their full ink (`data-one-keep`; Miles, 21 Dec 2026).
-  "[data-one-still][data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar]):not([data-one-keep])",
-  "[data-one-still][data-selecting] [data-one-dim]",
-];
-export const offAll = (tail: string) =>
-  OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
-export const INKED =
-  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"])';
-export const FILLED =
-  ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"])';
-export const MUTE_CSS = [
-  `${offAll(`:is([stroke]${INKED})`)} { stroke: var(--one-mute); }`,
-  `${offAll(`:is([fill]${FILLED})`)} { fill: var(--one-mute); }`,
-  `${offAll(':is([fill^="var(--one-fill"])')} { fill: var(--background); }`,
-  `${offAll(':is([stroke^="var(--one-fill"])')} { stroke: var(--background); }`,
-  `${OFF.flatMap((o) => [o, `${o} *`]).join(", ")} { color: var(--one-mute) !important; border-color: var(--one-mute) !important; }`,
-  `${OFF.map((o) => `${o} [data-one-icon]`).join(", ")} { background: var(--one-mute); border-radius: 9999px; opacity: 1; filter: none; }`,
-  `${OFF.map((o) => `${o} [data-one-icon] > *`).join(", ")} { visibility: hidden; }`,
-  `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
-  // An asset's icon on a line mutes with its line: a flat disc of the same
-  // neutral, over an interest dot's own ink (Miles, 21 Dec 2026).
-  `${OFF.map((o) => `${o}[data-one-icon-stop]`).join(", ")} { background: var(--one-mute) !important; }`,
-  `${OFF.map((o) => `${o}[data-one-icon-stop] > *`).join(", ")} { visibility: hidden; }`,
+/** Out of focus on a still while something is chosen or previewed (Miles,
+ *  21 Dec 2026): one veil of the ground, `--one-veil` opaque, over the
+ *  whole drawing, so every line, icon, word and junction keeps its colours
+ *  beneath it; what is in focus is drawn again above it. The still draws
+ *  its drawing and labels twice (`RailOneStill`): the copy under takes the
+ *  presses and never changes; the copy over (`data-one-over`) holds the
+ *  veil, the canvas and each band in its ground (`data-one-veil`), and
+ *  shows only the parts in focus. Everything moves by one property, the
+ *  over copy's opacity, in one step. In focus: what is lit, a wheel and its
+ *  name (`data-one-keep`), the part under the pointer or keyboard focus,
+ *  and the band heads the still keeps bright. */
+const OVER = "[data-one-over] :is([data-one-g], [data-one-layer]) > *";
+const FOCUS =
+  "[data-on], [data-one-keep], [data-hover], [data-one-veil], [data-one-band]:not([data-one-dim]), [data-one-band-on], :has([data-on], [data-hover])";
+export const VEIL_CSS = [
+  // At rest the over copy shows nothing, its veil included.
+  `[data-one-still]:not([data-selecting]) ${OVER} { opacity: 0 !important; }`,
+  `[data-one-still][data-selecting] [data-one-over] [data-one-veil] { opacity: var(--one-veil); }`,
+  `${OVER}:not(${FOCUS}) { opacity: 0; }`,
+  // Inside what shows: a part out of focus, and a shared stretch's strand
+  // on the side not chosen (`data-one-dim`).
+  `${OVER} :is([data-one-part]:not([data-on], [data-one-keep], [data-hover]), [data-one-dim]) { opacity: 0; }`,
 ].join("\n        ");
 
 /** The map's own way to show what is chosen (Miles, 11 Dec 2026): every
  *  colour kept, and what is in focus drawn with a border round it, the
  *  page's ink a hairline either side of each line and station at any zoom.
- *  The strip keeps `MUTE_CSS`. */
+ *  A still veils what is out of focus (`VEIL_CSS`). */
 const RIM = "calc(1.75px / var(--one-z))";
 export const RIM_CSS = [
   `[data-one-map][data-selecting] [data-one-g] [data-one-part][data-on] { filter: ${[
@@ -248,7 +238,9 @@ export function nameOf(view: RailOneMapView, sel: string, title?: string): strin
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export type PartFn = (s: string) => Record<string, string>;
+/** A part's attributes from its selection; an asset's icon also names the
+ *  line it stands on (`line`), so it is hovered with that line. */
+export type PartFn = (s: string, line?: string) => Record<string, string>;
 /** A part's press: on the map a button Tab reaches; on the still
  *  (`RailOneStill`) its selection alone. */
 export type PressFn = (s: string) => {
@@ -257,6 +249,7 @@ export type PressFn = (s: string) => {
   tabIndex?: number;
   onKeyDown?: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => void;
   onFocus?: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
+  onBlur?: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
 };
 
 /** The near-only names and the muting of what is out of focus, as the map
@@ -296,7 +289,7 @@ const stillCrop = (p: "p" | "w") =>
 
 export const STILL_CSS = [
   `[data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }`,
-  MUTE_CSS,
+  VEIL_CSS,
   // A band whose parts are lit: its head in full ink with them
   // (`lights(sel, "band:<key>")`).
   `[data-one-still][data-selecting] [data-one-band][data-one-band-on] { color: var(--foreground); }`,
@@ -320,17 +313,15 @@ const STILL_HOVER_CSS = [
 ].join("\n");
 
 /** The ease between one view of a still and the next as a hover previews
- *  a press (`useRailPreview`): what the mute recolours, and the rims, over
- *  `PREVIEW_MS`; none under reduced motion. The full map's rims switch at
- *  once: a transition on their filter moved a curve's anti-aliasing at
- *  rest. */
+ *  a press (`useRailPreview`): the over copy's opacity alone, so the veil
+ *  and every part move together over `PREVIEW_MS`; none under reduced
+ *  motion. */
 const previewEase = (root: string) => {
-  // No weight of its own: a part that eases something else (a route's name
-  // fading in) keeps its transition.
-  const on = `:where(${root} [data-one-part], ${root} [data-one-part] *, ${root} [data-one-dim])`;
-  const props = ["stroke", "fill", "color", "border-color", "background-color", "visibility", "filter", "box-shadow"];
+  // At no weight: a part that eases something else keeps its
+  // transition.
+  const on = `:where(${root} ${OVER}, ${root} ${OVER} :is([data-one-part], [data-one-dim]))`;
   return [
-    `${on} { transition: ${props.map((p) => `${p} ${PREVIEW_MS}ms ease`).join(", ")}; }`,
+    `${on} { transition: opacity ${PREVIEW_MS}ms ease; }`,
     `@media (prefers-reduced-motion: reduce) { ${on} { transition: none; } }`,
   ].join("\n");
 };
@@ -373,15 +364,21 @@ export function useRailPreview(pressed: string | null, inert?: readonly string[]
     stop();
     dispatch({ type: "unpress" });
   };
-  return { shown: railShownSelect(pressed, p, inert), hovered: p.sel, handlers, unpressed };
+  // A part under keyboard focus previews as one under the pointer.
+  const focus = (e: React.FocusEvent<HTMLElement | SVGElement>, sel: string) => {
+    if (!e.currentTarget.matches(":focus-visible")) return;
+    stop();
+    dispatch({ type: "enter", sel });
+  };
+  return { shown: railShownSelect(pressed, p, inert), hovered: p.sel, handlers, unpressed, focus, blur: leave };
 }
 
 /** A still of the one map (ui-jobs 987): the drawing and its labels drawn
  *  once, at the phone's crop below md and the wide crop from md up (the
  *  switch is CSS), cut hard at the edges; no presses, sheets, key or zoom.
- *  `marked` and what each lights (`lights`) are drawn; everything else is
- *  muted in the ink of a line the address never used (decision 0075
- *  point 6). Decorative: the link around it names it. */
+ *  `marked` and what each lights (`lights`) are drawn; everything else
+ *  fades behind the veil (`VEIL_CSS`). Decorative: the link around it
+ *  names it. */
 export function RailOneStill({
   view,
   crops,
@@ -421,10 +418,12 @@ export function RailOneStill({
   const on = pick ? preview.shown : null;
   const lit = (s: string) =>
     on != null ? s === on || (lights?.(on, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
-  const part: PartFn = (s) => ({
+  const part: PartFn = (s, line) => ({
     "data-one-part": s,
     ...(lit(s) ? { "data-on": "" } : {}),
-    ...(s === hover && !pick?.inert?.includes(s) ? { "data-hover": "" } : {}),
+    ...((s === hover || (line != null && line === hover)) && hover != null && !pick?.inert?.includes(hover)
+      ? { "data-hover": "" }
+      : {}),
   });
   const press: PressFn = pick
     ? (s) => ({
@@ -432,6 +431,8 @@ export function RailOneStill({
         role: "button" as const,
         tabIndex: 0,
         "aria-pressed": s === sel,
+        onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => preview.focus(e, s),
+        onBlur: preview.blur,
         onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -440,6 +441,10 @@ export function RailOneStill({
         },
       })
     : (s) => ({ "data-one-select": s });
+  // The over copy's: no press, no stop for Tab.
+  const shown: PressFn = (s) => ({ "data-one-select": s });
+  // Only a still that can select draws the over copy.
+  const veiled = pick != null || marked.length > 0;
   const far = Math.max(crops.phone.z, crops.wide.z) < NEAR_Z;
   return (
     <div
@@ -449,8 +454,6 @@ export function RailOneStill({
         ...stillVars("w", crops.wide),
         ...(textZ != null ? { ["--one-t" as string]: String(textZ) } : {}),
         ...groundVars(view),
-        // What is out of focus takes an unused line's ink.
-        ["--one-mute" as string]: "var(--rail-idle)",
         ...(holder
           ? {
               ["--one-holder-l" as string]: facehashInk(holder.address, CANVAS_RGB.light),
@@ -492,8 +495,36 @@ export function RailOneStill({
           sel={on}
           holder={holder}
           inert={pick?.inert}
+          still
         />
         <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} still />
+        {veiled && (
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true" inert data-one-over="">
+            <Drawing
+              view={view}
+              drawing={none}
+              part={part}
+              press={shown}
+              transform=""
+              label={label}
+              sel={on}
+              holder={holder}
+              inert={pick?.inert}
+              still
+              veil
+            />
+            <Labels
+              view={view}
+              holder={holder}
+              layer={none}
+              part={part}
+              press={shown}
+              transform=""
+              bright={bright}
+              still
+            />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -520,7 +551,17 @@ const BRAND_ZONE =
  *  screen. */
 const barW = (w: number, px?: number) => (px ? `min(${w}px, calc(${px}px / var(--one-z)))` : `${w}px`);
 
-function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
+/** The protocol's bar. On a still it presses as the protocol (`part`,
+ *  `hit`), lighting the lines through it. */
+function Wall({
+  wall,
+  part,
+  hit,
+}: {
+  wall: NonNullable<RailOneMapView["wall"]>;
+  part?: PartFn;
+  hit?: Record<string, unknown>;
+}) {
   const hue = protocolBrand(wall.protocol)?.hue;
   const { x, y, w, h } = wall.box;
   const g = 16;
@@ -537,8 +578,7 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
   // WebKit.
   return (
     <g
-      aria-hidden="true"
-      pointerEvents="none"
+      {...(part ? part("protocol") : { "aria-hidden": "true" as const, pointerEvents: "none" })}
       className="text-brand-mark"
       style={{
         ["--brand-hue" as string]: hue ?? 0,
@@ -548,7 +588,7 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
       data-one-wall=""
     >
       {(wall.segments ?? [{ y, h, chain: true as const }]).map((s) => (
-        <g key={s.y} {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
+        <g key={s.y} aria-hidden="true" {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
           <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE, ...rect }} />
           {!s.bare && (
             <g style={shift(`calc(${W} / 2 - 12px)`)}>
@@ -566,6 +606,20 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
           )}
         </g>
       ))}
+      {hit && (
+        <rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={w / 2}
+          style={rect}
+          fill="transparent"
+          data-one-hit=""
+          data-one-wall-hit=""
+          {...hit}
+        />
+      )}
     </g>
   );
 }
@@ -578,10 +632,13 @@ function HolderBar({
   bar: { x, y, w, h, px, segments },
   holder,
   part,
+  hit,
 }: {
   bar: NonNullable<RailOneMapView["hub"]["bar"]>;
   holder?: RailOneHolder;
   part: PartFn;
+  /** Its press area's select, and on a still its press and Tab stop. */
+  hit: Record<string, unknown>;
 }) {
   const f = holder ? facehashHsl(holder.address) : null;
   const g = 20;
@@ -617,17 +674,7 @@ function HolderBar({
           <Fragment key={s.y}>{body}</Fragment>
         );
       })}
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={w / 2}
-        style={rect}
-        fill="transparent"
-        data-one-hit=""
-        data-one-select="holder"
-      />
+      <rect x={x} y={y} width={w} height={h} rx={w / 2} style={rect} fill="transparent" data-one-hit="" {...hit} />
     </g>
   );
 }
@@ -828,6 +875,8 @@ export function Drawing({
   sel,
   inert = [],
   holder,
+  still = false,
+  veil = false,
 }: {
   view: RailOneMapView;
   drawing: React.RefObject<SVGGElement | null>;
@@ -842,12 +891,18 @@ export function Drawing({
   inert?: readonly string[];
   /** The address: its face on its bar. */
   holder?: RailOneHolder;
+  /** Drawn in a still: the protocol's bar and the address's bar press, and
+   *  Tab reaches each. */
+  still?: boolean;
+  /** The still's over copy: the veil under its parts (`VEIL_CSS`). */
+  veil?: boolean;
 }) {
   // A part with no label to press is reached by Tab once, through its
   // first shape: a line's hit path, a router's ring, a settings mark,
   // named by its title or from its selection ("From redemptions, WETH").
   const labelled = new Set<string>([
-    "holder",
+    // A still's address bar is its Tab stop.
+    ...(still && view.hub.bar ? [] : ["holder"]),
     ...view.stations.filter((x) => x.label).map((x) => x.select),
     ...view.tracks.filter((x) => x.name).map((x) => x.select),
     ...view.lanes.filter((x) => x.label).map((x) => x.select),
@@ -871,20 +926,35 @@ export function Drawing({
     />
   );
   return (
-    <svg className="absolute inset-0 h-full w-full" aria-label={label}>
+    <svg
+      className="absolute inset-0 h-full w-full"
+      aria-label={label}
+      {...(veil ? { style: { overflow: "visible" } } : {})}
+    >
       <g ref={drawing} transform={transform || undefined} data-one-g="">
-        {view.zones.map((z) => (
-          <rect
-            key={z.id}
-            x={z.box.x}
-            y={z.box.y}
-            width={z.box.w}
-            height={z.box.h}
-            rx={16}
-            fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
-            data-one-dim=""
-          />
-        ))}
+        {(() => {
+          const zones = view.zones.map((z) => (
+            <rect
+              key={z.id}
+              x={z.box.x}
+              y={z.box.y}
+              width={z.box.w}
+              height={z.box.h}
+              rx={16}
+              fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
+            />
+          ));
+          // The veil: the canvas, and each band in its ground over it,
+          // so a band keeps its colour and what lies in it fades to it.
+          return veil ? (
+            <g data-one-veil="">
+              <rect x={-1e5} y={-1e5} width={2e5} height={2e5} fill="var(--background)" />
+              {zones}
+            </g>
+          ) : (
+            zones
+          );
+        })()}
 
         {/* The flows, trunks first so what crosses them bridges over. */}
         {view.lanes.map((l) => {
@@ -1042,7 +1112,12 @@ export function Drawing({
 
         {/* The protocol's bar over the address's lines, where they enter
             the protocol: the card's sidebar, its mark and the chain's. */}
-        {view.wall && <Wall wall={view.wall} />}
+        {view.wall && (
+          <Wall
+            wall={view.wall}
+            {...(still ? { part, hit: tab("protocol", holder?.protocolName ?? "The protocol") } : {})}
+          />
+        )}
 
         {/* The stations, as on the Tube map (ui-jobs 1000): a circle on each
             line a station serves, an interchange's circles joined by a
@@ -1147,7 +1222,19 @@ export function Drawing({
             link. */}
         {view.hub.bar ? (
           <>
-            <HolderBar bar={view.hub.bar} holder={holder} part={part} />
+            <HolderBar
+              bar={view.hub.bar}
+              holder={holder}
+              part={part}
+              hit={
+                still
+                  ? tab(
+                      "holder",
+                      `${view.hub.name ?? "This address"}${holder ? `, ${holder.address.slice(0, 6)}…${holder.address.slice(-4)}` : ""}`,
+                    )
+                  : { "data-one-select": "holder" }
+              }
+            />
             {view.hub.annexDot && view.hub.annex && (
               <g {...part("holder")} data-one-hub-annex-dot="">
                 <Disc at={view.hub.annex} r={RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2} fill="var(--one-ring)" />
@@ -1334,7 +1421,7 @@ export function Labels({
             : "pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
         }
         {...part("holder")}
-        {...press("holder")}
+        {...(still && view.hub.bar ? {} : press("holder"))}
         {...(holder ? { "aria-label": `This address, ${holder.address.slice(0, 6)}…${holder.address.slice(-4)}` } : {})}
         data-one-holder=""
       >
@@ -1817,7 +1904,7 @@ export function Labels({
           }}
           className="pointer-events-auto inline-flex cursor-pointer rounded-full"
           aria-label={i.words}
-          {...part(i.select)}
+          {...part(i.select, i.line)}
           {...press(i.select)}
           data-one-icon-stop={i.select}
         >

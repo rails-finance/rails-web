@@ -1907,14 +1907,45 @@ test("a wheel carries its one name at its centre: Liquity's Trove, an Aave marke
 });
 
 test("a wheel and its name stay at full ink whatever is pressed or hovered", () => {
-  // The mute skips what carries `data-one-keep`, as does the open sheet's
-  // fade of the words; the wheel's hoop and its name carry it.
-  const off = /export const OFF = \[([\s\S]*?)\];/.exec(DRAWING)[1];
-  assert.match(off, /\[data-one-part\]:not\(\[data-on\]\)[^"]*:not\(\[data-one-keep\]\)/);
+  // The veil's over copy shows what carries `data-one-keep`, as the open
+  // sheet's fade of the words skips it; the wheel's hoop and its name carry it.
+  const focus = /const FOCUS =\s*"([^"]*)"/.exec(DRAWING)[1];
+  assert.match(focus, /\[data-one-keep\]/);
   assert.match(
     DRAWING,
     /\[data-one-open\] :is\(\[data-one-text\], \[data-one-icon-stop\]\):not\(\[data-on\]\):not\(\[data-one-keep\]\)/,
   );
   assert.match(DRAWING, /data-one-wheel="" data-one-keep=""/);
   assert.match(DRAWING, /data-one-keep=""\s+data-one-text=""\s+data-one-inside=""/);
+});
+
+test("on a still what is out of focus fades behind one veil, by one property in one transition", () => {
+  const veil = /export const VEIL_CSS = \[([\s\S]*?)\]\.join/.exec(DRAWING)[1];
+  // Every rule of the veil sets opacity and nothing else: no recolour of a
+  // stroke, fill, colour, border, background or visibility.
+  const decls = [...veil.matchAll(/\{ ([^}]*) \}/g)].map((m) => m[1]);
+  assert.ok(decls.length >= 4);
+  for (const d of decls) assert.match(d, /^opacity: [^;]+;$/);
+  // The veil's strength is one custom property, on both canvases.
+  assert.match(veil, /opacity: var\(--one-veil\)/);
+  assert.match(DRAWING, /\[--one-veil:0\.\d+\] dark:\[--one-veil:0\.\d+\]/);
+  // The ease: opacity alone, the same for the veil and every part, and none
+  // under reduced motion.
+  const ease = /const previewEase = [\s\S]*?\n\};/.exec(DRAWING)[0];
+  assert.match(ease, /transition: opacity \$\{PREVIEW_MS\}ms ease;/);
+  assert.doesNotMatch(ease, /stroke|fill|border-color|background|visibility|filter|box-shadow/);
+  assert.match(ease, /prefers-reduced-motion: reduce\) \{ \$\{on\} \{ transition: none; \}/);
+  // The solid recolour is gone.
+  assert.doesNotMatch(DRAWING, /MUTE_CSS|--one-mute/);
+  // The over copy draws the veil and takes no press.
+  assert.match(DRAWING, /aria-hidden="true" inert data-one-over=""/);
+  assert.match(DRAWING, /<g data-one-veil="">/);
+});
+
+test("on a still the protocol's bar and the wallet's bar press and take Tab", () => {
+  assert.match(DRAWING, /part\("protocol"\)/);
+  assert.match(DRAWING, /hit: tab\("protocol"/);
+  assert.match(DRAWING, /still\s*\?\s*tab\(\s*"holder"/);
+  // The holder bar keeps no exemption from the veil.
+  assert.doesNotMatch(DRAWING, /:not\(\[data-one-holder-bar\]\)/);
 });
