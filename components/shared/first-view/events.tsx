@@ -2,9 +2,9 @@
 
 // The first view's events panel: beside the map, the
 // position's activity as a small timeline, as many rows as the map's height
-// holds, and the round ↓ to the full timeline, shown on hover of the list
-// and always on a touch screen. A family hands it its rows (`FirstViewLine
-// Event`: each event's lines on the map, its label, spine and date).
+// holds, and a standing link to the full timeline at the panel's foot. A
+// family hands it its rows (`FirstViewLineEvent`: each event's lines on the
+// map, its label, spine and date).
 
 import Link from "next/link";
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -191,7 +191,7 @@ export function FirstViewEvents({
   );
 }
 
-/** The list's foot (ui-jobs 1084): the spine runs on to the protocol's disc,
+/** The list's foot: the spine runs on to the protocol's disc,
  *  in the protocol's hue where the line has events and neutral where it has
  *  none, and the full timeline's link stands at the right on the same row. */
 function FirstViewFoot({ lit, detail }: { lit: boolean; detail: { href: string; label: string } }) {
@@ -233,7 +233,7 @@ function FirstViewFoot({ lit, detail }: { lit: boolean; detail: { href: string; 
  *  column (`SpineColumn`, bare, with the row's word as its pill: junctions,
  *  curved spurs, casings and marks), on one line down the rows in the
  *  protocol's hue, then the word and the date, a hairline between rows. The
- *  flanks' widths are the list's own (`[data-first-view-mini-timeline]`,
+ *  flanks' widths are the list's own (`[data-first-view-lines]`,
  *  app/globals.css), so the word has the room. */
 function MiniTimeline({
   rows,
@@ -351,7 +351,7 @@ function MiniTimeline({
 }
 
 /** A line with no rows: the spine from its cap down to the disc, and the
- *  words in its middle where a row's word stands (ui-jobs 1084). */
+ *  words in its middle where a row's word stands. */
 function EmptyTimeline({ words }: { words: string }) {
   return (
     <div className="relative flex min-h-(--mini-empty) flex-1 items-center gap-(--mini-gap)" data-first-view-empty="">
