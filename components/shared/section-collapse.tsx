@@ -8,6 +8,7 @@
 // section's inline script, and `app/globals.css` hides its `data-flows-body`.
 
 import { useEffect, useLayoutEffect, useState } from "react";
+import { useServerScript } from "@/lib/shared/use-server-script";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import {
@@ -52,7 +53,9 @@ export function useSectionCollapse(key: string | null) {
 
 /** The pre-paint script, as the FIRST child of the section it restores. */
 export function SectionCollapseScript({ collapseKey }: { collapseKey: string | null }) {
-  if (!collapseKey) return null;
+  // A client mount needs no script: useSectionCollapse reads the store before paint.
+  const fromServer = useServerScript();
+  if (!collapseKey || !fromServer) return null;
   return <script dangerouslySetInnerHTML={{ __html: collapseScript() }} suppressHydrationWarning />;
 }
 
