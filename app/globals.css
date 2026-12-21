@@ -3168,6 +3168,8 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
      room a break adds above its row (`data-first-view-gap`). */
   --mini-gap: 0.75rem;
   --mini-break: 1rem;
+  /* A group row's foot, where its pill stands on the spine. */
+  --mini-pill-row: 1.75rem;
   /* The foot row: the spine's run on to the protocol's disc, and the disc. */
   --mini-foot: 3rem;
   --mini-disc: 1.75rem;
@@ -3216,6 +3218,20 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 .first-view-spine {
   width: var(--mini-spine-w);
   transform: translateX(-50%);
+}
+/* A group's pill (events.tsx `GroupPillLink`) on the spine under the group's
+   node, centred in the row's foot (`--mini-pill-row`), on the panel's ground
+   with the nodes' halo, as the timeline seats it (`.group-pill-seat`). */
+.first-view-group-pill {
+  position: absolute;
+  left: var(--mini-spine-x);
+  bottom: calc(var(--mini-pill-row) / 2);
+  z-index: 10;
+  transform: translate(-50%, 50%);
+}
+.first-view-group-pill > .group-pill {
+  background-color: var(--spine-ground, var(--background));
+  box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
 }
 [data-first-view-mini-timeline] > li + li::before {
   content: "";

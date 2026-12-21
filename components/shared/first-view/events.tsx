@@ -11,7 +11,7 @@ import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type
 import { ArrowDown } from "lucide-react";
 import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
-import { CountChip } from "@/components/shared/count-chip";
+import { GroupPillLink, groupMenuWords } from "@/components/shared/group-frame";
 import {
   PILL_SPINE_X,
   PILL_TONE,
@@ -168,7 +168,14 @@ export function FirstViewEvents({
       >
         {lit ? (
           <>
-            <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} onDrawn={setDrawn} />
+            <MiniTimeline
+              key={listKey}
+              rows={rows}
+              room={room}
+              gaps={gapsIn(rows, from)}
+              onDrawn={setDrawn}
+              detailHref={detail.href}
+            />
             <div
               className="relative min-h-(--mini-run) flex-1"
               data-anatomy="O13.24.1"
@@ -247,10 +254,13 @@ function MiniTimeline({
   room,
   gaps,
   onDrawn,
+  detailHref,
 }: {
   rows: readonly FirstViewLineEvent[];
   room: number | null;
   gaps: ReadonlySet<string>;
+  /** The full timeline's address: a group's pill opens the group there. */
+  detailHref: string;
   /** How many rows it drew, once measured. */
   onDrawn: (n: number) => void;
 }) {
@@ -327,7 +337,9 @@ function MiniTimeline({
           return (
             <li
               key={e.id}
-              className={`relative flex items-start gap-(--mini-gap) ${gaps.has(e.id) ? "mt-(--mini-break)" : ""}`}
+              className={`relative flex items-start gap-(--mini-gap) ${gaps.has(e.id) ? "mt-(--mini-break)" : ""} ${
+                e.group ? "pb-(--mini-pill-row)" : ""
+              }`}
               {...(gaps.has(e.id) ? { "data-first-view-gap": "" } : {})}
               data-first-view-line-event={e.lines.join(" ")}
               data-first-view-event-id={e.id}
@@ -343,7 +355,6 @@ function MiniTimeline({
                 data-first-view-word=""
               >
                 <span className="min-w-0">{pill.words}</span>
-                {e.group && <CountChip count={e.group.count} />}
               </span>
               <span
                 className="ml-auto flex h-7 shrink-0 items-center text-row tabular-nums text-rb-500"
@@ -351,6 +362,18 @@ function MiniTimeline({
               >
                 {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}
               </span>
+              {/* A group's pill on the line under its node, as the timeline
+                  draws it (group-frame.tsx): a link to the timeline, the
+                  group open at its newest member. */}
+              {e.group && (
+                <span className="first-view-group-pill" data-first-view-group-pill="">
+                  <GroupPillLink
+                    count={e.group.count}
+                    href={`${detailHref}${detailHref.includes("?") ? "&" : "?"}at=${encodeURIComponent(e.group.ids[0])}`}
+                    name={`${groupMenuWords(e.group.count, null).show.title} on the timeline`}
+                  />
+                </span>
+              )}
             </li>
           );
         })}

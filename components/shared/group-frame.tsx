@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { GroupHideContext } from "@/components/shared/event-card-menu";
 import { useRowColumns } from "@/components/shared/event-number-pill";
@@ -137,6 +138,32 @@ export function groupMenuWords(count: number, range: string | null) {
   };
 }
 
+/** The pill's look, shared by the timeline's button and the first view's
+ *  link (`GroupPillLink`). */
+const GROUP_PILL_CLASS =
+  "group-pill pointer-events-auto inline-flex h-5 items-center gap-0.5 rounded-full border border-rb-300 pl-2 pr-1 text-[11px] font-semibold leading-none tabular-nums text-rb-600 hover:border-rb-500 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-rb-500 dark:text-rb-300";
+
+/** The first view's group pill (components/shared/first-view/events.tsx):
+ *  the pill's look on a list that opens nothing in place, so a link to the
+ *  full timeline at the group's newest member, where the group opens
+ *  (`?at=`). `data-group-pill="link"`, its count on `data-group-count`. */
+export function GroupPillLink({ count, href, name }: { count: number; href: string; name: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label={name}
+      title={name}
+      data-group-pill="link"
+      data-group-count={count}
+      data-prov-exempt=""
+      className={GROUP_PILL_CLASS}
+    >
+      {count.toLocaleString("en-US")}
+      <ChevronDown size={12} strokeWidth={2.25} aria-hidden />
+    </Link>
+  );
+}
+
 /**
  * The group's pill (`data-group-pill`): the count and a chevron in rb ink on
  * the spine's ground, its ring the nodes' halo, on the list's line under the
@@ -174,7 +201,7 @@ function GroupPill({
       data-prov-exempt=""
       {...(open ? {} : { "data-group-count": count })}
       {...(range ? { "data-group-lo": range[0], "data-group-hi": range[1] } : {})}
-      className="group-pill pointer-events-auto inline-flex h-5 items-center gap-0.5 rounded-full border border-rb-300 pl-2 pr-1 text-[11px] font-semibold leading-none tabular-nums text-rb-600 hover:border-rb-500 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-rb-500 dark:text-rb-300"
+      className={GROUP_PILL_CLASS}
     >
       {count.toLocaleString("en-US")}
       <Chevron size={12} strokeWidth={2.25} aria-hidden />
