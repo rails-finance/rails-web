@@ -23,10 +23,13 @@
 //
 // THE SECRET GOES TO OUR HOSTS ONLY. Playwright sends `extraHTTPHeaders` with
 // every request a page makes, other origins included. Importing this module
-// wraps Playwright's browser launch so that a context or page opened with the
-// header in `extraHTTPHeaders` is opened without it, and a context route adds
-// it to each request whose host is ours (`routeBypass`). The call sites keep
-// their `extraHTTPHeaders: bypassHeaders()`. hostFetch follows redirects a hop
+// scopes every Playwright the repo installs (`playwright` and the copy under
+// `@playwright/test`): a context or page opened with the header in
+// `extraHTTPHeaders` is opened without it, a context route sends each request
+// whose host is ours on with it, and a script's own route that continues,
+// falls back or fetches a request to our host on such a context sends the
+// header too, whichever handler runs first. The call sites keep their
+// `extraHTTPHeaders: bypassHeaders()`. hostFetch follows redirects a hop
 // at a time while the header rides, so a hop to another host goes without it.
 //
 // Without the secret every call is plain fetch, and a run against
@@ -47,6 +50,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import path from "node:path";
 
 export const DEFAULT_BASE = "https://dev.rails.finance";
 export const BASE = (process.env.BASE ?? DEFAULT_BASE).replace(/\/$/, "");
@@ -55,10 +59,12 @@ const SECRET_KEY = "VERCEL_AUTOMATION_BYPASS_SECRET";
 const HEADER = "x-vercel-protection-bypass";
 
 /** This project's hosts: the only ones the secret is sent to. rails.finance
- *  and its subdomains, and the project's own deployments on vercel.app
- *  (rails-web.vercel.app, rails-web-onboarding.vercel.app, rails-web-<hash>-…);
- *  another project's vercel.app host is someone else's. */
-const OWN_HOST = /(^|\.)rails\.finance$|^rails-web(-[a-z0-9-]+)?\.vercel\.app$/;
+ *  and its subdomains; the project aliases rails-web.vercel.app and
+ *  rails-web-onboarding.vercel.app; and deployment and branch URLs in our
+ *  team's scope, rails-<hash>-team-rails.vercel.app or rails-web-…-team-rails.
+ *  Any other vercel.app host is someone else's. */
+const OWN_HOST =
+  /(^|\.)rails\.finance$|^rails-web(-onboarding)?\.vercel\.app$|^rails(-web)?-[a-z0-9-]+-team-rails\.vercel\.app$/;
 
 /** True when `url` (a string, URL, or anything with a hostname) is one of our hosts. */
 export function isOwnHost(url) {
@@ -103,12 +109,38 @@ export function bypassHeaders(url = BASE) {
   return isOwnHost(url) ? { [HEADER]: s } : {};
 }
 
-/** Add the header, on `target` (a BrowserContext or Page), to every request
- *  whose host is ours, and to no other. */
-export async function routeBypass(target) {
+/** Hosts the tests serve locally and treat as ours on a scoped context
+ *  ("127.0.0.1:4100"). isOwnHost never reads this. */
+const testHosts = new Set();
+export function treatAsOursForTest(hostPort) {
+  testHosts.add(hostPort);
+}
+const scopedHost = (url) => isOwnHost(url) || testHosts.has(url.host);
+
+/** Contexts opened with the header: requests to our hosts on them carry it. */
+const scopedContexts = new WeakSet();
+
+/** `options` for a route's continue, fallback or fetch, with the header added
+ *  when the request is to our host on a scoped context. Headers set by the
+ *  options replace the request's, as Playwright reads them, so the request's
+ *  own (cookies included) are the base when none are set. */
+async function withRouteBypass(route, options = {}) {
   const s = bypassSecret();
-  if (!s) return;
-  await target.route(isOwnHost, (route) => route.continue({ headers: { ...route.request().headers(), [HEADER]: s } }));
+  if (!s || !route._context || !scopedContexts.has(route._context)) return options;
+  const req = route.request();
+  if (!scopedHost(new URL(options.url ?? req.url()))) return options;
+  let base = options.headers ?? req._fallbackOverridesForContinue?.().headers;
+  if (!base) base = Object.fromEntries(Object.entries(await req.allHeaders()).filter(([k]) => !k.startsWith(":")));
+  return { ...options, headers: { ...base, [HEADER]: s } };
+}
+
+/** Mark `ctx` scoped, and route every request to our hosts on it, so one no
+ *  script route handles still goes out with the header. Registered when the
+ *  context opens, it runs after any route a script adds later. */
+export async function routeBypass(ctx) {
+  if (!bypassSecret()) return;
+  scopedContexts.add(ctx);
+  await ctx.route(scopedHost, (route) => route.continue());
 }
 
 /** `extraHTTPHeaders` without the bypass header, and whether it was there. */
@@ -134,24 +166,53 @@ export function scopeBrowserPrototype(proto) {
   proto.newContext = scoped;
 }
 
-/** On import: every browser a verifier launches has its prototype scoped. */
-function scopePlaywright() {
-  let pw;
-  try {
-    pw = createRequire(import.meta.url)("playwright");
-  } catch {
-    return;
+/** Wrap a Playwright Route prototype's continue, fallback and fetch so each
+ *  sends the header on a request to our host on a scoped context. */
+export function scopeRoutePrototype(proto) {
+  for (const name of ["continue", "fallback", "fetch"]) {
+    if (proto[name].railsBypassScoped) continue;
+    const send = proto[name];
+    const scoped = async function (options) {
+      return send.call(this, await withRouteBypass(this, options));
+    };
+    scoped.railsBypassScoped = true;
+    proto[name] = scoped;
   }
-  const types = Object.getPrototypeOf(pw.chromium);
-  if (types.launch.railsBypassScoped) return;
-  const launch = types.launch;
-  const scopedLaunch = async function (...args) {
-    const browser = await launch.apply(this, args);
-    scopeBrowserPrototype(Object.getPrototypeOf(browser));
-    return browser;
+}
+
+/** Every playwright-core the repo's Playwright entry points load, by its
+ *  package directory: `playwright` and `@playwright/test` can each carry
+ *  their own. */
+export function playwrightCores() {
+  const req = createRequire(import.meta.url);
+  const dirs = new Set();
+  const coreOf = (from) => {
+    try {
+      dirs.add(path.dirname(createRequire(from).resolve("playwright-core/package.json")));
+    } catch {}
   };
-  scopedLaunch.railsBypassScoped = true;
-  types.launch = scopedLaunch;
+  for (const entry of ["playwright", "@playwright/test"]) {
+    try {
+      const main = req.resolve(entry);
+      coreOf(main);
+      coreOf(createRequire(main).resolve("playwright"));
+    } catch {}
+  }
+  return [...dirs];
+}
+
+/** On import: every Playwright the repo loads has its Browser and Route
+ *  prototypes scoped. */
+function scopePlaywright() {
+  for (const dir of playwrightCores()) {
+    const req = createRequire(path.join(dir, "package.json"));
+    try {
+      scopeBrowserPrototype(req(path.join(dir, "lib/client/browser.js")).Browser.prototype);
+      scopeRoutePrototype(req(path.join(dir, "lib/client/network.js")).Route.prototype);
+    } catch (e) {
+      throw new Error(`host.mjs could not scope the bypass header in ${dir}: ${e.message}`);
+    }
+  }
 }
 scopePlaywright();
 
@@ -232,8 +293,11 @@ export async function bypassFetch(input, init = {}, url = urlOf(input), send = g
   if (sent === init || (init.redirect && init.redirect !== "follow")) return send(input, sent);
   let res = await send(input, { ...sent, redirect: "manual" });
   let at = url;
-  let req = { ...init };
-  for (let hop = 0; hop < 20 && REDIRECT.has(res.status); hop++) {
+  // A Request's method and headers carry to each hop, under init's.
+  let req = input instanceof Request ? { method: input.method, headers: input.headers, ...init } : { ...init };
+  for (let hop = 0; REDIRECT.has(res.status); hop++) {
+    // fetch's own limit, and its error.
+    if (hop === 20) throw new TypeError("fetch failed: redirect count exceeded");
     const loc = res.headers.get("location");
     if (!loc) break;
     at = new URL(loc, at).href;

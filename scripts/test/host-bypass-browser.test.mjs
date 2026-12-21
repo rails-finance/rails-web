@@ -1,0 +1,66 @@
+// The bypass header in a real browser: a context opened with it sends it to
+// our host whichever route handler sends the request on, and to no other
+// host. Two local servers stand in: one treated as ours through host.mjs's
+// test seam, one as another origin the page loads from. Nothing leaves
+// 127.0.0.1.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+
+const SECRET = "test-secret-not-real";
+process.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
+const HEADER = "x-vercel-protection-bypass";
+const host = await import("../verify/lib/host.mjs");
+const { chromium } = await import("playwright");
+
+/** A local server that records each request's path and bypass header. */
+async function serve(handler) {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ path: req.url, header: req.headers[HEADER] ?? null });
+    handler(req, res);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return { server, seen, origin: `http://127.0.0.1:${server.address().port}` };
+}
+
+test("a script's route that continues or fetches sends the header to our host, never to another", async (t) => {
+  const other = await serve((req, res) => res.end("x"));
+  const ours = await serve((req, res) => {
+    if (req.url === "/") {
+      res.setHeader("content-type", "text/html");
+      res.end(
+        `<img src="${other.origin}/pixel"><script>fetch("/fetched").then(() => (document.title = "done"))</script>`,
+      );
+    } else res.end("ok");
+  });
+  host.treatAsOursForTest(new URL(ours.origin).host);
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    ours.server.close();
+    other.server.close();
+  });
+
+  const ctx = await browser.newContext({ extraHTTPHeaders: { [HEADER]: SECRET } });
+  const page = await ctx.newPage();
+  // Registered after the context's route, so these run first.
+  await page.route("**/*", (route) => route.continue());
+  await page.route("**/fetched", async (route) => route.fulfill({ response: await route.fetch() }));
+  await page.goto(`${ours.origin}/`);
+  await page.waitForFunction(() => document.title === "done");
+  await page.waitForLoadState("load");
+
+  const at = (s, p) => s.seen.find((r) => r.path === p);
+  assert.equal(at(ours, "/").header, SECRET, "the document, sent on by the script's continue()");
+  assert.equal(at(ours, "/fetched").header, SECRET, "the fetch, sent by the script's route.fetch()");
+  assert.equal(at(other, "/pixel").header, null, "the other origin's image");
+
+  const plain = await browser.newContext();
+  const plainPage = await plain.newPage();
+  await plainPage.route("**/*", (route) => route.continue());
+  const before = ours.seen.length;
+  await plainPage.goto(`${ours.origin}/`);
+  assert.equal(ours.seen[before].header, null, "a context opened without the header");
+});

@@ -1,12 +1,15 @@
 // The Vercel bypass header reaches our hosts only: scripts/verify/lib/host.mjs
-// adds it by context route for our hosts, strips it from a browser context's
-// extraHTTPHeaders, and drops it on a fetch redirect to another host. No
-// browser is launched and nothing is sent: the route, the browser prototype
-// and fetch are stand-ins.
+// strips it from a browser context's extraHTTPHeaders, sends it by route to
+// our hosts whichever route handler continues, falls back or fetches, scopes
+// both Playwrights the repo installs, and drops it on a fetch redirect to
+// another host. No browser is launched and nothing is sent: the routes, the
+// prototypes and fetch are stand-ins (the real browser is
+// host-bypass-browser.test.mjs).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import path from "node:path";
 
 const SECRET = "test-secret-not-real";
 process.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
@@ -19,12 +22,17 @@ const OURS = [
   "https://rails.finance/",
   "https://rails-web.vercel.app/x",
   "https://rails-web-onboarding.vercel.app/",
-  "https://rails-web-abc123-rails-finance.vercel.app/",
+  "https://rails-clr6m54q0-team-rails.vercel.app/",
+  "https://rails-web-git-preview-team-rails.vercel.app/",
 ];
 const OTHERS = [
   "https://fonts.googleapis.com/css",
   "https://reference-data-directory.vercel.app/feeds-mainnet.json",
   "https://someone-else.vercel.app/",
+  "https://rails-web-evil.vercel.app/",
+  "https://rails-abc-other-team.vercel.app/",
+  "https://rails-abc-team-rails.vercel.app.example.com/",
+  "https://evil-rails-abc-team-rails.vercel.app/",
   "https://rails.finance.example.com/",
   "https://notrails.finance/",
   "https://eth-mainnet.g.alchemy.com/v2/x",
@@ -42,34 +50,89 @@ test("bypassHeaders gives the header for our hosts and {} for any other", () => 
   for (const u of OTHERS) assert.deepEqual(host.bypassHeaders(u), {}, u);
 });
 
-/** A stand-in BrowserContext: records the route it is given. */
+/** A stand-in BrowserContext: records the routes it is given. */
 function fakeContext() {
   const ctx = { routes: [] };
   ctx.route = async (match, handler) => ctx.routes.push({ match, handler });
   return ctx;
 }
 
-/** Run a context's route over `url`: the headers the request goes out with,
- *  or null when the route does not match it. */
+/** A stand-in Route, its prototype scoped as Playwright's are: each of
+ *  continue, fallback and fetch records the options it was sent with. */
+class FakeRoute {
+  constructor(ctx, url) {
+    this._context = ctx;
+    this.url = url;
+    this.sent = [];
+  }
+  request() {
+    return {
+      url: () => this.url,
+      allHeaders: async () => ({ accept: "text/html", cookie: "a=1", ":authority": "x" }),
+      _fallbackOverridesForContinue: () => ({}),
+    };
+  }
+  async continue(o = {}) {
+    this.sent.push(["continue", o]);
+  }
+  async fallback(o = {}) {
+    this.sent.push(["fallback", o]);
+  }
+  async fetch(o = {}) {
+    this.sent.push(["fetch", o]);
+  }
+}
+host.scopeRoutePrototype(FakeRoute.prototype);
+
+/** Run a context's route over `url`: the headers its continue went out with
+ *  (undefined when none were set), or null when no route matches. */
 async function routed(ctx, url) {
   const r = ctx.routes.find((x) => x.match(new URL(url)));
   if (!r) return null;
-  let sent;
-  await r.handler({
-    request: () => ({ headers: () => ({ accept: "text/html" }) }),
-    continue: async (o) => {
-      sent = o.headers;
-    },
-  });
-  return sent;
+  const route = new FakeRoute(ctx, url);
+  await r.handler(route);
+  return route.sent[0][1].headers;
 }
 
-test("routeBypass adds the header to requests for our hosts, keeping theirs, and matches no other host", async () => {
+const WITH_HEADER = { accept: "text/html", cookie: "a=1", [HEADER]: SECRET };
+
+test("routeBypass routes our hosts only and sends their requests on with the header and their own headers", async () => {
   const ctx = fakeContext();
   await host.routeBypass(ctx);
   assert.equal(ctx.routes.length, 1);
-  for (const u of OURS) assert.deepEqual(await routed(ctx, u), { accept: "text/html", [HEADER]: SECRET }, u);
+  for (const u of OURS) assert.deepEqual(await routed(ctx, u), WITH_HEADER, u);
   for (const u of OTHERS.slice(0, -1)) assert.equal(await routed(ctx, u), null, u);
+});
+
+test("a script's own continue, fallback or fetch on a scoped context sends the header to our host only", async () => {
+  const ctx = fakeContext();
+  await host.routeBypass(ctx);
+  for (const name of ["continue", "fallback", "fetch"]) {
+    const ours = new FakeRoute(ctx, OURS[0]);
+    await ours[name]();
+    assert.deepEqual(ours.sent[0], [name, { headers: WITH_HEADER }], name);
+    const set = new FakeRoute(ctx, OURS[0]);
+    await set[name]({ headers: { x: "1" } });
+    assert.deepEqual(set.sent[0][1].headers, { x: "1", [HEADER]: SECRET }, `${name} with headers`);
+    const other = new FakeRoute(ctx, OTHERS[0]);
+    await other[name]();
+    assert.deepEqual(other.sent[0], [name, {}], `${name} to another host`);
+    const moved = new FakeRoute(ctx, OURS[0]);
+    await moved[name]({ url: OTHERS[0] });
+    assert.equal(moved.sent[0][1].headers, undefined, `${name} rewritten to another host`);
+  }
+});
+
+test("a route on a context opened without the header sends none, and the test seam leaves isOwnHost alone", async () => {
+  const plain = new FakeRoute(fakeContext(), OURS[0]);
+  await plain.continue();
+  assert.deepEqual(plain.sent[0], ["continue", {}]);
+  host.treatAsOursForTest("127.0.0.1:4999");
+  assert.equal(host.isOwnHost("http://127.0.0.1:4999/"), false);
+  const ctx = fakeContext();
+  await host.routeBypass(ctx);
+  assert.deepEqual(await routed(ctx, "http://127.0.0.1:4999/a"), WITH_HEADER);
+  assert.equal(await routed(ctx, "http://127.0.0.1:5000/a"), null);
 });
 
 /** A stand-in Browser prototype whose newContext records its options. */
@@ -108,16 +171,36 @@ test("a context opened without the header gets no route, and scoping twice wraps
   assert.equal(ctx.routes.length, 0);
 });
 
-test("importing host.mjs scopes Playwright's launch", () => {
-  const { chromium } = createRequire(import.meta.url)("playwright");
-  assert.equal(Object.getPrototypeOf(chromium).launch.railsBypassScoped, true);
+test("importing host.mjs scopes both Playwrights: playwright's and @playwright/test's", () => {
+  const req = createRequire(import.meta.url);
+  const cores = host.playwrightCores();
+  const coreOf = (entry) =>
+    path.dirname(
+      createRequire(createRequire(req.resolve(entry)).resolve("playwright")).resolve("playwright-core/package.json"),
+    );
+  const fromPlaywright = path.dirname(createRequire(req.resolve("playwright")).resolve("playwright-core/package.json"));
+  assert.ok(cores.includes(fromPlaywright), fromPlaywright);
+  assert.ok(cores.includes(coreOf("@playwright/test")), coreOf("@playwright/test"));
+  for (const dir of cores) {
+    const core = createRequire(path.join(dir, "package.json"));
+    assert.equal(
+      core(path.join(dir, "lib/client/browser.js")).Browser.prototype.newContext.railsBypassScoped,
+      true,
+      dir,
+    );
+    const route = core(path.join(dir, "lib/client/network.js")).Route.prototype;
+    for (const name of ["continue", "fallback", "fetch"])
+      assert.equal(route[name].railsBypassScoped, true, `${dir} ${name}`);
+  }
+  // The two entry points' chromium objects come from these cores.
+  assert.notEqual(req("playwright").chromium, req("@playwright/test").chromium);
 });
 
 /** A stand-in fetch over a map of url → [status, location]. Records each call's header. */
 function fakeFetch(hops) {
   const calls = [];
   const send = async (url, init = {}) => {
-    const u = typeof url === "string" ? url : url.href;
+    const u = typeof url === "string" ? url : (url.url ?? url.href);
     calls.push({ url: u, header: new Headers(init.headers).get(HEADER), redirect: init.redirect });
     const [status, location] = hops[u] ?? [200];
     return new Response(status === 200 ? "ok" : null, { status, headers: location ? { location } : {} });
@@ -165,4 +248,28 @@ test("a fetch to another host carries no header, and a manual redirect is left t
   const res = await host.bypassFetch("https://dev.rails.finance/r", { redirect: "manual" }, undefined, manual.send);
   assert.equal(res.status, 302);
   assert.equal(manual.calls.length, 1);
+});
+
+test("a Request's method and headers carry to each hop on our hosts", async () => {
+  const { send, calls } = fakeFetch({ "https://dev.rails.finance/r": [307, "https://rails.finance/s"] });
+  const seen = [];
+  const recording = async (url, init = {}) => {
+    seen.push({ method: init.method, x: new Headers(init.headers).get("x") });
+    return send(url, init);
+  };
+  await host.bypassFetch(
+    new Request("https://dev.rails.finance/r", { method: "HEAD", headers: { x: "1" } }),
+    {},
+    undefined,
+    recording,
+  );
+  assert.deepEqual(seen[1], { method: "HEAD", x: "1" });
+  assert.equal(calls[1].header, SECRET);
+});
+
+test("more than 20 redirects throw, as fetch does", async () => {
+  const hops = {};
+  for (let i = 0; i < 25; i++) hops[`https://dev.rails.finance/${i}`] = [302, `/${i + 1}`];
+  const { send } = fakeFetch(hops);
+  await assert.rejects(host.bypassFetch("https://dev.rails.finance/0", {}, undefined, send), /redirect count exceeded/);
 });
