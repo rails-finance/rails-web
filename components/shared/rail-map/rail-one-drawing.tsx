@@ -72,6 +72,10 @@ export const ONE_VARS = [
   "[--one-fill:#FFFFFF] dark:[--one-fill:#FFFFFF]",
   "[--one-ring:#2B303B] dark:[--one-ring:#0B0D12]",
   "[--one-fill-idle:#FFFFFF] dark:[--one-fill-idle:#2A2F3A]",
+  // Out of focus while something is chosen (ui-jobs 1000): one solid
+  // neutral, rb-300 on the light canvas; on the dark, rb-500 sunk toward
+  // rb-600, as rb-600 alone is too near the canvas to read.
+  "[--one-mute:var(--color-rb-300)] dark:[--one-mute:color-mix(in_oklab,var(--color-rb-500)_42%,var(--color-rb-600))]",
   // The veil over a still's parts out of focus (`VEIL_CSS`): how much of
   // the ground it lays over them, on each canvas.
   "[--one-veil:0.5] dark:[--one-veil:0.5]",
@@ -119,6 +123,34 @@ export const FADE_MS = 500;
 /** A stroke `w` wide at zoom 1, following the zoom's square root. */
 export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` });
 
+/** Out of focus while something is chosen (ui-jobs 1000): every shape and
+ *  word not in focus recoloured to one solid neutral (`--one-mute`), no
+ *  opacity, as a watermark under what is chosen. A station's white core
+ *  goes to the canvas; a band's icon to a flat shape of the same neutral. */
+export const OFF = [
+  // A strip's (a still with no veil, `RailOneStill` `veil`): its style sits on the wallet page under the full map,
+  // which keeps every line's colour (Miles, 12 Dec 2026). The holder's bar
+  // keeps its Facehash colours whatever is chosen (Miles, 14 Dec 2026).
+  "[data-one-still]:not([data-one-veiled])[data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar])",
+  "[data-one-still]:not([data-one-veiled])[data-selecting] [data-one-dim]",
+];
+export const offAll = (tail: string) =>
+  OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
+export const INKED =
+  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"])';
+export const FILLED =
+  ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"])';
+export const MUTE_CSS = [
+  `${offAll(`:is([stroke]${INKED})`)} { stroke: var(--one-mute); }`,
+  `${offAll(`:is([fill]${FILLED})`)} { fill: var(--one-mute); }`,
+  `${offAll(':is([fill^="var(--one-fill"])')} { fill: var(--background); }`,
+  `${offAll(':is([stroke^="var(--one-fill"])')} { stroke: var(--background); }`,
+  `${OFF.flatMap((o) => [o, `${o} *`]).join(", ")} { color: var(--one-mute) !important; border-color: var(--one-mute) !important; }`,
+  `${OFF.map((o) => `${o} [data-one-icon]`).join(", ")} { background: var(--one-mute); border-radius: 9999px; opacity: 1; filter: none; }`,
+  `${OFF.map((o) => `${o} [data-one-icon] > *`).join(", ")} { visibility: hidden; }`,
+  `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
+].join("\n        ");
+
 /** Out of focus on a still while something is chosen or previewed (Miles,
  *  21 Dec 2026): one veil of the ground, `--one-veil` opaque, over the
  *  whole drawing, so every line, icon, word and junction keeps its colours
@@ -146,7 +178,8 @@ export const VEIL_CSS = [
 /** The map's own way to show what is chosen (Miles, 11 Dec 2026): every
  *  colour kept, and what is in focus drawn with a border round it, the
  *  page's ink a hairline either side of each line and station at any zoom.
- *  A still veils what is out of focus (`VEIL_CSS`). */
+ *  A still that veils (a first view's window) veils what is out of focus
+ *  (`VEIL_CSS`); the strip keeps `MUTE_CSS`. */
 const RIM = "calc(1.75px / var(--one-z))";
 export const RIM_CSS = [
   `[data-one-map][data-selecting] [data-one-g] [data-one-part][data-on] { filter: ${[
@@ -281,10 +314,11 @@ const stillCrop = (p: "p" | "w") =>
 
 export const STILL_CSS = [
   `[data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }`,
+  MUTE_CSS,
   VEIL_CSS,
   // A band whose parts are lit: its head in full ink with them
   // (`lights(sel, "band:<key>")`).
-  `[data-one-still][data-selecting] [data-one-band][data-one-band-on] { color: var(--foreground); }`,
+  `[data-one-still][data-one-veiled][data-selecting] [data-one-band][data-one-band-on] { color: var(--foreground); }`,
   stillCrop("p"),
   `@media (min-width: 768px) { ${stillCrop("w")} }`,
 ].join("\n        ");
@@ -406,6 +440,7 @@ export function RailOneStill({
   bright,
   textZ,
   pick,
+  veil,
 }: {
   view: RailOneMapView;
   crops: { phone: RailOneStillCrop; wide: RailOneStillCrop };
@@ -422,6 +457,9 @@ export function RailOneStill({
    *  chooses a part, which is lit in place of `marked`, and
    *  the page says what it is beside the map. Unset, the still is a picture. */
   pick?: { sel: string | null; choose: (sel: string | null) => void; inert?: readonly string[] };
+  /** A first view's window: what is out of focus goes under a veil of the
+   *  ground (`VEIL_CSS`). Unset, it takes the neutral (`MUTE_CSS`). */
+  veil?: true;
 }) {
   const none = useRef(null);
   const sel = pick?.sel ?? null;
@@ -446,26 +484,31 @@ export function RailOneStill({
     ...(lit(s) ? { "data-on": "" } : {}),
     ...(unit != null && (unit.has(s) || (line != null && unit.has(line))) ? { "data-hover": "" } : {}),
   });
+  // A part outside the still's window (`pick.inert`) takes no press and no
+  // Tab stop.
   const press: PressFn = pick
-    ? (s) => ({
-        "data-one-select": s,
-        role: "button" as const,
-        tabIndex: 0,
-        "aria-pressed": s === sel,
-        onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => preview.focus(e, s),
-        onBlur: preview.blur,
-        onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            pick.choose(s === sel ? null : s);
-          }
-        },
-      })
+    ? (s) =>
+        pick.inert?.includes(s)
+          ? { "data-one-select": s }
+          : {
+              "data-one-select": s,
+              role: "button" as const,
+              tabIndex: 0,
+              "aria-pressed": s === sel,
+              onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => preview.focus(e, s),
+              onBlur: preview.blur,
+              onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  pick.choose(s === sel ? null : s);
+                }
+              },
+            }
     : (s) => ({ "data-one-select": s });
   // The over copy's: no press, no stop for Tab.
   const shown: PressFn = (s) => ({ "data-one-select": s });
-  // Only a still that can select draws the over copy.
-  const veiled = pick != null || marked.length > 0;
+  // Only a still that veils draws the over copy.
+  const veiled = veil === true;
   const far = Math.max(crops.phone.z, crops.wide.z) < NEAR_Z;
   return (
     <div
@@ -484,6 +527,7 @@ export function RailOneStill({
       }}
       data-one-map=""
       data-one-still=""
+      {...(veiled ? { "data-one-veiled": "" } : {})}
       {...(far ? { "data-one-far": "" } : {})}
       {...(marked.length > 0 || on != null ? { "data-selecting": "" } : {})}
       {...(pick
