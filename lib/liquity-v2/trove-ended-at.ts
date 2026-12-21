@@ -16,14 +16,19 @@ export function troveEndedAt(
   trove: { status: string; activity: { lastActivityAt: number } },
   events: readonly TroveEndEvent[],
 ): number {
+  return troveEndEvent(trove, events)?.timestamp ?? trove.activity.lastActivityAt;
+}
+
+/** The event that ended the Trove, as `troveEndedAt` finds it; null where
+ *  the page does not hold it. */
+export function troveEndEvent<E extends TroveEndEvent>(trove: { status: string }, events: readonly E[]): E | null {
   const liquidated = trove.status === "liquidated";
-  let at: number | null = null;
+  let end: E | null = null;
   for (const e of events) {
-    if (at != null && e.timestamp >= at) continue;
+    if (end != null && e.timestamp >= end.timestamp) continue;
     const d = e.context.data;
     const after = d.stateAfter;
-    if (liquidated ? d.operation === "liquidate" : after != null && after.debt === 0 && after.coll === 0)
-      at = e.timestamp;
+    if (liquidated ? d.operation === "liquidate" : after != null && after.debt === 0 && after.coll === 0) end = e;
   }
-  return at ?? trove.activity.lastActivityAt;
+  return end;
 }

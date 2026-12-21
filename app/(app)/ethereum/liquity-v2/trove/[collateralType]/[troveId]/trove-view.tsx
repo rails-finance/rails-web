@@ -354,7 +354,8 @@ export default function TroveView({
   const changedHands = useMemo(() => troveChangedHands(events), [events]);
 
   // A liquidated trove's surplus: claimable or claimed, read at the head
-  // (the index records the credit, never the claim).
+  // (the index records the credit, never the claim). A fixture page reads
+  // nothing live, so it asks for no surplus.
   const lastLiquidation = useMemo(
     () => [...liquityEvents].reverse().find((e) => e.context.data.operation === "liquidate"),
     [liquityEvents],
@@ -362,7 +363,7 @@ export default function TroveView({
   const surplus = useLiquityCollSurplus({
     protocol: "liquity-v2",
     branch: collateralType,
-    owner: troveData?.status === "liquidated" ? effectiveOwner : null,
+    owner: !fixture && troveData?.status === "liquidated" ? effectiveOwner : null,
     liquidationTx: lastLiquidation?.txHash,
   });
   // The branch's shutdown (ui-jobs 612), read live: no V2 branch records one.

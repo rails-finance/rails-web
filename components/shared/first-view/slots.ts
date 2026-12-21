@@ -67,7 +67,7 @@ export interface FirstViewOutcome {
   /** "Closed", "Liquidated". */
   word: string;
   /** The day it ended, as the page says dates ("25 Sep 2025"). */
-  date: string | null;
+  date: ReactNode | null;
   tone: "muted" | "danger" | "caution";
 }
 
