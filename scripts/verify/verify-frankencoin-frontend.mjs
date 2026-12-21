@@ -55,6 +55,7 @@ import { chromium } from "playwright";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { formatCompact as compact, formatDate } from "./lib/house-format.mjs";
 
 const PORT = process.argv[2] ?? "3457";
 // A real open V2 position: 150 cbBTC (8 decimals), several million ZCHF minted.
@@ -90,49 +91,6 @@ const check = (name, ok, detail = "") => {
   if (!ok) failures++;
 };
 
-/** `formatCompact` (lib/shared/format-compact.ts), restated: the card draws
- *  Collateral and Debt through `AssetAmount` and the liquidation price through
- *  `AmountText format="compact"`, both of which call it with the bare value.
- *  The verifier runs under plain node, which cannot load that module (it is
- *  TypeScript importing `../utils/format` without an extension), so the rule
- *  is written out here; a change to the house rule turns this red.
- *
- *    from 1,000   one decimal with K, M, B, T or Q, a figure that rounds to
- *                 1,000.0 of a unit read in the next unit up
- *    below 1,000  two decimals ("174.27")
- *    under 0.01   three significant digits, "<0.000001" below that
- *                 (`formatTinyNonZero`, lib/utils/format.ts) */
-const UNITS = [
-  [1e15, "Q"],
-  [1e12, "T"],
-  [1e9, "B"],
-  [1e6, "M"],
-  [1e3, "K"],
-];
-const compact = (n) => {
-  if (!Number.isFinite(n)) return String(n);
-  const sign = n < 0 ? "-" : "";
-  const abs = Math.abs(n);
-  const one = (v) => v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  for (let i = 0; i < UNITS.length; i++) {
-    const [size, suffix] = UNITS[i];
-    if (abs < size) continue;
-    const scaled = Math.round((abs / size) * 10) / 10;
-    if (scaled >= 1000 && i > 0) return `${sign}${one(abs / UNITS[i - 1][0])}${UNITS[i - 1][1]}`;
-    return `${sign}${one(scaled)}${suffix}`;
-  }
-  if (abs > 0 && abs < 0.01)
-    return abs < 1e-6 ? `${sign}<0.000001` : n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
-
-/** `formatDate` (lib/date.ts), restated: "31 Mar 2027" in UTC, from the
- *  house month table. */
-const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const formatDate = (seconds) => {
-  const d = new Date(seconds * 1000);
-  return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-};
 const DATE_RX = /\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}/;
 
 /** Navigate, assert the browser LANDED on the route we meant, and return the
