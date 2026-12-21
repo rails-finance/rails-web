@@ -128,6 +128,12 @@ export interface OpeningFlowBucket {
    *  to select on. NULL on the protocols with no epoch axis. */
   epoch: number | null;
   legs: Record<string, string>;
+  /** Per leg, how many of the summed rows the index counted at the net change
+   *  (after − before) because the act's move was not recorded: on a
+   *  Liquity V2 fork's debt bucket, the rows no TroveOperation matched. A leg
+   *  with no entry, or a bucket without the field (a server that predates it),
+   *  leaves the count unknown. */
+  netCounts?: Record<string, number>;
 }
 
 /** A part of the shape this protocol's rows cannot answer, and why. The named
@@ -241,6 +247,27 @@ export function scaleBaseUnits(raw: string, decimals: number | null): number | n
   if (decimals <= 0) return Number(value);
   const divisor = BigInt("1" + "0".repeat(decimals));
   return Number(value / divisor) + Number(value % divisor) / Number(divisor);
+}
+
+/** Add `from`'s `netCounts` into `into`'s, called BEFORE `from`'s legs are
+ *  added to `into`. A leg's count stays known only while every bucket that
+ *  carried the leg carried its count; once unknown it stays unknown, and a
+ *  bucket with no `netCounts` at all leaves the whole merged bucket without. */
+export function mergeNetCounts(
+  into: Pick<OpeningFlowBucket, "legs" | "netCounts">,
+  from: Pick<OpeningFlowBucket, "legs" | "netCounts">,
+): void {
+  if (!into.netCounts) return;
+  if (!from.netCounts) {
+    delete into.netCounts;
+    return;
+  }
+  for (const leg of Object.keys(from.legs)) {
+    const n = from.netCounts[leg];
+    const cur = into.netCounts[leg];
+    if (n == null || (leg in into.legs && cur == null)) delete into.netCounts[leg];
+    else into.netCounts[leg] = (cur ?? 0) + n;
+  }
 }
 
 /** Seed a count map with an opening histogram, then let the caller add the

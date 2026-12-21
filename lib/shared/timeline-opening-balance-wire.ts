@@ -17,11 +17,12 @@
 // scaling once at the end is strictly more precise than scaling each side and
 // adding the results, and the merge that adds them lives on the page.
 
-import type {
-  OpeningBucket,
-  OpeningFlowBucket,
-  OpeningOmission,
-  TimelineOpeningBalance,
+import {
+  mergeNetCounts,
+  type OpeningBucket,
+  type OpeningFlowBucket,
+  type OpeningOmission,
+  type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
 
 /** The shape rails-server returns. Identical to TimelineOpeningBalance except
@@ -96,9 +97,11 @@ export function resolveOpeningAssetKeys(
                 decimals,
                 epoch: f.epoch,
                 legs: { ...f.legs },
+                ...(f.netCounts ? { netCounts: { ...f.netCounts } } : {}),
               });
               return acc;
             }
+            mergeNetCounts(cur, f);
             for (const [leg, amount] of Object.entries(f.legs)) {
               cur.legs[leg] = (BigInt(cur.legs[leg] ?? "0") + BigInt(amount)).toString();
             }

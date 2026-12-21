@@ -14,7 +14,7 @@ import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { RedemptionRunCard } from "@/components/shared/redemption-run-card";
 import { renderRunFolders, runMemo } from "@/lib/shared/run-folders";
 import { forkRedemptionRunSums } from "@/lib/shared/liquity-fork-ops";
-import { forkRunDebtNote } from "@/lib/shared/liquity-fork-provenance";
+import { forkFolderLegNote, forkRunDebtNote } from "@/lib/shared/liquity-fork-provenance";
 import type { FolderRegisterEntry, ServedFolder, ServedFolderRegister } from "@/lib/shared/timeline-folder";
 import { OWNER_RUN_KIND, ownerRunEntry } from "@/lib/shared/owner-run-folders";
 import { DelegateRunRatePill, delegateRunRateProv } from "@/components/protocol/liquity/delegate-adjust-run-card";
@@ -89,11 +89,15 @@ export function liquityForkTimelineRuns<E extends ForkRunEvent>(opts: {
 // register is how those two kinds draw; the spec above stays for the flat
 // answer (`?folders=0`).
 
-/** The redemption card's register (`RedemptionRunCard`), for a served folder. */
+/** The redemption card's register (`RedemptionRunCard`), for a served folder.
+ *  The debt-cleared pair carries the note the client-built run's does, from
+ *  the index's count of members with no TroveOperation; a server that sends
+ *  no count gives the pair no note. */
 const REDEMPTION_FOLDER: FolderRegisterEntry = {
   memberNoun: "redemption",
   tone: "caution",
   kindWord: "Redemptions",
+  legNote: forkFolderLegNote,
 };
 
 /** One member of an owner run, by the action it repeats. */
