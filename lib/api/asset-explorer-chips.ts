@@ -27,6 +27,12 @@
 // the symbol erc20-meta reads for it. Every listed token the roster does not
 // price has a page without a price (`unpricedPage`, Miles, 26 Oct 2026).
 //
+// The chips and the listed tokens come in two views. The default leaves out
+// every explorer flagged `unlaunched` (lib/shared/protocols.ts): it feeds the
+// surfaces where a reader finds an explorer or follows a link to one. `every`
+// keeps them, for an unlaunched explorer's Assets pages alone, which draw its
+// lines from it and link only launched explorers.
+//
 // SERVER-ONLY: the Morpho censuses are about 1.4 MB of source.
 
 import { unstable_cache } from "next/cache";
@@ -90,7 +96,9 @@ interface Hit {
 const TROVE_DEBT: TokenUse = { label: "Trove debt", page: "" };
 
 const lc = (s: string) => s.toLowerCase();
-const byExplorer = new Map(PROTOCOLS.filter((p) => !p.unlaunched).map((p) => [p.id, p]));
+const byExplorer = new Map(PROTOCOLS.map((p) => [p.id, p]));
+/** An explorer a listing surface may show: a vault page, or a launched explorer. */
+const launched = (explorer: string) => VAULT_PAGES.has(explorer) || byExplorer.get(explorer)?.unlaunched !== true;
 const sparkSymbol = new Map(SPARK_CATALOG.map((a) => [a.address, a]));
 const cometKey = (chain: number) =>
   new Map((chain === 1 ? COMPOUND_DEPLOYMENT : COMPOUND_BASE_DEPLOYMENT).markets.map((m) => [lc(m.comet), m.key]));
@@ -273,7 +281,7 @@ const STATIC_HITS = staticCatalogHits();
 /** Each explorer's static list as `chain:token` with the explorer and the
  *  symbol where the list names one, for scripts/asset-page-gaps.mjs. */
 export const catalogTokens = (): { explorer: string; chain: number; token: string; symbol: string | null }[] =>
-  STATIC_HITS.filter((h) => byExplorer.has(h.explorer)).map((h) => ({
+  STATIC_HITS.filter((h) => byExplorer.has(h.explorer) && launched(h.explorer)).map((h) => ({
     explorer: h.explorer,
     chain: h.chain,
     token: h.token,
@@ -348,11 +356,16 @@ export interface ListedToken {
   symbol: string;
 }
 
+/** The chips for each `chain:token` and the tokens the lists name by symbol. */
+export interface ChipsView {
+  chips: Map<string, AssetChip[]>;
+  listed: ListedToken[];
+}
+
 /** The chips for each `chain:token`, from the roster and the explorers' lists,
- *  and the tokens the lists name by symbol. */
-export async function assetChips(
-  assets: RosterAsset[],
-): Promise<{ chips: Map<string, AssetChip[]>; listed: ListedToken[] }> {
+ *  and the tokens the lists name by symbol: launched explorers only, and in
+ *  `every` with the unlaunched ones too. */
+export async function assetChips(assets: RosterAsset[]): Promise<ChipsView & { every: ChipsView }> {
   const hits: Hit[] = [...STATIC_HITS];
   for (const a of assets)
     for (const l of a.lines)
@@ -444,11 +457,24 @@ export async function assetChips(
     chips.sort((x, y) => x.chain - y.chain || x.label.localeCompare(y.label));
     out.set(id, chips);
   }
-  const listed = new Map<string, ListedToken>();
-  for (const h of hits)
-    if (h.symbol && (byExplorer.has(h.explorer) || VAULT_PAGES.has(h.explorer)) && !listed.has(`${h.chain}:${h.token}`))
-      listed.set(`${h.chain}:${h.token}`, { chain: h.chain, token: h.token, symbol: h.symbol });
-  return { chips: out, listed: [...listed.values()] };
+  const listedBy = (keep: (explorer: string) => boolean): ListedToken[] => {
+    const listed = new Map<string, ListedToken>();
+    for (const h of hits)
+      if (
+        h.symbol &&
+        (byExplorer.has(h.explorer) || VAULT_PAGES.has(h.explorer)) &&
+        keep(h.explorer) &&
+        !listed.has(`${h.chain}:${h.token}`)
+      )
+        listed.set(`${h.chain}:${h.token}`, { chain: h.chain, token: h.token, symbol: h.symbol });
+    return [...listed.values()];
+  };
+  const shown = new Map([...out].map(([id, chips]) => [id, chips.filter((c) => launched(c.explorer))]));
+  return {
+    chips: shown,
+    listed: listedBy(launched),
+    every: { chips: out, listed: listedBy(() => true) },
+  };
 }
 
 /** The page of a token an explorer lists that the roster does not price: its

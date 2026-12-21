@@ -3,16 +3,10 @@ import { fetchAssetPricesServer, ROUNDS_REVALIDATE_S } from "@/lib/api/fetch-ass
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { listedTokenKeys } from "@/lib/api/asset-explorer-chips";
 import { fetchAssetPricesAndCards } from "@/lib/api/fetch-asset-explorer-server";
-import { ASSETS_SEGMENT } from "@/lib/shared/assets-by-protocol";
-import { PROTOCOLS } from "@/lib/shared/protocols";
-import { isShownChain } from "@/lib/shared/chains";
+import { ASSET_PAGE_ORDER } from "@/lib/shared/asset-page-explorers";
 
-/** The explorers with an Assets page (decision 0069), on a chain not in PAUSED_CHAINS (chains.ts). */
-const WITH_ASSETS = new Set(
-  PROTOCOLS.filter((p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT)).map(
-    (p) => p.id,
-  ),
-);
+/** The explorers a token's page may be under (decision 0069). */
+const WITH_ASSETS = new Set(ASSET_PAGE_ORDER);
 
 /**
  * The Prices list's rows (lib/shared/asset-prices.ts; rails-ops

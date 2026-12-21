@@ -18,8 +18,12 @@
 // one boundary, the oracle table and the as-of line (`AssetSectionBody`).
 //
 // One token's pages under several protocols share the price section, so each
-// names one canonical URL: the page under the first explorer, by the roster's
-// order (alphabetical by name), that uses it on that chain.
+// names one canonical URL: the page under the first launched explorer, by the
+// roster's order (alphabetical by name), that uses it on that chain.
+//
+// An unlaunched explorer's pages list its assets: they read the cards with
+// every explorer's chips (`everyCard`), and name and link no other unlaunched
+// explorer.
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -31,7 +35,11 @@ import { AsOfLine, AsOfPending, OracleTable } from "@/components/assets/asset-or
 import { AssetSectionBody } from "@/components/assets/asset-now-stream";
 import { AssetReceipts } from "@/components/assets/asset-receipts";
 import { BoldLivePrice } from "@/components/assets/bold-live-price";
-import { fetchAssetExplorerServer, fetchAssetHeadServer } from "@/lib/api/fetch-asset-explorer-server";
+import {
+  fetchAssetExplorerServer,
+  fetchAssetHeadServer,
+  type AssetExplorerData,
+} from "@/lib/api/fetch-asset-explorer-server";
 import { fetchAssetPricesNow } from "@/lib/api/fetch-asset-prices-now";
 import type { AssetPricesNow } from "@/lib/shared/asset-prices-now";
 import { fetchAssetRosterServer } from "@/lib/api/fetch-asset-roster-server";
@@ -58,6 +66,7 @@ import {
 } from "@/lib/shared/asset-oracle-view";
 import { viaPage } from "@/lib/shared/asset-via";
 import { viaExplorer } from "@/lib/shared/asset-via-links";
+import { ASSET_PAGE_ORDER, explorerCards, linkedFromAssetPages } from "@/lib/shared/asset-page-explorers";
 import {
   ASSETS_SEGMENT,
   canonicalExplorer,
@@ -74,11 +83,9 @@ import { comptrollerMarketLinks } from "@/lib/comptroller/market-pages";
 
 type Search = Record<string, string | string[] | undefined>;
 
-// Chains and explorers in PAUSED_CHAINS (chains.ts) are never ordered or canonical.
+// Chains in PAUSED_CHAINS (chains.ts) are never ordered; unlaunched explorers are never canonical.
 const CHAIN_ORDER = (Object.values(CHAINS) as ChainMeta[]).filter((c) => isShownChain(c.id)).map((c) => c.id as number);
-const ROSTER_ORDER = PROTOCOLS.filter(
-  (p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT),
-).map((p) => p.id);
+const ROSTER_ORDER = ASSET_PAGE_ORDER;
 const DAY_MS = 86_400_000;
 
 const entryOf = (id: string): ProtocolEntry => {
@@ -103,13 +110,14 @@ async function read() {
   return fetchAssetExplorerServer(await readerIpFromHeaders()).catch(() => null);
 }
 
-const linesFor = (cards: readonly AssetCard[], e: ProtocolEntry): ProtocolAssetLine[] =>
+const linesFor = (data: AssetExplorerData, e: ProtocolEntry): ProtocolAssetLine[] =>
   protocolAssetLines(
-    cards,
+    explorerCards(data, e),
     explorerOf(e),
     (c) => cardLines(c, CHAIN_ORDER),
     hrefOf,
     (chip, token) => comptrollerMarketLinks(e.id, e.href, token, chip.href),
+    linkedFromAssetPages,
   );
 
 // ── /<chain>/<slug>/assets ──────────────────────────────────────────────────
@@ -154,7 +162,7 @@ export async function ProtocolAssetsPage({ id, searchParams }: { id: string; sea
               {data.day != null && <> Prices are at the close of {formatDate(new Date(data.day * DAY_MS))}.</>}
             </p>
             <ProtocolAssets
-              lines={linesFor(data.cards, e)}
+              lines={linesFor(data, e)}
               protocol={e.label}
               chain={e.chainId}
               initialCats={initialCats}
@@ -181,7 +189,9 @@ export async function protocolAssetMetadata(id: string, token: string): Promise<
   if (!validToken(token)) return { robots: { index: false, follow: false } };
   const data = await read();
   const t = token.toLowerCase();
-  const card = data?.cards.find((c) => c.chains.some((x) => x.chain === e.chainId && x.token === t));
+  const card = data
+    ? explorerCards(data, e).find((c) => c.chains.some((x) => x.chain === e.chainId && x.token === t))
+    : undefined;
   const first = card ? canonicalExplorer(card.chips, e.chainId, ROSTER_ORDER) : null;
   const canonical = protocolAssetsHref(hrefOf(first ?? e.id) ?? e.href, t);
   return {
@@ -214,12 +224,12 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
         </p>
       </Frame>
     );
-  const line = linesFor(data.cards, e).find((l) => l.line.token === t);
+  const line = linesFor(data, e).find((l) => l.line.token === t);
   // A token the explorer does not use on its chain has no page under it.
   if (!line) notFound();
   const { card } = line;
 
-  const relationsFor = (page: AssetPage | null) => relations(page, card, chain, data.cards, e);
+  const relationsFor = (page: AssetPage | null) => relations(page, card, chain, explorerCards(data, e), e);
   // Back's fresh-tab landing: the protocol's Assets list, the "Assets" entry of its sections menu.
   const backHref = protocolAssetsHref(e.href);
   const opened = answer ? assetPage(answer, chain) : null;

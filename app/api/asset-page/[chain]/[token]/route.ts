@@ -3,7 +3,7 @@
 // page cannot tell which explorers list the token (an asset popover, a price
 // row) comes here and is sent on with a 307:
 //   - to the token's page under the explorer `?via=` names, where it lists it;
-//   - else under the first explorer, by the roster's order, that lists it;
+//   - else under the first launched explorer, by the roster's order, that lists it;
 //   - else back to `?from=` (or home): no explorer has a page for it.
 // It serves the app's own links; the retired /assets URLs are not forwarded.
 
@@ -12,15 +12,8 @@ import { fetchAssetExplorerServer } from "@/lib/api/fetch-asset-explorer-server"
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { chainOfSlug } from "@/lib/shared/asset-roster";
 import { FROM_PARAM, parseVia, safeFrom, VIA_PARAM } from "@/lib/shared/asset-via";
-import { ASSETS_SEGMENT, canonicalExplorer, protocolAssetsHref } from "@/lib/shared/assets-by-protocol";
-import { PROTOCOLS } from "@/lib/shared/protocols";
-import { isShownChain } from "@/lib/shared/chains";
-
-// An explorer on a chain in PAUSED_CHAINS (chains.ts) is never a destination.
-const WITH_ASSETS = PROTOCOLS.filter(
-  (p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT),
-);
-const ORDER = WITH_ASSETS.map((p) => p.id);
+import { canonicalExplorer, protocolAssetsHref } from "@/lib/shared/assets-by-protocol";
+import { ASSET_PAGE_EXPLORERS as WITH_ASSETS, ASSET_PAGE_ORDER as ORDER } from "@/lib/shared/asset-page-explorers";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ chain: string; token: string }> }) {
   const { chain: slug, token } = await params;

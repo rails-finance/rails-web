@@ -59,9 +59,9 @@ const roster = rosterWithAssets();
 // The parse above against a plain count of the roster's Assets sub-pages: an
 // entry the parse misses shows here, and a roster addition needs no edit.
 const specs = fs.readFileSync(path.join(ROOT, "lib/shared/protocols.ts"), "utf8");
-const assetPages = specs
-  .slice(specs.indexOf("const SPECS"), specs.indexOf("const SEEN"))
-  .match(/segment: "assets"/g).length;
+const assetPages = (
+  specs.slice(specs.indexOf("const SPECS"), specs.indexOf("const SEEN")).match(/segment: "assets"/g) ?? []
+).length;
 check(
   `the roster names Assets on ${assetPages} explorers, each read with its route`,
   roster.length === assetPages && assetPages > 0,
