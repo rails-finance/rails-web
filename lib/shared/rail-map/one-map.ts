@@ -279,7 +279,8 @@ export interface RailOneStation extends RailStation {
    *  word for the position the wheel holds. */
   inside?: true;
   /** A wheel's press named for a screen reader where its name inside says
-   *  less: pressing it shows the whole position ("Show the whole Trove"). */
+   *  less: pressing it shows the whole position ("Show the whole WETH
+   *  Trove"). Read as given, with no band symbol after it. */
   press?: string;
   /** Where its name sits outside it, as on the Tube map: the side of the
    *  circle (or connector point) `at` it hangs from, clear of the circle at
