@@ -1381,6 +1381,8 @@ export function computeAaveV3Economics(
       inflowLines: flowLines("borrowed", "borrowed", "debt-borrowed"),
       priceChange: priceChange("debt"),
     },
+    // The debt's interest line takes the card's word (aave-v3-position-card.tsx).
+    interestLabel: "Interest charged",
     interestNote:
       interest != null || debtEarned.length > 0
         ? undefined

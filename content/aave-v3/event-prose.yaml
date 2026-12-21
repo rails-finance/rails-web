@@ -1776,7 +1776,7 @@ L5:
       - bold: |-
           Interest comes with it
         text: |-
-          the supplied balance includes the supply interest earned, so more can come out than went in.
+          the supplied balance includes the interest earned, so more can come out than went in.
       - bold: |-
           Health factor
         text: |-
