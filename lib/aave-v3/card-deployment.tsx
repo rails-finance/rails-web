@@ -86,8 +86,8 @@ const INTEREST_NOTE: Record<Side, (symbol: string) => string> = {
     `interest inside the ${s} debt since it last started from zero, from the rows' balances before and after`,
 };
 const INTEREST_WHAT: Record<Side, string> = {
-  supply: "Supply interest inside the collateral balance above",
-  debt: "Borrow interest inside the debt balance above",
+  supply: "Interest earned inside the collateral balance above",
+  debt: "Interest charged inside the debt balance above",
 };
 /** Where each side's interest starts, and what it leaves to the Lifetime flows panel. */
 const INTEREST_CAVEAT: Record<Side, string> = {
