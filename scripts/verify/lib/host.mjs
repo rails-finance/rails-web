@@ -21,6 +21,17 @@
 //   bypassHeaders   the header alone, for a Playwright context:
 //                   browser.newContext({ extraHTTPHeaders: bypassHeaders() }).
 //
+// THE SECRET GOES TO OUR HOSTS ONLY. Playwright sends `extraHTTPHeaders` with
+// every request a page makes, other origins included. Importing this module
+// scopes every Playwright the repo installs (`playwright` and the copy under
+// `@playwright/test`): a context or page opened with the header in
+// `extraHTTPHeaders` is opened without it, a context route sends each request
+// whose host is ours on with it, and a script's own route that continues,
+// falls back or fetches a request to our host on such a context sends the
+// header too, whichever handler runs first. The call sites keep their
+// `extraHTTPHeaders: bypassHeaders()`. hostFetch follows redirects a hop
+// at a time while the header rides, so a hop to another host goes without it.
+//
 // Without the secret every call is plain fetch, and a run against
 // dev.rails.finance reports the 302 it gets.
 //
@@ -38,6 +49,8 @@
 // A local dev server has no firewall, so none of this applies to it.
 
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 
 export const DEFAULT_BASE = "https://dev.rails.finance";
 export const BASE = (process.env.BASE ?? DEFAULT_BASE).replace(/\/$/, "");
@@ -45,8 +58,23 @@ export const BASE = (process.env.BASE ?? DEFAULT_BASE).replace(/\/$/, "");
 const SECRET_KEY = "VERCEL_AUTOMATION_BYPASS_SECRET";
 const HEADER = "x-vercel-protection-bypass";
 
-/** This project's hosts: the only ones the secret is sent to. */
-const OWN_HOST = /(^|\.)rails\.finance$|\.vercel\.app$/;
+/** This project's hosts: the only ones the secret is sent to. rails.finance
+ *  and its subdomains; the project aliases rails-web.vercel.app and
+ *  rails-web-onboarding.vercel.app; and deployment and branch URLs in our
+ *  team's scope, rails-<hash>-team-rails.vercel.app or rails-web-…-team-rails.
+ *  Any other vercel.app host is someone else's. */
+const OWN_HOST =
+  /(^|\.)rails\.finance$|^rails-web(-onboarding)?\.vercel\.app$|^rails(-web)?-[a-z0-9-]+-team-rails\.vercel\.app$/;
+
+/** True when `url` (a string, URL, or anything with a hostname) is one of our hosts. */
+export function isOwnHost(url) {
+  try {
+    const host = typeof url === "string" ? new URL(url).hostname : url.hostname;
+    return OWN_HOST.test(host);
+  } catch {
+    return false;
+  }
+}
 
 /** .env.local at the repo root, three levels up, the way the sibling verifiers
  *  read it; an absent file is an empty env. */
@@ -78,14 +106,115 @@ function bypassSecret() {
 export function bypassHeaders(url = BASE) {
   const s = bypassSecret();
   if (!s) return {};
-  let host;
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    return {};
-  }
-  return OWN_HOST.test(host) ? { [HEADER]: s } : {};
+  return isOwnHost(url) ? { [HEADER]: s } : {};
 }
+
+/** Hosts the tests serve locally and treat as ours on a scoped context
+ *  ("127.0.0.1:4100"). isOwnHost never reads this. */
+const testHosts = new Set();
+export function treatAsOursForTest(hostPort) {
+  testHosts.add(hostPort);
+}
+const scopedHost = (url) => isOwnHost(url) || testHosts.has(url.host);
+
+/** Contexts opened with the header: requests to our hosts on them carry it. */
+const scopedContexts = new WeakSet();
+
+/** `options` for a route's continue, fallback or fetch, with the header added
+ *  when the request is to our host on a scoped context. Headers set by the
+ *  options replace the request's, as Playwright reads them, so the request's
+ *  own (cookies included) are the base when none are set. */
+async function withRouteBypass(route, options = {}) {
+  const s = bypassSecret();
+  if (!s || !route._context || !scopedContexts.has(route._context)) return options;
+  const req = route.request();
+  if (!scopedHost(new URL(options.url ?? req.url()))) return options;
+  let base = options.headers ?? req._fallbackOverridesForContinue?.().headers;
+  if (!base) base = Object.fromEntries(Object.entries(await req.allHeaders()).filter(([k]) => !k.startsWith(":")));
+  return { ...options, headers: { ...base, [HEADER]: s } };
+}
+
+/** Mark `ctx` scoped, and route every request to our hosts on it, so one no
+ *  script route handles still goes out with the header. Registered when the
+ *  context opens, it runs after any route a script adds later. */
+export async function routeBypass(ctx) {
+  if (!bypassSecret()) return;
+  scopedContexts.add(ctx);
+  await ctx.route(scopedHost, (route) => route.continue());
+}
+
+/** `extraHTTPHeaders` without the bypass header, and whether it was there. */
+export function withoutBypass(extra) {
+  if (!extra || !(HEADER in extra)) return { extra, had: false };
+  const { [HEADER]: _, ...rest } = extra;
+  return { extra: rest, had: true };
+}
+
+/** Wrap `proto.newContext` (a Playwright Browser's prototype) so that a
+ *  context asked for with the header carries it by route instead. Browser's
+ *  `newPage` opens its context through `newContext`, so pages are covered. */
+export function scopeBrowserPrototype(proto) {
+  if (proto.newContext.railsBypassScoped) return;
+  const open = proto.newContext;
+  const scoped = async function (options = {}) {
+    const { extra, had } = withoutBypass(options.extraHTTPHeaders);
+    const ctx = await open.call(this, had ? { ...options, extraHTTPHeaders: extra } : options);
+    if (had) await routeBypass(ctx);
+    return ctx;
+  };
+  scoped.railsBypassScoped = true;
+  proto.newContext = scoped;
+}
+
+/** Wrap a Playwright Route prototype's continue, fallback and fetch so each
+ *  sends the header on a request to our host on a scoped context. */
+export function scopeRoutePrototype(proto) {
+  for (const name of ["continue", "fallback", "fetch"]) {
+    if (proto[name].railsBypassScoped) continue;
+    const send = proto[name];
+    const scoped = async function (options) {
+      return send.call(this, await withRouteBypass(this, options));
+    };
+    scoped.railsBypassScoped = true;
+    proto[name] = scoped;
+  }
+}
+
+/** Every playwright-core the repo's Playwright entry points load, by its
+ *  package directory: `playwright` and `@playwright/test` can each carry
+ *  their own. */
+export function playwrightCores() {
+  const req = createRequire(import.meta.url);
+  const dirs = new Set();
+  const coreOf = (from) => {
+    try {
+      dirs.add(path.dirname(createRequire(from).resolve("playwright-core/package.json")));
+    } catch {}
+  };
+  for (const entry of ["playwright", "@playwright/test"]) {
+    try {
+      const main = req.resolve(entry);
+      coreOf(main);
+      coreOf(createRequire(main).resolve("playwright"));
+    } catch {}
+  }
+  return [...dirs];
+}
+
+/** On import: every Playwright the repo loads has its Browser and Route
+ *  prototypes scoped. */
+function scopePlaywright() {
+  for (const dir of playwrightCores()) {
+    const req = createRequire(path.join(dir, "package.json"));
+    try {
+      scopeBrowserPrototype(req(path.join(dir, "lib/client/browser.js")).Browser.prototype);
+      scopeRoutePrototype(req(path.join(dir, "lib/client/network.js")).Route.prototype);
+    } catch (e) {
+      throw new Error(`host.mjs could not scope the bypass header in ${dir}: ${e.message}`);
+    }
+  }
+}
+scopePlaywright();
 
 /** The rule allows 300 requests per fixed window; 250 in any rolling minute
  *  stays under it wherever Vercel's window boundary falls, with room for a
@@ -139,16 +268,47 @@ function withBypass(input, init, url) {
 /** fetch with the bypass header added when the URL is one of ours, paced
  *  under the timeline Firewall rule when the rule counts it. */
 export async function hostFetch(input, init = {}) {
-  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  const sent = withBypass(input, init, url);
-  if (!countedByTimelineRule(url)) return fetch(input, sent);
+  const url = urlOf(input);
+  if (!countedByTimelineRule(url)) return bypassFetch(input, init, url);
   await reserveTimeline();
-  const res = await fetch(input, sent);
+  const res = await bypassFetch(input, init, url);
   // The timeline rule answers 429; the share-image rule still answers 403.
   if ((res.status !== 429 && res.status !== 403) || !res.headers.get("x-vercel-mitigated")) return res;
   console.error(`(the Vercel Firewall refused a /timeline request; waiting ${WINDOW_MS / 1000 + 1} s to retry)`);
   await sleep(WINDOW_MS + 1000);
   stamps.length = 0;
   await reserveTimeline();
-  return fetch(input, sent);
+  return bypassFetch(input, init, url);
+}
+
+const urlOf = (input) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+
+const REDIRECT = new Set([301, 302, 303, 307, 308]);
+
+/** fetch with the header on our hosts. While the header rides, redirects are
+ *  followed here, a hop at a time, and each hop carries it only to our hosts:
+ *  fetch's own follow keeps a custom header across hosts. */
+export async function bypassFetch(input, init = {}, url = urlOf(input), send = globalThis.fetch) {
+  const sent = withBypass(input, init, url);
+  if (sent === init || (init.redirect && init.redirect !== "follow")) return send(input, sent);
+  let res = await send(input, { ...sent, redirect: "manual" });
+  let at = url;
+  // A Request's method and headers carry to each hop, under init's.
+  let req = input instanceof Request ? { method: input.method, headers: input.headers, ...init } : { ...init };
+  for (let hop = 0; REDIRECT.has(res.status); hop++) {
+    // fetch's own limit, and its error.
+    if (hop === 20) throw new TypeError("fetch failed: redirect count exceeded");
+    const loc = res.headers.get("location");
+    if (!loc) break;
+    at = new URL(loc, at).href;
+    if (
+      res.status === 303 ||
+      ((res.status === 301 || res.status === 302) && req.method && req.method !== "GET" && req.method !== "HEAD")
+    )
+      req = { ...req, method: "GET", body: undefined };
+    const next = withBypass(at, req, at);
+    res = await send(at, { ...next, redirect: next === req ? "follow" : "manual" });
+    if (next === req) break;
+  }
+  return res;
 }

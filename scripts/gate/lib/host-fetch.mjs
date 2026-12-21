@@ -14,7 +14,7 @@
 // this IP) is waited out once and retried.
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { bypassHeaders } from "../../verify/lib/host.mjs";
+import { bypassFetch } from "../../verify/lib/host.mjs";
 
 const realFetch = globalThis.fetch;
 const store = new AsyncLocalStorage();
@@ -46,12 +46,12 @@ function urlOf(input) {
 }
 
 async function send(url, init) {
-  const headers = new Headers(init?.headers);
-  for (const [k, v] of Object.entries(bypassHeaders(url))) headers.set(k, v);
   const signal = init?.signal
     ? AbortSignal.any([init.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
     : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-  return realFetch(url, { ...init, headers, signal });
+  // bypassFetch adds the header where the host is ours and carries it across
+  // no redirect to another host.
+  return bypassFetch(url, { ...init, signal }, url, realFetch);
 }
 
 globalThis.fetch = async function gateFetch(input, init) {
