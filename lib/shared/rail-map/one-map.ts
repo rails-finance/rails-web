@@ -61,6 +61,9 @@ export interface RailOneTrack extends RailTrack {
   fades?: true;
   /** Opens nothing: no press (a one-market map's stub, ui-jobs 1027). */
   inert?: true;
+  /** Its name for a screen reader, in the protocol's words, where it
+   *  draws none of its own (`nameOf`). */
+  title?: string;
   /** A rail of a split route (rails-ops standards/rail-map-shapes.md
    *  section 3): the select of the flush stretch it splits from, so
    *  whatever lights that stretch lights it (`railOneLit`). */
@@ -357,6 +360,9 @@ export interface RailOneBand {
   title?: string;
   /** A line under the name naming what the band holds ("USDT · GHO · +38"). */
   names?: string;
+  /** It spans several reserves (an Aave market): its parts are named
+   *  with no symbol after them (`nameOf`). */
+  multi?: true;
   /** A screen reader's words after an unused band's name; absent,
    *  ", not used by this address". */
   idleWords?: string;
@@ -602,6 +608,24 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (b) return b.head;
   if (sel === "holder") return view.hub.at;
   return null;
+}
+
+/** A part's name from its selection where it draws none:
+ *  "hit:from-redemptions:weth" → "From redemptions, WETH". A band of
+ *  several reserves (`multi`, an Aave market) adds no symbol and no key. */
+export function nameOf(view: RailOneMapView, sel: string, title?: string): string {
+  const band = (w: string) => view.bands.find((b) => b.key === w);
+  const parts = sel
+    .split(":")
+    .slice(1)
+    .filter((w) => !band(w)?.multi);
+  const symbol = (w: string) => band(w)?.symbol;
+  if (title) {
+    const g = parts.map(symbol).find(Boolean);
+    return g ? `${title}, ${g}` : title;
+  }
+  const words = parts.map((w) => symbol(w) ?? w.replace(/-/g, " ")).join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** What a chosen station or the address lights besides itself, as the Tube

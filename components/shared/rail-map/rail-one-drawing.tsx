@@ -29,9 +29,13 @@ import {
   type RailOneInk,
   type RailOneLook,
   type RailOneMapView,
+  nameOf,
 } from "@/lib/shared/rail-map/one-map";
 import type { Pt, RailStrandSide } from "@/lib/shared/rail-map/types";
 import { RAIL_MAP_GRAMMAR } from "@/lib/shared/rail-map-grammar";
+
+/** A part's name for a screen reader (lib/shared/rail-map/one-map.ts). */
+export { nameOf };
 
 /** The address the map is drawn for: its Facehash at its station. */
 export type RailOneHolder = { address: string; protocol: string; protocolName: string };
@@ -225,19 +229,6 @@ export const fs = (base: number, floor = 10, cap = 15) =>
 export const at = ([x, y]: Pt) => ({ left: `calc(${x}px * var(--one-z))`, top: `calc(${y}px * var(--one-z))` });
 
 export const ANCHOR = { start: "0%", middle: "-50%", end: "-100%" } as const;
-
-/** A part's name from its selection where it draws none:
- *  "hit:from-redemptions:weth" → "From redemptions, WETH". */
-export function nameOf(view: RailOneMapView, sel: string, title?: string): string {
-  const parts = sel.split(":").slice(1);
-  const symbol = (w: string) => view.bands.find((b) => b.key === w)?.symbol;
-  if (title) {
-    const g = parts.map(symbol).find(Boolean);
-    return g ? `${title}, ${g}` : title;
-  }
-  const words = parts.map((w) => symbol(w) ?? w.replace(/-/g, " ")).join(", ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 /** A part's attributes from its selection; an asset's icon also names the
  *  line it stands on (`line`), so it is hovered with that line. */
@@ -979,14 +970,14 @@ export function Drawing({
   };
   // The ground under a point: a band's, or the canvas.
   const groundAt = (p: Pt) => CHEVRON_GROUND[railOneGround(view.zones, p)];
-  const hit = (points: Pt[], s: string) => (
+  const hit = (points: Pt[], s: string, title?: string) => (
     <path
       d={railPathD(points)}
       fill="none"
       stroke="transparent"
       style={{ strokeWidth: "calc(22px / var(--one-z))" }}
       data-one-hit=""
-      {...tab(s)}
+      {...tab(s, title)}
     />
   );
   // A route's ink: its strands by side, or one line, with its chevrons and
@@ -1181,7 +1172,7 @@ export function Drawing({
         {view.tracks.map((t) => (
           <g key={t.route} {...part(t.select)} data-one-route={t.route}>
             {trackInk(t)}
-            {!t.inert && hit(t.points, t.select)}
+            {!t.inert && hit(t.points, t.select, t.title)}
           </g>
         ))}
 
