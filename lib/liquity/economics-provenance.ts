@@ -159,6 +159,16 @@ export const troveRedemptionCountProv: Provenance = {
   via: "the trove's redemption count from the index",
 };
 
+/** The cleared debt alone, where the count stands beside it with its own
+ *  receipt. */
+export const troveRedemptionDebtProv: Provenance = {
+  ...flow({
+    summary: "Debt redeemed — the BOLD debt redemptions cleared from the trove, added up across its redemption events.",
+    formula: "Σ redemption debt changes",
+  }),
+  via: "the trove's redemption events, added up",
+};
+
 export const troveCollSeizedProv: Provenance = flow({
   summary:
     "Collateral seized — the collateral the liquidation took from the trove, less any surplus left over for the owner to claim.",

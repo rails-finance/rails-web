@@ -50,6 +50,7 @@ import {
   troveOpenForProv,
   troveRateChangesProv,
   troveRedemptionCountProv,
+  troveRedemptionDebtProv,
   troveRedemptionsProv,
 } from "@/lib/liquity/economics-provenance";
 import { collChangeProv, debtChangeProv, liquidationSurplusProv, rateAfterProv } from "@/lib/liquity/event-provenance";
@@ -510,7 +511,7 @@ function historyFacts(
       said: troveNodes("first_view_history_redeemed", {
         times: timesNode(h.redeemed.count, troveRedemptionCountProv),
         debt_cleared: (
-          <Prov info={troveRedemptionsProv} value={formatExact(h.redeemed.debtCleared)} symbol={debtSymbol}>
+          <Prov info={troveRedemptionDebtProv} value={formatExact(h.redeemed.debtCleared)} symbol={debtSymbol}>
             {sum(h.redeemed.debtCleared, debtSymbol)}
           </Prov>
         ),
