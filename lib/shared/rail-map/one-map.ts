@@ -274,6 +274,10 @@ export interface RailOneStation extends RailStation {
    *  round them all, its border and tyre a station's at any size, the hub
    *  inked. Lines run in to it from any side. */
   wheel?: true;
+  /** A wheel's one name, set inside its hoop on the centre (standard
+   *  section 3, the wheel; Miles, 21 Dec 2026): `label`, the protocol's
+   *  word for the position the wheel holds. */
+  inside?: true;
   /** Where its name sits outside it, as on the Tube map: the side of the
    *  circle (or connector point) `at` it hangs from, clear of the circle at
    *  any zoom, and how it lines up there (`middle` by default). */

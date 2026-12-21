@@ -122,8 +122,9 @@ export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` }
 export const OFF = [
   // The still's only: its style sits on the wallet page under the full map,
   // which keeps every line's colour (Miles, 12 Dec 2026). The holder's bar
-  // keeps its Facehash colours whatever is chosen (Miles, 14 Dec 2026).
-  "[data-one-still][data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar])",
+  // keeps its Facehash colours whatever is chosen (Miles, 14 Dec 2026), and
+  // a wheel and its name their full ink (`data-one-keep`; Miles, 21 Dec 2026).
+  "[data-one-still][data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar]):not([data-one-keep])",
   "[data-one-still][data-selecting] [data-one-dim]",
 ];
 export const offAll = (tail: string) =>
@@ -163,8 +164,9 @@ export const RIM_CSS = [
     .join(" ")}; }`,
   `[data-one-map][data-selecting] [data-one-icon-stop][data-on] { box-shadow: 0 0 0 1.75px var(--one-icon-rim); }`,
   // With a sheet open, the words and the assets' icons not on what is
-  // chosen go; every line keeps its colour (Miles, 12 Dec 2026).
-  `[data-one-map][data-one-open] :is([data-one-text], [data-one-icon-stop]):not([data-on]) { opacity: 0; pointer-events: none; }`,
+  // chosen go, a wheel's name staying; every line keeps its colour (Miles,
+  // 12 Dec 2026).
+  `[data-one-map][data-one-open] :is([data-one-text], [data-one-icon-stop]):not([data-on]):not([data-one-keep]) { opacity: 0; pointer-events: none; }`,
 ].join("\n        ");
 
 /** The stations' and strands' scale (ui-jobs 1000): the stroke rule when
@@ -208,6 +210,14 @@ const CHUNK = 2.5;
 /** A wheel's radius `k` (scaled as a station is) out from its hole, which
  *  reaches the farthest stop and is never under a station's radius. */
 const wheelR = (half: number, k: number) => `calc(max(${half}px, ${RAIL_ONE_STATION.r}px * ${KM}) + ${k}px * ${KM})`;
+
+/** A wheel's name inside its hoop (Miles, 21 Dec 2026): the labels' floor
+ *  at the shape maps' near zoom, growing with the hoop from there, so it
+ *  keeps one share of the hole at every zoom it shows at; under that zoom
+ *  it would touch the inner ring at the floor, so it goes. */
+const HUB_Z = RAIL_MAP_GRAMMAR.zoom.near;
+const HUB_FONT = `calc(${RAIL_MAP_GRAMMAR.type.name.floor / HUB_Z}px * var(--one-z))`;
+const HUB_SHOW = `clamp(0, calc((var(--one-z) - ${HUB_Z}) * 1000), 1)`;
 
 /** A count standing on an asset's icon, or over a row of them bunched. */
 const iconed = (view: RailOneMapView, c: RailOneCount) =>
@@ -1052,7 +1062,7 @@ export function Drawing({
             // tyre a fixed width at any size (Miles, 14 Dec 2026).
             const rim = (k: number) => ({ r: wheelR(w.half, k) }) as React.CSSProperties;
             return (
-              <g key={s.id} {...part(s.select)} data-one-stops={pts.length} data-one-wheel="">
+              <g key={s.id} {...part(s.select)} data-one-stops={pts.length} data-one-wheel="" data-one-keep="">
                 <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(2 * ring + TYRE)} aria-hidden="true" />
                 <circle
                   cx={w.at[0]}
@@ -1437,6 +1447,25 @@ export function Labels({
         .map((s) => {
           const arrow = s.shape === "arrow";
           const idle = s.idle || idleText(s.group);
+          // A wheel's name on its centre, under its press: the wheel's
+          // press area takes the pointer and carries the name for a screen
+          // reader.
+          if (s.inside && s.wheel)
+            return (
+              <div
+                key={s.id}
+                style={{ ...place(wheelOf(s.stops ?? [s.at]).at), fontSize: HUB_FONT, opacity: HUB_SHOW }}
+                className={`pointer-events-none font-bold leading-tight ${idle ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+                {...part(s.select)}
+                data-one-keep=""
+                data-one-text=""
+                data-one-inside=""
+                data-one-station={s.id}
+                aria-hidden="true"
+              >
+                {s.label}
+              </div>
+            );
           return (
             <div
               key={s.id}
