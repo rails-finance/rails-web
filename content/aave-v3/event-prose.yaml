@@ -416,6 +416,10 @@ map_words:
   # The interest the debt accrues, from Debt to the split.
   borrow_interest: |-
     borrow interest
+  # The market's wheel, joining Supply and Debt: Aave's word for what an
+  # address holds in a market ("a position can be liquidated").
+  position: |-
+    Position
 
 position_words:
   heading_holdings: |-

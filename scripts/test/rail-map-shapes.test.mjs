@@ -588,7 +588,7 @@ test("CDP: the rate delegate a line of its own from a pink symbol, the batch man
   const st = view.stations.find((x) => x.select === "station:position:weth");
   assert.equal(st.label, "Trove");
   assert.equal(st.symbols, undefined);
-  assert.equal(st.name.align, "end");
+  assert.ok(st.inside && !st.name, "named inside its wheel");
   // The unused branch is greyed, every mechanic drawn muted.
   const reth = view.bands.find((b) => b.key === "reth");
   assert.equal(reth.used, false);
@@ -991,6 +991,13 @@ function labelBoxes(view, windows, z) {
   const k = 1 / Math.sqrt(z);
   for (const s of view.stations) {
     if (!s.label) continue;
+    // A wheel's name inside its hoop: the floor at the near zoom, growing
+    // with the hoop, shown past that zoom (`HUB_FONT`, `HUB_SHOW`).
+    if (s.inside) {
+      if (z > NEAR)
+        add(s.label, s.at[0], s.at[1], "middle", T.name.floor / NEAR, { bold: true, sel: s.select, kind: "inside" });
+      continue;
+    }
     const f = em(T.name);
     assert.ok(!s.note, `${s.id}: a station's note is not modelled`);
     if (s.name) {
@@ -1243,6 +1250,8 @@ for (const f of RAIL_SHAPE_FIXTURES) {
       const marks = markList(view, z);
       for (const b of labelBoxes(view, windows, z)) {
         if (b.kind === "window" && b.x0 < 0) hits.set(`"${b.text}" west of the map`, z);
+        // A wheel's name sits in its hole, over the spokes the hole covers.
+        if (b.kind === "inside") continue;
         for (const m of marks) {
           const own = b.sel && m.own.includes(b.sel);
           const g = m.gap(b);
@@ -1832,7 +1841,68 @@ test("pooled lending: the account's wheel draws no station names; its holdings k
     const names = namesIn(view, b);
     assert.ok(names.has("Supply") && names.has("Debt"), `${b}: Supply route and Debt rail named`);
   }
-  // A one-holding wheel keeps its name: the Trove.
+  // A one-holding wheel keeps its name, inside its hoop: the Trove.
   const cdp = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts).view;
-  assert.ok(cdp.stations.some((s) => s.select === "station:position:weth" && s.label && s.name));
+  assert.ok(cdp.stations.some((s) => s.select === "station:position:weth" && s.label && s.inside));
+});
+
+// ── A wheel carries one name, inside its hoop at the centre, and stays on
+// (Miles, 21 Dec 2026) ──
+/** The middle of a wheel's stops, where the drawing centres its hoop. */
+const hubOf = (s) => {
+  const pts = s.stops ?? [s.at];
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+};
+
+test("a wheel carries its one name at its centre: Liquity's Trove, an Aave market's Position", () => {
+  const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const trove = cdp.stations.find((s) => s.select === "station:position:weth");
+  assert.ok(trove.wheel && trove.inside, "the Trove's wheel names itself inside");
+  assert.equal(trove.label, "Trove");
+  assert.equal(trove.name, undefined, "no name outside the hoop");
+  assert.deepEqual(trove.at, hubOf(trove), "at the hoop's centre");
+
+  const pooled = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  for (const b of ["core", "prime"]) {
+    const acc = pooled.stations.find((s) => s.select === `station:account:${b}`);
+    assert.ok(acc.wheel && acc.inside, `${b}: the market's wheel names itself inside`);
+    assert.equal(acc.label, "Position", `${b}: in the template's word`);
+    assert.deepEqual(acc.at, hubOf(acc), `${b}: at the hoop's centre`);
+    // Neither holding draws a name: the lines entering name them.
+    for (const id of ["supply", "debt"]) {
+      const st = pooled.stations.find((s) => s.select === `station:${id}:${b}`);
+      assert.equal(st.label, "", `${b}: ${id} draws no name`);
+    }
+    const shown = pooled.stations.filter((s) => s.group === b && s.label).map((s) => s.label);
+    assert.ok(!shown.includes("Supply") && !shown.includes("Debt"), `${b}: no Supply or Debt station name`);
+  }
+  // The band's word names it: Aave's from its strings file.
+  const f = RAIL_SHAPE_FIXTURES.find((x) => x.key === "pooled").facts;
+  const worded = railShapeMap({
+    ...f,
+    sections: f.sections.map((sec) => ({
+      ...sec,
+      bands: sec.bands.map((b) => ({ ...b, words: { account: "Holding" } })),
+    })),
+  });
+  assert.equal(worded.stations.find((s) => s.select === "station:account:core").label, "Holding");
+  // A joined wheel with no word carries no name: the isolated markets'.
+  const iso = railShapeMap(RAIL_SHAPE_FIXTURES.find((x) => x.key === "isolated").facts);
+  const acc = iso.stations.find((s) => s.select === "station:account:cusdcv3");
+  assert.ok(acc.wheel && !acc.label && !acc.inside);
+});
+
+test("a wheel and its name stay at full ink whatever is pressed or hovered", () => {
+  // The mute skips what carries `data-one-keep`, as does the open sheet's
+  // fade of the words; the wheel's hoop and its name carry it.
+  const off = /export const OFF = \[([\s\S]*?)\];/.exec(DRAWING)[1];
+  assert.match(off, /\[data-one-part\]:not\(\[data-on\]\)[^"]*:not\(\[data-one-keep\]\)/);
+  assert.match(
+    DRAWING,
+    /\[data-one-open\] :is\(\[data-one-text\], \[data-one-icon-stop\]\):not\(\[data-on\]\):not\(\[data-one-keep\]\)/,
+  );
+  assert.match(DRAWING, /data-one-wheel="" data-one-keep=""/);
+  assert.match(DRAWING, /data-one-keep=""\s+data-one-text=""\s+data-one-inside=""/);
 });

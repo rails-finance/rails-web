@@ -30,7 +30,8 @@
 // - under a gap no route is known unused: each unused route is `gap`;
 // - Other addresses carries the assets the transfers' flows name;
 // - the lines Aave names otherwise than the shape (the liquidation, the
-//   borrow interest) carry Aave's words, from the strings file's `map_words`;
+//   borrow interest) carry Aave's words, from the strings file's `map_words`,
+//   as does the wheel's name ("Position");
 // - flash loans and liquidating others are never counted
 //   (`AAVE_NOT_COUNTED`), named in the outside block; rewards draw dotted.
 // The model reads no isolation mode, so none is drawn; a bad debt write-off
@@ -43,6 +44,9 @@ import raw from "../../content/aave-v3/event-prose.yaml";
 
 /** The map's line names in Aave's words (the strings file's `map_words`). */
 const AAVE_V3_MAP_WORDS = (raw as { map_words: Record<string, string> }).map_words;
+
+/** Each band's wheel, joining Supply and Debt, named in Aave's word. */
+const WORDS: Record<string, string> = { account: AAVE_V3_MAP_WORDS.position };
 
 /** Each band's line names, by the pooled shape's line ids: the liquidator's
  *  two taps share Aave's one word, so the wheel's line carries it once. */
@@ -175,6 +179,7 @@ export function aaveShapeFacts(
       name: m.name,
       used: rs.some((r) => one.used[r.key]) || emSwitched,
       lines: LINES,
+      words: WORDS,
       routes: [
         routeFacts("supply", supply, plain.length ? { collateral: plain } : undefined),
         routeFacts(

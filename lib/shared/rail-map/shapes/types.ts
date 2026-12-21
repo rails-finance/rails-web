@@ -96,7 +96,8 @@ export interface RailShapeBand {
    *  dotted whether or not the wallet gave one a say. Unset, the shape's
    *  defaults stand. */
   unread?: string[];
-  /** Station names in the protocol's words, by slot id ("Troves"). */
+  /** Station names in the protocol's words, by slot id ("Troves"), and a
+   *  joined wheel's name by its account id ("account": "Position"). */
   words?: Record<string, string>;
   /** Line names in the protocol's words, by line id: `route:<kind>`,
    *  `rail:<kind>:<side>`, `flow:<id>`, `service:<kind>`,
@@ -266,6 +267,12 @@ export interface RailShapeTemplate {
    *  section 3, the wheel; Miles, 21 Dec 2026). Each holding keeps its
    *  label as its title, for its press and tooltip. */
   bareWheels?: string[];
+  /** A joined wheel's one name, by account id, set inside its hoop: the
+   *  protocol's word for the position it holds (Aave's "Position"; standard
+   *  section 3, the wheel; Miles, 21 Dec 2026). A wheel of one station
+   *  carries that station's name there; a joined wheel with no word here
+   *  carries none. */
+  wheelNames?: Record<string, string>;
   /** The positions a position page shows, each its stations (standard
    *  section 3, the cut-outs). */
   positions?: { id: string; label: string; slots: string[] }[];

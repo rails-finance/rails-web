@@ -1224,18 +1224,21 @@ export function railShapeFrame(
               : [SX, s.y],
         shape: "pill",
         ...(stops ? { stops } : {}),
-        // A bare wheel's holding draws no name: its label is its title.
+        // A bare wheel's holding draws no name: its label is its title. A
+        // wheel of one station carries its name inside the hoop.
         ...(bare
           ? { label: "", title: s.slot.label }
-          : {
-              label: s.slot.label,
-              // Over a split route's upper rail's word where the route comes in.
-              name: {
-                side: "above" as const,
-                at: [nameEnd(s.slot.id) - room, s.y - liftOf(tpl, s.slot.id)] as Pt,
-                align: "end" as const,
-              },
-            }),
+          : w && !inAccount
+            ? { label: s.slot.label, inside: true as const }
+            : {
+                label: s.slot.label,
+                // Over a split route's upper rail's word where the route comes in.
+                name: {
+                  side: "above" as const,
+                  at: [nameEnd(s.slot.id) - room, s.y - liftOf(tpl, s.slot.id)] as Pt,
+                  align: "end" as const,
+                },
+              }),
         ...(idle ? { idle: true as const } : {}),
       });
     }
@@ -1258,7 +1261,11 @@ export function railShapeFrame(
                 return [[SX, w.c[1] - w.half], w.c, [SX, w.c[1] + w.half]] as Pt[];
               })()
             : ss.map((s): Pt => [SX, s.y]),
-          label: "",
+          // A joined wheel's one name, inside its hoop, where the template
+          // gives one.
+          ...(b.wheels.some((w) => w.id === acc) && tpl.wheelNames?.[acc]
+            ? { label: tpl.wheelNames[acc], inside: true as const }
+            : { label: "" }),
           title: `${ss.map((s) => s.slot.label).join(" and ")}, checked together`,
           ...(idle ? { idle: true as const } : {}),
         });
