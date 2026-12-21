@@ -2,6 +2,7 @@
 // /protocols, the top level, one chain at a time (anatomy E8, E8.1 to E8.3;
 // rails-ops decisions 0068 point 2 and 0069 points 1, 2 and 6; ui-jobs 781,
 // 786 stage 2), and the retirement of /assets.
+// Against BASE (dev.rails.finance unless set; lib/host.mjs sends the bypass header).
 // Run against a dev server:  BASE=http://localhost:3031 node scripts/verify/verify-protocols-index.mjs
 //
 // ── WHAT EACH SECTION ASSERTS ─────────────────────────────────────────
@@ -36,8 +37,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
+import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
 
-const BASE = process.env.BASE ?? "http://localhost:3000";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 
@@ -66,7 +67,7 @@ const ROSTER = launched();
 const browser = await chromium.launch();
 const errors = [];
 const open = async (width) => {
-  const p = await browser.newPage({ viewport: { width, height: 900 } });
+  const p = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width, height: 900 } });
   p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`));
   return p;
 };
@@ -509,11 +510,11 @@ check(
 );
 
 // 6 /assets retired, the resolver
-const status = async (u) => (await fetch(`${BASE}${u}`, { redirect: "manual" })).status;
+const status = async (u) => (await hostFetch(`${BASE}${u}`, { redirect: "manual" })).status;
 check("6a /assets is gone", (await status("/assets")) === 404);
 check("6b /assets/<chain>/<token> is gone", (await status(`/assets/ethereum/${USDC}`)) === 404);
 const loc = async (u) => {
-  const r = await fetch(`${BASE}${u}`, { redirect: "manual" });
+  const r = await hostFetch(`${BASE}${u}`, { redirect: "manual" });
   return [r.status, r.headers.get("location") ?? ""];
 };
 const [s1, l1] = await loc(`/api/asset-page/ethereum/${USDC}?via=morpho`);
@@ -589,7 +590,7 @@ check("7d no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 
 // 8 the tabs follow the Focus (Miles, 20 Nov 2026): a view focused on
 // Ethereum alone, as the profile menu saves it.
-const focused = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const focused = await browser.newContext({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 900 } });
 await focused.addInitScript(() => {
   localStorage.setItem(
     "rails-focus-views",
