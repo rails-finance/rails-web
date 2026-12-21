@@ -8,9 +8,11 @@
 // closed, it holds one card whose header is named by the group's label
 // ("72 redemptions, 1 Sep 2026 to 27 Sep 2026: cleared 2,010 USDaf, reduced
 // 1,798 sUSDS"), and a click on that header opens the summary card. The
-// members open only from the row's ⋮, "Show 72 grouped events"
-// (`data-menu-item="show-group"`); open, the frame holds the members alone and
-// each member's ⋮ offers "Group 72 events".
+// members open from the group's pill under the node (`data-group-pill`, a
+// <button> named "Show 72 grouped events, #97–168") or from the row's ⋮,
+// "Show 72 grouped events" (`data-menu-item="show-group"`); open, the frame
+// holds the members between two pills that close it, and each member's ⋮
+// offers "Group 72 events".
 //
 //   import { GROUP_FRAME, GROUP_HEADER, groupCount, openGroup } from "./lib/group-rows.mjs";
 
@@ -20,6 +22,11 @@ export const GROUP_FRAME = "[data-group-frame]";
 export const CLOSED_GROUP = '[data-group-frame="closed"]';
 /** An open group's frame. */
 export const OPEN_GROUP = '[data-group-frame="open"]';
+/** A closed group's pill: the button that opens it, carrying
+ *  `data-group-count`, `data-group-lo` and `data-group-hi`. */
+export const GROUP_PILL = `${CLOSED_GROUP} [data-group-pill="closed"]`;
+/** An open group's pills, at the top and foot of its members: each closes it. */
+export const OPEN_GROUP_PILL = `${OPEN_GROUP} [data-group-pill="open"]`;
 /** The header inside a closed group's frame: the control named by the group's label. */
 export const HEADER_IN_GROUP = '[role="button"][aria-expanded][aria-label]';
 /** A closed group's header, from the page. */

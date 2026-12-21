@@ -10,17 +10,19 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { GroupHideContext } from "@/components/shared/event-card-menu";
 import { useRowColumns } from "@/components/shared/event-number-pill";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 
-// A group on the timeline (rails-ops TO-DO-ui-jobs 250 points 3 and 4, 240,
-// 331 point 4): a closed group is a row on the spine, its legs summed as
-// nodes, and its ⋮ offering "Show 48 grouped events", the one way to open it.
-// Open, the members draw as rows and each member's ⋮ offers "Group 48 events", the one
-// way to close it. A bracket frame marks the group closed and open and
-// carries the range: the newest member's number at its top end, the oldest at
-// its tail. The tone sits on the nodes, the T1 word and the dotted segment.
+// A group on the timeline (rails-ops decision 0039; standards/
+// detail-page-anatomy.md, "A group is a row"): a closed group is a row on the
+// spine, its legs summed as nodes, and under its node the group's pill, "48 ⌄",
+// the count and the visible way to open it; its ⋮ offers the same ("Show 48
+// grouped events"). Open, the members draw as rows between two pills, "48 ⌃",
+// at the stretch's top and foot, marking it, and each member's ⋮ offers
+// "Group 48 events"; each closes it. The tone sits on the nodes, the T1 word
+// and the dotted segment; the pill has none.
 
 /** Members an open group draws at first, and adds each time the end of what
  *  it drew nears the viewport: a page of rows (rails-ops decision 0039, rule
@@ -135,25 +137,75 @@ export function groupMenuWords(count: number, range: string | null) {
   };
 }
 
-/** The bracket frame around a group: a border with bracket ends at the
- *  number column's right edge, in the muted border colour
- *  (`border-rb-300`, `dark:border-rb-500`). Closed it
- *  holds the group's row and its ⋮ offering "Show"; open, the members alone,
- *  the first on the row the summed nodes held, every member's ⋮ offering
- *  "Group 48 events". A `group-open` event on the frame opens it (the timeline's rewind).
- *
- *  Closed, the ends carry the range (ui-jobs 331 point 4): the highest
- *  number centred on the bracket's top edge, the lowest on its bottom edge,
- *  in the row number's style (`num-pill`) at the number column's x
- *  (`.group-range`). A group of one draws the top number alone. The top edge
- *  stands at the number column's height (`.group-bracket`) in both states,
- *  so on opening the first member's number takes the high number's place and
- *  the corner stays put; open, the members' numbers say the range and the
- *  ends draw none. The ends are drawing only: no `data-event-number` (the
- *  verifiers read that as a row), `aria-hidden` (the group's name and the ⋮
- *  words carry the range), no pointer. */
+/**
+ * The group's pill (`data-group-pill`): the count and a chevron in rb ink on
+ * the spine's ground, its ring the nodes' halo, on the list's line under the
+ * group's node (closed) or at the top and foot of its members (open). A
+ * button, named in words with the range ("Show 48 grouped events, #97–144"),
+ * so the count and the range are spoken where neither is drawn. No tone: the
+ * pink pill on the spine is the delegate's rate, and a "+N" is the boundary's
+ * count of events not drawn (timeline-boundary-card.tsx).
+ */
+function GroupPill({
+  open,
+  count,
+  range,
+  name,
+  controls,
+  onPress,
+}: {
+  open: boolean;
+  count: number;
+  range: [number, number] | null;
+  name: string;
+  controls?: string;
+  onPress: () => void;
+}) {
+  const Chevron = open ? ChevronUp : ChevronDown;
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      aria-expanded={open}
+      aria-controls={open ? controls : undefined}
+      aria-label={name}
+      title={name}
+      data-group-pill={open ? "open" : "closed"}
+      data-prov-exempt=""
+      {...(open ? {} : { "data-group-count": count })}
+      {...(range ? { "data-group-lo": range[0], "data-group-hi": range[1] } : {})}
+      className="group-pill pointer-events-auto inline-flex h-5 items-center gap-0.5 rounded-full border border-rb-300 pl-2 pr-1 text-[11px] font-semibold leading-none tabular-nums text-rb-600 hover:border-rb-500 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-rb-500 dark:text-rb-300"
+    >
+      {count.toLocaleString("en-US")}
+      <Chevron size={12} strokeWidth={2.25} aria-hidden />
+    </button>
+  );
+}
+
+/** A closed group's end number in the number column, drawn with the rows'
+ *  numbers around it: the highest on the group's row (the card's
+ *  `numberSlot`), the lowest on the pill's line (`GroupFrame`). The pill's
+ *  name speaks the range, so the figures are hidden from screen readers. */
+export function GroupEndNumber({ n, at }: { n: number; at: "hi" | "lo" }) {
+  return (
+    <span aria-hidden className="num-pill" data-group-num={at} data-prov-exempt="">
+      {n}
+    </span>
+  );
+}
+
+/** The frame around a group. Closed it holds the group's row, its pill in
+ *  the frame's foot on the line under the node (`.group-pill-seat`) and its
+ *  ⋮ offering "Show"; open, the members alone between the top and foot pills,
+ *  the first member under the top pill's row, every member's ⋮ offering
+ *  "Group 48 events". A group the timeline holds open (`canClose` false)
+ *  draws neither pill nor that ⋮ entry. A `group-open` event on the frame
+ *  opens it (the timeline's rewind). The closed row's number column states
+ *  the range's ends, the highest on the row and the lowest on the pill's
+ *  line (`GroupEndNumber`). */
 export function GroupFrame({
   open,
+  count,
   show,
   hide,
   closed,
@@ -161,8 +213,14 @@ export function GroupFrame({
   membersLead,
   membersId,
   range,
+  canClose = true,
 }: {
   open: boolean;
+  /** False where the timeline holds the group open (a permalink into it, a
+   *  date filter splitting it, newer than the cut): no control closes it. */
+  canClose?: boolean;
+  /** How many members the group holds: the pill's count. */
+  count: number;
   /** The group's event numbers, lowest and highest (either order). */
   range?: [number, number] | null;
   show: () => void;
@@ -185,38 +243,69 @@ export function GroupFrame({
     frame.addEventListener("group-open", onOpen);
     return () => frame.removeEventListener("group-open", onOpen);
   }, []);
-  const ends = range ? (range[0] <= range[1] ? range : [range[1], range[0]]) : null;
+  const ends: [number, number] | null = range ? (range[0] <= range[1] ? range : [range[1], range[0]]) : null;
+  const words = groupMenuWords(count, groupRangeText(ends));
+  const spoken = (w: { title: string }) => (ends ? `${w.title}, ${groupRangeText(ends)}` : w.title);
+  // A press on a pill moves focus to the pill the other state draws, so the
+  // keyboard stays on the control.
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    frameRef.current?.querySelector<HTMLButtonElement>("[data-group-pill]")?.focus();
+  }, [open]);
+  const pill = (state: boolean) => (
+    <GroupPill
+      open={state}
+      count={count}
+      range={ends}
+      name={spoken(state ? words.hide : words.show)}
+      controls={membersId}
+      onPress={() => {
+        // Focus moves only where the press changed the state; a press that
+        // changes nothing leaves no move pending for a later change.
+        pressed.current = true;
+        if (state) hide.hide();
+        else show();
+        queueMicrotask(() => {
+          if (frameRef.current?.getAttribute("data-group-frame") === (state ? "open" : "closed"))
+            pressed.current = false;
+        });
+      }}
+    />
+  );
+  const openSeat = (at: "top" | "foot") => (
+    <div className="group-pill-row relative h-7" data-group-pill-row={at}>
+      <div className="group-pill-seat">{pill(true)}</div>
+    </div>
+  );
   return (
     <div
       ref={frameRef}
       data-group-frame={open ? "open" : "closed"}
       className="group-frame relative flex flex-col gap-2 rounded-xl"
     >
-      <div
-        aria-hidden
-        data-group-bracket=""
-        className="group-bracket pointer-events-none absolute bottom-0 z-0 w-3 rounded-r-xl border-y border-r border-rb-300 dark:border-rb-500"
-      />
-      {ends && !open && (
-        <>
-          <span aria-hidden data-group-range="hi" data-prov-exempt="" className="group-range group-range-hi">
-            <span className="num-pill">{ends[1]}</span>
-          </span>
-          {ends[0] !== ends[1] && (
-            <span aria-hidden data-group-range="lo" data-prov-exempt="" className="group-range group-range-lo">
-              <span className="num-pill">{ends[0]}</span>
-            </span>
-          )}
-        </>
-      )}
       {open ? (
-        <GroupHideContext.Provider value={hide}>
+        <GroupHideContext.Provider value={canClose ? hide : null}>
+          {canClose && openSeat("top")}
           <WindowedMembers id={membersId} members={members} lead={membersLead} />
+          {canClose && openSeat("foot")}
         </GroupHideContext.Provider>
       ) : (
         // The dotted stretch below the group's node runs on through the
-        // frame's foot to the next row's node (spine-line.tsx).
-        <div className="pb-6">{closed}</div>
+        // frame's foot to the next row's node (spine-line.tsx), the pill on
+        // it.
+        <div className="relative pb-8">
+          {closed}
+          <div className="group-pill-seat group-pill-foot">
+            {pill(false)}
+            {ends && ends[0] !== ends[1] && (
+              <span className="group-num-lo">
+                <GroupEndNumber n={ends[0]} at="lo" />
+              </span>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

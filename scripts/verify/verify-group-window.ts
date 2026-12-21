@@ -59,7 +59,14 @@ function openFrame(members: React.ReactNode, reveal: string | null = null): stri
     h(
       MemberRevealContext.Provider,
       { value: reveal },
-      h(GroupFrame, { open: true, show() {}, hide: { title: "", subtitle: "", hide() {} }, closed: null, members }),
+      h(GroupFrame, {
+        open: true,
+        count: 0,
+        show() {},
+        hide: { title: "", subtitle: "", hide() {} },
+        closed: null,
+        members,
+      }),
     ),
   );
 }

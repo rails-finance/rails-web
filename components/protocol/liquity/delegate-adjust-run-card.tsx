@@ -14,7 +14,6 @@ import {
 } from "@/components/protocol/liquity/delegate-run-sheet";
 import { isLiquityEvent, type BaseActivityEvent } from "@/lib/shared/types/activity";
 import { batchRateDebtMove } from "@/lib/liquity/batch-rate-move";
-import { CountChip } from "@/components/shared/count-chip";
 import type { SpineColumnProps } from "@/components/shared/spine-column";
 import {
   GroupFrame,
@@ -23,6 +22,7 @@ import {
   GroupTxContext,
   groupMenuWords,
   groupRangeText,
+  GroupEndNumber,
 } from "@/components/shared/group-frame";
 import {
   groupExplainer,
@@ -49,10 +49,10 @@ import { DelegateRatePillShell } from "@/components/shared/rate-pill";
  * the client's timeline payload the row expands in place to the individual
  * cards.
  *
- * It draws as every group does (`group-frame.tsx`): the bracket, no node of
- * its own, the dotted segment for the members not drawn, and its ⋮ to show
- * them; its words are "Adjusted" with the count's chip after it (ui-jobs
- * 331), the delegate named in the spoken label alone. The spine's flank carries the rate after the
+ * It draws as every group does (`group-frame.tsx`): the group's pill
+ * under the % node holding the count, the dotted segment for the members not
+ * drawn, and its pill and ⋮ to show them; its words are "Adjusted", the
+ * delegate named in the spoken label alone. The spine's flank carries the rate after the
  * last change in the pink delegate pill, its arrow the way the members moved
  * the rate (`moves`).
  *
@@ -287,14 +287,10 @@ export function DelegateAdjustRunCard({
   const rateProv = (which: DelegateRunRateWhich) => delegateRunRateProv(which, [fromTs, toTs], count);
   const rates: DelegateRunRates = { fromRate, toRate, lowRate, highRate };
 
-  // The run's words, as T1 states them: no asset moved, so the spine draws
-  // no node and the words stand (set C gives the spine the rate).
+  // T1 after the word (`groupPill` draws "Adjusted"): the date range where
+  // the row draws no date column.
   const words = (
     <div className="flex items-center gap-1.5 flex-wrap">
-      <span className="inline-flex items-center text-sm font-medium text-rb-500">
-        {troveWords("run_adjusted")}
-        <CountChip count={count} />
-      </span>
       <GroupHeadRange>
         <span className="evt-meta ml-auto inline-flex items-center gap-2 whitespace-nowrap">
           <span className="text-xs text-foreground">{range}</span>
@@ -305,8 +301,9 @@ export function DelegateAdjustRunCard({
   const numberRange = useContext(GroupNumbersContext);
   const groupTxs = useContext(GroupTxContext);
   const rangeText = groupRangeText(numberRange);
-  // The group opens from its row's ⋮ ("Show 48 grouped events") and closes
-  // from a member's ("Group 48 events"); the range rides the items' sub-line.
+  // The group opens from its pill or its row's ⋮ ("Show 48 grouped events")
+  // and closes from a pill or a member's ⋮ ("Group 48 events"); the range
+  // rides the pill's name and the items' sub-line (group-frame.tsx).
   const words2 = groupMenuWords(count, rangeText);
   const showMenu = { ...words2.show, show: () => !open && toggle() };
   const hide = { ...words2.hide, hide: () => open && toggle() };
@@ -410,6 +407,7 @@ export function DelegateAdjustRunCard({
   return (
     <GroupFrame
       open={open}
+      count={count}
       show={showMenu.show}
       hide={hide}
       membersId={membersId}
@@ -418,6 +416,11 @@ export function DelegateAdjustRunCard({
         <EventCard
           avatar={null}
           groupMenu={showMenu}
+          // Drawn as its members are: the % mark on the line, the rate after
+          // on the flank, T1 led by the word in the delegate's tone with the
+          // badge (event-card.tsx `groupPill`).
+          groupPill={{ words: troveWords("run_adjusted"), tone: "delegate", mark: "rate" }}
+          numberSlot={numberRange ? <GroupEndNumber n={Math.max(numberRange[0], numberRange[1])} at="hi" /> : undefined}
           columnDate={
             <span className="whitespace-nowrap text-xs text-foreground" title={spokenRange}>
               {formatDaySpan(fromTs, toTs)}
@@ -445,12 +448,11 @@ export function DelegateAdjustRunCard({
             explainer,
             learnMore: { off: "No learn-more modal is written for a run of rate adjustments yet.", standard: "S132" },
           }}
-          // On a phone the caption carries the word, the count's chip and the
-          // range.
+          // On a phone the caption carries the word and the range; the count
+          // is the pill's.
           phoneCaption={
             <>
-              {troveWords("run_adjusted")}
-              <CountChip count={count} />{" "}
+              {troveWords("run_adjusted")}{" "}
               {troveNodes("run_phone_caption", {
                 sep: <span data-caption-sep="">&middot;</span>,
                 range: (

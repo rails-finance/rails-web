@@ -18,9 +18,13 @@ import { RUN_PAST_TENSE, runPastTense, runRowsTitle, runSaysVerb } from "@/lib/s
 import { RUN_PRICE_WORDS, runEffectivePrice, runPriceFigure } from "@/lib/shared/run-price";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { EventCardPrice } from "@/components/shared/event-price-row";
-import { CountChip } from "@/components/shared/count-chip";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
-import { type SpineColumnProps, type SpineIcon, type SpineTokenRow } from "@/components/shared/spine-column";
+import {
+  type SpineColumnProps,
+  type SpineIcon,
+  type SpinePill,
+  type SpineTokenRow,
+} from "@/components/shared/spine-column";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import {
   GroupFrame,
@@ -29,6 +33,7 @@ import {
   GroupTxContext,
   groupMenuWords,
   groupRangeText,
+  GroupEndNumber,
 } from "@/components/shared/group-frame";
 import { fmtHeaderMagnitude, useHeaderValueHideClass } from "@/lib/shared/header-values";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
@@ -54,10 +59,10 @@ import type { Tone } from "@/lib/shared/tone";
  * renders count-only rather than misstate the position.
  *
  * The closed run is a row on the spine (ui-jobs 250 set B): its legs summed as
- * nodes, the kind word and the count in T1, the count a chip after the word
- * (`CountChip`, ui-jobs 331), the date range in the time slot, and the list's line dotted below it for the members
- * not drawn; the row's ⋮ ("Show 48 grouped events") shows them, inside the
- * bracket frame (`group-frame.tsx`). A click on the nodes or the head opens the
+ * nodes, the kind word in T1, the date range in the time slot, and the list's
+ * line dotted below it for the members not drawn; the group's pill under the
+ * node, "48 ⌄", and the row's ⋮ ("Show 48 grouped events") show them
+ * (`group-frame.tsx`). A click on the nodes or the head opens the
  * summary card: Explanation, the run in bullets, and Figures, the members' merged
  * sheet or the sums with their Σ receipts.
  *
@@ -351,10 +356,10 @@ export function TimelineRunCard({
         }))
     : undefined;
   const netTokens = adverse || spineIcon === "custody" ? [] : netLegs(legAggs);
-  // The group opens from its row's ⋮ ("Show 48 grouped events") and closes
-  // from a member's ("Group 48 events"); the range of event numbers rides the items'
-  // sub-line. The bracket carries the range at its ends, closed and open,
-  // and the closed row's number column is empty (ui-jobs 331 point 4).
+  // The group opens from its pill or its row's ⋮ ("Show 48 grouped events")
+  // and closes from a pill or a member's ⋮ ("Group 48 events"); the range of
+  // event numbers rides the pill's name and the items' sub-line, and the
+  // closed row's number column states its ends (group-frame.tsx).
   const contextRange = useContext(GroupNumbersContext);
   const groupTxs = useContext(GroupTxContext);
   const numberRange = eventRange ?? contextRange;
@@ -389,8 +394,14 @@ export function TimelineRunCard({
   // T1's word: the shape a served folder names, else the kind ("Redemptions",
   // "Transfers"), in the run's tone.
   const kindWord = kindWordProp ?? `${memberPlural.charAt(0).toUpperCase()}${memberPlural.slice(1)}`;
-  // The count rides T1 and the caption as a chip after the word (ui-jobs 331).
-  const countMark = <CountChip count={count} />;
+  // A run whose legs are summed draws them as its members' rows do: out on
+  // the flanks, T1 led by the word in the run's tone with the actor's badge
+  // (`groupPill`, event-card.tsx). A served shape's name, a custody run and
+  // a run with nothing summed keep the glyph and the header's word.
+  const groupPill: SpinePill | undefined =
+    !lead && ((adverse && warningLegs?.length) || netTokens.length > 0)
+      ? { words: kindWord, tone: adverse ? (tone === "critical" ? "critical" : "caution") : "owner", adverse }
+      : undefined;
 
   /** The sums, verb by verb: the summary card's body, and T1's legs where
    *  the spine does not carry them (a pinned page). */
@@ -594,15 +605,13 @@ export function TimelineRunCard({
       {lead ? (
         <span className="inline-flex items-center text-sm" data-group-word="">
           {lead}
-          {countMark}
         </span>
-      ) : (
+      ) : groupPill ? null : (
         <span
           className={`inline-flex items-center text-sm font-medium ${VERB_CLASSES[adverse ? tone : "neutral"]}`}
           data-group-word=""
         >
           {kindWord}
-          {countMark}
         </span>
       )}
       {sums(hideVal, false)}
@@ -654,8 +663,8 @@ export function TimelineRunCard({
     }
   }
 
-  // The phone caption and the phone control's name: the word, the count and
-  // the range ("Redemptions [48] · 1 Oct '25 – 12 Oct '25", the count a chip).
+  // The phone caption and the phone control's name: the word and the range
+  // ("Redemptions · 1 Oct '25 – 12 Oct '25"); the count is the pill's.
   const spokenRange = sameDay ? formatDate(fromTs) : `${formatDate(fromTs)} to ${formatDate(toTs)}`;
   const spokenSums = legAggs
     .filter((agg) => !unreadOf(undefined, agg.symbol))
@@ -664,6 +673,8 @@ export function TimelineRunCard({
   return (
     <GroupFrame
       open={open}
+      canClose={!forceOpen}
+      count={count}
       show={showMenu.show}
       hide={hide}
       membersId={membersId}
@@ -672,6 +683,8 @@ export function TimelineRunCard({
         <EventCard
           avatar={null}
           groupMenu={showMenu}
+          groupPill={groupPill}
+          numberSlot={numberRange ? <GroupEndNumber n={Math.max(numberRange[0], numberRange[1])} at="hi" /> : undefined}
           slots={{
             spine: legsColumn,
             head: { row: head },
@@ -686,8 +699,7 @@ export function TimelineRunCard({
           }}
           phoneCaption={
             <>
-              {kindWord}
-              {countMark} <span data-caption-sep="">&middot;</span>{" "}
+              {kindWord} <span data-caption-sep="">&middot;</span>{" "}
               <span className="whitespace-nowrap text-foreground" data-caption-tail="">
                 {range}
               </span>

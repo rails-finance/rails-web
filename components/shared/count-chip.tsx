@@ -1,8 +1,9 @@
-// A group row's count (rails-ops TO-DO-ui-jobs 331, point 3): a small chip
-// after the kind word in T1, and after the word in the phone caption, the
-// count in bold on the marker fill, a step smaller than the word. The row's name and the ⋮ words carry the
-// count in words ("48 grouped events"), so the chip is hidden from assistive
-// technology. `data-group-count` carries the number for the verifiers;
+// A run's count where the run is not a group frame (the market-note,
+// protocol-change and liquidation runs between rows, and the first view's
+// mini timeline): a small chip after the word, the count in bold on the
+// marker fill, a step smaller than the word. A group frame's count is its
+// pill (group-frame.tsx). The row's name carries the count in words, so the
+// chip is hidden from assistive technology. `data-group-count` carries the number for the verifiers;
 // `data-prov-exempt`: a row count, the "event numbers" class.
 
 export function CountChip({ count }: { count: number }) {
