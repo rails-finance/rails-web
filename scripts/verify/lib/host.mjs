@@ -26,8 +26,8 @@
 // wraps Playwright's browser launch so that a context or page opened with the
 // header in `extraHTTPHeaders` is opened without it, and a context route adds
 // it to each request whose host is ours (`routeBypass`). The call sites keep
-// their `extraHTTPHeaders: bypassHeaders()`. hostFetch follows a redirect
-// itself while the header rides, so a hop to another host goes without it.
+// their `extraHTTPHeaders: bypassHeaders()`. hostFetch follows redirects a hop
+// at a time while the header rides, so a hop to another host goes without it.
 //
 // Without the secret every call is plain fetch, and a run against
 // dev.rails.finance reports the 302 it gets.
