@@ -1946,6 +1946,22 @@ test("on a still the protocol's bar and the wallet's bar press and take Tab", ()
   assert.match(DRAWING, /part\("protocol"\)/);
   assert.match(DRAWING, /hit: tab\("protocol"/);
   assert.match(DRAWING, /still\s*\?\s*tab\(\s*"holder"/);
-  // The holder bar keeps no exemption from the veil.
-  assert.doesNotMatch(DRAWING, /:not\(\[data-one-holder-bar\]\)/);
+});
+
+test("on a still both bars stay at full ink above the veil, at rest and under any press or hover", () => {
+  // Each bar is a direct child of the drawing carrying `data-one-keep`, so
+  // the over copy shows it at rest and under any press, hover or focus.
+  const focus = /const FOCUS =\s*"([^"]*)"/.exec(DRAWING)[1];
+  assert.match(focus, /\[data-one-keep\]/);
+  assert.match(DRAWING, /data-one-wall=""\s+data-one-keep=""/);
+  assert.match(DRAWING, /data-one-hub="" data-one-holder-bar="" data-one-keep=""/);
+  // Only a still that selects nothing hides the whole over copy; a bar is
+  // never hidden in it otherwise.
+  const veil = /export const VEIL_CSS = \[([\s\S]*?)\]\.join/.exec(DRAWING)[1];
+  assert.doesNotMatch(veil, /data-one-wall|data-one-holder-bar/);
+  // A focused line still draws over the protocol's bar, and the address's
+  // bar after the stations.
+  const order = (t) => DRAWING.indexOf(t);
+  assert.ok(order("{view.wall && (") < order("{/* The stations, as on the Tube map"));
+  assert.ok(order("{view.lanes.map((l) => {") < order("{view.wall && ("));
 });

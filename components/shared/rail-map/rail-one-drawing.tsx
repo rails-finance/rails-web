@@ -122,9 +122,9 @@ export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` }
  *  presses and never changes; the copy over (`data-one-over`) holds the
  *  veil, the canvas and each band in its ground (`data-one-veil`), and
  *  shows only the parts in focus. Everything moves by one property, the
- *  over copy's opacity, in one step. In focus: what is lit, a wheel and its
- *  name (`data-one-keep`), the part under the pointer or keyboard focus,
- *  and the band heads the still keeps bright. */
+ *  over copy's opacity, in one step. In focus: what is lit, a wheel, its
+ *  name and the two bars (`data-one-keep`), the part under the pointer or
+ *  keyboard focus, and the band heads the still keeps bright. */
 const OVER = "[data-one-over] :is([data-one-g], [data-one-layer]) > *";
 const FOCUS =
   "[data-on], [data-one-keep], [data-hover], [data-one-veil], [data-one-band]:not([data-one-dim]), [data-one-band-on], :has([data-on], [data-hover])";
@@ -552,7 +552,8 @@ const BRAND_ZONE =
 const barW = (w: number, px?: number) => (px ? `min(${w}px, calc(${px}px / var(--one-z)))` : `${w}px`);
 
 /** The protocol's bar. On a still it presses as the protocol (`part`,
- *  `hit`), lighting the lines through it. */
+ *  `hit`), lighting the lines through it, and stays at full ink whatever
+ *  is chosen (`data-one-keep`). */
 function Wall({
   wall,
   part,
@@ -586,6 +587,7 @@ function Wall({
         ...(hue == null ? { ["--brand-strength" as string]: 0 } : {}),
       }}
       data-one-wall=""
+      data-one-keep=""
     >
       {(wall.segments ?? [{ y, h, chain: true as const }]).map((s) => (
         <g key={s.y} aria-hidden="true" {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
@@ -627,7 +629,8 @@ function Wall({
 /** The address's bar (Aave, Miles 13 Dec 2026): the protocol's bar's twin
  *  in the Facehash's colour, the face at the top where the protocol's mark
  *  sits; grey with no face on a map for no address. Pressed as the
- *  address. */
+ *  address. It keeps its Facehash colours whatever is chosen (Miles,
+ *  14 Dec 2026; `data-one-keep`). */
 function HolderBar({
   bar: { x, y, w, h, px, segments },
   holder,
@@ -651,7 +654,7 @@ function HolderBar({
     : undefined;
   const fill = f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)";
   return (
-    <g {...part("holder")} data-one-hub="" data-one-holder-bar="">
+    <g {...part("holder")} data-one-hub="" data-one-holder-bar="" data-one-keep="">
       {(segments ?? [{ y, h }]).map((s) => {
         const body = (
           <>
