@@ -1,5 +1,5 @@
 // Liquity V2's facts for the CDP shape (rails-ops standards/rail-map-shapes.md
-// sections 4.1 and 6; ui-jobs 1079): the address's rail model read into
+// sections 4.1 and 6): the address's rail model read into
 // `RailShapeFacts`, which the shape's layout (lib/shared/rail-map/shapes/)
 // draws. Every fact comes from the model or the deployment's config; what the
 // model cannot say is left out:

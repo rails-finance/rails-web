@@ -1,5 +1,5 @@
-// Liquity V2 on the CDP shape (ui-jobs 1079): the address's rail model read
-// into the shape's facts (lib/liquity-v2/rail-shape-facts.ts), each fact
+// Liquity V2 on the CDP shape (rails-ops standards/rail-map-shapes.md): the
+// address's rail model read into the shape's facts (lib/liquity-v2/rail-shape-facts.ts), each fact
 // from the model, and every line a Trove event can land on
 // (lib/liquity-v2/trove-event-lines.ts) a select in its Trove's window.
 
