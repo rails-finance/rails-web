@@ -94,6 +94,33 @@ export function forkCollMoveExact(ctx: {
   return decimalSub(ctx.collDelta, redist) ?? undefined;
 }
 
+/** A redemption run's totals: the magnitudes of each member's collateral and
+ *  debt act, and the branch's collateral symbol. `is` picks the fork's events. */
+export function forkRedemptionRunSums<
+  E extends {
+    context: {
+      data: {
+        collDelta: string;
+        debtDelta: string;
+        collateralSymbol: string;
+        operation?: { debtFromOperation: string; collFromRedist: string };
+      };
+    };
+  },
+  T = unknown,
+>(events: readonly T[], is: (e: T) => e is T & E): { totalColl: number; totalDebt: number; collSym: string } {
+  let totalColl = 0;
+  let totalDebt = 0;
+  let collSym = "";
+  for (const e of events) {
+    if (!is(e)) continue;
+    totalColl += Math.abs(forkCollMove(e.context.data));
+    totalDebt += Math.abs(forkDebtMove(e.context.data).value);
+    collSym = e.context.data.collateralSymbol;
+  }
+  return { totalColl, totalDebt, collSym };
+}
+
 /** forkDebtMove's figure as the decimal string it was read as: the operation log's, else the net change. */
 export function forkDebtMoveExact(ctx: { debtDelta: string; operation?: { debtFromOperation: string } }): string {
   const op = ctx.operation?.debtFromOperation;
