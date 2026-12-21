@@ -21,6 +21,14 @@
 //   bypassHeaders   the header alone, for a Playwright context:
 //                   browser.newContext({ extraHTTPHeaders: bypassHeaders() }).
 //
+// THE SECRET GOES TO OUR HOSTS ONLY. Playwright sends `extraHTTPHeaders` with
+// every request a page makes, other origins included. Importing this module
+// wraps Playwright's browser launch so that a context or page opened with the
+// header in `extraHTTPHeaders` is opened without it, and a context route adds
+// it to each request whose host is ours (`routeBypass`). The call sites keep
+// their `extraHTTPHeaders: bypassHeaders()`. hostFetch follows a redirect
+// itself while the header rides, so a hop to another host goes without it.
+//
 // Without the secret every call is plain fetch, and a run against
 // dev.rails.finance reports the 302 it gets.
 //
@@ -38,6 +46,7 @@
 // A local dev server has no firewall, so none of this applies to it.
 
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 export const DEFAULT_BASE = "https://dev.rails.finance";
 export const BASE = (process.env.BASE ?? DEFAULT_BASE).replace(/\/$/, "");
@@ -45,8 +54,21 @@ export const BASE = (process.env.BASE ?? DEFAULT_BASE).replace(/\/$/, "");
 const SECRET_KEY = "VERCEL_AUTOMATION_BYPASS_SECRET";
 const HEADER = "x-vercel-protection-bypass";
 
-/** This project's hosts: the only ones the secret is sent to. */
-const OWN_HOST = /(^|\.)rails\.finance$|\.vercel\.app$/;
+/** This project's hosts: the only ones the secret is sent to. rails.finance
+ *  and its subdomains, and the project's own deployments on vercel.app
+ *  (rails-web.vercel.app, rails-web-onboarding.vercel.app, rails-web-<hash>-…);
+ *  another project's vercel.app host is someone else's. */
+const OWN_HOST = /(^|\.)rails\.finance$|^rails-web(-[a-z0-9-]+)?\.vercel\.app$/;
+
+/** True when `url` (a string, URL, or anything with a hostname) is one of our hosts. */
+export function isOwnHost(url) {
+  try {
+    const host = typeof url === "string" ? new URL(url).hostname : url.hostname;
+    return OWN_HOST.test(host);
+  } catch {
+    return false;
+  }
+}
 
 /** .env.local at the repo root, three levels up, the way the sibling verifiers
  *  read it; an absent file is an empty env. */
@@ -78,14 +100,60 @@ function bypassSecret() {
 export function bypassHeaders(url = BASE) {
   const s = bypassSecret();
   if (!s) return {};
-  let host;
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    return {};
-  }
-  return OWN_HOST.test(host) ? { [HEADER]: s } : {};
+  return isOwnHost(url) ? { [HEADER]: s } : {};
 }
+
+/** Add the header, on `target` (a BrowserContext or Page), to every request
+ *  whose host is ours, and to no other. */
+export async function routeBypass(target) {
+  const s = bypassSecret();
+  if (!s) return;
+  await target.route(isOwnHost, (route) => route.continue({ headers: { ...route.request().headers(), [HEADER]: s } }));
+}
+
+/** `extraHTTPHeaders` without the bypass header, and whether it was there. */
+export function withoutBypass(extra) {
+  if (!extra || !(HEADER in extra)) return { extra, had: false };
+  const { [HEADER]: _, ...rest } = extra;
+  return { extra: rest, had: true };
+}
+
+/** Wrap `proto.newContext` (a Playwright Browser's prototype) so that a
+ *  context asked for with the header carries it by route instead. Browser's
+ *  `newPage` opens its context through `newContext`, so pages are covered. */
+export function scopeBrowserPrototype(proto) {
+  if (proto.newContext.railsBypassScoped) return;
+  const open = proto.newContext;
+  const scoped = async function (options = {}) {
+    const { extra, had } = withoutBypass(options.extraHTTPHeaders);
+    const ctx = await open.call(this, had ? { ...options, extraHTTPHeaders: extra } : options);
+    if (had) await routeBypass(ctx);
+    return ctx;
+  };
+  scoped.railsBypassScoped = true;
+  proto.newContext = scoped;
+}
+
+/** On import: every browser a verifier launches has its prototype scoped. */
+function scopePlaywright() {
+  let pw;
+  try {
+    pw = createRequire(import.meta.url)("playwright");
+  } catch {
+    return;
+  }
+  const types = Object.getPrototypeOf(pw.chromium);
+  if (types.launch.railsBypassScoped) return;
+  const launch = types.launch;
+  const scopedLaunch = async function (...args) {
+    const browser = await launch.apply(this, args);
+    scopeBrowserPrototype(Object.getPrototypeOf(browser));
+    return browser;
+  };
+  scopedLaunch.railsBypassScoped = true;
+  types.launch = scopedLaunch;
+}
+scopePlaywright();
 
 /** The rule allows 300 requests per fixed window; 250 in any rolling minute
  *  stays under it wherever Vercel's window boundary falls, with room for a
@@ -139,16 +207,44 @@ function withBypass(input, init, url) {
 /** fetch with the bypass header added when the URL is one of ours, paced
  *  under the timeline Firewall rule when the rule counts it. */
 export async function hostFetch(input, init = {}) {
-  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  const sent = withBypass(input, init, url);
-  if (!countedByTimelineRule(url)) return fetch(input, sent);
+  const url = urlOf(input);
+  if (!countedByTimelineRule(url)) return bypassFetch(input, init, url);
   await reserveTimeline();
-  const res = await fetch(input, sent);
+  const res = await bypassFetch(input, init, url);
   // The timeline rule answers 429; the share-image rule still answers 403.
   if ((res.status !== 429 && res.status !== 403) || !res.headers.get("x-vercel-mitigated")) return res;
   console.error(`(the Vercel Firewall refused a /timeline request; waiting ${WINDOW_MS / 1000 + 1} s to retry)`);
   await sleep(WINDOW_MS + 1000);
   stamps.length = 0;
   await reserveTimeline();
-  return fetch(input, sent);
+  return bypassFetch(input, init, url);
+}
+
+const urlOf = (input) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+
+const REDIRECT = new Set([301, 302, 303, 307, 308]);
+
+/** fetch with the header on our hosts. While the header rides, redirects are
+ *  followed here, a hop at a time, and each hop carries it only to our hosts:
+ *  fetch's own follow keeps a custom header across hosts. */
+export async function bypassFetch(input, init = {}, url = urlOf(input), send = globalThis.fetch) {
+  const sent = withBypass(input, init, url);
+  if (sent === init || (init.redirect && init.redirect !== "follow")) return send(input, sent);
+  let res = await send(input, { ...sent, redirect: "manual" });
+  let at = url;
+  let req = { ...init };
+  for (let hop = 0; hop < 20 && REDIRECT.has(res.status); hop++) {
+    const loc = res.headers.get("location");
+    if (!loc) break;
+    at = new URL(loc, at).href;
+    if (
+      res.status === 303 ||
+      ((res.status === 301 || res.status === 302) && req.method && req.method !== "GET" && req.method !== "HEAD")
+    )
+      req = { ...req, method: "GET", body: undefined };
+    const next = withBypass(at, req, at);
+    res = await send(at, { ...next, redirect: next === req ? "follow" : "manual" });
+    if (next === req) break;
+  }
+  return res;
 }
