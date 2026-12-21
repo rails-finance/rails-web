@@ -246,9 +246,10 @@
   --spine-end-disc: 40px;
   --spine-end-bar: 24px;
   /* The end disc's fixed slot: the distance from the top of the last row's
-     first node to the top of the disc, room for the tallest stack of node
-     rows (an opening with four legs) and its caption. */
-  --spine-end-slot: 12rem;
+     first node to the top of the disc. Liquity V2's Opened trove, the
+     tallest stack, reaches 78px below that node at 1440 and 390; the slot
+     adds 26px under it. */
+  --spine-end-slot: 6.5rem;
 
   /* The row's columns at its right end (event-card.tsx): the
      ⋮ and chevron's room from the head's right edge, then the number column,
