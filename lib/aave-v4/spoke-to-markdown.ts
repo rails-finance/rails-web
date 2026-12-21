@@ -23,6 +23,7 @@ import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
 import { AAVE_V4_PEAK_WHAT, aaveV4NoFigureLine } from "@/lib/aave-v4/price-notes";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { formatExact } from "@/lib/utils/format";
+import { actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
 import { type PriceEntry, resolvePrice } from "@/lib/aave/prices";
@@ -309,8 +310,8 @@ function timelineTable(events: BaseActivityEvent[]): string[] {
     out.push("_No transaction history available._");
     return out;
   }
-  out.push(`| # | Date | Action | Asset | Amount | Supply after | Debt after | Transaction |`);
-  out.push("|---|------|--------|-------|--------|--------------|------------|-------------|");
+  out.push(`| # | Date | Action | Asset | Amount | Supply after | Debt after |${txHead()}`);
+  out.push(`|---|------|--------|-------|--------|--------------|------------|${txRule()}`);
   events.forEach((e, i) => {
     if (!isAaveV4Event(e)) return;
     const d = e.context.data;
@@ -319,9 +320,8 @@ function timelineTable(events: BaseActivityEvent[]): string[] {
     const amount = d.amount != null ? amt(toNum(d.amount)) : "—";
     const supplyAfter = d.supplyAfter != null ? amt(toNum(d.supplyAfter)) : "—";
     const debtAfter = d.debtAfter != null ? amt(toNum(d.debtAfter)) : "—";
-    const tx = e.etherscanUrl ? `[${e.txHash.slice(0, 10)}…](${e.etherscanUrl})` : e.txHash.slice(0, 10) + "…";
     out.push(
-      `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${label} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} | ${tx} |`,
+      `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} |${txTail(e)}`,
     );
   });
   out.push("");

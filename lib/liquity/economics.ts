@@ -29,6 +29,7 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { TroveEconomics as TroveEconomicsType } from "@/types/api/trove";
 import { batchRateDebtMove } from "@/lib/liquity/batch-rate-move";
 import { calculateAccruedInterest } from "@/lib/liquity/utils/interest-calculator";
+import { interestByDifference } from "@/lib/liquity/interest-by-difference";
 import { FORK_ALL_IDS } from "@/lib/shared/fork-config";
 import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
 import {
@@ -212,10 +213,12 @@ export function calculateEconomicsFromEvents(
   const netCollateralChange =
     totalCollateralDeposited - totalCollateralWithdrawn - liquidatedCollateral - redemptionCollLost;
 
-  // Interest: difference method (same as rails-web)
-  const totalDebtRepaidOrCleared = totalRepaid + redemptionDebtCleared + liquidationDebtCleared;
-  const totalDebtCreated = totalBorrowed + totalUpfrontFees;
-  const interestAndManagementFees = Math.max(0, totalDebtRepaidOrCleared - totalDebtCreated);
+  const interestAndManagementFees = interestByDifference({
+    position: { totalBorrowed, totalRepaid },
+    costs: { totalUpfrontFees },
+    redemption: { totalDebtCleared: redemptionDebtCleared },
+    liquidation: { totalDebtCleared: liquidationDebtCleared },
+  });
 
   return {
     redemption: hasRedemptions
@@ -359,18 +362,8 @@ export function computeLiquityEconomics(
       ? meta.currentDebt + calculateAccruedInterest(meta.currentDebt, meta.interestRate, meta.lastActivityAt, opts.now)
       : meta.currentDebt;
 
-  // Total interest including what's still outstanding in current debt —
-  // the bespoke tower's "difference method": everything repaid, redeemed,
-  // liquidated, or still owed, minus principal borrowed and upfront fees.
-  const totalInterestAndMgmtFees = Math.max(
-    0,
-    entireDebt +
-      economics.position.totalRepaid +
-      (redemption?.totalDebtCleared ?? 0) +
-      (liquidation?.totalDebtCleared ?? 0) -
-      economics.position.totalBorrowed -
-      economics.costs.totalUpfrontFees,
-  );
+  // Total interest, what is still owed included.
+  const totalInterestAndMgmtFees = interestByDifference(economics, entireDebt);
 
   // Split interest vs delegate fees — meta.interestRate already includes the
   // management fee for batched troves.

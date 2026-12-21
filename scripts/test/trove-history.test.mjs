@@ -13,12 +13,12 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { yamlContent } from "./dom-harness.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
-import { troveHistory } from "../../lib/liquity-v2/trove-history.ts";
 import { historySentences } from "../../components/shared/first-view/history.ts";
 import { FIRST_VIEW_HISTORY_ORDER } from "../../lib/shared/ui-grammar.ts";
 
 registerAppResolver();
 const { calculateEconomicsFromEvents, isLiquityMinimal } = await import("../../lib/liquity/economics.ts");
+const { troveHistory } = await import("../../lib/liquity-v2/trove-history.ts");
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const fixture = (name) => {

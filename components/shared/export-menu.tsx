@@ -32,6 +32,8 @@ import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
 import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
 import { shouldQueueExport, type QueuedExportRequest } from "@/lib/shared/queued-export";
 import dynamic from "next/dynamic";
+import { withEventLinks } from "@/lib/shared/position-markdown";
+import { eventPageHref, positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
 
 const QueuedExportWindow = dynamic(
   () => import("@/components/shared/queued-export-window").then((m) => m.QueuedExportWindow),
@@ -117,9 +119,19 @@ export function ExportMenu({
   // screen (`MenuWalletTools`).
   const walletRows = useWalletMenuRows(useContext(MenuWalletTools));
 
+  // Every family's menu sits on its position page or that page's event page,
+  // so each event's page is found from this page's address, on this
+  // deployment's origin.
+  const linkedMarkdown = () => {
+    const { origin, pathname, search } = window.location;
+    const path = positionPathOf(pathname);
+    const subject = subjectQueryOf(search);
+    return withEventLinks((id) => origin + eventPageHref(path, id, subject), buildMarkdown);
+  };
+
   const copyMarkdown = async (close: () => void) => {
     try {
-      await navigator.clipboard.writeText(buildMarkdown());
+      await navigator.clipboard.writeText(linkedMarkdown());
       // The menu closes on action, so surface the confirmation on the trigger.
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
@@ -130,7 +142,7 @@ export function ExportMenu({
   };
 
   const viewMarkdown = (close: () => void) => {
-    const blob = new Blob([buildMarkdown()], { type: "text/plain;charset=utf-8" });
+    const blob = new Blob([linkedMarkdown()], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank", "noopener");
     // Revoke once the new tab has had time to load the blob.

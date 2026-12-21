@@ -35,3 +35,44 @@ export function txCell(e: { txHash: string; etherscanUrl?: string }): string {
   const short = e.txHash.slice(0, 10) + "…";
   return e.etherscanUrl ? `[${short}](${e.etherscanUrl})` : short;
 }
+
+// A copy made on a position page links each event's action to its Rails event
+// page, and its timeline table has no Transaction column (Miles, 21 Dec 2026).
+// The page hands the link for one synchronous build (`withEventLinks`, from
+// components/shared/export-menu.tsx); a build without one (a unit test, a
+// script) keeps the Transaction column.
+let eventLink: ((id: string) => string) | null = null;
+
+/** Runs `build` with each event's Rails event page at `link(id)`. */
+export function withEventLinks<T>(link: ((id: string) => string) | null, build: () => T): T {
+  const before = eventLink;
+  eventLink = link;
+  try {
+    return build();
+  } finally {
+    eventLink = before;
+  }
+}
+
+/** The timeline table's Transaction header cell, or nothing in a linked copy. */
+export function txHead(): string {
+  return eventLink ? "" : " Transaction |";
+}
+
+/** The Transaction column's rule under `txHead`. */
+export function txRule(): string {
+  return eventLink ? "" : "-------------|";
+}
+
+/** The Action cell: the action linked to its event page in a linked copy,
+ *  with any note after it there. */
+export function actionCell(e: { id: string }, label: string, note?: string | null): string {
+  if (!eventLink) return label;
+  return `[${label}](${eventLink(e.id)})${note ? ` — ${note}` : ""}`;
+}
+
+/** The Transaction cell and the cell's closing bar, or nothing in a linked
+ *  copy; an unlinked copy keeps any note after the hash. */
+export function txTail(e: { txHash: string; etherscanUrl?: string }, note?: string | null): string {
+  return eventLink ? "" : ` ${txCell(e)}${note ? ` — ${note}` : ""} |`;
+}

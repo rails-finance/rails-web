@@ -1,6 +1,7 @@
 // The facts of a Trove's history that its first view's summary tells, built
-// from the events and lifetime figures the page already holds. Import-free,
-// so the unit tests load it (scripts/test/trove-history.test.mjs).
+// from the events and lifetime figures the page already holds.
+
+import { interestByDifference, type DebtLedger } from "@/lib/liquity/interest-by-difference";
 
 /** The fields of a Trove's event the history reads. */
 export interface TroveHistoryEvent {
@@ -10,12 +11,7 @@ export interface TroveHistoryEvent {
 
 /** The lifetime figures the history reads (`calculateEconomicsFromEvents`,
  *  lib/liquity/economics.ts). */
-export interface TroveHistoryEcon {
-  position: { totalBorrowed: number; totalRepaid: number };
-  costs: { totalUpfrontFees: number };
-  redemption: { totalDebtCleared: number } | null;
-  liquidation: { totalDebtCleared: number } | null;
-}
+export type TroveHistoryEcon = DebtLedger;
 
 /** A fact and whether it has anything to say. */
 type Told<T> = T & { present: boolean };
@@ -75,14 +71,7 @@ export function troveHistory<E extends TroveHistoryEvent>(input: {
   if (!event) return null;
   const after = event.context.data.stateAfter!;
   const count = (ops: Set<string>) => events.filter((e) => ops.has(e.context.data.operation)).length;
-  const upfront = econ.costs.totalUpfrontFees;
-  const left =
-    econ.position.totalRepaid +
-    (econ.redemption?.totalDebtCleared ?? 0) +
-    (econ.liquidation?.totalDebtCleared ?? 0) +
-    debtNow;
-  // As calculateEconomicsFromEvents works it out, so a closed Trove's figure is the same.
-  const interest = Math.max(0, left - (econ.position.totalBorrowed + upfront)) + upfront;
+  const interest = interestByDifference(econ, debtNow) + econ.costs.totalUpfrontFees;
   const isPeak = (at: { coll: number; debt: number }) =>
     printsSame(peak.coll, at.coll) && printsSame(peak.debt, at.debt);
   const rateChanges = count(RATE_CHANGES);

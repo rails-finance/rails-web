@@ -16,7 +16,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundEvent } from "@/lib/shared/types/event-shape";
 import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -173,10 +173,10 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     return out;
   }
   out.push(
-    "| # | Date | Action | Market | Asset | Amount | Base after | Interest since previous | Collateral after | Transaction |",
+    `| # | Date | Action | Market | Asset | Amount | Base after | Interest since previous | Collateral after |${txHead()}`,
   );
   out.push(
-    "|---|------|--------|--------|-------|--------|------------|-------------------------|------------------|-------------|",
+    `|---|------|--------|--------|-------|--------|------------|-------------------------|------------------|${txRule()}`,
   );
   rows.forEach((e, i) => {
     if (!isCompoundEvent(e)) return;
@@ -190,7 +190,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const interest = d.baseInterest != null ? amt(parseFloat(d.baseInterest)) : "—";
     const collAfter = d.collateralAfter != null ? (unread ? NOT_LOADED_CELL : amt(parseFloat(d.collateralAfter))) : "—";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${d.marketLabel} | ${d.assetSymbol} | ${amount} | ${baseAfter} | ${interest} | ${collAfter} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketLabel} | ${d.assetSymbol} | ${amount} | ${baseAfter} | ${interest} | ${collAfter} |${txTail(e)}`,
     );
   });
   out.push("");

@@ -146,6 +146,7 @@ import { EventDateContext, EventDayMarkContext } from "@/components/shared/event
 import { EventCaptionContext, SpineViewProvider } from "@/components/shared/mobile-spine";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { EventShareProvider } from "@/components/shared/event-share-context";
+import { eventPageHref, positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
 import { EventTypeHideContext, hideTypeWords } from "@/components/shared/event-card-menu";
 import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helpers";
 import { EventPageContext, EventPageTitle } from "@/components/shared/event-page-aside";
@@ -179,13 +180,6 @@ const NOTICE_TEXT = "text-[11px] leading-relaxed text-rb-500";
  *  malformed/fabricated id won't match, and the not-found notice's explorer
  *  link is omitted then rather than pointed at nothing. */
 const TX_HASH_IN_ID = /0x[0-9a-f]{64}/i;
-
-/** Query params that name the SUBJECT rather than the view — see
- *  `subjectQuery` in the body. View-state params (`order`, `hide`, `from`…)
- *  are deliberately not here: an event link points at one fact, not at a
- *  filtered list. `fixture` names the made-up data a dev page reads
- *  (lib/lido/history-fixture.ts), so a link off a fixture page stays on it. */
-const SUBJECT_PARAMS = ["market", "epoch", "loan", "fixture"] as const;
 
 /** Click the card's own header toggle if its detail panel isn't already
  *  open — the DOM fallback for opening a card whose `persistKey` prefix this
@@ -987,7 +981,7 @@ function ChainTruthTimelineBody({
   // The position's own path — right on the position page (a no-op strip
   // there) AND on the event page itself (strips the `/event/<id>` suffix),
   // so `EventShareProvider` below composes the same href shape everywhere.
-  const positionPath = pathname.replace(/\/event\/[^/]+$/, "");
+  const positionPath = positionPathOf(pathname);
   const routeParams = useParams<{ eventId?: string | string[] }>();
   const rawEventId = Array.isArray(routeParams?.eventId) ? routeParams.eventId[0] : routeParams?.eventId;
   const pinnedId = rawEventId != null ? decodeEventId(rawEventId) : null;
@@ -1001,13 +995,7 @@ function ChainTruthTimelineBody({
   const [subjectQuery, setSubjectQuery] = useState("");
   useEffect(() => {
     try {
-      const current = new URLSearchParams(window.location.search);
-      const kept = new URLSearchParams();
-      for (const key of SUBJECT_PARAMS) {
-        const value = current.get(key);
-        if (value) kept.set(key, value);
-      }
-      setSubjectQuery(kept.toString());
+      setSubjectQuery(subjectQueryOf(window.location.search));
     } catch {
       setSubjectQuery("");
     }
@@ -1993,8 +1981,7 @@ function ChainTruthTimelineBody({
   // edit at all — see `EventCardMenu` in `event-card-menu.tsx`, which
   // `EventCard` reads this href into; it draws no page rows where there is
   // none.
-  const shareHrefFor = (id: string) =>
-    eventHref?.(id) ?? `${positionPath}/event/${encodeURIComponent(id)}${subjectQuery ? `?${subjectQuery}` : ""}`;
+  const shareHrefFor = (id: string) => eventHref?.(id) ?? eventPageHref(positionPath, id, subjectQuery);
 
   /** An `asOneEvent` run row is one card for one transaction, so it takes the
    *  wrappers a single card takes: the day prefix from its place in the flat
