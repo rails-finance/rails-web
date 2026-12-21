@@ -1626,8 +1626,10 @@ export function railShapeFrame(
       meet(sv.trunk, yr, on);
       walletEnds.push({ y: yr, band: k, select: sel });
       // Through the wheel of the station it serves: up into its rim and
-      // down out of it on to the trunk.
-      const w = sv.slot ? wheelOf(sv.slot) : undefined;
+      // down out of it on to the trunk. A line whose value never sits in
+      // the station passes under the wheel on its row, clear of the rim
+      // (Miles, 21 Dec 2026).
+      const w = sv.slot && !sv.passes ? wheelOf(sv.slot) : undefined;
       const u = G.wheel.tap / 2 + 1;
       const line: RailOneLane = {
         id: sel,

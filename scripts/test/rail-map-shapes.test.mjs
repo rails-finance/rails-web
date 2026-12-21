@@ -464,6 +464,36 @@ test("CDP: the liquidation reserve is a thin line to the gas pool trunk with a s
   assert.equal(railShapeTimelineBox(f.facts, "service:reserve:reth"), null);
 });
 
+test("CDP: the liquidation reserve passes under the Trove's wheel, clear of the rim, and lights nothing there", () => {
+  const f = RAIL_SHAPE_FIXTURES.find((x) => x.key === "cdp");
+  const layout = railShapeLayout(f.facts);
+  const { view } = layout;
+  const gas = view.stations.find((x) => x.select === "station:trunk:gas-pool");
+  for (const band of ["weth", "wsteth", "reth"]) {
+    const sel = `service:reserve:${band}`;
+    const l = view.lanes.find((y) => y.select === sel);
+    const wheel = view.stations.find((s) => s.select === `station:position:${band}`);
+    // One level line from the wallet to the gas pool trunk.
+    assert.equal(l.points.length, 2, `${sel}: one stretch`);
+    assert.equal(l.points[0][1], l.points[1][1], `${sel}: level`);
+    assert.equal(l.points[1][0], gas.at[0], `${sel}: to the gas pool trunk`);
+    // Under the wheel, clear of its rim.
+    const w = wheelAt(view, band, wheel.at);
+    assert.ok(l.points[0][1] > w.c[1] + w.R, `${sel}: under the rim`);
+    assert.ok(!l.points.some((p) => wheelAt(view, band, p)), `${sel}: no point inside the wheel`);
+    assert.ok(!l.via, `${sel}: names no station it serves`);
+    // Its press lights neither the wheel nor the Trove station.
+    const win = layout.windows.find((x) => x.stations.includes(`station:position:${band}`));
+    const lights = railShapeLights(layout, win);
+    const lit = railOneLit(view, sel);
+    for (const part of [`station:position:${band}`, `station:pool:${band}`])
+      assert.ok(!lit.has(part) && !lights(sel, part), `${sel}: ${part} not lit`);
+    // The liquidators' gas compensation leaves from the gas pool.
+    const out = view.lanes.find((y) => y.id === `reserve-out:${band}`);
+    if (out) assert.deepEqual(out.points[0], l.points[1], `${sel}: the act from the gas pool`);
+  }
+});
+
 test("value leaving for another address has a line to flow to, with its icons", () => {
   const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
   const icon = (view, sel, symbol) => view.icons.find((i) => i.select === sel && i.symbol === symbol);

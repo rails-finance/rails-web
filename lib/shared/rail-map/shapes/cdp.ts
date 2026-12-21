@@ -3,7 +3,8 @@
 // pool, the leftover collateral; Borrow, Earn and the surplus claim; the
 // liquidation offset, the surplus and the interest split east of them, the
 // interest's lines service lines; the liquidation reserve's service line to
-// the gas pool, on to the liquidator where one took it; Redemptions and
+// the gas pool, under the Trove's wheel, on to the liquidator where one took
+// it; Redemptions and
 // Liquidators tapping the position; the rate delegate's line and the batch
 // manager's, into the position beneath its routes; a band's `unread` roles
 // dotted, else the batch manager's (Rails stores no batch rate change,
@@ -53,6 +54,8 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
         kind: "reserve",
         label: "Liquidation reserve",
         slot: "position",
+        // Wallet to gas pool at the open; the Trove never holds it.
+        passes: true,
         trunk: "gas-pool",
         act: { actor: "liquidator", label: "Gas compensation" },
       },

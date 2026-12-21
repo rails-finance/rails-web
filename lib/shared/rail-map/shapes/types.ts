@@ -201,6 +201,11 @@ export interface RailShapeServiceDef {
   label: string;
   /** The station it serves: its window holds the line. */
   slot?: string;
+  /** Its value never sits in the station (Liquity's liquidation reserve,
+   *  wallet to gas pool): the line passes under the station's wheel, clear
+   *  of the rim, and lights nothing there (Miles, 21 Dec 2026). Unset, it
+   *  runs up through the wheel. */
+  passes?: true;
   trunk: string;
   act?: { actor: RailShapeActor; label: string };
 }
