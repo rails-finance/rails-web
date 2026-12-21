@@ -7,8 +7,10 @@
 // (ink, art) and the per-ilk rate carry the face figures, the index row carries
 // the rest. Seeding the summary alone would render a merge missing its primary
 // half and then let the chain read change the numbers under the reader — the
-// provisional-becomes-stated-fact hazard. Measured against the live deployment
-// the Vat read answers in 80-230ms, so there is no reason to split it out.
+// provisional-becomes-stated-fact hazard. The Vat read goes through
+// rails-server's head rounds, about a second each, so it keeps to four rounds
+// on a cdp (scripts/test/makerdao-vault-read-rounds.test.mjs) to stay inside
+// the tail's budget.
 //
 // It calls the chain loader directly rather than this deployment's own
 // /api/chain/makerdao/vault/<id>: that handler runs exactly this line. The
