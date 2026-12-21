@@ -45,8 +45,8 @@
 //     is 50,000 ZCHF/cbBTC at head, not the 41,000 pinned in July — an owner
 //     may adjust it, so it was never a constant. Section 1's figures are now
 //     derived FORWARD from the chain overlay this section already fetches:
-//     read the chain value, format it the way the card does (plain `Intl`, not
-//     the app's own helper), and require that exact string on the page. The
+//     read the chain value, format it by the house compact rule the card draws
+//     through (restated below), and require that exact string on the page. The
 //     overlay is also the section's positive control — it must return a live,
 //     non-stale, non-zero position before any render assertion is believed.
 
@@ -54,6 +54,7 @@ import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
+import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const PORT = process.argv[2] ?? "3457";
 // A real open V2 position: 150 cbBTC (8 decimals), several million ZCHF minted.
@@ -74,7 +75,14 @@ const base = process.env.BASE ?? `http://localhost:${PORT}`;
 const EXPLORER = "/ethereum/frankencoin";
 
 const browser = await chromium.launch();
-const page = await browser.newPage();
+// The Vercel bypass header goes only to this project's hosts (lib/host.mjs),
+// so a run against dev.rails.finance gets past its login and a local server
+// sees no change.
+const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(base) });
+
+// How long a page may take to draw the chain overlay and the flows panel
+// before the read is called early and the run says so.
+const READY_MS = 45_000;
 
 let failures = 0;
 const check = (name, ok, detail = "") => {
@@ -82,33 +90,57 @@ const check = (name, ok, detail = "") => {
   if (!ok) failures++;
 };
 
-/** The card's own compact rule, reproduced rather than imported:
- *  `lib/shared/format-compact.ts` groups four digits and up into one decimal
- *  and a K/M/B unit, and renders anything smaller plainly. Writing it out here
- *  keeps the expected value independent of the code under test — if the house
- *  rule changes, this goes red and says so. */
+/** `formatCompact` (lib/shared/format-compact.ts), restated: the card draws
+ *  Collateral and Debt through `AssetAmount` and the liquidation price through
+ *  `AmountText format="compact"`, both of which call it with the bare value.
+ *  The verifier runs under plain node, which cannot load that module (it is
+ *  TypeScript importing `../utils/format` without an extension), so the rule
+ *  is written out here; a change to the house rule turns this red.
+ *
+ *    from 1,000   one decimal with K, M, B, T or Q, a figure that rounds to
+ *                 1,000.0 of a unit read in the next unit up
+ *    below 1,000  two decimals ("174.27")
+ *    under 0.01   three significant digits, "<0.000001" below that
+ *                 (`formatTinyNonZero`, lib/utils/format.ts) */
+const UNITS = [
+  [1e15, "Q"],
+  [1e12, "T"],
+  [1e9, "B"],
+  [1e6, "M"],
+  [1e3, "K"],
+];
 const compact = (n) => {
-  // The house rule since web `4e4d3007` (lib/shared/format-compact.ts): one
-  // decimal and a capital K/M/B from a thousand up; plain below.
-  const abs = Math.abs(n);
+  if (!Number.isFinite(n)) return String(n);
   const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
   const one = (v) => v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  for (const [size, suffix] of [
-    [1e9, "B"],
-    [1e6, "M"],
-    [1e3, "K"],
-  ]) {
-    if (abs >= size) return `${sign}${one(Math.round((abs / size) * 10) / 10)}${suffix}`;
+  for (let i = 0; i < UNITS.length; i++) {
+    const [size, suffix] = UNITS[i];
+    if (abs < size) continue;
+    const scaled = Math.round((abs / size) * 10) / 10;
+    if (scaled >= 1000 && i > 0) return `${sign}${one(abs / UNITS[i - 1][0])}${UNITS[i - 1][1]}`;
+    return `${sign}${one(scaled)}${suffix}`;
   }
-  return n.toLocaleString("en-US");
+  if (abs > 0 && abs < 0.01)
+    return abs < 1e-6 ? `${sign}<0.000001` : n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
+
+/** `formatDate` (lib/date.ts), restated: "31 Mar 2027" in UTC, from the
+ *  house month table. */
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const formatDate = (seconds) => {
+  const d = new Date(seconds * 1000);
+  return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+const DATE_RX = /\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}/;
 
 /** Navigate, assert the browser LANDED on the route we meant, and return the
  *  page text. Two claims, not one: the text is read off whatever path the
  *  browser reached (redirects included), and that path is separately required
  *  to be the expected one — so a route that moves is named here instead of
  *  being followed silently into a check that then fails for the wrong reason. */
-async function textOf(path, waitFor, { expectPath = path.split("?")[0] } = {}) {
+async function textOf(path, waitFor, { expectPath = path.split("?")[0], ready } = {}) {
   // A position page keeps a read open (the head, the prices chip), so the
   // page is read on `load`, a bounded wait for quiet, then `waitFor`.
   await page.goto(base + path, { waitUntil: "load", timeout: 180000 });
@@ -118,12 +150,15 @@ async function textOf(path, waitFor, { expectPath = path.split("?")[0] } = {}) {
   if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => {});
   // A position card draws closed (ui-jobs 209); its lines are in the opened layer.
   await openPositionCards(page);
-  // A position card's stats land after its chain read: wait for a figure.
+  // A panel figure is drawn from the index view too, before the chain read
+  // lands: this wait says the card is up, and `ready` says the overlay is.
   await page
     .locator("[data-position-panel] [data-panel-figure]")
     .first()
     .waitFor({ timeout: 30000 })
     .catch(() => {});
+  // A page whose checks read late-drawing parts waits on their signals here.
+  if (ready) await ready();
   const text = await page.evaluate(() => document.body.innerText);
   // TEXT_DIR=<dir> keeps each page's text, to read a failed check against.
   if (process.env.TEXT_DIR)
@@ -150,7 +185,7 @@ const noDollar = (name, text) => {
 
 // ── Section 1 — the chain lane ────────────────────────────────────────────────
 {
-  const api = await (await fetch(`${base}/api/chain/frankencoin/position?position=${POSITION}`)).json();
+  const api = await (await hostFetch(`${base}/api/chain/frankencoin/position?position=${POSITION}`)).json();
   if (api.chainStale) throw new Error("chain overlay returned a stale stub — RPC down?");
 
   // THE POSITIVE CONTROL for this whole section. Every assertion below compares
@@ -176,7 +211,57 @@ const noDollar = (name, text) => {
   // read 2026-10-20 (ui-jobs 339; capital K since web `4e4d3007`).
   const liqPrice = compact(api.liqPrice);
   const interest = (api.annualInterestPPM / 10000).toFixed(2);
-  const text = await textOf(`${EXPLORER}/${POSITION.toLowerCase()}`, "text=ZCHF");
+  const expiry = api.expiration > 0 ? formatDate(api.expiration) : null;
+
+  // The page draws twice: first from the index row the server seeds
+  // (`viewFromSummary`: no expiration, no interest), then from the chain
+  // overlay once its read lands (`viewFromChain`). Only the chain view builds
+  // the panel's Interest and Expires rows (frankencoin-position-card.tsx), so
+  // `[data-panel-row="expiry"]` marks the overlay applied. The Lifetime flows
+  // panel waits on the same read (`liveSettled`) and draws its sides
+  // (`[data-flow-headlines]` or `[data-flow-side]`) once its replay is done,
+  // or `[data-flows-read="failed"]`. Each wait is bounded and a miss is a
+  // FAIL, so a red read early says so beside the checks it starves.
+  const ready = async () => {
+    const overlay = await page
+      .locator('[data-position-panel] [data-panel-row="expiry"]')
+      .first()
+      .waitFor({ state: "attached", timeout: READY_MS })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(
+      "ready: the card carries the chain overlay (its Expires row)",
+      overlay,
+      overlay ? "" : `no [data-panel-row="expiry"] after ${READY_MS / 1000}s: the card still draws the index view`,
+    );
+    const flows = await page
+      .waitForFunction(
+        () => {
+          const p = document.querySelector("[data-lifetime-flows-panel]");
+          if (!p) return null;
+          if (p.querySelector('[data-flows-read="failed"]')) return "failed";
+          return p.querySelector("[data-flow-headlines], [data-flow-side]") ? "drawn" : null;
+        },
+        null,
+        { timeout: READY_MS },
+      )
+      .then(
+        (h) => h.jsonValue(),
+        () => "timeout",
+      );
+    check(
+      "ready: the Lifetime flows panel has drawn its sides",
+      flows === "drawn",
+      flows === "failed"
+        ? "the panel says its flow history was not read"
+        : flows === "timeout"
+          ? `no drawn sides after ${READY_MS / 1000}s: the panel is still reading, or drew nothing`
+          : "",
+    );
+  };
+  const text = await textOf(`${EXPLORER}/${POSITION.toLowerCase()}`, "text=ZCHF", { ready });
 
   const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   check(
@@ -203,9 +288,13 @@ const noDollar = (name, text) => {
     `owner-declared liq. price renders (${liqPrice} ZCHF/cbBTC, off the chain read)`,
     new RegExp(`${rx(liqPrice)}(\\.\\d+)?\\s*ZCHF/cbBTC`).test(text) && /owner-declared/i.test(text),
   );
-  // "Expires · 31 Mar 2027, in 162 days" since the card's stats took the
-  // date (read 2026-10-20).
-  check("expiry renders", /Expires[\s\S]{0,80}?\bin \d+ days\b|expired/i.test(text), "countdown against expiration()");
+  // The panel's Expires row: `formatDate(expiration)`, then `daysLeft`'s
+  // countdown ("in 102 days", "in 1 day", "in less than a day", "passed").
+  check(
+    `expiry renders (${expiry ?? "no expiration"} under Expires, off expiration())`,
+    expiry != null &&
+      new RegExp(`Expires[\\s\\S]{0,80}?${rx(expiry)}, (?:in \\d+ days?|in less than a day|passed)\\b`).test(text),
+  );
   // Newcomer round 2 (web 26cd5a8) words the rate as charged at each mint.
   check(
     `interest renders (${interest}% charged at each mint, off annualInterestPPM)`,
@@ -347,11 +436,30 @@ const noDollar = (name, text) => {
   );
   noDollar("challenge detail", t);
 
-  // F. the denied + forced-sale position.
-  // The timeline head reads "Denied · by 0x…" and "Sold in a forced sale"
-  // since ui-jobs 367.
+  // F. the denied + forced-sale position. The card's outcome
+  // (frankencoin-position-card.tsx, `outcome`) states the word "Denied" over
+  // the denial's date and "Expiry <date>", and its `Then` cell "Forced sale"
+  // over the sale's date. The denial comes from the index (PositionDenied is
+  // not head-observable). The timeline head reads "Sold in a forced sale".
   const d = await textOf(`${EXPLORER}/${DENIED_FORCED}`, "text=Sold in a forced sale");
-  check("DENIED lifecycle renders from the index", /Denied\s*·\s*by/.test(d));
+  const cell = (head) =>
+    page
+      .locator(`[data-position-card-shell] [data-card-head="${head}"]`)
+      .first()
+      .innerText({ timeout: 10000 })
+      .catch(() => "");
+  const outcomeCell = await cell("outcome");
+  const thenCell = await cell("extra");
+  check(
+    "denied outcome renders from the index (Outcome: Denied, its date)",
+    /^\s*Denied\s*$/m.test(outcomeCell) && DATE_RX.test(outcomeCell),
+    JSON.stringify(outcomeCell.replace(/\s+/g, " ").trim()),
+  );
+  check(
+    "the outcome's Then cell names the forced sale and its date",
+    /\bThen\b/i.test(thenCell) && new RegExp(`Forced sale\\s*\\n\\s*${DATE_RX.source}`).test(thenCell),
+    JSON.stringify(thenCell.replace(/\s+/g, " ").trim()),
+  );
   check("Forced Sale rows render", /Sold in a forced sale/.test(d));
   noDollar("denied/forced-sale detail", d);
 }
