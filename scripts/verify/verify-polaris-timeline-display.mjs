@@ -397,7 +397,7 @@ try {
   const lastMdRowNoPrice = mdRowFor(mdNoPrice, last8);
   check(
     "f2. the price-less markdown gives — in the price and ratio columns",
-    /\| — \| — \| /.test(lastMdRowNoPrice),
+    /\| — \| — \|$/.test(lastMdRowNoPrice),
     lastMdRowNoPrice.slice(0, 300),
   );
   await pageNoPrice.close();

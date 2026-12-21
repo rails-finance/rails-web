@@ -40,6 +40,21 @@ test("Liquity V2: unlinked, the table keeps its Transaction column", () => {
   assert.match(rows[2], /\| \[0x[0-9a-f]{8}…\]\(https:\/\/etherscan\.io\/tx\/0x[0-9a-f]{64}\) \|$/);
 });
 
+// The whole Copy Trove of the sample, recorded from the builder before the
+// links came in (18edcf99e). A build with no page gives it byte for byte.
+test("Liquity V2: built with no page, the whole copy is the one recorded before the links", () => {
+  const recorded = readFileSync(new URL("../fixtures/liquity-v2-trove-page/sample.copy.md", import.meta.url), "utf8");
+  const copy = trove.troveToMarkdown({
+    trove: fixture.troves.data[0],
+    prices: fixture.prices.data,
+    debtInFront: null,
+    trovesAhead: null,
+    events: troveEvents,
+    generatedAt: new Date("2026-12-21T00:00:00Z"),
+  });
+  assert.equal(copy, recorded);
+});
+
 test("Liquity V2: linked, each action links to its event page and the column goes", () => {
   const rows = tableRows(withEventLinks(linkFor(trovePath), () => trove.timelineTable(troveEvents, "WETH")));
   assert.equal(rows[0], "| # | Date | Action | Debt after (BOLD) | Collateral after (WETH) |");
