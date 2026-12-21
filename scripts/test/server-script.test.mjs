@@ -1,8 +1,8 @@
 // The inline pre-paint scripts render only from the server
 // (lib/shared/use-server-script.ts). Their server HTML is held byte for byte
-// against a golden recorded before the hook: the section collapse script and
-// the Lifetime flows tower, keyed and unkeyed. The one map's script is held by
-// polaris-rail-map.golden.test.mjs.
+// against a golden recorded before the hook: the section collapse script, the
+// Lifetime flows tower, keyed and unkeyed, and the one map, as a page draws it
+// and as its layer does (onClose, no script).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -31,9 +31,11 @@ test("the server HTML of every case is byte-identical to the golden", () => {
   for (const k of Object.keys(golden)) assert.equal(now[k], golden[k], k);
 });
 
-test("a keyed section and tower carry the script; an unkeyed one does not", () => {
+test("a keyed section and tower and a page map carry the script; an unkeyed one and a layer do not", () => {
   assert.equal((now.sectionKeyed.match(/<script/g) ?? []).length, 1);
   assert.equal((now.towerKeyed.match(/<script/g) ?? []).length, 1);
   assert.equal(now.sectionNull, "");
   assert.ok(!now.towerNull.includes("<script"));
+  assert.equal((now.map.match(/<script/g) ?? []).length, 1);
+  assert.ok(!now.mapLayer.includes("<script"));
 });

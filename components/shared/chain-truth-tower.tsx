@@ -40,7 +40,7 @@
 
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { useServerScript } from "@/lib/shared/use-server-script";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
@@ -135,7 +135,8 @@ export function ChainTruthTower({
   const [settled, setSettled] = useState(false);
   // The pre-paint script renders only from the server (useServerScript).
   const fromServer = useServerScript();
-  useEffect(() => {
+  // Before paint, so a client mount draws its stored state at its first frame.
+  useLayoutEffect(() => {
     if (!collapseKey) return;
     setCollapsed(isFlowsCollapsed(collapseKey));
     setSettled(true);
