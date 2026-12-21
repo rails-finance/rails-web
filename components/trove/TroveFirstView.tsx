@@ -18,16 +18,18 @@ import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-pric
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
-import type { FirstViewSlots } from "@/components/shared/first-view/slots";
+import type { FirstViewHistoryFact, FirstViewSlots } from "@/components/shared/first-view/slots";
 import { troveWords } from "@/lib/liquity/event-templates";
+import { troveNodes } from "@/lib/liquity/trove-nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionName } from "@/lib/shared/position-name";
 import { LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import { calculateEconomicsFromEvents, isLiquityMinimal, type MinimalEvent } from "@/lib/liquity/economics";
 import { troveEndEvent, troveEndedAt } from "@/lib/liquity-v2/trove-ended-at";
+import { troveHistory, type TroveHistory } from "@/lib/liquity-v2/trove-history";
 import { formatDate } from "@/lib/date";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
-import { AgainstHoldingLine } from "@/components/shared/against-holding-line";
+import { AgainstHoldingLine, useAgainstHolding } from "@/components/shared/against-holding-line";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import {
   debtUsdProv,
@@ -38,13 +40,19 @@ import {
   troveYearlyCostProv,
 } from "@/lib/liquity/trove-card-provenance";
 import {
+  debtLiquidatedProv,
   troveCollSeizedProv,
+  troveDelegateJoinsProv,
   troveInterestPaidProv,
+  troveInterestToDateProv,
   troveEndedProv,
+  troveOpenedProv,
   troveOpenForProv,
+  troveRateChangesProv,
+  troveRedemptionCountProv,
   troveRedemptionsProv,
 } from "@/lib/liquity/economics-provenance";
-import { rateAfterProv } from "@/lib/liquity/event-provenance";
+import { collChangeProv, debtChangeProv, liquidationSurplusProv, rateAfterProv } from "@/lib/liquity/event-provenance";
 import { liveFromTroveState, viewFromTroveSummary } from "@/lib/liquity/trove-card-view";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { formatExact } from "@/lib/utils/format";
@@ -159,8 +167,19 @@ export function TroveFirstView({
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
   const maxLtv = fmtMaxLtv(trove.collateralType);
   const collNow = coll.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  const closed = closedSlots({ trove, events, whole, collSymbol, debtSymbol });
+  const econ = whole ? calculateEconomicsFromEvents([...events]) : null;
+  const closed = closedSlots({ trove, events, whole, econ, collSymbol, debtSymbol });
+  const history = troveHistory({
+    events: events.filter(isLiquityMinimal),
+    econ,
+    peak: { coll: trove.collateral.peakAmount, debt: trove.debt.peak },
+    redemptionCount: trove.activity.redemptionCount,
+    debtNow: open ? debt : 0,
+    now: open ? { coll, debt } : null,
+    printsSame: (a, b) => formatHeadlineAmount(a) === formatHeadlineAmount(b),
+  });
   const registry = useReceiptRegistry();
+  const holding = useAgainstHolding(againstHolding);
   // The card's receipts, built against the figures this view states.
   const fp = liquityTroveFaceProv({
     v: viewFromTroveSummary(trove, prices),
@@ -174,8 +193,8 @@ export function TroveFirstView({
     liqPrice,
     mcrPct: mcr != null ? Math.round(mcr * 100) : undefined,
   });
-  // Each figure's value as written, and as the summary says it (no receipt
-  // in the sentence).
+  // Each figure's value as written; the summary says it with an echo of
+  // its receipt.
   const ltvText = ltv != null ? pct(ltv) : "—";
   const rateText = open ? pct(rate) : "—";
 
@@ -230,7 +249,11 @@ export function TroveFirstView({
             {formatHeadlineAmount(coll, collSymbol)}
           </Prov>
         ),
-        said: `${formatHeadlineAmount(coll, collSymbol)} ${collSymbol}`,
+        said: (
+          <Prov info={fp.coll} value={formatExact(coll)} symbol={collSymbol} echo>
+            {formatHeadlineAmount(coll, collSymbol)} {collSymbol}
+          </Prov>
+        ),
         assets: <TokenChipIcon symbol={collSymbol} size={28} filterable={false} />,
         usd: collUsd != null ? <Prov info={fp.collUsd}>{usdCents(collUsd)}</Prov> : null,
       },
@@ -246,7 +269,11 @@ export function TroveFirstView({
             {formatHeadlineAmount(debt, debtSymbol)}
           </Prov>
         ),
-        said: `${formatHeadlineAmount(debt, debtSymbol)} ${debtSymbol}`,
+        said: (
+          <Prov info={fp.debt} value={formatExact(debt)} symbol={debtSymbol} echo>
+            {formatHeadlineAmount(debt, debtSymbol)} {debtSymbol}
+          </Prov>
+        ),
         assets: <TokenChipIcon symbol={debtSymbol} size={28} filterable={false} />,
         usd: debtUsd != null ? <Prov info={debtUsdProv(debtSymbol, debtUsd, fp.debt)}>{usdCents(debtUsd)}</Prov> : null,
       },
@@ -255,12 +282,27 @@ export function TroveFirstView({
       {
         label: troveWords("first_view_ltv"),
         value: ltv != null ? <Prov info={fp.cr}>{ltvText}</Prov> : ltvText,
+        said:
+          ltv != null ? (
+            <Prov info={fp.cr} echo>
+              {ltvText}
+            </Prov>
+          ) : (
+            ltvText
+          ),
         tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
       },
       {
         label: troveWords("first_view_rate"),
         value: open ? (
           <Prov info={fp.rate} value={formatExact(rate)}>
+            {rateText}
+          </Prov>
+        ) : (
+          rateText
+        ),
+        said: open ? (
+          <Prov info={fp.rate} value={formatExact(rate)} echo>
             {rateText}
           </Prov>
         ) : (
@@ -304,7 +346,7 @@ export function TroveFirstView({
         tip: troveWords(fee > 0 ? "first_view_tip_yearly_fee" : "first_view_tip_yearly"),
       },
     ],
-    ...(closed ?? {}),
+    ...(closed?.slots ?? {}),
     note: againstHolding ? <AgainstHoldingLine result={againstHolding} className="!text-sm" /> : null,
     foot: {
       readBlock,
@@ -324,20 +366,36 @@ export function TroveFirstView({
     map: map ?? <FirstViewMapRow drawing={null} chosen={null} mapHref={mapHref} words={TROVE_MAP_WORDS} />,
   };
 
-  // An open Trove's summary is the shared one, said over the figures
-  // without their receipts: LTV and rate as plain text.
-  if (!closed)
-    slots.summary = (
-      <FirstViewSummary
-        slots={{
-          ...slots,
-          figures: [
-            { label: slots.figures[0].label, value: ltvText },
-            { label: slots.figures[1].label, value: rateText },
-          ],
-        }}
-      />
-    );
+  // The summary tells the Trove's history where the page holds it, ending
+  // on today's values or on how the Trove ended; else an open Trove's
+  // summary is the shared one, a closed Trove's its own.
+  // "Against holding" is the history's last sentence, in place of the note
+  // under it; in a token unit it stays the note.
+  if (history && (!closed || closed.ending)) {
+    const holdingSaid =
+      holding && !againstHolding?.unit ? (
+        <>
+          {" "}
+          {holdingNodes(
+            holding.dollars,
+            open,
+            <Prov info={holding.prov} value={holding.text}>
+              ${Math.abs(holding.dollars).toLocaleString("en-US")}
+            </Prov>,
+          )}
+        </>
+      ) : null;
+    slots.history = {
+      facts: historyFacts(history, { collSymbol, debtSymbol, open }),
+      close: (
+        <>
+          {closed ? closed.ending : <FirstViewSummary slots={slots} following />}
+          {holdingSaid}
+        </>
+      ),
+    };
+    if (holdingSaid) slots.note = null;
+  }
 
   return (
     // The figures carry their receipts; the inspector reads them here.
@@ -347,34 +405,171 @@ export function TroveFirstView({
   );
 }
 
+/** The history's "Against holding" sentence, by the figure's sign and
+ *  whether the Trove is open. */
+function holdingNodes(dollars: number, open: boolean, amount: ReactNode): ReactNode {
+  if (dollars < 0)
+    return open
+      ? troveNodes("first_view_history_holding_behind", { amount })
+      : troveNodes("first_view_history_holding_behind_closed", { amount });
+  if (dollars > 0)
+    return open
+      ? troveNodes("first_view_history_holding_ahead", { amount })
+      : troveNodes("first_view_history_holding_ahead_closed", { amount });
+  return open
+    ? troveNodes("first_view_history_holding_level", {})
+    : troveNodes("first_view_history_holding_level_closed", {});
+}
+
+type Econ = ReturnType<typeof calculateEconomicsFromEvents>;
+
+/** The coordinates of an event the page holds, for its receipts. */
+const coordsOf = (e: MinimalEvent) => {
+  const { txHash, blockNumber } = e as { txHash?: string; blockNumber?: number };
+  return { txHash, blockNumber };
+};
+
+/** "once", "twice", "5 times". */
+const times = (n: number) =>
+  troveWords(
+    n === 1 ? "first_view_history_times_one" : n === 2 ? "first_view_history_times_two" : "first_view_history_times",
+    { count: n },
+  );
+
+/** The Trove's history as the summary's facts, each figure with its
+ *  receipt: an echo where the figure stands beside the summary too. */
+function historyFacts(
+  h: TroveHistory<MinimalEvent>,
+  { collSymbol, debtSymbol, open }: { collSymbol: string; debtSymbol: string; open: boolean },
+): FirstViewHistoryFact[] {
+  const ctx = isLiquityMinimal(h.opened.event) ? h.opened.event.context.data : null;
+  const coords = coordsOf(h.opened.event);
+  const collOpen = ctx ? collChangeProv(ctx, coords) : undefined;
+  const debtOpen = ctx ? debtChangeProv(ctx, coords) : undefined;
+  // The amounts as the headlines and today's values state them.
+  const sum = (v: number, symbol: string) => `${formatHeadlineAmount(v, symbol)} ${symbol}`;
+  const timesNode = (n: number, info: typeof troveRateChangesProv) => (
+    <Prov info={info} value={String(n)}>
+      {times(n)}
+    </Prov>
+  );
+  const rateTimes = timesNode(h.rateChanges.count, troveRateChangesProv);
+  const joinTimes = timesNode(h.delegateJoins.count, troveDelegateJoinsProv);
+  const interestNode = open ? (
+    <Prov info={troveInterestToDateProv} value={formatExact(h.interest.amount)} symbol={debtSymbol}>
+      {sum(h.interest.amount, debtSymbol)}
+    </Prov>
+  ) : (
+    <Prov info={troveInterestPaidProv} value={formatExact(h.interest.amount)} symbol={debtSymbol} echo>
+      {sum(h.interest.amount, debtSymbol)}
+    </Prov>
+  );
+  return [
+    {
+      kind: "opened",
+      present: true,
+      said: troveNodes("first_view_history_opened", {
+        coll_symbol: collSymbol,
+        opened: <Prov info={troveOpenedProv(coords.blockNumber, coords.txHash)}>{formatDate(h.opened.at)}</Prov>,
+        coll_open: collOpen ? (
+          <Prov info={collOpen.info} value={collOpen.value} symbol={collSymbol}>
+            {sum(h.opened.coll, collSymbol)}
+          </Prov>
+        ) : (
+          sum(h.opened.coll, collSymbol)
+        ),
+        debt_open: debtOpen ? (
+          <Prov info={debtOpen.info} value={debtOpen.value} symbol={debtSymbol}>
+            {sum(h.opened.debt, debtSymbol)}
+          </Prov>
+        ) : (
+          sum(h.opened.debt, debtSymbol)
+        ),
+      }),
+    },
+    {
+      kind: "peak",
+      present: h.peak.present,
+      // A closed Trove's peaks are its headlines.
+      said: troveNodes("first_view_history_peak", {
+        coll_peak: (
+          <Prov info={trovePeakCollProv} value={formatExact(h.peak.coll)} symbol={collSymbol} echo={!open}>
+            {sum(h.peak.coll, collSymbol)}
+          </Prov>
+        ),
+        debt_peak: (
+          <Prov info={trovePeakDebtProv} value={formatExact(h.peak.debt)} symbol={debtSymbol} echo={!open}>
+            {sum(h.peak.debt, debtSymbol)}
+          </Prov>
+        ),
+      }),
+    },
+    {
+      kind: "redeemed",
+      present: h.redeemed.present,
+      said: troveNodes("first_view_history_redeemed", {
+        times: timesNode(h.redeemed.count, troveRedemptionCountProv),
+        debt_cleared: (
+          <Prov info={troveRedemptionsProv} value={formatExact(h.redeemed.debtCleared)} symbol={debtSymbol}>
+            {sum(h.redeemed.debtCleared, debtSymbol)}
+          </Prov>
+        ),
+      }),
+    },
+    // A Liquity V2 liquidation ends the Trove: the close tells it.
+    {
+      kind: "interest",
+      present: h.interest.present,
+      said: open
+        ? troveNodes("first_view_history_interest_open", { interest: interestNode })
+        : troveNodes("first_view_history_interest_closed", { interest: interestNode }),
+    },
+    {
+      kind: "rate-changes",
+      present: h.rateChanges.present,
+      said: troveNodes("first_view_history_rate_changes", { times: rateTimes }),
+      joined: troveNodes("first_view_history_rate_changes_joined", { times: rateTimes }),
+    },
+    {
+      kind: "delegate-joins",
+      present: h.delegateJoins.present,
+      said: troveNodes("first_view_history_delegate_joins", { times: joinTimes }),
+      joined: troveNodes("first_view_history_delegate_joins_joined", { times: joinTimes }),
+    },
+  ];
+}
+
 /** A closed or liquidated Trove's slots (Miles, 17 Dec 2026): its outcome in
  *  the glance's place, its peaks as muted headlines, and four lifetime
  *  facts in the open figures' places (Open for for LTV, Last rate for the
  *  rate, Redemptions or Collateral seized for the drop, Interest paid for
- *  the yearly interest). Null for an open Trove. */
+ *  the yearly interest); and `ending`, how and when it ended, which closes
+ *  its history. Null for an open Trove. */
 function closedSlots({
   trove,
   events,
   whole,
+  econ,
   collSymbol,
   debtSymbol,
 }: {
   trove: TroveSummary;
   events: readonly MinimalEvent[];
   whole: boolean;
+  econ: Econ;
   collSymbol: string;
   debtSymbol: string;
-}): Pick<FirstViewSlots, "glance" | "outcome" | "headlines" | "figures" | "summary"> | null {
+}): {
+  slots: Pick<FirstViewSlots, "glance" | "outcome" | "headlines" | "figures" | "summary">;
+  ending: ReactNode;
+} | null {
   if (trove.status === "open") return null;
   const liquidated = trove.status === "liquidated";
-  const econ = whole ? calculateEconomicsFromEvents([...events]) : null;
   const unread = troveWords("first_view_tip_unread_history");
   const opened = trove.activity.createdAt;
   const ended = troveEndedAt(trove, events.filter(isLiquityMinimal));
-  const endEvent = troveEndEvent(trove, events.filter(isLiquityMinimal)) as {
-    blockNumber?: number;
-    txHash?: string;
-  } | null;
+  const endEvent = troveEndEvent(trove, events.filter(isLiquityMinimal));
+  const endCoords = endEvent ? coordsOf(endEvent) : null;
   const collPeak = trove.collateral.peakAmount;
   const debtPeak = trove.debt.peak;
   const last = whole ? lastRate(events) : null;
@@ -384,14 +579,58 @@ function closedSlots({
   const seized = econ?.liquidation?.totalCollateralSeized ?? null;
   const surplus = econ?.liquidation?.totalCollateralSurplus ?? 0;
   const interest = econ ? econ.costs.totalInterestPaid + econ.costs.totalUpfrontFees : null;
-  return {
+  const closedOn = endCoords ? (
+    <Prov info={troveEndedProv(endCoords.blockNumber, endCoords.txHash)} echo>
+      {formatDate(ended)}
+    </Prov>
+  ) : (
+    formatDate(ended)
+  );
+  const liquidation = econ?.liquidation;
+  const liqDebt = liquidation && (
+    <Prov info={debtLiquidatedProv} value={formatExact(liquidation.totalDebtCleared)} symbol={debtSymbol}>
+      {formatHeadlineAmount(liquidation.totalDebtCleared, debtSymbol)} {debtSymbol}
+    </Prov>
+  );
+  const liqSeized = liquidation && (
+    <Prov info={troveCollSeizedProv} value={formatExact(liquidation.totalCollateralSeized)} symbol={collSymbol} echo>
+      {formatHeadlineAmount(liquidation.totalCollateralSeized, collSymbol)} {collSymbol}
+    </Prov>
+  );
+  // Null where the page holds no liquidation to tell: the history then
+  // gives way to the summary below.
+  const ending = !liquidated
+    ? troveNodes("first_view_history_closed", { closed: closedOn })
+    : !liquidation
+      ? null
+      : surplus > 0 && endEvent
+        ? troveNodes("first_view_history_liquidated_surplus", {
+            closed: closedOn,
+            debt_cleared: liqDebt,
+            coll_seized: liqSeized,
+            surplus: (
+              <Prov
+                info={liquidationSurplusProv(endEvent.context.data, endCoords ?? undefined)}
+                value={formatExact(surplus)}
+                symbol={collSymbol}
+              >
+                {formatHeadlineAmount(surplus, collSymbol)} {collSymbol}
+              </Prov>
+            ),
+          })
+        : troveNodes("first_view_history_liquidated", {
+            closed: closedOn,
+            debt_cleared: liqDebt,
+            coll_seized: liqSeized,
+          });
+  const slots: Pick<FirstViewSlots, "glance" | "outcome" | "headlines" | "figures" | "summary"> = {
     glance: null,
     outcome: {
       label: troveWords("first_view_outcome"),
       word: troveWords(liquidated ? "first_view_outcome_liquidated" : "first_view_outcome_closed"),
       tip: troveWords(liquidated ? "first_view_tip_outcome_liquidated" : "first_view_tip_outcome_closed"),
-      date: endEvent ? (
-        <Prov info={troveEndedProv(endEvent.blockNumber, endEvent.txHash)}>{formatDate(ended)}</Prov>
+      date: endCoords ? (
+        <Prov info={troveEndedProv(endCoords.blockNumber, endCoords.txHash)}>{formatDate(ended)}</Prov>
       ) : (
         formatDate(ended)
       ),
@@ -466,7 +705,7 @@ function closedSlots({
             label: troveWords("first_view_redemptions"),
             value:
               redemptions === 0 ? (
-                <Prov info={troveRedemptionsProv} value="0">
+                <Prov info={troveRedemptionCountProv} value="0">
                   {troveWords("first_view_redemptions_none")}
                 </Prov>
               ) : cleared != null ? (
@@ -474,7 +713,7 @@ function closedSlots({
                   {redemptions} · {amount(cleared)} {debtSymbol}
                 </Prov>
               ) : (
-                <Prov info={troveRedemptionsProv} value={String(redemptions)}>
+                <Prov info={troveRedemptionCountProv} value={String(redemptions)}>
                   {redemptions}
                 </Prov>
               ),
@@ -516,4 +755,5 @@ function closedSlots({
           closed: formatDate(ended),
         }),
   };
+  return { slots, ending };
 }

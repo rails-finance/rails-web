@@ -149,6 +149,16 @@ export const troveRedemptionsProv: Provenance = {
   via: "the trove's redemption count from the index · its redemption events, added up",
 };
 
+/** The count alone, where the page holds the index's count and not the
+ *  redemption events behind it. */
+export const troveRedemptionCountProv: Provenance = {
+  ...flow({
+    summary: "Redemptions — how many redemptions reached the trove, from the index's count for it.",
+    formula: "count(redemption events)",
+  }),
+  via: "the trove's redemption count from the index",
+};
+
 export const troveCollSeizedProv: Provenance = flow({
   summary:
     "Collateral seized — the collateral the liquidation took from the trove, less any surplus left over for the owner to claim.",
@@ -159,4 +169,36 @@ export const troveInterestPaidProv: Provenance = flow({
   summary:
     "Interest paid — everything repaid, redeemed or liquidated, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove was charged over its life.",
   formula: "(repaid + redeemed + liquidated) − borrowed",
+});
+
+// The history in a trove's first view summary.
+
+/** The day the trove opened: the block time of its opening event. */
+export const troveOpenedProv = (block: number | undefined, txHash: string | undefined): Provenance => ({
+  kind: "chain",
+  pclass: "indexed",
+  summary: "The day the trove opened — the block time of the transaction that opened it.",
+  via: "the opening event's block timestamp, from the index",
+  ...(block != null || txHash
+    ? { source: { ...(block != null ? { block } : {}), ...(txHash ? { txHash } : {}) } }
+    : {}),
+});
+
+/** An open trove's interest to date: its debt now stands in for what a
+ *  closed trove repaid at its close. */
+export const troveInterestToDateProv: Provenance = flow({
+  summary:
+    "Interest charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove has been charged.",
+  formula: "(repaid + redeemed + liquidated + debt now) − borrowed",
+});
+
+export const troveRateChangesProv: Provenance = flow({
+  summary: "Rate changes — how many times the owner set a new interest rate, counted across the trove's events.",
+  formula: "count(adjustTroveInterestRate events)",
+});
+
+export const troveDelegateJoinsProv: Provenance = flow({
+  summary:
+    "Delegate joins — how many times the trove joined a delegate's batch, counted across its events. An opening inside a batch counts as one.",
+  formula: "count(setInterestBatchManager + openTroveAndJoinBatch events)",
 });

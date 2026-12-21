@@ -602,6 +602,18 @@ export const FIRST_VIEW = {
     "absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full text-rb-500 transition-colors hover:bg-black hover:text-white focus-ring",
 } as const;
 
+/** The first view summary's history, sentence by sentence: each inner list
+ *  is one sentence and the facts it joins, in order. The history comes
+ *  first and the paragraph ends on today's values (Miles, 21 Dec 2026). */
+export const FIRST_VIEW_HISTORY_ORDER = [
+  ["opened"],
+  ["peak"],
+  ["redeemed", "liquidated"],
+  ["interest", "rate-changes", "delegate-joins"],
+] as const;
+
+export type FirstViewHistoryKind = (typeof FIRST_VIEW_HISTORY_ORDER)[number][number];
+
 /** The token holding the first view's side-by-side width (app/globals.css,
  *  `@theme static`), which the `split:` variants are built from. */
 export const FIRST_VIEW_SPLIT_VAR = "--breakpoint-split";
