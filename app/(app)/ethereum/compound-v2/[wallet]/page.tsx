@@ -63,6 +63,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
+        initialPositionsFailed={tail.positionsFailed}
       />
     </PositionReadProvider>
   );

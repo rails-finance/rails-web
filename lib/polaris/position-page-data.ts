@@ -84,17 +84,29 @@ export const loadPolarisPositionTail = cache(async (market: PolarisMarket, cdpId
     },
   });
   if (timelineMissing) {
-    const missing = tail.positions == null && (await neverMinted(market, cdpId));
+    // Only a roster that ANSWERED empty counts: a failed positions read
+    // (`positionsFailed`) is unknown, not "never minted".
+    const missing = !tail.positionsFailed && tail.positions == null && (await neverMinted(market, cdpId));
     // Not a 404, so this is a real CDP the index has not caught up with — a
     // mint from the last few minutes. Hand back the UNSEEDED tail the page
     // received for it before this rule existed: `events: null` is what puts
     // the client's index surfaces into their stated PENDING state and makes
     // it fetch for itself. Seeding an EMPTY history here would state "no
     // events" about a live CDP as a settled fact, with nothing to correct it.
-    return { positions: null, events: null, cutoffBlock: null, opening: null, position: null, missing };
+    return {
+      positions: null,
+      positionsFailed: false,
+      events: null,
+      cutoffBlock: null,
+      opening: null,
+      position: null,
+      missing,
+    };
   }
   // The listing row when the route named this CDP; the timeline's own
-  // reduction otherwise (see summary-from-events.ts for why both exist).
+  // reduction otherwise (see summary-from-events.ts for why both exist),
+  // including where the positions read failed (`positionsFailed`), until the
+  // client's read of that leg lands.
   const position = tail.positions ?? (tail.events ? polarisSummaryFromEvents(market, cdpId, tail.events) : null);
   return { ...tail, position, missing: false };
 });

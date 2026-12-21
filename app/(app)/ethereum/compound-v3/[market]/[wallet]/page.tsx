@@ -86,6 +86,7 @@ export default async function CompoundPositionPage({ params, searchParams }: Pro
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
+        initialPositionsFailed={tail.positionsFailed}
         boxFilter={boxFilter}
         boxAsked={asked}
       />

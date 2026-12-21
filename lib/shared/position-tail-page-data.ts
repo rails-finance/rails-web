@@ -42,9 +42,10 @@
 // second round trip on the handful of positions that need one; every other
 // position skips it entirely, because `cutoffBlock` comes back null.
 //
-// Best-effort by design. Any failed read returns an empty tail rather than
-// throwing, and the client half fetches for itself exactly as it did before the
-// route had a server half — an SSR miss costs the first-paint win, not the page.
+// Best-effort by design. A failed read never throws: a failed timeline returns
+// an empty tail, and a failed positions read beside a timeline that answered
+// returns the timeline with `positionsFailed` set, so the client half reads
+// only the positions leg — an SSR miss costs the first-paint win, not the page.
 
 import { ssrHop, type SsrHop } from "@/lib/shared/listing-ssr";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -62,6 +63,10 @@ export interface PositionTail<Positions, Timeline extends TimelineRead = Timelin
    *  timeline beside it did (see the seeding rule below), or when the explorer
    *  has no separate positions read to make. */
   positions: Positions | null;
+  /** The positions read failed while the timeline answered: the timeline is
+   *  seeded and the client half reads the positions leg alone. False on an
+   *  empty tail, where the client reads both. */
+  positionsFailed: boolean;
   events: BaseActivityEvent[] | null;
   cutoffBlock: number | null;
   opening: TimelineOpeningBalance | null;
@@ -78,11 +83,19 @@ export interface TimelineRead {
   cutoffBlock?: number | null;
 }
 
-const EMPTY = { positions: null, events: null, cutoffBlock: null, opening: null, timeline: null };
+const EMPTY = {
+  positions: null,
+  positionsFailed: false,
+  events: null,
+  cutoffBlock: null,
+  opening: null,
+  timeline: null,
+};
 
 /**
- * One position's tail. Never throws: on any failure the caller gets an empty
- * tail and the client half fetches for itself.
+ * One position's tail. Never throws: on a failed timeline the caller gets an
+ * empty tail and the client half fetches for itself; on a failed positions
+ * read beside a timeline that answered, the timeline and `positionsFailed`.
  *
  * Note there is no `missing` flag. A wallet is not a position id — an address
  * the protocol has never seen is a legitimate empty answer for this page to
@@ -132,19 +145,19 @@ export async function loadPositionTail<Positions, Timeline extends TimelineRead 
     withTimeout(() => opts.readTimeline(origin, headers), "timeline read"),
   ]);
 
-  if (positions.status === "rejected") {
-    console.error(`${opts.label}-position-page-data: positions read failed; client will fetch`, positions.reason);
-    return EMPTY;
-  }
-  // The tail seeds whole or not at all. `seeded` on the client half is one flag,
-  // and the second wave reads only chain state — so a summary that arrived
-  // beside a FAILED timeline would render an empty activity list, as a settled
-  // fact, with nothing left to correct it. A timeline that answered with no
-  // rows is a different thing and seeds fine.
+  // A summary never seeds beside a FAILED timeline: the client half takes a
+  // seeded timeline as settled, so an empty activity list would render as a
+  // fact with nothing left to correct it. A timeline that answered with no rows
+  // is a different thing and seeds fine. The other way round is safe: a
+  // timeline that answered seeds beside a failed positions read, and
+  // `positionsFailed` sends the client back for that leg alone.
   if (timeline.status === "rejected") {
     console.error(`${opts.label}-position-page-data: timeline read failed; client will fetch`, timeline.reason);
     return EMPTY;
   }
+  const positionsFailed = positions.status === "rejected";
+  if (positionsFailed)
+    console.error(`${opts.label}-position-page-data: positions read failed; client will fetch it`, positions.reason);
 
   const cutoffBlock = timeline.value.cutoffBlock ?? null;
 
@@ -165,7 +178,8 @@ export async function loadPositionTail<Positions, Timeline extends TimelineRead 
   }
 
   return {
-    positions: positions.value as Positions | null,
+    positions: positions.status === "fulfilled" ? (positions.value as Positions | null) : null,
+    positionsFailed,
     events: timeline.value.events ?? [],
     cutoffBlock,
     opening,

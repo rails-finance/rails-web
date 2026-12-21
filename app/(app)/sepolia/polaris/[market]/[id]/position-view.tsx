@@ -19,7 +19,8 @@ import { shownComposedPrice } from "@/lib/shared/shown-usd";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { useParams } from "next/navigation";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -111,6 +112,10 @@ interface PolarisPositionViewProps {
    *  the effect below reads it exactly as this page always did — the index
    *  surfaces stay PENDING until it lands. An EMPTY array is a real answer. */
   initialEvents: BaseActivityEvent[] | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the history is seeded, `initialSummary`
+   *  is its reduction, and the mount reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 /** The preset and "Mark pETH account links" (ui-jobs 872). */
@@ -121,15 +126,24 @@ export default function PolarisPositionView({
   cdpId,
   initialSummary,
   initialEvents,
+  initialPositionsFailed = false,
 }: PolarisPositionViewProps) {
-  const indexSeeded = initialEvents != null;
+  // The index legs still to read: the unseeded ones, then the ones a read
+  // failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The listing row once a client read of it answers (null: answered with no
+  // row), so a retry that reads the history alone still prefers it.
+  const rowRef = useRef<PolarisPositionSummary | null | undefined>(undefined);
+  // The history the summary reduces when no row names the CDP: the seeded one
+  // until a client read replaces it.
+  const eventsRef = useRef<BaseActivityEvent[]>(initialEvents ?? []);
   const [chain, setChain] = useState<PolarisChainResponse | null>(null);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   const [chainSettled, setChainSettled] = useState(false);
   const [summary, setSummary] = useState<PolarisPositionSummary | null>(initialSummary);
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  const [indexPending, setIndexPending] = useState(!indexSeeded);
+  const [indexPending, setIndexPending] = useState(initialEvents == null);
   // The client read of the index lane failed too (the server's had already):
   // the history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -167,37 +181,45 @@ export default function PolarisPositionView({
   }, [market, cdpId]);
 
   // The index lane — history + what head state cannot say. A failure leaves
-  // these surfaces in their explicit PENDING state, never fabricated.
+  // these surfaces in their explicit PENDING state, never fabricated. Each leg
+  // the server did not seed is read on its own; a retry (`tailTry`) reads the
+  // legs that failed. A failed row read is not a failed index: the summary
+  // falls back to the history's reduction, as it always has, and the row is
+  // read again with the next retry.
   useEffect(() => {
-    if (indexSeeded) return;
+    if (!need.current.positions && !need.current.timeline) return;
     let cancelled = false;
     setTailFailed(false);
     (async () => {
-      try {
-        const [row, tData] = await Promise.all([
-          fetchPolarisPositionSummary(market, cdpId).catch(() => null),
-          fetchPolarisTimeline(market, cdpId),
-        ]);
-        if (!cancelled) {
-          const evs = tData.events ?? [];
-          // The listing row when it names this CDP; the timeline's own
-          // reduction otherwise (lib/polaris/summary-from-events.ts).
-          setSummary(row ?? polarisSummaryFromEvents(market, cdpId, evs));
-          setEvents(evs);
-          setIndexPending(false);
-        }
-      } catch (err) {
-        console.error("polaris detail index fetch failed:", err);
-        if (!cancelled) {
-          setIndexPending(true);
-          setTailFailed(true);
-        }
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchPolarisPositionSummary(market, cdpId),
+        timeline: () => fetchPolarisTimeline(market, cdpId),
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      // Kept even beside a failed history, so the retry that reads the
+      // history alone still has it.
+      if (got.positions !== undefined) rowRef.current = got.positions;
+      if (got.failed.positions) console.error("polaris detail row read failed:", ...got.errors);
+      if (got.failed.timeline) {
+        console.error("polaris detail index fetch failed:", ...got.errors);
+        setIndexPending(true);
+        setTailFailed(true);
+        return;
       }
+      if (got.timeline) {
+        eventsRef.current = got.timeline.events ?? [];
+        setEvents(eventsRef.current);
+        setIndexPending(false);
+      }
+      // The listing row when it names this CDP; the timeline's own reduction
+      // otherwise (lib/polaris/summary-from-events.ts).
+      setSummary(rowRef.current ?? polarisSummaryFromEvents(market, cdpId, eventsRef.current));
     })();
     return () => {
       cancelled = true;
     };
-  }, [market, cdpId, indexSeeded, tailTry]);
+  }, [market, cdpId, tailTry]);
 
   // Chain-first view, index-merged when it lands; index-only while RPC is down.
   const view = useMemo<PolarisView | null>(() => {

@@ -69,6 +69,7 @@ export default async function DolomitePositionPage({ params }: Props) {
         initialEvents={tail.events}
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
+        initialPositionsFailed={tail.positionsFailed}
       />
     </PositionReadProvider>
   );

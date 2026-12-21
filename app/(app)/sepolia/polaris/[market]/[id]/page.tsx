@@ -82,6 +82,7 @@ export default async function PolarisPositionPage({ params }: Props) {
         cdpId={id}
         initialSummary={tail.position}
         initialEvents={tail.events}
+        initialPositionsFailed={tail.positionsFailed}
       />
     </AimGate>
   );

@@ -62,6 +62,7 @@ export default async function LiquityV1TrovePage({ params, searchParams }: Props
         initialEvents={tail.events}
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
+        initialPositionsFailed={tail.positionsFailed}
       />
     </PositionReadProvider>
   );

@@ -97,7 +97,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   if (fixtureFile && !fixture) notFound();
   const [tail, read, boxFilter] = await Promise.all([
     fixture
-      ? { ...fixture, opening: null, grouped: null, laneInterest: null }
+      ? { ...fixture, opening: null, grouped: null, laneInterest: null, positionsFailed: false }
       : loadAaveV3PositionTail(wallet, market, grouped),
     // A fixture page states its newest event's block in place of the index head.
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
@@ -145,6 +145,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
             initialCutoffBlock={tail.cutoffBlock}
             initialOpening={tail.opening}
             initialGrouped={tail.grouped}
+            initialPositionsFailed={tail.positionsFailed}
             initialLaneInterest={tail.laneInterest}
             boxFilter={boxFilter}
             boxAsked={boxAsked(sp)}

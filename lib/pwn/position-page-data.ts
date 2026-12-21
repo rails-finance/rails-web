@@ -34,6 +34,7 @@ const EMPTY = {
   events: null,
   cutoffBlock: null,
   opening: null,
+  positionsFailed: false,
 };
 
 export const loadPwnPositionTail = cache(async (wallet: string) => {
@@ -67,5 +68,8 @@ export const loadPwnPositionTail = cache(async (wallet: string) => {
   // The refusal above. Windowed AND multi-loan means the seeded figures would be
   // about a different position than the rows, so nothing is seeded.
   if (tail.cutoffBlock != null && summaries != null && summaries.length !== 1) return EMPTY;
+  // A windowed timeline beside a failed positions read cannot be told single
+  // from multi, so it does not seed either: the client reads both legs.
+  if (tail.cutoffBlock != null && tail.positionsFailed) return EMPTY;
   return { ...tail, summaries };
 });

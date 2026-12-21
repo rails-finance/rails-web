@@ -17,7 +17,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -75,6 +75,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -117,6 +118,10 @@ interface FluidPositionViewProps {
   initialEvents: BaseActivityEvent[] | null;
   initialCutoffBlock: number | null;
   initialOpening: TimelineOpeningBalance | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 export default function FluidPositionView({
@@ -125,10 +130,13 @@ export default function FluidPositionView({
   initialEvents,
   initialCutoffBlock,
   initialOpening,
+  initialPositionsFailed = false,
 }: FluidPositionViewProps) {
-  // Keyed on the timeline, not the row: an NFT id Fluid never minted is a real
-  // answer the server can seed, and its `initialPosition` is null.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the row on the
+  // timeline too, since an unseen key is a real answer the server can seed
+  // (`initialPosition` null), unless the server's positions read failed beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   const [view, setView] = useState<FluidPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -142,7 +150,8 @@ export default function FluidPositionView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a row read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -157,30 +166,41 @@ export default function FluidPositionView({
   // Standing display framing (risk view) — a global preference, so the
   // reader's choice on one position carries to the next.
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A
+  // retry (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded || !nftId) return;
+    if (!nftId) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        const [pData, tData] = await Promise.all([
-          fetchFluidPositions({ nft: nftId, limit: 1 }),
-          fetchFluidTimeline(nftId, { recent: TIMELINE_WINDOW_ROWS }),
-        ]);
-        const summary = pData.data[0] ?? null;
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchFluidPositions({ nft: nftId, limit: 1 }),
+        timeline: () => fetchFluidTimeline(nftId, { recent: TIMELINE_WINDOW_ROWS }),
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      if (got.positions) {
+        const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
-        setEvents(tData.events ?? []);
-        setCutoffBlock(tData.cutoffBlock ?? null);
-      } catch (err) {
-        console.error("fluid position: the tail read failed", err);
-        setTailFailed(true);
-      } finally {
-        setLoading(false);
       }
+      if (got.timeline) {
+        setEvents(got.timeline.events ?? []);
+        setCutoffBlock(got.timeline.cutoffBlock ?? null);
+      }
+      // The chain lane below is independent and still reads.
+      if (got.errors.length) {
+        console.error("fluid position: the tail read failed", ...got.errors);
+        setTailFailed(true);
+      }
+      setLoading(false);
     })();
-  }, [nftId, seeded, tailTry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [nftId, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is

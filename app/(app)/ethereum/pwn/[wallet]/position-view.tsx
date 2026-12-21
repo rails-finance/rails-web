@@ -11,7 +11,7 @@
 // borrower) to several loans; those are separate positions, each its own card on
 // the /pwn listing. Everything replayed from the PWN events.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { useParams } from "next/navigation";
@@ -56,6 +56,7 @@ import type { PwnCollateralReturn, PwnContext } from "@/lib/shared/types/event-s
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { pwnExplorer } from "@/lib/pwn/explorer";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -75,6 +76,10 @@ interface PwnLoanViewProps {
   initialEvents: BaseActivityEvent[] | null;
   initialCutoffBlock: number | null;
   initialOpening: TimelineOpeningBalance | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 export default function PwnLoanView({
@@ -84,13 +89,24 @@ export default function PwnLoanView({
   initialEvents,
   initialCutoffBlock,
   initialOpening,
+  initialPositionsFailed = false,
 }: PwnLoanViewProps) {
   // The event route draws the sub-nav and the timeline alone: the card in page
   // mode beside the shared side column (ui-jobs 236, 307).
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
-  // Keyed on the timeline, not the roster: a wallet party to no PWN loan is a
-  // real answer the server can seed, and its `initialSummaries` is empty.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the roster on the
+  // timeline too, since a wallet with none is a real answer the server can seed
+  // (`initialSummaries` empty), unless the server's positions read failed
+  // beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // What the window and the roster last said, across rounds: whether the
+  // window grain and the page's grain coincide needs both, and a retry may
+  // read only one of them.
+  const seen = useRef<{ count: number | null; cut: number | null }>({
+    count: initialSummaries?.length ?? null,
+    cut: initialCutoffBlock,
+  });
   const [summaries, setSummaries] = useState<PwnPositionSummary[]>(initialSummaries ?? []);
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
   // The checkpoint model. The timeline fetch asks for a WINDOW of the wallet's
@@ -102,60 +118,86 @@ export default function PwnLoanView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a roster read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A
+  // retry (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded || !wallet) return;
+    if (!wallet) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        // Fetch every loan this wallet is a party to (not limit:1) so ?loan= can
-        // resolve to any of them; the timeline carries all the loans' events.
-        const [pData, tData] = await Promise.all([
-          fetchPwnPositions({ wallet, limit: 100 }),
-          fetchPwnTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
-        ]);
-        setSummaries(pData.data);
-
-        // ⚠️ THE WINDOW IS CUT AT THE WALLET; THIS PAGE RENDERS ONE LOAN.
-        // rails-server keys `?recent=N` and its /summary twin on the wallet
-        // (lender OR borrower OR tx_from), and the summary's `totalEvents`,
-        // `byAction`, `byDay` and `firstTimestamp` describe every loan the
-        // wallet is a party to. This page's position is one LOAN, and the list
-        // below is sliced to it — so on a wallet with more than one loan those
-        // figures are about a different position than the rows they sit above:
-        // the numbering would offset this loan's cards by another loan's event
-        // count, the filter menu would count another loan's rows, and the
-        // tenure would name the wallet's first loan rather than this one.
-        //
-        // Where the wallet is party to exactly one loan the two grains coincide
-        // and every seeded surface is exact, so the window stands. Otherwise the
-        // whole history is fetched, as it was before — one extra request, and
-        // only on a wallet deep enough to have been windowed at all. The deepest
-        // PWN owner in the index holds 77 events against a 1,000-event window,
-        // so this costs nothing today and exists to keep the arithmetic right
-        // if PWN ever grows. Windowing a multi-loan wallet needs a per-loan
-        // cutoff on both backend routes; until then the page refuses.
-        const loanScoped = (tData.cutoffBlock ?? null) != null && pData.data.length !== 1;
-        const rows = loanScoped ? await fetchPwnTimeline(wallet) : tData;
+      // Fetch every loan this wallet is a party to (not limit:1) so ?loan= can
+      // resolve to any of them; the timeline carries all the loans' events.
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchPwnPositions({ wallet, limit: 100 }),
+        timeline: () => fetchPwnTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+      });
+      if (cancelled) return;
+      if (got.positions) {
+        setSummaries(got.positions.data);
+        seen.current.count = got.positions.data.length;
+      }
+      if (got.timeline) seen.current.cut = got.timeline.cutoffBlock ?? null;
+      // ⚠️ THE WINDOW IS CUT AT THE WALLET; THIS PAGE RENDERS ONE LOAN.
+      // rails-server keys `?recent=N` and its /summary twin on the wallet
+      // (lender OR borrower OR tx_from), and the summary's `totalEvents`,
+      // `byAction`, `byDay` and `firstTimestamp` describe every loan the
+      // wallet is a party to. This page's position is one LOAN, and the list
+      // below is sliced to it — so on a wallet with more than one loan those
+      // figures are about a different position than the rows they sit above:
+      // the numbering would offset this loan's cards by another loan's event
+      // count, the filter menu would count another loan's rows, and the
+      // tenure would name the wallet's first loan rather than this one.
+      //
+      // Where the wallet is party to exactly one loan the two grains coincide
+      // and every seeded surface is exact, so the window stands. Otherwise the
+      // whole history is fetched, as it was before — one extra request, and
+      // only on a wallet deep enough to have been windowed at all. The deepest
+      // PWN owner in the index holds 77 events against a 1,000-event window,
+      // so this costs nothing today and exists to keep the arithmetic right
+      // if PWN ever grows. Windowing a multi-loan wallet needs a per-loan
+      // cutoff on both backend routes; until then the page refuses.
+      // Both answers may come from different rounds (a retry reads the leg
+      // that failed), so each is kept in `seen`.
+      const loanScoped = seen.current.cut != null && seen.current.count != null && seen.current.count !== 1;
+      let rows = got.timeline;
+      if (loanScoped && (got.positions || got.timeline)) {
+        try {
+          rows = await fetchPwnTimeline(wallet);
+          seen.current.cut = rows.cutoffBlock ?? null;
+        } catch (err) {
+          // The window stands as seeded or read, and the retry reads the timeline again.
+          got.failed.timeline = true;
+          got.errors.push(err);
+          rows = undefined;
+        }
+        if (cancelled) return;
+      }
+      need.current = got.failed;
+      if (rows) {
         setEvents(rows.events ?? []);
         setCutoffBlock(rows.cutoffBlock ?? null);
-      } catch (err) {
-        console.error("pwn position: the tail read failed", err);
-        setTailFailed(true);
-      } finally {
-        setLoading(false);
       }
+      if (got.errors.length) {
+        console.error("pwn position: the tail read failed", ...got.errors);
+        setTailFailed(true);
+      }
+      setLoading(false);
     })();
-  }, [wallet, seeded, tailTry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [wallet, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is

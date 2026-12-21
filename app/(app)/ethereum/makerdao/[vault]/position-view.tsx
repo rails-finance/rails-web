@@ -16,7 +16,8 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadAt } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { useParams } from "next/navigation";
 import { makerdaoExplorer } from "@/lib/makerdao/explorer";
@@ -178,6 +179,10 @@ interface MakerVaultViewProps {
   /** The ENS name the reader searched (`?ens=`) and its address; the owner
    *  line names the owner by it where the two match (ui-jobs 892). */
   searched?: SearchedName | null;
+  /** The server's positions read (row plus Vat) failed beside a timeline that
+   *  answered (`PositionTail.positionsFailed`): the timeline is seeded and the
+   *  mount reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 // Named ...DetailView, not MakerVaultView: that name is already the imported
@@ -191,10 +196,13 @@ export default function MakerVaultDetailView({
   initialOpening,
   initialGrouped,
   searched,
+  initialPositionsFailed = false,
 }: MakerVaultViewProps) {
-  // Keyed on the timeline, not the row: a vault the index has never seen is a
-  // real answer the server can seed, and its `initialSummary` is null.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The row is keyed on the timeline too, since a vault the
+  // index has never seen is a real answer the server can seed
+  // (`initialSummary` null), unless the server's positions read failed beside
+  // it. The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   const [view, setView] = useState<MakerVaultView | null>(() => mergeView(initialChain, initialSummary));
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
   // The same history as ROWS (decision 0019's evening amendment): the index
@@ -212,7 +220,8 @@ export default function MakerVaultDetailView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a row read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -229,56 +238,76 @@ export default function MakerVaultDetailView({
   const [chainState, setChainState] = useState<MakerVaultState | null>(initialChain);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chainState), [chainState]));
-  const [chainSettled, setChainSettled] = useState(seeded);
+  const [chainSettled, setChainSettled] = useState(() => !need.current.positions);
   // Standing display framing (risk view) — a global preference, so the reader's
   // choice on one vault carries to the next.
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A retry
+  // (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        // The [vault] param is a cdp id, or a urn ADDRESS for LockStake engine
-        // urns (cdp-less, decision 0013) — the summary lookup must use the
-        // matching filter (a non-numeric cdpId is ignored server-side and
-        // would silently return the wrong vault's page-1 row).
-        const isUrnAddr = /^0x[0-9a-fA-F]{40}$/.test(vault);
-        // The same choice the server half made (`position-page-data.ts`): ONE
-        // timeline read, in the shape the URL asked for.
-        const asked = servedFoldersEnabled();
-        const [chainRes, vData, flat, grouped] = await Promise.all([
-          fetch(`/api/chain/makerdao/vault/${encodeURIComponent(vault)}`).catch(() => null),
-          fetchMakerVaults(isUrnAddr ? { urn: vault, limit: 1 } : { cdpId: vault, limit: 1 }),
-          asked ? null : fetchMakerTimeline(vault, { recent: TIMELINE_WINDOW_ROWS }),
-          asked ? fetchMakerGroupedTimeline(vault) : null,
-        ]);
-        const tData = grouped ?? flat;
-        let chain: MakerVaultState | null = chainRes && chainRes.ok ? (await chainRes.json()).state : null;
-        const summary: MakerVaultSummary | null = vData.data[0] ?? null;
-        // A direct-Vat urn: the Vat read needs the ilk the index row names.
-        if (isUrnAddr && !chain && summary && summary.cdpId == null && !summary.lse) {
-          const directRes = await fetch(
-            `/api/chain/makerdao/vault/${encodeURIComponent(vault)}?ilk=${encodeURIComponent(summary.ilk)}`,
-          ).catch(() => null);
-          chain = directRes && directRes.ok ? (await directRes.json()).state : null;
-        }
-        setView(mergeView(chain, summary));
-        setChainState(chain);
-        setEvents(tData?.events ?? []);
-        setCutoffBlock(tData?.cutoffBlock ?? null);
-        setGroupedTail(grouped);
-      } catch (err) {
-        console.error("makerdao position: the tail read failed", err);
-        setTailFailed(true);
-      } finally {
-        setChainSettled(true);
-        setLoading(false);
+      // The [vault] param is a cdp id, or a urn ADDRESS for LockStake engine
+      // urns (cdp-less, decision 0013) — the summary lookup must use the
+      // matching filter (a non-numeric cdpId is ignored server-side and would
+      // silently return the wrong vault's page-1 row).
+      const isUrnAddr = /^0x[0-9a-fA-F]{40}$/.test(vault);
+      // The same choice the server half made (`position-page-data.ts`): ONE
+      // timeline read, in the shape the URL asked for.
+      const asked = servedFoldersEnabled();
+      const got = await readTailLegs(need.current, {
+        // The row and the Vat together, as the server's positions leg reads
+        // them. The Vat read is additive: its failure leaves `chain` null.
+        positions: async () => {
+          const [chainRes, vData] = await Promise.all([
+            fetch(`/api/chain/makerdao/vault/${encodeURIComponent(vault)}`).catch(() => null),
+            fetchMakerVaults(isUrnAddr ? { urn: vault, limit: 1 } : { cdpId: vault, limit: 1 }),
+          ]);
+          let chain: MakerVaultState | null = chainRes && chainRes.ok ? (await chainRes.json()).state : null;
+          const summary: MakerVaultSummary | null = vData.data[0] ?? null;
+          // A direct-Vat urn: the Vat read needs the ilk the index row names.
+          if (isUrnAddr && !chain && summary && summary.cdpId == null && !summary.lse) {
+            const directRes = await fetch(
+              `/api/chain/makerdao/vault/${encodeURIComponent(vault)}?ilk=${encodeURIComponent(summary.ilk)}`,
+            ).catch(() => null);
+            chain = directRes && directRes.ok ? (await directRes.json()).state : null;
+          }
+          return { summary, chain };
+        },
+        timeline: async () => {
+          const [flat, grouped] = await Promise.all([
+            asked ? null : fetchMakerTimeline(vault, { recent: TIMELINE_WINDOW_ROWS }),
+            asked ? fetchMakerGroupedTimeline(vault) : null,
+          ]);
+          return { tData: grouped ?? flat, grouped };
+        },
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      if (got.positions) {
+        setView(mergeView(got.positions.chain, got.positions.summary));
+        setChainState(got.positions.chain);
       }
+      if (got.timeline) {
+        setEvents(got.timeline.tData?.events ?? []);
+        setCutoffBlock(got.timeline.tData?.cutoffBlock ?? null);
+        setGroupedTail(got.timeline.grouped);
+      }
+      if (got.errors.length) {
+        console.error("makerdao position: the tail read failed", ...got.errors);
+        setTailFailed(true);
+      }
+      setChainSettled(true);
+      setLoading(false);
     })();
-  }, [vault, seeded, tailTry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [vault, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is

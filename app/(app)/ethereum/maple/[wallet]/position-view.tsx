@@ -12,7 +12,8 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadAt, stampHeadRead } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { useParams } from "next/navigation";
 import { mapleExplorer } from "@/lib/maple/explorer";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -106,6 +107,10 @@ interface MaplePositionViewProps {
    *  folders back between the ungrouped events, and its folders carry the
    *  arithmetic the whole-history reductions read. */
   initialGrouped: MapleGroupedTimelineResult | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 export default function MaplePositionView({
@@ -116,12 +121,15 @@ export default function MaplePositionView({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  initialPositionsFailed = false,
 }: MaplePositionViewProps) {
   // The clock arrives after mount, so the server render and a browser at another time draw one text.
   const mountedNow = useMountedNow();
-  // Keyed on the timeline, not the row: a wallet with no Maple position is a
-  // real answer the server can seed, and its `initialPosition` is null.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The row is keyed on the timeline too, since a wallet with
+  // no Maple position is a real answer the server can seed (`initialPosition`
+  // null), unless the server's positions read failed beside it. The legs still
+  // to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, pool band, flows panel or contract note.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -147,7 +155,8 @@ export default function MaplePositionView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a row read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -179,37 +188,51 @@ export default function MaplePositionView({
     })();
   }, [wallet]);
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A retry
+  // (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded || !wallet || getCcipEscrow(wallet)) return;
+    if (!wallet || getCcipEscrow(wallet)) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        // The same choice the server half made (`position-page-data.ts`): ONE
-        // timeline read, in the shape the URL asked for.
-        const asked = servedFoldersEnabled();
-        const [pData, flat, grouped] = await Promise.all([
-          fetchMaplePositions({ wallet, limit: 1, status: undefined }),
-          asked ? null : fetchMapleTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
-          asked ? fetchMapleGroupedTimeline(wallet) : null,
-        ]);
-        const tData = grouped ?? flat;
-        const summary = pData.data[0] ?? null;
+      // The same choice the server half made (`position-page-data.ts`): ONE
+      // timeline read, in the shape the URL asked for.
+      const asked = servedFoldersEnabled();
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchMaplePositions({ wallet, limit: 1, status: undefined }),
+        timeline: async () => {
+          const [flat, grouped] = await Promise.all([
+            asked ? null : fetchMapleTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+            asked ? fetchMapleGroupedTimeline(wallet) : null,
+          ]);
+          return { tData: grouped ?? flat, grouped };
+        },
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      if (got.positions) {
+        const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
-        setPoolState(pData.poolState ?? {});
-        setEvents(tData?.events ?? []);
-        setCutoffBlock(tData?.cutoffBlock ?? null);
-        setGroupedTail(grouped);
-      } catch (err) {
-        console.error("maple position: the tail read failed", err);
-        setTailFailed(true);
-      } finally {
-        setLoading(false);
+        setPoolState(got.positions.poolState ?? {});
       }
+      if (got.timeline) {
+        setEvents(got.timeline.tData?.events ?? []);
+        setCutoffBlock(got.timeline.tData?.cutoffBlock ?? null);
+        setGroupedTail(got.timeline.grouped);
+      }
+      if (got.errors.length) {
+        console.error("maple position: the tail read failed", ...got.errors);
+        setTailFailed(true);
+      }
+      setLoading(false);
     })();
-  }, [wallet, seeded, tailTry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [wallet, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately a separate one: the rows land and the list is readable while

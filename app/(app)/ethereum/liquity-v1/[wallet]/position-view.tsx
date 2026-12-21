@@ -16,7 +16,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { liquityV1Explorer } from "@/lib/liquity-v1/explorer";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -78,6 +78,7 @@ import { protocolPriceProv } from "@/lib/liquity-v1/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { eventPriceProv } from "@/lib/liquity-v1/event-provenance";
+import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -98,6 +99,10 @@ interface LiquityV1TroveViewProps {
   initialEvents: BaseActivityEvent[] | null;
   initialCutoffBlock: number | null;
   initialOpening: TimelineOpeningBalance | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 export default function LiquityV1TroveView({
@@ -107,10 +112,21 @@ export default function LiquityV1TroveView({
   initialEvents,
   initialCutoffBlock,
   initialOpening,
+  initialPositionsFailed = false,
 }: LiquityV1TroveViewProps) {
-  // Keyed on the timeline, not the roster: a wallet that never borrowed here is
-  // a real answer the server can seed, and its `initialSummaries` is empty.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the roster on the
+  // timeline too, since a wallet with none is a real answer the server can seed
+  // (`initialSummaries` empty), unless the server's positions read failed
+  // beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // What the window and the roster last said, across rounds: whether the
+  // window grain and the page's grain coincide needs both, and a retry may
+  // read only one of them.
+  const seen = useRef<{ count: number | null; cut: number | null }>({
+    count: initialSummaries?.length ?? null,
+    cut: initialCutoffBlock,
+  });
   const [summaries, setSummaries] = useState<LiquityV1PositionSummary[]>(initialSummaries ?? []);
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
   // The checkpoint model. The timeline fetch asks for a WINDOW of the most
@@ -122,7 +138,8 @@ export default function LiquityV1TroveView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a roster read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -136,59 +153,84 @@ export default function LiquityV1TroveView({
   // Standing display framing (risk view) — a global preference, so the reader's
   // choice on one Trove carries to the next.
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A
+  // retry (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded || !wallet) return;
+    if (!wallet) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        // Fetch every lifecycle for this wallet (not limit:1) — a reopened Trove has
-        // one summary per (wallet, epoch); the timeline carries all lives' events.
-        const [pData, tData] = await Promise.all([
-          fetchLiquityV1Positions({ wallet, limit: 100 }),
-          fetchLiquityV1Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
-        ]);
-        setSummaries(pData.data);
-
-        // ⚠️ THE WINDOW IS CUT AT THE WALLET; THIS PAGE RENDERS ONE TROVE LIFE.
-        // rails-server keys `?recent=N` and its /summary twin on the wallet, and
-        // the summary's `totalEvents`, `byAction`, `byDay` and `firstTimestamp`
-        // describe every life the wallet has had. This page's position is
-        // (wallet, epoch) — the grain the listing and the positions endpoint
-        // both use — so on a wallet with more than one life those figures are
-        // about a DIFFERENT position than the list below them: the filter menu
-        // would count another Trove's adjustments, the tenure would name the
-        // date the wallet first borrowed rather than the date this Trove opened,
-        // and a life lying entirely below the cut would draw no cards at all.
-        //
-        // Where the wallet has exactly one life the two grains coincide and
-        // every seeded surface is exact, so the window stands. Otherwise the
-        // whole history is fetched, as it was before — one extra request, and
-        // only on a wallet deep enough to have been windowed at all (the
-        // deepest Liquity V1 wallet in the index holds 1,482 events across
-        // three lives, so this costs nothing today).
-        //
-        // Windowing a multi-life wallet needs an `epoch` parameter on both
-        // backend routes. That was weighed and DECLINED rather than deferred:
-        // of the 9,348 (wallet, epoch) lives in the index exactly one exceeds
-        // the 1,000-event window, and it does so by 19 events. Liquity V1 is
-        // immutable, so its depth ceiling rises on its own and the count is
-        // worth re-measuring — at the life grain, not the wallet grain — before
-        // that conclusion is reused.
-        const lifeScoped = (tData.cutoffBlock ?? null) != null && pData.data.length !== 1;
-        const rows = lifeScoped ? await fetchLiquityV1Timeline(wallet) : tData;
+      // Fetch every lifecycle for this wallet (not limit:1) — a reopened Trove has
+      // one summary per (wallet, epoch); the timeline carries all lives' events.
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchLiquityV1Positions({ wallet, limit: 100 }),
+        timeline: () => fetchLiquityV1Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+      });
+      if (cancelled) return;
+      if (got.positions) {
+        setSummaries(got.positions.data);
+        seen.current.count = got.positions.data.length;
+      }
+      if (got.timeline) seen.current.cut = got.timeline.cutoffBlock ?? null;
+      // ⚠️ THE WINDOW IS CUT AT THE WALLET; THIS PAGE RENDERS ONE TROVE LIFE.
+      // rails-server keys `?recent=N` and its /summary twin on the wallet, and
+      // the summary's `totalEvents`, `byAction`, `byDay` and `firstTimestamp`
+      // describe every life the wallet has had. This page's position is
+      // (wallet, epoch) — the grain the listing and the positions endpoint
+      // both use — so on a wallet with more than one life those figures are
+      // about a DIFFERENT position than the list below them: the filter menu
+      // would count another Trove's adjustments, the tenure would name the
+      // date the wallet first borrowed rather than the date this Trove opened,
+      // and a life lying entirely below the cut would draw no cards at all.
+      //
+      // Where the wallet has exactly one life the two grains coincide and
+      // every seeded surface is exact, so the window stands. Otherwise the
+      // whole history is fetched, as it was before — one extra request, and
+      // only on a wallet deep enough to have been windowed at all (the
+      // deepest Liquity V1 wallet in the index holds 1,482 events across
+      // three lives, so this costs nothing today).
+      //
+      // Windowing a multi-life wallet needs an `epoch` parameter on both
+      // backend routes. That was weighed and DECLINED rather than deferred:
+      // of the 9,348 (wallet, epoch) lives in the index exactly one exceeds
+      // the 1,000-event window, and it does so by 19 events. Liquity V1 is
+      // immutable, so its depth ceiling rises on its own and the count is
+      // worth re-measuring — at the life grain, not the wallet grain — before
+      // that conclusion is reused.
+      // Both answers may come from different rounds (a retry reads the leg
+      // that failed), so each is kept in `seen`.
+      const lifeScoped = seen.current.cut != null && seen.current.count != null && seen.current.count !== 1;
+      let rows = got.timeline;
+      if (lifeScoped && (got.positions || got.timeline)) {
+        try {
+          rows = await fetchLiquityV1Timeline(wallet);
+          seen.current.cut = rows.cutoffBlock ?? null;
+        } catch (err) {
+          // The window stands as seeded or read, and the retry reads the timeline again.
+          got.failed.timeline = true;
+          got.errors.push(err);
+          rows = undefined;
+        }
+        if (cancelled) return;
+      }
+      need.current = got.failed;
+      if (rows) {
         setEvents(rows.events ?? []);
         setCutoffBlock(rows.cutoffBlock ?? null);
-      } catch (err) {
-        console.error("liquity-v1 position: the tail read failed", err);
-        setTailFailed(true);
-      } finally {
-        setLoading(false);
       }
+      if (got.errors.length) {
+        console.error("liquity-v1 position: the tail read failed", ...got.errors);
+        setTailFailed(true);
+      }
+      setLoading(false);
     })();
-  }, [wallet, seeded, tailTry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [wallet, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is

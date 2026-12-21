@@ -77,6 +77,7 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
+        initialPositionsFailed={tail.positionsFailed}
       />
     </PositionReadProvider>
   );

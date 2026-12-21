@@ -27,7 +27,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import Link from "next/link";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -97,6 +97,7 @@ import type { PositionCardExports } from "@/components/shared/position-card";
 import { compoundExports } from "@/components/protocol/compound/compound-export-menu";
 import { COMPOUND_V3_TERMS } from "@/lib/compound/product";
 import { compoundV3Trail } from "@/components/protocol/compound/compound-v3-trail";
+import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -231,6 +232,10 @@ interface CompoundPositionViewProps {
    *  default; `?folders=0` reads the flat window). Its row plan puts the
    *  folders back between the ungrouped events. */
   initialGrouped: CompoundGroupedTimelineResult | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
   /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
    *  998): the line's transactions, resolved on the server from the map's
    *  answer. */
@@ -247,6 +252,7 @@ export default function CompoundPositionView({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  initialPositionsFailed = false,
   boxFilter = null,
   boxAsked = false,
 }: CompoundPositionViewProps) {
@@ -254,9 +260,12 @@ export default function CompoundPositionView({
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, no flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
-  // Keyed on the timeline, not the row: an account this Comet has never seen is
-  // a real answer the server can seed, and its `initialPosition` is null.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the row on the
+  // timeline too, since an account this Comet has never seen is a real answer
+  // the server can seed (`initialPosition` null), unless the server's
+  // positions read failed beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   // The wallet's other positions = the listing filtered to this wallet. The
   // listing's free-text search decodes from the `q` param (BaseListFilters.q →
   // decodeListFilters), so `?q=<wallet>` is what actually pre-fills the search
@@ -282,7 +291,8 @@ export default function CompoundPositionView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a row read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -300,42 +310,51 @@ export default function CompoundPositionView({
     setWallets([wallet], { [wallet]: null });
   }, [wallet, setWallets]);
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A retry
+  // (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded || !wallet || !market) return;
+    if (!wallet || !market) return;
+    if (!need.current.positions && !need.current.timeline) return;
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      if (!cancelled) setTailFailed(false);
-      try {
-        // The same choice the server half made: ONE timeline read, in the
-        // shape the URL asked for.
-        const asked = servedFoldersEnabled() && !boxAsked;
-        const [pData, flat, grouped] = await Promise.all([
-          // Both scoped to the one market — the backend filters on `market`, so
-          // the position list is 0-or-1 row and the timeline is this market only.
-          fetchCompoundPositions({ wallet, market, limit: 1 }),
-          asked ? null : fetchCompoundTimeline(wallet, { market, recent: TIMELINE_WINDOW_ROWS }),
-          asked ? fetchCompoundGroupedTimeline(wallet, market) : null,
-        ]);
-        if (cancelled) return;
-        const tData = grouped ?? flat;
-        setView(pData.data[0] ? viewFromSummary(pData.data[0]) : null);
+      if (need.current.timeline) setLoading(true);
+      setTailFailed(false);
+      // The same choice the server half made: ONE timeline read, in the
+      // shape the URL asked for.
+      const asked = servedFoldersEnabled() && !boxAsked;
+      // Both scoped to the one market — the backend filters on `market`, so
+      // the position list is 0-or-1 row and the timeline is this market only.
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchCompoundPositions({ wallet, market, limit: 1 }),
+        timeline: async () => {
+          const [flat, grouped] = await Promise.all([
+            asked ? null : fetchCompoundTimeline(wallet, { market, recent: TIMELINE_WINDOW_ROWS }),
+            asked ? fetchCompoundGroupedTimeline(wallet, market) : null,
+          ]);
+          return { flat, grouped };
+        },
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      if (got.positions) setView(got.positions.data[0] ? viewFromSummary(got.positions.data[0]) : null);
+      if (got.timeline) {
+        const { grouped } = got.timeline;
+        const tData = grouped ?? got.timeline.flat;
         setEvents(tData?.events ?? []);
         setCutoffBlock(tData?.cutoffBlock ?? null);
         setGroupedTail(grouped);
-      } catch (err) {
-        console.error("compound-v3 position: the tail read failed", err);
-        if (!cancelled) setTailFailed(true);
-      } finally {
-        if (!cancelled) setLoading(false);
       }
+      if (got.errors.length) {
+        console.error("compound-v3 position: the tail read failed", ...got.errors);
+        setTailFailed(true);
+      }
+      setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [wallet, market, seeded, tailTry, boxAsked]);
+  }, [wallet, market, tailTry, boxAsked]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is
