@@ -28,6 +28,7 @@ import {
   type FirstViewRun,
 } from "@/components/shared/first-view/events";
 import { TROVE_MAP_WORDS } from "@/components/trove/TroveFirstView";
+import { troveWords } from "@/lib/liquity/event-templates";
 
 /** One of the Trove's events for the side panel (`FirstViewLineEvent`):
  *  its lines on the map (`liquityEventLines`), its label, its spine column
@@ -81,8 +82,14 @@ function Drawn({
   // The list's heading names the chosen line; the button under it opens
   // the full timeline filtered to it, or the whole of it.
   const lineName = line ? liquityLineName(line) : null;
-  const heading = line ? (lineName ? `${lineName} events` : "Events on this line") : "Trove events";
-  const toFull = lineName ? `${lineName} events in the full activity timeline` : "The full activity timeline";
+  const heading = line
+    ? lineName
+      ? troveWords("first_view_events_line", { line: lineName })
+      : troveWords("first_view_events_unnamed")
+    : troveWords("first_view_events");
+  const toFull = lineName
+    ? troveWords("first_view_full_timeline_line", { line: lineName })
+    : troveWords("first_view_full_timeline");
   // Every line the chosen part's events moved on is lit, the rows past the
   // list's room included: the Trove's whole activity on its own.
   // With nothing pressed the Trove's wheel is lit too, white in its dark
@@ -110,9 +117,9 @@ function Drawn({
             empty={
               line
                 ? lineName
-                  ? `No ${lineName} activity`
-                  : "No activity on this line for this Trove."
-                : "No activity read for this Trove."
+                  ? troveWords("first_view_line_none", { line: lineName })
+                  : troveWords("first_view_line_none_unnamed")
+                : troveWords("first_view_events_none")
             }
             from={line ? events : undefined}
             whole={all}
@@ -136,7 +143,10 @@ function Drawn({
         }
       />
       {open && (
-        <RailMapLayer label={`${LIQUITY_V2_RAIL.words.mapLabel}: this Trove`} onClose={hide}>
+        <RailMapLayer
+          label={troveWords("first_view_map_layer_label", { map: LIQUITY_V2_RAIL.words.mapLabel })}
+          onClose={hide}
+        >
           <TroveExpanded one={one} onClose={hide} />
         </RailMapLayer>
       )}
@@ -223,7 +233,12 @@ function TroveExpanded({ one, onClose }: { one: LiquityTroveOne; onClose: () => 
           const q = new URLSearchParams(query);
           q.set("focus", b.key);
           q.delete("trove");
-          return { key: b.key, name: `${b.symbol} branch`, href: `${path}?${q}`, linkText: "View on the map" };
+          return {
+            key: b.key,
+            name: `${b.symbol} branch`,
+            href: `${path}?${q}`,
+            linkText: troveWords("first_view_view_on_map"),
+          };
         }),
     [one.branch, one.href],
   );

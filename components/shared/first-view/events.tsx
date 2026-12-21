@@ -143,7 +143,8 @@ export function FirstViewEvents({
     // holds (Miles, 21 Dec 2026); the spine runs down to the disc, broken
     // where events older than the rows are left out. Beside the map the
     // panel is the map's height on every line, so the foot stands in one
-    // place; a chosen line's sheet follows it.
+    // place (taller only where one row and the foot need more); a chosen
+    // line's sheet follows it.
     <div
       className="relative flex h-full flex-col split:pr-4"
       style={
@@ -157,17 +158,22 @@ export function FirstViewEvents({
         } as CSSProperties
       }
       {...(brand ? { "data-spine-brand": "" } : {})}
+      data-anatomy="O13.24"
       data-first-view-lines=""
     >
       <div
-        className={`flex flex-col ${room == null ? "flex-1" : "shrink-0 overflow-hidden"}`}
-        style={room == null ? undefined : { height: room }}
+        className={`flex flex-col ${room == null ? "flex-1" : "shrink-0"}`}
+        style={room == null ? undefined : { minHeight: room }}
         data-first-view-box=""
       >
         {lit ? (
           <>
             <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} onDrawn={setDrawn} />
-            <div className="relative min-h-(--mini-run) flex-1" data-first-view-run={earlier ? "broken" : ""}>
+            <div
+              className="relative min-h-(--mini-run) flex-1"
+              data-anatomy="O13.24.1"
+              data-first-view-run={earlier ? "broken" : ""}
+            >
               <span
                 className="first-view-spine absolute inset-y-0"
                 style={{ backgroundColor: "var(--mini-ink)" }}
@@ -199,6 +205,7 @@ function FirstViewFoot({ lit, detail }: { lit: boolean; detail: { href: string; 
   return (
     <div
       className="first-view-foot relative flex min-h-(--mini-foot) shrink-0 items-center"
+      data-anatomy="O13.24.2"
       data-first-view-foot-row={lit ? "lit" : "empty"}
     >
       <span
@@ -354,7 +361,11 @@ function MiniTimeline({
  *  words in its middle where a row's word stands. */
 function EmptyTimeline({ words }: { words: string }) {
   return (
-    <div className="relative flex min-h-(--mini-empty) flex-1 items-center gap-(--mini-gap)" data-first-view-empty="">
+    <div
+      className="relative flex min-h-(--mini-empty) flex-1 items-center gap-(--mini-gap)"
+      data-anatomy="O13.24.3"
+      data-first-view-empty=""
+    >
       <span
         className="first-view-spine absolute bottom-0 top-(--mini-cap)"
         style={{ backgroundColor: "var(--mini-ink)" }}

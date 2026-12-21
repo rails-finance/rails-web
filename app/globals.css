@@ -248,7 +248,8 @@
   /* The end disc's fixed slot: the distance from the top of the last row's
      first node to the top of the disc. Liquity V2's Opened trove, the
      tallest stack, reaches 78px below that node at 1440 and 390; the slot
-     adds 26px under it. */
+     adds 26px under it. A taller stack sets `--spine-end-at` (event-card.tsx)
+     and the disc stands a gap under it. */
   --spine-end-slot: 6.5rem;
 
   /* The row's columns at its right end (event-card.tsx): the
@@ -767,11 +768,13 @@ body {
     position: absolute;
     left: var(--card-pad);
     right: var(--card-pad);
-    top: calc(var(--node-y) + var(--spine-end-slot));
+    top: calc(var(--node-y) + var(--spine-end-at, var(--spine-end-slot)));
     height: var(--spine-end-disc);
   }
   .spine-row:has(> .spine-end-slot) {
-    min-height: calc(var(--node-y) + var(--spine-end-slot) + var(--spine-end-disc) + var(--card-pad));
+    min-height: calc(
+      var(--node-y) + var(--spine-end-at, var(--spine-end-slot)) + var(--spine-end-disc) + var(--card-pad)
+    );
   }
   .spine-end > span.spine-disc {
     width: var(--spine-end-disc);
