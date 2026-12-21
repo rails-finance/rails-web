@@ -903,9 +903,13 @@ body {
       top: calc(var(--node-y) - 10px);
     }
     /* The date is wider than the number column: it ends at the column's
-       right edge and runs left, inside the row. */
+       right edge and runs left, inside the row, its foot 3px under the top
+       of the node, above a right flank value centred on the node's line
+       (20px tall at most), so the two never meet. */
     .spine-num:has([data-spine-phone-date]) {
       justify-content: flex-end;
+      top: calc(var(--node-y) + 3px);
+      transform: translateY(-100%);
     }
     .group-bracket {
       top: calc(var(--node-y) - 3.5px);
