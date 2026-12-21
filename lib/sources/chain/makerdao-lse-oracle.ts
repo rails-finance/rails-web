@@ -21,7 +21,7 @@ import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 
 const WRAPPER_ABI = parseAbi(["function cap() view returns (uint256)", "function osm() view returns (address)"]);
 const OSM_ABI = parseAbi(["function peek() view returns (bytes32, bool)"]);
-const DOG_ABI = parseAbi([
+export const DOG_ABI = parseAbi([
   "function ilks(bytes32) view returns (address clip, uint256 chop, uint256 hole, uint256 dirt)",
 ]);
 const CLIP_ABI = parseAbi(["function stopped() view returns (uint256)"]);
@@ -88,7 +88,22 @@ export async function readAuctionStop(
       args: [ilkB],
       blockNumber,
     });
-    if (/^0x0{40}$/i.test(clip)) return null;
+    return await readClipperStop(client, clip, chop, blockNumber);
+  } catch {
+    return null;
+  }
+}
+
+/** The breaker of the Clipper `Dog.ilks` named, with the ilk's chop; null for
+ *  no Clipper or a failed read. For a caller that read Dog.ilks in its own round. */
+export async function readClipperStop(
+  client: PublicClient,
+  clip: `0x${string}`,
+  chop: bigint,
+  blockNumber: bigint,
+): Promise<MakerAuctionTerms | null> {
+  if (/^0x0{40}$/i.test(clip)) return null;
+  try {
     const s = await client.readContract({ address: clip, abi: CLIP_ABI, functionName: "stopped", blockNumber });
     return { stopped: Number(s), chop: Number(chop) / 1e18 };
   } catch {

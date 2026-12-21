@@ -14,6 +14,13 @@ import type {
   MakerMatChangesResponse,
   MakerTxContext,
 } from "@/lib/makerdao/chain-history-types";
+import {
+  encodeTxContextItems,
+  readTxBatchWithRetry,
+  txContextBatches,
+  txContextKey,
+  type TxContextItem,
+} from "@/lib/makerdao/tx-context-batch";
 
 const MAX_BLOCKS = 60;
 
@@ -145,6 +152,8 @@ const EMPTY = new Map<string, MakerAuctionRead>();
 const txContextCache = new Map<string, Promise<MakerTxContext | null>>();
 const matCache = new Map<string, Promise<MakerMatChangesResponse | null>>();
 const isTxContext = (d: unknown): d is MakerTxContext => d != null && typeof d === "object" && "parties" in d;
+const isTxContexts = (d: unknown): d is { contexts: Record<string, unknown> } =>
+  d != null && typeof d === "object" && "contexts" in d && typeof d.contexts === "object" && d.contexts != null;
 const isMatChanges = (d: unknown): d is MakerMatChangesResponse => d != null && typeof d === "object" && "changes" in d;
 
 function cached<T>(cache: Map<string, Promise<T | null>>, key: string, load: () => Promise<T | null>) {
@@ -157,6 +166,50 @@ function cached<T>(cache: Map<string, Promise<T | null>>, key: string, load: () 
     cache.set(key, p);
   }
   return p;
+}
+
+let txBatchQueue: Promise<unknown> = Promise.resolve();
+
+/** One batch's contexts by key, the entries left null asked again
+ *  (readTxBatchWithRetry). */
+const readTxBatch = (batch: readonly TxContextItem[]) =>
+  readTxBatchWithRetry(
+    batch,
+    async (left) => {
+      const url = `/api/chain/makerdao/tx-contexts?${new URLSearchParams({ items: encodeTxContextItems(left) }).toString()}`;
+      const d = await fetchJson(url, isTxContexts);
+      if (d == null) return null;
+      return Object.fromEntries<MakerTxContext | null>(
+        left.map((i) => {
+          const c = d.contexts[txContextKey(i)];
+          return [txContextKey(i), c && isTxContext(c) ? c : null] as const;
+        }),
+      );
+    },
+    wait,
+  );
+
+/** Start the reads for the transactions not yet asked for, in batches
+ *  (lib/makerdao/tx-context-batch.ts). A transaction whose read failed reads
+ *  as null, and its cache entry goes so a later render asks again. */
+function loadTxContexts(items: readonly [string, string][]) {
+  const missing = items
+    .filter(([tx, addrs]) => !txContextCache.has(`${tx}|${addrs}`))
+    .map(([tx, addrs]) => ({ tx, addresses: addrs ? addrs.split(",") : [] }));
+  for (const batch of txContextBatches(missing)) {
+    // One batch at a time: the route reads a batch six at once, so the server
+    // sees no more at once than the browser sent before the batches.
+    const req = txBatchQueue.then(() => readTxBatch(batch));
+    txBatchQueue = req;
+    for (const item of batch) {
+      const k = txContextKey(item);
+      const p = req.then((m) => m.get(k) ?? null);
+      p.then((v) => {
+        if (v == null) txContextCache.delete(k);
+      });
+      txContextCache.set(k, p);
+    }
+  }
 }
 
 /** Each transaction's context (lib/sources/chain/makerdao-tx-context.ts),
@@ -181,16 +234,8 @@ export function useMakerTxContexts(
     if (!key) return;
     let live = true;
     const items = key.split(";").map((k) => k.split("|") as [string, string]);
-    Promise.all(
-      items.map(([tx, addrs]) =>
-        cached(txContextCache, `${tx}|${addrs}`, () =>
-          fetchJson(
-            `/api/chain/makerdao/tx-context?${new URLSearchParams({ tx, addresses: addrs }).toString()}`,
-            isTxContext,
-          ),
-        ),
-      ),
-    ).then((got) => {
+    loadTxContexts(items);
+    Promise.all(items.map(([tx, addrs]) => txContextCache.get(`${tx}|${addrs}`)!)).then((got) => {
       if (!live) return;
       const map = new Map<string, MakerTxContext>();
       got.forEach((g, i) => {
