@@ -24,7 +24,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionName } from "@/lib/shared/position-name";
 import { LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import { calculateEconomicsFromEvents, isLiquityMinimal, type MinimalEvent } from "@/lib/liquity/economics";
-import { troveEndedAt } from "@/lib/liquity-v2/trove-ended-at";
+import { troveEndEvent, troveEndedAt } from "@/lib/liquity-v2/trove-ended-at";
 import { formatDate } from "@/lib/date";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { AgainstHoldingLine } from "@/components/shared/against-holding-line";
@@ -40,6 +40,7 @@ import {
 import {
   troveCollSeizedProv,
   troveInterestPaidProv,
+  troveEndedProv,
   troveOpenForProv,
   troveRedemptionsProv,
 } from "@/lib/liquity/economics-provenance";
@@ -370,6 +371,10 @@ function closedSlots({
   const unread = troveWords("first_view_tip_unread_history");
   const opened = trove.activity.createdAt;
   const ended = troveEndedAt(trove, events.filter(isLiquityMinimal));
+  const endEvent = troveEndEvent(trove, events.filter(isLiquityMinimal)) as {
+    blockNumber?: number;
+    txHash?: string;
+  } | null;
   const collPeak = trove.collateral.peakAmount;
   const debtPeak = trove.debt.peak;
   const last = whole ? lastRate(events) : null;
@@ -385,7 +390,11 @@ function closedSlots({
       label: troveWords("first_view_outcome"),
       word: troveWords(liquidated ? "first_view_outcome_liquidated" : "first_view_outcome_closed"),
       tip: troveWords(liquidated ? "first_view_tip_outcome_liquidated" : "first_view_tip_outcome_closed"),
-      date: formatDate(ended),
+      date: endEvent ? (
+        <Prov info={troveEndedProv(endEvent.blockNumber, endEvent.txHash)}>{formatDate(ended)}</Prov>
+      ) : (
+        formatDate(ended)
+      ),
       tone: liquidated ? "danger" : "muted",
     },
     headlines: [

@@ -125,6 +125,19 @@ export const troveOpenForProv = (opened: string, closed: string): Provenance => 
   ],
 });
 
+/** The day the trove ended: the block time of its liquidation, or of the
+ *  event that emptied it. */
+export const troveEndedProv = (block: number | undefined, txHash: string | undefined): Provenance => ({
+  kind: "chain",
+  pclass: "indexed",
+  summary:
+    "The day the trove ended — the block time of its liquidation, or of the transaction that left it with no debt and no collateral.",
+  via: "the ending event's block timestamp, from the index",
+  ...(block != null || txHash
+    ? { source: { ...(block != null ? { block } : {}), ...(txHash ? { txHash } : {}) } }
+    : {}),
+});
+
 /** The count is the index's redemption count for the trove; the debt is
  *  added up across its redemption events. */
 export const troveRedemptionsProv: Provenance = {
