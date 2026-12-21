@@ -56,7 +56,17 @@ const get = async (p) => {
 const attrs = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
 
 const roster = rosterWithAssets();
-check("the roster names Assets on 26 explorers", roster.length === 26, `${roster.length}`);
+// The parse above against a plain count of the roster's Assets sub-pages: an
+// entry the parse misses shows here, and a roster addition needs no edit.
+const specs = fs.readFileSync(path.join(ROOT, "lib/shared/protocols.ts"), "utf8");
+const assetPages = (
+  specs.slice(specs.indexOf("const SPECS"), specs.indexOf("const SEEN")).match(/segment: "assets"/g) ?? []
+).length;
+check(
+  `the roster names Assets on ${assetPages} explorers, each read with its route`,
+  roster.length === assetPages && assetPages > 0,
+  `${roster.length} read of ${assetPages}`,
+);
 // Explorers on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
 const explorers = roster.filter((e) => shownRoute(e.href));
 const paused = roster.filter((e) => !shownRoute(e.href)).map((e) => e.id);

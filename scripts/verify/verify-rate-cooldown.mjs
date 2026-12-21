@@ -161,7 +161,12 @@ for (const s of list) {
   );
   const words = (await row.locator("[data-head-kind]").innerText()).trim();
   assert(/^Rate-change cooldown · ends .+ UTC$/.test(words), `words: "${words}"`);
-  assert((await row.locator("[data-head-kind] [data-prov-covered]").count()) === 1, "the end date carries its receipt");
+  // A scoped <Prov> wears `.prov-locate-box` in every build; `data-prov-covered`
+  // is stamped in development only, so a deployment is read by the class.
+  assert(
+    (await row.locator("[data-head-kind] .prov-locate-box, [data-head-kind] [data-prov-covered]").count()) === 1,
+    "the end date carries its receipt",
+  );
   const left = (await row.locator("[data-rate-cooldown-left]").innerText()).trim();
   assert(/^(\d+d( \d+h)?|\d+h( \d+m)?|\d+m|under 1m)$/.test(left), `time left "${left}"`);
   assert((await row.locator("[data-spine-cooldown-glyph]").count()) === 1, "the hourglass node");
