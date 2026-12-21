@@ -108,7 +108,7 @@ export function aaveLineName(sel: string): string | null {
   // The lines no account event lands on, as the map names them.
   if (sel.startsWith("lane:rewards:")) return "Rewards";
   if (sel.startsWith("lane:interest-earned:")) return "Interest earned";
-  if (sel.startsWith("lane:interest:")) return "Interest owed";
+  if (sel.startsWith("lane:interest:")) return "Interest charged";
   return null;
 }
 
