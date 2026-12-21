@@ -120,8 +120,9 @@ export function FirstViewEvents({
   /** The events the rows were chosen from, when a line is chosen: where
    *  two rows are not next to each other in it, the line breaks between them. */
   from?: readonly FirstViewLineEvent[];
-  /** Every event the list could hold, newest first: where its oldest is not
-   *  in the rows drawn, the spine breaks above the disc. */
+  /** Every event the list could hold, newest first: where its oldest (or,
+   *  with a line chosen, the oldest of `from`) is not in the rows drawn, the
+   *  spine breaks above the disc. */
   whole?: readonly FirstViewLineEvent[];
   /** After the list (a chosen line's sheet). */
   children?: ReactNode;
@@ -131,7 +132,11 @@ export function FirstViewEvents({
   const [drawn, setDrawn] = useState<number | null>(null);
   const lit = rows.length > 0;
   const lastDrawn = rows[(drawn ?? rows.length) - 1];
-  const oldest = whole?.[whole.length - 1];
+  // The oldest event the rows leave out above the disc: of every event when a
+  // line is chosen, so a line's last row older events follow is broken
+  // below it as a filtered gap is between two rows (spine-break.tsx).
+  const pool = from ?? whole;
+  const oldest = pool?.[pool.length - 1];
   const earlier =
     lastDrawn != null &&
     ((drawn ?? rows.length) < rows.length ||
