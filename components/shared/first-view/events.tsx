@@ -128,9 +128,7 @@ export function FirstViewEvents({
     // 2026); the dates end on the info bar's content edge.
     <div className={`relative flex h-full flex-col split:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
       {rows.length === 0 ? (
-        <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
-          {empty}
-        </p>
+        <EmptyTimeline words={empty} />
       ) : (
         <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} />
       )}
@@ -266,6 +264,29 @@ function MiniTimeline({
         })}
       </ol>
     </SpineRowContext.Provider>
+  );
+}
+
+/** A line with no rows: a stub of the spine one row tall, and the words
+ *  where a row's word stands (ui-jobs 1084). */
+function EmptyTimeline({ words }: { words: string }) {
+  return (
+    <div
+      className="relative flex items-start gap-(--mini-gap)"
+      data-first-view-mini-timeline=""
+      data-first-view-empty=""
+    >
+      <span
+        className="first-view-spine absolute top-0 h-7"
+        style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
+        aria-hidden="true"
+        data-first-view-stub=""
+      />
+      <span className="first-view-flanks shrink-0" aria-hidden="true" />
+      <p className="flex h-7 min-w-0 flex-1 items-center text-row text-rb-500" data-first-view-line-none="">
+        {words}
+      </p>
+    </div>
   );
 }
 

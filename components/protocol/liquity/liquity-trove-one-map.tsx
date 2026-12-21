@@ -107,7 +107,13 @@ function Drawn({
             rows={rows}
             room={room}
             listKey={`${line}:${room}`}
-            empty={line ? "No activity on this line for this Trove." : "No activity read for this Trove."}
+            empty={
+              line
+                ? lineName
+                  ? `No ${lineName} activity`
+                  : "No activity on this line for this Trove."
+                : "No activity read for this Trove."
+            }
             from={line ? events : undefined}
             detail={{
               href: line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref,

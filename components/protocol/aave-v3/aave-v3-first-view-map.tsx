@@ -171,6 +171,11 @@ function Drawn({
       ? positionWords("first_view_borrow_events")
       : null;
   const heading = lineWord ?? positionWords("first_view_events");
+  const lineNone = line?.startsWith("route:supply:")
+    ? positionWords("first_view_supply_none")
+    : line?.startsWith("route:borrow:")
+      ? positionWords("first_view_borrow_none")
+      : positionWords("first_view_line_none");
   const marked = useMemo(() => aaveAccountStripLit(view, strip.used, market, held), [view, strip.used, market, held]);
   // The market's band, framed from the address's bar to the map's right
   // edge.
@@ -201,7 +206,7 @@ function Drawn({
             rows={rows}
             room={room}
             listKey={`${line}:${room}`}
-            empty={line ? positionWords("first_view_line_none") : positionWords("first_view_events_none")}
+            empty={line ? lineNone : positionWords("first_view_events_none")}
             from={line ? events : undefined}
             detail={{ href: detailHref, label: positionWords("first_view_full_timeline") }}
           />

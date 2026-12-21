@@ -3158,6 +3158,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 .first-view-spine {
   left: var(--mini-spine-x);
 }
+/* An empty line's spacer: the row's spine column, so its words stand where a
+   row's word does. */
+.first-view-flanks {
+  width: calc(var(--spine-flank-l) + var(--spine-node-w) + var(--spine-flank-r));
+}
 .first-view-spine {
   width: var(--spine-band-w, 1px);
   transform: translateX(-50%);

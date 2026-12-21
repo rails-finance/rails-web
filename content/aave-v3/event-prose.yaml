@@ -566,6 +566,10 @@ position_words:
     Borrow events
   first_view_line_none: |-
     No activity on this line for this position.
+  first_view_supply_none: |-
+    No Supply activity
+  first_view_borrow_none: |-
+    No Borrow activity
   first_view_full_timeline: |-
     The full activity timeline
   first_view_map_label: |-
