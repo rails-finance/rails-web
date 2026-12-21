@@ -261,6 +261,11 @@ export interface RailShapeTemplate {
    *  the wheel), by slot or account id; unset, an account draws as one
    *  where as many lines meet it as meet the CDP's Troves. */
   wheels?: string[];
+  /** The wheels, by account id, that join several holdings and draw no
+   *  station names, the lines entering them naming each holding (standard
+   *  section 3, the wheel; Miles, 21 Dec 2026). Each holding keeps its
+   *  label as its title, for its press and tooltip. */
+  bareWheels?: string[];
   /** The positions a position page shows, each its stations (standard
    *  section 3, the cut-outs). */
   positions?: { id: string; label: string; slots: string[] }[];

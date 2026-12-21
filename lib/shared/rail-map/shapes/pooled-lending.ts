@@ -69,6 +69,8 @@ export function railPooledTemplate(band: RailShapeBand): RailShapeTemplate {
       },
     ],
     wheels: ["account"],
+    // Supply and Borrow's Debt rail name its two holdings.
+    bareWheels: ["account"],
     positions: [{ id: "account", label: `${band.name ?? band.symbol} account`, slots: ["supply", "debt"] }],
   };
 }

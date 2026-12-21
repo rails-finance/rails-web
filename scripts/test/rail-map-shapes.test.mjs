@@ -1618,7 +1618,7 @@ test("pooled lending: a debt stands on lit collateral, and the blue strand runs 
     assert.equal(t.look, "own", t.route);
 });
 
-test("pooled lending: repay with aTokens runs into Debt from the supply, named over Debt's name, drawn muted when unused", () => {
+test("pooled lending: repay with aTokens runs into Debt from the supply, named over Debt's row, drawn muted when unused", () => {
   const view = pooledView();
   const u = (b) => view.tracks.find((t) => t.select === `route:repay-atokens:${b}`);
   assert.equal(u("core").look, "own");
@@ -1626,12 +1626,13 @@ test("pooled lending: repay with aTokens runs into Debt from the supply, named o
   assert.equal(u("prime").look, "idle");
   for (const b of ["core", "prime"]) {
     const word = view.texts.find((t) => t.select === `route:repay-atokens:${b}`);
-    const debt = view.stations.find((x) => x.select === `station:debt:${b}`);
+    // Debt's row: where Borrow, which carries it, leaves the wallet.
+    const row = view.tracks.find((t) => t.select === `route:borrow:${b}` && t.route.endsWith(":joined")).points[0][1];
     const acc = view.stations.find((x) => x.select === `station:account:${b}`);
-    // Over the Debt holding's name, under the wheel's centre's row's top:
+    // Over the Debt holding's row, under the wheel's centre's row's top:
     // on the debt side of the loop.
-    assert.ok(word.at[1] < debt.name.at[1], `${b}: over Debt's name`);
-    assert.ok(debt.name.at[1] - word.at[1] < 40, `${b}: next to Debt's name`);
+    assert.ok(word.at[1] < row, `${b}: over Debt's row`);
+    assert.ok(row - word.at[1] < 80, `${b}: next to Debt's row`);
     assert.ok(word.at[1] > acc.at[1] - RAIL_MAP_GRAMMAR.wheel.r, `${b}: on the debt side of the loop`);
     assert.equal(word.anchor, "end");
   }
@@ -1787,4 +1788,27 @@ test("pooled lending: the position's names west of the wheel share one centre, a
     for (const t of side) assert.equal(names.get(t).x, axis, `${t}: on its side's axis`);
   }
   assert.ok(names.get(east[0]).x > names.get(west[0]).x);
+});
+
+// ── A joined account's wheel carries no station names (Miles, 21 Dec 2026) ──
+test("pooled lending: the account's wheel draws no station names; its holdings keep theirs as titles", () => {
+  const { view } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  for (const b of ["core", "prime"]) {
+    for (const [id, label] of [
+      ["supply", "Supply"],
+      ["debt", "Debt"],
+    ]) {
+      const st = view.stations.find((s) => s.select === `station:${id}:${b}`);
+      assert.ok(st, `${b}: ${id} stands`);
+      assert.equal(st.label, "", `${b}: ${id} draws no name`);
+      assert.ok(!st.name, `${b}: ${id} has no name to place`);
+      assert.equal(st.title, label, `${b}: ${id} keeps its label as its title`);
+    }
+    // The lines entering the wheel name its holdings.
+    const names = namesIn(view, b);
+    assert.ok(names.has("Supply") && names.has("Debt"), `${b}: Supply route and Debt rail named`);
+  }
+  // A one-holding wheel keeps its name: the Trove.
+  const cdp = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts).view;
+  assert.ok(cdp.stations.some((s) => s.select === "station:position:weth" && s.label && s.name));
 });

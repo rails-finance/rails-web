@@ -1174,6 +1174,7 @@ export function railShapeFrame(
       // wheel's stops are either side of its centre, which is one too.
       const w = wheelOf(s.slot.id);
       const inAccount = w && w.slots.length > 1;
+      const bare = inAccount && (tpl.bareWheels ?? []).includes(w.id);
       const back = !w && tpl.routes.some((r) => r.back === s.slot.id) ? BACK - 6 : 0;
       // Where the name ends at the floor: west of the wheel's rim, and of a
       // route between two of its holdings hugging it; else west of the
@@ -1222,13 +1223,18 @@ export function railShapeFrame(
               : [SX, s.y],
         shape: "pill",
         ...(stops ? { stops } : {}),
-        label: s.slot.label,
-        // Over a split route's upper rail's word where the route comes in.
-        name: {
-          side: "above",
-          at: [nameEnd(s.slot.id) - room, s.y - liftOf(tpl, s.slot.id)],
-          align: "end",
-        },
+        // A bare wheel's holding draws no name: its label is its title.
+        ...(bare
+          ? { label: "", title: s.slot.label }
+          : {
+              label: s.slot.label,
+              // Over a split route's upper rail's word where the route comes in.
+              name: {
+                side: "above" as const,
+                at: [nameEnd(s.slot.id) - room, s.y - liftOf(tpl, s.slot.id)] as Pt,
+                align: "end" as const,
+              },
+            }),
         ...(idle ? { idle: true as const } : {}),
       });
     }
