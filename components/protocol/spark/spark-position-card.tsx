@@ -395,10 +395,10 @@ function interestRow(
   if (usd == null || usd < 0.01) return null;
   return {
     id: side === "supply" ? "supply-interest" : "borrow-interest",
-    label: side === "supply" ? "Supply interest" : "Borrow interest",
+    label: side === "supply" ? "Interest earned" : "Interest charged",
     sub: since != null ? `since ${formatDate(since)}` : undefined,
     value: <Prov info={sparkInterestCaptionProv(side)}>{formatCompactUsd(usd)}</Prov>,
-    tip: `The ${side === "supply" ? "supply" : "borrow"} interest added since the balance last started from zero; lifetime interest is in the Lifetime flows panel.`,
+    tip: `The interest ${side === "supply" ? "earned" : "charged"} since the balance last started from zero; lifetime interest is in the Lifetime flows panel.`,
   };
 }
 
