@@ -11,6 +11,7 @@ import type { PositionCardMetaProps } from "@/components/shared/position-card-me
 import type { PositionCardDetailSlots, PositionCardHead, PositionCardStatus } from "@/components/shared/position-card";
 import type { PositionName } from "@/lib/shared/position-name";
 import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
+import type { FirstViewHistoryKind } from "@/lib/shared/ui-grammar";
 
 /** The headline row is the glance and a two-column pair of headlines; a
  *  family with no glance still draws two. */
@@ -93,6 +94,32 @@ export interface FirstViewFigure {
   label: string;
   tip?: string;
   value: ReactNode;
+  /** The value as the summary says it (an echo of its receipt); absent,
+   *  `value`. */
+  said?: ReactNode;
+}
+
+/** One fact of a position's history, for the summary. */
+export interface FirstViewHistoryFact {
+  kind: FirstViewHistoryKind;
+  /** False leaves the fact out: a count or a sum of nothing. */
+  present: boolean;
+  /** The fact as the clause that opens its sentence, with no full stop. */
+  said: ReactNode;
+  /** The fact as a clause after another in its sentence ("changed its rate
+   *  5 times"); absent, `said`. */
+  joined?: ReactNode;
+}
+
+/** A position's history, said before its today's values: the facts the
+ *  shell orders and joins (`FIRST_VIEW_HISTORY_ORDER`), then the close.
+ *  The opening fact names the position; the others and the close say
+ *  "it". */
+export interface FirstViewHistory {
+  facts: FirstViewHistoryFact[];
+  /** Today's values (`FirstViewSummary` with `following`), or how and when
+   *  the position ended. */
+  close: ReactNode;
 }
 
 /** The info bar under the headline: the read's block and the price strip at
@@ -120,6 +147,9 @@ export interface FirstViewSlots {
   /** The family's own summary, in place of the shared one
    *  (`FirstViewSummary`); absent, the shared one. */
   summary?: ReactNode;
+  /** The position's history, told in the summary's place before its
+   *  close; absent, `summary` or the shared one. */
+  history?: FirstViewHistory;
   /** Up to four. */
   figures: FirstViewFigure[];
   /** A line under the summary (the Trove's "Against holding"). */

@@ -1,0 +1,245 @@
+// A Trove's history in its first view's summary: the facts
+// (lib/liquity-v2/trove-history.ts), the shared order that settles them into
+// sentences with the empty ones left out (components/shared/first-view/history.ts
+// over FIRST_VIEW_HISTORY_ORDER), and the paragraph TroveFirstView draws over the
+// four trove-page fixtures. The view is bundled with tsx's esbuild into a
+// temporary module under node_modules/.cache, as liquity-v1-closed-life-pane.test.mjs does.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { yamlContent } from "./dom-harness.mjs";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+import { troveHistory } from "../../lib/liquity-v2/trove-history.ts";
+import { historySentences } from "../../components/shared/first-view/history.ts";
+import { FIRST_VIEW_HISTORY_ORDER } from "../../lib/shared/ui-grammar.ts";
+
+registerAppResolver();
+const { calculateEconomicsFromEvents, isLiquityMinimal } = await import("../../lib/liquity/economics.ts");
+
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const fixture = (name) => {
+  const d = JSON.parse(readFileSync(join(ROOT, `scripts/fixtures/liquity-v2-trove-page/${name}.json`), "utf8"));
+  return { ...d, trove: Array.isArray(d.troves.data) ? d.troves.data[0] : d.troves.data };
+};
+
+/** The history as TroveFirstView builds it, from a fixture's answer. */
+const historyOf = ({ trove, timeline }, debtNow = trove.status === "open" ? trove.debt.current : 0) =>
+  troveHistory({
+    events: timeline.events.filter(isLiquityMinimal),
+    econ: calculateEconomicsFromEvents(timeline.events),
+    peak: { coll: trove.collateral.peakAmount, debt: trove.debt.peak },
+    redemptionCount: trove.activity.redemptionCount,
+    debtNow,
+  });
+
+/** The facts as the summary hands them to the shared order. */
+const factsOf = (h) => [
+  { kind: "opened", present: true },
+  { kind: "peak", present: h.peak.present },
+  { kind: "redeemed", present: h.redeemed.present },
+  { kind: "interest", present: h.interest.present },
+  { kind: "rate-changes", present: h.rateChanges.present },
+  { kind: "delegate-joins", present: h.delegateJoins.present },
+];
+const kinds = (facts) => historySentences(facts, FIRST_VIEW_HISTORY_ORDER).map((s) => s.map((f) => f.kind));
+
+test("sample: five rate changes and no redemptions, so no redemption sentence", () => {
+  const h = historyOf(fixture("sample"));
+  assert.equal(h.opened.coll, 1);
+  assert.equal(h.opened.debt, 2001.38);
+  assert.equal(h.rateChanges.count, 5);
+  assert.equal(h.redeemed.present, false);
+  assert.equal(h.delegateJoins.present, false);
+  assert.deepEqual(kinds(factsOf(h)), [["opened"], ["peak"], ["interest", "rate-changes"]]);
+});
+
+test("liquidated: the same history, its interest the closed figure's", () => {
+  const f = fixture("liquidated");
+  const h = historyOf(f);
+  const econ = calculateEconomicsFromEvents(f.timeline.events);
+  assert.equal(h.interest.amount, econ.costs.totalInterestPaid + econ.costs.totalUpfrontFees);
+  assert.deepEqual(kinds(factsOf(h)), [["opened"], ["peak"], ["interest", "rate-changes"]]);
+});
+
+test("the order is the constant's, whatever order the facts come in", () => {
+  const facts = [
+    { kind: "delegate-joins", present: true },
+    { kind: "redeemed", present: true },
+    { kind: "rate-changes", present: true },
+    { kind: "opened", present: true },
+    { kind: "interest", present: true },
+    { kind: "peak", present: true },
+  ];
+  assert.deepEqual(kinds(facts), [["opened"], ["peak"], ["redeemed"], ["interest", "rate-changes", "delegate-joins"]]);
+});
+
+test("a fact with nothing to say is left out, and a sentence with no fact goes", () => {
+  const facts = [
+    { kind: "opened", present: true },
+    { kind: "peak", present: false },
+    { kind: "redeemed", present: false },
+    { kind: "interest", present: false },
+    { kind: "rate-changes", present: true },
+  ];
+  assert.deepEqual(kinds(facts), [["opened"], ["rate-changes"]]);
+});
+
+// A small Trove of its own: open, a delegate join, a redemption.
+const ev = (timestamp, operation, debt, coll) => ({
+  timestamp,
+  context: { protocol: "liquity-v2-troves", data: { operation, stateAfter: { debt, coll } } },
+});
+const ECON = {
+  position: { totalBorrowed: 1000, totalRepaid: 0 },
+  costs: { totalUpfrontFees: 2 },
+  redemption: { totalDebtCleared: 300 },
+  liquidation: null,
+};
+
+test("counts, a redemption, and peaks that are the opening's", () => {
+  const h = troveHistory({
+    events: [
+      ev(1, "openTrove", 1002, 1),
+      ev(2, "setInterestBatchManager", 1002, 1),
+      ev(3, "redeemCollateral", 720, 0.9),
+    ],
+    econ: ECON,
+    peak: { coll: 1, debt: 1002 },
+    redemptionCount: 1,
+    debtNow: 720,
+  });
+  assert.equal(h.peak.present, false);
+  assert.deepEqual([h.redeemed.count, h.redeemed.debtCleared, h.redeemed.present], [1, 300, true]);
+  assert.equal(h.rateChanges.present, false);
+  assert.deepEqual([h.delegateJoins.count, h.delegateJoins.present], [1, true]);
+  // 720 owed + 300 redeemed − 1,000 borrowed − 2 upfront = 18 of interest, + 2 upfront.
+  assert.equal(h.interest.amount, 20);
+  assert.deepEqual(kinds(factsOf(h)), [["opened"], ["redeemed"], ["interest", "delegate-joins"]]);
+});
+
+test("an opening inside a batch counts as a delegate join", () => {
+  const h = troveHistory({
+    events: [ev(1, "openTroveAndJoinBatch", 1002, 1)],
+    econ: { ...ECON, redemption: null },
+    peak: { coll: 1, debt: 1002 },
+    redemptionCount: 0,
+    debtNow: 1002,
+  });
+  assert.equal(h.delegateJoins.count, 1);
+  assert.equal(h.redeemed.present, false);
+});
+
+test("no history without the lifetime figures or the opening event", () => {
+  const input = { econ: ECON, peak: { coll: 1, debt: 1 }, redemptionCount: 0, debtNow: 0 };
+  assert.equal(troveHistory({ ...input, events: [ev(2, "adjustTrove", 1, 1)] }), null);
+  assert.equal(troveHistory({ ...input, econ: null, events: [ev(1, "openTrove", 1, 1)] }), null);
+});
+
+// ── The paragraph TroveFirstView draws ──
+
+const require = createRequire(import.meta.url);
+const esbuild = createRequire(require.resolve("tsx"))("esbuild");
+mkdirSync(join(ROOT, "node_modules/.cache"), { recursive: true });
+const dir = mkdtempSync(join(ROOT, "node_modules/.cache/trove-history-"));
+const out = join(dir, "view.mjs");
+let React, renderToStaticMarkup, TroveFirstView;
+try {
+  await esbuild.build({
+    entryPoints: [join(ROOT, "components/trove/TroveFirstView.tsx")],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    jsx: "automatic",
+    outfile: out,
+    tsconfig: join(ROOT, "tsconfig.json"),
+    packages: "external",
+    plugins: [
+      yamlContent,
+      {
+        name: "next-subpaths",
+        setup: (b) => b.onResolve({ filter: /^next\/[a-z-]+$/ }, (a) => ({ path: `${a.path}.js`, external: true })),
+      },
+    ],
+    logLevel: "silent",
+  });
+  React = await import("react");
+  ({ renderToStaticMarkup } = await import("react-dom/server"));
+  ({ TroveFirstView } = await import(pathToFileURL(out).href));
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+/** The summary's markup for a fixture: its text, and its count of receipts. */
+const summaryOf = (name, whole = true) => {
+  const f = fixture(name);
+  const html = renderToStaticMarkup(
+    React.createElement(TroveFirstView, {
+      trove: f.trove,
+      prices: f.prices.data,
+      priceAssets: [],
+      menu: null,
+      flowTimeline: null,
+      readBlock: null,
+      events: f.timeline.events,
+      whole,
+      map: React.createElement("i"),
+      mapHref: null,
+    }),
+  );
+  const p = html.match(/data-first-view-summary="">(.*?)<\/p>/)[1];
+  return { text: p.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'"), html: p };
+};
+
+const OPENED =
+  "This Trove on Liquity V2 (WETH branch) opened on 23 Aug 2025 with 1.00 WETH of collateral and 2.0K BOLD of debt.";
+const PEAK = "It peaked at 193.63 WETH of collateral and 190.1K BOLD of debt.";
+
+test("an open Trove's history ends on today's values", () => {
+  assert.equal(
+    summaryOf("sample").text,
+    `${OPENED} ${PEAK} It has been charged 7.6K BOLD of interest and changed its interest rate 5 times. ` +
+      "Today it holds 133.13 WETH of collateral and 97.0K BOLD of debt; its LTV is 49.6% and its interest rate is 5.2%.",
+  );
+  assert.equal(
+    summaryOf("sample2").text,
+    "This Trove on Liquity V2 (WETH branch) opened on 19 Nov 2026 with 20.38 WETH of collateral and 26.8K BOLD of debt. " +
+      "It peaked at 25.76 WETH of collateral and 26.9K BOLD of debt. " +
+      "It has been charged 164.41 BOLD of interest and changed its interest rate 4 times. " +
+      "Today it holds 25.76 WETH of collateral and 26.9K BOLD of debt; its LTV is 70.7% and its interest rate is 0.5%.",
+  );
+});
+
+test("a closed Trove's history ends on how and when it ended", () => {
+  assert.equal(
+    summaryOf("closed").text,
+    `${OPENED} ${PEAK} It was charged 7.6K BOLD of interest and changed its interest rate 5 times. It closed on 16 Dec 2026.`,
+  );
+  assert.equal(
+    summaryOf("liquidated").text,
+    `${OPENED} ${PEAK} It was charged 7.6K BOLD of interest and changed its interest rate 5 times. ` +
+      "It was liquidated on 16 Dec 2026, which cleared 97.0K BOLD of debt and took 128.91 WETH of collateral, " +
+      "leaving 4.22 WETH for the owner to claim.",
+  );
+});
+
+test("every figure in the paragraph is a receipt", () => {
+  for (const name of ["sample", "liquidated"]) {
+    const { html } = summaryOf(name);
+    // Each <Prov> draws one span; the words between them hold no digit but
+    // the protocol's name.
+    const bare = html.replace(/<span[^>]*>.*?<\/span>/g, "").replace(/<[^>]+>/g, "");
+    assert.equal((html.match(/data-prov-covered/g) ?? []).length, 11, name);
+    assert.doesNotMatch(bare.replace("Liquity V2", ""), /\d/, bare);
+  }
+});
+
+test("without the whole history, the summary is today's", () => {
+  assert.equal(
+    summaryOf("sample", false).text,
+    "This Trove on Liquity V2 (WETH branch) holds 133.13 WETH of collateral and 97.0K BOLD of debt. Its LTV is 49.6% and its interest rate is 5.2%.",
+  );
+});
