@@ -882,6 +882,11 @@ body {
     .group-range-hi {
       top: calc(var(--node-y) - 10px);
     }
+    /* The date is wider than the number column: it ends at the column's
+       right edge and runs left, inside the row. */
+    .spine-num:has([data-spine-phone-date]) {
+      justify-content: flex-end;
+    }
     .group-bracket {
       top: calc(var(--node-y) - 3.5px);
     }
