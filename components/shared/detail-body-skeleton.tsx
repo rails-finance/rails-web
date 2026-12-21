@@ -79,6 +79,19 @@ export const EVENT_BARS = (
   </div>
 );
 
+/** The card's placeholder alone, in the card slot while a page that drew its
+ *  timeline still reads the position's row (`PositionsLegSlot`). */
+export function DetailCardSkeleton() {
+  const { sizes } = useSkeletonSizes();
+  return (
+    <div aria-busy="true" data-positions-leg="pending">
+      <LozengeRow>
+        <SkeletonBlock height={sizes["detail-card"]} bars={CARD_BARS} />
+      </LozengeRow>
+    </div>
+  );
+}
+
 export function DetailBodySkeleton() {
   const { sizes } = useSkeletonSizes();
   return (

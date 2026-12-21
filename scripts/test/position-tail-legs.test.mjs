@@ -1,4 +1,4 @@
-// The position tail's legs (rails-ops TO-DO-ui-jobs.md item 1069): a failed
+// The position tail's legs (lib/shared/position-tail-page-data.ts): a failed
 // positions read beside a timeline that answered seeds the timeline and says
 // the positions leg is missing; a failed timeline seeds nothing, so no summary
 // stands beside it.
@@ -163,4 +163,34 @@ test("a seeded timeline is not read again when only the positions leg is missing
   assert.deepEqual(got.positions, { data: [{ id: "p" }] });
   assert.equal(got.timeline, undefined);
   assert.deepEqual(got.failed, { positions: false, timeline: false });
+});
+
+test("both client legs rejecting leave both to read again", async () => {
+  const got = await readTailLegs({ positions: true, timeline: true }, { positions: fail("p"), timeline: fail("t") });
+  assert.equal(got.positions, undefined);
+  assert.equal(got.timeline, undefined);
+  assert.deepEqual(got.failed, { positions: true, timeline: true });
+  assert.equal(got.errors.length, 2);
+});
+
+test("a rejected timeline leg on the client keeps the positions it read", async () => {
+  const got = await readTailLegs(
+    { positions: true, timeline: true },
+    { positions: ok({ data: [] }), timeline: fail("t") },
+  );
+  assert.deepEqual(got.positions, { data: [] });
+  assert.equal(got.timeline, undefined);
+  assert.deepEqual(got.failed, { positions: false, timeline: true });
+});
+
+const { positionsLegBefore, positionsLegAfter } = await import(ROOT + "lib/shared/position-tail-legs.ts");
+
+test("the card slot draws a skeleton or the notice for the positions leg alone", () => {
+  assert.equal(positionsLegBefore({ positions: true, timeline: false }), "pending");
+  assert.equal(positionsLegBefore({ positions: true, timeline: true }), "ready");
+  assert.equal(positionsLegBefore({ positions: false, timeline: false }), "ready");
+  assert.equal(positionsLegAfter({ positions: true, timeline: false }), "failed");
+  // The timeline's own notice covers a read where both failed.
+  assert.equal(positionsLegAfter({ positions: true, timeline: true }), "ready");
+  assert.equal(positionsLegAfter({ positions: false, timeline: true }), "ready");
 });

@@ -1,8 +1,8 @@
-// The client half of a position page's tail, read by leg (rails-ops
-// TO-DO-ui-jobs.md item 1069): the server seeds the timeline and the positions
-// row apart (lib/shared/position-tail-page-data.ts, `positionsFailed`), and the
-// view reads only the legs it was not given, each on its own, so one failing
-// does not drop the other. Pure, and imports nothing through `@/`.
+// The client half of a position page's tail, read by leg: the server seeds the
+// timeline and the positions row apart (lib/shared/position-tail-page-data.ts,
+// `positionsFailed`), and the view reads only the legs it was not given, each
+// on its own, so one failing does not drop the other. Pure, and imports
+// nothing through `@/`.
 
 /** The legs a view still has to read. */
 export interface TailLegs {
@@ -35,4 +35,21 @@ export async function readTailLegs<P, T>(
     failed: { positions: p.status === "rejected", timeline: t.status === "rejected" },
     errors: [p, t].filter((r): r is PromiseRejectedResult => r.status === "rejected").map((r) => r.reason),
   };
+}
+
+/** What the card slot draws for the positions leg (`PositionsLegSlot`):
+ *  nothing, a card skeleton while that leg alone is read, or the index notice
+ *  with Retry where it alone failed. Where the timeline failed too, its own
+ *  notice says so and the slot stays empty. */
+export type PositionsLegStatus = "ready" | "pending" | "failed";
+
+/** The slot's state as a read of `need` starts. Where the timeline is read
+ *  too, the body's skeleton stands for both. */
+export function positionsLegBefore(need: TailLegs): PositionsLegStatus {
+  return need.positions && !need.timeline ? "pending" : "ready";
+}
+
+/** The slot's state once a read settles, from the legs that failed. */
+export function positionsLegAfter(failed: TailLegs): PositionsLegStatus {
+  return failed.positions && !failed.timeline ? "failed" : "ready";
 }
