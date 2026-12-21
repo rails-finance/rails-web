@@ -170,6 +170,13 @@ export function forkRunDebtNote(netCount: number): string {
   return `Each redemption counts the debt its TroveOperation log says it cleared (debtFromOperation).${clause ? ` ${clause}` : ""}`;
 }
 
+/** The note on a served redemption folder's debt-cleared pair, from the
+ *  index's count of members with no TroveOperation (`netCount`). A server that
+ *  sends no count gives the pair no note. */
+export function forkFolderLegNote(leg: { asset: string; netCount?: number }): string | undefined {
+  return leg.asset === "debt" && leg.netCount != null ? forkRunDebtNote(leg.netCount) : undefined;
+}
+
 export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   // The deployment's documented terms (decision 0065).
   const terms = liquityFamilyTerms(cfg.protocolName);

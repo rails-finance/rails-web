@@ -21,7 +21,7 @@
 // deltas include upfront fees and interest applied at each touch (the
 // V2-family anatomy); the receipts and the note say so.
 
-import { forkCollMove, forkDebtMove } from "@/lib/shared/liquity-fork-ops";
+import { addServedDebtNet, forkCollMove, forkDebtMove, type ForkDebtNet } from "@/lib/shared/liquity-fork-ops";
 import type { BasedollarTroveView } from "@/components/protocol/basedollar/basedollar-position-card";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isBasedollarEvent } from "@/lib/shared/types/event-shape";
@@ -54,10 +54,9 @@ interface TroveFlows {
   /** Redemptions whose price did not load; any makes collRedeemedUsd partial. */
   redemptionsUnpriced: number;
   /** Per debt flow, the events whose debt is the net change because no
-   *  TroveOperation matched them (forkDebtMove's fallback), counted over the
-   *  replayed events only; `windowed` marks a merged total whose summed
-   *  history the index added without such a count. */
-  debtNet: { borrowed: number; repaid: number; liquidated: number; redeemed: number; windowed: boolean };
+   *  TroveOperation matched them: the replayed events', plus the index's
+   *  count for the history it summed (`addServedDebtNet`). */
+  debtNet: ForkDebtNet;
 }
 
 /** The TroveFlows fields that are summed legs. */
@@ -147,7 +146,6 @@ export function basedollarLifetimeWithOpening(
   // below the cut, the events and the folders above it).
   if (!opening && (folders?.length ?? 0) === 0) return undefined;
   const f = replayLifetime(events);
-  f.debtNet.windowed = true;
   let openingRedeemed = 0;
   let openingValued = false;
   for (const bucket of mergeFlowBuckets(opening?.flows, folderFlows(folders))) {
@@ -156,6 +154,7 @@ export function basedollarLifetimeWithOpening(
       const value = scaleBaseUnits(raw, bucket.decimals);
       if (value == null) return undefined;
       f[leg as FlowLeg] += value;
+      addServedDebtNet(f.debtNet, bucket, leg);
       if (leg === "collRedeemed") openingRedeemed += value;
       if (leg === "collRedeemedUsd" || leg === "redemptionsUnpriced") openingValued = true;
     }

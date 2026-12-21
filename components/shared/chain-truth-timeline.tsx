@@ -750,7 +750,7 @@ function ServedFolderRow({
     <TimelineRunCard
       count={folder.count}
       memberNoun={entry.memberNoun}
-      aggregates={folderAggregates(folder)}
+      aggregates={folderAggregates(folder, entry.legNote)}
       tone={entry.tone}
       spineIcon={entry.spineIcon}
       // A shape run's label is its kind word too (the phone caption's).

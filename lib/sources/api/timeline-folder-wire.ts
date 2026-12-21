@@ -28,7 +28,7 @@ import type {
   ServedFolderOutlier,
   FolderAssetKeyKind,
 } from "@/lib/shared/timeline-folder";
-import type { OpeningBucket, OpeningFlowBucket } from "@/lib/shared/timeline-opening-balance";
+import { mergeNetCounts, type OpeningBucket, type OpeningFlowBucket } from "@/lib/shared/timeline-opening-balance";
 
 /** One leg exactly as rails-server sends it — no symbol, no decimals. */
 export interface UpstreamFolderLeg {
@@ -37,6 +37,10 @@ export interface UpstreamFolderLeg {
   assetKeyKind: FolderAssetKeyKind;
   amount: string;
   count: number;
+  /** How many of `count` the index summed at the net change because the act's
+   *  move was not recorded. Absent from a server that predates it and on
+   *  a leg whose family counts none. */
+  netCount?: number;
   provWhat: string;
 }
 
@@ -50,6 +54,8 @@ export interface UpstreamFolderFlowBucket {
   decimals: number | null;
   epoch: number | null;
   legs: Record<string, string>;
+  /** Per leg, the rows summed at the net change; see `OpeningFlowBucket`. */
+  netCounts?: Record<string, number>;
 }
 
 /** One folder exactly as rails-server sends it. `id` is response-scoped. */
@@ -164,6 +170,7 @@ function resolveLeg(leg: UpstreamFolderLeg, resolve: FolderAssetResolver): Serve
     assetKeyKind: leg.assetKeyKind,
     amount: leg.amount,
     count: leg.count,
+    ...(leg.netCount != null ? { netCount: leg.netCount } : {}),
     provWhat: leg.provWhat,
     // A key that is not a token address IS the page's own vocabulary already
     // (a market key, a pool key, one leg of a fixed pair), exactly as the
@@ -205,9 +212,11 @@ function resolveFlows(buckets: UpstreamFolderFlowBucket[], resolve: FolderAssetR
         decimals: bucket.decimals ?? resolve.decimals(raw) ?? null,
         epoch: bucket.epoch,
         legs: { ...bucket.legs },
+        ...(bucket.netCounts ? { netCounts: { ...bucket.netCounts } } : {}),
       });
       continue;
     }
+    mergeNetCounts(cur, bucket);
     for (const [leg, amount] of Object.entries(bucket.legs)) {
       cur.legs[leg] = (BigInt(cur.legs[leg] ?? "0") + BigInt(amount)).toString();
     }

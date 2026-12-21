@@ -77,6 +77,10 @@ export interface ServedFolderLeg {
   amount: string;
   /** How many members contributed to THIS leg. */
   count: number;
+  /** How many of those members the index summed at the net change because
+   *  the act's move was not recorded. Absent: unknown, or a leg whose
+   *  family counts none. */
+  netCount?: number;
   provWhat: string;
   /** Resolved by the `/timeline` proxy through the rows' own resolver. This is
    *  the key the asset filter counts and hides by, so it is the name the ROWS
@@ -365,6 +369,9 @@ export interface FolderRegisterEntry {
   /** A muted line at the left of the opened card's sheet controls (a
    *  delegate run's rate move). */
   sheetLead?: ReactNode;
+  /** A sentence a pair's Σ receipt adds (`RunAggregate.provNote`), where the
+   *  family's sum has a rule the reader needs. */
+  legNote?: (leg: ServedFolderLeg) => string | undefined;
 }
 
 /** One family's whole folder register: served kind → how it draws. */
@@ -380,7 +387,7 @@ export type ServedFolderRegister = (folder: ServedFolder) => FolderRegisterEntry
  * stated as nothing. The count rides the pair (`RunAggregate.count`), which is
  * the same mini-pill a client-grouped folder already wears.
  */
-export function legAsAggregate(leg: ServedFolderLeg): RunAggregate | null {
+export function legAsAggregate(leg: ServedFolderLeg, note?: string): RunAggregate | null {
   const shown = leg.displaySymbol ?? leg.symbol;
   if (!shown) return null;
   const value = scaleBaseUnits(leg.amount, leg.decimals);
@@ -391,6 +398,7 @@ export function legAsAggregate(leg: ServedFolderLeg): RunAggregate | null {
     symbol: shown,
     ...(leg.displaySymbol && leg.symbol ? { iconSymbol: leg.symbol } : {}),
     provWhat: leg.provWhat,
+    ...(note ? { provNote: note } : {}),
     count: leg.count,
   };
 }
@@ -399,10 +407,10 @@ export function legAsAggregate(leg: ServedFolderLeg): RunAggregate | null {
  *  them — first-seen (verb, asset) order, which is the order `sumBySymbol`
  *  produces client-side, so a served header and a client-grouped one read the
  *  same way. */
-export function folderAggregates(folder: ServedFolder): RunAggregate[] {
+export function folderAggregates(folder: ServedFolder, legNote?: FolderRegisterEntry["legNote"]): RunAggregate[] {
   const out: RunAggregate[] = [];
   for (const leg of folder.legs) {
-    const agg = legAsAggregate(leg);
+    const agg = legAsAggregate(leg, legNote?.(leg));
     if (agg) out.push(agg);
   }
   return out;

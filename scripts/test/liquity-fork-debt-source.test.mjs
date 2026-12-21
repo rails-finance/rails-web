@@ -94,3 +94,56 @@ test("a lifetime debt flow with no fallback names debtFromOperation only", () =>
   assert.equal(repaid.formula, "Σ debtFromOperation over this flow's events");
   assert.doesNotMatch(repaid.via, /else/);
 });
+
+const WHOLE_CLAUSE = /In 1 of these events no TroveOperation matched, so it counts the net change \(after − before\)\./;
+
+test("a windowed lifetime whose fallback is below the cut states the index's count over these events", () => {
+  const { serverOnly } = OUT.windowed;
+  assert.ok(serverOnly, "the redeemed-debt line renders");
+  assert.match(serverOnly.summary, WHOLE_CLAUSE);
+  assert.doesNotMatch(serverOnly.summary, /this page's events/);
+  assert.match(serverOnly.via, /_debtChangeFromOperation, else TroveUpdated deltas/);
+});
+
+test("a windowed lifetime adds the index's count to the page's", () => {
+  const { pageOnly, summed } = OUT.windowed;
+  assert.match(pageOnly.summary, WHOLE_CLAUSE, "a count of 0 below the cut completes the total");
+  assert.match(
+    summed.summary,
+    /In 2 of these events no TroveOperation matched, so they count the net change \(after − before\)\./,
+  );
+});
+
+test("a summary with no count keeps the page-only wording", () => {
+  const { serverOnlyOld, pageOnlyOld } = OUT.windowed;
+  // The fallback below the cut is not known, and the page holds none.
+  assert.doesNotMatch(serverOnlyOld.summary, FALLBACK);
+  assert.match(
+    pageOnlyOld.summary,
+    /In 1 of this page's events no TroveOperation matched, so it counts the net change \(after − before\)\./,
+  );
+});
+
+test("a served redemption folder's debt pair reads the index's count as a client-built run does", () => {
+  const { one, none, old } = OUT.served;
+  const cleared = (aggs) => aggs.find((a) => a.verb === "Cleared");
+  assert.equal(cleared(one).value, 500);
+  assert.equal(cleared(one).provNote, OUT.run.mixed.note, "the note a run with one fallback carries");
+  assert.equal(cleared(none).provNote, OUT.run.matched.note, "the note a run with none carries");
+  assert.equal(cleared(old).provNote, null, "a server that sends no count gives no note");
+  for (const aggs of [one, none, old]) {
+    assert.equal(aggs.find((a) => a.verb === "Reduced").provNote, null, "the collateral pair carries none");
+  }
+});
+
+test("the summary's and the folders' counts add per leg, and a bucket with none leaves the merge unknown", () => {
+  const { both, folderOld, summaryUntouched } = OUT.merged;
+  assert.deepEqual(both.legs, { debtRedeemed: "8", borrowed: "2", repaid: "1" });
+  assert.deepEqual(both.netCounts, { debtRedeemed: 3, borrowed: 0, repaid: 0 });
+  assert.equal(folderOld.netCounts, undefined);
+  assert.deepEqual(
+    summaryUntouched,
+    { debtRedeemed: 1, borrowed: 0 },
+    "the merge copies, so the input keeps its counts",
+  );
+});

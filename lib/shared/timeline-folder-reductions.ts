@@ -28,7 +28,7 @@
 // unscaled, because summing base units and scaling once is strictly more
 // precise than scaling each addend and adding the results.
 
-import type { OpeningBucket, OpeningFlowBucket } from "@/lib/shared/timeline-opening-balance";
+import { mergeNetCounts, type OpeningBucket, type OpeningFlowBucket } from "@/lib/shared/timeline-opening-balance";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 
@@ -57,11 +57,16 @@ export function mergeFlowBuckets(...lists: (readonly OpeningFlowBucket[] | null 
       const id = `${bucket.key} ${bucket.epoch ?? ""}`;
       const cur = merged.get(id);
       if (!cur) {
-        merged.set(id, { ...bucket, legs: { ...bucket.legs } });
+        merged.set(id, {
+          ...bucket,
+          legs: { ...bucket.legs },
+          ...(bucket.netCounts ? { netCounts: { ...bucket.netCounts } } : {}),
+        });
         continue;
       }
       if (cur.decimals == null && bucket.decimals != null) cur.decimals = bucket.decimals;
       if (!cur.sourceKey && bucket.sourceKey) cur.sourceKey = bucket.sourceKey;
+      mergeNetCounts(cur, bucket);
       for (const [leg, amount] of Object.entries(bucket.legs)) {
         cur.legs[leg] = (BigInt(cur.legs[leg] ?? "0") + BigInt(amount)).toString();
       }

@@ -94,6 +94,37 @@ export function forkCollMoveExact(ctx: {
   return decimalSub(ctx.collDelta, redist) ?? undefined;
 }
 
+/** Per lifetime debt flow, the events whose debt is the net change because no
+ *  TroveOperation matched them (forkDebtMove's fallback). `windowed` marks a
+ *  total that holds only the page's events: some summed history arrived
+ *  without its count. */
+export interface ForkDebtNet {
+  borrowed: number;
+  repaid: number;
+  liquidated: number;
+  redeemed: number;
+  windowed: boolean;
+}
+
+/** The index's debt legs, by the ForkDebtNet count each one feeds. */
+const FORK_DEBT_NET_LEG: Record<string, Exclude<keyof ForkDebtNet, "windowed">> = {
+  borrowed: "borrowed",
+  repaid: "repaid",
+  debtLiquidated: "liquidated",
+  debtRedeemed: "redeemed",
+};
+
+/** Add the index's count for one summed leg (`netCounts`, below the cut or
+ *  inside a folder) to the replay's. A debt leg sent without one, from a
+ *  server that predates the count, marks the total `windowed`. */
+export function addServedDebtNet(net: ForkDebtNet, bucket: { netCounts?: Record<string, number> }, leg: string): void {
+  const key = FORK_DEBT_NET_LEG[leg];
+  if (!key) return;
+  const n = bucket.netCounts?.[leg];
+  if (n == null) net.windowed = true;
+  else net[key] += n;
+}
+
 /** A redemption run's totals: the magnitudes of each member's collateral and
  *  debt act, the branch's collateral symbol, and how many members had no
  *  TroveOperation, so their debt is the net change. `is` picks the fork's events. */
