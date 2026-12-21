@@ -703,6 +703,19 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
 }
 
+/** What a hover on `sel` rims as one unit: the part, and for a line the
+ *  rest of what its press lights along it (`railOneLit`). A split route
+ *  takes both rails, their icons and both strands of its flush stretches;
+ *  a rail its icons and its side's strand of those stretches. A station,
+ *  a party, a rate, the address or the protocol's bar is itself. */
+export function railOneUnit(view: RailOneMapView, sel: string): Set<string> {
+  const unit = new Set([sel]);
+  if (![...view.tracks, ...view.lanes].some((l) => l.select === sel)) return unit;
+  for (const s of railOneLit(view, sel)) unit.add(s);
+  for (const i of view.icons ?? []) if (unit.has(i.line)) unit.add(i.select);
+  return unit;
+}
+
 /** A band's centre, where its card moves the map. */
 export const railOneBandCentre = (b: RailOneBand): Pt => [b.box.x + b.box.w / 2, b.box.y + b.box.h / 2];
 

@@ -6,7 +6,7 @@
 // page that draws only the still loads none of the map's gestures, sheets or
 // key. The map draws through the same `Drawing` and `Labels`.
 
-import { Fragment, useEffect, useReducer, useRef } from "react";
+import { Fragment, useEffect, useMemo, useReducer, useRef } from "react";
 import { PREVIEW_MS, PREVIEW_REST, railPreviewStep, railShownSelect } from "@/lib/shared/rail-map/preview";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
@@ -21,6 +21,7 @@ import { railPathD, railStrandPoints, RAIL_CASED, RAIL_STRAND } from "@/lib/shar
 import {
   RAIL_ONE_STATION,
   railOneGround,
+  railOneUnit,
   RAIL_ONE_LANE_BEND,
   RAIL_ONE_LINK_W,
   type RailOneCount,
@@ -299,10 +300,12 @@ export const STILL_CSS = [
 
 /** The rim round a hovered part of a still that presses (Miles, 17 Dec
  *  2026): a line, an interchange or the address's bar outlined in the
- *  page's ink, a fixed width on screen at any zoom. */
+ *  page's ink, a fixed width on screen at any zoom. A route takes it
+ *  through its unit drawn again (`data-one-hover-rim`), and an asset's
+ *  icon with its line. */
 const HOVER_RIM = "calc(1.5px / var(--one-z, 1))";
 const STILL_HOVER_CSS = [
-  `[data-one-still] svg [data-one-part][data-hover] { filter: ${[
+  `[data-one-still] svg :is([data-one-part]:not([data-one-route]), [data-one-hover-rim])[data-hover] { filter: ${[
     [HOVER_RIM, "0"],
     [`calc(-1 * ${HOVER_RIM})`, "0"],
     ["0", HOVER_RIM],
@@ -310,6 +313,7 @@ const STILL_HOVER_CSS = [
   ]
     .map(([x, y]) => `drop-shadow(${x} ${y} 0 var(--foreground))`)
     .join(" ")}; }`,
+  `[data-one-still] [data-one-icon-stop][data-hover] { box-shadow: 0 0 0 1.5px var(--foreground); }`,
 ].join("\n");
 
 /** The ease between one view of a still and the next as a hover previews
@@ -410,20 +414,24 @@ export function RailOneStill({
   const sel = pick?.sel ?? null;
   // The part under the pointer, on a still that presses: its line, its
   // name and its press area share the select, so a hover on any of them
-  // rims the drawn part (`STILL_HOVER_CSS`; Miles, 17 Dec 2026) and,
-  // while nothing is pressed, shows the map as its press would (`on`); a
-  // part a click unpresses previews nothing till the pointer leaves it.
+  // rims the drawn part with the rest of its unit (`railOneUnit`: a split
+  // route's rails, icons and strands; `STILL_HOVER_CSS`; Miles, 17 Dec
+  // 2026) and, while nothing is pressed, shows the map as its press would
+  // (`on`); a part a click unpresses previews nothing till the pointer
+  // leaves it.
   const preview = useRailPreview(sel, pick?.inert);
   const hover = preview.hovered;
+  const unit = useMemo(
+    () => (hover != null && !pick?.inert?.includes(hover) ? railOneUnit(view, hover) : null),
+    [view, hover, pick?.inert],
+  );
   const on = pick ? preview.shown : null;
   const lit = (s: string) =>
     on != null ? s === on || (lights?.(on, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
   const part: PartFn = (s, line) => ({
     "data-one-part": s,
     ...(lit(s) ? { "data-on": "" } : {}),
-    ...((s === hover || (line != null && line === hover)) && hover != null && !pick?.inert?.includes(hover)
-      ? { "data-hover": "" }
-      : {}),
+    ...(unit != null && (unit.has(s) || (line != null && unit.has(line))) ? { "data-hover": "" } : {}),
   });
   const press: PressFn = pick
     ? (s) => ({
@@ -928,6 +936,56 @@ export function Drawing({
       {...tab(s)}
     />
   );
+  // A route's ink: its strands by side, or one line, with its chevrons and
+  // head. Drawn again under a hover's rim (`rim`), it mutes no strand, and
+  // `rim.only` draws one side's strand alone.
+  const trackInk = (t: RailOneMapView["tracks"][number], rim?: { only?: RailStrandSide }) => {
+    const only = rim?.only;
+    const idle = t.look === "idle";
+    // A line from off the map: dashes lengthening into the solid.
+    const dash = t.dotted ? "0.1 9" : t.fades ? FADE_DASH : undefined;
+    const cap = t.dotted ? "round" : "butt";
+    const headInk = idle
+      ? "var(--rail-idle)"
+      : t.strands
+        ? RAIL_ONE_SIDE_INK[t.strands[0].side]
+        : t.holderInk
+          ? "var(--one-holder)"
+          : LOOK_INK.own;
+    const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0]) : t.points;
+    return (
+      <>
+        {t.strands ? (
+          t.strands
+            .filter((s) => only == null || s.side === only)
+            .map((s) => (
+              <path
+                key={s.side}
+                d={railPathD(railStrandPoints(ended, s.offset))}
+                fill="none"
+                stroke={idle ? "var(--rail-idle)" : RAIL_ONE_SIDE_INK[s.side]}
+                strokeDasharray={dash}
+                strokeLinecap={cap}
+                style={{ strokeWidth: `max(${RAIL_STRAND.w}px, calc(${RAIL_STRAND.w}px * var(--one-k)))` }}
+                data-one-strand={s.side}
+                {...(!rim && t.sided && !("data-on" in part(`${t.select}#${s.side}`)) ? { "data-one-dim": "" } : {})}
+              />
+            ))
+        ) : (
+          <path
+            d={railPathD(ended)}
+            fill="none"
+            stroke={t.holderInk && t.look === "own" ? "var(--one-holder)" : LOOK_INK[t.look]}
+            strokeDasharray={dash}
+            strokeLinecap={cap}
+            style={swm(RAIL_STRAND.w)}
+          />
+        )}
+        {only == null && <Chevrons marks={t.chevrons} pair={!!t.strands} />}
+        {only == null && (t.head || t.leaves) && <Head points={t.points} ink={headInk} />}
+      </>
+    );
+  };
   return (
     <svg
       className="absolute inset-0 h-full w-full"
@@ -1067,51 +1125,31 @@ export function Drawing({
         </g>
 
         {/* The address's routes: strands by side, or one line. */}
-        {view.tracks.map((t) => {
-          const idle = t.look === "idle";
-          // A line from off the map: dashes lengthening into the solid.
-          const dash = t.dotted ? "0.1 9" : t.fades ? FADE_DASH : undefined;
-          const cap = t.dotted ? "round" : "butt";
-          const headInk = idle
-            ? "var(--rail-idle)"
-            : t.strands
-              ? RAIL_ONE_SIDE_INK[t.strands[0].side]
-              : t.holderInk
-                ? "var(--one-holder)"
-                : LOOK_INK.own;
-          const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0]) : t.points;
-          return (
-            <g key={t.route} {...part(t.select)} data-one-route={t.route}>
-              {t.strands ? (
-                t.strands.map((s) => (
-                  <path
-                    key={s.side}
-                    d={railPathD(railStrandPoints(ended, s.offset))}
-                    fill="none"
-                    stroke={idle ? "var(--rail-idle)" : RAIL_ONE_SIDE_INK[s.side]}
-                    strokeDasharray={dash}
-                    strokeLinecap={cap}
-                    style={{ strokeWidth: `max(${RAIL_STRAND.w}px, calc(${RAIL_STRAND.w}px * var(--one-k)))` }}
-                    data-one-strand={s.side}
-                    {...(t.sided && !("data-on" in part(`${t.select}#${s.side}`)) ? { "data-one-dim": "" } : {})}
-                  />
-                ))
-              ) : (
-                <path
-                  d={railPathD(ended)}
-                  fill="none"
-                  stroke={t.holderInk && t.look === "own" ? "var(--one-holder)" : LOOK_INK[t.look]}
-                  strokeDasharray={dash}
-                  strokeLinecap={cap}
-                  style={swm(RAIL_STRAND.w)}
-                />
-              )}
-              <Chevrons marks={t.chevrons} pair={!!t.strands} />
-              {(t.head || t.leaves) && <Head points={t.points} ink={headInk} />}
-              {!t.inert && hit(t.points, t.select)}
+        {view.tracks.map((t) => (
+          <g key={t.route} {...part(t.select)} data-one-route={t.route}>
+            {trackInk(t)}
+            {!t.inert && hit(t.points, t.select)}
+          </g>
+        ))}
+
+        {/* A hovered line's unit drawn again under one rim (`railOneUnit`),
+            so the rim runs round a split route's flush stretches and rails
+            as one outline, and round a rail with its strand of those
+            stretches. */}
+        {(() => {
+          const rimmed = view.tracks.flatMap((t) => {
+            if ("data-hover" in part(t.select)) return [trackInk(t, {})];
+            const sides = t.sided ? (t.strands ?? []).filter((s) => "data-hover" in part(`${t.select}#${s.side}`)) : [];
+            return sides.map((s) => trackInk(t, { only: s.side }));
+          });
+          return rimmed.length > 0 ? (
+            <g data-hover="" data-one-hover-rim="" aria-hidden="true" pointerEvents="none">
+              {rimmed.map((r, i) => (
+                <Fragment key={i}>{r}</Fragment>
+              ))}
             </g>
-          );
-        })}
+          ) : null;
+        })()}
 
         {/* The protocol's bar over the address's lines, where they enter
             the protocol: the card's sidebar, its mark and the chain's. */}
