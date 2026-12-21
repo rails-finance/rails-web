@@ -1476,6 +1476,14 @@ export function Labels({
   still?: boolean;
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
+  // On a still each part takes one Tab stop, under its fullest name: a
+  // third party's symbol (its role and what it does) over its line's word,
+  // and a line over the assets' icons on it. The other press stays for the
+  // pointer, hidden from a screen reader.
+  const lined = new Set([...view.tracks, ...view.lanes].map((l) => l.select));
+  const symbolled = new Set(view.parties.map((p) => `party:${p.id}`));
+  const pointer = (sel: string) => ({ "data-one-select": sel, "aria-hidden": "true" as const });
+  const once = (sel: string, other: ReadonlySet<string>) => (still && other.has(sel) ? pointer(sel) : press(sel));
   // The routes Rails does not count, dotted, and every route under a gap:
   // their names say so to a screen reader, as the dots and the key do.
   const uncounted = new Set(view.tracks.filter((t) => t.dotted || view.gap).map((t) => t.select));
@@ -1897,7 +1905,7 @@ export function Labels({
             }`}
             {...part(l.select)}
             data-one-text=""
-            {...press(l.select)}
+            {...once(l.select, symbolled)}
           >
             {l.label}
           </div>
@@ -2034,7 +2042,7 @@ export function Labels({
           className="pointer-events-auto inline-flex cursor-pointer rounded-full"
           aria-label={i.words}
           {...part(i.select, i.line)}
-          {...press(i.select)}
+          {...once(i.select, lined)}
           data-one-icon-stop={i.select}
         >
           {/* Interest's: a dot per asset, named in its sheet (Miles, 12 Dec 2026). */}

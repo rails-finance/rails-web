@@ -2053,3 +2053,17 @@ test("on a still both bars stay at full ink above the veil, at rest and under an
   assert.ok(order("{view.wall && (") < order("{/* The stations, as on the Tube map"));
   assert.ok(order("{view.lanes.map((l) => {") < order("{view.wall && ("));
 });
+
+test("on a still each part takes one Tab stop: a party's symbol over its line's word, a line over its icons", () => {
+  assert.match(
+    DRAWING,
+    /const once = \(sel: string, other: ReadonlySet<string>\) => \(still && other\.has\(sel\) \? pointer\(sel\) : press\(sel\)\);/,
+  );
+  assert.match(DRAWING, /\{\.\.\.once\(l\.select, symbolled\)\}/);
+  assert.match(DRAWING, /\{\.\.\.once\(i\.select, lined\)\}/);
+  // The twin keeps its press for the pointer and is hidden from a screen reader.
+  assert.match(
+    DRAWING,
+    /const pointer = \(sel: string\) => \(\{ "data-one-select": sel, "aria-hidden": "true" as const \}\);/,
+  );
+});
