@@ -591,10 +591,10 @@ export default function CompoundPositionView({
 
           {loading ? (
             <DetailBodySkeleton />
-          ) : view || positionsLeg !== "ready" || compoundEvents.length > 0 ? (
-            // The timeline stands whenever it answered; the card slot waits on
-            // the positions leg, and the "has no position" line below is only
-            // for a positions read that answered with no row.
+          ) : view || positionsLeg !== "ready" ? (
+            // The timeline stands beside the card, or beside the card slot
+            // while the positions leg is read or failed; the "has no position"
+            // line below is for a positions read that answered with no row.
             <>
               {!onEventPage && !view && (
                 <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />

@@ -11,6 +11,7 @@ import {
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import AaveV3PositionDetail from "@/app/(app)/ethereum/aave-v3/[wallet]/position-view";
 import CompoundPositionView from "@/app/(app)/ethereum/compound-v3/[market]/[wallet]/position-view";
+import PwnLoanView from "@/app/(app)/ethereum/pwn/[wallet]/position-view";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
@@ -57,10 +58,13 @@ export function CompoundV3Tree({
   wallet,
   market,
   events,
+  positionsFailed = true,
 }: {
   wallet: string;
   market: string;
   events: BaseActivityEvent[];
+  /** False: the positions read answered, with no row. */
+  positionsFailed?: boolean;
 }) {
   return (
     <Contexts path={`/ethereum/compound-v3/${market}/${wallet}`} params={{ market, wallet }}>
@@ -72,7 +76,34 @@ export function CompoundV3Tree({
         initialCutoffBlock={null}
         initialOpening={null}
         initialGrouped={null}
-        initialPositionsFailed
+        initialPositionsFailed={positionsFailed}
+      />
+    </Contexts>
+  );
+}
+
+/** PWN, its roster answered (`summaries`) or failed (null). */
+export function PwnTree({
+  wallet,
+  loanParam,
+  summaries,
+  events,
+}: {
+  wallet: string;
+  loanParam: string | null;
+  summaries: [] | null;
+  events: BaseActivityEvent[];
+}) {
+  return (
+    <Contexts path={`/ethereum/pwn/${wallet}`} params={{ wallet }}>
+      <PwnLoanView
+        wallet={wallet}
+        loanParam={loanParam}
+        initialSummaries={summaries}
+        initialEvents={events}
+        initialCutoffBlock={null}
+        initialOpening={null}
+        initialPositionsFailed={summaries == null}
       />
     </Contexts>
   );

@@ -304,7 +304,9 @@ export default function LiquityV1TroveView({
   const selected =
     (epochNum != null ? summaries.find((s) => s.epoch === epochNum) : undefined) ??
     [...summaries].sort((a, b) => b.epoch - a.epoch)[0];
-  const selectedEpoch = selected?.epoch ?? null;
+  // Until the roster answers, the ?epoch= param slices the rows on its own.
+  const selectedEpoch =
+    selected?.epoch ?? (positionsLeg !== "ready" && epochNum != null && Number.isFinite(epochNum) ? epochNum : null);
   const view = selected ? viewFromSummary(selected) : null;
 
   // Slice the timeline to the selected life so a closed prior Trove and the current

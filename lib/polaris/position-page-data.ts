@@ -36,12 +36,14 @@ import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions
  * not open at head and holds nothing. A CDP minted seconds ago IS open, so it
  * survives the test on the chain's answer while the index catches up.
  *
- * Both halves must be answers, not failures:
+ * The timeline and the chain must be answers, not failures; the roster need
+ * not be:
  *   • the timeline's 404 (the typed error's status), never a 500 — the shared
  *     loader flattens any thrown timeline into the same empty tail a backend
  *     outage produces, so the status is caught here, before it gets there;
- *   • `fetchPolarisPositionSummary` returning null, which it does only for an
- *     answered-and-empty roster (it THROWS on a failed read);
+ *   • no roster row: `fetchPolarisPositionSummary` returned null (an answered,
+ *     empty roster) or its read failed (`positionsFailed`), and the chain's
+ *     answer decides either way;
  *   • a chain read that is not `chainStale` — the RPC stub sets that flag, and
  *     a stub's zeros must never read as "no such CDP".
  *

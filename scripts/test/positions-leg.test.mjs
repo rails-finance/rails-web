@@ -4,6 +4,8 @@
 // rows are drawn, the card slot above them holds the card's skeleton while
 // the client reads the positions leg, and no "has no position" line stands.
 // Once the client's read fails too, the slot is the index notice with Retry.
+// A positions read that answered with no row keeps the page's empty line, and
+// PWN's `?loan=` slices the rows while its roster is pending.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -50,4 +52,18 @@ test("the card slot, once the client's positions read failed, is the index notic
   assert.match(html, /data-index-down="empty"/);
   assert.match(html, /The index did not answer\./);
   assert.match(html, />Retry<\/button>/);
+});
+
+test("a positions read that answered with no row keeps its line beside rows the timeline answered", () => {
+  assert.match(RAW().compoundV3Empty, /has no .{0,80}position/);
+  assert.doesNotMatch(RAW().compoundV3Empty, /data-positions-leg=/);
+  assert.match(RAW().pwnEmpty, /No loan captured for this wallet\./);
+  assert.doesNotMatch(RAW().pwnEmpty, /data-positions-leg=/);
+});
+
+test("PWN: with the roster pending, ?loan= slices the rows to that loan", () => {
+  const html = RAW().pwnPendingLoan;
+  // Loan 7's two rows of the three; loan 8's is left out.
+  assert.equal(rows(html), 2);
+  assert.match(html, /data-positions-leg="pending"/);
 });

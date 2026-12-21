@@ -253,7 +253,8 @@ export default function PwnLoanView({
   const selected =
     (loanParam ? summaries.find((s) => s.loanId === loanParam) : undefined) ??
     [...summaries].sort((a, b) => (b.createdBlock ?? 0) - (a.createdBlock ?? 0))[0];
-  const selectedLoanId = selected?.loanId ?? null;
+  // Until the roster answers, the ?loan= id slices the rows on its own.
+  const selectedLoanId = selected?.loanId ?? (positionsLeg !== "ready" ? (loanParam ?? null) : null);
 
   // Bundle collateral overlay: when the collateral is the PWN Token Bundler's
   // ERC-1155, resolve what the bundle wrapped — the bundler's own
@@ -552,9 +553,10 @@ export default function PwnLoanView({
 
         {loading ? (
           <DetailBodySkeleton />
-        ) : !view && positionsLeg === "ready" && pwnEvents.length === 0 ? (
+        ) : !view && positionsLeg === "ready" ? (
           // A positions read that answered with no loan, or a timeline that
-          // did not answer; the timeline stands whenever it answered rows.
+          // did not answer; while the positions leg is read or failed, the
+          // timeline stands beside the card slot.
           tailFailed ? (
             <IndexNotice onRetry={() => setTailTry((n) => n + 1)} />
           ) : (
