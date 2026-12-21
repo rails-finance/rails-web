@@ -338,8 +338,9 @@ try {
   );
 
   // ── (f) the export, with prices ───────────────────────────────────────────
-  // The table row is found by its transaction cell (the hash's first ten
-  // characters), not by its number: the export's row order is the page's.
+  // The table row is found by the hash's first ten characters, which its
+  // action's event-page link carries in the event id, not by its number: the
+  // export's row order is the page's.
   // The wire drops `txHash` from a row (it is a segment of the id,
   // `cdp_updated:<hash>:<logIndex>`), so it is read back off the id.
   const hashOf = (e) => e.txHash ?? e.id.split(":")[1];

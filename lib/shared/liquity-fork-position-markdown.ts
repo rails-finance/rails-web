@@ -13,7 +13,7 @@ import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -269,8 +269,8 @@ function timelineTable(
     out.push("_No transaction history available._");
     return out;
   }
-  out.push(`| # | Date | Action | Collateral Δ | ${debtSymbol} Δ | Debt after | Transaction |`);
-  out.push("|---|------|--------|--------------|-----------------|------------|-------------|");
+  out.push(`| # | Date | Action | Collateral Δ | ${debtSymbol} Δ | Debt after |${txHead()}`);
+  out.push(`|---|------|--------|--------------|-----------------|------------|${txRule()}`);
   rows.forEach((e, i) => {
     const d = e.context.data;
     // The fork verbs, prettified: adjustTroveInterestRate → "Adjust trove interest rate".
@@ -280,7 +280,7 @@ function timelineTable(
       return n === 0 ? "—" : `${n > 0 ? "+" : "−"}${amt(Math.abs(n))}`;
     };
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${sign(d.collDelta)} ${d.collateralSymbol} | ${sign(d.debtDelta)} | ${amt(Number(d.debtAfter) || 0)} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${sign(d.collDelta)} ${d.collateralSymbol} | ${sign(d.debtDelta)} | ${amt(Number(d.debtAfter) || 0)} |${txTail(e)}`,
     );
   });
   out.push("");

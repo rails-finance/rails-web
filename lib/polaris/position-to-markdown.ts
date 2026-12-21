@@ -31,7 +31,7 @@ import {
 } from "@/lib/polaris/since-last-touch";
 import { polarisAgainstHolding, againstHoldingText, isAgainstHoldingNone } from "@/lib/polaris/against-holding";
 import { formatPeth } from "@/lib/polaris/figure-format";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   anchorMarketNotes,
   marketNoteHeadline,
@@ -471,10 +471,10 @@ function timelineTable(
     return out;
   }
   out.push(
-    `| # | Date | Action | Collateral after (pETH) | Debt after (${stable}) | Interest charged | PSM share (pETH / ${stable}) | PSM share at block price (${stable}) | Minted to the holder (${stable}) | pETH price at block (${stable}) | Collateral ratio at block | Transaction |`,
+    `| # | Date | Action | Collateral after (pETH) | Debt after (${stable}) | Interest charged | PSM share (pETH / ${stable}) | PSM share at block price (${stable}) | Minted to the holder (${stable}) | pETH price at block (${stable}) | Collateral ratio at block |${txHead()}`,
   );
   out.push(
-    "|---|------|--------|-------------------------|------------------------|------------------|-------------------------------|------------------------------------|----------------------|----------------------------------|---------------------------|-------------|",
+    `|---|------|--------|-------------------------|------------------------|------------------|-------------------------------|------------------------------------|----------------------|----------------------------------|---------------------------|${txRule()}`,
   );
   events.forEach((e, i) => {
     if (!isPolarisEvent(e)) return;
@@ -509,7 +509,7 @@ function timelineTable(
     const ratioAtBlock = cr ? crPct2(cr.pct) : "—";
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
-      `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${e.actionLabel} | ${coll} | ${debt} | ${interest} | ${psm} | ${psmNet} | ${minted} | ${priceAtBlock} | ${ratioAtBlock} | ${txCell(e)}${noted ? ` — ${noted}` : ""} |`,
+      `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel, noted)} | ${coll} | ${debt} | ${interest} | ${psm} | ${psmNet} | ${minted} | ${priceAtBlock} | ${ratioAtBlock} |${txTail(e, noted)}`,
     );
   });
   out.push("");

@@ -17,7 +17,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import type { MorphoPositionView } from "@/components/protocol/morpho/morpho-position-card";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
-import { num, amt, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { oracleAge } from "@/lib/morpho/oracle-age";
 import {
   markdownFirstTimestamp,
@@ -170,13 +170,13 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
   const chainDebt = rows.some((e) => isMorphoEvent(e) && e.context.data.debtAfter != null);
   out.push(
     chainDebt
-      ? "| # | Date | Action | Token | Amount | Collateral after | Debt after | Interest since previous | Transaction |"
-      : "| # | Date | Action | Token | Amount | Collateral after | Borrowed after | Transaction |",
+      ? `| # | Date | Action | Token | Amount | Collateral after | Debt after | Interest since previous |${txHead()}`
+      : `| # | Date | Action | Token | Amount | Collateral after | Borrowed after |${txHead()}`,
   );
   out.push(
     chainDebt
-      ? "|---|------|--------|-------|--------|------------------|------------|-------------------------|-------------|"
-      : "|---|------|--------|-------|--------|------------------|----------------|-------------|",
+      ? `|---|------|--------|-------|--------|------------------|------------|-------------------------|${txRule()}`
+      : `|---|------|--------|-------|--------|------------------|----------------|${txRule()}`,
   );
   rows.forEach((e, i) => {
     if (!isMorphoEvent(e)) return;
@@ -192,7 +192,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
       ? `${fig(d.debtAfter, d.loanSymbol)} | ${d.interestSincePrevious != null ? fig(d.interestSincePrevious, d.loanSymbol) : ""}`
       : fig(d.borrowedAfter, d.loanSymbol);
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${token} | ${amount} | ${fig(d.collateralAfter, d.collateralSymbol)} | ${debtCells} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${token} | ${amount} | ${fig(d.collateralAfter, d.collateralSymbol)} | ${debtCells} |${txTail(e)}`,
     );
   });
   out.push("");

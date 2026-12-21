@@ -14,7 +14,7 @@ import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
 import type { FrankencoinPositionView } from "@/components/protocol/frankencoin/frankencoin-position-card";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import { ppmToPct } from "@/lib/frankencoin/asset-catalog";
-import { num, amt, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -158,8 +158,8 @@ function timelineTable(events: BaseActivityEvent[], sym: string, history: Markdo
     out.push("_No captured history yet — the indexed backend for this explorer is still being built._");
     return out;
   }
-  out.push(`| # | Date | Action | Collateral (${sym}) | Minted (ZCHF) | Liq. price | Transaction |`);
-  out.push("|---|------|--------|--------------------|---------------|-----------|-------------|");
+  out.push(`| # | Date | Action | Collateral (${sym}) | Minted (ZCHF) | Liq. price |${txHead()}`);
+  out.push(`|---|------|--------|--------------------|---------------|-----------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isFrankencoinEvent(e)) return;
     const d = e.context.data;
@@ -167,7 +167,7 @@ function timelineTable(events: BaseActivityEvent[], sym: string, history: Markdo
     const minted = d.minted != null ? amt(parseFloat(d.minted)) : "—";
     const price = d.liqPrice != null ? amt(parseFloat(d.liqPrice)) : "—";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${e.actionLabel} | ${coll} | ${minted} | ${price} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${coll} | ${minted} | ${price} |${txTail(e)}`,
     );
   });
   out.push("");

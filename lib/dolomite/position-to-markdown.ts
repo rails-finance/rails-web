@@ -15,7 +15,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
 import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 import type { DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -211,12 +211,8 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     out.push("_No transaction history available._");
     return out;
   }
-  out.push(
-    "| # | Date | Action | Market | Amount | Balance after | Interest since previous | Par after | Transaction |",
-  );
-  out.push(
-    "|---|------|--------|--------|--------|---------------|-------------------------|-----------|-------------|",
-  );
+  out.push(`| # | Date | Action | Market | Amount | Balance after | Interest since previous | Par after |${txHead()}`);
+  out.push(`|---|------|--------|--------|--------|---------------|-------------------------|-----------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isDolomiteEvent(e)) return;
     const d = e.context.data;
@@ -225,7 +221,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const balanceAfter = d.balanceAfter != null ? amt(parseFloat(d.balanceAfter)) : "—";
     const interest = d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : "";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${e.actionLabel} | ${d.marketSymbol} | ${amount} | ${balanceAfter} | ${interest} | ${parAfter} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${d.marketSymbol} | ${amount} | ${balanceAfter} | ${interest} | ${parAfter} |${txTail(e)}`,
     );
   });
   out.push("");

@@ -7,7 +7,7 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
-import { amt, fmtUtc, num, txCell } from "@/lib/shared/position-markdown";
+import { amt, fmtUtc, num, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -122,8 +122,8 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
     lines.push("_No transaction history available._");
     return lines.join("\n");
   }
-  lines.push("| # | Date | Action | Amount | Collateral after | Debt after | Supplied after | Transaction |");
-  lines.push("|---|------|--------|--------|------------------|------------|----------------|-------------|");
+  lines.push(`| # | Date | Action | Amount | Collateral after | Debt after | Supplied after |${txHead()}`);
+  lines.push(`|---|------|--------|--------|------------------|------------|----------------|${txRule()}`);
   rows.forEach((e, i) => {
     if (!isLidoLendEvent(e)) return;
     const v = lidoLendView(e.context.data, m);
@@ -133,7 +133,7 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
     // The activation steps attached to the action, as its card states them.
     const steps = (e.context.riders ?? []).map((r) => ` ${lidoLendRiderLine(lidoLendView(r.data, m), v.eventType)}`);
     lines.push(
-      `| ${firstIndex + i} | ${utc(e.timestamp)} | ${LIDO_LEND_EVENT_LABEL[v.eventType]}${steps.length ? `.${steps.join("")}` : ""} | ${amount} | ${cell(v.collateralAfter)} | ${cell(v.debtAfter)} | ${cell(v.suppliedAfter)} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${utc(e.timestamp)} | ${actionCell(e, `${LIDO_LEND_EVENT_LABEL[v.eventType]}${steps.length ? `.${steps.join("")}` : ""}`)} | ${amount} | ${cell(v.collateralAfter)} | ${cell(v.debtAfter)} | ${cell(v.suppliedAfter)} |${txTail(e)}`,
     );
   });
   lines.push("");

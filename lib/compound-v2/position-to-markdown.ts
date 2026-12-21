@@ -15,7 +15,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
 import type { CompoundV2PositionView } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { compoundV2HasSeizeShare } from "@/lib/compound-v2/asset-catalog";
 import {
   markdownFirstTimestamp,
@@ -198,10 +198,10 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     return out;
   }
   out.push(
-    "| # | Date | Action | Market | Amount | Supplied after | Interest since previous | cTokens after | Debt after | Transaction |",
+    `| # | Date | Action | Market | Amount | Supplied after | Interest since previous | cTokens after | Debt after |${txHead()}`,
   );
   out.push(
-    "|---|------|--------|--------|--------|----------------|-------------------------|---------------|------------|-------------|",
+    `|---|------|--------|--------|--------|----------------|-------------------------|---------------|------------|${txRule()}`,
   );
   rows.forEach((e, i) => {
     if (!isCompoundV2Event(e)) return;
@@ -221,7 +221,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const supplied = d.supplyAfter != null ? amt(parseFloat(d.supplyAfter)) : "—";
     const interest = d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : "";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${cAfter} | ${debtAfter} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${cAfter} | ${debtAfter} |${txTail(e)}`,
     );
   });
   out.push("");

@@ -41,7 +41,7 @@ import { FX_POOLS } from "@/lib/fx/asset-catalog";
 import { summariseFxDrift, type FxDriftResult } from "@/lib/sources/api/fx-drift";
 import { fxBlockChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { markdownTimelineSlice, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 
 export interface FxPositionMarkdownArgs {
@@ -417,10 +417,10 @@ function timelineTable(
     return { coll: `${who} ${changeCell(change.coll, colSym)}`, debt: `${who} ${changeCell(change.debt, "fxUSD")}` };
   };
   out.push(
-    `| # | Date | Action | Collateral Δ | fxUSD Δ | Collateral after (${colSym}) | Debt after (fxUSD) | Moved since previous | Implied debt after | Transaction |`,
+    `| # | Date | Action | Collateral Δ | fxUSD Δ | Collateral after (${colSym}) | Debt after (fxUSD) | Moved since previous | Implied debt after |${txHead()}`,
   );
   out.push(
-    "|---|------|--------|--------------|---------|-----------------------|--------------------|----------------------|--------------------|-------------|",
+    `|---|------|--------|--------------|---------|-----------------------|--------------------|----------------------|--------------------|${txRule()}`,
   );
   rows.forEach((e, i) => {
     if (!isFxEvent(e)) return;
@@ -492,7 +492,7 @@ function timelineTable(
       }
     }
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${action} | ${colD} | ${debtD} | ${d.collAfter != null ? amt(Number(d.collAfter)) : "—"} | ${d.debtAfter != null ? amt(Number(d.debtAfter)) : "—"} | ${d.debtSincePrevious != null ? sign(d.debtSincePrevious) : ""} | ${impliedCell} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${colD} | ${debtD} | ${d.collAfter != null ? amt(Number(d.collAfter)) : "—"} | ${d.debtAfter != null ? amt(Number(d.debtAfter)) : "—"} | ${d.debtSincePrevious != null ? sign(d.debtSincePrevious) : ""} | ${impliedCell} |${txTail(e)}`,
     );
   });
   out.push("");

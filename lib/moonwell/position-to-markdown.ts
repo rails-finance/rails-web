@@ -15,7 +15,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
 import type { MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
 import {
   markdownFirstTimestamp,
@@ -187,10 +187,10 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     return out;
   }
   out.push(
-    "| # | Date | Action | Market | Amount | Supplied after | Interest since previous | mTokens after | Debt after | Transaction |",
+    `| # | Date | Action | Market | Amount | Supplied after | Interest since previous | mTokens after | Debt after |${txHead()}`,
   );
   out.push(
-    "|---|------|--------|--------|--------|----------------|-------------------------|---------------|------------|-------------|",
+    `|---|------|--------|--------|--------|----------------|-------------------------|---------------|------------|${txRule()}`,
   );
   rows.forEach((e, i) => {
     if (!isMoonwellEvent(e)) return;
@@ -209,7 +209,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const supplied = d.supplyAfter != null ? amt(parseFloat(d.supplyAfter)) : "—";
     const interest = d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : "";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${mAfter} | ${debtAfter} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${mAfter} | ${debtAfter} |${txTail(e)}`,
     );
   });
   out.push("");

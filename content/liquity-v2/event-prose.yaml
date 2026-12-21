@@ -1940,7 +1940,7 @@ templates:
         when: |-
           variant join_batch, manager not known
         text: |-
-          It joined a delegate, which sets its rate.
+          It joined a delegate's batch, which sets its rate.
     order:
       - open.what
       - liq.after

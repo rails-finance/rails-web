@@ -17,7 +17,7 @@ import { NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
 import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
-import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
+import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import {
   markdownFirstTimestamp,
@@ -231,10 +231,10 @@ function timelineTable(
     return out;
   }
   out.push(
-    `| # | Date | Action | ${sym} Δ | ${dsym} debt Δ | ${sym} after | ${dsym} debt after | Interest since previous | Transaction |`,
+    `| # | Date | Action | ${sym} Δ | ${dsym} debt Δ | ${sym} after | ${dsym} debt after | Interest since previous |${txHead()}`,
   );
   out.push(
-    "|---|------|--------|---------|---------|--------------|------------------|-------------------------|-------------|",
+    `|---|------|--------|---------|---------|--------------|------------------|-------------------------|${txRule()}`,
   );
   rows.forEach((e, i) => {
     if (!isMakerDAOEvent(e)) return;
@@ -258,7 +258,7 @@ function timelineTable(
     // A running balance the answer did not carry reads "not loaded".
     const after = (v: string | undefined) => (v == null ? NOT_LOADED_CELL : amt(parseFloat(v)));
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${label} | ${amt(parseFloat(d.dink))} | ${d.debtChange != null ? amt(parseFloat(d.debtChange)) : NOT_LOADED_CELL} | ${after(d.inkAfter)} | ${after(d.debtAfter)} | ${d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : ""} | ${txCell(e)}${noted ? ` — ${noted}` : ""} |`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${amt(parseFloat(d.dink))} | ${d.debtChange != null ? amt(parseFloat(d.debtChange)) : NOT_LOADED_CELL} | ${after(d.inkAfter)} | ${after(d.debtAfter)} | ${d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : ""} |${txTail(e, noted)}`,
     );
   });
   out.push("");
