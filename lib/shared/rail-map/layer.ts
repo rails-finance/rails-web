@@ -4,6 +4,11 @@
 // position page applies its filter in place. Pure, and imports nothing
 // through `@/`.
 
+/** Whether a position page's map opens the full map over the page. Off
+ *  while the full map is refined (Miles, 21 Dec 2026): no control opens it,
+ *  and `?map` leaves the page as it is. One change turns it back on. */
+export const RAIL_LAYER_ON: boolean = false;
+
 /** The query parameter that holds the layer open: `?map`, with no value. */
 export const RAIL_LAYER_PARAM = "map";
 

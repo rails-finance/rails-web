@@ -9,6 +9,7 @@ import Link from "next/link";
 import { type ReactNode, type RefObject } from "react";
 import { Maximize } from "lucide-react";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
+import { RAIL_LAYER_ON } from "@/lib/shared/rail-map/layer";
 import { Tipped } from "@/components/shared/first-view/first-view";
 
 /** The panel heading's height inside the map's, in px
@@ -97,7 +98,9 @@ export function FirstViewMapRow({
       <div className="min-w-0 split:col-start-1 split:row-start-2">
         <div className="relative" data-first-view-map="">
           {drawing}
-          {mapHref && (
+          {/* The round button opens the full map over the page; it goes while
+              that layer is off (`RAIL_LAYER_ON`). */}
+          {mapHref && (!expand || RAIL_LAYER_ON) && (
             <Link
               ref={expand?.ref}
               href={mapHref}

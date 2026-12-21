@@ -16,6 +16,7 @@
 import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
 import { useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
+import { RAIL_LAYER_ON } from "@/lib/shared/rail-map/layer";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { SectionCollapseScript, useSectionCollapse } from "@/components/shared/section-collapse";
 import { DiscChevron } from "@/components/shared/expand-chevron";
@@ -173,6 +174,9 @@ export function PositionMapStrip({
   // A phone keeps the thumbnail: the whole map at its width is too small to read.
   const P = RAIL_STRIP.phone.h;
   const preload = layer?.preload;
+  // A strip whose press opens the layer, while the layer is off
+  // (`RAIL_LAYER_ON`): a picture with no press and no Tab stop.
+  const pictured = layer != null && !RAIL_LAYER_ON;
   const { collapsed, set: setCollapsed, sectionAttrs } = useSectionCollapse(COLLAPSE_KEY);
   const bodyId = `position-map-body-${useId().replace(/:/g, "")}`;
   return (
@@ -202,17 +206,15 @@ export function PositionMapStrip({
             <div className="min-h-0 overflow-hidden">
               <a
                 ref={link}
-                href={href}
+                {...(pictured ? { role: "img" } : { href })}
                 onClick={(e) => {
                   if (!layer || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                   e.preventDefault();
                   show();
                 }}
-                onPointerEnter={preload}
-                onFocus={preload}
-                onTouchStart={preload}
+                {...(pictured ? {} : { onPointerEnter: preload, onFocus: preload, onTouchStart: preload })}
                 aria-label={more > 0 ? `${linkLabel}; ${more} more on the map` : linkLabel}
-                className="group relative block cursor-pointer overflow-hidden rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rail-loop)]"
+                className={`group relative block overflow-hidden rounded-2xl ${pictured ? "" : "cursor-pointer "}focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rail-loop)]`}
                 data-position-map-strip=""
                 data-anatomy={anatomy}
                 data-prov-exempt="a still of the map with no figures; its counts stay on the full map"
