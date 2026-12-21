@@ -2,6 +2,7 @@
 // A7, H5): each explorer whose roster entry names an "assets" sub-page serves
 // it, lists its assets and opens a page for each. Server-rendered HTML read by
 // fetch, no browser: two requests per explorer.
+// Against BASE (dev.rails.finance unless set; lib/host.mjs sends the bypass header).
 // Run against a dev server:  BASE=http://localhost:3031 node scripts/verify/verify-protocol-assets-all.mjs
 //
 // Per explorer:
@@ -18,8 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
-const BASE = process.env.BASE ?? "http://localhost:3000";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 let failures = 0;
@@ -49,7 +50,7 @@ function rosterWithAssets() {
 }
 
 const get = async (p) => {
-  const r = await fetch(`${BASE}${p}`, { redirect: "manual" });
+  const r = await hostFetch(`${BASE}${p}`, { redirect: "manual" });
   return { status: r.status, html: r.status === 200 ? await r.text() : "" };
 };
 const attrs = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
@@ -118,7 +119,7 @@ const readApi = async (p) => {
   if (!apiText.has(p))
     apiText.set(
       p,
-      fetch(`${BASE}${p}`)
+      hostFetch(`${BASE}${p}`)
         .then((r) => (r.ok ? r.text() : ""))
         .then((t) => t.toLowerCase()),
     );
@@ -143,7 +144,7 @@ await Promise.all(
         if (!text.includes(reserve[1])) bad.push(`${id} ${href}: not a reserve of ${api ?? "an unknown market"}`);
         continue;
       }
-      const r = await fetch(`${BASE}${href}`, { redirect: "follow" });
+      const r = await hostFetch(`${BASE}${href}`, { redirect: "follow" });
       const html = r.ok ? await r.text() : "";
       if (r.status !== 200) bad.push(`${id} ${href}: ${r.status}`);
       else if (/data-reserve-missing=""/.test(html)) bad.push(`${id} ${href}: the market's missing state`);
