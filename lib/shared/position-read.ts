@@ -57,6 +57,19 @@ export function positionReadWords(r: PositionRead): { lead: string; tail: string
 export const sameRead = (a: PositionRead | null, b: PositionRead | null): boolean =>
   a === b || (a != null && b != null && a.kind === b.kind && a.block === b.block && a.at === b.at);
 
+/** Which read filled a position card's figures, as the card's frame states it
+ *  (`data-position-basis`, components/shared/position-card.tsx). */
+export type PositionBasis = "chain" | "index";
+
+/** The basis a read's kind states: `index` for the index's head; `chain` for a
+ *  chain read, a read at the latest block, and rails-server's stored copy of a
+ *  chain read (`chainRead(…, stored)`, worded "Stored read at block", never
+ *  "Indexed to block"). No read, no basis. */
+export function positionBasis(kind: PositionReadKind | null | undefined): PositionBasis | undefined {
+  if (kind == null) return undefined;
+  return kind === "index" ? "index" : "chain";
+}
+
 /** A chain read at `block`, timed where `at` (unix seconds or ISO) is given, else untimed. Null with no block. */
 export function chainRead(
   block: number | null | undefined,

@@ -80,6 +80,12 @@ export function PositionReadProvider({
   );
 }
 
+/** The kind of the read the page's figures stand on, the one the stamp
+ *  states; null with no provider or no read. */
+export function usePositionReadKind(): PositionRead["kind"] | null {
+  return useContext(PositionReadContext)?.read?.kind ?? null;
+}
+
 /** A family's live read, once its figures stand on it; null or undefined leaves the stamp as it is. */
 export function useReportPositionRead(read: PositionRead | null | undefined): void {
   const store = useContext(PositionReadContext);
