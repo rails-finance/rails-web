@@ -149,3 +149,13 @@ test("strip: its first-load graph holds the still's drawing and neither map", ()
       assert.ok(!g.has(heavy), `${start} reaches ${heavy}`);
   }
 });
+
+test("layer: one switch turns it off; off, no control opens it and ?map leaves the page", () => {
+  assert.equal(typeof L.RAIL_LAYER_ON, "boolean");
+  const hook = src("components/shared/rail-map/position-map-layer.tsx");
+  assert.match(hook, /const open = RAIL_LAYER_ON && /);
+  assert.match(hook, /if \(!RAIL_LAYER_ON\) return;/);
+  // The first view's round button and the strip's press go with it.
+  assert.match(src("components/shared/first-view/map-row.tsx"), /\(!expand \|\| RAIL_LAYER_ON\)/);
+  assert.match(src("components/shared/rail-map/position-map-strip.tsx"), /layer != null && !RAIL_LAYER_ON/);
+});

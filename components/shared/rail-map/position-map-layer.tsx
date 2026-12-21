@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
-import { railLayerInPlace, railLayerSearch } from "@/lib/shared/rail-map/layer";
+import { RAIL_LAYER_ON, railLayerInPlace, railLayerSearch } from "@/lib/shared/rail-map/layer";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -26,10 +26,11 @@ const CLOSE_EVENT = "rail-map-layer-close";
 const PUSHED = "railMapLayer";
 
 /** Whether the layer is open (`?map`), and its open and close. Focus
- *  returns to `strip` whenever it closes, Back included. */
+ *  returns to `strip` whenever it closes, Back included. While the layer is
+ *  off (`RAIL_LAYER_ON`) it never opens. */
 export function useRailMapLayer(strip: RefObject<HTMLElement | null>, fallback?: RefObject<HTMLElement | null>) {
   const params = useSearchParams();
-  const open = params?.has("map") ?? false;
+  const open = RAIL_LAYER_ON && (params?.has("map") ?? false);
   const was = useRef(open);
   // On close, focus goes back to the strip, or to `fallback` where the strip
   // is put away (inert) and takes no focus: a `?map` link opened on a page
@@ -44,6 +45,7 @@ export function useRailMapLayer(strip: RefObject<HTMLElement | null>, fallback?:
   }, [open, strip, fallback]);
 
   const show = useCallback(() => {
+    if (!RAIL_LAYER_ON) return;
     const { pathname, search, hash } = window.location;
     window.history.pushState({ [PUSHED]: true }, "", `${pathname}${railLayerSearch(search, true)}${hash}`);
   }, []);
