@@ -142,7 +142,8 @@ function Drawn({
     () => new Set([wheel, `station:supply:${market}`, `station:debt:${market}`]),
     [wheel, market],
   );
-  const line = sel;
+  // The protocol's bar stands for all of it: the whole activity listed.
+  const line = sel === "protocol" ? null : sel;
   const [mapH, setMapH] = useState<number | null>(null);
   const all = useMemo(() => (line ? events.filter((e) => aaveLineHas(e.lines, line)) : events), [events, line]);
   const room = firstViewPanelRoom(mapH);

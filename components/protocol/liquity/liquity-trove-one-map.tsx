@@ -71,7 +71,8 @@ function Drawn({
   // back here), its whole activity listed. A pressed line lists its own.
   const [sel, setSel] = useState<string | null>(null);
   const station = `station:position:${one.branch}`;
-  const line = sel;
+  // The protocol's bar stands for all of it: the whole activity listed.
+  const line = sel === "protocol" ? null : sel;
   const layout = useTroveLayout(one);
   // The map's height beside the panel (null stacked): the panel lists as
   // many rows as it holds.

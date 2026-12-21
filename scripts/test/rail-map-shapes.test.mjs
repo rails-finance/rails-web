@@ -1585,6 +1585,18 @@ test("a route into an account's wheel, or either of its rails, lights the wheel 
     assert.ok(cdpLights(sel, "station:position:weth"), `${sel} leaves the Trove unlit`);
 });
 
+test("a press on the protocol's bar lights every line through it and the stations at their ends", () => {
+  const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const lit = railOneLit(cdp, "protocol");
+  for (const s of ["route:borrow:weth", "route:redeem", "route:borrow:weth:collateral", "station:position:weth"])
+    assert.ok(lit.has(s), `${s} stays unlit`);
+  // The wallet's line out of the map does not run through the bar.
+  assert.ok(!lit.has("route:transfers"));
+  assert.ok(!lit.has("holder"));
+  // A map with no protocol's bar lights nothing for it.
+  assert.equal(railOneLit({ ...cdp, wall: undefined }, "protocol").size, 0);
+});
+
 test("a pressed rail lights its side's strand on the shared stretches and mutes the other's; the shared stretch lights both", () => {
   let routes = 0;
   for (const f of RAIL_SHAPE_FIXTURES) {

@@ -607,7 +607,8 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
  *  the address's hub, at those lines' far ends. A chosen third party lights its station. A split
  *  route's rails (`of`) light with their flush stretch, chosen or lit; a sided stretch's
  *  strands (`<select>#<side>`) light with it, and a chosen rail its side's strand alone.
- *  Empty for any other selection. */
+ *  The protocol's bar (`protocol`) lights every line running through it and
+ *  the stations at their ends. Empty for any other selection. */
 export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
   const party = view.parties.find((p) => `party:${p.id}` === sel);
@@ -652,16 +653,38 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
             out.add(`${t.select}#${s.side}`);
     return out;
   };
-  if (own.size === 0) return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
   const ends = new Map<string, string[]>();
   for (const x of view.stations)
     if (x.shape !== "arrow")
       for (const p of x.stops ?? [x.at]) ends.set(key(p), [...(ends.get(key(p)) ?? []), x.select]);
-  for (const h of hub) ends.set(h, [...(ends.get(h) ?? []), "holder"]);
   const lines = [
     ...view.tracks.map((t) => ({ select: t.select, points: t.points })),
     ...view.lanes.map((l) => ({ select: l.select, points: l.points })),
   ];
+  // The protocol's bar: every line running through it, and the stations at
+  // those lines' ends.
+  const wall = sel === "protocol" ? view.wall?.box : undefined;
+  if (wall) {
+    for (const l of lines) {
+      const through = l.points.slice(1).some(([bx, by], i) => {
+        const [ax, ay] = l.points[i];
+        return (
+          ay === by &&
+          by >= wall.y &&
+          by <= wall.y + wall.h &&
+          Math.min(ax, bx) <= wall.x &&
+          Math.max(ax, bx) >= wall.x + wall.w
+        );
+      });
+      if (!through) continue;
+      lit.add(l.select);
+      for (const p of [l.points[0], l.points[l.points.length - 1]]) for (const s of ends.get(key(p)) ?? []) lit.add(s);
+    }
+    for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
+    return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
+  }
+  if (own.size === 0) return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
+  for (const h of hub) ends.set(h, [...(ends.get(h) ?? []), "holder"]);
   for (const l of lines) {
     const a = key(l.points[0]);
     const b = key(l.points[l.points.length - 1]);
