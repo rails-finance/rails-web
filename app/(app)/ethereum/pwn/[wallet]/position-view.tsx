@@ -56,7 +56,8 @@ import type { PwnCollateralReturn, PwnContext } from "@/lib/shared/types/event-s
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { pwnExplorer } from "@/lib/pwn/explorer";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -100,6 +101,8 @@ export default function PwnLoanView({
   // beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // What the window and the roster last said, across rounds: whether the
   // window grain and the page's grain coincide needs both, and a retry may
   // read only one of them.
@@ -136,6 +139,7 @@ export default function PwnLoanView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       // Fetch every loan this wallet is a party to (not limit:1) so ?loan= can
       // resolve to any of them; the timeline carries all the loans' events.
       const got = await readTailLegs(need.current, {
@@ -171,26 +175,34 @@ export default function PwnLoanView({
       // that failed), so each is kept in `seen`.
       const loanScoped = seen.current.cut != null && seen.current.count != null && seen.current.count !== 1;
       let rows = got.timeline;
+      let cleared = false;
       if (loanScoped && (got.positions || got.timeline)) {
         try {
           rows = await fetchPwnTimeline(wallet);
           seen.current.cut = rows.cutoffBlock ?? null;
         } catch (err) {
-          // The window stands as seeded or read, and the retry reads the timeline again.
+          // The window is the wallet's, not this loan's: it is cleared, and the
+          // history slot's notice reads it again on retry.
           got.failed.timeline = true;
           got.errors.push(err);
           rows = undefined;
+          cleared = true;
         }
         if (cancelled) return;
       }
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (rows) {
         setEvents(rows.events ?? []);
         setCutoffBlock(rows.cutoffBlock ?? null);
+      } else if (cleared) {
+        setEvents([]);
+        setCutoffBlock(null);
       }
       if (got.errors.length) {
         console.error("pwn position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -540,7 +552,9 @@ export default function PwnLoanView({
 
         {loading ? (
           <DetailBodySkeleton />
-        ) : !view ? (
+        ) : !view && positionsLeg === "ready" && pwnEvents.length === 0 ? (
+          // A positions read that answered with no loan, or a timeline that
+          // did not answer; the timeline stands whenever it answered rows.
           tailFailed ? (
             <IndexNotice onRetry={() => setTailTry((n) => n + 1)} />
           ) : (
@@ -548,7 +562,10 @@ export default function PwnLoanView({
           )
         ) : (
           <>
-            {!onEventPage && (
+            {!onEventPage && !view && (
+              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+            )}
+            {!onEventPage && view && (
               <>
                 <PwnPositionCard
                   v={view}
@@ -597,17 +614,18 @@ export default function PwnLoanView({
               eventPage={(slot) =>
                 pwnExplorer.eventPage({
                   ...slot,
-                  loanId: view.loanId,
+                  // Without the loan's row, the loan the event names.
+                  loanId: view?.loanId ?? (isPwnEvent(slot.event) ? slot.event.context.data.loanId : ""),
                   wallet,
-                  lender: view.lender ?? null,
-                  borrower: view.borrower ?? null,
+                  lender: view?.lender ?? null,
+                  borrower: view?.borrower ?? null,
                 })
               }
               // A loan past its deadline is not live: no pulsing tip.
-              closed={view.status !== "open" || unclaimed}
+              closed={(view != null && view.status !== "open") || unclaimed}
               tl={tl}
               liveWindow={
-                unclaimed && deadline != null
+                view && unclaimed && deadline != null
                   ? () => (
                       <PwnDeadlinePassedRow
                         deadline={deadline}
@@ -645,6 +663,7 @@ export default function PwnLoanView({
               toolbarLeading={
                 loanState !== "running" &&
                 lifetimeFiguresKnown(historyWindow) &&
+                view != null &&
                 view.createdAt != null &&
                 loanEvents.length > 0 ? (
                   <PwnLoanTenure
@@ -664,7 +683,7 @@ export default function PwnLoanView({
                 ) : (
                   <TimelineActivityHeader
                     events={pwnEvents}
-                    closed={view.status !== "open"}
+                    closed={view != null && view.status !== "open"}
                     firstAt={opening?.firstTimestamp}
                     tenurePending={!lifetimeFiguresKnown(historyWindow)}
                   />

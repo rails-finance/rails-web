@@ -81,7 +81,8 @@ import {
   prefetchFrankencoinEventReads,
   useFrankencoinOpening,
 } from "@/lib/frankencoin/use-event-read";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -120,6 +121,8 @@ export default function FrankencoinPositionView({
   // read failed beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [chain, setChain] = useState<FrankencoinChainResponse | null>(null);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
@@ -174,6 +177,7 @@ export default function FrankencoinPositionView({
     if (!need.current.positions && !need.current.timeline) return;
     let cancelled = false;
     setTailFailed(false);
+    setPositionsLeg(positionsLegBefore(need.current));
     (async () => {
       const got = await readTailLegs(need.current, {
         positions: () => fetchFrankencoinPositions({ position, limit: 1 }),
@@ -181,6 +185,7 @@ export default function FrankencoinPositionView({
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) setSummary(got.positions.data[0] ?? null);
       if (got.timeline) {
         setEvents(got.timeline.events ?? []);
@@ -191,7 +196,8 @@ export default function FrankencoinPositionView({
       if (got.errors.length) {
         console.error("frankencoin detail index fetch failed:", ...got.errors);
         if (got.failed.timeline) setIndexPending(true);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
     })();
     return () => {
@@ -433,6 +439,11 @@ export default function FrankencoinPositionView({
             <FrankencoinPageFactsProvider value={pageFacts}>
               {!onEventPage && (
                 <>
+                  {/* The card reads the chain on its own; the slot says only
+                  that the index's row, its challenge tally, did not answer. */}
+                  {positionsLeg === "failed" && (
+                    <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+                  )}
                   <FrankencoinPositionCard
                     v={view}
                     cloneParent={cloneParent}

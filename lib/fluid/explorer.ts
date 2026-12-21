@@ -15,18 +15,19 @@ const WORDS = {
   position: "Position",
   copy_position: "Copy the position's NFT id",
   owner: "Owner",
-  description: (pair: string, nftId: string, day: string) =>
-    `One transaction from the Fluid ${pair} vault position #${nftId}, on ${day}.`,
+  description: (pair: string | null, nftId: string, day: string) =>
+    `One transaction from the Fluid ${pair ? `${pair} ` : ""}vault position #${nftId}, on ${day}.`,
 };
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export interface FluidEventPageInput extends EventPageSlot {
   nftId: string;
-  /** The vault's pair as the position card names it. */
-  pair: string;
+  /** The vault's pair as the position card names it; null, with `vault`,
+   *  until the position's row is read. */
+  pair: string | null;
   /** The vault contract. */
-  vault: string;
+  vault: string | null;
   /** Null where the read has no owner. */
   owner: string | null;
 }
@@ -60,7 +61,7 @@ export function fluidEventHeading(event: BaseActivityEvent): string {
 }
 
 /** The page's metadata description, also read on the server. */
-export function fluidEventPageDescription(pair: string, nftId: string, timestamp: number): string {
+export function fluidEventPageDescription(pair: string | null, nftId: string, timestamp: number): string {
   return `${WORDS.description(pair, nftId, formatDateLong(timestamp))} ${WORDS.timeline_link}`;
 }
 
@@ -69,7 +70,7 @@ export const fluidExplorer: ExplorerAdapter<FluidEventPageInput> = {
     heading: fluidEventHeading(event),
     title: fluidEventTitle(event),
     facts: [
-      { key: "vault", label: WORDS.vault, value: pair, full: vault },
+      ...(pair && vault ? [{ key: "vault", label: WORDS.vault, value: pair, full: vault }] : []),
       {
         key: "position",
         label: WORDS.position,

@@ -17,7 +17,8 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadAt } from "@/lib/shared/server-head-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { useParams } from "next/navigation";
 import { makerdaoExplorer } from "@/lib/makerdao/explorer";
@@ -203,6 +204,8 @@ export default function MakerVaultDetailView({
   // (`initialSummary` null), unless the server's positions read failed beside
   // it. The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [view, setView] = useState<MakerVaultView | null>(() => mergeView(initialChain, initialSummary));
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
   // The same history as ROWS (decision 0019's evening amendment): the index
@@ -251,6 +254,7 @@ export default function MakerVaultDetailView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       // The [vault] param is a cdp id, or a urn ADDRESS for LockStake engine
       // urns (cdp-less, decision 0013) — the summary lookup must use the
       // matching filter (a non-numeric cdpId is ignored server-side and would
@@ -288,6 +292,7 @@ export default function MakerVaultDetailView({
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) {
         setView(mergeView(got.positions.chain, got.positions.summary));
         setChainState(got.positions.chain);
@@ -299,7 +304,8 @@ export default function MakerVaultDetailView({
       }
       if (got.errors.length) {
         console.error("makerdao position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setChainSettled(true);
       setLoading(false);
@@ -752,6 +758,9 @@ export default function MakerVaultDetailView({
             <DetailBodySkeleton />
           ) : (
             <MakerVaultHistoryProvider value={vaultHistory}>
+              {!onEventPage && !cardView && (
+                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+              )}
               {!onEventPage && cardView && (
                 <MakerVaultCard
                   v={cardView}

@@ -15,7 +15,8 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { useParams } from "next/navigation";
 import { morphoExplorer } from "@/lib/morpho/explorer";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -118,6 +119,8 @@ export default function MorphoPositionView({
   // (`initialPosition` null), unless the server's positions read failed beside
   // it. The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [view, setView] = useState<MorphoPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -157,6 +160,7 @@ export default function MorphoPositionView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       const { market: mkt, user: usr } = splitMorphoPositionId(positionId);
       // The same choice the server half made (`position-page-data.ts`): ONE
       // timeline read, in the shape the URL asked for.
@@ -173,6 +177,7 @@ export default function MorphoPositionView({
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) {
         const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
@@ -184,7 +189,8 @@ export default function MorphoPositionView({
       }
       if (got.errors.length) {
         console.error("morpho position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -536,6 +542,9 @@ export default function MorphoPositionView({
           <DetailBodySkeleton />
         ) : (
           <>
+            {!onEventPage && !liveView && (
+              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+            )}
             {!onEventPage && liveView && (
               <MorphoPositionCard
                 v={

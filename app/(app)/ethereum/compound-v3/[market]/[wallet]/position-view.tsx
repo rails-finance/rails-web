@@ -97,7 +97,8 @@ import type { PositionCardExports } from "@/components/shared/position-card";
 import { compoundExports } from "@/components/protocol/compound/compound-export-menu";
 import { COMPOUND_V3_TERMS } from "@/lib/compound/product";
 import { compoundV3Trail } from "@/components/protocol/compound/compound-v3-trail";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -266,6 +267,8 @@ export default function CompoundPositionView({
   // positions read failed beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The wallet's other positions = the listing filtered to this wallet. The
   // listing's free-text search decodes from the `q` param (BaseListFilters.q →
   // decodeListFilters), so `?q=<wallet>` is what actually pre-fills the search
@@ -320,6 +323,7 @@ export default function CompoundPositionView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       // The same choice the server half made: ONE timeline read, in the
       // shape the URL asked for.
       const asked = servedFoldersEnabled() && !boxAsked;
@@ -337,6 +341,7 @@ export default function CompoundPositionView({
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) setView(got.positions.data[0] ? viewFromSummary(got.positions.data[0]) : null);
       if (got.timeline) {
         const { grouped } = got.timeline;
@@ -347,7 +352,8 @@ export default function CompoundPositionView({
       }
       if (got.errors.length) {
         console.error("compound-v3 position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -580,14 +586,20 @@ export default function CompoundPositionView({
             closed={view != null && view.status !== "open"}
             // The card's ⋮ carries the menu; an event page draws no Tools.
             tools={false}
-            card={!onEventPage && (loading || view != null)}
+            card={!onEventPage && (loading || view != null || positionsLeg !== "ready")}
           />
 
           {loading ? (
             <DetailBodySkeleton />
-          ) : view ? (
+          ) : view || positionsLeg !== "ready" || compoundEvents.length > 0 ? (
+            // The timeline stands whenever it answered; the card slot waits on
+            // the positions leg, and the "has no position" line below is only
+            // for a positions read that answered with no row.
             <>
-              {!onEventPage && (
+              {!onEventPage && !view && (
+                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+              )}
+              {!onEventPage && view && (
                 <Position
                   view={view}
                   events={compoundEvents}
@@ -652,7 +664,7 @@ export default function CompoundPositionView({
                 // card's detail panel open on its first mount.
                 persistKeyPrefix="compound"
                 eventPage={(slot) => compoundExplorer.eventPage({ ...slot, wallet, deployment: "ethereum" })}
-                closed={view.status !== "open"}
+                closed={view != null && view.status !== "open"}
                 tl={tl}
                 runs={COMPOUND_LIQUIDATION_RUNS}
                 folderRegister={COMPOUND_FOLDER_REGISTER}
@@ -664,7 +676,7 @@ export default function CompoundPositionView({
                   <TimelineActivityHeader
                     events={compoundEvents}
                     folders={servedFolders}
-                    closed={view.status !== "open"}
+                    closed={view != null && view.status !== "open"}
                     // When the position actually opened, not when the window does —
                     // otherwise a wallet with ten thousand events reads as days old
                     // because its oldest loaded card is.

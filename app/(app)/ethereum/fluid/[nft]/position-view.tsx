@@ -75,7 +75,8 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -137,6 +138,8 @@ export default function FluidPositionView({
   // (`initialPosition` null), unless the server's positions read failed beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [view, setView] = useState<FluidPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -176,12 +179,14 @@ export default function FluidPositionView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       const got = await readTailLegs(need.current, {
         positions: () => fetchFluidPositions({ nft: nftId, limit: 1 }),
         timeline: () => fetchFluidTimeline(nftId, { recent: TIMELINE_WINDOW_ROWS }),
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) {
         const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
@@ -193,7 +198,8 @@ export default function FluidPositionView({
       // The chain lane below is independent and still reads.
       if (got.errors.length) {
         console.error("fluid position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -532,7 +538,7 @@ export default function FluidPositionView({
       <div className="py-8 space-y-6">
         <DetailTopRow
           session="fluid"
-          owner={{ wallet: view?.owner, pending: loading }}
+          owner={{ wallet: view?.owner, pending: loading || positionsLeg === "pending" }}
           assets={stripAssets}
           priceReason={ORACLE_USD_REASON.fluid}
           closed={view != null && view.status !== "open"}
@@ -545,6 +551,9 @@ export default function FluidPositionView({
           <DetailBodySkeleton />
         ) : (
           <>
+            {!onEventPage && !view && (
+              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+            )}
             {!onEventPage && view && (
               <FluidPositionCard
                 v={view}
@@ -619,8 +628,8 @@ export default function FluidPositionView({
                   fluidExplorer.eventPage({
                     ...slot,
                     nftId,
-                    pair: view ? fluidPairText(view, chain) : "",
-                    vault: view?.vault ?? "",
+                    pair: view ? fluidPairText(view, chain) : null,
+                    vault: view?.vault ?? null,
                     owner: view?.owner ?? null,
                   })
                 }

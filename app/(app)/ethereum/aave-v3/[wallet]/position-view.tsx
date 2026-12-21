@@ -131,7 +131,8 @@ import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -201,6 +202,8 @@ export default function AaveV3PositionDetail({
   // positions read failed beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, no flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -269,6 +272,7 @@ export default function AaveV3PositionDetail({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       // The SAME choice the server half made (`position-page-data.ts`), for
       // the SSR miss that lands here: ONE timeline read, in the shape the URL
       // asked for. Exactly one of the two below is ever made, and a grouped
@@ -288,6 +292,7 @@ export default function AaveV3PositionDetail({
         },
       });
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) {
         const summary = got.positions.rows[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
@@ -302,7 +307,8 @@ export default function AaveV3PositionDetail({
       }
       if (got.errors.length) {
         console.error("aave-v3 position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -1059,6 +1065,9 @@ export default function AaveV3PositionDetail({
             <DetailBodySkeleton />
           ) : (
             <>
+              {!onEventPage && !cardView && (
+                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+              )}
               {!onEventPage && cardView && (
                 <AaveV3PositionCard
                   v={cardView}

@@ -78,7 +78,8 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { externalActor, summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -121,6 +122,8 @@ export default function CompoundV2PositionView({
   // positions read failed beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, no flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -166,6 +169,7 @@ export default function CompoundV2PositionView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       // The same choice the server half made (`position-page-data.ts`): ONE
       // timeline read, in the shape the URL asked for.
       const asked = servedFoldersEnabled();
@@ -181,6 +185,7 @@ export default function CompoundV2PositionView({
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) {
         const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
@@ -194,7 +199,8 @@ export default function CompoundV2PositionView({
       }
       if (got.errors.length) {
         console.error("compound-v2 position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -551,6 +557,9 @@ export default function CompoundV2PositionView({
             <DetailBodySkeleton />
           ) : (
             <>
+              {!onEventPage && !(liveView && cardView) && (
+                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+              )}
               {!onEventPage && liveView && cardView && (
                 <CompoundV2PositionCard
                   // A closed card's peak value per side reads the panel's timeline.

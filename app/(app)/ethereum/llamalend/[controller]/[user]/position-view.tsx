@@ -81,7 +81,8 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { llamalendOraclePriceProv } from "@/lib/llamalend/live-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { shownUsd } from "@/lib/shared/shown-usd";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -138,6 +139,8 @@ export default function LlamalendPositionView({
   // positions read failed beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card or flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -178,12 +181,14 @@ export default function LlamalendPositionView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       const got = await readTailLegs(need.current, {
         positions: () => fetchLlamalendPositions({ controller, user, limit: 1 }),
         timeline: () => fetchLlamalendTimeline(controller, user, { recent: TIMELINE_WINDOW_ROWS }),
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) {
         const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
@@ -195,7 +200,8 @@ export default function LlamalendPositionView({
       // The chain lane below is independent and still reads.
       if (got.errors.length) {
         console.error("llamalend detail index fetch failed:", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -457,6 +463,9 @@ export default function LlamalendPositionView({
           <DetailBodySkeleton />
         ) : (
           <>
+            {!onEventPage && !liveView && (
+              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+            )}
             {!onEventPage && liveView && (
               <LlamalendPositionCard
                 v={liveView}

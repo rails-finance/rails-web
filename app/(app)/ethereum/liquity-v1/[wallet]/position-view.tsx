@@ -78,7 +78,8 @@ import { protocolPriceProv } from "@/lib/liquity-v1/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { eventPriceProv } from "@/lib/liquity-v1/event-provenance";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -120,6 +121,8 @@ export default function LiquityV1TroveView({
   // beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // What the window and the roster last said, across rounds: whether the
   // window grain and the page's grain coincide needs both, and a retry may
   // read only one of them.
@@ -163,6 +166,7 @@ export default function LiquityV1TroveView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       // Fetch every lifecycle for this wallet (not limit:1) — a reopened Trove has
       // one summary per (wallet, epoch); the timeline carries all lives' events.
       const got = await readTailLegs(need.current, {
@@ -204,26 +208,34 @@ export default function LiquityV1TroveView({
       // that failed), so each is kept in `seen`.
       const lifeScoped = seen.current.cut != null && seen.current.count != null && seen.current.count !== 1;
       let rows = got.timeline;
+      let cleared = false;
       if (lifeScoped && (got.positions || got.timeline)) {
         try {
           rows = await fetchLiquityV1Timeline(wallet);
           seen.current.cut = rows.cutoffBlock ?? null;
         } catch (err) {
-          // The window stands as seeded or read, and the retry reads the timeline again.
+          // The window is the wallet's, not this life's: it is cleared, and the
+          // history slot's notice reads it again on retry.
           got.failed.timeline = true;
           got.errors.push(err);
           rows = undefined;
+          cleared = true;
         }
         if (cancelled) return;
       }
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (rows) {
         setEvents(rows.events ?? []);
         setCutoffBlock(rows.cutoffBlock ?? null);
+      } else if (cleared) {
+        setEvents([]);
+        setCutoffBlock(null);
       }
       if (got.errors.length) {
         console.error("liquity-v1 position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -624,6 +636,9 @@ export default function LiquityV1TroveView({
           <DetailBodySkeleton />
         ) : (
           <>
+            {!onEventPage && !(view && faceView) && (
+              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+            )}
             {!onEventPage && view && faceView && (
               <LiquityV1PositionCard
                 v={faceView}

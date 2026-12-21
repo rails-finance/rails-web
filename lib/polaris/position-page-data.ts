@@ -84,9 +84,7 @@ export const loadPolarisPositionTail = cache(async (market: PolarisMarket, cdpId
     },
   });
   if (timelineMissing) {
-    // Only a roster that ANSWERED empty counts: a failed positions read
-    // (`positionsFailed`) is unknown, not "never minted".
-    const missing = !tail.positionsFailed && tail.positions == null && (await neverMinted(market, cdpId));
+    const missing = tail.positions == null && (await neverMinted(market, cdpId));
     // Not a 404, so this is a real CDP the index has not caught up with — a
     // mint from the last few minutes. Hand back the UNSEEDED tail the page
     // received for it before this rule existed: `events: null` is what puts

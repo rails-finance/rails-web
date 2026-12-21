@@ -71,7 +71,8 @@ import { externalActor, summariseExternalActors, withOpeningActors } from "@/lib
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -113,6 +114,8 @@ export default function MoonwellPositionView({
   // (`initialPosition` null), unless the server's positions read failed beside it.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [view, setView] = useState<MoonwellPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -150,12 +153,14 @@ export default function MoonwellPositionView({
     (async () => {
       if (need.current.timeline) setLoading(true);
       setTailFailed(false);
+      setPositionsLeg(positionsLegBefore(need.current));
       const got = await readTailLegs(need.current, {
         positions: () => fetchMoonwellPositions({ wallet, limit: 1 }),
         timeline: () => fetchMoonwellTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
       });
       if (cancelled) return;
       need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
       if (got.positions) {
         const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
@@ -167,7 +172,8 @@ export default function MoonwellPositionView({
       // The chain lane below is independent and still reads.
       if (got.errors.length) {
         console.error("moonwell position: the tail read failed", ...got.errors);
-        setTailFailed(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
       setLoading(false);
     })();
@@ -428,6 +434,9 @@ export default function MoonwellPositionView({
             <DetailBodySkeleton />
           ) : (
             <>
+              {!onEventPage && !(liveView && cardView) && (
+                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+              )}
               {!onEventPage && liveView && cardView && (
                 <MoonwellPositionCard
                   // A closed card's peak value per side reads the panel's timeline.
