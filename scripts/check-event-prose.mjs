@@ -107,6 +107,7 @@ const FAMILIES = {
         "lib/liquity/trove-page-words.tsx",
         "lib/liquity/trove-card-tips.ts",
         "components/trove/TroveFirstView.tsx",
+        "components/protocol/liquity/liquity-trove-one-map.tsx",
       ],
     },
     faq: { file: "lib/shared/faq-urls.ts", table: "export const FAQ_URLS" },
@@ -307,7 +308,7 @@ const FAMILIES = {
             (k) => ["aave3.swap", k],
           )
         : [],
-    wordConsts: { V3_WORDS: "words", AAVE_V3_PAGE_WORDS: "page_words" },
+    wordConsts: { V3_WORDS: "words", AAVE_V3_PAGE_WORDS: "page_words", AAVE_V3_MAP_WORDS: "map_words" },
     modalWords: null,
     readers: [
       "lib/aave-v3/event-prose.ts",
@@ -315,6 +316,8 @@ const FAMILIES = {
       "components/protocol/aave-v3/aave-v3-event-explainer.tsx",
       "components/protocol/aave-v3/aave-v3-position-explanation.tsx",
       "lib/aave-v3/explorer.ts",
+      // The one map's line names.
+      "lib/aave-v3/rail-shape-facts.ts",
     ],
     nodes: {
       section: "position_words",

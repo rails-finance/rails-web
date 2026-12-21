@@ -82,6 +82,8 @@ export interface LiquityTroveStrip {
 export interface LiquityTroveLayer {
   model: RailModel;
   unserved: LiquityUnservedParty[];
+  /** The answer's not_counted list, for the shape map's dotted lines. */
+  notCounted: string[];
   branch: string;
   marked: string[];
 }

@@ -6,7 +6,8 @@
 // page that draws only the still loads none of the map's gestures, sheets or
 // key. The map draws through the same `Drawing` and `Labels`.
 
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useReducer, useRef } from "react";
+import { PREVIEW_MS, PREVIEW_REST, railPreviewStep, railShownSelect } from "@/lib/shared/rail-map/preview";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 import { UserGlyph } from "@/components/shared/rate-pill";
@@ -20,6 +21,7 @@ import { railPathD, railStrandPoints, RAIL_CASED, RAIL_STRAND } from "@/lib/shar
 import {
   RAIL_ONE_STATION,
   railOneGround,
+  railOneUnit,
   RAIL_ONE_LANE_BEND,
   RAIL_ONE_LINK_W,
   type RailOneCount,
@@ -27,9 +29,13 @@ import {
   type RailOneInk,
   type RailOneLook,
   type RailOneMapView,
+  nameOf,
 } from "@/lib/shared/rail-map/one-map";
 import type { Pt, RailStrandSide } from "@/lib/shared/rail-map/types";
 import { RAIL_MAP_GRAMMAR } from "@/lib/shared/rail-map-grammar";
+
+/** A part's name for a screen reader (lib/shared/rail-map/one-map.ts). */
+export { nameOf };
 
 /** The address the map is drawn for: its Facehash at its station. */
 export type RailOneHolder = { address: string; protocol: string; protocolName: string };
@@ -70,6 +76,9 @@ export const ONE_VARS = [
   // neutral, rb-300 on the light canvas; on the dark, rb-500 sunk toward
   // rb-600, as rb-600 alone is too near the canvas to read.
   "[--one-mute:var(--color-rb-300)] dark:[--one-mute:color-mix(in_oklab,var(--color-rb-500)_42%,var(--color-rb-600))]",
+  // The veil over a still's parts out of focus (`VEIL_CSS`): how much of
+  // the ground it lays over them, on each canvas.
+  "[--one-veil:0.5] dark:[--one-veil:0.5]",
 ].join(" ");
 
 export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
@@ -119,11 +128,11 @@ export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` }
  *  opacity, as a watermark under what is chosen. A station's white core
  *  goes to the canvas; a band's icon to a flat shape of the same neutral. */
 export const OFF = [
-  // The still's only: its style sits on the wallet page under the full map,
+  // A strip's (a still with no veil, `RailOneStill` `veil`): its style sits on the wallet page under the full map,
   // which keeps every line's colour (Miles, 12 Dec 2026). The holder's bar
   // keeps its Facehash colours whatever is chosen (Miles, 14 Dec 2026).
-  "[data-one-still][data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar])",
-  "[data-one-still][data-selecting] [data-one-dim]",
+  "[data-one-still]:not([data-one-veiled])[data-selecting] [data-one-part]:not([data-on]):not([data-one-holder-bar])",
+  "[data-one-still]:not([data-one-veiled])[data-selecting] [data-one-dim]",
 ];
 export const offAll = (tail: string) =>
   OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
@@ -142,10 +151,35 @@ export const MUTE_CSS = [
   `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
 ].join("\n        ");
 
+/** Out of focus on a still while something is chosen or previewed (Miles,
+ *  21 Dec 2026): one veil of the ground, `--one-veil` opaque, over the
+ *  whole drawing, so every line, icon, word and junction keeps its colours
+ *  beneath it; what is in focus is drawn again above it. The still draws
+ *  its drawing and labels twice (`RailOneStill`): the copy under takes the
+ *  presses and never changes; the copy over (`data-one-over`) holds the
+ *  veil, the canvas and each band in its ground (`data-one-veil`), and
+ *  shows only the parts in focus. Everything moves by one property, the
+ *  over copy's opacity, in one step. In focus: what is lit, a wheel, its
+ *  name and the two bars (`data-one-keep`), the part under the pointer or
+ *  keyboard focus, and the band heads the still keeps bright. */
+const OVER = "[data-one-over] :is([data-one-g], [data-one-layer]) > *";
+const FOCUS =
+  "[data-on], [data-one-keep], [data-hover], [data-one-veil], [data-one-band]:not([data-one-dim]), [data-one-band-on], :has([data-on], [data-hover])";
+export const VEIL_CSS = [
+  // At rest the over copy shows nothing, its veil included.
+  `[data-one-still]:not([data-selecting]) ${OVER} { opacity: 0 !important; }`,
+  `[data-one-still][data-selecting] [data-one-over] [data-one-veil] { opacity: var(--one-veil); }`,
+  `${OVER}:not(${FOCUS}) { opacity: 0; }`,
+  // Inside what shows: a part out of focus, and a shared stretch's strand
+  // on the side not chosen (`data-one-dim`).
+  `${OVER} :is([data-one-part]:not([data-on], [data-one-keep], [data-hover]), [data-one-dim]) { opacity: 0; }`,
+].join("\n        ");
+
 /** The map's own way to show what is chosen (Miles, 11 Dec 2026): every
  *  colour kept, and what is in focus drawn with a border round it, the
  *  page's ink a hairline either side of each line and station at any zoom.
- *  The strip keeps `MUTE_CSS`. */
+ *  A still that veils (a first view's window) veils what is out of focus
+ *  (`VEIL_CSS`); the strip keeps `MUTE_CSS`. */
 const RIM = "calc(1.75px / var(--one-z))";
 export const RIM_CSS = [
   `[data-one-map][data-selecting] [data-one-g] [data-one-part][data-on] { filter: ${[
@@ -158,8 +192,9 @@ export const RIM_CSS = [
     .join(" ")}; }`,
   `[data-one-map][data-selecting] [data-one-icon-stop][data-on] { box-shadow: 0 0 0 1.75px var(--one-icon-rim); }`,
   // With a sheet open, the words and the assets' icons not on what is
-  // chosen go; every line keeps its colour (Miles, 12 Dec 2026).
-  `[data-one-map][data-one-open] :is([data-one-text], [data-one-icon-stop]):not([data-on]) { opacity: 0; pointer-events: none; }`,
+  // chosen go, a wheel's name staying; every line keeps its colour (Miles,
+  // 12 Dec 2026).
+  `[data-one-map][data-one-open] :is([data-one-text], [data-one-icon-stop]):not([data-on]):not([data-one-keep]) { opacity: 0; pointer-events: none; }`,
 ].join("\n        ");
 
 /** The stations' and strands' scale (ui-jobs 1000): the stroke rule when
@@ -204,6 +239,14 @@ const CHUNK = 2.5;
  *  reaches the farthest stop and is never under a station's radius. */
 const wheelR = (half: number, k: number) => `calc(max(${half}px, ${RAIL_ONE_STATION.r}px * ${KM}) + ${k}px * ${KM})`;
 
+/** A wheel's name inside its hoop (Miles, 21 Dec 2026): the labels' floor
+ *  at the shape maps' near zoom, growing with the hoop from there, so it
+ *  keeps one share of the hole at every zoom it shows at; under that zoom
+ *  it would touch the inner ring at the floor, so it goes. */
+const HUB_Z = RAIL_MAP_GRAMMAR.zoom.near;
+const HUB_FONT = `calc(${RAIL_MAP_GRAMMAR.type.name.floor / HUB_Z}px * var(--one-z))`;
+const HUB_SHOW = `clamp(0, calc((var(--one-z) - ${HUB_Z}) * 1000), 1)`;
+
 /** A count standing on an asset's icon, or over a row of them bunched. */
 const iconed = (view: RailOneMapView, c: RailOneCount) =>
   (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
@@ -220,20 +263,9 @@ export const at = ([x, y]: Pt) => ({ left: `calc(${x}px * var(--one-z))`, top: `
 
 export const ANCHOR = { start: "0%", middle: "-50%", end: "-100%" } as const;
 
-/** A part's name from its selection where it draws none:
- *  "hit:from-redemptions:weth" → "From redemptions, WETH". */
-export function nameOf(view: RailOneMapView, sel: string, title?: string): string {
-  const parts = sel.split(":").slice(1);
-  const symbol = (w: string) => view.bands.find((b) => b.key === w)?.symbol;
-  if (title) {
-    const g = parts.map(symbol).find(Boolean);
-    return g ? `${title}, ${g}` : title;
-  }
-  const words = parts.map((w) => symbol(w) ?? w.replace(/-/g, " ")).join(", ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-export type PartFn = (s: string) => Record<string, string>;
+/** A part's attributes from its selection; an asset's icon also names the
+ *  line it stands on (`line`), so it is hovered with that line. */
+export type PartFn = (s: string, line?: string) => Record<string, string>;
 /** A part's press: on the map a button Tab reaches; on the still
  *  (`RailOneStill`) its selection alone. */
 export type PressFn = (s: string) => {
@@ -242,6 +274,7 @@ export type PressFn = (s: string) => {
   tabIndex?: number;
   onKeyDown?: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => void;
   onFocus?: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
+  onBlur?: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
 };
 
 /** The near-only names and the muting of what is out of focus, as the map
@@ -282,16 +315,22 @@ const stillCrop = (p: "p" | "w") =>
 export const STILL_CSS = [
   `[data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }`,
   MUTE_CSS,
+  VEIL_CSS,
+  // A band whose parts are lit: its head in full ink with them
+  // (`lights(sel, "band:<key>")`).
+  `[data-one-still][data-one-veiled][data-selecting] [data-one-band][data-one-band-on] { color: var(--foreground); }`,
   stillCrop("p"),
   `@media (min-width: 768px) { ${stillCrop("w")} }`,
 ].join("\n        ");
 
 /** The rim round a hovered part of a still that presses (Miles, 17 Dec
  *  2026): a line, an interchange or the address's bar outlined in the
- *  page's ink, a fixed width on screen at any zoom; its name underlined. */
+ *  page's ink, a fixed width on screen at any zoom. A route takes it
+ *  through its unit drawn again (`data-one-hover-rim`), and an asset's
+ *  icon with its line. */
 const HOVER_RIM = "calc(1.5px / var(--one-z, 1))";
 const STILL_HOVER_CSS = [
-  `[data-one-still] svg [data-one-part][data-hover] { filter: ${[
+  `[data-one-still] svg :is([data-one-part]:not([data-one-route]), [data-one-hover-rim])[data-hover] { filter: ${[
     [HOVER_RIM, "0"],
     [`calc(-1 * ${HOVER_RIM})`, "0"],
     ["0", HOVER_RIM],
@@ -299,15 +338,98 @@ const STILL_HOVER_CSS = [
   ]
     .map(([x, y]) => `drop-shadow(${x} ${y} 0 var(--foreground))`)
     .join(" ")}; }`,
-  `[data-one-still] [data-one-text][data-hover] { text-decoration: underline; text-underline-offset: 3px; }`,
+  `[data-one-still] [data-one-icon-stop][data-hover] { box-shadow: 0 0 0 1.5px var(--foreground); }`,
+  // The protocol's bar and the address's bar take their ring
+  // (`HoverRing`) in place of the rim.
+  `[data-one-still] svg [data-one-part]:is([data-one-wall], [data-one-holder-bar])[data-hover] { filter: none; }`,
+  `[data-one-still] svg [data-hover] > [data-one-ring] { visibility: visible; }`,
 ].join("\n");
+
+/** The ease between one view of a still and the next as a hover previews
+ *  a press (`useRailPreview`): the over copy's opacity alone, so the veil
+ *  and every part move together over `PREVIEW_MS`; none under reduced
+ *  motion. */
+const previewEase = (root: string) => {
+  // At no weight: a part that eases something else keeps its
+  // transition.
+  const on = `:where(${root} ${OVER}, ${root} ${OVER} :is([data-one-part], [data-one-dim]))`;
+  return [
+    `${on} { transition: opacity ${PREVIEW_MS}ms ease; }`,
+    `@media (prefers-reduced-motion: reduce) { ${on} { transition: none; } }`,
+  ].join("\n");
+};
+const STILL_PREVIEW_CSS = previewEase("[data-one-still]");
+
+/** A wheel under the pointer or keyboard focus grows by `WHEEL_GROW` about
+ *  its centre, its name inside with it, over `PREVIEW_MS`; a step under
+ *  reduced motion. It grows where a line or bar takes a rim, because
+ *  pressing it returns the map to its default view (Miles, 21 Dec 2026).
+ *  It takes no rim. Both copies grow together. The name's box sits on the
+ *  centre by its `translate(-50%, -50%)`, so it scales from its top-left
+ *  corner, the wheel's centre. */
+const WHEEL_GROW = 1.06;
+const STILL_WHEEL_CSS = [
+  `[data-one-still] [data-one-wheel] { transform-box: fill-box; transform-origin: center; }`,
+  `[data-one-still] svg [data-one-part][data-one-wheel][data-hover] { filter: none; }`,
+  `[data-one-still] [data-one-inside] { transform-origin: 0 0; }`,
+  `[data-one-still] :is([data-one-wheel], [data-one-inside])[data-hover] { scale: ${WHEEL_GROW}; }`,
+  `[data-one-still] :is([data-one-wheel], [data-one-inside]) { transition: scale ${PREVIEW_MS}ms ease; }`,
+  `[data-one-still] [data-one-over] :is([data-one-wheel], [data-one-inside]) { transition: opacity ${PREVIEW_MS}ms ease, scale ${PREVIEW_MS}ms ease; }`,
+  `@media (prefers-reduced-motion: reduce) { [data-one-still] :is([data-one-wheel], [data-one-inside]) { transition: none !important; } }`,
+].join("\n");
+
+/** A hover's preview of the press on a map that presses (lib/shared/
+ *  rail-map/preview.ts): the root's pointer handlers, and the select the
+ *  map shows, the pressed part's else the previewed one's. A mouse only;
+ *  a touch, a pen or a drag (`held()`) previews nothing. Leaving a part
+ *  holds its preview `PREVIEW_MS`. */
+export function useRailPreview(pressed: string | null, inert?: readonly string[], held?: () => boolean) {
+  const [p, dispatch] = useReducer(railPreviewStep, PREVIEW_REST);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  const leave = () => {
+    dispatch({ type: "leave" });
+    stop();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      dispatch({ type: "expire" });
+    }, PREVIEW_MS);
+  };
+  const handlers = {
+    onPointerOver: (e: React.PointerEvent) => {
+      if (e.pointerType !== "mouse" || held?.()) return;
+      const s = (e.target as Element).closest("[data-one-select]")?.getAttribute("data-one-select") ?? null;
+      if (s == null) return leave();
+      stop();
+      dispatch({ type: "enter", sel: s });
+    },
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse") leave();
+    },
+  };
+  const unpressed = () => {
+    stop();
+    dispatch({ type: "unpress" });
+  };
+  // A part under keyboard focus previews as one under the pointer.
+  const focus = (e: React.FocusEvent<HTMLElement | SVGElement>, sel: string) => {
+    if (!e.currentTarget.matches(":focus-visible")) return;
+    stop();
+    dispatch({ type: "enter", sel });
+  };
+  return { shown: railShownSelect(pressed, p, inert), hovered: p.sel, handlers, unpressed, focus, blur: leave };
+}
 
 /** A still of the one map (ui-jobs 987): the drawing and its labels drawn
  *  once, at the phone's crop below md and the wide crop from md up (the
  *  switch is CSS), cut hard at the edges; no presses, sheets, key or zoom.
- *  `marked` and what each lights (`lights`) are drawn; everything else is
- *  muted in the ink of a line the address never used (decision 0075
- *  point 6). Decorative: the link around it names it. */
+ *  `marked` and what each lights (`lights`) are drawn; everything else
+ *  fades behind the veil (`VEIL_CSS`). Decorative: the link around it
+ *  names it. */
 export function RailOneStill({
   view,
   crops,
@@ -318,6 +440,7 @@ export function RailOneStill({
   bright,
   textZ,
   pick,
+  veil,
 }: {
   view: RailOneMapView;
   crops: { phone: RailOneStillCrop; wide: RailOneStillCrop };
@@ -334,34 +457,58 @@ export function RailOneStill({
    *  chooses a part, which is lit in place of `marked`, and
    *  the page says what it is beside the map. Unset, the still is a picture. */
   pick?: { sel: string | null; choose: (sel: string | null) => void; inert?: readonly string[] };
+  /** A first view's window: what is out of focus goes under a veil of the
+   *  ground (`VEIL_CSS`). Unset, it takes the neutral (`MUTE_CSS`). */
+  veil?: true;
 }) {
   const none = useRef(null);
   const sel = pick?.sel ?? null;
   // The part under the pointer, on a still that presses: its line, its
   // name and its press area share the select, so a hover on any of them
-  // rims the drawn part (`STILL_HOVER_CSS`; Miles, 17 Dec 2026).
-  const [hover, setHover] = useState<string | null>(null);
+  // rims the drawn part with the rest of its unit (`railOneUnit`: a split
+  // route's rails, icons and strands; `STILL_HOVER_CSS`; Miles, 17 Dec
+  // 2026) and, while nothing is pressed, shows the map as its press would
+  // (`on`); a part a click unpresses previews nothing till the pointer
+  // leaves it.
+  const preview = useRailPreview(sel, pick?.inert);
+  const hover = preview.hovered;
+  const unit = useMemo(
+    () => (hover != null && !pick?.inert?.includes(hover) ? railOneUnit(view, hover) : null),
+    [view, hover, pick?.inert],
+  );
+  const on = pick ? preview.shown : null;
   const lit = (s: string) =>
-    sel != null ? s === sel || (lights?.(sel, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
-  const part: PartFn = (s) => ({
+    on != null ? s === on || (lights?.(on, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
+  const part: PartFn = (s, line) => ({
     "data-one-part": s,
     ...(lit(s) ? { "data-on": "" } : {}),
-    ...(s === hover && !pick?.inert?.includes(s) ? { "data-hover": "" } : {}),
+    ...(unit != null && (unit.has(s) || (line != null && unit.has(line))) ? { "data-hover": "" } : {}),
   });
+  // A part outside the still's window (`pick.inert`) takes no press and no
+  // Tab stop.
   const press: PressFn = pick
-    ? (s) => ({
-        "data-one-select": s,
-        role: "button" as const,
-        tabIndex: 0,
-        "aria-pressed": s === sel,
-        onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            pick.choose(s === sel ? null : s);
-          }
-        },
-      })
+    ? (s) =>
+        pick.inert?.includes(s)
+          ? { "data-one-select": s }
+          : {
+              "data-one-select": s,
+              role: "button" as const,
+              tabIndex: 0,
+              "aria-pressed": s === sel,
+              onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => preview.focus(e, s),
+              onBlur: preview.blur,
+              onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  pick.choose(s === sel ? null : s);
+                }
+              },
+            }
     : (s) => ({ "data-one-select": s });
+  // The over copy's: no press, no stop for Tab.
+  const shown: PressFn = (s) => ({ "data-one-select": s });
+  // Only a still that veils draws the over copy.
+  const veiled = veil === true;
   const far = Math.max(crops.phone.z, crops.wide.z) < NEAR_Z;
   return (
     <div
@@ -371,8 +518,6 @@ export function RailOneStill({
         ...stillVars("w", crops.wide),
         ...(textZ != null ? { ["--one-t" as string]: String(textZ) } : {}),
         ...groundVars(view),
-        // What is out of focus takes an unused line's ink.
-        ["--one-mute" as string]: "var(--rail-idle)",
         ...(holder
           ? {
               ["--one-holder-l" as string]: facehashInk(holder.address, CANVAS_RGB.light),
@@ -382,22 +527,19 @@ export function RailOneStill({
       }}
       data-one-map=""
       data-one-still=""
+      {...(veiled ? { "data-one-veiled": "" } : {})}
       {...(far ? { "data-one-far": "" } : {})}
-      {...(marked.length > 0 || sel != null ? { "data-selecting": "" } : {})}
+      {...(marked.length > 0 || on != null ? { "data-selecting": "" } : {})}
       {...(pick
         ? {
             role: "group",
             "aria-label": label,
-            onPointerOver: (e: React.PointerEvent) => {
-              if (e.pointerType !== "mouse") return;
-              const el = (e.target as Element).closest("[data-one-select]");
-              setHover(el?.getAttribute("data-one-select") ?? null);
-            },
-            onPointerLeave: () => setHover(null),
+            ...preview.handlers,
             onClick: (e: React.MouseEvent) => {
               const el = (e.target as Element).closest("[data-one-select]");
               const s = el?.getAttribute("data-one-select") ?? null;
               if (s && pick.inert?.includes(s)) return;
+              if (s != null && s === sel) preview.unpressed();
               pick.choose(s == null || s === sel ? null : s);
             },
           }
@@ -405,7 +547,7 @@ export function RailOneStill({
     >
       <style>{STILL_CSS}</style>
       {pick && (
-        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}`}</style>
+        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}\n${STILL_PREVIEW_CSS}\n${STILL_WHEEL_CSS}`}</style>
       )}
       <div className="relative shrink-0" data-one-still-box="">
         <Drawing
@@ -415,11 +557,39 @@ export function RailOneStill({
           press={press}
           transform=""
           label={label}
-          sel={sel}
+          sel={on}
           holder={holder}
           inert={pick?.inert}
+          still
         />
         <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} still />
+        {veiled && (
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true" inert data-one-over="">
+            <Drawing
+              view={view}
+              drawing={none}
+              part={part}
+              press={shown}
+              transform=""
+              label={label}
+              sel={on}
+              holder={holder}
+              inert={pick?.inert}
+              still
+              veil
+            />
+            <Labels
+              view={view}
+              holder={holder}
+              layer={none}
+              part={part}
+              press={shown}
+              transform=""
+              bright={bright}
+              still
+            />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -446,7 +616,35 @@ const BRAND_ZONE =
  *  screen. */
 const barW = (w: number, px?: number) => (px ? `min(${w}px, calc(${px}px / var(--one-z)))` : `${w}px`);
 
-function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
+/** A bar's ring on a still (Miles, 21 Dec 2026): under the pointer or
+ *  keyboard focus, a 1.5 px gap of the canvas round the bar, then a 1.5 px
+ *  ring of the page's ink, at any zoom, so it shows against the bar's edge
+ *  on either canvas. Two strokes behind the bar, its body covering their
+ *  inner halves; hidden till its bar is hovered (`STILL_HOVER_CSS`). */
+const RING_GAP = "calc(3px / var(--one-z, 1))";
+const RING_OUT = "calc(6px / var(--one-z, 1))";
+function HoverRing({ x, y, w, h, style }: { x: number; y: number; w: number; h: number; style?: React.CSSProperties }) {
+  const at = { x, y, width: w, height: h, rx: w / 2, fill: "none" };
+  return (
+    <g data-one-ring="" visibility="hidden" aria-hidden="true" pointerEvents="none">
+      <rect {...at} style={{ ...style, stroke: "var(--foreground)", strokeWidth: RING_OUT }} />
+      <rect {...at} style={{ ...style, stroke: "var(--background)", strokeWidth: RING_GAP }} />
+    </g>
+  );
+}
+
+/** The protocol's bar. On a still it presses as the protocol (`part`,
+ *  `hit`), lighting the lines through it, and stays at full ink whatever
+ *  is chosen (`data-one-keep`). */
+function Wall({
+  wall,
+  part,
+  hit,
+}: {
+  wall: NonNullable<RailOneMapView["wall"]>;
+  part?: PartFn;
+  hit?: Record<string, unknown>;
+}) {
   const hue = protocolBrand(wall.protocol)?.hue;
   const { x, y, w, h } = wall.box;
   const g = 16;
@@ -463,8 +661,7 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
   // WebKit.
   return (
     <g
-      aria-hidden="true"
-      pointerEvents="none"
+      {...(part ? part("protocol") : { "aria-hidden": "true" as const, pointerEvents: "none" })}
       className="text-brand-mark"
       style={{
         ["--brand-hue" as string]: hue ?? 0,
@@ -472,9 +669,14 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
         ...(hue == null ? { ["--brand-strength" as string]: 0 } : {}),
       }}
       data-one-wall=""
+      data-one-keep=""
     >
+      {hit &&
+        (wall.segments ?? [{ y, h }]).map((s) => (
+          <HoverRing key={`ring:${s.y}`} x={x} y={s.y} w={w} h={s.h} style={rect} />
+        ))}
       {(wall.segments ?? [{ y, h, chain: true as const }]).map((s) => (
-        <g key={s.y} {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
+        <g key={s.y} aria-hidden="true" {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
           <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE, ...rect }} />
           {!s.bare && (
             <g style={shift(`calc(${W} / 2 - 12px)`)}>
@@ -492,6 +694,20 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
           )}
         </g>
       ))}
+      {hit && (
+        <rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={w / 2}
+          style={rect}
+          fill="transparent"
+          data-one-hit=""
+          data-one-wall-hit=""
+          {...hit}
+        />
+      )}
     </g>
   );
 }
@@ -499,15 +715,22 @@ function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
 /** The address's bar (Aave, Miles 13 Dec 2026): the protocol's bar's twin
  *  in the Facehash's colour, the face at the top where the protocol's mark
  *  sits; grey with no face on a map for no address. Pressed as the
- *  address. */
+ *  address. It keeps its Facehash colours whatever is chosen (Miles,
+ *  14 Dec 2026; `data-one-keep`). */
 function HolderBar({
   bar: { x, y, w, h, px, segments },
   holder,
   part,
+  hit,
+  ring,
 }: {
   bar: NonNullable<RailOneMapView["hub"]["bar"]>;
   holder?: RailOneHolder;
   part: PartFn;
+  /** Its press area's select, and on a still its press and Tab stop. */
+  hit: Record<string, unknown>;
+  /** On a still: its ring under the pointer (`HoverRing`). */
+  ring?: boolean;
 }) {
   const f = holder ? facehashHsl(holder.address) : null;
   const g = 20;
@@ -520,7 +743,9 @@ function HolderBar({
     : undefined;
   const fill = f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)";
   return (
-    <g {...part("holder")} data-one-hub="" data-one-holder-bar="">
+    <g {...part("holder")} data-one-hub="" data-one-holder-bar="" data-one-keep="">
+      {ring &&
+        (segments ?? [{ y, h }]).map((s) => <HoverRing key={`ring:${s.y}`} x={x} y={s.y} w={w} h={s.h} style={rect} />)}
       {(segments ?? [{ y, h }]).map((s) => {
         const body = (
           <>
@@ -543,17 +768,7 @@ function HolderBar({
           <Fragment key={s.y}>{body}</Fragment>
         );
       })}
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={w / 2}
-        style={rect}
-        fill="transparent"
-        data-one-hit=""
-        data-one-select="holder"
-      />
+      <rect x={x} y={y} width={w} height={h} rx={w / 2} style={rect} fill="transparent" data-one-hit="" {...hit} />
     </g>
   );
 }
@@ -754,6 +969,8 @@ export function Drawing({
   sel,
   inert = [],
   holder,
+  still = false,
+  veil = false,
 }: {
   view: RailOneMapView;
   drawing: React.RefObject<SVGGElement | null>;
@@ -768,49 +985,124 @@ export function Drawing({
   inert?: readonly string[];
   /** The address: its face on its bar. */
   holder?: RailOneHolder;
+  /** Drawn in a still: the protocol's bar and the address's bar press, and
+   *  Tab reaches each. */
+  still?: boolean;
+  /** The still's over copy: the veil under its parts (`VEIL_CSS`). */
+  veil?: boolean;
 }) {
   // A part with no label to press is reached by Tab once, through its
   // first shape: a line's hit path, a router's ring, a settings mark,
   // named by its title or from its selection ("From redemptions, WETH").
   const labelled = new Set<string>([
-    "holder",
-    ...view.stations.filter((x) => x.label).map((x) => x.select),
+    // A still's address bar is its Tab stop.
+    ...(still && view.hub.bar ? [] : ["holder"]),
+    // A still's wheel is its Tab stop: its name inside is drawn for the eye.
+    ...view.stations.filter((x) => x.label && !(still && x.inside && x.wheel)).map((x) => x.select),
     ...view.tracks.filter((x) => x.name).map((x) => x.select),
     ...view.lanes.filter((x) => x.label).map((x) => x.select),
     ...view.counts.map((x) => x.select),
   ]);
-  const tab = (s: string, title?: string) => {
+  // A name the template gives in full (a wheel's `press`) stands as given;
+  // any other takes its band's symbol (Miles, 21 Dec 2026). On a band of
+  // several reserves each takes its market's name (`nameOf`).
+  const tab = (s: string, title?: string, whole?: true) => {
     const reach = !labelled.has(s);
     labelled.add(s);
-    return reach ? { ...press(s), "aria-label": nameOf(view, s, title) } : { "data-one-select": s };
+    return reach ? { ...press(s), "aria-label": nameOf(view, s, title, whole) } : { "data-one-select": s };
   };
   // The ground under a point: a band's, or the canvas.
   const groundAt = (p: Pt) => CHEVRON_GROUND[railOneGround(view.zones, p)];
-  const hit = (points: Pt[], s: string) => (
+  const hit = (points: Pt[], s: string, title?: string) => (
     <path
       d={railPathD(points)}
       fill="none"
       stroke="transparent"
       style={{ strokeWidth: "calc(22px / var(--one-z))" }}
       data-one-hit=""
-      {...tab(s)}
+      {...tab(s, title)}
     />
   );
-  return (
-    <svg className="absolute inset-0 h-full w-full" aria-label={label}>
-      <g ref={drawing} transform={transform || undefined} data-one-g="">
-        {view.zones.map((z) => (
-          <rect
-            key={z.id}
-            x={z.box.x}
-            y={z.box.y}
-            width={z.box.w}
-            height={z.box.h}
-            rx={16}
-            fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
-            data-one-dim=""
+  // A route's ink: its strands by side, or one line, with its chevrons and
+  // head. Drawn again under a hover's rim (`rim`), it mutes no strand, and
+  // `rim.only` draws one side's strand alone.
+  const trackInk = (t: RailOneMapView["tracks"][number], rim?: { only?: RailStrandSide }) => {
+    const only = rim?.only;
+    const idle = t.look === "idle";
+    // A line from off the map: dashes lengthening into the solid.
+    const dash = t.dotted ? "0.1 9" : t.fades ? FADE_DASH : undefined;
+    const cap = t.dotted ? "round" : "butt";
+    const headInk = idle
+      ? "var(--rail-idle)"
+      : t.strands
+        ? RAIL_ONE_SIDE_INK[t.strands[0].side]
+        : t.holderInk
+          ? "var(--one-holder)"
+          : LOOK_INK.own;
+    const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0]) : t.points;
+    return (
+      <>
+        {t.strands ? (
+          t.strands
+            .filter((s) => only == null || s.side === only)
+            .map((s) => (
+              <path
+                key={s.side}
+                d={railPathD(railStrandPoints(ended, s.offset))}
+                fill="none"
+                stroke={idle ? "var(--rail-idle)" : RAIL_ONE_SIDE_INK[s.side]}
+                strokeDasharray={dash}
+                strokeLinecap={cap}
+                style={{ strokeWidth: `max(${RAIL_STRAND.w}px, calc(${RAIL_STRAND.w}px * var(--one-k)))` }}
+                data-one-strand={s.side}
+                {...(!rim && t.sided && !("data-on" in part(`${t.select}#${s.side}`)) ? { "data-one-dim": "" } : {})}
+              />
+            ))
+        ) : (
+          <path
+            d={railPathD(ended)}
+            fill="none"
+            stroke={t.holderInk && t.look === "own" ? "var(--one-holder)" : LOOK_INK[t.look]}
+            strokeDasharray={dash}
+            strokeLinecap={cap}
+            style={swm(RAIL_STRAND.w)}
           />
-        ))}
+        )}
+        {only == null && <Chevrons marks={t.chevrons} pair={!!t.strands} />}
+        {only == null && (t.head || t.leaves) && <Head points={t.points} ink={headInk} />}
+      </>
+    );
+  };
+  return (
+    <svg
+      className="absolute inset-0 h-full w-full"
+      aria-label={label}
+      {...(veil ? { style: { overflow: "visible" } } : {})}
+    >
+      <g ref={drawing} transform={transform || undefined} data-one-g="">
+        {(() => {
+          const zones = view.zones.map((z) => (
+            <rect
+              key={z.id}
+              x={z.box.x}
+              y={z.box.y}
+              width={z.box.w}
+              height={z.box.h}
+              rx={16}
+              fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
+            />
+          ));
+          // The veil: the canvas, and each band in its ground over it,
+          // so a band keeps its colour and what lies in it fades to it.
+          return veil ? (
+            <g data-one-veil="">
+              <rect x={-1e5} y={-1e5} width={2e5} height={2e5} fill="var(--background)" />
+              {zones}
+            </g>
+          ) : (
+            zones
+          );
+        })()}
 
         {/* The flows, trunks first so what crosses them bridges over. */}
         {view.lanes.map((l) => {
@@ -920,54 +1212,40 @@ export function Drawing({
         </g>
 
         {/* The address's routes: strands by side, or one line. */}
-        {view.tracks.map((t) => {
-          const idle = t.look === "idle";
-          // A line from off the map: dashes lengthening into the solid.
-          const dash = t.dotted ? "0.1 9" : t.fades ? FADE_DASH : undefined;
-          const cap = t.dotted ? "round" : "butt";
-          const headInk = idle
-            ? "var(--rail-idle)"
-            : t.strands
-              ? RAIL_ONE_SIDE_INK[t.strands[0].side]
-              : t.holderInk
-                ? "var(--one-holder)"
-                : LOOK_INK.own;
-          const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0]) : t.points;
-          return (
-            <g key={t.route} {...part(t.select)} data-one-route={t.route}>
-              {t.strands ? (
-                t.strands.map((s) => (
-                  <path
-                    key={s.side}
-                    d={railPathD(railStrandPoints(ended, s.offset))}
-                    fill="none"
-                    stroke={idle ? "var(--rail-idle)" : RAIL_ONE_SIDE_INK[s.side]}
-                    strokeDasharray={dash}
-                    strokeLinecap={cap}
-                    style={{ strokeWidth: `max(${RAIL_STRAND.w}px, calc(${RAIL_STRAND.w}px * var(--one-k)))` }}
-                    data-one-strand={s.side}
-                  />
-                ))
-              ) : (
-                <path
-                  d={railPathD(ended)}
-                  fill="none"
-                  stroke={t.holderInk && t.look === "own" ? "var(--one-holder)" : LOOK_INK[t.look]}
-                  strokeDasharray={dash}
-                  strokeLinecap={cap}
-                  style={swm(RAIL_STRAND.w)}
-                />
-              )}
-              <Chevrons marks={t.chevrons} pair={!!t.strands} />
-              {(t.head || t.leaves) && <Head points={t.points} ink={headInk} />}
-              {!t.inert && hit(t.points, t.select)}
+        {view.tracks.map((t) => (
+          <g key={t.route} {...part(t.select)} data-one-route={t.route}>
+            {trackInk(t)}
+            {!t.inert && hit(t.points, t.select, t.title)}
+          </g>
+        ))}
+
+        {/* A hovered line's unit drawn again under one rim (`railOneUnit`),
+            so the rim runs round a split route's flush stretches and rails
+            as one outline, and round a rail with its strand of those
+            stretches. */}
+        {(() => {
+          const rimmed = view.tracks.flatMap((t) => {
+            if ("data-hover" in part(t.select)) return [trackInk(t, {})];
+            const sides = t.sided ? (t.strands ?? []).filter((s) => "data-hover" in part(`${t.select}#${s.side}`)) : [];
+            return sides.map((s) => trackInk(t, { only: s.side }));
+          });
+          return rimmed.length > 0 ? (
+            <g data-hover="" data-one-hover-rim="" aria-hidden="true" pointerEvents="none">
+              {rimmed.map((r, i) => (
+                <Fragment key={i}>{r}</Fragment>
+              ))}
             </g>
-          );
-        })}
+          ) : null;
+        })()}
 
         {/* The protocol's bar over the address's lines, where they enter
             the protocol: the card's sidebar, its mark and the chain's. */}
-        {view.wall && <Wall wall={view.wall} />}
+        {view.wall && (
+          <Wall
+            wall={view.wall}
+            {...(still ? { part, hit: tab("protocol", holder?.protocolName ?? "The protocol") } : {})}
+          />
+        )}
 
         {/* The stations, as on the Tube map (ui-jobs 1000): a circle on each
             line a station serves, an interchange's circles joined by a
@@ -987,7 +1265,7 @@ export function Drawing({
             // tyre a fixed width at any size (Miles, 14 Dec 2026).
             const rim = (k: number) => ({ r: wheelR(w.half, k) }) as React.CSSProperties;
             return (
-              <g key={s.id} {...part(s.select)} data-one-stops={pts.length} data-one-wheel="">
+              <g key={s.id} {...part(s.select)} data-one-stops={pts.length} data-one-wheel="" data-one-keep="">
                 <circle cx={w.at[0]} cy={w.at[1]} fill={ink} style={rim(2 * ring + TYRE)} aria-hidden="true" />
                 <circle
                   cx={w.at[0]}
@@ -1049,7 +1327,7 @@ export function Drawing({
                 }
                 {...part(s.select)}
                 data-one-hit=""
-                {...tab(s.select, s.label || s.title)}
+                {...(s.press ? tab(s.select, s.press, true) : tab(s.select, s.label || s.title))}
               />
             ) : (
               <path
@@ -1072,7 +1350,20 @@ export function Drawing({
             link. */}
         {view.hub.bar ? (
           <>
-            <HolderBar bar={view.hub.bar} holder={holder} part={part} />
+            <HolderBar
+              bar={view.hub.bar}
+              holder={holder}
+              part={part}
+              ring={still}
+              hit={
+                still
+                  ? tab(
+                      "holder",
+                      `${view.hub.name ?? "This address"}${holder ? `, ${holder.address.slice(0, 6)}…${holder.address.slice(-4)}` : ""}`,
+                    )
+                  : { "data-one-select": "holder" }
+              }
+            />
             {view.hub.annexDot && view.hub.annex && (
               <g {...part("holder")} data-one-hub-annex-dot="">
                 <Disc at={view.hub.annex} r={RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2} fill="var(--one-ring)" />
@@ -1259,7 +1550,7 @@ export function Labels({
             : "pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
         }
         {...part("holder")}
-        {...press("holder")}
+        {...(still && view.hub.bar ? {} : press("holder"))}
         {...(holder ? { "aria-label": `This address, ${holder.address.slice(0, 6)}…${holder.address.slice(-4)}` } : {})}
         data-one-holder=""
       >
@@ -1309,6 +1600,7 @@ export function Labels({
           data-one-band={b.key}
           {...(b.plain && b.mark ? { "data-one-band-mark": "" } : {})}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
+          {...(still && "data-on" in part(`band:${b.key}`) ? { "data-one-band-on": "" } : {})}
         >
           {b.plain ? null : b.icons ? (
             // A band of several assets: their icons overlapped.
@@ -1371,6 +1663,25 @@ export function Labels({
         .map((s) => {
           const arrow = s.shape === "arrow";
           const idle = s.idle || idleText(s.group);
+          // A wheel's name on its centre, under its press: the wheel's
+          // press area takes the pointer and carries the name for a screen
+          // reader.
+          if (s.inside && s.wheel)
+            return (
+              <div
+                key={s.id}
+                style={{ ...place(wheelOf(s.stops ?? [s.at]).at), fontSize: HUB_FONT, opacity: HUB_SHOW }}
+                className={`pointer-events-none font-bold leading-tight ${idle ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+                {...part(s.select)}
+                data-one-keep=""
+                data-one-text=""
+                data-one-inside=""
+                data-one-station={s.id}
+                aria-hidden="true"
+              >
+                {s.label}
+              </div>
+            );
           return (
             <div
               key={s.id}
@@ -1722,7 +2033,7 @@ export function Labels({
           }}
           className="pointer-events-auto inline-flex cursor-pointer rounded-full"
           aria-label={i.words}
-          {...part(i.select)}
+          {...part(i.select, i.line)}
           {...press(i.select)}
           data-one-icon-stop={i.select}
         >

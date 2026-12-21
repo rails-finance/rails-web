@@ -19,13 +19,13 @@ export function railIsolatedTemplate(band: RailShapeBand, section: RailShapeSect
     account: "account",
   }));
   const flows: RailShapeFlowDef[] = [
-    { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "interest", service: true },
-    { id: "supply-rate", from: { split: true }, to: { slot: "supply" }, label: "supply rate", service: true },
+    { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "Interest", service: true },
+    { id: "supply-rate", from: { split: true }, to: { slot: "supply" }, label: "Supply rate", service: true },
   ];
   // Rewards where the section draws their trunk: dotted, Rails does not
   // count reward claims (Compound V3's COMPOUND_NOT_COUNTED).
   if (section.trunks.includes("rewards"))
-    flows.push({ id: "rewards", from: { slot: "supply" }, to: { trunk: "rewards" }, label: "rewards", dotted: true });
+    flows.push({ id: "rewards", from: { slot: "supply" }, to: { trunk: "rewards" }, label: "Rewards", dotted: true });
   const taps: RailShapeTapDef[] = [];
   if (reserves) {
     flows.push({ id: "spread", from: { split: true }, to: { mech: "reserves" }, label: "", service: true });
@@ -35,13 +35,13 @@ export function railIsolatedTemplate(band: RailShapeBand, section: RailShapeSect
       id: "absorbed",
       from: { mech: "reserves" },
       to: { slot: "debt" },
-      label: "absorbed",
+      label: "Absorbed",
       act: "absorber",
     });
     for (const c of coll) taps.push({ actor: "absorber", slot: c.id, cased: false, label: "" });
   } else {
-    for (const c of coll) taps.push({ actor: "liquidator", slot: c.id, cased: true, label: "seized" });
-    taps.push({ actor: "liquidator", slot: "debt", cased: true, label: "repaid", inward: true });
+    for (const c of coll) taps.push({ actor: "liquidator", slot: c.id, cased: true, label: "Seized" });
+    taps.push({ actor: "liquidator", slot: "debt", cased: true, label: "Repaid", inward: true });
   }
   const slots = [
     { id: "supply", label: band.words?.supply ?? "Supply" },

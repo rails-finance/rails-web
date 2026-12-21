@@ -80,6 +80,10 @@ export interface RailShapeBand {
   symbol: string;
   /** Its name where it is not the symbol ("cUSDCv3", "Core"). */
   name?: string;
+  /** It spans several reserves (an Aave market): `symbol` is only its
+   *  first, so its parts are named in the template's words with these
+   *  after them ("Prime market"). */
+  multi?: string;
   used: boolean;
   /** The shape's stations this band holds, where it holds fewer than the
    *  shape draws (a CDP with no earning pool). */
@@ -92,8 +96,20 @@ export interface RailShapeBand {
   marks?: RailShapeMark[];
   parties?: RailShapeParty[];
   services?: RailShapeService[];
-  /** Station names in the protocol's words, by slot id ("Troves"). */
+  /** The third-party roles Rails does not read on this band: their lines
+   *  dotted whether or not the wallet gave one a say. Unset, the shape's
+   *  defaults stand. */
+  unread?: string[];
+  /** Station names in the protocol's words, by slot id ("Troves"), a
+   *  joined wheel's name by its account id ("account": "Position"), and its
+   *  press's name by `<account>:whole`. */
   words?: Record<string, string>;
+  /** Line names in the protocol's words, by line id: `route:<kind>`,
+   *  `rail:<kind>:<side>`, `flow:<id>`, `service:<kind>`,
+   *  `service:<kind>:act`, `tap:<actor>:<slot>`, `party:<role>`. A line with
+   *  no word keeps the shape's name (`railShapeLineWords`). A wheel's actor
+   *  line joins its taps' names, each once. */
+  lines?: Record<string, string>;
 }
 
 /** A trunk the deployment has: a shared station drawn once east of the
@@ -154,6 +170,10 @@ export interface RailShapeRouteDef {
   back?: string;
   /** Each side's rail's name, where the route splits ("Collateral"). */
   rails?: Partial<Record<RailStrandSide, string>>;
+  /** The slot a side's assets are held in where it is not `to` (Aave's
+   *  collateral, held in Supply): the route and that side's rail reach it
+   *  too. */
+  holds?: Partial<Record<RailStrandSide, string>>;
 }
 
 /** One end of a mechanic: a slot, the band's split, a mechanic station of
@@ -185,6 +205,11 @@ export interface RailShapeServiceDef {
   label: string;
   /** The station it serves: its window holds the line. */
   slot?: string;
+  /** Its value never sits in the station (Liquity's liquidation reserve,
+   *  wallet to gas pool): the line passes under the station's wheel, clear
+   *  of the rim, and lights nothing there (Miles, 21 Dec 2026). Unset, it
+   *  runs up through the wheel. */
+  passes?: true;
   trunk: string;
   act?: { actor: RailShapeActor; label: string };
 }
@@ -204,6 +229,9 @@ export interface RailShapeTapDef {
   /** What it takes is service-level (a liquidator's compensation): its
    *  icon small. */
   small?: true;
+  /** Into a wheel from under it, on the side of the holdings the act
+   *  seizes, where the rim's top is the wrong side for them. */
+  below?: true;
 }
 
 /** A third party's line: the role it matches in the band's parties, the
@@ -220,8 +248,10 @@ export interface RailShapePartyDef {
 export interface RailShapeTemplate {
   slots: RailShapeSlot[];
   routes: RailShapeRouteDef[];
-  /** Mechanic stations east of the column, each on a slot's row. */
-  mechs?: { id: string; label: string; row: string }[];
+  /** Mechanic stations east of the column, each on a slot's row; one
+   *  `atSplit` stands over the interest split, on the row of the line it
+   *  feeds into a station, the split's line rising straight into it. */
+  mechs?: { id: string; label: string; row: string; atSplit?: true }[];
   /** The interest split's row, where the band has one. */
   split?: string;
   flows: RailShapeFlowDef[];
@@ -242,6 +272,22 @@ export interface RailShapeTemplate {
    *  the wheel), by slot or account id; unset, an account draws as one
    *  where as many lines meet it as meet the CDP's Troves. */
   wheels?: string[];
+  /** The wheels, by account id, that join several holdings and draw no
+   *  station names, the lines entering them naming each holding (standard
+   *  section 3, the wheel; Miles, 21 Dec 2026). Each holding keeps its
+   *  label as its title, for its press and tooltip. */
+  bareWheels?: string[];
+  /** A joined wheel's one name, by account id, set inside its hoop: the
+   *  protocol's word for the position it holds (Aave's "Position"; standard
+   *  section 3, the wheel; Miles, 21 Dec 2026). A wheel of one station
+   *  carries that station's name there; a joined wheel with no word here
+   *  carries none. */
+  wheelNames?: Record<string, string>;
+  /** A wheel's press named for a screen reader, by account or slot id:
+   *  pressing it shows the whole position ("Show the whole WETH Trove"),
+   *  read as given: an asset it names is in these words (Miles, 21 Dec
+   *  2026). */
+  wheelWhole?: Record<string, string>;
   /** The positions a position page shows, each its stations (standard
    *  section 3, the cut-outs). */
   positions?: { id: string; label: string; slots: string[] }[];

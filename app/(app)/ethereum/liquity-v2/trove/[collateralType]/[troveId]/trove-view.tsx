@@ -30,7 +30,12 @@ import { TroveFirstView } from "@/components/trove/TroveFirstView";
 import { useTroveAgainstHolding } from "@/components/trove/use-trove-against-holding";
 import { fixtureTroveState } from "@/lib/liquity-v2/fixture-trove-state";
 import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove-one-map";
-import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/liquity-v2/trove-event-lines";
+import {
+  liquityEventLines,
+  liquityLineHas,
+  liquityLineName,
+  liquityLineOnWords,
+} from "@/lib/liquity-v2/trove-event-lines";
 import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
 import { liquityT1Caption, liquityT1Words } from "@/lib/liquity/event-prose";
@@ -579,7 +584,9 @@ export default function TroveView({
   const lineName = line ? liquityLineName(line) : null;
   const lineTxs = useMemo(
     () =>
-      line && lineName ? liquityEvents.filter((e) => troveEventLines(e).includes(line)).map((e) => e.txHash) : null,
+      line && lineName
+        ? liquityEvents.filter((e) => liquityLineHas(troveEventLines(e), line)).map((e) => e.txHash)
+        : null,
     [liquityEvents, line, lineName],
   );
   const route = useRailRouteFilter(timelineEvents, routeTxs?.length ? routeTxs : lineTxs, [

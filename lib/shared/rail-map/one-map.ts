@@ -61,10 +61,18 @@ export interface RailOneTrack extends RailTrack {
   fades?: true;
   /** Opens nothing: no press (a one-market map's stub, ui-jobs 1027). */
   inert?: true;
+  /** Its name for a screen reader, in the protocol's words, where it
+   *  draws none of its own (`nameOf`). */
+  title?: string;
   /** A rail of a split route (rails-ops standards/rail-map-shapes.md
    *  section 3): the select of the flush stretch it splits from, so
    *  whatever lights that stretch lights it (`railOneLit`). */
   of?: string;
+  /** A split route's flush stretch whose strands light apart: each strand
+   *  is a part of its own, `<select>#<side>`, so pressing one rail lights
+   *  that rail's strand here and mutes the other (`railOneLit`). Unset, the
+   *  stretch lights whole. */
+  sided?: true;
   /** A holding it serves inside a wheel, where its end was re-aimed off
    *  that holding's stop to the wheel's centre: choosing the holding lights
    *  it and its far end (`railOneLit`). */
@@ -269,6 +277,14 @@ export interface RailOneStation extends RailStation {
    *  round them all, its border and tyre a station's at any size, the hub
    *  inked. Lines run in to it from any side. */
   wheel?: true;
+  /** A wheel's one name, set inside its hoop on the centre (standard
+   *  section 3, the wheel; Miles, 21 Dec 2026): `label`, the protocol's
+   *  word for the position the wheel holds. */
+  inside?: true;
+  /** A wheel's press named for a screen reader where its name inside says
+   *  less: pressing it shows the whole position ("Show the whole WETH
+   *  Trove"). Read as given, with no band symbol after it. */
+  press?: string;
   /** Where its name sits outside it, as on the Tube map: the side of the
    *  circle (or connector point) `at` it hangs from, clear of the circle at
    *  any zoom, and how it lines up there (`middle` by default). */
@@ -344,6 +360,10 @@ export interface RailOneBand {
   title?: string;
   /** A line under the name naming what the band holds ("USDT · GHO · +38"). */
   names?: string;
+  /** It spans several reserves (an Aave market): its parts are named
+   *  with these words after them in place of a symbol ("Prime market",
+   *  `nameOf`). */
+  multi?: string;
   /** A screen reader's words after an unused band's name; absent,
    *  ", not used by this address". */
   idleWords?: string;
@@ -591,13 +611,34 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   return null;
 }
 
+/** A part's name from its selection where it draws none:
+ *  "hit:from-redemptions:weth" → "From redemptions, WETH". A band of
+ *  several reserves names its market in place of a symbol (`multi`,
+ *  "Supply, Prime market"). A name the template gives in full (`whole`, a
+ *  wheel's press) takes the market and no symbol. */
+export function nameOf(view: RailOneMapView, sel: string, title?: string, whole?: boolean): string {
+  const band = (w: string) => view.bands.find((b) => b.key === w);
+  const all = sel.split(":").slice(1);
+  const market = all.map((w) => band(w)?.multi).find(Boolean);
+  const parts = all.filter((w) => !band(w)?.multi);
+  const symbol = (w: string) => band(w)?.symbol;
+  if (title) {
+    const g = market ?? (whole ? undefined : parts.map(symbol).find(Boolean));
+    return g ? `${title}, ${g}` : title;
+  }
+  const words = [...parts.map((w) => symbol(w) ?? w.replace(/-/g, " ")), ...(market ? [market] : [])].join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** What a chosen station or the address lights besides itself, as the Tube
  *  app does (ui-jobs 1000): every route and flow ending on one of its
  *  circles or serving it through a trunk or a wheel (`via`), a route's pip and number
  *  with it, the third parties' symbols after its name, and the stations, or
  *  the address's hub, at those lines' far ends. A chosen third party lights its station. A split
- *  route's rails (`of`) light with their flush stretch, chosen or lit. Empty for any other
- *  selection. */
+ *  route's rails (`of`) light with their flush stretch, chosen or lit; a sided stretch's
+ *  strands (`<select>#<side>`) light with it, and a chosen rail its side's strand alone.
+ *  The protocol's bar (`protocol`) lights every line running through it and
+ *  the stations at their ends. Empty for any other selection. */
 export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
   const party = view.parties.find((p) => `party:${p.id}` === sel);
@@ -629,16 +670,51 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
             .filter((x) => x.select === sel && x.shape !== "arrow")
             .flatMap((x) => (x.stops ?? [x.at]).map(key)),
         );
-  if (own.size === 0) return view.tracks.some((t) => t.of) ? rails(lit) : lit;
+  // A sided stretch's strands (`sided`): both with the stretch, chosen or
+  // lit; a chosen rail's side alone.
+  const strands = (out: Set<string>): Set<string> => {
+    const rail = view.tracks.find((t) => t.of && t.select === sel);
+    for (const t of view.tracks)
+      if (t.sided && t.strands)
+        for (const s of t.strands)
+          if (
+            rail?.of === t.select ? rail.strands?.some((r) => r.side === s.side) : t.select === sel || out.has(t.select)
+          )
+            out.add(`${t.select}#${s.side}`);
+    return out;
+  };
   const ends = new Map<string, string[]>();
   for (const x of view.stations)
     if (x.shape !== "arrow")
       for (const p of x.stops ?? [x.at]) ends.set(key(p), [...(ends.get(key(p)) ?? []), x.select]);
-  for (const h of hub) ends.set(h, [...(ends.get(h) ?? []), "holder"]);
   const lines = [
     ...view.tracks.map((t) => ({ select: t.select, points: t.points })),
     ...view.lanes.map((l) => ({ select: l.select, points: l.points })),
   ];
+  // The protocol's bar: every line running through it, and the stations at
+  // those lines' ends.
+  const wall = sel === "protocol" ? view.wall?.box : undefined;
+  if (wall) {
+    for (const l of lines) {
+      const through = l.points.slice(1).some(([bx, by], i) => {
+        const [ax, ay] = l.points[i];
+        return (
+          ay === by &&
+          by >= wall.y &&
+          by <= wall.y + wall.h &&
+          Math.min(ax, bx) <= wall.x &&
+          Math.max(ax, bx) >= wall.x + wall.w
+        );
+      });
+      if (!through) continue;
+      lit.add(l.select);
+      for (const p of [l.points[0], l.points[l.points.length - 1]]) for (const s of ends.get(key(p)) ?? []) lit.add(s);
+    }
+    for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
+    return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
+  }
+  if (own.size === 0) return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
+  for (const h of hub) ends.set(h, [...(ends.get(h) ?? []), "holder"]);
   for (const l of lines) {
     const a = key(l.points[0]);
     const b = key(l.points[l.points.length - 1]);
@@ -654,7 +730,20 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   // The assets' icons on a lit line, with it.
   for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
   lit.delete(sel);
-  return view.tracks.some((t) => t.of) ? rails(lit) : lit;
+  return strands(view.tracks.some((t) => t.of) ? rails(lit) : lit);
+}
+
+/** What a hover on `sel` rims as one unit: the part, and for a line the
+ *  rest of what its press lights along it (`railOneLit`). A split route
+ *  takes both rails, their icons and both strands of its flush stretches;
+ *  a rail its icons and its side's strand of those stretches. A station,
+ *  a party, a rate, the address or the protocol's bar is itself. */
+export function railOneUnit(view: RailOneMapView, sel: string): Set<string> {
+  const unit = new Set([sel]);
+  if (![...view.tracks, ...view.lanes].some((l) => l.select === sel)) return unit;
+  for (const s of railOneLit(view, sel)) unit.add(s);
+  for (const i of view.icons ?? []) if (unit.has(i.line)) unit.add(i.select);
+  return unit;
 }
 
 /** A band's centre, where its card moves the map. */

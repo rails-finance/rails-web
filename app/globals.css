@@ -245,6 +245,12 @@
      on a timeline with no hue. */
   --spine-end-disc: 40px;
   --spine-end-bar: 24px;
+  /* The end disc's fixed slot: the distance from the top of the last row's
+     first node to the top of the disc. Liquity V2's Opened trove, the
+     tallest stack, reaches 78px below that node at 1440 and 390; the slot
+     adds 26px under it. A taller stack sets `--spine-end-at` (event-card.tsx)
+     and the disc stands a gap under it. */
+  --spine-end-slot: 6.5rem;
 
   /* The row's columns at its right end (event-card.tsx): the
      ⋮ and chevron's room from the head's right edge, then the number column,
@@ -755,6 +761,20 @@ body {
   /* In its place, the protocol's disc, its mark inside, 1rem under the row. */
   .spine-end-disc {
     height: calc(var(--spine-end-disc) + 1rem);
+  }
+  /* With the row closed it stands in its fixed slot (`--spine-end-slot`),
+     and the row keeps the room for it. */
+  .spine-end.spine-end-slot {
+    position: absolute;
+    left: var(--card-pad);
+    right: var(--card-pad);
+    top: calc(var(--node-y) + var(--spine-end-at, var(--spine-end-slot)));
+    height: var(--spine-end-disc);
+  }
+  .spine-row:has(> .spine-end-slot) {
+    min-height: calc(
+      var(--node-y) + var(--spine-end-at, var(--spine-end-slot)) + var(--spine-end-disc) + var(--card-pad)
+    );
   }
   .spine-end > span.spine-disc {
     width: var(--spine-end-disc);
@@ -3135,7 +3155,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    its line and break marks on the spine's x (`PILL_SPINE_X` into the node
    column, the junction's half pixel); a hairline between rows from the word's
    x, as the main timeline's. */
-[data-first-view-mini-timeline] {
+[data-first-view-lines] {
   --spine-flank-l: 6rem;
   --spine-flank-r: 5rem;
   /* The line's x in the list: the pill column's inset and the junction's
@@ -3145,6 +3165,33 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
      room a break adds above its row (`data-first-view-gap`). */
   --mini-gap: 0.75rem;
   --mini-break: 1rem;
+  /* The foot row: the spine's run on to the protocol's disc, and the disc. */
+  --mini-foot: 3rem;
+  --mini-disc: 1.75rem;
+  /* The spine's run from the last row to the disc, at least room for its
+     break mark; an empty line's height stacked; the cap at its top. */
+  --mini-run: 2.5rem;
+  --mini-empty: 8rem;
+  --mini-cap: 0.5rem;
+}
+/* The protocol's disc at the foot of the list's spine, its mark inside, in
+   the spine's ink (`--mini-ink`, events.tsx) and over it. */
+.first-view-disc {
+  width: var(--mini-disc);
+  height: var(--mini-disc);
+  background-color: var(--mini-ink);
+}
+.first-view-cap {
+  width: var(--mini-cap);
+  height: var(--mini-cap);
+}
+/* The foot row's link takes the row from the disc's right. */
+.first-view-foot {
+  padding-left: calc(var(--mini-spine-x) + var(--mini-disc) / 2 + var(--mini-gap));
+}
+.first-view-disc-glyph {
+  width: calc(var(--mini-disc) * 0.6);
+  height: calc(var(--mini-disc) * 0.6);
 }
 [data-first-view-mini-timeline] .spine-pill-grid {
   width: auto;
@@ -3158,8 +3205,13 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 .first-view-spine {
   left: var(--mini-spine-x);
 }
+/* An empty line's spacer: the row's spine column, so its words stand where a
+   row's word does. */
+.first-view-flanks {
+  width: calc(var(--spine-flank-l) + var(--spine-node-w) + var(--spine-flank-r));
+}
 .first-view-spine {
-  width: var(--spine-band-w, 1px);
+  width: var(--mini-spine-w);
   transform: translateX(-50%);
 }
 [data-first-view-mini-timeline] > li + li::before {

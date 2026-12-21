@@ -24,7 +24,6 @@ const O = await import("../../lib/liquity-v2/rail-one-map.ts");
 const L = await import("../../lib/shared/rail-map/layout.ts");
 const M = await import("../../lib/shared/rail-map/one-map.ts");
 const ST = await import("../../lib/shared/rail-map/one-stretch.ts");
-const EL = await import("../../lib/liquity-v2/trove-event-lines.ts");
 
 const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}` };
 const read = (name) =>
@@ -1070,81 +1069,4 @@ test("a Trove's expanded view (ui-jobs 1028): its branch drawn, the other branch
   const gy = (x) => x.tracks.find((t) => t.route === "stake-vote").points[0][1];
   assert.ok(gy(v) > gy(plain));
   assert.equal(plain.tracks.filter((t) => t.route.startsWith("stub:")).length, 0);
-});
-
-test("each Trove event's lines (ui-jobs 1028): every event in both Trove fixtures lands on parts of its Trove's segment, Collateral and Debt each their own; every operation is mapped; the segment draws no counts", () => {
-  for (const [trove, map] of [
-    ["sample", "trove-page"],
-    ["sample2", "trove-page-2"],
-  ]) {
-    const t = JSON.parse(
-      readFileSync(new URL(`../fixtures/liquity-v2-trove-page/${trove}.json`, import.meta.url), "utf8"),
-    );
-    const k = t.collateralType.toLowerCase();
-    const j = read(map);
-    const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
-    const c1 = { ...cfg, branches: cfg.branches.filter((b) => b.key === k) };
-    const { view: framed } = O.liquityTroveFrame(
-      O.liquityOneMapView(c1, O.liquityOneMapState(c1, m, j._unserved_parties ?? []), { bar: true, trove: true }),
-      k,
-    );
-    const v = EL.liquityTroveSegment(framed, k);
-    assert.deepEqual(v.counts, []);
-    assert.ok(v.rates.every((r) => r.own === 0));
-    // Collateral and Debt each their own press, each icon on its line.
-    for (const side of ["collateral", "debt"]) {
-      const sel = EL.liquityTroveSide(k, side);
-      assert.equal(v.tracks.filter((x) => x.select === sel).length, 1, sel);
-      assert.equal(v.icons.filter((x) => x.select === sel && x.line === sel).length, 1, sel);
-    }
-    assert.equal(v.tracks.filter((x) => x.select === `route:borrow:${k}`).length, 0);
-    const parts = new Set([
-      "holder",
-      ...v.tracks.map((x) => x.select),
-      ...v.rates.map((x) => x.select),
-      ...v.lanes.map((x) => x.select),
-    ]);
-    for (const e of t.timeline.events) {
-      const lines = EL.liquityEventLines(e.context.data.operation, k);
-      assert.ok(lines.length, `${trove}: ${e.context.data.operation} mapped`);
-      // A redemption or liquidation names its line's `hit:` and `lane:`
-      // selects; the segment draws one of them.
-      const twin = (l) => l.replace(/^(hit|lane):/, (_, p) => (p === "hit" ? "lane:" : "hit:"));
-      for (const line of lines) assert.ok(parts.has(line) || parts.has(twin(line)), `${trove}: ${line} on the segment`);
-    }
-  }
-  for (const op of [
-    "openTrove",
-    "closeTrove",
-    "adjustTrove",
-    "adjustTroveInterestRate",
-    "applyPendingDebt",
-    "liquidate",
-    "redeemCollateral",
-    "openTroveAndJoinBatch",
-    "setInterestBatchManager",
-    "removeFromBatch",
-    "transferTrove",
-    "setBatchManagerAnnualInterestRate",
-    "adjustZombieTrove",
-    "adjustUnredeemableZombieTrove",
-  ])
-    assert.ok(EL.LIQUITY_EVENT_LINE_OPS.includes(op), op);
-  assert.deepEqual(EL.liquityEventLines("somethingNew", "weth"), []);
-  // A redemption filters under the line's select redeemed or not.
-  assert.deepEqual(EL.liquityEventLines("redeemCollateral", "WETH"), [
-    "hit:from-redemptions:weth",
-    "lane:from-redemptions:weth",
-  ]);
-  assert.equal(EL.liquityLineName("hit:from-redemptions:weth"), "Redemption");
-  // Opening and closing move the liquidation reserve on its lane.
-  assert.ok(EL.liquityEventLines("openTrove", "weth").includes("lane:gas-deposit:weth"));
-  assert.ok(EL.liquityEventLines("closeTrove", "weth", { debt: true }).includes("lane:gas-deposit:weth"));
-  assert.ok(!EL.liquityEventLines("adjustTrove", "weth").includes("lane:gas-deposit:weth"));
-  // An adjust lands on the sides it moved; one that names neither, on both.
-  assert.deepEqual(EL.liquityEventLines("adjustTrove", "WETH", { debt: true }), ["route:borrow:weth:debt"]);
-  assert.deepEqual(EL.liquityEventLines("adjustTrove", "weth"), [
-    "route:borrow:weth:collateral",
-    "route:borrow:weth:debt",
-  ]);
 });

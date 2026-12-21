@@ -17,7 +17,8 @@ import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { PlainSectionsContext, usePositionCardIdentity } from "@/components/shared/position-card-edge";
 import { usePublishProtocolRowWords } from "@/components/shared/position-card-strip";
-import { FirstViewHueContext } from "@/components/shared/first-view/hue";
+import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/first-view/hue";
+import { hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import type {
   FirstViewFigure,
   FirstViewGlance,
@@ -220,7 +221,9 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
   const { heading, glance, outcome, headlines, summary, history, note, figures, foot, map } = slots;
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
-  const hue = usePositionCardIdentity()?.hue ?? null;
+  const identity = usePositionCardIdentity();
+  const hue = identity?.hue ?? null;
+  const disc = identity && hue != null && hasProtocolGlyph(identity.protocol.id) ? identity.protocol.id : null;
   // The heading's words to the position heading.
   usePublishProtocolRowWords({
     protocol: heading.protocol,
@@ -232,78 +235,80 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
   return (
     <PlainSectionsContext.Provider value={true}>
       <FirstViewHueContext.Provider value={hue}>
-        <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
-          {/* The headline: the headlines large, the glance at their right over
+        <FirstViewDiscContext.Provider value={disc}>
+          <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
+            {/* The headline: the headlines large, the glance at their right over
             the figures; under them the summary with the figures at its right
             (Miles, 14 and 18 Dec 2026); then the info bar. */}
-          <div className="space-y-10">
-            <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
-              <div className={FIRST_VIEW.headlinePair}>
-                {headlines.map((h) => (
-                  <Headline key={h.hook} headline={h} />
-                ))}
-              </div>
-              {(outcome || glance) && (
-                <div className={FIRST_VIEW.glanceCell}>
-                  {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
+            <div className="space-y-10">
+              <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
+                <div className={FIRST_VIEW.headlinePair}>
+                  {headlines.map((h) => (
+                    <Headline key={h.hook} headline={h} />
+                  ))}
                 </div>
-              )}
-            </div>
-            <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
-              <div className="max-w-3xl">
-                <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
-                  {history ? (
-                    <FirstViewHistorySummary history={history} />
-                  ) : (
-                    (summary ?? <FirstViewSummary slots={slots} />)
-                  )}
-                </p>
-                {note && (
-                  <div className="mt-3" data-first-view-note="">
-                    {note}
+                {(outcome || glance) && (
+                  <div className={FIRST_VIEW.glanceCell}>
+                    {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
                   </div>
                 )}
               </div>
-              <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
-                {figures.map((f) => (
-                  <Figure key={f.label} figure={f} />
-                ))}
+              <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
+                <div className="max-w-3xl">
+                  <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+                    {history ? (
+                      <FirstViewHistorySummary history={history} />
+                    ) : (
+                      (summary ?? <FirstViewSummary slots={slots} />)
+                    )}
+                  </p>
+                  {note && (
+                    <div className="mt-3" data-first-view-note="">
+                      {note}
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
+                  {figures.map((f) => (
+                    <Figure key={f.label} figure={f} />
+                  ))}
+                </div>
               </div>
-            </div>
-            {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
+              {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
               read's block and the price strip at the left, the activity
               counters at the right. */}
-            <div
-              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
-              data-first-view-foot=""
-            >
-              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                {foot.readBlock != null && (
-                  <Tipped tip="The block this page is read at." label="Block">
-                    <span className="flex items-center gap-1.5 tabular-nums">
-                      <Box className="size-3.5" aria-hidden />
-                      {foot.readBlock.toLocaleString("en-US")}
-                    </span>
-                  </Tipped>
-                )}
-                <span className="flex items-center" data-position-strip="">
-                  <LatestPrices
-                    assets={foot.prices.assets}
-                    reason={foot.prices.reason}
-                    bare
-                    iconOnly
-                    subject={foot.prices.subject}
-                    {...(foot.prices.at ? { at: foot.prices.at } : {})}
-                  />
+              <div
+                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
+                data-first-view-foot=""
+              >
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {foot.readBlock != null && (
+                    <Tipped tip="The block this page is read at." label="Block">
+                      <span className="flex items-center gap-1.5 tabular-nums">
+                        <Box className="size-3.5" aria-hidden />
+                        {foot.readBlock.toLocaleString("en-US")}
+                      </span>
+                    </Tipped>
+                  )}
+                  <span className="flex items-center" data-position-strip="">
+                    <LatestPrices
+                      assets={foot.prices.assets}
+                      reason={foot.prices.reason}
+                      bare
+                      iconOnly
+                      subject={foot.prices.subject}
+                      {...(foot.prices.at ? { at: foot.prices.at } : {})}
+                    />
+                  </span>
                 </span>
-              </span>
-              {foot.counters && <PositionCardMeta {...foot.counters} />}
+                {foot.counters && <PositionCardMeta {...foot.counters} />}
+              </div>
             </div>
-          </div>
 
-          {/* The map, with what is pressed on it at the right. */}
-          {map}
-        </div>
+            {/* The map, with what is pressed on it at the right. */}
+            {map}
+          </div>
+        </FirstViewDiscContext.Provider>
       </FirstViewHueContext.Provider>
     </PlainSectionsContext.Provider>
   );

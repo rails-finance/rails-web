@@ -1076,8 +1076,34 @@ trove_words:
     A map of this Trove's activity: from the owner's wallet into Liquity V2 and back.
   first_view_full_map: |-
     Open the full Liquity V2 map
+  # The events panel beside the map: its heading, the link to the full
+  # timeline, its words where a line has no events, and the map's links.
+  first_view_events: |-
+    Trove events
+  first_view_events_line: |-
+    {line} events
+  first_view_events_unnamed: |-
+    Events on this line
+  first_view_full_timeline: |-
+    The full activity timeline
+  first_view_full_timeline_line: |-
+    {line} events in the full activity timeline
+  first_view_line_none: |-
+    No {line} activity
+  first_view_line_none_unnamed: |-
+    No activity on this line for this Trove.
+  first_view_events_none: |-
+    No activity read for this Trove.
+  first_view_map_layer_label: |-
+    {map}: this Trove
+  first_view_view_on_map: |-
+    View on the map
   first_view_map_unread: |-
     This Trove's activity could not be read.
+  first_view_line_unread_delegate: |-
+    Rails doesn't record an interest delegate's rate changes; they show as this Trove's interest rate changes.
+  first_view_line_unread_batch: |-
+    Rails doesn't record a batch manager's rate changes on each Trove yet; joining or leaving its batch shows here.
   first_view_outcome: |-
     Outcome
   first_view_outcome_closed: |-

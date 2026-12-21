@@ -34,7 +34,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { railShapeMap, railShapeLayout, RAIL_SHAPE_TEMPLATES } = await import(
   "../../lib/shared/rail-map/shapes/index.ts"
 );
-const { railShapeTrunkOrder, railShapeFits, railShapeEnters, railShapeLabelEm } = await import(
+const { railShapeTrunkOrder, railShapeFits, railShapeEnters, railShapeLabelEm, railShapeLights } = await import(
   "../../lib/shared/rail-map/shapes/frame.ts"
 );
 const { RAIL_SHAPE_FIXTURES } = await import("../../lib/shared/rail-map/shapes/fixtures/index.ts");
@@ -42,7 +42,7 @@ const { railShapeTimelineBox, railShapeTimelineHref, railShapeTitle } = await im
   "../../lib/shared/rail-map/shapes/timeline.ts"
 );
 const { RAIL_MAP_GRAMMAR } = await import("../../lib/shared/rail-map-grammar.ts");
-const { railOneLit } = await import("../../lib/shared/rail-map/one-map.ts");
+const { railOneLit, nameOf } = await import("../../lib/shared/rail-map/one-map.ts");
 
 /** The wheel (if any) a point of `band` stands inside: its centre (the
  *  middle of its stops) and outer radius. */
@@ -347,12 +347,12 @@ for (const f of RAIL_SHAPE_FIXTURES) {
 
 test("pooled lending: past three assets on a strand, two icons and a pill naming the rest", () => {
   const view = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
-  const ics = view.icons.filter((i) => i.select === "route:supply:core");
+  const ics = view.icons.filter((i) => i.select === "route:borrow:core:collateral");
   assert.deepEqual(
     ics.map((i) => i.symbol || `+${i.more}`),
     ["WETH", "wstETH", "+2"],
   );
-  assert.match(ics[2].words, /USDC, WBTC/);
+  assert.match(ics[2].words, /USDC, LINK/);
   // The reserve's icon is on the crossing, none on the station's mark.
   assert.ok(view.rates.every((r) => !r.icon));
 });
@@ -462,6 +462,36 @@ test("CDP: the liquidation reserve is a thin line to the gas pool trunk with a s
   // The unused branch's line is drawn muted.
   assert.equal(view.lanes.find((l) => l.select === "service:reserve:reth").look, "idle");
   assert.equal(railShapeTimelineBox(f.facts, "service:reserve:reth"), null);
+});
+
+test("CDP: the liquidation reserve passes under the Trove's wheel, clear of the rim, and lights nothing there", () => {
+  const f = RAIL_SHAPE_FIXTURES.find((x) => x.key === "cdp");
+  const layout = railShapeLayout(f.facts);
+  const { view } = layout;
+  const gas = view.stations.find((x) => x.select === "station:trunk:gas-pool");
+  for (const band of ["weth", "wsteth", "reth"]) {
+    const sel = `service:reserve:${band}`;
+    const l = view.lanes.find((y) => y.select === sel);
+    const wheel = view.stations.find((s) => s.select === `station:position:${band}`);
+    // One level line from the wallet to the gas pool trunk.
+    assert.equal(l.points.length, 2, `${sel}: one stretch`);
+    assert.equal(l.points[0][1], l.points[1][1], `${sel}: level`);
+    assert.equal(l.points[1][0], gas.at[0], `${sel}: to the gas pool trunk`);
+    // Under the wheel, clear of its rim.
+    const w = wheelAt(view, band, wheel.at);
+    assert.ok(l.points[0][1] > w.c[1] + w.R, `${sel}: under the rim`);
+    assert.ok(!l.points.some((p) => wheelAt(view, band, p)), `${sel}: no point inside the wheel`);
+    assert.ok(!l.via, `${sel}: names no station it serves`);
+    // Its press lights neither the wheel nor the Trove station.
+    const win = layout.windows.find((x) => x.stations.includes(`station:position:${band}`));
+    const lights = railShapeLights(layout, win);
+    const lit = railOneLit(view, sel);
+    for (const part of [`station:position:${band}`, `station:pool:${band}`])
+      assert.ok(!lit.has(part) && !lights(sel, part), `${sel}: ${part} not lit`);
+    // The liquidators' gas compensation leaves from the gas pool.
+    const out = view.lanes.find((y) => y.id === `reserve-out:${band}`);
+    if (out) assert.deepEqual(out.points[0], l.points[1], `${sel}: the act from the gas pool`);
+  }
 });
 
 test("value leaving for another address has a line to flow to, with its icons", () => {
@@ -588,7 +618,7 @@ test("CDP: the rate delegate a line of its own from a pink symbol, the batch man
   const st = view.stations.find((x) => x.select === "station:position:weth");
   assert.equal(st.label, "Trove");
   assert.equal(st.symbols, undefined);
-  assert.equal(st.name.align, "end");
+  assert.ok(st.inside && !st.name, "named inside its wheel");
   // The unused branch is greyed, every mechanic drawn muted.
   const reth = view.bands.find((b) => b.key === "reth");
   assert.equal(reth.used, false);
@@ -672,15 +702,17 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     assert.deepEqual(view.rates, []);
   });
 
-  test(`${f.key}: a split route shows no name between its rails`, () => {
+  // The lower rail's word stands over it, so between the two; no other.
+  test(`${f.key}: a split route shows no name between its rails but the lower rail's`, () => {
     for (const t of view.tracks.filter((x) => x.of)) {
       const pair = view.tracks.filter((x) => x.of === t.of);
       const ys = pair.map((x) => x.points[2][1]);
       const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
+      const lower = pair.find((x) => x.points[2][1] === hi).select;
       const [x0, x1] = [t.points[2][0], t.points[3][0]];
       for (const w of view.texts)
         assert.ok(
-          !(w.at[1] > lo && w.at[1] < hi && w.at[0] >= x0 && w.at[0] <= x1),
+          w.select === lower || !(w.at[1] > lo && w.at[1] < hi && w.at[0] >= x0 && w.at[0] <= x1),
           `"${w.text}" between the rails of ${t.of}`,
         );
       assert.ok(!view.texts.some((w) => w.select === t.of), `${t.of}: no name of its own on the map`);
@@ -966,6 +998,11 @@ test("the full map's zoom stays inside its floor and cap", async () => {
 const { RAIL_ONE_STATION } = await import("../../lib/shared/rail-map/one-map.ts");
 const { readFileSync } = await import("node:fs");
 const DRAWING = readFileSync(new URL("../../components/shared/rail-map/rail-one-drawing.tsx", import.meta.url), "utf8");
+const WINDOW_SRC = readFileSync(
+  new URL("../../components/shared/rail-map/rail-shape-window.tsx", import.meta.url),
+  "utf8",
+);
+const AAVE_FACTS_SRC = readFileSync(new URL("../../lib/aave-v3/rail-shape-facts.ts", import.meta.url), "utf8");
 const NEAR_Z = Number(/export const NEAR_Z = ([\d.]+);/.exec(DRAWING)[1]);
 // The shape maps show their near-only names from the grammar's `near` zoom
 // (the renderer's `zoom.near`), in place of NEAR_Z.
@@ -989,6 +1026,13 @@ function labelBoxes(view, windows, z) {
   const k = 1 / Math.sqrt(z);
   for (const s of view.stations) {
     if (!s.label) continue;
+    // A wheel's name inside its hoop: the floor at the near zoom, growing
+    // with the hoop, shown past that zoom (`HUB_FONT`, `HUB_SHOW`).
+    if (s.inside) {
+      if (z > NEAR)
+        add(s.label, s.at[0], s.at[1], "middle", T.name.floor / NEAR, { bold: true, sel: s.select, kind: "inside" });
+      continue;
+    }
     const f = em(T.name);
     assert.ok(!s.note, `${s.id}: a station's note is not modelled`);
     if (s.name) {
@@ -1241,6 +1285,8 @@ for (const f of RAIL_SHAPE_FIXTURES) {
       const marks = markList(view, z);
       for (const b of labelBoxes(view, windows, z)) {
         if (b.kind === "window" && b.x0 < 0) hits.set(`"${b.text}" west of the map`, z);
+        // A wheel's name sits in its hole, over the spokes the hole covers.
+        if (b.kind === "inside") continue;
         for (const m of marks) {
           const own = b.sel && m.own.includes(b.sel);
           const g = m.gap(b);
@@ -1253,6 +1299,72 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     }
     assert.deepEqual(
       [...hits].map(([k, z]) => `${k} (z ${z})`),
+      [],
+    );
+  });
+}
+
+// ── A line's name above its line (Miles, 19 Dec 2026) ──
+// Every name of a line (a route, a rail, a service line, a third party's,
+// a mechanic's flow, an act's, a window's) sits above the line it names:
+// at its x the label's foot is no lower than the line's stroke centre plus
+// its half width. A name beside an upright stretch, which no level or
+// slanted stretch of its line passes under, has no line at its x and is
+// left to the clash tests.
+/** The line's y at `x` on each stretch of `points` that spans it. */
+function ysAt(points, x) {
+  const out = [];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    if (a[0] === b[0]) continue;
+    const [lo, hi] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+    if (x < lo || x > hi) continue;
+    out.push(a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]));
+  }
+  return out;
+}
+
+for (const f of RAIL_SHAPE_FIXTURES) {
+  const { view, windows } = railShapeLayout(f.facts);
+  test(`${f.key}: every line's name sits above its line at any zoom from the floor to the cap`, () => {
+    const caps = new Set(view.texts.filter((t) => t.kind === "caps").map((t) => t.text));
+    const misses = new Map();
+    let checked = 0;
+    for (const z of ZOOMS) {
+      const k = 1 / Math.sqrt(z);
+      const KM = Math.max(1, k);
+      // Each named line's stretches, each with its stroke's half width.
+      const lines = new Map();
+      const add = (sel, points, hw) => lines.set(sel, [...(lines.get(sel) ?? []), { points, hw }]);
+      for (const t of view.tracks) {
+        const hw = t.strands
+          ? Math.max(...t.strands.map((s) => Math.abs(s.offset))) + Math.max(4, 4 * k) / 2
+          : (4 * KM) / 2;
+        add(t.select, t.points, hw);
+      }
+      for (const l of view.lanes) if (!l.hitOnly) add(l.select, l.points, ((l.thin ? 2 : 5) * k) / 2);
+      for (const b of labelBoxes(view, windows, z)) {
+        if (b.kind !== "label" || !b.sel || caps.has(b.text) || !lines.has(b.sel)) continue;
+        if (view.stations.some((s) => s.select === b.sel && s.label === b.text)) continue;
+        const cy = (b.y0 + b.y1) / 2;
+        const cx = (b.x0 + b.x1) / 2;
+        // The line under (or nearest) the label, sampled across its width.
+        let best = null;
+        for (const { points, hw } of lines.get(b.sel))
+          for (const x of [b.x0, cx, b.x1])
+            for (const y of ysAt(points, x)) if (!best || Math.abs(y - cy) < Math.abs(best.y - cy)) best = { y, hw, x };
+        if (!best) continue;
+        checked++;
+        if (b.y1 > best.y + best.hw + 1e-6) {
+          const key = `"${b.text}" (${b.sel})`;
+          if (!misses.has(key))
+            misses.set(key, `foot ${b.y1.toFixed(1)} under its line at ${best.y.toFixed(1)}, z ${z}`);
+        }
+      }
+    }
+    assert.ok(checked > 0, "no line's name was checked");
+    assert.deepEqual(
+      [...misses].map(([key, at]) => `${key}: ${at}`),
       [],
     );
   });
@@ -1450,3 +1562,494 @@ for (const f of RAIL_SHAPE_FIXTURES) {
     assert.ok(lines.some((l) => l.dotted) || words, "a line Rails does not read");
   });
 }
+
+test("a window's lit route lights the stations it reaches and its band's heading, so their names take full ink", () => {
+  for (const f of RAIL_SHAPE_FIXTURES) {
+    const layout = railShapeLayout(f.facts);
+    for (const win of layout.windows) {
+      const lights = railShapeLights(layout, win);
+      for (const sel of win.lines) {
+        const route = layout.view.tracks.find((t) => t.select === sel)?.of ?? sel;
+        for (const st of layout.reaches[route] ?? [])
+          assert.ok(lights(sel, st), `${f.key} ${win.id}: ${sel} leaves ${st} unlit`);
+        // Its band's heading takes full ink with it; no other band's.
+        assert.ok(lights(sel, `band:${win.band}`), `${f.key} ${win.id}: ${sel} leaves its band's head unlit`);
+        for (const b of layout.view.bands)
+          if (b.key !== win.band)
+            assert.ok(!lights(sel, `band:${b.key}`), `${f.key} ${win.id}: ${sel} lights ${b.key}'s head`);
+      }
+      for (const st of win.stations) assert.ok(lights(st, `band:${win.band}`), `${f.key} ${win.id}: ${st}`);
+    }
+  }
+  // Pooled: Supply lights the Supply holding, Borrow's Debt rail the Debt
+  // holding, and the Debt holding is no part of Supply.
+  const layout = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  const lights = railShapeLights(
+    layout,
+    layout.windows.find((w) => w.id === "account:prime"),
+  );
+  assert.ok(lights("route:supply:prime", "station:supply:prime"));
+  assert.ok(lights("route:borrow:prime:debt", "station:debt:prime"));
+  assert.ok(!lights("route:supply:prime", "station:debt:prime"));
+  // Borrow's Collateral rail lights the Supply holding, where the collateral
+  // is held.
+  assert.ok(lights("route:borrow:prime:collateral", "station:supply:prime"));
+});
+
+test("a route into an account's wheel, or either of its rails, lights the wheel it enters", () => {
+  // Pooled: Supply and Borrow come into holdings inside the account's wheel.
+  const pooled = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  const lights = railShapeLights(
+    pooled,
+    pooled.windows.find((w) => w.id === "account:prime"),
+  );
+  for (const sel of [
+    "route:supply:prime",
+    "route:borrow:prime",
+    "route:borrow:prime:collateral",
+    "route:borrow:prime:debt",
+  ])
+    assert.ok(lights(sel, "station:account:prime"), `${sel} leaves the wheel unlit`);
+  // Another market's wheel stays out.
+  assert.ok(!lights("route:borrow:prime:collateral", "station:account:core"));
+  // CDP: the Trove's wheel, as before.
+  const cdp = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const win = cdp.windows.find((w) => w.stations.includes("station:position:weth"));
+  const cdpLights = railShapeLights(cdp, win);
+  for (const sel of ["route:borrow:weth:collateral", "route:borrow:weth:debt"])
+    assert.ok(cdpLights(sel, "station:position:weth"), `${sel} leaves the Trove unlit`);
+});
+
+test("a press on the protocol's bar lights every line through it and the stations at their ends", () => {
+  const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const lit = railOneLit(cdp, "protocol");
+  for (const s of ["route:borrow:weth", "route:redeem", "route:borrow:weth:collateral", "station:position:weth"])
+    assert.ok(lit.has(s), `${s} stays unlit`);
+  // The wallet's line out of the map does not run through the bar.
+  assert.ok(!lit.has("route:transfers"));
+  assert.ok(!lit.has("holder"));
+  // A map with no protocol's bar lights nothing for it.
+  assert.equal(railOneLit({ ...cdp, wall: undefined }, "protocol").size, 0);
+});
+
+test("a pressed rail lights its side's strand on the shared stretches and mutes the other's; the shared stretch lights both", () => {
+  let routes = 0;
+  for (const f of RAIL_SHAPE_FIXTURES) {
+    const layout = railShapeLayout(f.facts);
+    const { tracks } = layout.view;
+    for (const win of layout.windows) {
+      const lights = railShapeLights(layout, win);
+      for (const shared of new Set(tracks.filter((t) => t.of && win.lines.includes(t.select)).map((t) => t.of))) {
+        const flush = tracks.filter((t) => t.select === shared);
+        const rails = tracks.filter((t) => t.of === shared);
+        assert.ok(flush.length >= 2, `${f.key} ${win.id}: ${shared} has its flush stretches`);
+        assert.ok(rails.length > 1, `${f.key} ${win.id}: ${shared} splits`);
+        for (const t of flush) {
+          assert.ok(t.sided, `${f.key} ${t.route}: sided`);
+          assert.ok(t.strands.length > 1, `${f.key} ${t.route}: both strands`);
+        }
+        const sides = flush[0].strands.map((s) => s.side);
+        for (const side of sides) assert.ok(lights(shared, `${shared}#${side}`), `${f.key} ${shared}: ${side} unlit`);
+        for (const rail of rails) {
+          const own = rail.strands[0].side;
+          assert.ok(lights(rail.select, shared), `${f.key} ${rail.select}: its shared stretch unlit`);
+          for (const side of sides)
+            assert.equal(
+              lights(rail.select, `${shared}#${side}`),
+              side === own,
+              `${f.key} ${win.id}: ${rail.select} on ${shared}'s ${side} strand`,
+            );
+        }
+        routes++;
+      }
+    }
+  }
+  assert.ok(routes > 0, "a split route in a window");
+});
+
+// The pooled lending shape as the standard's section 4.2 has it (Miles, 19
+// Dec 2026): collateral on Borrow's Collateral rail, repay with aTokens on
+// the debt side, two interest lines, the reserve factor, the liquidation
+// from under the wheel.
+const pooledView = () => railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+const iconsOn = (view, sel) => view.icons.filter((i) => i.select === sel).map((i) => i.symbol || `+${i.more}`);
+
+test("pooled lending: where the account owes, a reserve supplied as collateral rides Borrow's Collateral rail; one with collateral off, Supply; with no debt, Supply", () => {
+  const view = pooledView();
+  assert.deepEqual(iconsOn(view, "route:supply:core"), ["WBTC"]);
+  assert.deepEqual(iconsOn(view, "route:borrow:core:collateral"), ["WETH", "wstETH", "+2"]);
+  assert.deepEqual(iconsOn(view, "route:borrow:core:debt"), ["USDC"]);
+  // Prime: supplied with no debt, so on Supply; Borrow unused.
+  assert.deepEqual(iconsOn(view, "route:supply:prime"), ["wstETH"]);
+  assert.deepEqual(iconsOn(view, "route:borrow:prime:collateral"), []);
+  const look = (sel) => view.tracks.find((t) => t.select === sel).look;
+  assert.equal(look("route:supply:prime"), "own");
+  assert.equal(look("route:borrow:prime:collateral"), "idle");
+  assert.equal(look("route:borrow:prime:debt"), "idle");
+});
+
+test("pooled lending: a debt stands on lit collateral, and the blue strand runs unbroken from the wallet into the wheel", () => {
+  const view = pooledView();
+  const tracks = (sel) => view.tracks.filter((t) => t.select === sel);
+  assert.equal(tracks("route:borrow:core:debt")[0].look, "own");
+  assert.equal(tracks("route:borrow:core:collateral")[0].look, "own");
+  // Every stretch of Borrow carrying the collateral strand is lit.
+  for (const t of view.tracks.filter((t) => /^borrow:core(:joined|:collateral)?$/.test(t.route)))
+    assert.equal(t.look, "own", t.route);
+});
+
+test("pooled lending: repay with aTokens runs into Debt from the supply, named over Debt's row, drawn muted when unused", () => {
+  const view = pooledView();
+  const u = (b) => view.tracks.find((t) => t.select === `route:repay-atokens:${b}`);
+  assert.equal(u("core").look, "own");
+  assert.ok(u("prime"), "drawn where the wallet never used it");
+  assert.equal(u("prime").look, "idle");
+  for (const b of ["core", "prime"]) {
+    const word = view.texts.find((t) => t.select === `route:repay-atokens:${b}`);
+    // Debt's row: where Borrow, which carries it, leaves the wallet.
+    const row = view.tracks.find((t) => t.select === `route:borrow:${b}` && t.route.endsWith(":joined")).points[0][1];
+    const acc = view.stations.find((x) => x.select === `station:account:${b}`);
+    // Over the Debt holding's row, under the wheel's centre's row's top:
+    // on the debt side of the loop.
+    assert.ok(word.at[1] < row, `${b}: over Debt's row`);
+    assert.ok(row - word.at[1] < 80, `${b}: next to Debt's row`);
+    assert.ok(word.at[1] > acc.at[1] - RAIL_MAP_GRAMMAR.wheel.r, `${b}: on the debt side of the loop`);
+    assert.equal(word.anchor, "end");
+  }
+});
+
+test("pooled lending: the interest the debt owes and the interest earned are two lines; the reserve factor runs to the treasury", () => {
+  const view = pooledView();
+  const lane = (id) => view.lanes.find((l) => l.select === `lane:${id}:core`);
+  const owed = lane("interest");
+  const earned = lane("interest-earned");
+  const suppliers = view.stations.find((x) => x.select === "station:suppliers:core");
+  const split = view.stations.find((x) => x.select === "station:split:core");
+  const acc = view.stations.find((x) => x.select === "station:account:core");
+  assert.equal(owed.label, "Interest owed");
+  assert.equal(earned.label, "Interest earned");
+  assert.ok(owed.thin && earned.thin);
+  // Owed: out of the wheel to the split. Earned: from the suppliers into the
+  // wheel, on a row over the owed line's, sharing no point with it.
+  const inWheel = (p) => Math.hypot(p[0] - acc.at[0], p[1] - acc.at[1]) <= RAIL_MAP_GRAMMAR.wheel.r + 0.5;
+  assert.ok(inWheel(owed.points[0]) && owed.points.at(-1).join() === split.at.join());
+  assert.ok(earned.points[0].join() === suppliers.at.join() && inWheel(earned.points.at(-1)));
+  const key = (p) => p.join();
+  assert.ok(!owed.points.some((p) => earned.points.map(key).includes(key(p))), "apart");
+  assert.ok(suppliers.at[1] < split.at[1] && suppliers.at[0] === split.at[0], "the suppliers over the split");
+  assert.equal(suppliers.label, "Suppliers");
+  // The split on up to the suppliers and on to the treasury, the reserve factor.
+  const up = lane("to-suppliers");
+  assert.deepEqual([up.points[0], up.points.at(-1)], [split.at, suppliers.at]);
+  const rf = lane("reserve-factor");
+  const treasury = view.stations.find((x) => x.select === "station:trunk:treasury");
+  assert.equal(rf.label, "Reserve factor");
+  assert.deepEqual(rf.points[0], split.at);
+  assert.equal(rf.points.at(-1)[0], treasury.at[0]);
+});
+
+test("line words: a band's word names its line, and a line with no word keeps the shape's name", () => {
+  const fx = RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts;
+  const s = fx.sections[0];
+  const plain = RAIL_SHAPE_TEMPLATES.pooled(s.bands[0], s);
+  const lines = {
+    "tap:liquidator:supply": "liquidation",
+    "tap:liquidator:debt": "liquidation",
+    "flow:interest": "borrow interest",
+    "route:repay-atokens": "repayWithATokens",
+    "rail:borrow:debt": "Borrowed",
+    "party:Credit delegate": "Delegatee",
+  };
+  const worded = RAIL_SHAPE_TEMPLATES.pooled({ ...s.bands[0], lines }, s);
+  assert.deepEqual(
+    worded.taps.map((t) => t.label),
+    ["liquidation", "liquidation"],
+  );
+  const flow = (tpl, id) => tpl.flows.find((f) => f.id === id).label;
+  assert.equal(flow(worded, "interest"), "borrow interest");
+  assert.equal(flow(worded, "reserve-factor"), flow(plain, "reserve-factor"));
+  assert.equal(worded.routes.find((r) => r.kind === "repay-atokens").label, "repayWithATokens");
+  assert.deepEqual(worded.routes.find((r) => r.kind === "borrow").rails, {
+    collateral: "Collateral",
+    debt: "Borrowed",
+  });
+  assert.equal(worded.parties[0].label, "Delegatee");
+  // Absent words, the template as written.
+  assert.deepEqual(
+    plain.taps.map((t) => t.label),
+    ["Seized", "Repaid"],
+  );
+  assert.equal(flow(plain, "interest"), "Interest owed");
+  // The wheel's one line carries the shared word once.
+  const view = railShapeMap({
+    ...fx,
+    sections: [{ ...s, bands: s.bands.map((b) => ({ ...b, lines })) }],
+  });
+  const tap = view.lanes.find((l) => l.id.startsWith("tap:liquidator:") && l.group === "core");
+  assert.equal(tap.label, "liquidation");
+  // A CDP band's word for its offset flow and its service act.
+  const cdp = RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts.sections[0];
+  const c = RAIL_SHAPE_TEMPLATES.cdp(
+    { ...cdp.bands[0], lines: { "flow:offset": "offsets", "service:reserve:act": "gas comp" } },
+    cdp,
+  );
+  assert.equal(flow(c, "offset"), "offsets");
+  assert.equal(c.services[0].act.label, "gas comp");
+  assert.equal(RAIL_SHAPE_TEMPLATES.cdp(cdp.bands[0], cdp).services[0].act.label, "Gas compensation");
+});
+
+test("pooled lending: the liquidation's line comes into the wheel once, from under it, on the collateral's side", () => {
+  const view = pooledView();
+  const rim = RAIL_MAP_GRAMMAR.wheel.r + 2 * RAIL_MAP_GRAMMAR.station.ring + RAIL_MAP_GRAMMAR.station.r;
+  for (const b of ["core", "prime"]) {
+    const acc = view.stations.find((x) => x.select === `station:account:${b}`);
+    const taps = view.lanes.filter((l) => l.id.startsWith(`tap:liquidator:`) && l.group === b);
+    assert.equal(taps.length, 1, `${b}: one line`);
+    const pts = taps[0].points;
+    const end = pts[0].join() === acc.at.join() ? pts[1] : pts.at(-2);
+    assert.ok(end[1] > acc.at[1] + rim, `${b}: from under the rim`);
+    // The Borrow route, which carries the collateral, comes in under the
+    // centre too.
+    const borrow = view.tracks.find((t) => t.route === `borrow:${b}`);
+    assert.ok(borrow.points.at(-2)[1] > acc.at[1]);
+    assert.equal(taps[0].label, "Seized and repaid");
+  }
+  // Its name over its row, as every line's.
+  const hit = view.lanes.find((l) => l.select === "hit:liquidator:core" && l.id.startsWith("tap:"));
+  assert.ok(hit.labelAt[1] < hit.points[1][1]);
+});
+
+// ── One centre line per side of a station (Miles, 19 Dec 2026) ──
+// The names west of a station (or wheel) stand centred on one upright axis
+// and those east of it on another, each inside its line's stretch; a name
+// leaves its column only where its stretch is too short to hold it there.
+/** Each named line's name in band `band` of `view`, by text: its centre
+ *  and anchor. */
+function namesIn(view, band) {
+  const out = new Map();
+  for (const t of view.texts) if (t.group === band && t.near) out.set(t.text, { x: t.at[0], anchor: t.anchor });
+  for (const l of view.lanes)
+    if (l.group === band && l.label && l.labelNear) out.set(l.label, { x: l.labelAt[0], anchor: l.anchor ?? "start" });
+  return out;
+}
+
+test("cdp: the Trove's names west of the wheel share one centre, and those east of it another", () => {
+  const { view, windows } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const names = namesIn(view, "weth");
+  const west = ["Settings", "Collateral", "Debt", "Delegate", "Batch manager", "Liquidation reserve"];
+  for (const t of west) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
+  const axis = names.get("Collateral").x;
+  for (const t of west) assert.equal(names.get(t).x, axis, `${t}: on the west axis`);
+  // Between the rails' bends, west of the wheel.
+  const rail = view.tracks.find((t) => t.select === "route:borrow:weth:collateral");
+  assert.ok(axis > rail.points[2][0] && axis < rail.points[3][0], "on the rails' straight run");
+  const east = ["Redeemed", "Interest", "Liquidations", "Surplus"];
+  for (const t of east) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
+  const eastAxis = names.get("Interest").x;
+  for (const t of east) assert.equal(names.get(t).x, eastAxis, `${t}: on the east axis`);
+  assert.ok(eastAxis > axis);
+  // The longest stands as near the axis as the window's east edge lets it.
+  const win = windows.find((w) => w.band === "weth" && w.stations.some((s) => s.includes("position")));
+  const long = names.get("Collateral compensation");
+  assert.equal(long.anchor, "middle");
+  assert.ok(
+    long.x <= eastAxis && railShapeFits(win.box, [long.x, win.box.y + 40], "middle", "Collateral compensation"),
+  );
+});
+
+test("pooled lending: the position's names west of the wheel share one centre, and those east of it another", () => {
+  const { view } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  const names = namesIn(view, "prime");
+  const west = ["Settings", "Supply", "Collateral", "Debt", "Credit delegate"];
+  const east = ["Interest earned", "Interest owed", "Rewards", "Seized and repaid"];
+  for (const side of [west, east]) {
+    for (const t of side) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
+    const axis = names.get(side[0]).x;
+    for (const t of side) assert.equal(names.get(t).x, axis, `${t}: on its side's axis`);
+  }
+  assert.ok(names.get(east[0]).x > names.get(west[0]).x);
+});
+
+// ── A joined account's wheel carries no station names (Miles, 21 Dec 2026) ──
+test("pooled lending: the account's wheel draws no station names; its holdings keep theirs as titles", () => {
+  const { view } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  for (const b of ["core", "prime"]) {
+    for (const [id, label] of [
+      ["supply", "Supply"],
+      ["debt", "Debt"],
+    ]) {
+      const st = view.stations.find((s) => s.select === `station:${id}:${b}`);
+      assert.ok(st, `${b}: ${id} stands`);
+      assert.equal(st.label, "", `${b}: ${id} draws no name`);
+      assert.ok(!st.name, `${b}: ${id} has no name to place`);
+      assert.equal(st.title, label, `${b}: ${id} keeps its label as its title`);
+    }
+    // The lines entering the wheel name its holdings.
+    const names = namesIn(view, b);
+    assert.ok(names.has("Supply") && names.has("Debt"), `${b}: Supply route and Debt rail named`);
+  }
+  // A one-holding wheel keeps its name, inside its hoop: the Trove.
+  const cdp = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts).view;
+  assert.ok(cdp.stations.some((s) => s.select === "station:position:weth" && s.label && s.inside));
+});
+
+// ── A wheel carries one name, inside its hoop at the centre, and stays on
+// (Miles, 21 Dec 2026) ──
+/** The middle of a wheel's stops, where the drawing centres its hoop. */
+const hubOf = (s) => {
+  const pts = s.stops ?? [s.at];
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+};
+
+test("a wheel carries its one name at its centre: Liquity's Trove, an Aave market's Position", () => {
+  const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const trove = cdp.stations.find((s) => s.select === "station:position:weth");
+  assert.ok(trove.wheel && trove.inside, "the Trove's wheel names itself inside");
+  assert.equal(trove.label, "Trove");
+  assert.equal(trove.name, undefined, "no name outside the hoop");
+  assert.deepEqual(trove.at, hubOf(trove), "at the hoop's centre");
+
+  const pooled = railShapeMap(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  for (const b of ["core", "prime"]) {
+    const acc = pooled.stations.find((s) => s.select === `station:account:${b}`);
+    assert.ok(acc.wheel && acc.inside, `${b}: the market's wheel names itself inside`);
+    assert.equal(acc.label, "Position", `${b}: in the template's word`);
+    assert.deepEqual(acc.at, hubOf(acc), `${b}: at the hoop's centre`);
+    // Neither holding draws a name: the lines entering name them.
+    for (const id of ["supply", "debt"]) {
+      const st = pooled.stations.find((s) => s.select === `station:${id}:${b}`);
+      assert.equal(st.label, "", `${b}: ${id} draws no name`);
+    }
+    const shown = pooled.stations.filter((s) => s.group === b && s.label).map((s) => s.label);
+    assert.ok(!shown.includes("Supply") && !shown.includes("Debt"), `${b}: no Supply or Debt station name`);
+  }
+  // The band's word names it: Aave's from its strings file.
+  const f = RAIL_SHAPE_FIXTURES.find((x) => x.key === "pooled").facts;
+  const worded = railShapeMap({
+    ...f,
+    sections: f.sections.map((sec) => ({
+      ...sec,
+      bands: sec.bands.map((b) => ({ ...b, words: { account: "Holding" } })),
+    })),
+  });
+  assert.equal(worded.stations.find((s) => s.select === "station:account:core").label, "Holding");
+  // A joined wheel with no word carries no name: the isolated markets'.
+  const iso = railShapeMap(RAIL_SHAPE_FIXTURES.find((x) => x.key === "isolated").facts);
+  const acc = iso.stations.find((s) => s.select === "station:account:cusdcv3");
+  assert.ok(acc.wheel && !acc.label && !acc.inside);
+});
+
+test("a wheel and its name stay at full ink whatever is pressed or hovered", () => {
+  // The veil's over copy shows what carries `data-one-keep`, as the open
+  // sheet's fade of the words skips it; the wheel's hoop and its name carry it.
+  const focus = /const FOCUS =\s*"([^"]*)"/.exec(DRAWING)[1];
+  assert.match(focus, /\[data-one-keep\]/);
+  assert.match(
+    DRAWING,
+    /\[data-one-open\] :is\(\[data-one-text\], \[data-one-icon-stop\]\):not\(\[data-on\]\):not\(\[data-one-keep\]\)/,
+  );
+  assert.match(DRAWING, /data-one-wheel="" data-one-keep=""/);
+  assert.match(DRAWING, /data-one-keep=""\s+data-one-text=""\s+data-one-inside=""/);
+});
+
+test("a wheel's press is named as the template gives it: the Trove's with its branch, Aave's position with no asset", () => {
+  const press = (key, sel) =>
+    railShapeMap(RAIL_SHAPE_FIXTURES.find((x) => x.key === key).facts).stations.find((s) => s.select === sel).press;
+  assert.equal(press("cdp", "station:position:weth"), "Show the whole WETH Trove");
+  assert.equal(press("cdp", "station:position:wsteth"), "Show the whole wstETH Trove");
+  assert.equal(press("pooled", "station:account:core"), "Show the whole position");
+  // The drawing reads `press` as given, with no band symbol after it.
+  assert.match(DRAWING, /s\.press \? tab\(s\.select, s\.press, true\)/);
+  assert.match(DRAWING, /"aria-label": nameOf\(view, s, title, whole\)/);
+});
+
+test("a part on a band of several reserves is named in the template's words and its market; a single-asset band keeps its symbol", () => {
+  // An Aave market: its symbol is its first reserve's, so no part names it;
+  // each names its market.
+  const facts = structuredClone(RAIL_SHAPE_FIXTURES.find((x) => x.key === "pooled").facts);
+  for (const s of facts.sections) for (const b of s.bands) b.multi = `${b.name} market`;
+  const pooled = railShapeMap(facts);
+  assert.ok(pooled.bands.filter((b) => b.symbol).every((b) => b.multi));
+  const title = (sel) => pooled.tracks.find((t) => t.select === sel && t.title)?.title;
+  const pooledName = (sel) => nameOf(pooled, sel, title(sel));
+  assert.equal(pooledName("route:supply:core"), "Supply, Core market");
+  assert.equal(pooledName("route:borrow:core"), "Borrow, Core market");
+  assert.equal(pooledName("route:borrow:core:collateral"), "Borrow collateral, Core market");
+  assert.equal(pooledName("route:borrow:core:debt"), "Borrow debt, Core market");
+  assert.equal(pooledName("route:repay-atokens:core"), "Repay with aTokens, Core market");
+  assert.equal(pooledName("lane:rewards:prime"), "Rewards, Prime market");
+  assert.equal(nameOf(pooled, "station:split:core", "Interest split"), "Interest split, Core market");
+  assert.equal(nameOf(pooled, "station:supply:prime", "Supply"), "Supply, Prime market");
+  // A wheel's press keeps the template's words and takes the market.
+  const press = pooled.stations.find((s) => s.select === "station:account:prime").press;
+  assert.equal(nameOf(pooled, "station:account:prime", press, true), "Show the whole position, Prime market");
+  // With no title the select's words stand, the market in place of the key.
+  assert.equal(nameOf(pooled, "route:supply:core"), "Supply, Core market");
+  // A Liquity branch: one asset, its symbol after the name, its tracks
+  // with no title of their own, its wheel's press as given.
+  const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((x) => x.key === "cdp").facts);
+  assert.ok(cdp.bands.every((b) => !b.multi));
+  assert.ok(cdp.tracks.every((t) => t.title == null));
+  assert.equal(nameOf(cdp, "route:borrow:weth"), "Borrow, WETH");
+  assert.equal(nameOf(cdp, "route:borrow:weth:collateral"), "Borrow, WETH, collateral");
+  assert.equal(nameOf(cdp, "station:split:weth", "Interest split"), "Interest split, WETH");
+  assert.equal(nameOf(cdp, "station:position:weth", "Show the whole WETH Trove", true), "Show the whole WETH Trove");
+  // The Aave facts name the market as the page does; the drawing reads a
+  // track's title.
+  assert.match(AAVE_FACTS_SRC, /name: m\.name,[^]*?multi: `\$\{m\.name\} market`,/);
+  assert.match(DRAWING, /hit\(t\.points, t\.select, t\.title\)/);
+});
+
+test("on a still what is out of focus fades behind one veil, by one property in one transition", () => {
+  const veil = /export const VEIL_CSS = \[([\s\S]*?)\]\.join/.exec(DRAWING)[1];
+  // Every rule of the veil sets opacity and nothing else: no recolour of a
+  // stroke, fill, colour, border, background or visibility.
+  const decls = [...veil.matchAll(/\{ ([^}]*) \}/g)].map((m) => m[1]);
+  assert.ok(decls.length >= 4);
+  for (const d of decls) assert.match(d, /^opacity: [^;]+;$/);
+  // The veil's strength is one custom property, on both canvases.
+  assert.match(veil, /opacity: var\(--one-veil\)/);
+  assert.match(DRAWING, /\[--one-veil:0\.\d+\] dark:\[--one-veil:0\.\d+\]/);
+  // The ease: opacity alone, the same for the veil and every part, and none
+  // under reduced motion.
+  const ease = /const previewEase = [\s\S]*?\n\};/.exec(DRAWING)[0];
+  assert.match(ease, /transition: opacity \$\{PREVIEW_MS\}ms ease;/);
+  assert.doesNotMatch(ease, /stroke|fill|border-color|background|visibility|filter|box-shadow/);
+  assert.match(ease, /prefers-reduced-motion: reduce\) \{ \$\{on\} \{ transition: none; \}/);
+  // Only a still asked to veil (`veil`, a first view's window) draws the
+  // over copy; a strip keeps the solid recolour (`MUTE_CSS`), never on a
+  // veiled still.
+  assert.match(DRAWING, /const veiled = veil === true;/);
+  assert.match(DRAWING, /"\[data-one-still\]:not\(\[data-one-veiled\]\)\[data-selecting\] \[data-one-part\]/);
+  assert.match(DRAWING, /STILL_CSS = \[[\s\S]*?MUTE_CSS,\s*VEIL_CSS,/);
+  assert.match(WINDOW_SRC, /bright=\{\[win\.band\]\}\s*veil\s/);
+  // The over copy draws the veil and takes no press.
+  assert.match(DRAWING, /aria-hidden="true" inert data-one-over=""/);
+  assert.match(DRAWING, /<g data-one-veil="">/);
+});
+
+test("on a still the protocol's bar and the wallet's bar press and take Tab", () => {
+  assert.match(DRAWING, /part\("protocol"\)/);
+  assert.match(DRAWING, /hit: tab\("protocol"/);
+  assert.match(DRAWING, /still\s*\?\s*tab\(\s*"holder"/);
+});
+
+test("on a still both bars stay at full ink above the veil, at rest and under any press or hover", () => {
+  // Each bar is a direct child of the drawing carrying `data-one-keep`, so
+  // the over copy shows it at rest and under any press, hover or focus.
+  const focus = /const FOCUS =\s*"([^"]*)"/.exec(DRAWING)[1];
+  assert.match(focus, /\[data-one-keep\]/);
+  assert.match(DRAWING, /data-one-wall=""\s+data-one-keep=""/);
+  assert.match(DRAWING, /data-one-hub="" data-one-holder-bar="" data-one-keep=""/);
+  // Only a still that selects nothing hides the whole over copy; a bar is
+  // never hidden in it otherwise.
+  const veil = /export const VEIL_CSS = \[([\s\S]*?)\]\.join/.exec(DRAWING)[1];
+  assert.doesNotMatch(veil, /data-one-wall|data-one-holder-bar/);
+  // A focused line still draws over the protocol's bar, and the address's
+  // bar after the stations.
+  const order = (t) => DRAWING.indexOf(t);
+  assert.ok(order("{view.wall && (") < order("{/* The stations, as on the Tube map"));
+  assert.ok(order("{view.lanes.map((l) => {") < order("{view.wall && ("));
+});

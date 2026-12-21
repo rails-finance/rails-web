@@ -77,3 +77,96 @@ test("the address's ink: its Facehash colour, stepped to 3:1 on each canvas (ui-
   const { hue, sat, lum } = F.facehashHsl(a);
   assert.deepEqual([Math.round(hue), sat, lum], [76, 72.5, 53]);
 });
+
+test("a hover's unit: a split route rims its rails, strands and icons; a rail its own strand; a station itself", () => {
+  const strands = [
+    { side: "collateral", offset: -2 },
+    { side: "debt", offset: 2 },
+  ];
+  const view = {
+    size: { w: 200, h: 100 },
+    zones: [],
+    bands: [],
+    hub: { at: [0, 50], circles: [], stem: [0, 50], label: [0, 50] },
+    stations: [{ id: "troves", select: "station:troves", group: null, at: [190, 50] }],
+    tracks: [
+      {
+        route: "b:joined",
+        select: "route:b",
+        group: null,
+        look: "own",
+        points: [
+          [0, 50],
+          [40, 50],
+        ],
+        strands,
+        sided: true,
+      },
+      {
+        route: "b",
+        select: "route:b",
+        group: null,
+        look: "own",
+        points: [
+          [160, 50],
+          [190, 50],
+        ],
+        strands,
+        sided: true,
+      },
+      {
+        route: "b:c",
+        select: "route:b:collateral",
+        of: "route:b",
+        group: null,
+        look: "own",
+        points: [
+          [40, 50],
+          [60, 30],
+          [140, 30],
+          [160, 50],
+        ],
+        strands: [strands[0]],
+      },
+      {
+        route: "b:d",
+        select: "route:b:debt",
+        of: "route:b",
+        group: null,
+        look: "own",
+        points: [
+          [40, 50],
+          [60, 70],
+          [140, 70],
+          [160, 50],
+        ],
+        strands: [strands[1]],
+      },
+    ],
+    lanes: [],
+    parties: [],
+    rates: [],
+    counts: [],
+    texts: [],
+    icons: [
+      { select: "icon:b:weth", line: "route:b:collateral", at: [80, 30], words: "WETH" },
+      { select: "icon:b:bold", line: "route:b:debt", at: [80, 70], words: "BOLD" },
+    ],
+  };
+  assert.deepEqual([...O.railOneUnit(view, "route:b")].sort(), [
+    "icon:b:bold",
+    "icon:b:weth",
+    "route:b",
+    "route:b#collateral",
+    "route:b#debt",
+    "route:b:collateral",
+    "route:b:debt",
+  ]);
+  assert.deepEqual([...O.railOneUnit(view, "route:b:collateral")].sort(), [
+    "icon:b:weth",
+    "route:b#collateral",
+    "route:b:collateral",
+  ]);
+  assert.deepEqual([...O.railOneUnit(view, "route:b:debt")].sort(), ["icon:b:bold", "route:b#debt", "route:b:debt"]);
+  assert.deepEqual([...O.railOneUnit(view, "station:troves")], ["station:troves"]);
+});
