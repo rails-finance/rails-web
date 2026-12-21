@@ -25,7 +25,7 @@
 // marks and a strip over the map's top left. With `pop: "tooltip"` (the
 // shape page) there is no side panel: a part pressed or
 // reached by Tab shows its content in a tooltip beside it (hover opens none;
-// a line's name underlines), and on
+// a line's name turns to the page's foreground ink), and on
 // a phone a press opens it in a sheet that slides up from the foot. `frame`
 // moves the map to a box; `over` draws over the labels in the map's units.
 
@@ -74,6 +74,7 @@ import {
   REST_MS,
   FADE_MS,
   RIM_CSS,
+  INKED_TEXT,
   nameOf,
   groundVars,
   type PressFn,
@@ -763,7 +764,7 @@ export function RailOneMap({
         }
         ${RIM_CSS}
         [data-one-map] [data-one-hit][data-one-select] { cursor: pointer; }
-        [data-one-map][data-one-pop="tooltip"] [data-one-text]:not([data-one-station], [data-one-rate], [data-one-party], [data-one-count]):is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+        [data-one-map][data-one-pop="tooltip"] [data-one-text]:not([data-one-station], [data-one-rate], [data-one-party], [data-one-count]):not(${INKED_TEXT}):is(:hover, :focus-visible) { color: var(--foreground); }
         [data-one-map] svg [data-one-select]:focus { outline: none; }
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }

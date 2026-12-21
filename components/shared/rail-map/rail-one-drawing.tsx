@@ -289,10 +289,19 @@ export const STILL_CSS = [
   `@media (min-width: 768px) { ${stillCrop("w")} }`,
 ].join("\n        ");
 
+/** A label in a colour of its own: a strand's or a route's ink set on the
+ *  element, or a hit's tone. A hovered label keeps it; the rest turn to the
+ *  page's foreground ink (Miles, 21 Dec 2026). */
+export const INKED_TEXT = '[style*="color"], [class*="rail-hit-"]';
+
 /** The rim round a hovered part of a still that presses (Miles, 17 Dec
  *  2026): a line, an interchange or the address's bar outlined in the
- *  page's ink, a fixed width on screen at any zoom; its name underlined. */
+ *  page's ink, a fixed width on screen at any zoom. Its name turns to the
+ *  page's foreground ink: a name out of focus always, one in focus unless
+ *  it has a colour of its own (`INKED_TEXT`). A rate, a party or a count
+ *  keeps its ink. */
 const HOVER_RIM = "calc(1.5px / var(--one-z, 1))";
+const PLAIN_TEXT = "[data-one-text][data-hover]:not([data-one-rate], [data-one-party], [data-one-count])";
 const STILL_HOVER_CSS = [
   `[data-one-still] svg [data-one-part][data-hover] { filter: ${[
     [HOVER_RIM, "0"],
@@ -302,7 +311,9 @@ const STILL_HOVER_CSS = [
   ]
     .map(([x, y]) => `drop-shadow(${x} ${y} 0 var(--foreground))`)
     .join(" ")}; }`,
-  `[data-one-still] [data-one-text][data-hover] { text-decoration: underline; text-underline-offset: 3px; }`,
+  `[data-one-still] ${PLAIN_TEXT}:not(${INKED_TEXT}) { color: var(--foreground); }`,
+  // Over `MUTE_CSS`, which mutes what is out of focus with `!important`.
+  `[data-one-still][data-selecting] [data-one-part]${PLAIN_TEXT}:not([data-on]) { color: var(--foreground) !important; }`,
 ].join("\n");
 
 /** A still of the one map (ui-jobs 987): the drawing and its labels drawn
