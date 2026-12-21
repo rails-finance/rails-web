@@ -26,6 +26,8 @@ export interface RedemptionRunCardProps {
   totalColl: number;
   /** Σ |debtChangeFromOperation| across the run — debt cleared. */
   totalDebt: number;
+  /** A sentence for the debt-cleared receipt: what each member counts. */
+  debtNote?: string;
   collateralSymbol: string;
   debtSymbol: string;
   /** Chronological bounds of the run (either display order). */
@@ -43,6 +45,7 @@ export function RedemptionRunCard({
   count,
   totalColl,
   totalDebt,
+  debtNote,
   collateralSymbol,
   debtSymbol,
   firstTimestamp,
@@ -59,7 +62,7 @@ export function RedemptionRunCard({
       kindWord="Redemptions"
       folder
       aggregates={[
-        { verb: "Cleared", value: totalDebt, symbol: debtSymbol, provWhat: "Debt cleared" },
+        { verb: "Cleared", value: totalDebt, symbol: debtSymbol, provWhat: "Debt cleared", provNote: debtNote },
         { verb: "Reduced", value: totalColl, symbol: collateralSymbol, provWhat: "Collateral sent to redeemers" },
       ]}
       firstTimestamp={firstTimestamp}

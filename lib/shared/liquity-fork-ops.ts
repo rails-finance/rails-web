@@ -95,7 +95,8 @@ export function forkCollMoveExact(ctx: {
 }
 
 /** A redemption run's totals: the magnitudes of each member's collateral and
- *  debt act, and the branch's collateral symbol. `is` picks the fork's events. */
+ *  debt act, the branch's collateral symbol, and how many members had no
+ *  TroveOperation, so their debt is the net change. `is` picks the fork's events. */
 export function forkRedemptionRunSums<
   E extends {
     context: {
@@ -108,17 +109,23 @@ export function forkRedemptionRunSums<
     };
   },
   T = unknown,
->(events: readonly T[], is: (e: T) => e is T & E): { totalColl: number; totalDebt: number; collSym: string } {
+>(
+  events: readonly T[],
+  is: (e: T) => e is T & E,
+): { totalColl: number; totalDebt: number; collSym: string; debtNetCount: number } {
   let totalColl = 0;
   let totalDebt = 0;
   let collSym = "";
+  let debtNetCount = 0;
   for (const e of events) {
     if (!is(e)) continue;
     totalColl += Math.abs(forkCollMove(e.context.data));
-    totalDebt += Math.abs(forkDebtMove(e.context.data).value);
+    const debt = forkDebtMove(e.context.data);
+    totalDebt += Math.abs(debt.value);
+    if (!debt.fromOperation) debtNetCount += 1;
     collSym = e.context.data.collateralSymbol;
   }
-  return { totalColl, totalDebt, collSym };
+  return { totalColl, totalDebt, collSym, debtNetCount };
 }
 
 /** forkDebtMove's figure as the decimal string it was read as: the operation log's, else the net change. */
@@ -293,7 +300,8 @@ export function forkRateChangeLabel(
 /** The receipt operands for the act's debt figure — the shape debtDeltaProv
  *  takes. With an operation row it names TroveOperation's field (and, on a
  *  redemption, the contract that emitted it); without one it traces the net
- *  change over the two emitted balances, as before. */
+ *  change over the two emitted balances and marks it as forkDebtMove's
+ *  fallback, so the receipt says no TroveOperation matched. */
 export function forkDebtMoveOps(ctx: {
   eventType: string;
   debtDelta: string;
@@ -307,7 +315,7 @@ export function forkDebtMoveOps(ctx: {
     before: ctx.debtAfter != null ? (decimalSub(ctx.debtAfter, ctx.debtDelta) ?? Number(ctx.debtAfter) - net) : null,
     ...(m.fromOperation
       ? { fromOperation: ctx.operation!.debtFromOperation, redemption: ctx.eventType === "redeemCollateral" }
-      : {}),
+      : { noOperation: true }),
   };
 }
 

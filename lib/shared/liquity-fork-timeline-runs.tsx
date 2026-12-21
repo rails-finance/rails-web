@@ -14,6 +14,7 @@ import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { RedemptionRunCard } from "@/components/shared/redemption-run-card";
 import { renderRunFolders, runMemo } from "@/lib/shared/run-folders";
 import { forkRedemptionRunSums } from "@/lib/shared/liquity-fork-ops";
+import { forkRunDebtNote } from "@/lib/shared/liquity-fork-provenance";
 import type { FolderRegisterEntry, ServedFolder, ServedFolderRegister } from "@/lib/shared/timeline-folder";
 import { OWNER_RUN_KIND, ownerRunEntry } from "@/lib/shared/owner-run-folders";
 import { DelegateRunRatePill, delegateRunRateProv } from "@/components/protocol/liquity/delegate-adjust-run-card";
@@ -44,9 +45,11 @@ export function liquityForkTimelineRuns<E extends ForkRunEvent>(opts: {
   // Each redemption's collateral and debt are what its act moved
   // (TroveOperation): collateral is the net change less a pending
   // redistribution the same touch applied, and debt leaves out the interest
-  // accrued between touches. The folder sums magnitudes. A trove page is one
-  // branch, so the collateral symbol is constant across the run. Made once per
-  // call, so `runMemo` adds a run's members once.
+  // accrued between touches; a member with no TroveOperation counts its net
+  // change, and the debt receipt says how many did. The folder sums
+  // magnitudes. A trove page is one branch, so the collateral symbol is
+  // constant across the run. Made once per call, so `runMemo` adds a run's
+  // members once.
   const redemptionSums = (events: readonly BaseActivityEvent[]) => forkRedemptionRunSums(events, is);
   return [
     {
@@ -55,13 +58,14 @@ export function liquityForkTimelineRuns<E extends ForkRunEvent>(opts: {
       actKeyOf: (e) => e.id,
       render: (run, meta) =>
         renderRunFolders(run, meta, (events, folder) => {
-          const { totalColl, totalDebt, collSym } = runMemo(events, redemptionSums);
+          const { totalColl, totalDebt, collSym, debtNetCount } = runMemo(events, redemptionSums);
           return (
             <RedemptionRunCard
               key={folder.key}
               count={events.length}
               totalColl={totalColl}
               totalDebt={totalDebt}
+              debtNote={forkRunDebtNote(debtNetCount)}
               collateralSymbol={collSym}
               debtSymbol={debtSymbol}
               firstTimestamp={events[0].timestamp}

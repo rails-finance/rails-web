@@ -53,7 +53,15 @@ interface TroveFlows {
   collRedeemedUsd: number;
   /** Redemptions whose price did not load; any makes collRedeemedUsd partial. */
   redemptionsUnpriced: number;
+  /** Per debt flow, the events whose debt is the net change because no
+   *  TroveOperation matched them (forkDebtMove's fallback), counted over the
+   *  replayed events only; `windowed` marks a merged total whose summed
+   *  history the index added without such a count. */
+  debtNet: { borrowed: number; repaid: number; liquidated: number; redeemed: number; windowed: boolean };
 }
+
+/** The TroveFlows fields that are summed legs. */
+type FlowLeg = Exclude<keyof TroveFlows, "debtNet">;
 
 function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
   const f: TroveFlows = {
@@ -68,6 +76,7 @@ function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
     debtRedeemed: 0,
     collRedeemedUsd: 0,
     redemptionsUnpriced: 0,
+    debtNet: { borrowed: 0, repaid: 0, liquidated: 0, redeemed: 0, windowed: false },
   };
   for (const ev of events) {
     if (!isEbisuEvent(ev)) continue;
@@ -81,17 +90,20 @@ function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
     // liquidated; the rest of the net change (upfront fee, interest accrued
     // since the last touch, redistributed debt) is debt added, so the flows
     // still reconcile to the recorded balance.
-    const debtMove = forkDebtMove(ctx).value;
+    const { value: debtMove, fromOperation } = forkDebtMove(ctx);
+    const net = !fromOperation;
     f.borrowed += (Number(ctx.debtDelta) || 0) - debtMove;
     if (ctx.eventType === "liquidate") {
       f.collLiquidated += Math.abs(Math.min(collMove, 0));
       f.debtLiquidated += Math.abs(Math.min(debtMove, 0));
+      if (net && debtMove < 0) f.debtNet.liquidated += 1;
       continue;
     }
     if (ctx.eventType === "redeemCollateral") {
       const taken = Math.abs(Math.min(collMove, 0));
       f.collRedeemed += taken;
       f.debtRedeemed += Math.abs(Math.min(debtMove, 0));
+      if (net && debtMove < 0) f.debtNet.redeemed += 1;
       const px = ctx.priceAtBlock?.usd;
       if (taken > 0) {
         if (px != null && px > 0) f.collRedeemedUsd += taken * px;
@@ -103,6 +115,8 @@ function replayLifetime(events: BaseActivityEvent[]): TroveFlows {
     else f.withdrawn += -collMove;
     if (debtMove > 0) f.borrowed += debtMove;
     else f.repaid += -debtMove;
+    if (net && debtMove > 0) f.debtNet.borrowed += 1;
+    if (net && debtMove < 0) f.debtNet.repaid += 1;
   }
   return f;
 }
@@ -133,14 +147,15 @@ export function ebisuLifetimeWithOpening(
   // below the cut, the events and the folders above it).
   if (!opening && (folders?.length ?? 0) === 0) return undefined;
   const f = replayLifetime(events);
+  f.debtNet.windowed = true;
   let openingRedeemed = 0;
   let openingValued = false;
   for (const bucket of mergeFlowBuckets(opening?.flows, folderFlows(folders))) {
     for (const [leg, raw] of Object.entries(bucket.legs)) {
-      if (!(leg in f)) continue;
+      if (!(leg in f) || leg === "debtNet") continue;
       const value = scaleBaseUnits(raw, bucket.decimals);
       if (value == null) return undefined;
-      f[leg as keyof TroveFlows] += value;
+      f[leg as FlowLeg] += value;
       if (leg === "collRedeemed") openingRedeemed += value;
       if (leg === "collRedeemedUsd" || leg === "redemptionsUnpriced") openingValued = true;
     }
@@ -214,6 +229,23 @@ export function computeEbisuEconomics(
       f.borrowed + f.repaid + f.debtLiquidated + f.debtRedeemed,
     );
 
+  // How many of a debt flow's events counted the net change, for its receipt.
+  const debtNetOf = (flow: LiquityForkLifetimeFlow) => {
+    if (f == null) return undefined;
+    const n = f.debtNet;
+    const count =
+      flow === "borrowed"
+        ? n.borrowed
+        : flow === "repaid"
+          ? n.repaid
+          : flow === "liquidated debt"
+            ? n.liquidated
+            : flow === "redeemed debt"
+              ? n.redeemed
+              : 0;
+    return { count, windowed: n.windowed };
+  };
+
   const flowLine = (
     amount: number,
     symbol: string,
@@ -222,7 +254,9 @@ export function computeEbisuEconomics(
     label?: string,
     flowKind?: TowerLine["flowKind"],
   ): TowerLine[] =>
-    reconciles && amount > DUST ? [line(key, symbol, amount, lifetimeFlowProv(flow, coords), label, flowKind)] : [];
+    reconciles && amount > DUST
+      ? [line(key, symbol, amount, lifetimeFlowProv(flow, coords, debtNetOf(flow)), label, flowKind)]
+      : [];
 
   const collExited = flowLine(f?.withdrawn ?? 0, view.collateralType, "coll-withdrawn", "withdrawn");
   const collReceived = flowLine(
