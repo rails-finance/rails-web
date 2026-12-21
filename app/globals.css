@@ -3135,7 +3135,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    its line and break marks on the spine's x (`PILL_SPINE_X` into the node
    column, the junction's half pixel); a hairline between rows from the word's
    x, as the main timeline's. */
-[data-first-view-mini-timeline] {
+[data-first-view-lines] {
   --spine-flank-l: 6rem;
   --spine-flank-r: 5rem;
   /* The line's x in the list: the pill column's inset and the junction's
@@ -3145,6 +3145,26 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
      room a break adds above its row (`data-first-view-gap`). */
   --mini-gap: 0.75rem;
   --mini-break: 1rem;
+  /* The foot row: the spine's run on to the protocol's disc, and the disc. */
+  --mini-foot: 3rem;
+  --mini-disc: 1.75rem;
+}
+/* The protocol's disc at the foot of the list's spine, its mark inside; the
+   neutral disc on a line with no events is dimmed. */
+.first-view-disc {
+  width: var(--mini-disc);
+  height: var(--mini-disc);
+}
+/* The foot row's link takes the row from the disc's right. */
+.first-view-foot {
+  padding-left: calc(var(--mini-spine-x) + var(--mini-disc) / 2 + var(--mini-gap));
+}
+.first-view-disc[data-first-view-disc="muted"] {
+  opacity: 0.5;
+}
+.first-view-disc-glyph {
+  width: calc(var(--mini-disc) * 0.6);
+  height: calc(var(--mini-disc) * 0.6);
 }
 [data-first-view-mini-timeline] .spine-pill-grid {
   width: auto;

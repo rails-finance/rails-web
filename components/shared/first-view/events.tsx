@@ -9,7 +9,6 @@
 import Link from "next/link";
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
-import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
 import { CountChip } from "@/components/shared/count-chip";
@@ -19,13 +18,13 @@ import {
   SPINE_COLORS,
   SpineColumn,
   spineMarkOf,
-  SPUR_R,
   type SpineColumnProps,
   type SpinePill,
 } from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
 import { SpineBreakMark } from "@/components/shared/spine-break";
-import { FirstViewHueContext } from "@/components/shared/first-view/hue";
+import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/first-view/hue";
+import { ProtocolGlyph } from "@/components/icons/protocol-glyphs";
 
 /** One of the position's events for the panel: its lines on the map (none
  *  where it is not mapped), and its label, spine and date as the timeline
@@ -123,31 +122,56 @@ export function FirstViewEvents({
   children?: ReactNode;
 }) {
   return (
-    // The full timeline's button comes on hover over the list, as the
-    // heading tools do, and stays shown on a touch screen (Miles, 15 Dec
-    // 2026); the dates end on the info bar's content edge.
-    <div className={`relative flex h-full flex-col split:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
+    <div className="relative flex h-full flex-col split:pr-4" data-first-view-lines="">
       {rows.length === 0 ? (
         <EmptyTimeline words={empty} />
       ) : (
         <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} />
       )}
+      <FirstViewFoot lit={rows.length > 0} detail={detail} />
       {children}
-      {/* The full timeline where the list holds any of it; stacked, centred
-          under the list (Miles, 14 Dec 2026); beside the map, 8px under the
-          list's foot, clear of the last row's date. */}
-      {rows.length > 0 && (
-        <Link
-          href={detail.href}
-          aria-label={detail.label}
-          title={detail.label}
-          data-hover-tool=""
-          className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring split:absolute split:-bottom-14 split:right-4 split:mt-0 split:before:absolute split:before:inset-x-0 split:before:-top-2 split:before:h-2 split:before:content-['']"
-          data-first-view-detail=""
+    </div>
+  );
+}
+
+/** The list's foot (ui-jobs 1084): the spine runs on to the protocol's disc,
+ *  in the protocol's hue where the line has events and neutral where it has
+ *  none, and the full timeline's link stands at the right on the same row. */
+function FirstViewFoot({ lit, detail }: { lit: boolean; detail: { href: string; label: string } }) {
+  const hue = useContext(FirstViewHueContext);
+  const disc = useContext(FirstViewDiscContext);
+  const brand = lit && hue != null;
+  return (
+    <div
+      className="first-view-foot relative flex min-h-(--mini-foot) items-center"
+      style={brand ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
+      {...(brand ? { "data-spine-brand": "" } : {})}
+      data-first-view-foot-row={lit ? "lit" : "empty"}
+    >
+      <span
+        className="first-view-spine absolute top-0 h-1/2"
+        style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
+        aria-hidden="true"
+      />
+      {disc && (
+        <span
+          className="spine-disc first-view-spine-x first-view-disc absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+          style={lit ? undefined : ({ "--brand-strength": 0 } as CSSProperties)}
+          aria-hidden="true"
+          data-first-view-disc={lit ? "lit" : "muted"}
         >
-          <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
-        </Link>
+          <ProtocolGlyph id={disc} className="first-view-disc-glyph" />
+        </span>
       )}
+      <Link
+        href={detail.href}
+        title={detail.label}
+        className="ml-auto inline-flex min-w-0 items-center gap-1 text-right text-row text-rb-500 hover:text-foreground focus-ring"
+        data-first-view-detail=""
+      >
+        <span className="truncate">{detail.label}</span>
+        <ArrowDown className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+      </Link>
     </div>
   );
 }
@@ -191,8 +215,8 @@ function MiniTimeline({
     const first = items[0];
     const last = items[items.length - 1];
     if (first && last) {
-      const foot = last.querySelector<HTMLElement>("[data-spine-junction]") ? ROW_LINE + SPUR_R : ROW_LINE;
-      setLine({ top: first.offsetTop + ROW_LINE, bottom: list.current.offsetHeight - (last.offsetTop + foot) });
+      // On to the list's foot, where the foot row carries it to the disc.
+      setLine({ top: first.offsetTop + ROW_LINE, bottom: 0 });
     }
     const at: number[] = [];
     items.forEach((li, i) => {
@@ -277,7 +301,7 @@ function EmptyTimeline({ words }: { words: string }) {
       data-first-view-empty=""
     >
       <span
-        className="first-view-spine absolute top-0 h-7"
+        className="first-view-spine absolute inset-y-0"
         style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
         aria-hidden="true"
         data-first-view-stub=""
