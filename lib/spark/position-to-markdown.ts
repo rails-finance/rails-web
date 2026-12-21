@@ -213,13 +213,13 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push(...sideLines(view, view.supplies, "Collateral"));
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.supplyInterestUsd)} supply interest${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, counted from when the balance last started from zero`,
+      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, counted from when the balance last started from zero`,
     );
   }
   lines.push(...sideLines(view, view.borrows, "Debt"));
   if (captions?.debtInterestUsd != null && captions.debtInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.debtInterestUsd)} borrow interest${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, counted from when the debt last started from zero`,
+      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, counted from when the debt last started from zero`,
     );
   }
   if (captions?.borrowRate) {

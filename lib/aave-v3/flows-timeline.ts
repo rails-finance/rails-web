@@ -589,7 +589,7 @@ export function towerAssets(tower: ChainTruthTowerData, collateralInterest: bool
     else
       out.push({
         side,
-        symbol: side === "debt" ? "Interest accrued" : "Interest earned",
+        symbol: side === "debt" ? "Interest charged" : "Interest earned",
         amount: null,
         usd: interest.usd ?? 0,
       });

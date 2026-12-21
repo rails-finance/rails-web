@@ -651,8 +651,7 @@ export function interestSubs(
           {
             content: (
               <span data-interest-since="" data-interest-side={side}>
-                {side === "debt" ? "Interest on the debt" : "Supply interest"} since the previous event:{" "}
-                {list(parts, side)}
+                {side === "debt" ? "Interest charged" : "Interest earned"} since the previous event: {list(parts, side)}
               </span>
             ),
           },
