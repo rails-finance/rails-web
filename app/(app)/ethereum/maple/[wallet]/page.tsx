@@ -74,6 +74,7 @@ export default async function MaplePositionPage({ params, searchParams }: Props)
         initialCutoffBlock={tail?.cutoffBlock ?? null}
         initialOpening={tail?.opening ?? null}
         initialGrouped={tail?.grouped ?? null}
+        initialPositionsFailed={tail?.positionsFailed ?? false}
       />
     </PositionReadProvider>
   );

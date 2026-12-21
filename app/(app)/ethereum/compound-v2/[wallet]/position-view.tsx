@@ -21,7 +21,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
@@ -78,6 +78,8 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { externalActor, summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -99,6 +101,10 @@ interface CompoundV2PositionViewProps {
    *  folders back between the ungrouped events, and its folders carry the
    *  arithmetic the whole-history reductions read. */
   initialGrouped: CompoundV2GroupedTimelineResult | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 export default function CompoundV2PositionView({
@@ -108,10 +114,16 @@ export default function CompoundV2PositionView({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  initialPositionsFailed = false,
 }: CompoundV2PositionViewProps) {
-  // Keyed on the timeline, not the row: an account Compound V2 has never seen
-  // is a real answer the server can seed, and its `initialPosition` is null.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the row on the
+  // timeline too, since an account Compound V2 has never seen is a real answer
+  // the server can seed (`initialPosition` null), unless the server's
+  // positions read failed beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, no flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -134,7 +146,8 @@ export default function CompoundV2PositionView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a row read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -146,36 +159,55 @@ export default function CompoundV2PositionView({
   // Standing display framing (risk view) — a global preference, so the
   // reader's choice on one position carries to the next.
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A retry
+  // (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded || !wallet) return;
+    if (!wallet) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        // The same choice the server half made (`position-page-data.ts`): ONE
-        // timeline read, in the shape the URL asked for.
-        const asked = servedFoldersEnabled();
-        const [pData, flat, grouped] = await Promise.all([
-          fetchCompoundV2Positions({ wallet, limit: 1 }),
-          asked ? null : fetchCompoundV2Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
-          asked ? fetchCompoundV2GroupedTimeline(wallet) : null,
-        ]);
-        const tData = grouped ?? flat;
-        const summary = pData.data[0] ?? null;
+      setPositionsLeg(positionsLegBefore(need.current));
+      // The same choice the server half made (`position-page-data.ts`): ONE
+      // timeline read, in the shape the URL asked for.
+      const asked = servedFoldersEnabled();
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchCompoundV2Positions({ wallet, limit: 1 }),
+        timeline: async () => {
+          const [flat, grouped] = await Promise.all([
+            asked ? null : fetchCompoundV2Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+            asked ? fetchCompoundV2GroupedTimeline(wallet) : null,
+          ]);
+          return { flat, grouped };
+        },
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
+      if (got.positions) {
+        const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
+      }
+      if (got.timeline) {
+        const { grouped } = got.timeline;
+        const tData = grouped ?? got.timeline.flat;
         setEvents(tData?.events ?? []);
         setCutoffBlock(tData?.cutoffBlock ?? null);
         setGroupedTail(grouped);
-      } catch (err) {
-        console.error("compound-v2 position: the tail read failed", err);
-        setTailFailed(true);
-      } finally {
-        setLoading(false);
       }
+      if (got.errors.length) {
+        console.error("compound-v2 position: the tail read failed", ...got.errors);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
+      }
+      setLoading(false);
     })();
-  }, [wallet, seeded, tailTry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [wallet, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is
@@ -525,6 +557,9 @@ export default function CompoundV2PositionView({
             <DetailBodySkeleton />
           ) : (
             <>
+              {!onEventPage && !(liveView && cardView) && (
+                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+              )}
               {!onEventPage && liveView && cardView && (
                 <CompoundV2PositionCard
                   // A closed card's peak value per side reads the panel's timeline.

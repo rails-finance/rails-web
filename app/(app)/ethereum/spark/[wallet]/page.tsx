@@ -84,6 +84,7 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
+        initialPositionsFailed={tail.positionsFailed}
         initialLaneInterest={tail.laneInterest}
         boxFilter={boxFilter}
         boxAsked={boxAsked(sp)}

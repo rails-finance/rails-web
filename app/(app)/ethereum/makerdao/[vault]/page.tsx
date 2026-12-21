@@ -94,6 +94,7 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
+        initialPositionsFailed={tail.positionsFailed}
         searched={searched}
       />
     </PositionReadProvider>

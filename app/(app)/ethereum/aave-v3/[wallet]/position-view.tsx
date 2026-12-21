@@ -131,6 +131,8 @@ import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -155,6 +157,10 @@ interface AaveV3PositionDetailProps {
    *  folders carry the arithmetic the page's whole-history reductions read.
    *  Null on an ordinary load, where `initialEvents` IS the history. */
   initialGrouped: AaveV3GroupedTimelineResponse | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
   /** Per lane: the net its events moved beside the chain balance (decision
    *  0033), from the server read; null on an SSR miss or an older api. */
   initialLaneInterest?: AaveLaneInterest[] | null;
@@ -182,6 +188,7 @@ export default function AaveV3PositionDetail({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  initialPositionsFailed = false,
   initialLaneInterest,
   boxFilter = null,
   boxAsked = false,
@@ -189,12 +196,14 @@ export default function AaveV3PositionDetail({
   fixtureChain,
   first,
 }: AaveV3PositionDetailProps) {
-  // Keyed on the timeline, not the summary: a wallet with no position in this
-  // market is a real answer the server can seed, and its `initialPosition` is
-  // null. The loader returns a null `events` only when a read actually failed,
-  // so this is the one flag that distinguishes "nothing to show" from "nothing
-  // arrived".
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the summary on the
+  // timeline too, since a wallet with no position in this market is a real
+  // answer the server can seed (`initialPosition` null), unless the server's
+  // positions read failed beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, no flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -230,7 +239,8 @@ export default function AaveV3PositionDetail({
   const [laneInterest, setLaneInterest] = useState<AaveLaneInterest[] | null>(initialLaneInterest ?? null);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a summary read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -249,44 +259,58 @@ export default function AaveV3PositionDetail({
   // Standing display framing (risk view + ratio) — a global preference, so the
   // reader's choice on one position carries to the next.
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did. The ref keeps React's
-  // development double-invoke from issuing the read twice.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A retry
+  // (`tailTry`) reads the legs that failed. The ref keeps React's development
+  // double-invoke from issuing the read twice.
   const startedTail = useRef(false);
   useEffect(() => {
-    if (seeded || (startedTail.current && tailTry === 0)) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    if (startedTail.current && tailTry === 0) return;
     startedTail.current = true;
     if (!wallet) return;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        // The SAME choice the server half made (`position-page-data.ts`), for
-        // the SSR miss that lands here: ONE timeline read, in the shape the URL
-        // asked for. Exactly one of the two below is ever made, and a grouped
-        // answer seeds the row plan in the same breath as the events it
-        // interleaves.
-        // A one map line's filter reads the flat history, on the server
-        // half's test (page.tsx).
-        const asked = servedFoldersEnabled() && !boxAsked;
-        const [pData, flat, grouped] = await Promise.all([
-          fetchAaveV3Positions({ wallet, market, limit: 1 }),
-          asked ? null : fetchAaveV3Timeline({ wallet, market, recent: TIMELINE_WINDOW_ROWS }),
-          asked ? fetchAaveV3GroupedTimeline({ wallet, market }) : null,
-        ]);
-        const tData = grouped ?? flat;
-        const summary = pData.rows[0] ?? null;
+      setPositionsLeg(positionsLegBefore(need.current));
+      // The SAME choice the server half made (`position-page-data.ts`), for
+      // the SSR miss that lands here: ONE timeline read, in the shape the URL
+      // asked for. Exactly one of the two below is ever made, and a grouped
+      // answer seeds the row plan in the same breath as the events it
+      // interleaves.
+      // A one map line's filter reads the flat history, on the server
+      // half's test (page.tsx).
+      const asked = servedFoldersEnabled() && !boxAsked;
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchAaveV3Positions({ wallet, market, limit: 1 }),
+        timeline: async () => {
+          const [flat, grouped] = await Promise.all([
+            asked ? null : fetchAaveV3Timeline({ wallet, market, recent: TIMELINE_WINDOW_ROWS }),
+            asked ? fetchAaveV3GroupedTimeline({ wallet, market }) : null,
+          ]);
+          return { flat, grouped };
+        },
+      });
+      need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
+      if (got.positions) {
+        const summary = got.positions.rows[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
+      }
+      if (got.timeline) {
+        const { grouped } = got.timeline;
+        const tData = grouped ?? got.timeline.flat;
         setEvents(tData?.events ?? []);
         setCutoffBlock(tData?.cutoffBlock ?? null);
         setLaneInterest(tData?.laneInterest ?? null);
         setGroupedTail(grouped);
-      } catch (err) {
-        console.error("aave-v3 position: the tail read failed", err);
-        setTailFailed(true);
-      } finally {
-        setLoading(false);
       }
+      if (got.errors.length) {
+        console.error("aave-v3 position: the tail read failed", ...got.errors);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
+      }
+      setLoading(false);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tailTry]);
@@ -1041,6 +1065,9 @@ export default function AaveV3PositionDetail({
             <DetailBodySkeleton />
           ) : (
             <>
+              {!onEventPage && !cardView && (
+                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+              )}
               {!onEventPage && cardView && (
                 <AaveV3PositionCard
                   v={cardView}

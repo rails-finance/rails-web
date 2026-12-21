@@ -26,7 +26,7 @@
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { aaveV4Explorer } from "@/lib/aave-v4/explorer";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -121,6 +121,8 @@ import { priceKeyFor } from "@/lib/aave/prices";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import { AaveV4BaseReserveNotice } from "@/components/protocol/aave-v4/aave-v4-base-reserve-notice";
 import type { FlowsLife } from "@/lib/shared/flows-combined";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 export interface AaveV4SpokeViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
@@ -147,6 +149,10 @@ export interface AaveV4SpokeViewProps {
    *  windowed read that seeded `initialEvents`. Null when the read answered
    *  the whole history (the events are the count) or did not answer at all. */
   initialSpokeTotalEvents?: number | null;
+  /** The server's positions read (roster and chain state) failed beside a
+   *  timeline that answered (`PositionTail.positionsFailed`): the timeline is
+   *  seeded and the mount reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 export default function AaveV4SpokeView(props: AaveV4SpokeViewProps) {
@@ -161,6 +167,7 @@ function AaveV4SpokePageInner({
   initialChain,
   initialEvents,
   initialSpokeTotalEvents = null,
+  initialPositionsFailed = false,
 }: AaveV4SpokeViewProps) {
   const isValidWallet = /^0x[a-f0-9]{40}$/.test(wallet);
   const deployment = useAaveV4Deployment();
@@ -174,15 +181,22 @@ function AaveV4SpokePageInner({
   // spokes" link; the back button derives the same href internally.
   const walletFilterHref = listingHrefForWallet(session, wallet) ?? deployment.basePath;
 
-  // Keyed on the timeline, not the roster: a wallet with no position in this
-  // spoke is a real answer the server can seed, and `initialPositions` is empty.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the roster on the
+  // timeline too, since a wallet with no position in this spoke is a real
+  // answer the server can seed (`initialPositions` empty), unless the server's
+  // positions read failed beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The positions leg's own state: the card draws from the events, so only a
+  // failure is stated, above the card or in place of "no activity".
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
   const [positions, setPositions] = useState<AaveV4Position[]>(initialPositions ?? []);
   const [chainPosition, setChainPosition] = useState<AaveV4SpokePositionChainResponse | null>(initialChain);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chainPosition), [chainPosition]));
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a roster read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The POSITION read's failure, and only that one. A rejected roster or chain
   // read leaves nothing to draw, so it still replaces the body.
   const [error, setError] = useState<string | null>(null);
@@ -192,7 +206,9 @@ function AaveV4SpokePageInner({
   // page says so in a sentence rather than in a status code. A 429 out of the
   // box's whole-history bucket used to arrive here as `fetchAaveV4Timeline
   // failed: 429` and take the whole page down.
-  const [timelineState, setTimelineState] = useState<"loading" | "ready" | "failed">(seeded ? "ready" : "loading");
+  const [timelineState, setTimelineState] = useState<"loading" | "ready" | "failed">(
+    initialEvents == null ? "loading" : "ready",
+  );
   // Bumped by the notice's Retry to re-run the unseeded read (ui-jobs 461).
   const [tailTry, setTailTry] = useState(0);
   // What this spoke holds over its whole life. The page draws the newest
@@ -213,10 +229,11 @@ function AaveV4SpokePageInner({
     setWallets([wallet], { [wallet]: null });
   }, [wallet, isValidWallet, setWallets]);
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A retry
+  // (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded) return;
+    if (!need.current.positions && !need.current.timeline) return;
     if (!isValidWallet) {
       setError("Invalid wallet address");
       setLoading(false);
@@ -224,57 +241,60 @@ function AaveV4SpokePageInner({
     }
     let cancelled = false;
     (async () => {
-      try {
+      if (need.current.timeline) {
         setLoading(true);
-        setError(null);
         setTimelineState("loading");
-        const spokeKey = SPOKE_NAME_TO_KEY[spokeName];
-        const [timeline, posResult, chainResult] = await Promise.all([
-          // The index serves every spoke's history; the page filters to this
-          // one. A WINDOW of it: without `recent` the box reads this as the
-          // whole-history request and counts it in the 60-a-minute bucket, so
-          // ordinary browsing — Next's link prefetching included — answered
-          // 429 (rails-ops decisions/0019). Settled separately from the two
-          // reads beside it: a refused history must not take the position with
-          // it.
-          fetchAaveV4Timeline({ wallet, recent: TIMELINE_WINDOW_ROWS, apiRoot }).catch((err) => {
-            console.error("aave-v4 spoke page: timeline read failed", err);
-            return null;
-          }),
-          // Positions seed price requests.
-          fetchAaveV4Positions({ wallet, apiRoot }),
-          // Headline chain-state overlay — already a live spoke-contract read in
-          // both modes. Best-effort: when the URL spoke name doesn't map to a
-          // known server key, skip it and fall back to event-derived numbers
-          // (the "no activity on this spoke" path below will catch it).
-          spokeKey
-            ? fetchAaveV4SpokePosition({ wallet, spoke: spokeKey, apiRoot }).catch((err) => {
-                console.warn("Chain-state fetch failed; falling back to indexed", err);
-                return null;
-              })
-            : Promise.resolve(null),
-        ]);
-        if (cancelled) return;
-        setEvents(timeline?.events ?? []);
-        setSpokeTotalEvents(timeline?.eventsBySpoke?.[spokeName] ?? null);
-        setTimelineState(timeline ? "ready" : "failed");
+      }
+      setError(null);
+      setPositionsLeg(positionsLegBefore(need.current));
+      const spokeKey = SPOKE_NAME_TO_KEY[spokeName];
+      const got = await readTailLegs(need.current, {
+        // The index serves every spoke's history; the page filters to this
+        // one. A WINDOW of it: without `recent` the box reads this as the
+        // whole-history request and counts it in the 60-a-minute bucket, so
+        // ordinary browsing — Next's link prefetching included — answered
+        // 429 (rails-ops decisions/0019). Settled apart from the positions
+        // leg: a refused history must not take the position with it.
+        timeline: () => fetchAaveV4Timeline({ wallet, recent: TIMELINE_WINDOW_ROWS, apiRoot }),
+        positions: () =>
+          Promise.all([
+            // Positions seed price requests.
+            fetchAaveV4Positions({ wallet, apiRoot }),
+            // Headline chain-state overlay — already a live spoke-contract read in
+            // both modes. Best-effort: when the URL spoke name doesn't map to a
+            // known server key, skip it and fall back to event-derived numbers
+            // (the "no activity on this spoke" path below will catch it).
+            spokeKey
+              ? fetchAaveV4SpokePosition({ wallet, spoke: spokeKey, apiRoot }).catch((err) => {
+                  console.warn("Chain-state fetch failed; falling back to indexed", err);
+                  return null;
+                })
+              : Promise.resolve(null),
+          ]),
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
+      if (got.timeline) {
+        setEvents(got.timeline.events ?? []);
+        setSpokeTotalEvents(got.timeline.eventsBySpoke?.[spokeName] ?? null);
+      }
+      if (got.positions) {
+        const [posResult, chainResult] = got.positions;
         setPositions(posResult.positions);
         setChainPosition(chainResult);
-        setLoading(false);
-      } catch (err) {
-        if (cancelled) return;
-        // The positions read (or anything past it) did not answer: the failed
-        // state below says so with a Retry (ui-jobs 461), where the message
-        // used to read "fetchAaveV4Positions failed: 500".
-        console.error("aave-v4 spoke page: the read failed", err);
-        setTimelineState("failed");
-        setLoading(false);
       }
+      // Each leg's failure is stated with a Retry (ui-jobs 461), the history's
+      // here and the positions' in `positionsLeg`; the Retry reads the failed
+      // legs alone.
+      if (got.errors.length) console.error("aave-v4 spoke page: the read failed", ...got.errors);
+      setTimelineState(got.failed.timeline ? "failed" : "ready");
+      setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [wallet, isValidWallet, spokeName, seeded, apiRoot, tailTry]);
+  }, [wallet, isValidWallet, spokeName, apiRoot, tailTry]);
 
   // The timeline draws each position swap as one event; everything replayed
   // from the rows reads both legs (lib/aave-v4/swaps.ts).
@@ -683,6 +703,28 @@ function AaveV4SpokePageInner({
     );
   }
 
+  // A history that answered with nothing on this spoke beside a positions
+  // read that did not answer: the history's answer is stated as the history's,
+  // with the Retry for the positions.
+  if (positionsLeg === "failed" && !activeCard && !loading) {
+    return (
+      <div className="py-8 space-y-6">
+        <DetailBackButton session={session} wallet={wallet} />
+        <div className="text-center py-12" data-positions-leg="failed">
+          <p className="text-foreground text-lg mb-3">
+            This wallet&rsquo;s history holds no activity on the {spokeName} spoke, and its positions could not be read.
+          </p>
+          <IndexNotice className="text-sm text-rb-500 mb-3" onRetry={() => setTailTry((n) => n + 1)} />
+          <p className="text-sm text-rb-500">
+            <Link href={walletFilterHref} className={FOOT_LINK}>
+              See this wallet&rsquo;s other spokes
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   // If the URL points at a spoke that doesn't exist for this wallet (typo,
   // stale link), bail with a path back to the wallet's other spokes.
   if (!activeCard && !loading) {
@@ -741,6 +783,11 @@ function AaveV4SpokePageInner({
         {/* The position card: the shared shell inside the spoke chooser, with
             its receipts scope. No wallet: the page's wallet row above the
             card names it (ui-jobs 228); the spoke name stays with the card. */}
+        {/* The card draws from the events; a failed positions read, which
+            carries the chain overlay, is stated above it. */}
+        {!onEventPage && activeCard && positionsLeg === "failed" && (
+          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+        )}
         {!onEventPage && activeCard && (
           <AaveV4SpokeCardSelector
             spokes={[activeCard]}

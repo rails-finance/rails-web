@@ -23,7 +23,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadOf } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { llamalendExplorer } from "@/lib/llamalend/explorer";
 import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -81,6 +81,8 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { llamalendOraclePriceProv } from "@/lib/llamalend/live-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { shownUsd } from "@/lib/shared/shown-usd";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -99,6 +101,10 @@ interface LlamalendPositionViewProps {
   initialEvents: BaseActivityEvent[] | null;
   initialCutoffBlock: number | null;
   initialOpening: TimelineOpeningBalance | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 /** The whole-history flows: merged with the opening balance on a windowed
@@ -125,10 +131,16 @@ export default function LlamalendPositionView({
   initialEvents,
   initialCutoffBlock,
   initialOpening,
+  initialPositionsFailed = false,
 }: LlamalendPositionViewProps) {
-  // Keyed on the timeline, not the row: a pair this Controller has never seen
-  // is a real answer the server can seed, and its `initialPosition` is null.
-  const seeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the row on the
+  // timeline too, since a pair this Controller has never seen is a real answer
+  // the server can seed (`initialPosition` null), unless the server's
+  // positions read failed beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card or flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -145,7 +157,8 @@ export default function LlamalendPositionView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [loading, setLoading] = useState(!seeded);
+  // The body waits for the timeline; a row read alone lands in place.
+  const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -158,31 +171,44 @@ export default function LlamalendPositionView({
   // waits for it, since today's figures and price are its.
   const [chainSettled, setChainSettled] = useState(false);
 
-  // Mount. A seeded view already holds the tail and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Mount. Each leg the server did not seed is read on its own, so one
+  // failing does not drop the other; a seeded view leaves this alone. A
+  // retry (`tailTry`) reads the legs that failed.
   useEffect(() => {
-    if (seeded || !controller || !user) return;
+    if (!controller || !user) return;
+    if (!need.current.positions && !need.current.timeline) return;
+    let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (need.current.timeline) setLoading(true);
       setTailFailed(false);
-      try {
-        const [pData, tData] = await Promise.all([
-          fetchLlamalendPositions({ controller, user, limit: 1 }),
-          fetchLlamalendTimeline(controller, user, { recent: TIMELINE_WINDOW_ROWS }),
-        ]);
-        const summary = pData.data[0] ?? null;
+      setPositionsLeg(positionsLegBefore(need.current));
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchLlamalendPositions({ controller, user, limit: 1 }),
+        timeline: () => fetchLlamalendTimeline(controller, user, { recent: TIMELINE_WINDOW_ROWS }),
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
+      if (got.positions) {
+        const summary = got.positions.data[0] ?? null;
         setView(summary ? viewFromSummary(summary) : null);
-        setEvents(tData.events ?? []);
-        setCutoffBlock(tData.cutoffBlock ?? null);
-      } catch (err) {
-        // The chain lane below is independent and still reads.
-        console.error("llamalend detail index fetch failed:", err);
-        setTailFailed(true);
-      } finally {
-        setLoading(false);
       }
+      if (got.timeline) {
+        setEvents(got.timeline.events ?? []);
+        setCutoffBlock(got.timeline.cutoffBlock ?? null);
+      }
+      // The chain lane below is independent and still reads.
+      if (got.errors.length) {
+        console.error("llamalend detail index fetch failed:", ...got.errors);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
+      }
+      setLoading(false);
     })();
-  }, [controller, user, seeded, tailTry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [controller, user, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is
@@ -437,6 +463,9 @@ export default function LlamalendPositionView({
           <DetailBodySkeleton />
         ) : (
           <>
+            {!onEventPage && !liveView && (
+              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+            )}
             {!onEventPage && liveView && (
               <LlamalendPositionCard
                 v={liveView}

@@ -24,7 +24,7 @@ import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadOf } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { frankencoinExplorer } from "@/lib/frankencoin/explorer";
 import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -81,6 +81,8 @@ import {
   prefetchFrankencoinEventReads,
   useFrankencoinOpening,
 } from "@/lib/frankencoin/use-event-read";
+import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -99,6 +101,10 @@ interface FrankencoinPositionViewProps {
   initialEvents: BaseActivityEvent[] | null;
   initialCutoffBlock: number | null;
   initialOpening: TimelineOpeningBalance | null;
+  /** The server's positions read failed beside a timeline that answered
+   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
+   *  reads the positions leg alone. */
+  initialPositionsFailed?: boolean;
 }
 
 export default function FrankencoinPositionView({
@@ -107,17 +113,23 @@ export default function FrankencoinPositionView({
   initialEvents,
   initialCutoffBlock,
   initialOpening,
+  initialPositionsFailed = false,
 }: FrankencoinPositionViewProps) {
-  // Keyed on the timeline, not the row: a position the index has not captured
-  // is a real answer the server can seed, and its `initialSummary` is null.
-  const indexSeeded = initialEvents != null;
+  // Seeded by leg. The timeline is keyed on its events; the row on the
+  // timeline too, since a position the index has not captured is a real answer
+  // the server can seed (`initialSummary` null), unless the server's positions
+  // read failed beside it.
+  // The legs still to read: the unseeded ones, then the ones a read failed.
+  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
+  // The card slot while the positions leg alone is read or failed.
+  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [chain, setChain] = useState<FrankencoinChainResponse | null>(null);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   const [chainSettled, setChainSettled] = useState(false);
   const [summary, setSummary] = useState<FrankencoinPositionSummary | null>(initialSummary);
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  const [indexPending, setIndexPending] = useState(!indexSeeded);
+  const [indexPending, setIndexPending] = useState(initialEvents == null);
   // The client read of the index lane failed too (the server's had already):
   // the history slot says the index did not answer, until a retry lands
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
@@ -157,37 +169,41 @@ export default function FrankencoinPositionView({
   // The index lane — history + the facts head state cannot say (DENIED, the
   // challenge tallies). The backend is being filled in parallel: a failure
   // leaves these surfaces in their explicit PENDING state, never fabricated.
-  // A seeded view already holds the index lane and leaves this alone; an
-  // unseeded one reads it exactly as this page always did.
+  // Each leg the server did not seed is read on its own, so one failing does
+  // not drop the other; a seeded view leaves this alone. A retry (`tailTry`)
+  // reads the legs that failed.
   useEffect(() => {
-    if (indexSeeded || !position) return;
+    if (!position) return;
+    if (!need.current.positions && !need.current.timeline) return;
     let cancelled = false;
     setTailFailed(false);
+    setPositionsLeg(positionsLegBefore(need.current));
     (async () => {
-      try {
-        const [pData, tData] = await Promise.all([
-          fetchFrankencoinPositions({ position, limit: 1 }),
-          fetchFrankencoinTimeline(position, { recent: TIMELINE_WINDOW_ROWS }),
-        ]);
-        if (!cancelled) {
-          setSummary(pData.data[0] ?? null);
-          setEvents(tData.events ?? []);
-          setCutoffBlock(tData.cutoffBlock ?? null);
-          setIndexPending(false);
-        }
-      } catch (err) {
-        // The chain lane above is independent and still reads.
-        console.error("frankencoin detail index fetch failed:", err);
-        if (!cancelled) {
-          setIndexPending(true);
-          setTailFailed(true);
-        }
+      const got = await readTailLegs(need.current, {
+        positions: () => fetchFrankencoinPositions({ position, limit: 1 }),
+        timeline: () => fetchFrankencoinTimeline(position, { recent: TIMELINE_WINDOW_ROWS }),
+      });
+      if (cancelled) return;
+      need.current = got.failed;
+      setPositionsLeg(positionsLegAfter(got.failed));
+      if (got.positions) setSummary(got.positions.data[0] ?? null);
+      if (got.timeline) {
+        setEvents(got.timeline.events ?? []);
+        setCutoffBlock(got.timeline.cutoffBlock ?? null);
+        setIndexPending(false);
+      }
+      // The chain lane above is independent and still reads.
+      if (got.errors.length) {
+        console.error("frankencoin detail index fetch failed:", ...got.errors);
+        if (got.failed.timeline) setIndexPending(true);
+        // The history slot's notice is the timeline's; the card slot has its own.
+        setTailFailed(got.failed.timeline);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [position, indexSeeded, tailTry]);
+  }, [position, tailTry]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is
@@ -423,6 +439,11 @@ export default function FrankencoinPositionView({
             <FrankencoinPageFactsProvider value={pageFacts}>
               {!onEventPage && (
                 <>
+                  {/* The card reads the chain on its own; the slot says only
+                  that the index's row, its challenge tally, did not answer. */}
+                  {positionsLeg === "failed" && (
+                    <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+                  )}
                   <FrankencoinPositionCard
                     v={view}
                     cloneParent={cloneParent}

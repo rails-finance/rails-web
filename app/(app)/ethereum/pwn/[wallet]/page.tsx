@@ -63,6 +63,7 @@ export default async function PwnLoanPage({ params, searchParams }: Props) {
         initialEvents={tail.events}
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
+        initialPositionsFailed={tail.positionsFailed}
       />
     </PositionReadProvider>
   );

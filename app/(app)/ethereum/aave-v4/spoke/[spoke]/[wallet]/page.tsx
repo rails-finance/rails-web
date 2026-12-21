@@ -87,6 +87,7 @@ export default async function AaveV4SpokePage({ params }: Props) {
         initialPositions={tail.spokePositions}
         initialChain={tail.chain}
         initialEvents={tail.events}
+        initialPositionsFailed={tail.positionsFailed}
         initialSpokeTotalEvents={tail.spokeTotalEvents}
       />
     </PositionReadProvider>
