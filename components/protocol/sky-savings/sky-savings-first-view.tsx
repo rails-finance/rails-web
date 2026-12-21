@@ -76,16 +76,14 @@ export function SkySavingsFirstView({
   const registry = useReceiptRegistry();
   const card = skySavingsCardSlots({ p: position, asOf, surface: "detail" });
   if (card.surface !== "detail") return null;
-  const rows: FirstViewLineEvent[] = firstViewRows(
-    events.map((e) => ({
-      id: e.id,
-      lines: [],
-      label: skyT1Caption(e.context.data),
-      spine: skySpine(e.context.data, false),
-      timestamp: e.timestamp,
-    })),
-    null,
-  );
+  const lineEvents: FirstViewLineEvent[] = events.map((e) => ({
+    id: e.id,
+    lines: [],
+    label: skyT1Caption(e.context.data),
+    spine: skySpine(e.context.data, false),
+    timestamp: e.timestamp,
+  }));
+  const rows = firstViewRows(lineEvents, null);
   const slots = firstViewFromCard(card, {
     hook: "sky-savings-first-view",
     noun: POSITION_NOUN["sky-savings"],
@@ -113,6 +111,7 @@ export function SkySavingsFirstView({
             room={null}
             listKey="all"
             empty={SKY_FIRST_VIEW.eventsEmpty}
+            whole={lineEvents}
             detail={{ href: detailHref, label: SKY_FIRST_VIEW.toFull }}
           />
         }

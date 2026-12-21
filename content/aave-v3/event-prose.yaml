@@ -585,6 +585,8 @@ position_words:
   first_view_line_unnamed: |-
     Events on this line
   first_view_line_none: |-
+    No {line} activity
+  first_view_line_none_unnamed: |-
     No activity on this line for this position.
   first_view_full_timeline: |-
     The full activity timeline

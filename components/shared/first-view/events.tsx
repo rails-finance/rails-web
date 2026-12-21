@@ -2,14 +2,13 @@
 
 // The first view's events panel: beside the map, the
 // position's activity as a small timeline, as many rows as the map's height
-// holds, and the round ↓ to the full timeline, shown on hover of the list
-// and always on a touch screen. A family hands it its rows (`FirstViewLine
-// Event`: each event's lines on the map, its label, spine and date).
+// holds, and a standing link to the full timeline at the panel's foot. A
+// family hands it its rows (`FirstViewLineEvent`: each event's lines on the
+// map, its label, spine and date).
 
 import Link from "next/link";
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
-import { HOVER_ROW } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
 import { CountChip } from "@/components/shared/count-chip";
@@ -19,13 +18,14 @@ import {
   SPINE_COLORS,
   SpineColumn,
   spineMarkOf,
-  SPUR_R,
   type SpineColumnProps,
   type SpinePill,
 } from "@/components/shared/spine-column";
 import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
 import { SpineBreakMark } from "@/components/shared/spine-break";
-import { FirstViewHueContext } from "@/components/shared/first-view/hue";
+import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/first-view/hue";
+import { ProtocolGlyph } from "@/components/icons/protocol-glyphs";
+import { RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 
 /** One of the position's events for the panel: its lines on the map (none
  *  where it is not mapped), and its label, spine and date as the timeline
@@ -60,9 +60,9 @@ export interface FirstViewRun {
 }
 
 /** The panel's rows beside the map: as many of the first `max` as the map's
- *  height holds, measured as drawn, never fewer than `min`; stacked,
- *  `stacked`. */
-export const FIRST_VIEW_ROWS = { min: 3, max: 12, stacked: 5 } as const;
+ *  height holds above the foot, measured as drawn, never fewer than `min`;
+ *  stacked, `stacked`. */
+export const FIRST_VIEW_ROWS = { min: 1, max: 12, stacked: 5 } as const;
 
 /** The rows the panel takes from `all`: its runs grouped as the timeline
  *  groups them (Miles, 17 Dec 2026), then beside the map (`room` set) up to
@@ -105,6 +105,7 @@ export function FirstViewEvents({
   empty,
   detail,
   from,
+  whole,
   children,
 }: {
   rows: readonly FirstViewLineEvent[];
@@ -119,37 +120,117 @@ export function FirstViewEvents({
   /** The events the rows were chosen from, when a line is chosen: where
    *  two rows are not next to each other in it, the line breaks between them. */
   from?: readonly FirstViewLineEvent[];
+  /** Every event the list could hold, newest first: where its oldest is not
+   *  in the rows drawn, the spine breaks above the disc. */
+  whole?: readonly FirstViewLineEvent[];
   /** After the list (a chosen line's sheet). */
   children?: ReactNode;
 }) {
+  const hue = useContext(FirstViewHueContext);
+  // How many rows the list drew (it drops the ones past `room`).
+  const [drawn, setDrawn] = useState<number | null>(null);
+  const lit = rows.length > 0;
+  const lastDrawn = rows[(drawn ?? rows.length) - 1];
+  const oldest = whole?.[whole.length - 1];
+  const earlier =
+    lastDrawn != null &&
+    ((drawn ?? rows.length) < rows.length ||
+      (oldest != null &&
+        (lastDrawn.group ? lastDrawn.group.ids[lastDrawn.group.ids.length - 1] : lastDrawn.id) !== oldest.id));
+  const brand = lit && hue != null;
   return (
-    // The full timeline's button comes on hover over the list, as the
-    // heading tools do, and stays shown on a touch screen (Miles, 15 Dec
-    // 2026); the dates end on the info bar's content edge.
-    <div className={`relative flex h-full flex-col split:pr-4 ${HOVER_ROW}`} data-first-view-lines="">
-      {rows.length === 0 ? (
-        <p className="text-sm leading-6 text-rb-500" data-first-view-line-none="">
-          {empty}
-        </p>
-      ) : (
-        <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} />
-      )}
+    // The disc and the link stand at the panel's foot whatever the list
+    // holds (Miles, 21 Dec 2026); the spine runs down to the disc, broken
+    // where events older than the rows are left out. Beside the map the
+    // panel is the map's height on every line, so the foot stands in one
+    // place (taller only where one row and the foot need more); a chosen
+    // line's sheet follows it.
+    <div
+      className="relative flex h-full flex-col split:pr-4"
+      style={
+        {
+          ...(brand ? { "--brand-hue": hue } : {}),
+          // One ink for the spine, its cap and the disc: the protocol's hue
+          // on a line with events, a muted neutral on one with none; the
+          // spine as wide as a line on the map.
+          "--mini-ink": lit ? `var(--spine-band, ${SPINE_COLORS.default})` : MUTED_INK,
+          "--mini-spine-w": `${RAIL_STRAND.w}px`,
+        } as CSSProperties
+      }
+      {...(brand ? { "data-spine-brand": "" } : {})}
+      data-anatomy="O13.24"
+      data-first-view-lines=""
+    >
+      <div
+        className={`flex flex-col ${room == null ? "flex-1" : "shrink-0"}`}
+        style={room == null ? undefined : { minHeight: room }}
+        data-first-view-box=""
+      >
+        {lit ? (
+          <>
+            <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} onDrawn={setDrawn} />
+            <div
+              className="relative min-h-(--mini-run) flex-1"
+              data-anatomy="O13.24.1"
+              data-first-view-run={earlier ? "broken" : ""}
+            >
+              <span
+                className="first-view-spine absolute inset-y-0"
+                style={{ backgroundColor: "var(--mini-ink)" }}
+                aria-hidden="true"
+              />
+              {earlier && (
+                <SpineBreakMark
+                  className="first-view-spine-x absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+                  data-first-view-earlier=""
+                />
+              )}
+            </div>
+          </>
+        ) : (
+          <EmptyTimeline words={empty} />
+        )}
+        <FirstViewFoot lit={lit} detail={detail} />
+      </div>
       {children}
-      {/* The full timeline where the list holds any of it; stacked, centred
-          under the list (Miles, 14 Dec 2026); beside the map, 8px under the
-          list's foot, clear of the last row's date. */}
-      {rows.length > 0 && (
-        <Link
-          href={detail.href}
-          aria-label={detail.label}
-          title={detail.label}
-          data-hover-tool=""
-          className="mt-4 flex size-12 shrink-0 items-center justify-center self-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring split:absolute split:-bottom-14 split:right-4 split:mt-0 split:before:absolute split:before:inset-x-0 split:before:-top-2 split:before:h-2 split:before:content-['']"
-          data-first-view-detail=""
+    </div>
+  );
+}
+
+/** The list's foot: the spine runs on to the protocol's disc,
+ *  in the protocol's hue where the line has events and neutral where it has
+ *  none, and the full timeline's link stands at the right on the same row. */
+function FirstViewFoot({ lit, detail }: { lit: boolean; detail: { href: string; label: string } }) {
+  const disc = useContext(FirstViewDiscContext);
+  return (
+    <div
+      className="first-view-foot relative flex min-h-(--mini-foot) shrink-0 items-center"
+      data-anatomy="O13.24.2"
+      data-first-view-foot-row={lit ? "lit" : "empty"}
+    >
+      <span
+        className="first-view-spine absolute top-0 h-1/2"
+        style={{ backgroundColor: "var(--mini-ink)" }}
+        aria-hidden="true"
+      />
+      {disc && (
+        <span
+          className="spine-disc first-view-spine-x first-view-disc absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
+          aria-hidden="true"
+          data-first-view-disc={lit ? "lit" : "muted"}
         >
-          <ArrowDown className="size-6" strokeWidth={2.5} aria-hidden="true" />
-        </Link>
+          <ProtocolGlyph id={disc} className="first-view-disc-glyph" />
+        </span>
       )}
+      <Link
+        href={detail.href}
+        title={detail.label}
+        className="ml-auto inline-flex min-w-0 items-center gap-1 text-right text-row text-rb-500 hover:text-foreground focus-ring"
+        data-first-view-detail=""
+      >
+        <span className="truncate">{detail.label}</span>
+        <ArrowDown className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+      </Link>
     </div>
   );
 }
@@ -159,29 +240,38 @@ export function FirstViewEvents({
  *  column (`SpineColumn`, bare, with the row's word as its pill: junctions,
  *  curved spurs, casings and marks), on one line down the rows in the
  *  protocol's hue, then the word and the date, a hairline between rows. The
- *  flanks' widths are the list's own (`[data-first-view-mini-timeline]`,
+ *  flanks' widths are the list's own (`[data-first-view-lines]`,
  *  app/globals.css), so the word has the room. */
 function MiniTimeline({
   rows,
   room,
   gaps,
+  onDrawn,
 }: {
   rows: readonly FirstViewLineEvent[];
   room: number | null;
   gaps: ReadonlySet<string>;
+  /** How many rows it drew, once measured. */
+  onDrawn: (n: number) => void;
 }) {
-  const hue = useContext(FirstViewHueContext);
   // The rows stand at their own height from the top, unstretched (Miles,
   // 17 Dec 2026). Beside the map, they are drawn once and measured before
-  // paint; the ones past `room` are dropped. A new room or line remounts the list.
+  // paint; the ones that would reach into the run and the foot below the
+  // list are dropped, at least one kept. A new room or line remounts the list.
   const list = useRef<HTMLOListElement>(null);
   const [shown, setShown] = useState<number | null>(null);
   useLayoutEffect(() => {
-    if (room == null || !list.current) return;
-    const items = [...list.current.querySelectorAll<HTMLElement>(":scope > li")];
-    const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room).length;
+    const ol = list.current;
+    if (room == null || !ol) return;
+    const box = ol.parentElement;
+    const run = box?.querySelector<HTMLElement>("[data-first-view-run]");
+    const foot = box?.querySelector<HTMLElement>("[data-first-view-foot-row]");
+    const below = (run ? parseFloat(getComputedStyle(run).minHeight) || 0 : 0) + (foot?.offsetHeight ?? 0);
+    const items = [...ol.querySelectorAll<HTMLElement>(":scope > li")];
+    const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room - below).length;
     setShown(Math.max(FIRST_VIEW_ROWS.min, n));
   }, [room]);
+  useLayoutEffect(() => onDrawn(Math.min(shown ?? rows.length, rows.length)), [shown, rows.length, onDrawn]);
   // The line from the first row's line to the last row's node, and a break
   // mark halfway between two rows with events hidden between them; both on
   // the spine's x.
@@ -193,8 +283,8 @@ function MiniTimeline({
     const first = items[0];
     const last = items[items.length - 1];
     if (first && last) {
-      const foot = last.querySelector<HTMLElement>("[data-spine-junction]") ? ROW_LINE + SPUR_R : ROW_LINE;
-      setLine({ top: first.offsetTop + ROW_LINE, bottom: list.current.offsetHeight - (last.offsetTop + foot) });
+      // On to the list's foot, where the foot row carries it to the disc.
+      setLine({ top: first.offsetTop + ROW_LINE, bottom: 0 });
     }
     const at: number[] = [];
     items.forEach((li, i) => {
@@ -210,8 +300,6 @@ function MiniTimeline({
       <ol
         ref={list}
         className="relative flex flex-col gap-(--mini-gap)"
-        style={hue != null ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
-        {...(hue != null ? { "data-spine-brand": "" } : {})}
         data-first-view-mini-timeline=""
         data-prov-exempt="the timeline rows' spine amounts"
       >
@@ -221,7 +309,7 @@ function MiniTimeline({
             style={{
               top: line.top,
               bottom: line.bottom,
-              backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})`,
+              backgroundColor: "var(--mini-ink)",
             }}
             aria-hidden="true"
           />
@@ -268,6 +356,37 @@ function MiniTimeline({
     </SpineRowContext.Provider>
   );
 }
+
+/** A line with no rows: the spine from its cap down to the disc, and the
+ *  words in its middle where a row's word stands. */
+function EmptyTimeline({ words }: { words: string }) {
+  return (
+    <div
+      className="relative flex min-h-(--mini-empty) flex-1 items-center gap-(--mini-gap)"
+      data-anatomy="O13.24.3"
+      data-first-view-empty=""
+    >
+      <span
+        className="first-view-spine absolute bottom-0 top-(--mini-cap)"
+        style={{ backgroundColor: "var(--mini-ink)" }}
+        aria-hidden="true"
+        data-first-view-stub=""
+      />
+      <span
+        className="first-view-spine-x first-view-cap absolute top-0 -translate-x-1/2 rounded-full"
+        style={{ backgroundColor: "var(--mini-ink)" }}
+        aria-hidden="true"
+      />
+      <span className="first-view-flanks shrink-0" aria-hidden="true" />
+      <p className="min-w-0 flex-1 text-row text-rb-500" data-first-view-line-none="">
+        {words}
+      </p>
+    </div>
+  );
+}
+
+/** A line with no events: the neutral spine ink, muted toward the page. */
+const MUTED_INK = `color-mix(in oklch, ${SPINE_COLORS.default} 40%, var(--background))`;
 
 /** A row's line from its top: the middle of the pill grid's first row. */
 const ROW_LINE = PILL_SPINE_X;

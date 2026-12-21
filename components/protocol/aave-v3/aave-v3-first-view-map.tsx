@@ -149,6 +149,10 @@ function Drawn({
   const room = firstViewPanelRoom(mapH);
   const rows = useMemo(() => firstViewRows(all, room), [all, room]);
   const lineName = line ? aaveLineName(line) : null;
+  // A line with nothing on it says so by the name its heading takes.
+  const lineNone = lineName
+    ? positionWords("first_view_line_none", { line: lineName })
+    : positionWords("first_view_line_none_unnamed");
   const heading = line
     ? lineName
       ? positionWords("first_view_line_events", { line: lineName })
@@ -186,8 +190,9 @@ function Drawn({
             rows={rows}
             room={room}
             listKey={`${line}:${room}`}
-            empty={line ? positionWords("first_view_line_none") : positionWords("first_view_events_none")}
+            empty={line ? lineNone : positionWords("first_view_events_none")}
             from={line ? events : undefined}
+            whole={all}
             detail={{ href: detailHref, label: positionWords("first_view_full_timeline") }}
           />
         }

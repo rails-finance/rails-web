@@ -514,6 +514,10 @@ const PAGE_SECTION_HEADING = "text-sm font-semibold text-rb-500";
 
 const domSafe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "_");
 
+/** The least room between the end disc and the foot of the stack above it,
+ *  in px, where the stack reaches past the slot. */
+const END_SLOT_GAP = 16;
+
 /** A group summary card's `nameKey`: its kind, its span and its count, which
  *  name one group on a page. Safe in a DOM id as it stands. */
 export function groupCardKey(kind: string, fromTs: number, toTs: number, count: number): string {
@@ -673,6 +677,36 @@ function EventCardView(props: EventCardProps) {
     [isControlled, onDetailToggle, persistKey],
   );
   const rowRef = useRef<HTMLDivElement>(null);
+  // The end disc's slot is a floor: a stack of node rows reaching past it
+  // pushes the disc down to stand a gap under it (`--spine-end-at`,
+  // app/globals.css). The phone's caption is left out of the reading: it
+  // stands on the cell's foot, which the slot itself moves.
+  const endSlot = endDisc && !showDetail;
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const cell = row?.querySelector<HTMLElement>(":scope > .spine-cell");
+    if (!endSlot || !row || !cell) return;
+    const measure = () => {
+      const first = cell.querySelector<HTMLElement>("[data-spine-node]");
+      if (!first) return;
+      const top = first.getBoundingClientRect().top;
+      const parts = [...cell.querySelectorAll<HTMLElement>(".spine-grid, .spine-pill-grid, [data-spine-legs]")];
+      const foot = Math.max(0, ...parts.map((el) => el.getBoundingClientRect().bottom - top));
+      // The slot as drawn: the disc's top with no push set.
+      row.style.removeProperty("--spine-end-at");
+      const end = row.querySelector<HTMLElement>(":scope > .spine-end-slot");
+      const slot = end ? end.getBoundingClientRect().top - top : 0;
+      const need = Math.ceil(foot) + END_SLOT_GAP;
+      if (need > slot) row.style.setProperty("--spine-end-at", `${need}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(cell);
+    return () => {
+      ro.disconnect();
+      row.style.removeProperty("--spine-end-at");
+    };
+  }, [endSlot]);
   // One toggle for every control. On a phone (read at click time) a timeline
   // row opens through the one open id, closing any other, and the tapped
   // segment holds its place on screen.
@@ -1281,8 +1315,15 @@ function EventCardView(props: EventCardProps) {
             )}
             {endDisc && discOf && (
               // On a timeline in the protocol's hue the line ends on the
-              // protocol's disc, its mark inside, in the bar's place.
-              <div aria-hidden className="spine-end spine-end-disc">
+              // protocol's disc, its mark inside, in the bar's place. With
+              // the row closed the disc stands in a fixed slot below the
+              // row's first node, whatever the height of the rows under it;
+              // an open body puts it back under the body.
+              <div
+                aria-hidden
+                data-anatomy="L3.5"
+                className={`spine-end spine-end-disc${showDetail ? "" : " spine-end-slot"}`}
+              >
                 <span className="spine-disc" data-spine-node="" data-spine-end="" data-spine-end-disc={discOf}>
                   <ProtocolGlyph id={discOf} style={{ width: SPINE_DISC, height: SPINE_DISC }} />
                 </span>
