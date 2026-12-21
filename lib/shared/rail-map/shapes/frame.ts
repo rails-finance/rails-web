@@ -1124,10 +1124,14 @@ export function railShapeFrame(
     const idle = !band.used;
     const look: RailOneLook = idle ? "idle" : "lane";
     const box = { x: 0, y: Z, w: BAND_W, h: b.h };
+    // A band of several reserves names a line in the template's words,
+    // with no symbol (`nameOf`).
+    const titled = (title: string) => (band.multi ? { title } : {});
     bands.push({
       key: k,
       symbol: band.symbol,
       used: band.used,
+      ...(band.multi ? { multi: true as const } : {}),
       box,
       head: [10, Z + B.head],
       // Its name a bold watermark at its head, no icon (standard section
@@ -1320,6 +1324,7 @@ export function railShapeFrame(
           ...strands,
           ...railOneDotted(state, rt.counted === "gap"),
           ...(w ? { via: stationSel(r.to) } : {}),
+          ...titled(r.label),
         });
         // Its name below the middle, clear of a settings line under `to`;
         // a wheel's beside the loop on the side of the holding it goes to,
@@ -1371,6 +1376,7 @@ export function railShapeFrame(
           sided: true,
           pill: [X.first, s.y],
           ...dot,
+          ...titled(r.label),
         });
         tracks.push({
           route: id,
@@ -1382,6 +1388,7 @@ export function railShapeFrame(
           sided: true,
           ...dot,
           ...held,
+          ...titled(r.label),
         });
         // Each rail's word over it, both just past the icons the rails
         // carry, so the lower rail's ends short of its bend back up.
@@ -1412,6 +1419,7 @@ export function railShapeFrame(
             ],
             strands: [{ side, offset: 0 }],
             ...dot,
+            ...titled(`${r.label} ${side}`),
           });
           const end = lit
             ? crossing(icons, { own: list }, [], yc, { select: rsel, group: g, label: `${r.label} ${side}`, from })
@@ -1458,6 +1466,7 @@ export function railShapeFrame(
         pill: [X.first, s.y],
         ...railOneDotted(state, rt.counted === "gap"),
         ...held,
+        ...titled(r.label),
       };
       tracks.push(t);
       if (state === "used")
@@ -1849,6 +1858,7 @@ export function railShapeFrame(
           dotted: true,
           points,
           ...via,
+          ...(f.label ? titled(f.label) : {}),
         });
         if (f.label) {
           const caption: RailOneText = {

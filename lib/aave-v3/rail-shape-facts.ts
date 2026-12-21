@@ -181,6 +181,7 @@ export function aaveShapeFacts(
       key: m.key,
       symbol: rs[0]?.symbol ?? m.name,
       name: m.name,
+      multi: true,
       used: rs.some((r) => one.used[r.key]) || emSwitched,
       lines: LINES,
       words: WORDS,

@@ -80,6 +80,9 @@ export interface RailShapeBand {
   symbol: string;
   /** Its name where it is not the symbol ("cUSDCv3", "Core"). */
   name?: string;
+  /** It spans several reserves (an Aave market): `symbol` is only its
+   *  first, so its parts are named in the template's words alone. */
+  multi?: true;
   used: boolean;
   /** The shape's stations this band holds, where it holds fewer than the
    *  shape draws (a CDP with no earning pool). */

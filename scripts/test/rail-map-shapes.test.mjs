@@ -42,7 +42,7 @@ const { railShapeTimelineBox, railShapeTimelineHref, railShapeTitle } = await im
   "../../lib/shared/rail-map/shapes/timeline.ts"
 );
 const { RAIL_MAP_GRAMMAR } = await import("../../lib/shared/rail-map-grammar.ts");
-const { railOneLit } = await import("../../lib/shared/rail-map/one-map.ts");
+const { railOneLit, nameOf } = await import("../../lib/shared/rail-map/one-map.ts");
 
 /** The wheel (if any) a point of `band` stands inside: its centre (the
  *  middle of its stops) and outer radius. */
@@ -998,6 +998,7 @@ test("the full map's zoom stays inside its floor and cap", async () => {
 const { RAIL_ONE_STATION } = await import("../../lib/shared/rail-map/one-map.ts");
 const { readFileSync } = await import("node:fs");
 const DRAWING = readFileSync(new URL("../../components/shared/rail-map/rail-one-drawing.tsx", import.meta.url), "utf8");
+const AAVE_FACTS_SRC = readFileSync(new URL("../../lib/aave-v3/rail-shape-facts.ts", import.meta.url), "utf8");
 const NEAR_Z = Number(/export const NEAR_Z = ([\d.]+);/.exec(DRAWING)[1]);
 // The shape maps show their near-only names from the grammar's `near` zoom
 // (the renderer's `zoom.near`), in place of NEAR_Z.
@@ -1958,6 +1959,37 @@ test("a wheel's press is named as the template gives it: the Trove's with its br
   // The drawing reads `press` as given, with no band symbol after it.
   assert.match(DRAWING, /s\.press \? tab\(s\.select, s\.press, true\)/);
   assert.match(DRAWING, /whole && title \? title : nameOf\(view, s, title\)/);
+});
+
+test("a part on a band of several reserves is named in the template's words with no symbol; a single-asset band keeps its symbol", () => {
+  // An Aave market: its symbol is its first reserve's, so no part names it.
+  const facts = structuredClone(RAIL_SHAPE_FIXTURES.find((x) => x.key === "pooled").facts);
+  for (const s of facts.sections) for (const b of s.bands) b.multi = true;
+  const pooled = railShapeMap(facts);
+  assert.ok(pooled.bands.filter((b) => b.symbol).every((b) => b.multi));
+  const title = (sel) => pooled.tracks.find((t) => t.select === sel && t.title)?.title;
+  const pooledName = (sel) => nameOf(pooled, sel, title(sel));
+  assert.equal(pooledName("route:supply:core"), "Supply");
+  assert.equal(pooledName("route:borrow:core"), "Borrow");
+  assert.equal(pooledName("route:borrow:core:collateral"), "Borrow collateral");
+  assert.equal(pooledName("route:borrow:core:debt"), "Borrow debt");
+  assert.equal(pooledName("route:repay-atokens:core"), "Repay with aTokens");
+  assert.equal(pooledName("lane:rewards:core"), "Rewards");
+  assert.equal(nameOf(pooled, "station:split:core", "Interest split"), "Interest split");
+  assert.equal(nameOf(pooled, "station:supply:prime", "Supply"), "Supply");
+  // With no title the select's words stand, and the band's key is left out.
+  assert.equal(nameOf(pooled, "route:supply:core"), "Supply");
+  // A Liquity branch: one asset, its symbol after the name, its tracks
+  // with no title of their own.
+  const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((x) => x.key === "cdp").facts);
+  assert.ok(cdp.bands.every((b) => !b.multi));
+  assert.ok(cdp.tracks.every((t) => t.title == null));
+  assert.equal(nameOf(cdp, "route:borrow:weth"), "Borrow, WETH");
+  assert.equal(nameOf(cdp, "route:borrow:weth:collateral"), "Borrow, WETH, collateral");
+  assert.equal(nameOf(cdp, "station:split:weth", "Interest split"), "Interest split, WETH");
+  // The Aave facts set the band field; the drawing reads a track's title.
+  assert.match(AAVE_FACTS_SRC, /symbol: rs\[0\]\?\.symbol \?\? m\.name,\s+name: m\.name,\s+multi: true,/);
+  assert.match(DRAWING, /hit\(t\.points, t\.select, t\.title\)/);
 });
 
 test("on a still what is out of focus fades behind one veil, by one property in one transition", () => {
