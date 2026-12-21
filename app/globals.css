@@ -245,6 +245,10 @@
      on a timeline with no hue. */
   --spine-end-disc: 40px;
   --spine-end-bar: 24px;
+  /* The end disc's fixed slot: the distance from the top of the last row's
+     first node to the top of the disc, room for the tallest stack of node
+     rows (an opening with four legs) and its caption. */
+  --spine-end-slot: 12rem;
 
   /* The row's columns at its right end (event-card.tsx): the
      ⋮ and chevron's room from the head's right edge, then the number column,
@@ -755,6 +759,18 @@ body {
   /* In its place, the protocol's disc, its mark inside, 1rem under the row. */
   .spine-end-disc {
     height: calc(var(--spine-end-disc) + 1rem);
+  }
+  /* With the row closed it stands in its fixed slot (`--spine-end-slot`),
+     and the row keeps the room for it. */
+  .spine-end.spine-end-slot {
+    position: absolute;
+    left: var(--card-pad);
+    right: var(--card-pad);
+    top: calc(var(--node-y) + var(--spine-end-slot));
+    height: var(--spine-end-disc);
+  }
+  .spine-row:has(> .spine-end-slot) {
+    min-height: calc(var(--node-y) + var(--spine-end-slot) + var(--spine-end-disc) + var(--card-pad));
   }
   .spine-end > span.spine-disc {
     width: var(--spine-end-disc);

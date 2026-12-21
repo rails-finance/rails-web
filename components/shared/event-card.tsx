@@ -1281,8 +1281,11 @@ function EventCardView(props: EventCardProps) {
             )}
             {endDisc && discOf && (
               // On a timeline in the protocol's hue the line ends on the
-              // protocol's disc, its mark inside, in the bar's place.
-              <div aria-hidden className="spine-end spine-end-disc">
+              // protocol's disc, its mark inside, in the bar's place. With
+              // the row closed the disc stands in a fixed slot below the
+              // row's first node, whatever the height of the rows under it;
+              // an open body puts it back under the body.
+              <div aria-hidden className={`spine-end spine-end-disc${showDetail ? "" : " spine-end-slot"}`}>
                 <span className="spine-disc" data-spine-node="" data-spine-end="" data-spine-end-disc={discOf}>
                   <ProtocolGlyph id={discOf} style={{ width: SPINE_DISC, height: SPINE_DISC }} />
                 </span>
