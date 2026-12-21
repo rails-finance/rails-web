@@ -174,7 +174,7 @@ try {
 }
 
 /** The summary's markup for a fixture: its text, and its count of receipts. */
-const summaryOf = (name, whole = true) => {
+const summaryOf = (name, whole = true, extra = {}) => {
   const f = fixture(name);
   const html = renderToStaticMarkup(
     React.createElement(TroveFirstView, {
@@ -188,10 +188,11 @@ const summaryOf = (name, whole = true) => {
       whole,
       map: React.createElement("i"),
       mapHref: null,
+      ...extra,
     }),
   );
   const p = html.match(/data-first-view-summary="">(.*?)<\/p>/)[1];
-  return { text: p.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'"), html: p };
+  return { text: p.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'"), html: p, page: html };
 };
 
 const OPENED =
@@ -258,4 +259,46 @@ test("a redemption and a delegate join render on the redeemed fixture", () => {
       "It has been charged 7.6K BOLD of interest, changed its interest rate 5 times and joined a delegate's batch once. " +
       "Today it holds 119.60 WETH of collateral and 77.0K BOLD of debt; its LTV is 43.8% and its interest rate is 4.5%.",
   );
+});
+
+/** "Against holding" for one token: `net` WETH at $1,567.60. */
+const holding = (net, unit) => ({
+  tokens: [
+    {
+      symbol: "WETH",
+      into: net < 0 ? -net : 0,
+      outOf: net > 0 ? net : 0,
+      held: 0,
+      owed: 0,
+      net,
+      price: { usd: 1567.6, note: "the oracle" },
+    },
+  ],
+  pricedAt: "page",
+  block: null,
+  blocksPerRow: false,
+  ...(unit ? { unit } : {}),
+});
+
+test("against holding is the history's last sentence, and its note goes", () => {
+  const open = summaryOf("sample", true, { againstHolding: holding(-5) });
+  assert.match(open.text, /its interest rate is 5\.2%\. At today's prices, it is \$7,838 behind holding its tokens\.$/);
+  assert.equal((open.html.match(/data-prov-covered/g) ?? []).length, 12);
+  assert.doesNotMatch(open.page, /data-first-view-note/);
+  const closed = summaryOf("closed", true, { againstHolding: holding(5) });
+  assert.match(
+    closed.text,
+    /It closed on 16 Dec 2026\. At today's prices, it came out \$7,838 ahead of holding its tokens\.$/,
+  );
+});
+
+test("against holding stays the note without a history, or in a token unit", () => {
+  const partial = summaryOf("sample", false, { againstHolding: holding(-5) });
+  assert.doesNotMatch(partial.text, /At today's prices/);
+  assert.match(partial.page, /data-first-view-note/);
+  const inWeth = summaryOf("sample", true, {
+    againstHolding: holding(-5, { symbol: "WETH", at: "at today's oracle price" }),
+  });
+  assert.doesNotMatch(inWeth.text, /At today's prices/);
+  assert.match(inWeth.page, /data-first-view-note/);
 });

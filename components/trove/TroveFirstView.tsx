@@ -29,7 +29,7 @@ import { troveEndEvent, troveEndedAt } from "@/lib/liquity-v2/trove-ended-at";
 import { troveHistory, type TroveHistory } from "@/lib/liquity-v2/trove-history";
 import { formatDate } from "@/lib/date";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
-import { AgainstHoldingLine } from "@/components/shared/against-holding-line";
+import { AgainstHoldingLine, useAgainstHolding } from "@/components/shared/against-holding-line";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import {
   debtUsdProv,
@@ -179,6 +179,7 @@ export function TroveFirstView({
     printsSame: (a, b) => formatHeadlineAmount(a) === formatHeadlineAmount(b),
   });
   const registry = useReceiptRegistry();
+  const holding = useAgainstHolding(againstHolding);
   // The card's receipts, built against the figures this view states.
   const fp = liquityTroveFaceProv({
     v: viewFromTroveSummary(trove, prices),
@@ -368,11 +369,33 @@ export function TroveFirstView({
   // The summary tells the Trove's history where the page holds it, ending
   // on today's values or on how the Trove ended; else an open Trove's
   // summary is the shared one, a closed Trove's its own.
-  if (history && (!closed || closed.ending))
+  // "Against holding" is the history's last sentence, in place of the note
+  // under it; in a token unit it stays the note.
+  if (history && (!closed || closed.ending)) {
+    const holdingSaid =
+      holding && !againstHolding?.unit ? (
+        <>
+          {" "}
+          {holdingNodes(
+            holding.dollars,
+            open,
+            <Prov info={holding.prov} value={holding.text}>
+              ${Math.abs(holding.dollars).toLocaleString("en-US")}
+            </Prov>,
+          )}
+        </>
+      ) : null;
     slots.history = {
       facts: historyFacts(history, { collSymbol, debtSymbol, open }),
-      close: closed ? closed.ending : <FirstViewSummary slots={slots} following />,
+      close: (
+        <>
+          {closed ? closed.ending : <FirstViewSummary slots={slots} following />}
+          {holdingSaid}
+        </>
+      ),
     };
+    if (holdingSaid) slots.note = null;
+  }
 
   return (
     // The figures carry their receipts; the inspector reads them here.
@@ -380,6 +403,22 @@ export function TroveFirstView({
       <FirstView slots={slots} />
     </ProvReceiptsScope>
   );
+}
+
+/** The history's "Against holding" sentence, by the figure's sign and
+ *  whether the Trove is open. */
+function holdingNodes(dollars: number, open: boolean, amount: ReactNode): ReactNode {
+  if (dollars < 0)
+    return open
+      ? troveNodes("first_view_history_holding_behind", { amount })
+      : troveNodes("first_view_history_holding_behind_closed", { amount });
+  if (dollars > 0)
+    return open
+      ? troveNodes("first_view_history_holding_ahead", { amount })
+      : troveNodes("first_view_history_holding_ahead_closed", { amount });
+  return open
+    ? troveNodes("first_view_history_holding_level", {})
+    : troveNodes("first_view_history_holding_level_closed", {});
 }
 
 type Econ = ReturnType<typeof calculateEconomicsFromEvents>;

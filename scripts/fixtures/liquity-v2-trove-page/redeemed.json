@@ -95,7 +95,8 @@
               "raw": {
                 "debt": "97028090000000000000000",
                 "coll": "133126500000000000000",
-                "annualInterestRate": "52000000010000000"
+                "annualInterestRate": "45000000000000000",
+                "batchDebtShares": "97028090000000000000000"
               },
               "origin": {
                 "debt": {
@@ -129,7 +130,8 @@
               "raw": {
                 "debt": "77028090000000000000000",
                 "coll": "119595600000000000000",
-                "annualInterestRate": "52000000010000000"
+                "annualInterestRate": "45000000000000000",
+                "batchDebtShares": "77028090000000000000000"
               },
               "origin": {
                 "debt": {
@@ -270,7 +272,8 @@
               "raw": {
                 "debt": "97028090000000000000000",
                 "coll": "133126500000000000000",
-                "annualInterestRate": "52000000010000000"
+                "annualInterestRate": "45000000000000000",
+                "batchDebtShares": "97028090000000000000000"
               },
               "origin": {
                 "debt": {

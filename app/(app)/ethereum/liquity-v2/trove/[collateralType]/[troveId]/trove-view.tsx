@@ -28,6 +28,7 @@ import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
 import { TroveFirstView } from "@/components/trove/TroveFirstView";
 import { useTroveAgainstHolding } from "@/components/trove/use-trove-against-holding";
+import { fixtureTroveState } from "@/lib/liquity-v2/fixture-trove-state";
 import type { TroveLineEvent } from "@/components/protocol/liquity/liquity-trove-one-map";
 import { liquityEventLines, liquityLineName, liquityLineOnWords } from "@/lib/liquity-v2/trove-event-lines";
 import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
@@ -488,8 +489,9 @@ export default function TroveView({
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
   // The "Against holding" line's inputs (components/trove/TroveBody.tsx):
   // ownership over the whole history, and BOLD's head price where the page
-  // reads one. Kept stable, so the Trove's replay runs only when they change.
-  const holdingBold = troveData?.status === "open" || boldChip ? boldPrice : null;
+  // reads one; a fixture page reads none, so BOLD stands at its face. Kept
+  // stable, so the Trove's replay runs only when they change.
+  const holdingBold = !fixture && (troveData?.status === "open" || boldChip) ? boldPrice : null;
   const holdingOwnerChanged = useMemo(
     () => changedHands || troveChangedHands(totalEvents == null ? events : (flowHistory.events ?? [])),
     [changedHands, totalEvents, events, flowHistory.events],
@@ -549,7 +551,12 @@ export default function TroveView({
   );
 
   // The first view's "Against holding" (the full page's panel reads the
-  // same figure through TroveBody).
+  // same figure through TroveBody). A fixture page has no live state read:
+  // the fixture's state after its last event stands in.
+  const fixtureState = useMemo(
+    () => (fixture && troveData?.status === "open" ? fixtureTroveState(liquityEvents) : null),
+    [fixture, troveData?.status, liquityEvents],
+  );
   const againstHolding = useTroveAgainstHolding({
     holding,
     flowsDone: flowsRead === "done",
@@ -558,7 +565,7 @@ export default function TroveView({
     debtSymbol: troveData?.assetType || "BOLD",
     flowEvents,
     closed: troveData != null && troveData.status !== "open",
-    liveState,
+    liveState: liveState ?? fixtureState ?? undefined,
     surplusClaimed: surplusState?.claimed != null,
     batched: troveData?.batch?.isMember === true,
   });

@@ -1161,6 +1161,20 @@ trove_words:
     It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral.
   first_view_history_liquidated_surplus: |-
     It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.
+  # The history's last sentence: the Trove against keeping its tokens
+  # (the "Against holding" figure), {amount} unsigned.
+  first_view_history_holding_behind: |-
+    At today's prices, it is {amount} behind holding its tokens.
+  first_view_history_holding_ahead: |-
+    At today's prices, it is {amount} ahead of holding its tokens.
+  first_view_history_holding_level: |-
+    At today's prices, it is level with holding its tokens.
+  first_view_history_holding_behind_closed: |-
+    At today's prices, it came out {amount} behind holding its tokens.
+  first_view_history_holding_ahead_closed: |-
+    At today's prices, it came out {amount} ahead of holding its tokens.
+  first_view_history_holding_level_closed: |-
+    At today's prices, it came out level with holding its tokens.
 
 # ── Shared sentences: said by more than one template ──
 # Each has `when` (the condition under which the code says it) and `text`.
