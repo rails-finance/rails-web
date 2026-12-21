@@ -93,13 +93,17 @@ export const chipToProtocolPage = (
 };
 
 /** The explorer's lines, in the cards' order (most read first): each card it
- *  lists, on its chain. `linesOf` is `cardLines` (asset-explorer.ts). */
+ *  lists, on its chain. `linesOf` is `cardLines` (asset-explorer.ts). The
+ *  cards may carry unlaunched explorers' chips (an unlaunched explorer's
+ *  page reads those cards): a line keeps the explorer's chip and the chips
+ *  `shown` allows, so no other unlaunched explorer is named or linked. */
 export function protocolAssetLines(
   cards: readonly AssetCard[],
   e: AssetsExplorer,
   linesOf: (c: AssetCard) => CardLine[],
   hrefOf: (explorer: string) => string | null,
   marketPagesOf: (chip: AssetChip, token: string) => ChipUse[] | null = () => null,
+  shown: (explorer: string) => boolean = () => true,
 ): ProtocolAssetLine[] {
   const out: ProtocolAssetLine[] = [];
   for (const card of cards) {
@@ -107,11 +111,12 @@ export function protocolAssetLines(
     if (!chip) continue;
     const line = linesOf(card).find((l) => l.chain === chip.chain && l.chips.some((ch) => ch.explorer === e.id));
     if (!line) continue;
+    const chips = line.chips.filter((ch) => ch.explorer === e.id || shown(ch.explorer));
     out.push({
       card,
-      line: { ...line, href: protocolAssetsHref(e.href, line.token) },
+      line: { ...line, chips, href: protocolAssetsHref(e.href, line.token) },
       markets: assetMarkets(e, chip, line.token, marketPagesOf(chip, line.token)),
-      also: line.chips.filter((ch) => ch.explorer !== e.id).map((ch) => chipToProtocolPage(ch, line.token, hrefOf)),
+      also: chips.filter((ch) => ch.explorer !== e.id).map((ch) => chipToProtocolPage(ch, line.token, hrefOf)),
     });
   }
   return out;

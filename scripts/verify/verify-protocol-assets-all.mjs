@@ -56,7 +56,7 @@ const get = async (p) => {
 const attrs = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
 
 const roster = rosterWithAssets();
-check("the roster names Assets on 25 explorers", roster.length === 25, `${roster.length}`);
+check("the roster names Assets on 26 explorers", roster.length === 26, `${roster.length}`);
 // Explorers on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
 const explorers = roster.filter((e) => shownRoute(e.href));
 const paused = roster.filter((e) => !shownRoute(e.href)).map((e) => e.id);

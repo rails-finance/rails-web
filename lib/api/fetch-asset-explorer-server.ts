@@ -17,7 +17,12 @@ import { rowFor, type AssetPriceList, type AssetPriceRow, type ChainPrice } from
 const bare = <T extends ChainPrice>({ alt: _alt, picks: _picks, ...r }: T) => r;
 
 export interface AssetExplorerData {
+  /** The cards with launched explorers' chips: every surface but an unlaunched explorer's Assets pages. */
   cards: AssetCard[];
+  /** The cards with every explorer's chips, unlaunched ones too: an unlaunched
+   *  explorer's Assets pages draw their lines from these
+   *  (`protocolAssetLines`, which links only launched explorers). */
+  everyCard: AssetCard[];
   day: AssetPriceList["day"];
   /** Whether any card's price reads stored rounds. */
   rounds: boolean;
@@ -25,13 +30,15 @@ export interface AssetExplorerData {
 
 async function buildCards(readerIp?: string | null) {
   const { roster, pages, list } = await buildAssetPrices(readerIp);
-  const [{ chips, listed }, figures] = await Promise.all([
+  const [{ chips, listed, every }, figures] = await Promise.all([
     assetChips(roster.assets),
     assetCardFigures().catch(() => [] as Awaited<ReturnType<typeof assetCardFigures>>),
   ]);
   const links = new Map(pages.map((p) => [p.page.token, { underlying: p.page.underlying, wrapped: p.page.wrapped }]));
   const rows = list.rows.map((r) => ({ ...bare(r), elsewhere: r.elsewhere.map(bare) }));
-  return { list, cards: assetCards({ ...list, rows }, links, chips, listed, new Map(figures)) };
+  const cardsOf = (view: { chips: typeof chips; listed: typeof listed }) =>
+    assetCards({ ...list, rows }, links, view.chips, view.listed, new Map(figures));
+  return { list, cards: cardsOf({ chips, listed }), everyCard: cardsOf(every) };
 }
 
 /** The Prices list and the cards from one build (the list route answers
@@ -41,8 +48,8 @@ export async function fetchAssetPricesAndCards(readerIp?: string | null) {
 }
 
 export async function fetchAssetExplorerServer(readerIp?: string | null): Promise<AssetExplorerData> {
-  const { list, cards } = await buildCards(readerIp);
-  return { cards, day: list.day, rounds: list.rows.some((r) => r.asOf) };
+  const { list, cards, everyCard } = await buildCards(readerIp);
+  return { cards, everyCard, day: list.day, rounds: list.rows.some((r) => r.asOf) };
 }
 
 /** The asset page's top band (A1): the card of the token on that chain, and

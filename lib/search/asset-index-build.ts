@@ -13,18 +13,12 @@
 
 import "server-only";
 import { fetchAssetExplorerServer } from "@/lib/api/fetch-asset-explorer-server";
-import { ASSETS_SEGMENT, canonicalExplorer, protocolAssetsHref } from "@/lib/shared/assets-by-protocol";
+import { canonicalExplorer, protocolAssetsHref } from "@/lib/shared/assets-by-protocol";
+import { ASSET_PAGE_EXPLORERS as WITH_ASSETS, ASSET_PAGE_ORDER as ORDER } from "@/lib/shared/asset-page-explorers";
 import { ASSET_CATEGORY_LABELS } from "@/lib/shared/asset-categories";
-import { PROTOCOLS } from "@/lib/shared/protocols";
-import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
+import { CHAINS, type ChainId } from "@/lib/shared/chains";
 import { isStoredErc20Chain, storedErc20Names } from "@/lib/sources/chain/erc20-meta";
 import type { SearchAsset, SearchAssetsWire } from "@/lib/search/suggest";
-
-// An explorer on a chain in PAUSED_CHAINS (chains.ts) is never a destination.
-const WITH_ASSETS = PROTOCOLS.filter(
-  (p) => isShownChain(p.chainId) && p.subPages.some((s) => s.segment === ASSETS_SEGMENT),
-);
-const ORDER = WITH_ASSETS.map((p) => p.id);
 
 export async function buildSearchAssets(): Promise<SearchAssetsWire> {
   const { cards } = await fetchAssetExplorerServer(null);
