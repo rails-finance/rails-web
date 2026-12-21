@@ -3154,11 +3154,12 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   --mini-empty: 8rem;
   --mini-cap: 0.5rem;
 }
-/* The protocol's disc at the foot of the list's spine, its mark inside; the
-   neutral disc on a line with no events is dimmed. */
+/* The protocol's disc at the foot of the list's spine, its mark inside, in
+   the spine's ink (`--mini-ink`, events.tsx) and over it. */
 .first-view-disc {
   width: var(--mini-disc);
   height: var(--mini-disc);
+  background-color: var(--mini-ink);
 }
 .first-view-cap {
   width: var(--mini-cap);
@@ -3167,9 +3168,6 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 /* The foot row's link takes the row from the disc's right. */
 .first-view-foot {
   padding-left: calc(var(--mini-spine-x) + var(--mini-disc) / 2 + var(--mini-gap));
-}
-.first-view-disc[data-first-view-disc="muted"] {
-  opacity: 0.5;
 }
 .first-view-disc-glyph {
   width: calc(var(--mini-disc) * 0.6);
@@ -3193,7 +3191,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   width: calc(var(--spine-flank-l) + var(--spine-node-w) + var(--spine-flank-r));
 }
 .first-view-spine {
-  width: var(--spine-band-w, 1px);
+  width: var(--mini-spine-w);
   transform: translateX(-50%);
 }
 [data-first-view-mini-timeline] > li + li::before {

@@ -25,6 +25,7 @@ import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-s
 import { SpineBreakMark } from "@/components/shared/spine-break";
 import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/first-view/hue";
 import { ProtocolGlyph } from "@/components/icons/protocol-glyphs";
+import { RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 
 /** One of the position's events for the panel: its lines on the map (none
  *  where it is not mapped), and its label, spine and date as the timeline
@@ -59,9 +60,9 @@ export interface FirstViewRun {
 }
 
 /** The panel's rows beside the map: as many of the first `max` as the map's
- *  height holds, measured as drawn, never fewer than `min`; stacked,
- *  `stacked`. */
-export const FIRST_VIEW_ROWS = { min: 3, max: 12, stacked: 5 } as const;
+ *  height holds above the foot, measured as drawn, never fewer than `min`;
+ *  stacked, `stacked`. */
+export const FIRST_VIEW_ROWS = { min: 1, max: 12, stacked: 5 } as const;
 
 /** The rows the panel takes from `all`: its runs grouped as the timeline
  *  groups them (Miles, 17 Dec 2026), then beside the map (`room` set) up to
@@ -140,34 +141,51 @@ export function FirstViewEvents({
   return (
     // The disc and the link stand at the panel's foot whatever the list
     // holds (Miles, 21 Dec 2026); the spine runs down to the disc, broken
-    // where events older than the rows are left out.
+    // where events older than the rows are left out. Beside the map the
+    // panel is the map's height on every line, so the foot stands in one
+    // place; a chosen line's sheet follows it.
     <div
       className="relative flex h-full flex-col split:pr-4"
-      style={brand ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
+      style={
+        {
+          ...(brand ? { "--brand-hue": hue } : {}),
+          // One ink for the spine, its cap and the disc: the protocol's hue
+          // on a line with events, a muted neutral on one with none; the
+          // spine as wide as a line on the map.
+          "--mini-ink": lit ? `var(--spine-band, ${SPINE_COLORS.default})` : MUTED_INK,
+          "--mini-spine-w": `${RAIL_STRAND.w}px`,
+        } as CSSProperties
+      }
       {...(brand ? { "data-spine-brand": "" } : {})}
       data-first-view-lines=""
     >
-      {lit ? (
-        <>
-          <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} onDrawn={setDrawn} />
-          <div className="relative min-h-(--mini-run) flex-1" data-first-view-run={earlier ? "broken" : ""}>
-            <span
-              className="first-view-spine absolute inset-y-0"
-              style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
-              aria-hidden="true"
-            />
-            {earlier && (
-              <SpineBreakMark
-                className="first-view-spine-x absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-                data-first-view-earlier=""
+      <div
+        className={`flex flex-col ${room == null ? "flex-1" : "shrink-0 overflow-hidden"}`}
+        style={room == null ? undefined : { height: room }}
+        data-first-view-box=""
+      >
+        {lit ? (
+          <>
+            <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} onDrawn={setDrawn} />
+            <div className="relative min-h-(--mini-run) flex-1" data-first-view-run={earlier ? "broken" : ""}>
+              <span
+                className="first-view-spine absolute inset-y-0"
+                style={{ backgroundColor: "var(--mini-ink)" }}
+                aria-hidden="true"
               />
-            )}
-          </div>
-        </>
-      ) : (
-        <EmptyTimeline words={empty} />
-      )}
-      <FirstViewFoot lit={lit} detail={detail} />
+              {earlier && (
+                <SpineBreakMark
+                  className="first-view-spine-x absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+                  data-first-view-earlier=""
+                />
+              )}
+            </div>
+          </>
+        ) : (
+          <EmptyTimeline words={empty} />
+        )}
+        <FirstViewFoot lit={lit} detail={detail} />
+      </div>
       {children}
     </div>
   );
@@ -185,13 +203,12 @@ function FirstViewFoot({ lit, detail }: { lit: boolean; detail: { href: string; 
     >
       <span
         className="first-view-spine absolute top-0 h-1/2"
-        style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
+        style={{ backgroundColor: "var(--mini-ink)" }}
         aria-hidden="true"
       />
       {disc && (
         <span
-          className="spine-disc first-view-spine-x first-view-disc absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={lit ? undefined : ({ "--brand-strength": 0 } as CSSProperties)}
+          className="spine-disc first-view-spine-x first-view-disc absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
           aria-hidden="true"
           data-first-view-disc={lit ? "lit" : "muted"}
         >
@@ -232,13 +249,19 @@ function MiniTimeline({
 }) {
   // The rows stand at their own height from the top, unstretched (Miles,
   // 17 Dec 2026). Beside the map, they are drawn once and measured before
-  // paint; the ones past `room` are dropped. A new room or line remounts the list.
+  // paint; the ones that would reach into the run and the foot below the
+  // list are dropped, at least one kept. A new room or line remounts the list.
   const list = useRef<HTMLOListElement>(null);
   const [shown, setShown] = useState<number | null>(null);
   useLayoutEffect(() => {
-    if (room == null || !list.current) return;
-    const items = [...list.current.querySelectorAll<HTMLElement>(":scope > li")];
-    const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room).length;
+    const ol = list.current;
+    if (room == null || !ol) return;
+    const box = ol.parentElement;
+    const run = box?.querySelector<HTMLElement>("[data-first-view-run]");
+    const foot = box?.querySelector<HTMLElement>("[data-first-view-foot-row]");
+    const below = (run ? parseFloat(getComputedStyle(run).minHeight) || 0 : 0) + (foot?.offsetHeight ?? 0);
+    const items = [...ol.querySelectorAll<HTMLElement>(":scope > li")];
+    const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room - below).length;
     setShown(Math.max(FIRST_VIEW_ROWS.min, n));
   }, [room]);
   useLayoutEffect(() => onDrawn(Math.min(shown ?? rows.length, rows.length)), [shown, rows.length, onDrawn]);
@@ -279,7 +302,7 @@ function MiniTimeline({
             style={{
               top: line.top,
               bottom: line.bottom,
-              backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})`,
+              backgroundColor: "var(--mini-ink)",
             }}
             aria-hidden="true"
           />
@@ -334,13 +357,13 @@ function EmptyTimeline({ words }: { words: string }) {
     <div className="relative flex min-h-(--mini-empty) flex-1 items-center gap-(--mini-gap)" data-first-view-empty="">
       <span
         className="first-view-spine absolute bottom-0 top-(--mini-cap)"
-        style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
+        style={{ backgroundColor: "var(--mini-ink)" }}
         aria-hidden="true"
         data-first-view-stub=""
       />
       <span
         className="first-view-spine-x first-view-cap absolute top-0 -translate-x-1/2 rounded-full"
-        style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
+        style={{ backgroundColor: "var(--mini-ink)" }}
         aria-hidden="true"
       />
       <span className="first-view-flanks shrink-0" aria-hidden="true" />
@@ -350,6 +373,9 @@ function EmptyTimeline({ words }: { words: string }) {
     </div>
   );
 }
+
+/** A line with no events: the neutral spine ink, muted toward the page. */
+const MUTED_INK = `color-mix(in oklch, ${SPINE_COLORS.default} 40%, var(--background))`;
 
 /** A row's line from its top: the middle of the pill grid's first row. */
 const ROW_LINE = PILL_SPINE_X;
