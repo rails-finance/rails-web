@@ -893,8 +893,11 @@ async function readPageTab(page) {
     }
     const pills = [
       ...[...root.querySelectorAll("[data-event-number]")].map((s) => Number(s.textContent)),
-      // A closed group's numbers stand on its bracket ends (group-frame.tsx).
-      ...[...root.querySelectorAll("[data-group-range] .num-pill")].map((s) => Number(s.textContent)),
+      // A closed group's numbers ride its pill (group-frame.tsx).
+      ...[...root.querySelectorAll('[data-group-pill="closed"][data-group-lo]')].flatMap((s) => [
+        Number(s.getAttribute("data-group-lo")),
+        Number(s.getAttribute("data-group-hi")),
+      ]),
     ];
     const body = document.body.textContent ?? "";
     const wrap = document.querySelector("[data-vault-timeline-rows]");

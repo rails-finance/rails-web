@@ -807,31 +807,39 @@ body {
   .spine-col-tx {
     width: var(--col-tx-w);
   }
-  /* A group's bracket and its range (components/shared/group-frame.tsx,
-     ui-jobs 331 point 4): at the number column's right edge, opening
-     leftwards. The top edge runs through the centre of the number column's
-     box, so the closed group's high number and the open group's first member
-     number stand in one place. The range takes the column's box at its x: the
-     high number at the column's height, the low number centred on the bottom
-     edge. Under an opened card, which paints over it. */
+  /* An open group's bracket (components/shared/group-frame.tsx): at the
+     number column's right edge, opening leftwards, from the top pill's
+     line. Under an opened card, which paints over it. */
   .group-bracket {
-    top: calc(var(--node-y) + 6.5px);
+    top: 0.875rem;
     right: 5px;
   }
-  .group-range {
+  /* The group's pill on the list's line (group-frame.tsx): a seat across
+     the row's inner width, the pill centred on the line's x
+     (`--spine-node-x` from 640px, `--spine-phone-x` below), on the
+     spine's ground with the nodes' 2px halo, so the line passes behind it.
+     Closed, in the frame's foot under the node; open, in a row of its own
+     at the top and foot of the members. */
+  .group-pill-seat {
     position: absolute;
+    left: var(--card-pad);
+    right: var(--card-pad);
+    top: 50%;
+    height: 0;
     z-index: 20;
-    display: flex;
-    justify-content: center;
-    width: 2.75rem;
     pointer-events: none;
   }
-  .group-range-hi {
-    top: var(--node-y);
+  .group-pill-seat.group-pill-foot {
+    top: auto;
+    bottom: 1rem;
   }
-  .group-range-lo {
-    bottom: 0;
-    transform: translateY(50%);
+  .group-pill-seat > .group-pill {
+    position: absolute;
+    left: var(--spine-node-x);
+    top: 0;
+    transform: translate(-50%, -50%);
+    background-color: var(--spine-ground, var(--background));
+    box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
   }
   @media (max-width: 639.98px) {
     .spine-row:not(.spine-seg) > .spine-cell {
@@ -886,20 +894,18 @@ body {
     .spine-end > span {
       left: var(--spine-phone-x);
     }
-    /* A phone row states its date, not its numbers: a group's range and
-       its bracket give way to the group's span. */
-    .group-range,
+    /* A phone row states its date, not its numbers: an open group's
+       bracket gives way, its pills on the centred line mark the stretch. */
     .group-bracket {
       display: none !important;
     }
+    .group-pill-seat > .group-pill {
+      left: var(--spine-phone-x);
+    }
     /* At the row's right edge, 10px above the node's line, clear of a
        right flank value that reaches the edge. */
-    .spine-num,
-    .group-range {
+    .spine-num {
       right: 0;
-    }
-    .spine-num,
-    .group-range-hi {
       top: calc(var(--node-y) - 10px);
     }
     /* The date is wider than the number column: it ends at the column's
@@ -910,14 +916,6 @@ body {
       justify-content: flex-end;
       top: calc(var(--node-y) + 3px);
       transform: translateY(-100%);
-    }
-    .group-bracket {
-      top: calc(var(--node-y) - 3.5px);
-    }
-    /* Above a node with a linked amount (spine-column.tsx, max-sm:z-30),
-       as `.spine-num` is (event-card.tsx, max-sm:z-40). */
-    .group-range {
-      z-index: 40;
     }
   }
   @media (min-width: 640px) {
@@ -1005,8 +1003,7 @@ body {
     }
     /* The number column, right-aligned before the ⋮, on the head's 24px
        line; the date and transaction columns left of it. */
-    .spine-num,
-    .group-range {
+    .spine-num {
       right: calc(var(--card-pad) + var(--row-tools-w));
       width: var(--col-num-w);
       justify-content: flex-end;
@@ -1016,11 +1013,7 @@ body {
       height: 24px;
       align-items: center;
     }
-    .group-range-hi {
-      top: calc(var(--node-y) + 5.5px);
-    }
     .group-bracket {
-      top: calc(var(--node-y) + 12px);
       right: calc(var(--card-pad) + var(--row-tools-w) - 12px);
     }
     /* The head keeps clear of the columns (event-card.tsx sets
