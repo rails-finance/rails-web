@@ -278,6 +278,9 @@ export interface RailOneStation extends RailStation {
    *  section 3, the wheel; Miles, 21 Dec 2026): `label`, the protocol's
    *  word for the position the wheel holds. */
   inside?: true;
+  /** A wheel's press named for a screen reader where its name inside says
+   *  less: pressing it shows the whole position ("Show the whole Trove"). */
+  press?: string;
   /** Where its name sits outside it, as on the Tube map: the side of the
    *  circle (or connector point) `at` it hangs from, clear of the circle at
    *  any zoom, and how it lines up there (`middle` by default). */

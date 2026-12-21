@@ -70,7 +70,7 @@ export const ONE_VARS = [
   "[--one-fill-idle:#FFFFFF] dark:[--one-fill-idle:#2A2F3A]",
   // The veil over a still's parts out of focus (`VEIL_CSS`): how much of
   // the ground it lays over them, on each canvas.
-  "[--one-veil:0.7] dark:[--one-veil:0.7]",
+  "[--one-veil:0.5] dark:[--one-veil:0.5]",
 ].join(" ");
 
 export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
@@ -314,6 +314,10 @@ const STILL_HOVER_CSS = [
     .map(([x, y]) => `drop-shadow(${x} ${y} 0 var(--foreground))`)
     .join(" ")}; }`,
   `[data-one-still] [data-one-icon-stop][data-hover] { box-shadow: 0 0 0 1.5px var(--foreground); }`,
+  // The protocol's bar and the address's bar take their ring
+  // (`HoverRing`) in place of the rim.
+  `[data-one-still] svg [data-one-part]:is([data-one-wall], [data-one-holder-bar])[data-hover] { filter: none; }`,
+  `[data-one-still] svg [data-hover] > [data-one-ring] { visibility: visible; }`,
 ].join("\n");
 
 /** The ease between one view of a still and the next as a hover previews
@@ -330,6 +334,24 @@ const previewEase = (root: string) => {
   ].join("\n");
 };
 const STILL_PREVIEW_CSS = previewEase("[data-one-still]");
+
+/** A wheel under the pointer or keyboard focus grows by `WHEEL_GROW` about
+ *  its centre, its name inside with it, over `PREVIEW_MS`; a step under
+ *  reduced motion. It grows where a line or bar takes a rim, because
+ *  pressing it returns the map to its default view (Miles, 21 Dec 2026).
+ *  It takes no rim. Both copies grow together. The name's box sits on the
+ *  centre by its `translate(-50%, -50%)`, so it scales from its top-left
+ *  corner, the wheel's centre. */
+const WHEEL_GROW = 1.06;
+const STILL_WHEEL_CSS = [
+  `[data-one-still] [data-one-wheel] { transform-box: fill-box; transform-origin: center; }`,
+  `[data-one-still] svg [data-one-part][data-one-wheel][data-hover] { filter: none; }`,
+  `[data-one-still] [data-one-inside] { transform-origin: 0 0; }`,
+  `[data-one-still] :is([data-one-wheel], [data-one-inside])[data-hover] { scale: ${WHEEL_GROW}; }`,
+  `[data-one-still] :is([data-one-wheel], [data-one-inside]) { transition: scale ${PREVIEW_MS}ms ease; }`,
+  `[data-one-still] [data-one-over] :is([data-one-wheel], [data-one-inside]) { transition: opacity ${PREVIEW_MS}ms ease, scale ${PREVIEW_MS}ms ease; }`,
+  `@media (prefers-reduced-motion: reduce) { [data-one-still] :is([data-one-wheel], [data-one-inside]) { transition: none !important; } }`,
+].join("\n");
 
 /** A hover's preview of the press on a map that presses (lib/shared/
  *  rail-map/preview.ts): the root's pointer handlers, and the select the
@@ -490,7 +512,7 @@ export function RailOneStill({
     >
       <style>{STILL_CSS}</style>
       {pick && (
-        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}\n${STILL_PREVIEW_CSS}`}</style>
+        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}\n${STILL_PREVIEW_CSS}\n${STILL_WHEEL_CSS}`}</style>
       )}
       <div className="relative shrink-0" data-one-still-box="">
         <Drawing
@@ -559,6 +581,23 @@ const BRAND_ZONE =
  *  screen. */
 const barW = (w: number, px?: number) => (px ? `min(${w}px, calc(${px}px / var(--one-z)))` : `${w}px`);
 
+/** A bar's ring on a still (Miles, 21 Dec 2026): under the pointer or
+ *  keyboard focus, a 1.5 px gap of the canvas round the bar, then a 1.5 px
+ *  ring of the page's ink, at any zoom, so it shows against the bar's edge
+ *  on either canvas. Two strokes behind the bar, its body covering their
+ *  inner halves; hidden till its bar is hovered (`STILL_HOVER_CSS`). */
+const RING_GAP = "calc(3px / var(--one-z, 1))";
+const RING_OUT = "calc(6px / var(--one-z, 1))";
+function HoverRing({ x, y, w, h, style }: { x: number; y: number; w: number; h: number; style?: React.CSSProperties }) {
+  const at = { x, y, width: w, height: h, rx: w / 2, fill: "none" };
+  return (
+    <g data-one-ring="" visibility="hidden" aria-hidden="true" pointerEvents="none">
+      <rect {...at} style={{ ...style, stroke: "var(--foreground)", strokeWidth: RING_OUT }} />
+      <rect {...at} style={{ ...style, stroke: "var(--background)", strokeWidth: RING_GAP }} />
+    </g>
+  );
+}
+
 /** The protocol's bar. On a still it presses as the protocol (`part`,
  *  `hit`), lighting the lines through it, and stays at full ink whatever
  *  is chosen (`data-one-keep`). */
@@ -597,6 +636,10 @@ function Wall({
       data-one-wall=""
       data-one-keep=""
     >
+      {hit &&
+        (wall.segments ?? [{ y, h }]).map((s) => (
+          <HoverRing key={`ring:${s.y}`} x={x} y={s.y} w={w} h={s.h} style={rect} />
+        ))}
       {(wall.segments ?? [{ y, h, chain: true as const }]).map((s) => (
         <g key={s.y} aria-hidden="true" {...(wall.segments ? { "data-one-wall-segment": "" } : {})}>
           <rect x={x} y={s.y} width={w} height={s.h} rx={w / 2} style={{ fill: BRAND_ZONE, ...rect }} />
@@ -644,12 +687,15 @@ function HolderBar({
   holder,
   part,
   hit,
+  ring,
 }: {
   bar: NonNullable<RailOneMapView["hub"]["bar"]>;
   holder?: RailOneHolder;
   part: PartFn;
   /** Its press area's select, and on a still its press and Tab stop. */
   hit: Record<string, unknown>;
+  /** On a still: its ring under the pointer (`HoverRing`). */
+  ring?: boolean;
 }) {
   const f = holder ? facehashHsl(holder.address) : null;
   const g = 20;
@@ -663,6 +709,8 @@ function HolderBar({
   const fill = f ? `hsl(${f.hue}, ${f.sat}%, ${f.lum}%)` : "var(--rail-idle)";
   return (
     <g {...part("holder")} data-one-hub="" data-one-holder-bar="" data-one-keep="">
+      {ring &&
+        (segments ?? [{ y, h }]).map((s) => <HoverRing key={`ring:${s.y}`} x={x} y={s.y} w={w} h={s.h} style={rect} />)}
       {(segments ?? [{ y, h }]).map((s) => {
         const body = (
           <>
@@ -914,7 +962,8 @@ export function Drawing({
   const labelled = new Set<string>([
     // A still's address bar is its Tab stop.
     ...(still && view.hub.bar ? [] : ["holder"]),
-    ...view.stations.filter((x) => x.label).map((x) => x.select),
+    // A still's wheel is its Tab stop: its name inside is drawn for the eye.
+    ...view.stations.filter((x) => x.label && !(still && x.inside && x.wheel)).map((x) => x.select),
     ...view.tracks.filter((x) => x.name).map((x) => x.select),
     ...view.lanes.filter((x) => x.label).map((x) => x.select),
     ...view.counts.map((x) => x.select),
@@ -1240,7 +1289,7 @@ export function Drawing({
                 }
                 {...part(s.select)}
                 data-one-hit=""
-                {...tab(s.select, s.label || s.title)}
+                {...tab(s.select, s.press ?? (s.label || s.title))}
               />
             ) : (
               <path
@@ -1267,6 +1316,7 @@ export function Drawing({
               bar={view.hub.bar}
               holder={holder}
               part={part}
+              ring={still}
               hit={
                 still
                   ? tab(
