@@ -1,7 +1,7 @@
 // A group's pill (components/shared/group-frame.tsx): closed, one pill under
 // the group's row, the visible way to open it, carrying the count and the
 // range in its name and hooks, and no range numbers drawn; open, a pill at the
-// top and foot of the members, each closing it, and the bracket.
+// top and foot of the members, each closing it; no bracket in either state.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -53,7 +53,7 @@ test("a group with no numbers names its pill without a range", () => {
   assert.equal(attr(tag, "data-group-lo"), null);
 });
 
-test("an open group draws a pill at the top and foot of its members, each closing it, and the bracket", () => {
+test("an open group draws a pill at the top and foot of its members, each closing it, and no bracket", () => {
   const { open } = RAW();
   const got = pills(open);
   assert.deepEqual(
@@ -70,6 +70,6 @@ test("an open group draws a pill at the top and foot of its members, each closin
   const first = open.indexOf('data-event-id="e0"');
   const foot = open.indexOf('data-group-pill-row="foot"');
   assert.ok(top >= 0 && top < first && first < foot, "the pills stand above and below the members");
-  assert.match(open, /data-group-bracket=""/);
+  assert.doesNotMatch(open, /data-group-bracket/);
   assert.doesNotMatch(open, /data-closed-row/);
 });

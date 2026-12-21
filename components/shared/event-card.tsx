@@ -285,9 +285,14 @@ interface EventCardFrame {
    *  and inside a folder the dimmed rows read as disabled, not as quieter
    *  (Miles, 2026-09-02). */
   muted?: boolean;
-  /** A group's whole phone caption ("Redemptions", the count's chip, " · 1 Oct
-   *  '25 – 12 Oct '25"), in place of the kind and the moment. */
+  /** A group's whole phone caption ("Redemptions · 1 Oct '25 – 12 Oct '25"),
+   *  in place of the kind and the moment. */
   phoneCaption?: ReactNode;
+  /** A group's closed row drawn as its members are (group-frame.tsx): its
+   *  word, tone and mark, so the spine draws the legs out on the flanks and
+   *  T1 leads with the word and the actor's badge, as an event row does.
+   *  The group's header then states no word of its own. */
+  groupPill?: SpinePill;
   /** The caption as spoken ("Redemptions, 1 October 2025 to …"). */
   spokenCaption?: string;
   /** The phone control's full name; unset, the spoken caption and the legs
@@ -359,6 +364,8 @@ function drawnOf(
   /** The row's kind word, which a setting mark takes as its name where the
    *  head states none ("Rate to …"). */
   kindWord?: string,
+  /** A group's closed row's word (`groupPill`). */
+  groupPill?: SpinePill,
 ): EventCardDrawn {
   const { event, actor, explainer } = slots;
   // A stand-in card with nothing under its row (a run with no sums) opens
@@ -366,7 +373,7 @@ function drawnOf(
   const bodyless = !event && !slots.sheet && "none" in slots.cells && slots.notes == null && !hasPriceRow(slots.price);
   // A timeline row's word is its node; an opening or a closing
   // at the list's end closes the line with the end bar below the row.
-  const word = slots.event && timelineRow ? chainTruthPill(slots.head) : null;
+  const word = !timelineRow ? null : slots.event ? chainTruthPill(slots.head) : (groupPill ?? null);
   // A row that changes a setting and moves nothing draws its mark in the
   // word's place (decision 0075): a rate or a delegate's join or leave from
   // the spine's icon, or the mark the card names.
@@ -574,7 +581,7 @@ function EventCardView(props: EventCardProps) {
     inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
       ? identity.protocol.id
       : null;
-  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind);
+  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind, props.groupPill);
   const {
     iconColumn,
     wordEl,

@@ -286,11 +286,10 @@ export function DelegateAdjustRunCard({
   const rateProv = (which: DelegateRunRateWhich) => delegateRunRateProv(which, [fromTs, toTs], count);
   const rates: DelegateRunRates = { fromRate, toRate, lowRate, highRate };
 
-  // The run's words, as T1 states them: no asset moved, so the spine draws
-  // no node and the words stand (set C gives the spine the rate).
+  // T1 after the word (`groupPill` draws "Adjusted"): the date range where
+  // the row draws no date column.
   const words = (
     <div className="flex items-center gap-1.5 flex-wrap">
-      <span className="inline-flex items-center text-sm font-medium text-rb-500">{troveWords("run_adjusted")}</span>
       <GroupHeadRange>
         <span className="evt-meta ml-auto inline-flex items-center gap-2 whitespace-nowrap">
           <span className="text-xs text-foreground">{range}</span>
@@ -416,6 +415,10 @@ export function DelegateAdjustRunCard({
         <EventCard
           avatar={null}
           groupMenu={showMenu}
+          // Drawn as its members are: the % mark on the line, the rate after
+          // on the flank, T1 led by the word in the delegate's tone with the
+          // badge (event-card.tsx `groupPill`).
+          groupPill={{ words: troveWords("run_adjusted"), tone: "delegate", mark: "rate" }}
           columnDate={
             <span className="whitespace-nowrap text-xs text-foreground" title={spokenRange}>
               {formatDaySpan(fromTs, toTs)}

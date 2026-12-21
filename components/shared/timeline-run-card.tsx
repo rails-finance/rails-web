@@ -19,7 +19,12 @@ import { RUN_PRICE_WORDS, runEffectivePrice, runPriceFigure } from "@/lib/shared
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { EventCardPrice } from "@/components/shared/event-price-row";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
-import { type SpineColumnProps, type SpineIcon, type SpineTokenRow } from "@/components/shared/spine-column";
+import {
+  type SpineColumnProps,
+  type SpineIcon,
+  type SpinePill,
+  type SpineTokenRow,
+} from "@/components/shared/spine-column";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import {
   GroupFrame,
@@ -388,6 +393,14 @@ export function TimelineRunCard({
   // T1's word: the shape a served folder names, else the kind ("Redemptions",
   // "Transfers"), in the run's tone.
   const kindWord = kindWordProp ?? `${memberPlural.charAt(0).toUpperCase()}${memberPlural.slice(1)}`;
+  // A run whose legs are summed draws them as its members' rows do: out on
+  // the flanks, T1 led by the word in the run's tone with the actor's badge
+  // (`groupPill`, event-card.tsx). A served shape's name, a custody run and
+  // a run with nothing summed keep the glyph and the header's word.
+  const groupPill: SpinePill | undefined =
+    !lead && ((adverse && warningLegs?.length) || netTokens.length > 0)
+      ? { words: kindWord, tone: adverse ? (tone === "critical" ? "critical" : "caution") : "owner", adverse }
+      : undefined;
 
   /** The sums, verb by verb: the summary card's body, and T1's legs where
    *  the spine does not carry them (a pinned page). */
@@ -592,7 +605,7 @@ export function TimelineRunCard({
         <span className="inline-flex items-center text-sm" data-group-word="">
           {lead}
         </span>
-      ) : (
+      ) : groupPill ? null : (
         <span
           className={`inline-flex items-center text-sm font-medium ${VERB_CLASSES[adverse ? tone : "neutral"]}`}
           data-group-word=""
@@ -668,6 +681,7 @@ export function TimelineRunCard({
         <EventCard
           avatar={null}
           groupMenu={showMenu}
+          groupPill={groupPill}
           slots={{
             spine: legsColumn,
             head: { row: head },

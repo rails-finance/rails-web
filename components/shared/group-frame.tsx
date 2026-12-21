@@ -20,9 +20,9 @@ import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 // spine, its legs summed as nodes, and under its node the group's pill, "48 ⌄",
 // the count and the visible way to open it; its ⋮ offers the same ("Show 48
 // grouped events"). Open, the members draw as rows between two pills, "48 ⌃",
-// at the stretch's top and foot, and each member's ⋮ offers "Group 48 events":
-// each closes it. A bracket frame marks the open group's members. The tone
-// sits on the nodes, the T1 word and the dotted segment; the pill has none.
+// at the stretch's top and foot, marking it, and each member's ⋮ offers
+// "Group 48 events"; each closes it. The tone sits on the nodes, the T1 word
+// and the dotted segment; the pill has none.
 
 /** Members an open group draws at first, and adds each time the end of what
  *  it drew nears the viewport: a page of rows (rails-ops decision 0039, rule
@@ -186,9 +186,7 @@ function GroupPill({
  *  the frame's foot on the line under the node (`.group-pill-seat`) and its
  *  ⋮ offering "Show"; open, the members alone between the top and foot pills,
  *  the first member on the row the summed nodes held, every member's ⋮
- *  offering "Group 48 events", and a bracket at the number column's right
- *  edge, in the muted border colour (`border-rb-300`, `dark:border-rb-500`),
- *  marking them. A `group-open` event on the frame opens it (the timeline's
+ *  offering "Group 48 events". A `group-open` event on the frame opens it (the timeline's
  *  rewind). The range is no longer drawn on the closed row: it rides the
  *  pill's name, its `data-group-lo` and `data-group-hi`, and the ⋮ items'
  *  sub-line. */
@@ -264,13 +262,6 @@ export function GroupFrame({
       data-group-frame={open ? "open" : "closed"}
       className="group-frame relative flex flex-col gap-2 rounded-xl"
     >
-      {open && (
-        <div
-          aria-hidden
-          data-group-bracket=""
-          className="group-bracket pointer-events-none absolute bottom-0 z-0 w-3 rounded-r-xl border-y border-r border-rb-300 dark:border-rb-500"
-        />
-      )}
       {open ? (
         <GroupHideContext.Provider value={hide}>
           {openSeat("top")}

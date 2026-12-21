@@ -807,13 +807,6 @@ body {
   .spine-col-tx {
     width: var(--col-tx-w);
   }
-  /* An open group's bracket (components/shared/group-frame.tsx): at the
-     number column's right edge, opening leftwards, from the top pill's
-     line. Under an opened card, which paints over it. */
-  .group-bracket {
-    top: 0.875rem;
-    right: 5px;
-  }
   /* The group's pill on the list's line (group-frame.tsx): a seat across
      the row's inner width, the pill centred on the line's x
      (`--spine-node-x` from 640px, `--spine-phone-x` below), on the
@@ -893,11 +886,6 @@ body {
     }
     .spine-end > span {
       left: var(--spine-phone-x);
-    }
-    /* A phone row states its date, not its numbers: an open group's
-       bracket gives way, its pills on the centred line mark the stretch. */
-    .group-bracket {
-      display: none !important;
     }
     .group-pill-seat > .group-pill {
       left: var(--spine-phone-x);
@@ -1012,9 +1000,6 @@ body {
     .spine-num {
       height: 24px;
       align-items: center;
-    }
-    .group-bracket {
-      right: calc(var(--card-pad) + var(--row-tools-w) - 12px);
     }
     /* The head keeps clear of the columns (event-card.tsx sets
        `--row-cols-w` from the columns that are on). */
