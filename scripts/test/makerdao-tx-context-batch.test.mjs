@@ -1,6 +1,6 @@
 // The vault page's transaction contexts in batches (lib/makerdao/tx-context-batch.ts):
-// at most 20 a request, read at most 6 at a time, and one failed read costs
-// only its own entry.
+// at most 20 a request, read at most 6 at a time, one failed read costs only
+// its entry, and the entries left without an answer are asked again.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,9 @@ import {
   encodeTxContextItems,
   parseTxContextItems,
   readEachLimited,
+  readTxBatchWithRetry,
   txContextBatches,
+  txContextKey,
 } from "../../lib/makerdao/tx-context-batch.ts";
 
 const tx = (n) => `0x${n.toString(16).padStart(64, "0")}`;
@@ -75,4 +77,41 @@ test("reads run at most six at a time, and a failed read is null without stoppin
     got.filter((g) => g != null),
     Array.from({ length: 20 }, (_, i) => i * 10).filter((v) => v !== 30),
   );
+});
+
+test("entries left null are asked again after 1.5 s and 3 s, and only those", async () => {
+  const items = Array.from({ length: 4 }, (_, i) => ({ tx: tx(i + 1), addresses: [] }));
+  const asked = [];
+  const waits = [];
+  // tx 2 answers on the second try; tx 3 never does.
+  const got = await readTxBatchWithRetry(
+    items,
+    async (left) => {
+      asked.push(left.map((i) => i.tx));
+      return Object.fromEntries(
+        left.map((i) => {
+          const ok = i.tx !== tx(3) && (i.tx !== tx(2) || asked.length > 1);
+          return [txContextKey(i), ok ? { tx: i.tx } : null];
+        }),
+      );
+    },
+    async (ms) => void waits.push(ms),
+  );
+  assert.deepEqual(waits, [1500, 3000]);
+  assert.deepEqual(asked, [items.map((i) => i.tx), [tx(2), tx(3)], [tx(3)]]);
+  assert.deepEqual([...got.keys()].sort(), [tx(1), tx(2), tx(4)].map((t) => `${t}|`).sort());
+});
+
+test("a batch whose request failed whole is not asked again here", async () => {
+  let calls = 0;
+  const got = await readTxBatchWithRetry(
+    [{ tx: tx(1), addresses: [] }],
+    async () => {
+      calls++;
+      return null;
+    },
+    async () => {},
+  );
+  assert.equal(calls, 1);
+  assert.equal(got.size, 0);
 });

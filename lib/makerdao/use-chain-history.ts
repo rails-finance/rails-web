@@ -14,7 +14,13 @@ import type {
   MakerMatChangesResponse,
   MakerTxContext,
 } from "@/lib/makerdao/chain-history-types";
-import { encodeTxContextItems, txContextBatches } from "@/lib/makerdao/tx-context-batch";
+import {
+  encodeTxContextItems,
+  readTxBatchWithRetry,
+  txContextBatches,
+  txContextKey,
+  type TxContextItem,
+} from "@/lib/makerdao/tx-context-batch";
 
 const MAX_BLOCKS = 60;
 
@@ -164,6 +170,25 @@ function cached<T>(cache: Map<string, Promise<T | null>>, key: string, load: () 
 
 let txBatchQueue: Promise<unknown> = Promise.resolve();
 
+/** One batch's contexts by key, the entries left null asked again
+ *  (readTxBatchWithRetry). */
+const readTxBatch = (batch: readonly TxContextItem[]) =>
+  readTxBatchWithRetry(
+    batch,
+    async (left) => {
+      const url = `/api/chain/makerdao/tx-contexts?${new URLSearchParams({ items: encodeTxContextItems(left) }).toString()}`;
+      const d = await fetchJson(url, isTxContexts);
+      if (d == null) return null;
+      return Object.fromEntries<MakerTxContext | null>(
+        left.map((i) => {
+          const c = d.contexts[txContextKey(i)];
+          return [txContextKey(i), c && isTxContext(c) ? c : null] as const;
+        }),
+      );
+    },
+    wait,
+  );
+
 /** Start the reads for the transactions not yet asked for, in batches
  *  (lib/makerdao/tx-context-batch.ts). A transaction whose read failed reads
  *  as null, and its cache entry goes so a later render asks again. */
@@ -172,17 +197,13 @@ function loadTxContexts(items: readonly [string, string][]) {
     .filter(([tx, addrs]) => !txContextCache.has(`${tx}|${addrs}`))
     .map(([tx, addrs]) => ({ tx, addresses: addrs ? addrs.split(",") : [] }));
   for (const batch of txContextBatches(missing)) {
-    const url = `/api/chain/makerdao/tx-contexts?${new URLSearchParams({ items: encodeTxContextItems(batch) }).toString()}`;
     // One batch at a time: the route reads a batch six at once, so the server
     // sees no more at once than the browser sent before the batches.
-    const req = txBatchQueue.then(() => fetchJson(url, isTxContexts));
+    const req = txBatchQueue.then(() => readTxBatch(batch));
     txBatchQueue = req;
     for (const item of batch) {
-      const k = `${item.tx}|${item.addresses.join(",")}`;
-      const p = req.then((d) => {
-        const c = d?.contexts[k];
-        return c && isTxContext(c) ? c : null;
-      });
+      const k = txContextKey(item);
+      const p = req.then((m) => m.get(k) ?? null);
       p.then((v) => {
         if (v == null) txContextCache.delete(k);
       });

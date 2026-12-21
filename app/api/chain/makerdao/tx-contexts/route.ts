@@ -9,11 +9,12 @@ import {
 } from "@/lib/makerdao/tx-context-batch";
 
 // The contexts of up to TX_CONTEXT_BATCH_MAX MakerDAO transactions in one
-// request (lib/makerdao/tx-context-batch.ts), each read as
-// /api/chain/makerdao/tx-context reads one. `contexts` maps each transaction to
-// its context, or to null where its read failed; a failure costs only its own
-// entry. An answer with every entry read is cached hard at the edge, as the
-// single route's is; one with a failure is not cached. Node runtime.
+// request (lib/makerdao/tx-context-batch.ts): its parties, the tools that
+// logged, a flash loan, a migrated Sai CDP (lib/sources/chain/makerdao-tx-context.ts).
+// `contexts` maps each transaction to its context, or to null where its read
+// failed; a failure costs only its entry, and the page asks for it again. A
+// mined transaction never changes, so an answer with every entry read is
+// cached hard at the edge; one with a failure is not cached. Node runtime.
 
 export const runtime = "nodejs";
 

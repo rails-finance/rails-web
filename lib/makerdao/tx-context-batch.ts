@@ -79,3 +79,30 @@ export async function readEachLimited<T, R>(
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
 }
+
+/** The key a batch's answer files an item under. */
+export const txContextKey = (i: TxContextItem) => `${i.tx}|${i.addresses.join(",")}`;
+
+/** A batch's answers by key. The items `read` left without an answer go again
+ *  after 1.5 s and then 3 s, the single route's retries; an item still without
+ *  one after that is absent. `read` answers null where its request failed
+ *  whole (fetchJson has retried it). */
+export async function readTxBatchWithRetry<C>(
+  batch: readonly TxContextItem[],
+  read: (items: readonly TxContextItem[]) => Promise<Record<string, C | null> | null>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<Map<string, C>> {
+  const got = new Map<string, C>();
+  let left = [...batch];
+  for (let attempt = 0; attempt < 3 && left.length > 0; attempt++) {
+    if (attempt > 0) await wait(1500 * attempt);
+    const answer = await read(left);
+    if (answer == null) break;
+    for (const item of left) {
+      const c = answer[txContextKey(item)];
+      if (c != null) got.set(txContextKey(item), c);
+    }
+    left = left.filter((item) => !got.has(txContextKey(item)));
+  }
+  return got;
+}
