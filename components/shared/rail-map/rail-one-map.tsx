@@ -24,9 +24,9 @@
 // itself, each selection's sheet, its key, its cards' lines, the parts it
 // marks and a strip over the map's top left. With `pop: "tooltip"` (the
 // shape page) there is no side panel: a part pressed or
-// reached by Tab shows its content in a tooltip beside it (hover opens none;
-// a line's name turns to the page's foreground ink), and on
-// a phone a press opens it in a sheet that slides up from the foot. `frame`
+// reached by Tab shows its content in a tooltip beside it (a hover opens
+// none: it previews the press, `useRailPreview`), and on a phone a press
+// opens it in a sheet that slides up from the foot. `frame`
 // moves the map to a box; `over` draws over the labels in the map's units.
 
 import {
@@ -74,7 +74,7 @@ import {
   REST_MS,
   FADE_MS,
   RIM_CSS,
-  INKED_TEXT,
+  useRailPreview,
   nameOf,
   groundVars,
   type PressFn,
@@ -704,9 +704,13 @@ export function RailOneMap({
   useEffect(() => railScrollLock(document.body), []);
 
   const open = sel != null || key;
+  // A hover shows the map as a press of the part would, while nothing is
+  // pressed; a drag previews nothing.
+  const preview = useRailPreview(sel, inert, () => gesture.current != null);
+  const shown = preview.shown;
   const lights1 = (on: string, s: string) => on === s || (lights?.(on, s) ?? false);
-  const lit = (s: string) => (sel != null ? lights1(sel, s) : marked.some((m) => lights1(m, s)));
-  const greyed = sel != null || marked.length > 0;
+  const lit = (s: string) => (shown != null ? lights1(shown, s) : marked.some((m) => lights1(m, s)));
+  const greyed = shown != null || marked.length > 0;
   const part = (s: string) => ({ "data-one-part": s, ...(lit(s) ? { "data-on": "" } : {}) });
   const press: PressFn = (s) => ({
     "data-one-select": s,
@@ -764,7 +768,6 @@ export function RailOneMap({
         }
         ${RIM_CSS}
         [data-one-map] [data-one-hit][data-one-select] { cursor: pointer; }
-        [data-one-map][data-one-pop="tooltip"] [data-one-text]:not([data-one-station], [data-one-rate], [data-one-party], [data-one-count]):not(${INKED_TEXT}):is(:hover, :focus-visible) { color: var(--foreground); }
         [data-one-map] svg [data-one-select]:focus { outline: none; }
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
@@ -789,6 +792,7 @@ export function RailOneMap({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        {...preview.handlers}
       >
         <Drawing
           view={view}
@@ -797,7 +801,7 @@ export function RailOneMap({
           press={press}
           transform={xfAttr(first.xf)}
           label={label}
-          sel={sel}
+          sel={shown}
           inert={inert}
           holder={holder}
         />
@@ -808,7 +812,7 @@ export function RailOneMap({
           part={part}
           press={press}
           transform={`translate(${first.xf.x}px, ${first.xf.y}px)`}
-          bright={sel == null ? bright : undefined}
+          bright={shown == null ? bright : undefined}
         />
         {over != null && (
           <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-one-over="">

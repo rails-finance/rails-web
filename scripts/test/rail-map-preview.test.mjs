@@ -1,0 +1,67 @@
+// A hover previews the press (lib/shared/rail-map/preview.ts): the part
+// under the pointer is shown until something is pressed, a press always
+// wins, and leaving a part holds its preview until the hold runs out, so
+// crossing to the next part switches straight over.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const { railPreviewStep, railShownSelect, PREVIEW_REST, PREVIEW_MS } = await import(
+  "../../lib/shared/rail-map/preview.ts"
+);
+
+const run = (events, from = PREVIEW_REST) => events.reduce(railPreviewStep, from);
+
+test("a hover is shown while nothing is pressed", () => {
+  const p = run([{ type: "enter", sel: "rail:collateral" }]);
+  assert.equal(railShownSelect(null, p), "rail:collateral");
+});
+
+test("a press wins over a hover, and the map shows the press", () => {
+  const p = run([{ type: "enter", sel: "rail:debt" }]);
+  assert.equal(railShownSelect("rail:collateral", p), "rail:collateral");
+  assert.equal(railShownSelect("rail:collateral", PREVIEW_REST), "rail:collateral");
+});
+
+test("leaving holds the preview until the hold runs out, then rest", () => {
+  const left = run([{ type: "enter", sel: "rail:collateral" }, { type: "leave" }]);
+  assert.deepEqual(left, { sel: "rail:collateral", held: true });
+  assert.equal(railShownSelect(null, left), "rail:collateral");
+  const rest = railPreviewStep(left, { type: "expire" });
+  assert.deepEqual(rest, PREVIEW_REST);
+  assert.equal(railShownSelect(null, rest), null);
+});
+
+test("a part entered during the hold switches straight to it, and the stale hold changes nothing", () => {
+  const p = run([
+    { type: "enter", sel: "rail:collateral" },
+    { type: "leave" },
+    { type: "enter", sel: "rail:debt" },
+    { type: "expire" },
+  ]);
+  assert.deepEqual(p, { sel: "rail:debt", held: false });
+});
+
+test("back on the same part during the hold keeps it", () => {
+  const p = run([
+    { type: "enter", sel: "rail:collateral" },
+    { type: "leave" },
+    { type: "enter", sel: "rail:collateral" },
+  ]);
+  assert.deepEqual(p, { sel: "rail:collateral", held: false });
+  assert.equal(railPreviewStep(p, { type: "expire" }), p);
+});
+
+test("leaving at rest stays at rest", () => {
+  assert.equal(run([{ type: "leave" }]), PREVIEW_REST);
+  assert.equal(run([{ type: "expire" }]), PREVIEW_REST);
+});
+
+test("a part that takes no press previews nothing", () => {
+  const p = run([{ type: "enter", sel: "lane:outside" }]);
+  assert.equal(railShownSelect(null, p, ["lane:outside"]), null);
+  assert.equal(railShownSelect(null, p, ["lane:other"]), "lane:outside");
+});
+
+test("the hold is short", () => {
+  assert.ok(PREVIEW_MS >= 80 && PREVIEW_MS <= 200);
+});

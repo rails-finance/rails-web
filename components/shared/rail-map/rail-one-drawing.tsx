@@ -6,7 +6,8 @@
 // page that draws only the still loads none of the map's gestures, sheets or
 // key. The map draws through the same `Drawing` and `Labels`.
 
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useReducer, useRef } from "react";
+import { PREVIEW_MS, PREVIEW_REST, railPreviewStep, railShownSelect } from "@/lib/shared/rail-map/preview";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 import { UserGlyph } from "@/components/shared/rate-pill";
@@ -289,19 +290,10 @@ export const STILL_CSS = [
   `@media (min-width: 768px) { ${stillCrop("w")} }`,
 ].join("\n        ");
 
-/** A label in a colour of its own: a strand's or a route's ink set on the
- *  element, or a hit's tone. A hovered label keeps it; the rest turn to the
- *  page's foreground ink (Miles, 21 Dec 2026). */
-export const INKED_TEXT = '[style*="color"], [class*="rail-hit-"]';
-
 /** The rim round a hovered part of a still that presses (Miles, 17 Dec
  *  2026): a line, an interchange or the address's bar outlined in the
- *  page's ink, a fixed width on screen at any zoom. Its name turns to the
- *  page's foreground ink: a name out of focus always, one in focus unless
- *  it has a colour of its own (`INKED_TEXT`). A rate, a party or a count
- *  keeps its ink. */
+ *  page's ink, a fixed width on screen at any zoom. */
 const HOVER_RIM = "calc(1.5px / var(--one-z, 1))";
-const PLAIN_TEXT = "[data-one-text][data-hover]:not([data-one-rate], [data-one-party], [data-one-count])";
 const STILL_HOVER_CSS = [
   `[data-one-still] svg [data-one-part][data-hover] { filter: ${[
     [HOVER_RIM, "0"],
@@ -311,10 +303,60 @@ const STILL_HOVER_CSS = [
   ]
     .map(([x, y]) => `drop-shadow(${x} ${y} 0 var(--foreground))`)
     .join(" ")}; }`,
-  `[data-one-still] ${PLAIN_TEXT}:not(${INKED_TEXT}) { color: var(--foreground); }`,
-  // Over `MUTE_CSS`, which mutes what is out of focus with `!important`.
-  `[data-one-still][data-selecting] [data-one-part]${PLAIN_TEXT}:not([data-on]) { color: var(--foreground) !important; }`,
 ].join("\n");
+
+/** The ease between one view of a still and the next as a hover previews
+ *  a press (`useRailPreview`): what the mute recolours, and the rims, over
+ *  `PREVIEW_MS`; none under reduced motion. The full map's rims switch at
+ *  once: a transition on their filter moved a curve's anti-aliasing at
+ *  rest. */
+const previewEase = (root: string) => {
+  // No weight of its own: a part that eases something else (a route's name
+  // fading in) keeps its transition.
+  const on = `:where(${root} [data-one-part], ${root} [data-one-part] *, ${root} [data-one-dim])`;
+  const props = ["stroke", "fill", "color", "border-color", "background-color", "visibility", "filter", "box-shadow"];
+  return [
+    `${on} { transition: ${props.map((p) => `${p} ${PREVIEW_MS}ms ease`).join(", ")}; }`,
+    `@media (prefers-reduced-motion: reduce) { ${on} { transition: none; } }`,
+  ].join("\n");
+};
+const STILL_PREVIEW_CSS = previewEase("[data-one-still]");
+
+/** A hover's preview of the press on a map that presses (lib/shared/
+ *  rail-map/preview.ts): the root's pointer handlers, and the select the
+ *  map shows, the pressed part's else the previewed one's. A mouse only;
+ *  a touch, a pen or a drag (`held()`) previews nothing. Leaving a part
+ *  holds its preview `PREVIEW_MS`. */
+export function useRailPreview(pressed: string | null, inert?: readonly string[], held?: () => boolean) {
+  const [p, dispatch] = useReducer(railPreviewStep, PREVIEW_REST);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  const leave = () => {
+    dispatch({ type: "leave" });
+    stop();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      dispatch({ type: "expire" });
+    }, PREVIEW_MS);
+  };
+  const handlers = {
+    onPointerOver: (e: React.PointerEvent) => {
+      if (e.pointerType !== "mouse" || held?.()) return;
+      const s = (e.target as Element).closest("[data-one-select]")?.getAttribute("data-one-select") ?? null;
+      if (s == null) return leave();
+      stop();
+      dispatch({ type: "enter", sel: s });
+    },
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse") leave();
+    },
+  };
+  return { shown: railShownSelect(pressed, p, inert), hovered: p.sel, handlers };
+}
 
 /** A still of the one map (ui-jobs 987): the drawing and its labels drawn
  *  once, at the phone's crop below md and the wide crop from md up (the
@@ -353,10 +395,13 @@ export function RailOneStill({
   const sel = pick?.sel ?? null;
   // The part under the pointer, on a still that presses: its line, its
   // name and its press area share the select, so a hover on any of them
-  // rims the drawn part (`STILL_HOVER_CSS`; Miles, 17 Dec 2026).
-  const [hover, setHover] = useState<string | null>(null);
+  // rims the drawn part (`STILL_HOVER_CSS`; Miles, 17 Dec 2026) and,
+  // while nothing is pressed, shows the map as its press would (`on`).
+  const preview = useRailPreview(sel, pick?.inert);
+  const hover = preview.hovered;
+  const on = pick ? preview.shown : null;
   const lit = (s: string) =>
-    sel != null ? s === sel || (lights?.(sel, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
+    on != null ? s === on || (lights?.(on, s) ?? false) : marked.some((m) => m === s || (lights?.(m, s) ?? false));
   const part: PartFn = (s) => ({
     "data-one-part": s,
     ...(lit(s) ? { "data-on": "" } : {}),
@@ -397,17 +442,12 @@ export function RailOneStill({
       data-one-map=""
       data-one-still=""
       {...(far ? { "data-one-far": "" } : {})}
-      {...(marked.length > 0 || sel != null ? { "data-selecting": "" } : {})}
+      {...(marked.length > 0 || on != null ? { "data-selecting": "" } : {})}
       {...(pick
         ? {
             role: "group",
             "aria-label": label,
-            onPointerOver: (e: React.PointerEvent) => {
-              if (e.pointerType !== "mouse") return;
-              const el = (e.target as Element).closest("[data-one-select]");
-              setHover(el?.getAttribute("data-one-select") ?? null);
-            },
-            onPointerLeave: () => setHover(null),
+            ...preview.handlers,
             onClick: (e: React.MouseEvent) => {
               const el = (e.target as Element).closest("[data-one-select]");
               const s = el?.getAttribute("data-one-select") ?? null;
@@ -419,7 +459,7 @@ export function RailOneStill({
     >
       <style>{STILL_CSS}</style>
       {pick && (
-        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}`}</style>
+        <style>{`[data-one-still] [data-one-select] { cursor: pointer; } [data-one-still] svg [data-one-select]:focus { outline: none; }\n${STILL_HOVER_CSS}\n${STILL_PREVIEW_CSS}`}</style>
       )}
       <div className="relative shrink-0" data-one-still-box="">
         <Drawing
@@ -429,7 +469,7 @@ export function RailOneStill({
           press={press}
           transform=""
           label={label}
-          sel={sel}
+          sel={on}
           holder={holder}
           inert={pick?.inert}
         />
