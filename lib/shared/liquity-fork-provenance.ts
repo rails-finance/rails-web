@@ -942,16 +942,26 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     return {
       kind: "chain-derived",
       pclass: "indexed",
-      summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. Each change counts the balance after it minus the balance before${
-        debt
-          ? "; while the Trove was in a batch, its debt is its shares of the batch's debt"
-          : ", less any collateral a redistribution added on the same touch"
+      summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. ${
+        !debt
+          ? "Each change counts the balance after it minus the balance before, less any collateral a redistribution added on the same touch"
+          : flow === "borrowed"
+            ? "Each change counts the debt its TroveOperation log says the act drew (debtFromOperation), plus the rest of the change in debt: the balance after minus the balance before, less the act's move. While the Trove was in a batch, its debt is its shares of the batch's debt"
+            : "Each change counts the debt its TroveOperation log says the act moved (debtFromOperation)"
       }. The figure shows only when all the flows add up to the Trove's latest balances.`,
       contract: troveManagerContract(coords),
-      via: `${streamVia()} · Σ TroveUpdated deltas (${flow}) · ÷10^${debt ? 18 : collDecimals(coords)}`,
-      formula: debt
-        ? "Σ (after − before) over this flow's events"
-        : "Σ (after − before − collIncreaseFromRedist) over this flow's events",
+      via: `${streamVia()} · ${
+        !debt
+          ? "Σ TroveUpdated deltas"
+          : flow === "borrowed"
+            ? "Σ TroveOperation _debtChangeFromOperation + TroveUpdated deltas"
+            : "Σ TroveOperation _debtChangeFromOperation"
+      } (${flow}) · ÷10^${debt ? 18 : collDecimals(coords)}`,
+      formula: !debt
+        ? "Σ (after − before − collIncreaseFromRedist) over this flow's events"
+        : flow === "borrowed"
+          ? "Σ debtFromOperation over this flow's events + Σ (after − before − debtFromOperation) over the Trove's changes"
+          : "Σ debtFromOperation over this flow's events",
     };
   };
 
