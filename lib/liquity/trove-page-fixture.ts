@@ -10,7 +10,13 @@ import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fix
 import type { TroveTail } from "./trove-page-data";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
-export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "sample2", "closed", "liquidated"]);
+export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "sample2",
+  "closed",
+  "liquidated",
+  "redeemed",
+]);
 
 /** The rail-map fixture beside each Trove fixture: its owner's answer
  *  (scripts/fixtures/liquity-v2-rail-map/<name>.json). */
@@ -19,6 +25,7 @@ const MAP_FIXTURES: Record<string, string> = {
   sample2: "trove-page-2",
   closed: "trove-page",
   liquidated: "trove-page",
+  redeemed: "trove-page",
 };
 
 /** The map fixture the Trove fixture `name` pairs with, or null. */

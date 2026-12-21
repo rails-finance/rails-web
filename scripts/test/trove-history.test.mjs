@@ -226,12 +226,20 @@ test("a closed Trove's history ends on how and when it ended", () => {
 });
 
 test("every figure in the paragraph is a receipt", () => {
-  for (const name of ["sample", "liquidated"]) {
+  // redeemed adds the redemption's count and debt and the join's count.
+  for (const [name, receipts] of [
+    ["sample", 11],
+    ["liquidated", 11],
+    ["redeemed", 14],
+  ]) {
     const { html } = summaryOf(name);
     // Each <Prov> draws one span; the words between them hold no digit but
     // the protocol's name.
-    const bare = html.replace(/<span[^>]*>.*?<\/span>/g, "").replace(/<[^>]+>/g, "");
-    assert.equal((html.match(/data-prov-covered/g) ?? []).length, 11, name);
+    const bare = html
+      .replace(/<span[^>]*>.*?<\/span>/g, "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&#x27;/g, "'");
+    assert.equal((html.match(/data-prov-covered/g) ?? []).length, receipts, name);
     assert.doesNotMatch(bare.replace("Liquity V2", ""), /\d/, bare);
   }
 });
@@ -240,5 +248,14 @@ test("without the whole history, the summary is today's", () => {
   assert.equal(
     summaryOf("sample", false).text,
     "This Trove on Liquity V2 (WETH branch) holds 133.13 WETH of collateral and 97.0K BOLD of debt. Its LTV is 49.6% and its interest rate is 5.2%.",
+  );
+});
+
+test("a redemption and a delegate join render on the redeemed fixture", () => {
+  assert.equal(
+    summaryOf("redeemed").text,
+    `${OPENED} ${PEAK} It was redeemed once, clearing 20.0K BOLD of its debt. ` +
+      "It has been charged 7.6K BOLD of interest, changed its interest rate 5 times and joined a delegate's batch once. " +
+      "Today it holds 119.60 WETH of collateral and 77.0K BOLD of debt; its LTV is 43.8% and its interest rate is 4.5%.",
   );
 });

@@ -1145,9 +1145,9 @@ trove_words:
   first_view_history_rate_changes_joined: |-
     changed its interest rate {times}
   first_view_history_delegate_joins: |-
-    It joined a delegate {times}
+    It joined a delegate's batch {times}
   first_view_history_delegate_joins_joined: |-
-    joined a delegate {times}
+    joined a delegate's batch {times}
   first_view_history_times_one: |-
     once
   first_view_history_times_two: |-
