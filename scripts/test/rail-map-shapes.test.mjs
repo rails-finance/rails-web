@@ -998,6 +998,10 @@ test("the full map's zoom stays inside its floor and cap", async () => {
 const { RAIL_ONE_STATION } = await import("../../lib/shared/rail-map/one-map.ts");
 const { readFileSync } = await import("node:fs");
 const DRAWING = readFileSync(new URL("../../components/shared/rail-map/rail-one-drawing.tsx", import.meta.url), "utf8");
+const WINDOW_SRC = readFileSync(
+  new URL("../../components/shared/rail-map/rail-shape-window.tsx", import.meta.url),
+  "utf8",
+);
 const AAVE_FACTS_SRC = readFileSync(new URL("../../lib/aave-v3/rail-shape-facts.ts", import.meta.url), "utf8");
 const NEAR_Z = Number(/export const NEAR_Z = ([\d.]+);/.exec(DRAWING)[1]);
 // The shape maps show their near-only names from the grammar's `near` zoom
@@ -2014,8 +2018,13 @@ test("on a still what is out of focus fades behind one veil, by one property in 
   assert.match(ease, /transition: opacity \$\{PREVIEW_MS\}ms ease;/);
   assert.doesNotMatch(ease, /stroke|fill|border-color|background|visibility|filter|box-shadow/);
   assert.match(ease, /prefers-reduced-motion: reduce\) \{ \$\{on\} \{ transition: none; \}/);
-  // The solid recolour is gone.
-  assert.doesNotMatch(DRAWING, /MUTE_CSS|--one-mute/);
+  // Only a still asked to veil (`veil`, a first view's window) draws the
+  // over copy; a strip keeps the solid recolour (`MUTE_CSS`), never on a
+  // veiled still.
+  assert.match(DRAWING, /const veiled = veil === true;/);
+  assert.match(DRAWING, /"\[data-one-still\]:not\(\[data-one-veiled\]\)\[data-selecting\] \[data-one-part\]/);
+  assert.match(DRAWING, /STILL_CSS = \[[\s\S]*?MUTE_CSS,\s*VEIL_CSS,/);
+  assert.match(WINDOW_SRC, /bright=\{\[win\.band\]\}\s*veil\s/);
   // The over copy draws the veil and takes no press.
   assert.match(DRAWING, /aria-hidden="true" inert data-one-over=""/);
   assert.match(DRAWING, /<g data-one-veil="">/);
