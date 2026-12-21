@@ -175,6 +175,8 @@ export function TroveFirstView({
     peak: { coll: trove.collateral.peakAmount, debt: trove.debt.peak },
     redemptionCount: trove.activity.redemptionCount,
     debtNow: open ? debt : 0,
+    now: open ? { coll, debt } : null,
+    printsSame: (a, b) => formatHeadlineAmount(a) === formatHeadlineAmount(b),
   });
   const registry = useReceiptRegistry();
   // The card's receipts, built against the figures this view states.

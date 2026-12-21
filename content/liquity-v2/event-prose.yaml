@@ -1133,13 +1133,13 @@ trove_words:
   first_view_history_opened: |-
     This Trove on Liquity V2 ({coll_symbol} branch) opened on {opened} with {coll_open} of collateral and {debt_open} of debt
   first_view_history_peak: |-
-    It peaked at {coll_peak} of collateral and {debt_peak} of debt
+    Its collateral peaked at {coll_peak} and its debt at {debt_peak}
   first_view_history_redeemed: |-
     It was redeemed {times}, clearing {debt_cleared} of its debt
   first_view_history_interest_open: |-
     It has been charged {interest} of interest
   first_view_history_interest_closed: |-
-    It was charged {interest} of interest
+    It paid {interest} of interest
   first_view_history_rate_changes: |-
     It changed its interest rate {times}
   first_view_history_rate_changes_joined: |-
@@ -1158,9 +1158,9 @@ trove_words:
   first_view_history_closed: |-
     It closed on {closed}.
   first_view_history_liquidated: |-
-    It was liquidated on {closed}, which cleared {debt_cleared} of debt and took {coll_seized} of collateral.
+    It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral.
   first_view_history_liquidated_surplus: |-
-    It was liquidated on {closed}, which cleared {debt_cleared} of debt and took {coll_seized} of collateral, leaving {surplus} for the owner to claim.
+    It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.
 
 # ── Shared sentences: said by more than one template ──
 # Each has `when` (the condition under which the code says it) and `text`.
