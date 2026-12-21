@@ -91,6 +91,8 @@ test("each unlaunched explorer's Assets page lists its catalog's tokens", () => 
       for (const ch of l.also) assert.ok(!UNLAUNCHED.has(ch.explorer), `${id} names ${ch.explorer}`);
       for (const ch of l.line.chips)
         assert.ok(ch.explorer === id || !UNLAUNCHED.has(ch.explorer), `${id}'s line carries ${ch.explorer}`);
+      for (const ch of l.card.chips)
+        assert.ok(ch.explorer === id || !UNLAUNCHED.has(ch.explorer), `${id}'s card carries ${ch.explorer}`);
     }
   }
   // The debt token of each Liquity fork, and ZCHF, are on their explorer's page.
