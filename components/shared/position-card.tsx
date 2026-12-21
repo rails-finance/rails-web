@@ -28,7 +28,10 @@
 //
 // Hooks for the verifiers: the frame keeps `data-anatomy="P1 C1"` (`C1` on a listing card),
 // `data-skel-section` and `data-prov-scope="position-card"`, and adds
-// `data-position-card-shell` and `data-card-status` (and, outside production,
+// `data-position-card-shell`, `data-card-status`, and on a detail card under a
+// page read (`PositionReadProvider`) `data-position-basis="chain|index"`, the
+// read the stamp states (`positionBasis`, lib/shared/position-read.ts; absent
+// where the page states no read) (and, outside production,
 // `data-card-over-cap` on a card past the caps); each headline keeps
 // `data-card-row=<i>` and adds `data-card-head=<id>`; the counters carry
 // `data-card-counters`, inside a listing card's `data-card-foot`.
@@ -58,7 +61,8 @@ import {
   type CardMenuCrumb,
 } from "@/components/shared/position-card-strip";
 import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
-import { PositionReadStamp } from "@/components/shared/position-read";
+import { PositionReadStamp, usePositionReadKind } from "@/components/shared/position-read";
+import { positionBasis } from "@/lib/shared/position-read";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
@@ -969,6 +973,7 @@ function overCap(slots: PositionCardSlots): string | null {
 export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const registry = useReceiptRegistry();
   const detail = slots.surface === "detail";
+  const basis = positionBasis(usePositionReadKind());
   const firstViewDefault = useFirstViewDefault();
   // The wallet heading names the position from here.
   const cardIdentity = usePositionCardIdentity();
@@ -1254,6 +1259,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
     <div
       data-position-card-shell=""
       data-card-status={slots.status ? slots.status.word.toLowerCase() : "live"}
+      data-position-basis={detail ? basis : undefined}
       data-skel-section={detail ? "detail-card" : "listing-row"}
       data-anatomy={detail ? "P1 C1" : (slots.anatomy ?? "C1")}
       data-prov-scope={detail ? "position-card" : undefined}
