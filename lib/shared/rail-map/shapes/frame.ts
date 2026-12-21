@@ -40,6 +40,7 @@ import type {
 import { railOneDotted, railOneFinish, railOneLit, railOneShift } from "../one-map";
 import { railOneWheel } from "../one-map-wheel";
 import { RAIL_MAP_GRAMMAR as G, type RailMapType } from "../../rail-map-grammar";
+import { railShapeCentreColumns, type RailShapeColumnName } from "./columns";
 import type {
   RailShapeActor,
   RailShapeAssets,
@@ -111,6 +112,9 @@ const DX = WALL_X + G.hub.wall + G.hub.wallGap;
 /** Where every line from the wallet starts, before the move: the wallet
  *  bar's east edge. */
 const WEST = BAR_E - DX;
+/** A position window's east edge, before the move: every window holds
+ *  the column at one point of its width. */
+const WIN_EAST = SX - Math.round(G.window.at * G.window.w) + G.window.w;
 /** A yield's return under its row, clear of the row's line and icons. */
 const UNDER = 26;
 /** A route between two stations: its upright this far west of the column. */
@@ -567,10 +571,10 @@ function nameIn(
   points: Pt[],
   box: { x: number; y: number; w: number; h: number },
   text: string,
-): { at: Pt; anchor: "start" | "middle" | "end" } | null {
+): { at: Pt; anchor: "start" | "middle" | "end"; run?: [number, number] } | null {
   const W = G.window;
   const [x0, x1, y0, y1] = [box.x, box.x + box.w, box.y, box.y + box.h];
-  const tries: { at: Pt; anchor: "start" | "middle" | "end"; len: number }[] = [];
+  const tries: { at: Pt; anchor: "start" | "middle" | "end"; len: number; run?: [number, number] }[] = [];
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]];
     if (a[1] === b[1]) {
@@ -588,7 +592,7 @@ function nameIn(
         : inner(west as [Pt, number])
           ? { at: [lo + W.inset, y], anchor: "start" }
           : { at: [(lo + hi) / 2, y], anchor: "middle" };
-      tries.push({ ...at, len: hi - lo });
+      tries.push({ ...at, len: hi - lo, run: [lo + W.inset, hi - W.inset] });
     } else if (a[0] === b[0] && a[0] >= x0 && a[0] <= x1) {
       const lo = Math.max(y0, Math.min(a[1], b[1]));
       const hi = Math.min(y1, Math.max(a[1], b[1]));
@@ -597,7 +601,7 @@ function nameIn(
   }
   tries.sort((p, q) => q.len - p.len);
   const fit = tries.find((t) => railShapeFits(box, t.at, t.anchor, text));
-  return fit ? { at: fit.at, anchor: fit.anchor } : null;
+  return fit ? { at: fit.at, anchor: fit.anchor, ...(fit.run ? { run: fit.run } : {}) } : null;
 }
 
 /** Where each later lane crosses an earlier one at a right angle, away from
@@ -1102,6 +1106,8 @@ export function railShapeFrame(
   const meet = (id: string, at: number, hot: boolean) => meets.set(id, [...(meets.get(id) ?? []), { y: at, hot }]);
   /** The service lines from the wallet, drawn over the trunks. */
   const hubLanes: RailOneLane[] = [];
+  /** The names in each station's column, centred once every mark stands. */
+  const column: RailShapeColumnName[] = [];
   /** Where each line from the wallet leaves it, by band (or "redeem"). */
   const walletEnds: { y: number; band: string; select: string; circle?: false }[] = [];
   /** A route's name: past the room its crossing's icons can take. */
@@ -1139,6 +1145,8 @@ export function railShapeFrame(
       const w = wheelOf(id);
       return w && w.slots.length > 1 ? w : undefined;
     };
+    /** A station's column on one side: its wheel's where it stands in one. */
+    const columnOf = (id: string, side: "west" | "east") => `${k}:${wheelOf(id)?.id ?? id}:${side}`;
     // An account's holding comes in on its row and turns for the wheel's
     // centre at 45 degrees, so it meets the rim on the diagonal (standard
     // section 3, the wheel); a holding on the centre's row comes straight in.
@@ -1384,8 +1392,8 @@ export function railShapeFrame(
           const word = r.rails?.[side];
           if (word) words.push({ text: word, at: [0, yc - WORD_OVER], select: rsel, lit, side });
         }
-        for (const w of words)
-          texts.push({
+        for (const w of words) {
+          const word: RailOneText = {
             text: w.text,
             at: [iconsEnd + X.name, w.at[1]],
             anchor: "start",
@@ -1393,7 +1401,18 @@ export function railShapeFrame(
             select: w.select,
             near: true,
             ...(w.lit ? { ink: w.side } : {}),
+          };
+          texts.push(word);
+          column.push({
+            column: columnOf(r.to, "west"),
+            text: w.text,
+            bold: w.lit,
+            select: w.select,
+            lo: iconsEnd + X.name,
+            hi: xs,
+            of: word,
           });
+        }
         // The flush stretches over the rails, so a rail's end under its
         // strand shows no cap where the two take different inks.
         tracks.push(...tracks.splice(flushAt, 2));
@@ -1417,7 +1436,7 @@ export function railShapeFrame(
         crossing(icons, rt.assets, r.sides, s.y, { select, group: g, label: r.label, flip: r.toWallet });
       // A used one-side line's name in its side's ink (Miles, 18 Dec 2026).
       const ink = state === "used" && r.sides.length === 1 ? { ink: r.sides[0] } : {};
-      texts.push({
+      const name: RailOneText = {
         text: r.label,
         at: [NAME_X, s.y - WORD_OVER],
         anchor: "start",
@@ -1425,6 +1444,16 @@ export function railShapeFrame(
         select,
         near: true,
         ...ink,
+      };
+      texts.push(name);
+      column.push({
+        column: columnOf(r.to, "west"),
+        text: r.label,
+        bold: !!name.ink,
+        select,
+        lo: NAME_X,
+        hi: Math.min(SX, into(r.to, s.y)[0][0]),
+        of: name,
       });
     }
 
@@ -1455,7 +1484,7 @@ export function railShapeFrame(
       const sel = `setting:${s.slot.id}:${k}`;
       walletEnds.push({ y: ys, band: k, select: sel });
       const w = wheelOf(s.slot.id);
-      hubLanes.push({
+      const line: RailOneLane = {
         id: sel,
         select: sel,
         group: g,
@@ -1476,6 +1505,16 @@ export function railShapeFrame(
         anchor: "start",
         labelNear: true,
         ...(accountOf(s.slot.id) ? { via: stationSel(s.slot.id) } : {}),
+      };
+      hubLanes.push(line);
+      column.push({
+        column: columnOf(s.slot.id, "west"),
+        text: "Settings",
+        bold: false,
+        select: sel,
+        lo: C.pip - 6,
+        hi: line.points[1][0],
+        of: line,
       });
     }
     // Each third party's line (standard section 3, where third parties
@@ -1498,7 +1537,7 @@ export function railShapeFrame(
         const counted = !pa.def.dotted && (pa.fact?.counted ?? true);
         const o = slanted(s.slot.id) ? (j + 1) * G.wheel.tap : (j - (here.length - 1)) * G.wheel.tap;
         walletEnds.push({ y: yp, band: k, select: sel, circle: false });
-        hubLanes.push({
+        const line: RailOneLane = {
           id: `party:${pa.def.slot}:${id}`,
           select: sel,
           group: g,
@@ -1520,6 +1559,16 @@ export function railShapeFrame(
           anchor: "start",
           labelNear: true,
           via: stationSel(s.slot.id),
+        };
+        hubLanes.push(line);
+        column.push({
+          column: columnOf(s.slot.id, "west"),
+          text: pa.def.label,
+          bold: false,
+          select: sel,
+          lo: C.pip - 6,
+          hi: line.points[1][0],
+          of: line,
         });
         parties.push({
           id,
@@ -1552,7 +1601,7 @@ export function railShapeFrame(
       // down out of it on to the trunk.
       const w = sv.slot ? wheelOf(sv.slot) : undefined;
       const u = G.wheel.tap / 2 + 1;
-      hubLanes.push({
+      const line: RailOneLane = {
         id: sel,
         select: sel,
         group: g,
@@ -1576,7 +1625,18 @@ export function railShapeFrame(
         labelAt: [C.pip - 6, yr - SERVICE_WORD],
         anchor: "start",
         labelNear: true,
-      });
+      };
+      hubLanes.push(line);
+      if (sv.slot && b.slots.some((x) => x.slot.id === sv.slot))
+        column.push({
+          column: columnOf(sv.slot, "west"),
+          text: sv.label,
+          bold: false,
+          select: sel,
+          lo: C.pip - 6,
+          hi: Math.min(SX, line.points[1][0]),
+          of: line,
+        });
       if (on)
         (fact.assets ?? []).forEach((symbol, i) =>
           icons.push({
@@ -1729,6 +1789,26 @@ export function railShapeFrame(
                 anchor: "start" as const,
               }
             : captionAt(points, rows);
+      // A caption on its fan stretch stands in its station's column east
+      // of it, short of the window's east edge and of its stretch's turn.
+      const capFan = "trunk" in f.to ? fa : (fa ?? fz);
+      const inColumn = (of: RailOneText | RailOneLane, select: string, bold: boolean) => {
+        if (!capFan || !f.label) return;
+        const e = capFan === fa ? f.from : f.to;
+        if (!("slot" in e)) return;
+        const i = points.findIndex((pt) => same(pt, capFan.at));
+        const next = i < 0 ? undefined : points[capFan === fa ? i + 1 : i - 1];
+        const end = next && next[1] === capFan.at[1] && next[0] > capFan.at[0] ? next[0] : Infinity;
+        column.push({
+          column: columnOf(e.slot, "east"),
+          text: f.label,
+          bold,
+          select,
+          lo: cap.at[0],
+          hi: Math.min(WIN_EAST - G.window.inset, end),
+          of,
+        });
+      };
       if (f.dotted) {
         // Rails cannot see it: a dotted line (decision 0075 point 6).
         tracks.push({
@@ -1740,15 +1820,18 @@ export function railShapeFrame(
           points,
           ...via,
         });
-        if (f.label)
-          texts.push({
+        if (f.label) {
+          const caption: RailOneText = {
             text: f.label,
             at: cap.at,
             anchor: cap.anchor,
             group: g,
             select: `lane:${f.id}:${k}`,
             near: true,
-          });
+          };
+          texts.push(caption);
+          inColumn(caption, caption.select!, false);
+        }
         continue;
       }
       // An act's line out of a station is lit where the act took from that
@@ -1757,7 +1840,7 @@ export function railShapeFrame(
       const hit = !f.act ? false : from ? acted(f.act).some((a) => a.station === from) : acted(f.act).length > 0;
       if (f.service) {
         // A service line: thin and muted, its caption naming its way.
-        (trunk ? intoTrunks : service).push({
+        const line: RailOneLane = {
           id: `${f.id}:${k}`,
           select: `lane:${f.id}:${k}`,
           group: g,
@@ -1770,7 +1853,9 @@ export function railShapeFrame(
           anchor: cap.anchor,
           labelNear: true,
           ...via,
-        });
+        };
+        (trunk ? intoTrunks : service).push(line);
+        inColumn(line, line.select, false);
         continue;
       }
       const lane: RailOneLane = {
@@ -1789,10 +1874,12 @@ export function railShapeFrame(
         ...(f.act && hit ? { labelInk: TONE[f.act] } : {}),
       };
       (f.act ? actLanes : trunk ? intoTrunks : service).push(lane);
+      inColumn(lane, lane.select, !!lane.labelInk);
     }
 
     // An act's icons by the position (Miles, 18 Dec 2026): on its line's
-    // level run just past its name, which stands over the run from `x`.
+    // level run just past its name, which stands over the run from `x`
+    // until it takes its column's centre and the icons move with it.
     const afterName = (x: number, label: string, small: boolean, i: number) =>
       x +
       8 +
@@ -1822,7 +1909,7 @@ export function railShapeFrame(
               [x, ty],
               [tx, ty],
             ];
-        tapLanes.push({
+        const line: RailOneLane = {
           id: `tap:${t.actor}:${s.slot.id}:${k}`,
           select: n ? hitSel(t.actor) : `lane:tap:${t.actor}:${s.slot.id}:${k}`,
           group: g,
@@ -1835,7 +1922,9 @@ export function railShapeFrame(
           anchor: "start",
           labelNear: true,
           ...(n ? { via: `station:trunk:${trunk}`, labelInk: TONE[t.actor] } : {}),
-        });
+        };
+        tapLanes.push(line);
+        const from = icons.length;
         // What the act took out to the other address, its icons on the
         // line short of the trunk (small where it is service-level).
         if (n && !t.inward) {
@@ -1854,6 +1943,17 @@ export function railShapeFrame(
             }),
           );
         }
+        if (t.label)
+          column.push({
+            column: columnOf(s.slot.id, "east"),
+            text: t.label,
+            bold: !!line.labelInk,
+            select: line.select,
+            lo: x + 8,
+            hi: Math.min(WIN_EAST - G.window.inset, tx),
+            of: line,
+            icons: icons.slice(from),
+          });
       });
 
     // A wheel's actors' lines: one per actor, from its trunk along a row
@@ -1874,7 +1974,7 @@ export function railShapeFrame(
         ];
         const label = [...new Set(wt.defs.map((t) => t.label).filter(Boolean))].join(" and ");
         const small = wt.defs.some((t) => t.small);
-        tapLanes.push({
+        const line: RailOneLane = {
           id: `tap:${wt.actor}:${w.id}:${k}`,
           select: n ? hitSel(wt.actor) : `lane:tap:${wt.actor}:${w.id}:${k}`,
           group: g,
@@ -1889,7 +1989,9 @@ export function railShapeFrame(
           anchor: "start",
           labelNear: true,
           ...(n ? { via: `station:trunk:${trunk}`, labelInk: TONE[wt.actor] } : {}),
-        });
+        };
+        tapLanes.push(line);
+        const from = icons.length;
         if (n && !inwardOnly)
           acts
             .flatMap((a) => a.assets ?? [])
@@ -1904,6 +2006,17 @@ export function railShapeFrame(
                 ...(small ? { small: true as const, art: true as const } : {}),
               }),
             );
+        if (label)
+          column.push({
+            column: columnOf(w.slots[0], "east"),
+            text: label,
+            bold: !!line.labelInk,
+            select: line.select,
+            lo: wt.x + 8,
+            hi: Math.min(WIN_EAST - G.window.inset, tx),
+            of: line,
+            icons: icons.slice(from),
+          });
       }
   }
 
@@ -2019,6 +2132,10 @@ export function railShapeFrame(
   lanes.push(...hubLanes);
   bridge(lanes, fromHub);
   railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, triggers: [], icons }, DX);
+  for (const n of column) {
+    n.lo += DX;
+    n.hi += DX;
+  }
 
   // ── Each position's window (standard section 3, the cut-outs): one
   // size on every map, its west edge a pad west of the wallet bar, the
@@ -2126,11 +2243,46 @@ export function railShapeFrame(
       const text = names[0].text;
       const at = e.points.map((pts) => nameIn(pts, w.box, text)).find(Boolean);
       if (!at) continue;
-      texts.push({ text, at: at.at, anchor: at.anchor, group: e.group, select: sel, near: true });
-      namesOf.set(sel, [...(namesOf.get(sel) ?? []), { text, ...at }]);
+      const name: RailOneText = { text, at: at.at, anchor: at.anchor, group: e.group, select: sel, near: true };
+      texts.push(name);
+      namesOf.set(sel, [...(namesOf.get(sel) ?? []), { text, at: at.at, anchor: at.anchor }]);
+      // On a level run beside the window's station, the name stands in
+      // that station's column.
+      const b = list.find((x) => x.band.key === w.band);
+      const id = w.stations[0]?.slice("station:".length, -(w.band.length + 1));
+      if (at.run && at.anchor === "start" && b && id)
+        column.push({
+          column: `${w.band}:${b.wheels.find((x) => x.slots.includes(id))?.id ?? id}:${at.at[0] > SX + DX ? "east" : "west"}`,
+          text,
+          bold: false,
+          select: sel,
+          lo: at.at[0],
+          hi: at.run[1],
+          of: name,
+        });
     }
   }
   for (const l of entered) if (!shownSomewhere.has(l)) l.label = "";
+  railShapeCentreColumns(
+    column.filter((n) => !("labelAt" in n.of) || n.of.label),
+    {
+      stations,
+      wheels: list.flatMap((b) =>
+        b.wheels.map((w) => ({
+          select: w.slots.length > 1 ? `station:${w.id}:${b.band.key}` : `station:${w.slots[0]}:${b.band.key}`,
+          c: [w.c[0] + DX, w.c[1]] as Pt,
+          half: w.half,
+        })),
+      ),
+      tracks,
+      lanes,
+      texts,
+      icons,
+      parties,
+      bands,
+    },
+    railShapeLabelEm,
+  );
   const pillTop = pills[0].y;
   const pillFoot = Math.max(...pills.map((p) => p.y + p.h));
 

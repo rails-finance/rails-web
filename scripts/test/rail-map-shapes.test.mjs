@@ -1737,3 +1737,54 @@ test("pooled lending: the liquidation's line comes into the wheel once, from und
   const hit = view.lanes.find((l) => l.select === "hit:liquidator:core" && l.id.startsWith("tap:"));
   assert.ok(hit.labelAt[1] < hit.points[1][1]);
 });
+
+// ── One centre line per side of a station (Miles, 19 Dec 2026) ──
+// The names west of a station (or wheel) stand centred on one upright axis
+// and those east of it on another, each inside its line's stretch; a name
+// leaves its column only where its stretch is too short to hold it there.
+/** Each named line's name in band `band` of `view`, by text: its centre
+ *  and anchor. */
+function namesIn(view, band) {
+  const out = new Map();
+  for (const t of view.texts) if (t.group === band && t.near) out.set(t.text, { x: t.at[0], anchor: t.anchor });
+  for (const l of view.lanes)
+    if (l.group === band && l.label && l.labelNear) out.set(l.label, { x: l.labelAt[0], anchor: l.anchor ?? "start" });
+  return out;
+}
+
+test("cdp: the Trove's names west of the wheel share one centre, and those east of it another", () => {
+  const { view, windows } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const names = namesIn(view, "weth");
+  const west = ["Settings", "Collateral", "Debt", "Delegate", "Batch manager", "Liquidation reserve"];
+  for (const t of west) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
+  const axis = names.get("Collateral").x;
+  for (const t of west) assert.equal(names.get(t).x, axis, `${t}: on the west axis`);
+  // Between the rails' bends, west of the wheel.
+  const rail = view.tracks.find((t) => t.select === "route:borrow:weth:collateral");
+  assert.ok(axis > rail.points[2][0] && axis < rail.points[3][0], "on the rails' straight run");
+  const east = ["redeemed", "interest", "liquidations", "surplus"];
+  for (const t of east) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
+  const eastAxis = names.get("interest").x;
+  for (const t of east) assert.equal(names.get(t).x, eastAxis, `${t}: on the east axis`);
+  assert.ok(eastAxis > axis);
+  // The longest stands as near the axis as the window's east edge lets it.
+  const win = windows.find((w) => w.band === "weth" && w.stations.some((s) => s.includes("position")));
+  const long = names.get("collateral compensation");
+  assert.equal(long.anchor, "middle");
+  assert.ok(
+    long.x <= eastAxis && railShapeFits(win.box, [long.x, win.box.y + 40], "middle", "collateral compensation"),
+  );
+});
+
+test("pooled lending: the position's names west of the wheel share one centre, and those east of it another", () => {
+  const { view } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  const names = namesIn(view, "prime");
+  const west = ["Settings", "Supply", "Collateral", "Debt", "Credit delegate"];
+  const east = ["interest earned", "interest owed", "rewards", "seized and repaid"];
+  for (const side of [west, east]) {
+    for (const t of side) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
+    const axis = names.get(side[0]).x;
+    for (const t of side) assert.equal(names.get(t).x, axis, `${t}: on its side's axis`);
+  }
+  assert.ok(names.get(east[0]).x > names.get(west[0]).x);
+});
