@@ -1949,6 +1949,17 @@ test("a wheel and its name stay at full ink whatever is pressed or hovered", () 
   assert.match(DRAWING, /data-one-keep=""\s+data-one-text=""\s+data-one-inside=""/);
 });
 
+test("a wheel's press is named as the template gives it: the Trove's with its branch, Aave's position with no asset", () => {
+  const press = (key, sel) =>
+    railShapeMap(RAIL_SHAPE_FIXTURES.find((x) => x.key === key).facts).stations.find((s) => s.select === sel).press;
+  assert.equal(press("cdp", "station:position:weth"), "Show the whole WETH Trove");
+  assert.equal(press("cdp", "station:position:wsteth"), "Show the whole wstETH Trove");
+  assert.equal(press("pooled", "station:account:core"), "Show the whole position");
+  // The drawing reads `press` as given, with no band symbol after it.
+  assert.match(DRAWING, /s\.press \? tab\(s\.select, s\.press, true\)/);
+  assert.match(DRAWING, /whole && title \? title : nameOf\(view, s, title\)/);
+});
+
 test("on a still what is out of focus fades behind one veil, by one property in one transition", () => {
   const veil = /export const VEIL_CSS = \[([\s\S]*?)\]\.join/.exec(DRAWING)[1];
   // Every rule of the veil sets opacity and nothing else: no recolour of a

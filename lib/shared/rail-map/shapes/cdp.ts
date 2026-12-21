@@ -82,7 +82,10 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
       (band.unread ? band.unread.includes(d.role) : dotted) ? { ...d, dotted: true as const } : d,
     ),
     wheels: ["position"],
-    wheelWhole: { position: `Show the whole ${slots.find((s) => s.id === "position")?.label ?? "Trove"}` },
+    // The branch's symbol before the position's word: "Show the whole WETH Trove".
+    wheelWhole: {
+      position: `Show the whole ${band.symbol} ${slots.find((s) => s.id === "position")?.label ?? "Trove"}`,
+    },
     positions: slots
       .filter((s) => s.id !== "surplus")
       .map((s) => ({ id: s.id, label: `${name} ${s.label}`, slots: [s.id] })),

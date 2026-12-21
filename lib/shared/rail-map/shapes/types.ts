@@ -280,7 +280,9 @@ export interface RailShapeTemplate {
    *  carries none. */
   wheelNames?: Record<string, string>;
   /** A wheel's press named for a screen reader, by account or slot id:
-   *  pressing it shows the whole position ("Show the whole Trove"). */
+   *  pressing it shows the whole position ("Show the whole WETH Trove"),
+   *  read as given: an asset it names is in these words (Miles, 21 Dec
+   *  2026). */
   wheelWhole?: Record<string, string>;
   /** The positions a position page shows, each its stations (standard
    *  section 3, the cut-outs). */
