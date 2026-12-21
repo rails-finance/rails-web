@@ -474,7 +474,9 @@ function closedSlots({
                   {redemptions} · {amount(cleared)} {debtSymbol}
                 </Prov>
               ) : (
-                String(redemptions)
+                <Prov info={troveRedemptionsProv} value={String(redemptions)}>
+                  {redemptions}
+                </Prov>
               ),
             tip: troveWords("first_view_tip_redemptions"),
           },

@@ -1,6 +1,6 @@
 {
   "capturedAt": "2026-12-13T22:50Z",
-  "source": "production api, read-only",
+  "source": "synthetic, from sample.json",
   "collateralType": "WETH",
   "troveId": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
   "troves": {
