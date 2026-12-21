@@ -1,7 +1,8 @@
 // A group's pill (components/shared/group-frame.tsx): closed, one pill under
 // the group's row, the visible way to open it, carrying the count and the
-// range in its name and hooks, and no range numbers drawn; open, a pill at the
-// top and foot of the members, each closing it; no bracket in either state.
+// range in its name and hooks, the range's lowest number on its line; open, a
+// pill at the top and foot of the members, each closing it; held open by the
+// timeline, no pill; no bracket in any state.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -35,15 +36,16 @@ test("a closed group draws one pill that opens it, its count and range in its na
   const [{ state, tag }] = got;
   assert.equal(state, "closed");
   assert.equal(attr(tag, "aria-expanded"), "false");
-  assert.equal(attr(tag, "aria-controls"), "grp-members");
+  // The members it would control are not drawn while it is closed.
+  assert.equal(attr(tag, "aria-controls"), null);
   assert.equal(attr(tag, "aria-label"), "Show 48 grouped events, #97–144");
   assert.equal(attr(tag, "data-group-count"), "48");
   assert.equal(attr(tag, "data-group-lo"), "97");
   assert.equal(attr(tag, "data-group-hi"), "144");
   assert.match(closed, /data-group-frame="closed"/);
   assert.match(closed, /data-closed-row=""/);
-  // The closed row draws no range numbers and no bracket.
-  assert.doesNotMatch(closed, /data-group-range/);
+  // The range's lowest number stands on the pill's line; no bracket.
+  assert.match(closed, /data-group-num="lo"[^>]*>97</);
   assert.doesNotMatch(closed, /data-group-bracket/);
 });
 
@@ -62,6 +64,7 @@ test("an open group draws a pill at the top and foot of its members, each closin
   );
   for (const { tag } of got) {
     assert.equal(attr(tag, "aria-expanded"), "true");
+    assert.equal(attr(tag, "aria-controls"), "grp-members");
     assert.equal(attr(tag, "aria-label"), "Group 48 events, #97–144");
     // The count a verifier sums stands on the closed pill alone.
     assert.equal(attr(tag, "data-group-count"), null);
@@ -72,4 +75,11 @@ test("an open group draws a pill at the top and foot of its members, each closin
   assert.ok(top >= 0 && top < first && first < foot, "the pills stand above and below the members");
   assert.doesNotMatch(open, /data-group-bracket/);
   assert.doesNotMatch(open, /data-closed-row/);
+});
+
+test("a group the timeline holds open draws no pill and no pill rows", () => {
+  const { held } = RAW();
+  assert.deepEqual(pills(held), []);
+  assert.doesNotMatch(held, /data-group-pill-row/);
+  assert.match(held, /data-event-id="e0"/);
 });

@@ -291,7 +291,7 @@ interface EventCardFrame {
   /** A group's closed row drawn as its members are (group-frame.tsx): its
    *  word, tone and mark, so the spine draws the legs out on the flanks and
    *  T1 leads with the word and the actor's badge, as an event row does.
-   *  The group's header then states no word of its own. */
+   *  The group's header then states no word. */
   groupPill?: SpinePill;
   /** The caption as spoken ("Redemptions, 1 October 2025 to …"). */
   spokenCaption?: string;

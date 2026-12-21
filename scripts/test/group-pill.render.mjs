@@ -18,10 +18,11 @@ const { GroupFrame } = await import("../../components/shared/group-frame.tsx");
 
 const h = React.createElement;
 const members = Array.from({ length: 3 }, (_, i) => h("div", { key: `e${i}`, "data-event-id": `e${i}` }, `#${i}`));
-const frame = (open, range) =>
+const frame = (open, range, canClose = true) =>
   renderToString(
     h(GroupFrame, {
       open,
+      canClose,
       count: 48,
       range,
       show() {},
@@ -32,5 +33,10 @@ const frame = (open, range) =>
     }),
   );
 process.stdout.write(
-  JSON.stringify({ closed: frame(false, [144, 97]), open: frame(true, [97, 144]), bare: frame(false, null) }),
+  JSON.stringify({
+    closed: frame(false, [144, 97]),
+    open: frame(true, [97, 144]),
+    bare: frame(false, null),
+    held: frame(true, [97, 144], false),
+  }),
 );

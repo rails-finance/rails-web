@@ -673,6 +673,7 @@ export function TimelineRunCard({
   return (
     <GroupFrame
       open={open}
+      canClose={!forceOpen}
       count={count}
       show={showMenu.show}
       hide={hide}

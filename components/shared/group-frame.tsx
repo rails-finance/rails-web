@@ -167,7 +167,7 @@ function GroupPill({
       type="button"
       onClick={onPress}
       aria-expanded={open}
-      aria-controls={controls}
+      aria-controls={open ? controls : undefined}
       aria-label={name}
       title={name}
       data-group-pill={open ? "open" : "closed"}
@@ -197,12 +197,12 @@ export function GroupEndNumber({ n, at }: { n: number; at: "hi" | "lo" }) {
 /** The frame around a group. Closed it holds the group's row, its pill in
  *  the frame's foot on the line under the node (`.group-pill-seat`) and its
  *  ⋮ offering "Show"; open, the members alone between the top and foot pills,
- *  the first member on the row the summed nodes held, every member's ⋮
- *  offering "Group 48 events". A `group-open` event on the frame opens it (the timeline's
- *  rewind). The closed row's number column states the range's ends, the
- *  highest on the row and the lowest on the pill's line (`GroupEndNumber`);
- *  the pill's name, its `data-group-lo` and `data-group-hi`, and the ⋮ items'
- *  sub-line carry it too. */
+ *  the first member under the top pill's row, every member's ⋮ offering
+ *  "Group 48 events". A group the timeline holds open (`canClose` false)
+ *  draws neither pill nor that ⋮ entry. A `group-open` event on the frame
+ *  opens it (the timeline's rewind). The closed row's number column states
+ *  the range's ends, the highest on the row and the lowest on the pill's
+ *  line (`GroupEndNumber`). */
 export function GroupFrame({
   open,
   count,
@@ -213,8 +213,12 @@ export function GroupFrame({
   membersLead,
   membersId,
   range,
+  canClose = true,
 }: {
   open: boolean;
+  /** False where the timeline holds the group open (a permalink into it, a
+   *  date filter splitting it, newer than the cut): no control closes it. */
+  canClose?: boolean;
   /** How many members the group holds: the pill's count. */
   count: number;
   /** The group's event numbers, lowest and highest (either order). */
@@ -258,9 +262,15 @@ export function GroupFrame({
       name={spoken(state ? words.hide : words.show)}
       controls={membersId}
       onPress={() => {
+        // Focus moves only where the press changed the state; a press that
+        // changes nothing leaves no move pending for a later change.
         pressed.current = true;
         if (state) hide.hide();
         else show();
+        queueMicrotask(() => {
+          if (frameRef.current?.getAttribute("data-group-frame") === (state ? "open" : "closed"))
+            pressed.current = false;
+        });
       }}
     />
   );
@@ -276,10 +286,10 @@ export function GroupFrame({
       className="group-frame relative flex flex-col gap-2 rounded-xl"
     >
       {open ? (
-        <GroupHideContext.Provider value={hide}>
-          {openSeat("top")}
+        <GroupHideContext.Provider value={canClose ? hide : null}>
+          {canClose && openSeat("top")}
           <WindowedMembers id={membersId} members={members} lead={membersLead} />
-          {openSeat("foot")}
+          {canClose && openSeat("foot")}
         </GroupHideContext.Provider>
       ) : (
         // The dotted stretch below the group's node runs on through the
