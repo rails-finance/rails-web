@@ -1726,7 +1726,7 @@ test("pooled lending: the interest the debt owes and the interest earned are two
   const suppliers = view.stations.find((x) => x.select === "station:suppliers:core");
   const split = view.stations.find((x) => x.select === "station:split:core");
   const acc = view.stations.find((x) => x.select === "station:account:core");
-  assert.equal(owed.label, "Interest owed");
+  assert.equal(owed.label, "Interest charged");
   assert.equal(earned.label, "Interest earned");
   assert.ok(owed.thin && earned.thin);
   // Owed: out of the wheel to the split. Earned: from the suppliers into the
@@ -1779,7 +1779,7 @@ test("line words: a band's word names its line, and a line with no word keeps th
     plain.taps.map((t) => t.label),
     ["Seized", "Repaid"],
   );
-  assert.equal(flow(plain, "interest"), "Interest owed");
+  assert.equal(flow(plain, "interest"), "Interest charged");
   // The wheel's one line carries the shared word once.
   const view = railShapeMap({
     ...fx,
@@ -1861,7 +1861,7 @@ test("pooled lending: the position's names west of the wheel share one centre, a
   const { view } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
   const names = namesIn(view, "prime");
   const west = ["Settings", "Supply", "Collateral", "Debt", "Credit delegate"];
-  const east = ["Interest earned", "Interest owed", "Rewards", "Seized and repaid"];
+  const east = ["Interest earned", "Interest charged", "Rewards", "Seized and repaid"];
   for (const side of [west, east]) {
     for (const t of side) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
     const axis = names.get(side[0]).x;

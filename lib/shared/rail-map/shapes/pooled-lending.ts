@@ -43,7 +43,7 @@ export function railPooledTemplate(band: RailShapeBand): RailShapeTemplate {
         label: "Interest earned",
         service: true,
       },
-      { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "Interest owed", service: true },
+      { id: "interest", from: { slot: "debt" }, to: { split: true }, label: "Interest charged", service: true },
       { id: "to-suppliers", from: { split: true }, to: { mech: "suppliers" }, label: "", service: true },
       {
         id: "reserve-factor",

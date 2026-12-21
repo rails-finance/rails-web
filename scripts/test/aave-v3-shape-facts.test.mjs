@@ -278,7 +278,7 @@ test("shape facts: the liquidation and the borrow interest carry Aave's words fr
     assert.equal(tap.label, "Liquidation", b);
   }
   const interest = view.lanes.find((l) => l.id.startsWith("interest:") && l.group === "core");
-  assert.equal(interest?.label, "Borrow interest");
+  assert.equal(interest?.label, "Interest charged");
   // The lines Aave names as the shape does keep the shape's names.
   const rf = view.lanes.find((l) => l.id.startsWith("reserve-factor:") && l.group === "core");
   assert.equal(rf.label, "Reserve factor");
@@ -391,7 +391,7 @@ test("each event's lines: the page fixture's events map; Borrow's shared stretch
   assert.ok(EL.aaveLineHas(["route:borrow:core:debt"], "route:borrow:core"));
   assert.ok(!EL.aaveLineHas(["route:borrow:core:debt"], "route:borrow:core:collateral"));
   assert.equal(EL.aaveLineName("route:borrow:core"), "Borrow");
-  assert.equal(EL.aaveLineName("lane:interest:core"), "Interest owed");
+  assert.equal(EL.aaveLineName("lane:interest:core"), "Interest charged");
 });
 
 test("every line in a market's window has the name its panel heads with", () => {

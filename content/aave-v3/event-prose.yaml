@@ -415,7 +415,7 @@ map_words:
     Liquidation
   # The interest the debt accrues, from Debt to the split.
   borrow_interest: |-
-    Borrow interest
+    Interest charged
   # The market's wheel, joining Supply and Debt: Aave's word for what an
   # address holds in a market ("a position can be liquidated").
   position: |-
