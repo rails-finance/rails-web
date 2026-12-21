@@ -208,6 +208,7 @@ function Drawn({
             listKey={`${line}:${room}`}
             empty={line ? lineNone : positionWords("first_view_events_none")}
             from={line ? events : undefined}
+            whole={all}
             detail={{ href: detailHref, label: positionWords("first_view_full_timeline") }}
           />
         }

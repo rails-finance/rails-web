@@ -104,6 +104,7 @@ export function FirstViewEvents({
   empty,
   detail,
   from,
+  whole,
   children,
 }: {
   rows: readonly FirstViewLineEvent[];
@@ -118,17 +119,55 @@ export function FirstViewEvents({
   /** The events the rows were chosen from, when a line is chosen: where
    *  two rows are not next to each other in it, the line breaks between them. */
   from?: readonly FirstViewLineEvent[];
+  /** Every event the list could hold, newest first: where its oldest is not
+   *  in the rows drawn, the spine breaks above the disc. */
+  whole?: readonly FirstViewLineEvent[];
   /** After the list (a chosen line's sheet). */
   children?: ReactNode;
 }) {
+  const hue = useContext(FirstViewHueContext);
+  // How many rows the list drew (it drops the ones past `room`).
+  const [drawn, setDrawn] = useState<number | null>(null);
+  const lit = rows.length > 0;
+  const lastDrawn = rows[(drawn ?? rows.length) - 1];
+  const oldest = whole?.[whole.length - 1];
+  const earlier =
+    lastDrawn != null &&
+    ((drawn ?? rows.length) < rows.length ||
+      (oldest != null &&
+        (lastDrawn.group ? lastDrawn.group.ids[lastDrawn.group.ids.length - 1] : lastDrawn.id) !== oldest.id));
+  const brand = lit && hue != null;
   return (
-    <div className="relative flex h-full flex-col split:pr-4" data-first-view-lines="">
-      {rows.length === 0 ? (
-        <EmptyTimeline words={empty} />
+    // The disc and the link stand at the panel's foot whatever the list
+    // holds (Miles, 21 Dec 2026); the spine runs down to the disc, broken
+    // where events older than the rows are left out.
+    <div
+      className="relative flex h-full flex-col split:pr-4"
+      style={brand ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
+      {...(brand ? { "data-spine-brand": "" } : {})}
+      data-first-view-lines=""
+    >
+      {lit ? (
+        <>
+          <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} onDrawn={setDrawn} />
+          <div className="relative min-h-(--mini-run) flex-1" data-first-view-run={earlier ? "broken" : ""}>
+            <span
+              className="first-view-spine absolute inset-y-0"
+              style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
+              aria-hidden="true"
+            />
+            {earlier && (
+              <SpineBreakMark
+                className="first-view-spine-x absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+                data-first-view-earlier=""
+              />
+            )}
+          </div>
+        </>
       ) : (
-        <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} />
+        <EmptyTimeline words={empty} />
       )}
-      <FirstViewFoot lit={rows.length > 0} detail={detail} />
+      <FirstViewFoot lit={lit} detail={detail} />
       {children}
     </div>
   );
@@ -138,14 +177,10 @@ export function FirstViewEvents({
  *  in the protocol's hue where the line has events and neutral where it has
  *  none, and the full timeline's link stands at the right on the same row. */
 function FirstViewFoot({ lit, detail }: { lit: boolean; detail: { href: string; label: string } }) {
-  const hue = useContext(FirstViewHueContext);
   const disc = useContext(FirstViewDiscContext);
-  const brand = lit && hue != null;
   return (
     <div
-      className="first-view-foot relative flex min-h-(--mini-foot) items-center"
-      style={brand ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
-      {...(brand ? { "data-spine-brand": "" } : {})}
+      className="first-view-foot relative flex min-h-(--mini-foot) shrink-0 items-center"
       data-first-view-foot-row={lit ? "lit" : "empty"}
     >
       <span
@@ -187,12 +222,14 @@ function MiniTimeline({
   rows,
   room,
   gaps,
+  onDrawn,
 }: {
   rows: readonly FirstViewLineEvent[];
   room: number | null;
   gaps: ReadonlySet<string>;
+  /** How many rows it drew, once measured. */
+  onDrawn: (n: number) => void;
 }) {
-  const hue = useContext(FirstViewHueContext);
   // The rows stand at their own height from the top, unstretched (Miles,
   // 17 Dec 2026). Beside the map, they are drawn once and measured before
   // paint; the ones past `room` are dropped. A new room or line remounts the list.
@@ -204,6 +241,7 @@ function MiniTimeline({
     const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room).length;
     setShown(Math.max(FIRST_VIEW_ROWS.min, n));
   }, [room]);
+  useLayoutEffect(() => onDrawn(Math.min(shown ?? rows.length, rows.length)), [shown, rows.length, onDrawn]);
   // The line from the first row's line to the last row's node, and a break
   // mark halfway between two rows with events hidden between them; both on
   // the spine's x.
@@ -232,8 +270,6 @@ function MiniTimeline({
       <ol
         ref={list}
         className="relative flex flex-col gap-(--mini-gap)"
-        style={hue != null ? ({ "--brand-hue": hue } as CSSProperties) : undefined}
-        {...(hue != null ? { "data-spine-brand": "" } : {})}
         data-first-view-mini-timeline=""
         data-prov-exempt="the timeline rows' spine amounts"
       >
@@ -291,23 +327,24 @@ function MiniTimeline({
   );
 }
 
-/** A line with no rows: a stub of the spine one row tall, and the words
- *  where a row's word stands (ui-jobs 1084). */
+/** A line with no rows: the spine from its cap down to the disc, and the
+ *  words in its middle where a row's word stands (ui-jobs 1084). */
 function EmptyTimeline({ words }: { words: string }) {
   return (
-    <div
-      className="relative flex items-start gap-(--mini-gap)"
-      data-first-view-mini-timeline=""
-      data-first-view-empty=""
-    >
+    <div className="relative flex min-h-(--mini-empty) flex-1 items-center gap-(--mini-gap)" data-first-view-empty="">
       <span
-        className="first-view-spine absolute inset-y-0"
+        className="first-view-spine absolute bottom-0 top-(--mini-cap)"
         style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
         aria-hidden="true"
         data-first-view-stub=""
       />
+      <span
+        className="first-view-spine-x first-view-cap absolute top-0 -translate-x-1/2 rounded-full"
+        style={{ backgroundColor: `var(--spine-band, ${SPINE_COLORS.default})` }}
+        aria-hidden="true"
+      />
       <span className="first-view-flanks shrink-0" aria-hidden="true" />
-      <p className="flex h-7 min-w-0 flex-1 items-center text-row text-rb-500" data-first-view-line-none="">
+      <p className="min-w-0 flex-1 text-row text-rb-500" data-first-view-line-none="">
         {words}
       </p>
     </div>

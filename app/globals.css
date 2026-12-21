@@ -3148,12 +3148,21 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   /* The foot row: the spine's run on to the protocol's disc, and the disc. */
   --mini-foot: 3rem;
   --mini-disc: 1.75rem;
+  /* The spine's run from the last row to the disc, at least room for its
+     break mark; an empty line's height stacked; the cap at its top. */
+  --mini-run: 2.5rem;
+  --mini-empty: 8rem;
+  --mini-cap: 0.5rem;
 }
 /* The protocol's disc at the foot of the list's spine, its mark inside; the
    neutral disc on a line with no events is dimmed. */
 .first-view-disc {
   width: var(--mini-disc);
   height: var(--mini-disc);
+}
+.first-view-cap {
+  width: var(--mini-cap);
+  height: var(--mini-cap);
 }
 /* The foot row's link takes the row from the disc's right. */
 .first-view-foot {

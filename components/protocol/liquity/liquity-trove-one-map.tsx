@@ -115,6 +115,7 @@ function Drawn({
                 : "No activity read for this Trove."
             }
             from={line ? events : undefined}
+            whole={all}
             detail={{
               href: line && lineName ? `${detailHref}&line=${encodeURIComponent(line)}` : detailHref,
               label: toFull,
