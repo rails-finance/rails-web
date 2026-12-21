@@ -361,8 +361,9 @@ export interface RailOneBand {
   /** A line under the name naming what the band holds ("USDT · GHO · +38"). */
   names?: string;
   /** It spans several reserves (an Aave market): its parts are named
-   *  with no symbol after them (`nameOf`). */
-  multi?: true;
+   *  with these words after them in place of a symbol ("Prime market",
+   *  `nameOf`). */
+  multi?: string;
   /** A screen reader's words after an unused band's name; absent,
    *  ", not used by this address". */
   idleWords?: string;
@@ -612,19 +613,20 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
 
 /** A part's name from its selection where it draws none:
  *  "hit:from-redemptions:weth" → "From redemptions, WETH". A band of
- *  several reserves (`multi`, an Aave market) adds no symbol and no key. */
-export function nameOf(view: RailOneMapView, sel: string, title?: string): string {
+ *  several reserves names its market in place of a symbol (`multi`,
+ *  "Supply, Prime market"). A name the template gives in full (`whole`, a
+ *  wheel's press) takes the market and no symbol. */
+export function nameOf(view: RailOneMapView, sel: string, title?: string, whole?: boolean): string {
   const band = (w: string) => view.bands.find((b) => b.key === w);
-  const parts = sel
-    .split(":")
-    .slice(1)
-    .filter((w) => !band(w)?.multi);
+  const all = sel.split(":").slice(1);
+  const market = all.map((w) => band(w)?.multi).find(Boolean);
+  const parts = all.filter((w) => !band(w)?.multi);
   const symbol = (w: string) => band(w)?.symbol;
   if (title) {
-    const g = parts.map(symbol).find(Boolean);
+    const g = market ?? (whole ? undefined : parts.map(symbol).find(Boolean));
     return g ? `${title}, ${g}` : title;
   }
-  const words = parts.map((w) => symbol(w) ?? w.replace(/-/g, " ")).join(", ");
+  const words = [...parts.map((w) => symbol(w) ?? w.replace(/-/g, " ")), ...(market ? [market] : [])].join(", ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

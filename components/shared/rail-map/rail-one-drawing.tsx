@@ -960,13 +960,12 @@ export function Drawing({
     ...view.counts.map((x) => x.select),
   ]);
   // A name the template gives in full (a wheel's `press`) stands as given;
-  // any other takes its band's symbol (Miles, 21 Dec 2026).
+  // any other takes its band's symbol (Miles, 21 Dec 2026). On a band of
+  // several reserves each takes its market's name (`nameOf`).
   const tab = (s: string, title?: string, whole?: true) => {
     const reach = !labelled.has(s);
     labelled.add(s);
-    return reach
-      ? { ...press(s), "aria-label": whole && title ? title : nameOf(view, s, title) }
-      : { "data-one-select": s };
+    return reach ? { ...press(s), "aria-label": nameOf(view, s, title, whole) } : { "data-one-select": s };
   };
   // The ground under a point: a band's, or the canvas.
   const groundAt = (p: Pt) => CHEVRON_GROUND[railOneGround(view.zones, p)];
