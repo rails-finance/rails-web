@@ -398,7 +398,10 @@ function interestRow(
     label: side === "supply" ? "Interest earned" : "Interest charged",
     sub: since != null ? `since ${formatDate(since)}` : undefined,
     value: <Prov info={sparkInterestCaptionProv(side)}>{formatCompactUsd(usd)}</Prov>,
-    tip: `The interest ${side === "supply" ? "earned" : "charged"} since the balance last started from zero; lifetime interest is in the Lifetime flows panel.`,
+    tip:
+      side === "supply"
+        ? "The interest inside the supplied balance, in dollars: what the balance holds beyond its deposits and withdrawals since it last started from zero."
+        : "The interest inside the debt, in dollars: what the debt holds beyond its draws and repayments since it last started from zero.",
   };
 }
 
