@@ -350,3 +350,18 @@ test("?line= aliases: every id the old Trove map could emit resolves to a select
   assert.equal(EL.liquityLineAlias("setting:position:weth"), "setting:position:weth");
   assert.equal(EL.liquityLineAlias("route:borrow:weth:debt"), "route:borrow:weth:debt");
 });
+
+test("every line in a Trove's window has the name its panel heads with", () => {
+  for (const name of ["one-map", "sample", "trove-page", "trove-page-2"]) {
+    const { j, m } = modelOf(name);
+    const layout = railShapeLayout(
+      F.liquityShapeFacts(cfg, m, { ...OPTS, unserved: j._unserved_parties ?? [], notCounted: j.not_counted }),
+    );
+    for (const w of layout.windows.filter((w) => w.id.startsWith("position:")))
+      assert.deepEqual(
+        w.lines.filter((l) => !EL.liquityLineName(l)),
+        [],
+        `${name}: ${w.id}`,
+      );
+  }
+});

@@ -89,8 +89,8 @@ export function liquityLineHas(lines: readonly string[], sel: string): boolean {
 }
 
 /** A line's name for the Trove page's list heading ("Collateral events")
- *  and the full timeline's notice when it filters to the line; null for a
- *  part no event lands on. */
+ *  and the full timeline's notice when it filters to the line, as the map
+ *  names it; null for a part that is not a line. */
 export function liquityLineName(sel: string): string | null {
   if (/^route:borrow:[^:]+$/.test(sel)) return "Borrow";
   if (/^route:borrow:[^:]+:collateral$/.test(sel)) return "Collateral";
@@ -103,6 +103,9 @@ export function liquityLineName(sel: string): string | null {
   if (/^(hit:liquidator|lane:tap:liquidator:position):/.test(sel)) return "Liquidation";
   if (sel === "holder") return "Transfer";
   if (sel.startsWith("service:reserve:")) return "Liquidation reserve";
+  // The lines no Trove event lands on, as the map names them.
+  if (sel.startsWith("lane:surplus:")) return "Surplus";
+  if (sel.startsWith("lane:offset:")) return "Liquidation";
   return null;
 }
 

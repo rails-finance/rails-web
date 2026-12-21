@@ -93,8 +93,8 @@ export function aaveLineHas(lines: readonly string[], sel: string): boolean {
   return /^route:borrow:[^:]+$/.test(sel) ? lines.some((l) => l.startsWith(`${sel}:`)) : lines.includes(sel);
 }
 
-/** A line's name for the panel's heading ("Supply events"); null for a part
- *  no event lands on. */
+/** A line's name for the panel's heading ("Supply events"), as the map names
+ *  it; null for a part that is not a line. */
 export function aaveLineName(sel: string): string | null {
   if (/^route:supply:[^:]+$/.test(sel)) return "Supply";
   if (/^route:borrow:[^:]+$/.test(sel)) return "Borrow";
@@ -105,6 +105,10 @@ export function aaveLineName(sel: string): string | null {
   if (sel.startsWith("party:credit-delegate:")) return "Credit delegate";
   if (/^(hit:liquidator|lane:tap:liquidator:account):/.test(sel)) return "Liquidation";
   if (sel === "holder") return "Transfer";
+  // The lines no account event lands on, as the map names them.
+  if (sel.startsWith("lane:rewards:")) return "Rewards";
+  if (sel.startsWith("lane:interest-earned:")) return "Interest earned";
+  if (sel.startsWith("lane:interest:")) return "Interest owed";
   return null;
 }
 

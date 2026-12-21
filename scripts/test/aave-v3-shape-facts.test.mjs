@@ -391,5 +391,17 @@ test("each event's lines: the page fixture's events map; Borrow's shared stretch
   assert.ok(EL.aaveLineHas(["route:borrow:core:debt"], "route:borrow:core"));
   assert.ok(!EL.aaveLineHas(["route:borrow:core:debt"], "route:borrow:core:collateral"));
   assert.equal(EL.aaveLineName("route:borrow:core"), "Borrow");
-  assert.equal(EL.aaveLineName("lane:interest:core"), null);
+  assert.equal(EL.aaveLineName("lane:interest:core"), "Interest owed");
+});
+
+test("every line in a market's window has the name its panel heads with", () => {
+  for (const name of ["sample", "position-page", "too-heavy"]) {
+    const layout = railShapeLayout(build(name).facts);
+    for (const w of layout.windows.filter((w) => w.id.startsWith("account:")))
+      assert.deepEqual(
+        w.lines.filter((l) => !EL.aaveLineName(l)),
+        [],
+        `${name}: ${w.id}`,
+      );
+  }
 });
