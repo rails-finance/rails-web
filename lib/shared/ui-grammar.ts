@@ -615,6 +615,17 @@ export const FIRST_VIEW_HISTORY_ORDER = [
 
 export type FirstViewHistoryKind = (typeof FIRST_VIEW_HISTORY_ORDER)[number][number];
 
+/** The token holding the first view's side-by-side width (app/globals.css,
+ *  `@theme static`), which the `split:` variants are built from. */
+export const FIRST_VIEW_SPLIT_VAR = "--breakpoint-split";
+
+/** The media query for the map row side by side, read from
+ *  `FIRST_VIEW_SPLIT_VAR` in the browser. */
+export function firstViewSplitQuery(): string {
+  const w = getComputedStyle(document.documentElement).getPropertyValue(FIRST_VIEW_SPLIT_VAR).trim();
+  return `(min-width: ${w})`;
+}
+
 /** The tones a status word, tag or dot takes, one row per tone: its text
  *  ink, its soft fill behind a tag and its dot. The maps below and in the
  *  timeline, the event page and the first view pick from it; where one draws
