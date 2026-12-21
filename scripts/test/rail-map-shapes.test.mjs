@@ -1958,37 +1958,43 @@ test("a wheel's press is named as the template gives it: the Trove's with its br
   assert.equal(press("pooled", "station:account:core"), "Show the whole position");
   // The drawing reads `press` as given, with no band symbol after it.
   assert.match(DRAWING, /s\.press \? tab\(s\.select, s\.press, true\)/);
-  assert.match(DRAWING, /whole && title \? title : nameOf\(view, s, title\)/);
+  assert.match(DRAWING, /"aria-label": nameOf\(view, s, title, whole\)/);
 });
 
-test("a part on a band of several reserves is named in the template's words with no symbol; a single-asset band keeps its symbol", () => {
-  // An Aave market: its symbol is its first reserve's, so no part names it.
+test("a part on a band of several reserves is named in the template's words and its market; a single-asset band keeps its symbol", () => {
+  // An Aave market: its symbol is its first reserve's, so no part names it;
+  // each names its market.
   const facts = structuredClone(RAIL_SHAPE_FIXTURES.find((x) => x.key === "pooled").facts);
-  for (const s of facts.sections) for (const b of s.bands) b.multi = true;
+  for (const s of facts.sections) for (const b of s.bands) b.multi = `${b.name} market`;
   const pooled = railShapeMap(facts);
   assert.ok(pooled.bands.filter((b) => b.symbol).every((b) => b.multi));
   const title = (sel) => pooled.tracks.find((t) => t.select === sel && t.title)?.title;
   const pooledName = (sel) => nameOf(pooled, sel, title(sel));
-  assert.equal(pooledName("route:supply:core"), "Supply");
-  assert.equal(pooledName("route:borrow:core"), "Borrow");
-  assert.equal(pooledName("route:borrow:core:collateral"), "Borrow collateral");
-  assert.equal(pooledName("route:borrow:core:debt"), "Borrow debt");
-  assert.equal(pooledName("route:repay-atokens:core"), "Repay with aTokens");
-  assert.equal(pooledName("lane:rewards:core"), "Rewards");
-  assert.equal(nameOf(pooled, "station:split:core", "Interest split"), "Interest split");
-  assert.equal(nameOf(pooled, "station:supply:prime", "Supply"), "Supply");
-  // With no title the select's words stand, and the band's key is left out.
-  assert.equal(nameOf(pooled, "route:supply:core"), "Supply");
+  assert.equal(pooledName("route:supply:core"), "Supply, Core market");
+  assert.equal(pooledName("route:borrow:core"), "Borrow, Core market");
+  assert.equal(pooledName("route:borrow:core:collateral"), "Borrow collateral, Core market");
+  assert.equal(pooledName("route:borrow:core:debt"), "Borrow debt, Core market");
+  assert.equal(pooledName("route:repay-atokens:core"), "Repay with aTokens, Core market");
+  assert.equal(pooledName("lane:rewards:prime"), "Rewards, Prime market");
+  assert.equal(nameOf(pooled, "station:split:core", "Interest split"), "Interest split, Core market");
+  assert.equal(nameOf(pooled, "station:supply:prime", "Supply"), "Supply, Prime market");
+  // A wheel's press keeps the template's words and takes the market.
+  const press = pooled.stations.find((s) => s.select === "station:account:prime").press;
+  assert.equal(nameOf(pooled, "station:account:prime", press, true), "Show the whole position, Prime market");
+  // With no title the select's words stand, the market in place of the key.
+  assert.equal(nameOf(pooled, "route:supply:core"), "Supply, Core market");
   // A Liquity branch: one asset, its symbol after the name, its tracks
-  // with no title of their own.
+  // with no title of their own, its wheel's press as given.
   const cdp = railShapeMap(RAIL_SHAPE_FIXTURES.find((x) => x.key === "cdp").facts);
   assert.ok(cdp.bands.every((b) => !b.multi));
   assert.ok(cdp.tracks.every((t) => t.title == null));
   assert.equal(nameOf(cdp, "route:borrow:weth"), "Borrow, WETH");
   assert.equal(nameOf(cdp, "route:borrow:weth:collateral"), "Borrow, WETH, collateral");
   assert.equal(nameOf(cdp, "station:split:weth", "Interest split"), "Interest split, WETH");
-  // The Aave facts set the band field; the drawing reads a track's title.
-  assert.match(AAVE_FACTS_SRC, /symbol: rs\[0\]\?\.symbol \?\? m\.name,\s+name: m\.name,\s+multi: true,/);
+  assert.equal(nameOf(cdp, "station:position:weth", "Show the whole WETH Trove", true), "Show the whole WETH Trove");
+  // The Aave facts name the market as the page does; the drawing reads a
+  // track's title.
+  assert.match(AAVE_FACTS_SRC, /name: m\.name,[^]*?multi: `\$\{m\.name\} market`,/);
   assert.match(DRAWING, /hit\(t\.points, t\.select, t\.title\)/);
 });
 

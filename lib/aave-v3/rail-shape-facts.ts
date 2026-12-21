@@ -181,7 +181,8 @@ export function aaveShapeFacts(
       key: m.key,
       symbol: rs[0]?.symbol ?? m.name,
       name: m.name,
-      multi: true,
+      // The page names a market "the Core market" (aave-v3-info.tsx).
+      multi: `${m.name} market`,
       used: rs.some((r) => one.used[r.key]) || emSwitched,
       lines: LINES,
       words: WORDS,

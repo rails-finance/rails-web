@@ -1125,13 +1125,13 @@ export function railShapeFrame(
     const look: RailOneLook = idle ? "idle" : "lane";
     const box = { x: 0, y: Z, w: BAND_W, h: b.h };
     // A band of several reserves names a line in the template's words,
-    // with no symbol (`nameOf`).
+    // its market after them in place of a symbol (`nameOf`).
     const titled = (title: string) => (band.multi ? { title } : {});
     bands.push({
       key: k,
       symbol: band.symbol,
       used: band.used,
-      ...(band.multi ? { multi: true as const } : {}),
+      ...(band.multi ? { multi: band.multi } : {}),
       box,
       head: [10, Z + B.head],
       // Its name a bold watermark at its head, no icon (standard section
