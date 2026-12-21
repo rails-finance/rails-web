@@ -65,6 +65,9 @@ export interface DeltaOps {
   fromOperation?: number | string | null;
   /** The event is a redemption, whose TroveOperation the redemption emitter logs. */
   redemption?: boolean;
+  /** The debt figure is forkDebtMove's fallback: no TroveOperation matched the
+   *  event, so the net change stands for the act and the receipt says so. */
+  noOperation?: boolean;
   /** The act's own collateral move, TroveOperation `_collChangeFromOperation`
    *  (human, signed). Present where a redistribution landed on the same touch,
    *  so the collateral receipt names the act's field and leaves the inherited
@@ -141,6 +144,31 @@ const originSeg = (o: OriginEnvelope | null | undefined, fallback: string, prior
  *  event's envelope: which log, which param, which scale. */
 const originDeltaSeg = (o: OriginEnvelope | null | undefined, fallback: string): string =>
   o ? `${o.event} logs · Δ${o.param} · ÷10^${o.scale}` : fallback;
+
+// ── forkDebtMove's fallback, as the receipts state it ───────────────────────
+// A fork's debt figure is the act's TroveOperation move (debtFromOperation).
+// Where no TroveOperation matched the event, forkDebtMove takes the net change
+// (after − before) instead, and a receipt over that figure carries one clause
+// saying so: the per-event receipt for its event, a sum for the events it
+// counted that way.
+
+/** The per-event clause, on a debt figure that is the net change. */
+export const NO_OPERATION_CLAUSE =
+  "No TroveOperation matched this event, so this net change stands in for the debt the act moved.";
+
+/** The clause a debt sum carries when `count` of its events fell back to the
+ *  net change; empty when none did. `scope` names the events counted. */
+export function forkDebtNetClause(count: number, scope = "these events"): string {
+  if (count <= 0) return "";
+  return `In ${count} of ${scope} no TroveOperation matched, so ${count === 1 ? "it counts" : "they count"} the net change (after − before).`;
+}
+
+/** The note on a redemption run's debt-cleared sum: what each member counts,
+ *  and how many members had no TroveOperation. */
+export function forkRunDebtNote(netCount: number): string {
+  const clause = forkDebtNetClause(netCount, "them");
+  return `Each redemption counts the debt its TroveOperation log says it cleared (debtFromOperation).${clause ? ` ${clause}` : ""}`;
+}
 
 export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   // The deployment's documented terms (decision 0065).
@@ -304,9 +332,11 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain-derived",
     pclass: "indexed",
     verify: txVerify(coords),
-    summary: coords.isBatched
-      ? `${cfg.stablecoin} debt moved by this operation. This Trove's share of its batch's debt after this event, minus its debt at the Trove's previous change. The share is the Trove's debt shares divided by the batch's total shares, times the batch's debt.`
-      : `${cfg.stablecoin} debt moved by this operation. The debt the contract logged after this event, minus the debt it logged at the Trove's previous change.`,
+    summary: `${
+      coords.isBatched
+        ? `${cfg.stablecoin} debt moved by this operation. This Trove's share of its batch's debt after this event, minus its debt at the Trove's previous change. The share is the Trove's debt shares divided by the batch's total shares, times the batch's debt.`
+        : `${cfg.stablecoin} debt moved by this operation. The debt the contract logged after this event, minus the debt it logged at the Trove's previous change.`
+    }${ops?.noOperation ? ` ${NO_OPERATION_CLAUSE}` : ""}`,
     contract: troveManagerContract(coords),
     // A batched row's debt is derived (no envelope, by design) — the Δ via
     // states the shares derivation instead of claiming a log param.
@@ -927,8 +957,17 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     "redeemed debt",
   ]);
 
-  const lifetimeFlowProv = (flow: LiquityForkLifetimeFlow, coords?: LiquityForkCoords): Provenance => {
+  /** `debtNet`, on a debt flow: how many of the events it counted had no
+   *  TroveOperation (forkDebtMove's fallback), and whether they are only the
+   *  events on a windowed page. */
+  const lifetimeFlowProv = (
+    flow: LiquityForkLifetimeFlow,
+    coords?: LiquityForkCoords,
+    debtNet?: { count: number; windowed?: boolean },
+  ): Provenance => {
     const debt = DEBT_FLOWS.has(flow);
+    const netCount = debt ? (debtNet?.count ?? 0) : 0;
+    const netClause = forkDebtNetClause(netCount, debtNet?.windowed ? "this page's events" : "these events");
     if (flow === "redistribution gains") {
       return {
         kind: "chain-derived",
@@ -948,20 +987,26 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
           : flow === "borrowed"
             ? "Each change counts the debt its TroveOperation log says the act drew (debtFromOperation), plus the rest of the change in debt: the balance after minus the balance before, less the act's move. While the Trove was in a batch, its debt is its shares of the batch's debt"
             : "Each change counts the debt its TroveOperation log says the act moved (debtFromOperation)"
-      }. The figure shows only when all the flows add up to the Trove's latest balances.`,
+      }.${netClause ? ` ${netClause}` : ""} The figure shows only when all the flows add up to the Trove's latest balances.`,
       contract: troveManagerContract(coords),
       via: `${streamVia()} · ${
         !debt
           ? "Σ TroveUpdated deltas"
           : flow === "borrowed"
             ? "Σ TroveOperation _debtChangeFromOperation + TroveUpdated deltas"
-            : "Σ TroveOperation _debtChangeFromOperation"
+            : netCount > 0
+              ? "Σ TroveOperation _debtChangeFromOperation, else TroveUpdated deltas"
+              : "Σ TroveOperation _debtChangeFromOperation"
       } (${flow}) · ÷10^${debt ? 18 : collDecimals(coords)}`,
       formula: !debt
         ? "Σ (after − before − collIncreaseFromRedist) over this flow's events"
-        : flow === "borrowed"
-          ? "Σ debtFromOperation over this flow's events + Σ (after − before − debtFromOperation) over the Trove's changes"
-          : "Σ debtFromOperation over this flow's events",
+        : `Σ ${
+            netCount > 0
+              ? "(debtFromOperation, or after − before where no TroveOperation matched)"
+              : "debtFromOperation"
+          } over this flow's events${
+            flow === "borrowed" ? " + Σ (after − before − debtFromOperation) over the Trove's changes" : ""
+          }`,
     };
   };
 

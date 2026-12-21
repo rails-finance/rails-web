@@ -96,6 +96,9 @@ export interface RunAggregate {
   iconSymbol?: string;
   /** Subject of the Σ receipt, e.g. "Collateral seized". */
   provWhat: string;
+  /** A sentence the Σ receipt adds after its own: what each member counts,
+   *  where the family's figure has a rule the reader needs. */
+  provNote?: string;
   /** How many member events feed this verb group, rendered as a mini muted
    *  pill after the pair in the summary card: a mixed folder carries its
    *  per-kind counts this way.
@@ -300,11 +303,17 @@ export function TimelineRunCard({
   // scale-then-sum. It NEVER quotes the folder's id: that id is scoped to the
   // response it came in, and a receipt is a thing readers copy. The folder is
   // identified by its span and its count, which are durable facts.
-  const runProv = (what: string): Provenance => ({
+  const runProv = ({ provWhat: what, provNote }: RunAggregate): Provenance => ({
     kind: "chain-derived",
-    summary: folder
-      ? `${what} across this folder. The total over the ${count} ${memberPlural} it holds. Opening the folder shows each event with its receipt.`
-      : `${what} across this run. The total over the ${count} ${memberPlural} in this row. Expanding the run shows each event with its receipt.`,
+    summary: `${
+      folder
+        ? `${what} across this folder. The total over the ${count} ${memberPlural} it holds.`
+        : `${what} across this run. The total over the ${count} ${memberPlural} in this row.`
+    }${provNote ? ` ${provNote}` : ""} ${
+      folder
+        ? "Opening the folder shows each event with its receipt."
+        : "Expanding the run shows each event with its receipt."
+    }`,
     formula: `Σ ${what.toLowerCase()} over ${count} events`,
     inputs: [
       {
@@ -403,7 +412,7 @@ export function TimelineRunCard({
         agg.value > 0 && (
           <span key={`${agg.verb}_${agg.symbol}_${i}`} className={`inline-flex items-center gap-1.5 text-sm ${hide}`}>
             <span className="text-rb-500">{agg.verb}</span>
-            <Prov value={fullNum(agg.value)} symbol={agg.symbol} info={runProv(agg.provWhat)}>
+            <Prov value={fullNum(agg.value)} symbol={agg.symbol} info={runProv(agg)}>
               <span className="font-bold text-foreground">
                 <ExactTip
                   text={fmtHeaderMagnitude(agg.value, agg.symbol)}
@@ -456,7 +465,7 @@ export function TimelineRunCard({
   const sumClause = (a: RunAggregate, verb: boolean) => (
     <>
       {verb && `${runPastTense(a.verb)} `}
-      <Prov echo value={fullNum(a.value)} symbol={a.symbol} info={runProv(a.provWhat)}>
+      <Prov echo value={fullNum(a.value)} symbol={a.symbol} info={runProv(a)}>
         {bold(<ExactTip text={fmtHeaderMagnitude(a.value, a.symbol)} exact={formatExact(a.value)} symbol={a.symbol} />)}
       </Prov>{" "}
       {a.symbol}
