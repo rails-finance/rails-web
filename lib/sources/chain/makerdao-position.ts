@@ -236,7 +236,7 @@ export async function loadMakerVaultStateFromChain(
     { address: SPOTTER, abi: SPOTTER_ABI, functionName: "par", args: [] },
     { address: JUG, abi: JUG_ABI, functionName: "base", args: [] },
     { address: JUG, abi: JUG_ABI, functionName: "ilks", args: [ilkB] },
-    // The global ceiling and the debt it bounds, as the system loader reads them (ui-jobs 895).
+    // The global ceiling and the debt it bounds, as makerdao-system.ts reads them.
     { address: VAT, abi: VAT_ABI, functionName: "debt", args: [] },
     { address: VAT, abi: VAT_ABI, functionName: "Line", args: [] },
     // The DssAutoLine's maximum for the ilk; 0 where it does not manage the line.
