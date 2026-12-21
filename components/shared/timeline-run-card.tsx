@@ -33,6 +33,7 @@ import {
   GroupTxContext,
   groupMenuWords,
   groupRangeText,
+  GroupEndNumber,
 } from "@/components/shared/group-frame";
 import { fmtHeaderMagnitude, useHeaderValueHideClass } from "@/lib/shared/header-values";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
@@ -358,7 +359,7 @@ export function TimelineRunCard({
   // The group opens from its pill or its row's ⋮ ("Show 48 grouped events")
   // and closes from a pill or a member's ⋮ ("Group 48 events"); the range of
   // event numbers rides the pill's name and the items' sub-line, and the
-  // closed row's number column is empty (group-frame.tsx).
+  // closed row's number column states its ends (group-frame.tsx).
   const contextRange = useContext(GroupNumbersContext);
   const groupTxs = useContext(GroupTxContext);
   const numberRange = eventRange ?? contextRange;
@@ -682,6 +683,7 @@ export function TimelineRunCard({
           avatar={null}
           groupMenu={showMenu}
           groupPill={groupPill}
+          numberSlot={numberRange ? <GroupEndNumber n={Math.max(numberRange[0], numberRange[1])} at="hi" /> : undefined}
           slots={{
             spine: legsColumn,
             head: { row: head },

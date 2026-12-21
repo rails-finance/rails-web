@@ -182,14 +182,27 @@ function GroupPill({
   );
 }
 
+/** A closed group's end number in the number column, drawn with the rows'
+ *  numbers around it: the highest on the group's row (the card's
+ *  `numberSlot`), the lowest on the pill's line (`GroupFrame`). The pill's
+ *  name speaks the range, so the figures are hidden from screen readers. */
+export function GroupEndNumber({ n, at }: { n: number; at: "hi" | "lo" }) {
+  return (
+    <span aria-hidden className="num-pill" data-group-num={at} data-prov-exempt="">
+      {n}
+    </span>
+  );
+}
+
 /** The frame around a group. Closed it holds the group's row, its pill in
  *  the frame's foot on the line under the node (`.group-pill-seat`) and its
  *  ⋮ offering "Show"; open, the members alone between the top and foot pills,
  *  the first member on the row the summed nodes held, every member's ⋮
  *  offering "Group 48 events". A `group-open` event on the frame opens it (the timeline's
- *  rewind). The range is no longer drawn on the closed row: it rides the
- *  pill's name, its `data-group-lo` and `data-group-hi`, and the ⋮ items'
- *  sub-line. */
+ *  rewind). The closed row's number column states the range's ends, the
+ *  highest on the row and the lowest on the pill's line (`GroupEndNumber`);
+ *  the pill's name, its `data-group-lo` and `data-group-hi`, and the ⋮ items'
+ *  sub-line carry it too. */
 export function GroupFrame({
   open,
   count,
@@ -274,7 +287,14 @@ export function GroupFrame({
         // it.
         <div className="relative pb-8">
           {closed}
-          <div className="group-pill-seat group-pill-foot">{pill(false)}</div>
+          <div className="group-pill-seat group-pill-foot">
+            {pill(false)}
+            {ends && ends[0] !== ends[1] && (
+              <span className="group-num-lo">
+                <GroupEndNumber n={ends[0]} at="lo" />
+              </span>
+            )}
+          </div>
         </div>
       )}
     </div>

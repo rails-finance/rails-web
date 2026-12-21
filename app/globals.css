@@ -834,6 +834,27 @@ body {
     background-color: var(--spine-ground, var(--background));
     box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
   }
+  /* A closed group's lowest event number, in the number column on the
+     pill's line (group-frame.tsx). From 640px only: a phone row's number
+     column states the date. */
+  .group-num-lo {
+    display: none;
+  }
+  @media (min-width: 640px) {
+    .group-num-lo {
+      position: absolute;
+      right: var(--row-tools-w);
+      top: 0;
+      display: flex;
+      justify-content: flex-end;
+      width: var(--col-num-w);
+      padding-right: 4px;
+      transform: translateY(-50%);
+    }
+    .group-num-lo .num-pill {
+      font-size: var(--row-text);
+    }
+  }
   @media (max-width: 639.98px) {
     .spine-row:not(.spine-seg) > .spine-cell {
       display: none;

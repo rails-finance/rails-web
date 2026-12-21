@@ -17,6 +17,8 @@
 import { useEffect, useState } from "react";
 import { LifetimeFlowsIcon } from "@/components/shared/lifetime-flows-icon";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
+import { useRowColumns } from "@/components/shared/event-number-pill";
+import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
 const dayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
@@ -61,6 +63,11 @@ export function FlowDayMark({ ts, flash = false, phone }: FlowDayMarkProps) {
   const frozenHere = useFlowFocusState((s) => s.frozenDay === utcDay(ts));
   const chartDrawn = useFlowFocusState((s) => s.cursor != null);
   const date = dayStamp(ts);
+  // With the date column on, the row's date stands there and the header's
+  // mark keeps the chart button alone; the button's name states the date.
+  const columns = useRowColumns();
+  const { showEventTimes } = useTimelineDisplay();
+  const dateInColumn = columns && showEventTimes;
   // The note that the chart moved, for a moment, where the panel is off
   // screen; a screen reader hears it wherever the panel is.
   const [moved, setMoved] = useState<{ dir: "up" | "down" | null; n: number } | null>(null);
@@ -98,7 +105,7 @@ export function FlowDayMark({ ts, flash = false, phone }: FlowDayMarkProps) {
         <span aria-hidden>
           <span className="text-foreground">{date}</span> {phone.time}
         </span>
-      ) : (
+      ) : dateInColumn ? null : (
         <span className="text-xs" data-flow-day-date="">
           {date}
         </span>

@@ -22,6 +22,7 @@ import {
   GroupTxContext,
   groupMenuWords,
   groupRangeText,
+  GroupEndNumber,
 } from "@/components/shared/group-frame";
 import {
   groupExplainer,
@@ -419,6 +420,7 @@ export function DelegateAdjustRunCard({
           // on the flank, T1 led by the word in the delegate's tone with the
           // badge (event-card.tsx `groupPill`).
           groupPill={{ words: troveWords("run_adjusted"), tone: "delegate", mark: "rate" }}
+          numberSlot={numberRange ? <GroupEndNumber n={Math.max(numberRange[0], numberRange[1])} at="hi" /> : undefined}
           columnDate={
             <span className="whitespace-nowrap text-xs text-foreground" title={spokenRange}>
               {formatDaySpan(fromTs, toTs)}
