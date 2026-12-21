@@ -45,8 +45,12 @@ import raw from "../../content/aave-v3/event-prose.yaml";
 /** The map's line names in Aave's words (the strings file's `map_words`). */
 const AAVE_V3_MAP_WORDS = (raw as { map_words: Record<string, string> }).map_words;
 
-/** Each band's wheel, joining Supply and Debt, named in Aave's word. */
-const WORDS: Record<string, string> = { account: AAVE_V3_MAP_WORDS.position };
+/** Each band's wheel, joining Supply and Debt, named in Aave's word, and
+ *  its press. */
+const WORDS: Record<string, string> = {
+  account: AAVE_V3_MAP_WORDS.position,
+  "account:whole": AAVE_V3_MAP_WORDS.position_whole,
+};
 
 /** Each band's line names, by the pooled shape's line ids: the liquidator's
  *  two taps share Aave's one word, so the wheel's line carries it once. */

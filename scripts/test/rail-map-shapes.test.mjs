@@ -1691,8 +1691,8 @@ test("pooled lending: the interest the debt owes and the interest earned are two
   const suppliers = view.stations.find((x) => x.select === "station:suppliers:core");
   const split = view.stations.find((x) => x.select === "station:split:core");
   const acc = view.stations.find((x) => x.select === "station:account:core");
-  assert.equal(owed.label, "interest owed");
-  assert.equal(earned.label, "interest earned");
+  assert.equal(owed.label, "Interest owed");
+  assert.equal(earned.label, "Interest earned");
   assert.ok(owed.thin && earned.thin);
   // Owed: out of the wheel to the split. Earned: from the suppliers into the
   // wheel, on a row over the owed line's, sharing no point with it.
@@ -1708,7 +1708,7 @@ test("pooled lending: the interest the debt owes and the interest earned are two
   assert.deepEqual([up.points[0], up.points.at(-1)], [split.at, suppliers.at]);
   const rf = lane("reserve-factor");
   const treasury = view.stations.find((x) => x.select === "station:trunk:treasury");
-  assert.equal(rf.label, "reserve factor");
+  assert.equal(rf.label, "Reserve factor");
   assert.deepEqual(rf.points[0], split.at);
   assert.equal(rf.points.at(-1)[0], treasury.at[0]);
 });
@@ -1742,9 +1742,9 @@ test("line words: a band's word names its line, and a line with no word keeps th
   // Absent words, the template as written.
   assert.deepEqual(
     plain.taps.map((t) => t.label),
-    ["seized", "repaid"],
+    ["Seized", "Repaid"],
   );
-  assert.equal(flow(plain, "interest"), "interest owed");
+  assert.equal(flow(plain, "interest"), "Interest owed");
   // The wheel's one line carries the shared word once.
   const view = railShapeMap({
     ...fx,
@@ -1760,7 +1760,7 @@ test("line words: a band's word names its line, and a line with no word keeps th
   );
   assert.equal(flow(c, "offset"), "offsets");
   assert.equal(c.services[0].act.label, "gas comp");
-  assert.equal(RAIL_SHAPE_TEMPLATES.cdp(cdp.bands[0], cdp).services[0].act.label, "gas compensation");
+  assert.equal(RAIL_SHAPE_TEMPLATES.cdp(cdp.bands[0], cdp).services[0].act.label, "Gas compensation");
 });
 
 test("pooled lending: the liquidation's line comes into the wheel once, from under it, on the collateral's side", () => {
@@ -1777,7 +1777,7 @@ test("pooled lending: the liquidation's line comes into the wheel once, from und
     // centre too.
     const borrow = view.tracks.find((t) => t.route === `borrow:${b}`);
     assert.ok(borrow.points.at(-2)[1] > acc.at[1]);
-    assert.equal(taps[0].label, "seized and repaid");
+    assert.equal(taps[0].label, "Seized and repaid");
   }
   // Its name over its row, as every line's.
   const hit = view.lanes.find((l) => l.select === "hit:liquidator:core" && l.id.startsWith("tap:"));
@@ -1808,17 +1808,17 @@ test("cdp: the Trove's names west of the wheel share one centre, and those east 
   // Between the rails' bends, west of the wheel.
   const rail = view.tracks.find((t) => t.select === "route:borrow:weth:collateral");
   assert.ok(axis > rail.points[2][0] && axis < rail.points[3][0], "on the rails' straight run");
-  const east = ["redeemed", "interest", "liquidations", "surplus"];
+  const east = ["Redeemed", "Interest", "Liquidations", "Surplus"];
   for (const t of east) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
-  const eastAxis = names.get("interest").x;
+  const eastAxis = names.get("Interest").x;
   for (const t of east) assert.equal(names.get(t).x, eastAxis, `${t}: on the east axis`);
   assert.ok(eastAxis > axis);
   // The longest stands as near the axis as the window's east edge lets it.
   const win = windows.find((w) => w.band === "weth" && w.stations.some((s) => s.includes("position")));
-  const long = names.get("collateral compensation");
+  const long = names.get("Collateral compensation");
   assert.equal(long.anchor, "middle");
   assert.ok(
-    long.x <= eastAxis && railShapeFits(win.box, [long.x, win.box.y + 40], "middle", "collateral compensation"),
+    long.x <= eastAxis && railShapeFits(win.box, [long.x, win.box.y + 40], "middle", "Collateral compensation"),
   );
 });
 
@@ -1826,7 +1826,7 @@ test("pooled lending: the position's names west of the wheel share one centre, a
   const { view } = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
   const names = namesIn(view, "prime");
   const west = ["Settings", "Supply", "Collateral", "Debt", "Credit delegate"];
-  const east = ["interest earned", "interest owed", "rewards", "seized and repaid"];
+  const east = ["Interest earned", "Interest owed", "Rewards", "Seized and repaid"];
   for (const side of [west, east]) {
     for (const t of side) assert.equal(names.get(t)?.anchor, "middle", `${t}: centred`);
     const axis = names.get(side[0]).x;

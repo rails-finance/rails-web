@@ -16,13 +16,13 @@ export function railVaultsTemplate(band: RailShapeBand, section: RailShapeSectio
       ...(shared ? [] : [{ id: "curator", label: band.words?.curator ?? "Curator", row: "shares" }]),
     ],
     flows: [
-      { id: "allocation", from: { slot: "shares" }, to: { mech: "markets" }, label: "allocation", dotted: true },
-      { id: "yield", from: { mech: "markets" }, to: { slot: "shares" }, label: "yield", under: true, service: true },
+      { id: "allocation", from: { slot: "shares" }, to: { mech: "markets" }, label: "Allocation", dotted: true },
+      { id: "yield", from: { mech: "markets" }, to: { slot: "shares" }, label: "Yield", under: true, service: true },
       {
         id: "fees",
         from: { mech: "markets" },
         to: shared ? { trunk: "fees" } : { mech: "curator" },
-        label: "fees",
+        label: "Fees",
         service: true,
       },
     ],

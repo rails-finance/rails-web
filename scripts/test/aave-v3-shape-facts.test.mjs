@@ -275,13 +275,13 @@ test("shape facts: the liquidation and the borrow interest carry Aave's words fr
   const { view } = railShapeLayout(build("sample").facts);
   for (const b of ["core", "prime"]) {
     const tap = view.lanes.find((l) => l.id.startsWith("tap:liquidator:") && l.group === b);
-    assert.equal(tap.label, "liquidation", b);
+    assert.equal(tap.label, "Liquidation", b);
   }
   const interest = view.lanes.find((l) => l.id.startsWith("interest:") && l.group === "core");
-  assert.equal(interest?.label, "borrow interest");
+  assert.equal(interest?.label, "Borrow interest");
   // The lines Aave names as the shape does keep the shape's names.
   const rf = view.lanes.find((l) => l.id.startsWith("reserve-factor:") && l.group === "core");
-  assert.equal(rf.label, "reserve factor");
+  assert.equal(rf.label, "Reserve factor");
 });
 
 /** Every event kind the lines map, in each form it takes. */

@@ -42,11 +42,11 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
     ],
     split: "position",
     flows: [
-      { id: "interest", from: { slot: "position" }, to: { split: true }, label: "interest", service: true },
-      { id: "pool-share", from: { split: true }, to: { slot: "pool" }, label: "interest share", service: true },
+      { id: "interest", from: { slot: "position" }, to: { split: true }, label: "Interest", service: true },
+      { id: "pool-share", from: { split: true }, to: { slot: "pool" }, label: "Interest share", service: true },
       { id: "fee-share", from: { split: true }, to: { trunk: "fees" }, label: "", service: true },
-      { id: "offset", from: { slot: "position" }, to: { slot: "pool" }, label: "liquidations", act: "liquidator" },
-      { id: "surplus", from: { slot: "position" }, to: { slot: "surplus" }, label: "surplus" },
+      { id: "offset", from: { slot: "position" }, to: { slot: "pool" }, label: "Liquidations", act: "liquidator" },
+      { id: "surplus", from: { slot: "position" }, to: { slot: "surplus" }, label: "Surplus" },
     ],
     services: [
       {
@@ -54,13 +54,13 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
         label: "Liquidation reserve",
         slot: "position",
         trunk: "gas-pool",
-        act: { actor: "liquidator", label: "gas compensation" },
+        act: { actor: "liquidator", label: "Gas compensation" },
       },
     ],
     taps: [
-      { actor: "redeemer", slot: "position", cased: true, label: "redeemed" },
+      { actor: "redeemer", slot: "position", cased: true, label: "Redeemed" },
       // The collateral part of the liquidator's compensation.
-      { actor: "liquidator", slot: "position", cased: true, label: "collateral compensation", small: true },
+      { actor: "liquidator", slot: "position", cased: true, label: "Collateral compensation", small: true },
     ],
     actors: { redeemer: "redemptions", liquidator: "liquidators" },
     settings: ["position"],
@@ -79,6 +79,7 @@ export function railCdpTemplate(band: RailShapeBand): RailShapeTemplate {
       (band.unread ? band.unread.includes(d.role) : dotted) ? { ...d, dotted: true as const } : d,
     ),
     wheels: ["position"],
+    wheelWhole: { position: `Show the whole ${slots.find((s) => s.id === "position")?.label ?? "Trove"}` },
     positions: slots
       .filter((s) => s.id !== "surplus")
       .map((s) => ({ id: s.id, label: `${name} ${s.label}`, slots: [s.id] })),

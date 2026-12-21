@@ -1229,7 +1229,11 @@ export function railShapeFrame(
         ...(bare
           ? { label: "", title: s.slot.label }
           : w && !inAccount
-            ? { label: s.slot.label, inside: true as const }
+            ? {
+                label: s.slot.label,
+                inside: true as const,
+                ...(tpl.wheelWhole?.[s.slot.id] ? { press: tpl.wheelWhole[s.slot.id] } : {}),
+              }
             : {
                 label: s.slot.label,
                 // Over a split route's upper rail's word where the route comes in.
@@ -1264,7 +1268,11 @@ export function railShapeFrame(
           // A joined wheel's one name, inside its hoop, where the template
           // gives one.
           ...(b.wheels.some((w) => w.id === acc) && tpl.wheelNames?.[acc]
-            ? { label: tpl.wheelNames[acc], inside: true as const }
+            ? {
+                label: tpl.wheelNames[acc],
+                inside: true as const,
+                ...(tpl.wheelWhole?.[acc] ? { press: tpl.wheelWhole[acc] } : {}),
+              }
             : { label: "" }),
           title: `${ss.map((s) => s.slot.label).join(" and ")}, checked together`,
           ...(idle ? { idle: true as const } : {}),
@@ -1992,7 +2000,11 @@ export function railShapeFrame(
           [wt.x, wt.ty],
           [wt.x, w.c[1]],
         ];
-        const label = [...new Set(wt.defs.map((t) => t.label).filter(Boolean))].join(" and ");
+        // One name opens with a capital: a word after the first drops its
+        // capital ("Seized and repaid"), a brand's word keeping its case.
+        const label = [...new Set(wt.defs.map((t) => t.label).filter(Boolean))]
+          .map((t, i) => (i > 0 && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t))
+          .join(" and ");
         const small = wt.defs.some((t) => t.small);
         const line: RailOneLane = {
           id: `tap:${wt.actor}:${w.id}:${k}`,
