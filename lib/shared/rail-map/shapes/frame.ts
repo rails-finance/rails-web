@@ -80,7 +80,8 @@ export interface RailShapeLayout {
   wallet: { x: number; w: number; pills: RailShapePill[] };
   /** The stations each of the wallet's routes reaches, by its select: its
    *  `to`, its `back` where it runs between two, and where a side's assets
-   *  are held (`holds`), which that side's rail reaches too. */
+   *  are held (`holds`), which that side's rail reaches too; with each, the
+   *  account's wheel it stands in. */
   reaches: Record<string, string[]>;
 }
 
@@ -1272,8 +1273,14 @@ export function railShapeFrame(
       const state = stateOf(rt);
       const select = `route:${id}`;
       const holds = Object.values(r.holds ?? {}).filter((x): x is string => x != null && x !== r.to);
-      reaches[select] = [stationSel(r.to), ...(r.back ? [stationSel(r.back)] : []), ...holds.map(stationSel)];
-      for (const [side, at] of Object.entries(r.holds ?? {})) if (at) reaches[`${select}:${side}`] = [stationSel(at)];
+      // A station in an account's wheel brings the wheel: the junction the
+      // route enters (Miles, 21 Dec 2026).
+      const reach = (id: string) => {
+        const w = accountOf(id);
+        return [stationSel(id), ...(w ? [stationSel(w.id)] : [])];
+      };
+      reaches[select] = [...new Set([...reach(r.to), ...(r.back ? reach(r.back) : []), ...holds.flatMap(reach)])];
+      for (const [side, at] of Object.entries(r.holds ?? {})) if (at) reaches[`${select}:${side}`] = reach(at);
       const strands = r.sides.length ? { strands: railStrands(r.sides) } : {};
       if (r.back) {
         // Between two stations, west of the column: a U; west of the rim

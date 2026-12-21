@@ -1552,6 +1552,30 @@ test("a window's lit route lights the stations it reaches and its band's heading
   assert.ok(lights("route:borrow:prime:collateral", "station:supply:prime"));
 });
 
+test("a route into an account's wheel, or either of its rails, lights the wheel it enters", () => {
+  // Pooled: Supply and Borrow come into holdings inside the account's wheel.
+  const pooled = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "pooled").facts);
+  const lights = railShapeLights(
+    pooled,
+    pooled.windows.find((w) => w.id === "account:prime"),
+  );
+  for (const sel of [
+    "route:supply:prime",
+    "route:borrow:prime",
+    "route:borrow:prime:collateral",
+    "route:borrow:prime:debt",
+  ])
+    assert.ok(lights(sel, "station:account:prime"), `${sel} leaves the wheel unlit`);
+  // Another market's wheel stays out.
+  assert.ok(!lights("route:borrow:prime:collateral", "station:account:core"));
+  // CDP: the Trove's wheel, as before.
+  const cdp = railShapeLayout(RAIL_SHAPE_FIXTURES.find((f) => f.key === "cdp").facts);
+  const win = cdp.windows.find((w) => w.stations.includes("station:position:weth"));
+  const cdpLights = railShapeLights(cdp, win);
+  for (const sel of ["route:borrow:weth:collateral", "route:borrow:weth:debt"])
+    assert.ok(cdpLights(sel, "station:position:weth"), `${sel} leaves the Trove unlit`);
+});
+
 test("a pressed rail lights its side's strand on the shared stretches and mutes the other's; the shared stretch lights both", () => {
   let routes = 0;
   for (const f of RAIL_SHAPE_FIXTURES) {

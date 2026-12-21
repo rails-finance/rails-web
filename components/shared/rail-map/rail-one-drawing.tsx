@@ -141,6 +141,10 @@ export const MUTE_CSS = [
   `${OFF.map((o) => `${o} [data-one-icon]`).join(", ")} { background: var(--one-mute); border-radius: 9999px; opacity: 1; filter: none; }`,
   `${OFF.map((o) => `${o} [data-one-icon] > *`).join(", ")} { visibility: hidden; }`,
   `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
+  // An asset's icon on a line mutes with its line: a flat disc of the same
+  // neutral, over an interest dot's own ink (Miles, 21 Dec 2026).
+  `${OFF.map((o) => `${o}[data-one-icon-stop]`).join(", ")} { background: var(--one-mute) !important; }`,
+  `${OFF.map((o) => `${o}[data-one-icon-stop] > *`).join(", ")} { visibility: hidden; }`,
 ].join("\n        ");
 
 /** The map's own way to show what is chosen (Miles, 11 Dec 2026): every
@@ -355,7 +359,11 @@ export function useRailPreview(pressed: string | null, inert?: readonly string[]
       if (e.pointerType === "mouse") leave();
     },
   };
-  return { shown: railShownSelect(pressed, p, inert), hovered: p.sel, handlers };
+  const unpressed = () => {
+    stop();
+    dispatch({ type: "unpress" });
+  };
+  return { shown: railShownSelect(pressed, p, inert), hovered: p.sel, handlers, unpressed };
 }
 
 /** A still of the one map (ui-jobs 987): the drawing and its labels drawn
@@ -396,7 +404,8 @@ export function RailOneStill({
   // The part under the pointer, on a still that presses: its line, its
   // name and its press area share the select, so a hover on any of them
   // rims the drawn part (`STILL_HOVER_CSS`; Miles, 17 Dec 2026) and,
-  // while nothing is pressed, shows the map as its press would (`on`).
+  // while nothing is pressed, shows the map as its press would (`on`); a
+  // part a click unpresses previews nothing till the pointer leaves it.
   const preview = useRailPreview(sel, pick?.inert);
   const hover = preview.hovered;
   const on = pick ? preview.shown : null;
@@ -452,6 +461,7 @@ export function RailOneStill({
               const el = (e.target as Element).closest("[data-one-select]");
               const s = el?.getAttribute("data-one-select") ?? null;
               if (s && pick.inert?.includes(s)) return;
+              if (s != null && s === sel) preview.unpressed();
               pick.choose(s == null || s === sel ? null : s);
             },
           }

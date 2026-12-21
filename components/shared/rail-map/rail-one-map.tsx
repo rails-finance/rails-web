@@ -105,6 +105,10 @@ const PHONE = { w: 390, h: 844 };
 
 /** How long the zoom hint shows. */
 const HINT_MS = 3000;
+/** A label in a colour of its own (a strand's or a route's ink set on the
+ *  element, or a hit's tone), which keeps it under keyboard focus; the rest
+ *  turn to the page's foreground ink. */
+const FOCUS_INKED = '[style*="color"], [class*="rail-hit-"]';
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -768,6 +772,7 @@ export function RailOneMap({
         }
         ${RIM_CSS}
         [data-one-map] [data-one-hit][data-one-select] { cursor: pointer; }
+        [data-one-map][data-one-pop="tooltip"] [data-one-text]:not([data-one-station], [data-one-rate], [data-one-party], [data-one-count]):not(${FOCUS_INKED}):focus-visible { color: var(--foreground); }
         [data-one-map] svg [data-one-select]:focus { outline: none; }
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
