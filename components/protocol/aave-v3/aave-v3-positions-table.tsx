@@ -68,7 +68,7 @@ function Side({
   held: AaveV3ReserveSummary[];
   raw: "supplyBalanceRaw" | "debtBalanceRaw";
   usd: number | null | undefined;
-  side: string;
+  side: "supplied" | "debt";
 }) {
   if (held.length === 0)
     return (
@@ -76,7 +76,9 @@ function Side({
         <span aria-hidden className="max-sm:hidden">
           —
         </span>
-        <span aria-hidden className="sm:hidden">{`No ${side}`}</span>
+        <span aria-hidden className="sm:hidden">
+          {side === "debt" ? "No debt" : "Nothing supplied"}
+        </span>
         <span className="sr-only">none</span>
       </span>
     );
@@ -175,7 +177,7 @@ export function AaveV3PositionsTable({
                   side="debt"
                 />
               </DataTableCell>
-              <DataTableCell label="State" valign="middle" data-col="state" className="max-sm:hidden">
+              <DataTableCell label="State" valign="middle" data-col="state" className="max-sm:hidden!">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <StatusDot tone={state.tone} />
                   {state.word}
@@ -186,7 +188,7 @@ export function AaveV3PositionsTable({
                 align="right"
                 valign="middle"
                 data-col="last-activity"
-                className={`text-rb-500 max-sm:basis-full max-sm:text-left ${changed ? "" : "max-sm:hidden"}`}
+                className={`text-rb-500 max-sm:basis-full max-sm:text-left ${changed ? "" : "max-sm:hidden!"}`}
               >
                 <span className="whitespace-nowrap max-sm:hidden">
                   <MountedAge from={row.lastActivityAt} suffix=" ago" short />
