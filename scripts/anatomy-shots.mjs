@@ -346,7 +346,7 @@ const SHOTS = [
     },
   },
   { name: "trove-timeline", path: TROVE, widths: [1280, 390], codes: ["L", "T"], crop: ["L1"], cropBelow: 640 },
-  { name: "listing", path: "/ethereum/aave-v3", widths: [1280, 390], codes: ["H", "N", "C"], cropTop: 900 },
+  { name: "listing", path: "/ethereum/aave-v3", widths: [1280, 390], codes: ["H", "N", "D"], cropTop: 900 },
   { name: "listing-foot", path: "/ethereum/aave-v3", widths: [1280], codes: ["N3", "H8"], crop: ["N3", "H8"] },
   { name: "info", path: "/ethereum/liquity-v2/info", widths: [1280, 390], codes: ["H", "I"], cropTop: 760 },
   { name: "home", path: "/", widths: [1280, 390], codes: ["S", "H"], full: true },

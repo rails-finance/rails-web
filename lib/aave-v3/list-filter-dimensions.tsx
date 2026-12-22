@@ -55,9 +55,9 @@ import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/
  *  busiest listed position (76,778 transactions, 16 Oct 2026). */
 const AAVE_V3_TX_TOP = 100000;
 
-/** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
+/** A page of cards, on the Base and Seamless listings. Backend caps `limit` at 100. */
 export const AAVE_V3_ITEMS_PER_PAGE = 20;
-/** The table's page: about the height of 20 cards. */
+/** A page of the Ethereum listing's table: about the height of 20 cards. */
 export const AAVE_V3_TABLE_ROWS = 50;
 
 export interface AaveV3ListFilters extends BaseListFilters {
@@ -237,5 +237,15 @@ export function aaveV3FiltersToFetchParams(filters: AaveV3ListFilters, page: num
     sortOrder: filters.sortOrder,
     limit: AAVE_V3_ITEMS_PER_PAGE,
     offset: (page - 1) * AAVE_V3_ITEMS_PER_PAGE,
+  };
+}
+
+/** The Ethereum listing's page: the table's rows, their token amounts alone. */
+export function aaveV3TableParams(filters: AaveV3ListFilters, page: number): FetchAaveV3PositionsParams {
+  return {
+    ...aaveV3FiltersToFetchParams(filters, page),
+    amountsOnly: true,
+    limit: AAVE_V3_TABLE_ROWS,
+    offset: (page - 1) * AAVE_V3_TABLE_ROWS,
   };
 }

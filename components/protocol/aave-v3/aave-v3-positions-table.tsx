@@ -1,6 +1,6 @@
 "use client";
 
-// The Aave V3 listing as one table (`?layout=table`), in the house table
+// The Aave V3 listing's rows as one table, in the house table
 // (rails-ops reference/app-anatomy.md, region D). A row states only what the
 // index stores: whose position it is, what it supplies and owes, its state and
 // when it last moved. The dollars are the ones the sort ranks by, valued at the
@@ -116,7 +116,12 @@ function Owner({ row, href }: { row: AaveV3PositionRow; href: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Facehash address={row.wallet} size={20} />
-      <DataTableRowLink href={href} title={name ? `${name} · ${row.wallet}` : row.wallet} className="min-w-0 truncate">
+      <DataTableRowLink
+        href={href}
+        title={name ? `${name} · ${row.wallet}` : row.wallet}
+        className="min-w-0 truncate"
+        data-wallet-label={name ? "name" : "address"}
+      >
         {name ?? <span className="font-mono text-[13px]">{`${row.wallet.slice(0, 6)}…${row.wallet.slice(-4)}`}</span>}
       </DataTableRowLink>
       {market && <span className={`${DATA_TABLE_PILL} shrink-0 px-1.5 py-0.5 text-[11px]`}>{market}</span>}
@@ -178,7 +183,11 @@ export function AaveV3PositionsTable({
                 />
               </DataTableCell>
               <DataTableCell label="State" valign="middle" data-col="state" className="max-sm:hidden!">
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                  data-card-status-dot={state.tone}
+                  title={state.word}
+                >
                   <StatusDot tone={state.tone} />
                   {state.word}
                 </span>

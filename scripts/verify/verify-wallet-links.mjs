@@ -39,7 +39,8 @@
 import { chromium } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
-const ROW = 'a[class~="group/listing-row"]';
+// A card's link, or a listing table's (`a[data-row-link]`).
+const ROW = 'a[class~="group/listing-row"], [data-positions-table] a[data-row-link]';
 // The shared `components/shared/wallet-pill.tsx` renders exactly this label.
 // (A second alternative, `Filter troves by owner`, was carried here long after
 // the last component emitting it was retired; a dead selector alternative

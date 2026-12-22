@@ -450,7 +450,7 @@ const LISTINGS = [
     routes: listing(
       () => aaveV3List.aaveV3ListDimensions(),
       aaveV3List.AAVE_V3_LIST_DEFAULTS,
-      (f, p) => fetchAaveV3Positions(aaveV3List.aaveV3FiltersToFetchParams(f, p)),
+      (f, p) => fetchAaveV3Positions(aaveV3List.aaveV3TableParams(f, p)),
     ),
   },
   {

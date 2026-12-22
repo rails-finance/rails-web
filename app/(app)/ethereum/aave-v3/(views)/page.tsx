@@ -5,10 +5,9 @@
 // the SSR'd key.
 
 import { AaveV3Listing } from "./aave-v3-listing";
-import { fetchAaveV3Page, fetchAaveV3TablePage } from "@/lib/aave-v3/list-fetch";
+import { fetchAaveV3Page } from "@/lib/aave-v3/list-fetch";
 import { aaveV3ListDimensions, AAVE_V3_LIST_DEFAULTS } from "@/lib/aave-v3/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
-import { isTableLayout, layoutKey } from "@/lib/shared/listing-layout";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
 export const dynamic = "force-dynamic";
@@ -27,24 +26,16 @@ async function AaveV3ListingPage({ searchParams }: { searchParams: Promise<RawSe
   const sp = toURLSearchParams(await searchParams);
   const { filters, page } = ssrDecode(dims, sp, AAVE_V3_LIST_DEFAULTS);
 
-  const table = isTableLayout(sp);
   const initial = await ssrInitial({
     dims,
     defaults: AAVE_V3_LIST_DEFAULTS,
     filters,
     page,
     label: "Aave V3",
-    fetchPage: (baseUrl, signal, headers) =>
-      (table ? fetchAaveV3TablePage : fetchAaveV3Page)(filters, page, baseUrl, signal, headers),
+    fetchPage: (baseUrl, signal, headers) => fetchAaveV3Page(filters, page, baseUrl, signal, headers),
   });
 
-  return (
-    <AaveV3Listing
-      {...initial}
-      initialKey={initial.initialKey && layoutKey(initial.initialKey, table)}
-      initialSearch={sp.toString()}
-    />
-  );
+  return <AaveV3Listing {...initial} initialSearch={sp.toString()} />;
 }
 
 export default AaveV3ListingPage;

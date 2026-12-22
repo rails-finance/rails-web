@@ -94,8 +94,9 @@ export interface ChainTruthListingProps<T, F extends BaseListFilters = BaseListF
   viewKey?: string;
   /** Server-side pagination. Omit for the in-memory tier (renders every item). */
   pagination?: ChainTruthListingPagination;
-  /** Render one row's card body (wrapped in the row Link by the scaffold). */
-  renderCard: (item: T) => ReactNode;
+  /** Render one row's card body (wrapped in the row Link by the scaffold).
+   *  Omit where `renderRows` draws the page. */
+  renderCard?: (item: T) => ReactNode;
   /** The rows drawn as one table, in place of the column of cards. */
   renderRows?: (items: T[]) => ReactNode;
   /** Destination route for a row. */
@@ -268,7 +269,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           panel sets this back, dimmed and inert (FilterSheet). */}
       <div data-filters-results="">
         {loading ? (
-          <ChainTruthListLoadingSkeleton />
+          <ChainTruthListLoadingSkeleton table={renderRows != null} />
         ) : error ? (
           // A real fetch failure, surfaced by the driver only when the config
           // supplies a renderer. Owns its own styling; replaces the row column
@@ -301,7 +302,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
                           navigation hover border off this group. Detail pages render
                           the same cards outside any row Link, so the hover state never
                           fires there. */}
-                      <ListingRowLink href={hrefFor(item)}>{renderCard(item)}</ListingRowLink>
+                      <ListingRowLink href={hrefFor(item)}>{renderCard?.(item)}</ListingRowLink>
                     </div>
                   ))}
                 </div>

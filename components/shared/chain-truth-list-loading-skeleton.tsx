@@ -11,6 +11,8 @@
 // a figure and its USD line, and the counters at the bottom right. Offsets
 // measured on settled Compound V3, Aave V3 and Liquity V2 listings, 24 Nov
 // 2026, at 1440 and 390. No filter row: the shell above draws that.
+// `table`: the rows of a listing drawn as one table (`renderRows`), a hairline
+// under each, 48px from sm and 88px below it.
 
 import { SkeletonBar, SkeletonBlock } from "@/components/shared/skeleton-card";
 import { LozengeRow } from "@/components/shared/detail-body-skeleton";
@@ -50,8 +52,27 @@ const ROW_BARS = (
   </div>
 );
 
-export function ChainTruthListLoadingSkeleton() {
+const TABLE_ROWS = 12;
+
+const TABLE_ROW = (
+  <div className="flex h-[88px] items-center gap-6 border-b border-rb-200 sm:h-12 sm:px-3 dark:border-white/8">
+    <SkeletonBar width="30%" wait={false} className="sm:hidden" />
+    <SkeletonBar width="14%" wait={false} />
+    <SkeletonBar width="16%" wait={false} />
+    <SkeletonBar width="12%" wait={false} />
+  </div>
+);
+
+export function ChainTruthListLoadingSkeleton({ table = false }: { table?: boolean }) {
   const { sizes } = useSkeletonSizes();
+  if (table)
+    return (
+      <div aria-busy="true" data-skel-placeholder="">
+        {Array.from({ length: TABLE_ROWS }, (_, i) => (
+          <div key={i}>{TABLE_ROW}</div>
+        ))}
+      </div>
+    );
   return (
     <div className="flex flex-col gap-3" aria-busy="true">
       {Array.from({ length: ROWS }, (_, i) => (
