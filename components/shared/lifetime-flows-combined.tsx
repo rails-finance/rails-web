@@ -3,20 +3,21 @@
 // The Lifetime flows panel on a position with a series (rails-ops
 // reference/lifetime-flows-scrubber.md). Collapsed, the default, it is the
 // events row with its date and cursor; one button opens the rest above it, in
-// one stacked layout: each side's
-// headline on its own line over its bar (no scale under the bars), the
-// collateral and debt line and the held asset's price chart, its readout a
-// tip at the cursor, drawn as panes of one Lightweight Charts chart
-// (components/shared/lifetime-flows-lw.tsx; "The chart engine"), and the
-// events row; each of the three sections carries its own "?" how-to-read. One
-// time axis and one cursor: a press, a press and drag (mouse, pen and touch
-// alike; hovering moves nothing) or the arrow keys on the chart move it. It stands on the line's points and on every day with events (tapping an
-// event dot jumps to it); what the headlines and the bars state there is
-// `combinedAt` (lib/shared/flows-combined.ts). The charts after the cursor are
-// dimmed. The dashed outline marks where each bar ends today. Before the bars'
-// window opens the bars grey out at the window's first day and say so. Under
-// the events, the cursor's date, which opens the timeline's two buttons (show
-// the timeline to that day, the timeline following the chart); under that the
+// one stacked layout: each side's headline on its own line over its bar (no
+// scale under the bars), the collateral and debt line and the held asset's
+// price chart, its readout a tip at the cursor, drawn as panes of one
+// Lightweight Charts chart (components/shared/lifetime-flows-lw.tsx; "The
+// chart engine"), and the events row. The bars carry one "?" how-to-read, and
+// the events heading one for what is under it. One time axis and one cursor: a
+// press, a press and drag (mouse, pen and touch alike; hovering moves nothing)
+// or the arrow keys on the chart move it. It stands on the line's points and
+// on every day with events (tapping an event dot jumps to it); what the
+// headlines and the bars state there is `combinedAt`
+// (lib/shared/flows-combined.ts). The charts after the cursor are dimmed. The
+// dashed outline marks where each bar ends today. Before the bars' window
+// opens the bars grey out at the window's first day and say so. Under the
+// events, the cursor's date, which opens the timeline's two buttons (show the
+// timeline to that day, the timeline following the chart); under that the
 // steps: the start, the previous and next day with events, today.
 
 import {
