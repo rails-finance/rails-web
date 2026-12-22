@@ -104,6 +104,9 @@ type EventCardMenuProps = {
   txHash?: string | null;
   /** The event page's View in timeline, its top row. */
   timelineHref?: string;
+  /** Beside a pane, whose line holds the rest (event-pane.tsx): the type's
+   *  row alone, and a closed group's way to open. */
+  hideOnly?: boolean;
   /** The event page's rows, under Copy transaction hash. */
   pageRows?: (close: () => void) => ReactNode;
 };
@@ -124,6 +127,7 @@ export function EventCardMenuRows({
   groupShow,
   txHash,
   timelineHref,
+  hideOnly,
   pageRows,
   close,
   closeToTrigger,
@@ -152,7 +156,7 @@ export function EventCardMenuRows({
       />
     );
 
-  const chartRow = chart && (
+  const chartRow = chart && !hideOnly && (
     <ToolsMenuItem
       item="view-chart"
       icon={<LifetimeFlowsIcon size={16} />}
@@ -165,6 +169,7 @@ export function EventCardMenuRows({
     />
   );
 
+  if (hideOnly && !groupShow) return hideTypeRow(close);
   return groupShow ? (
     <>
       {chartRow}

@@ -22,7 +22,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
-import { EventCardMenu } from "@/components/shared/event-card-menu";
+import { EventCardMenu, EventTypeHideContext } from "@/components/shared/event-card-menu";
 import {
   EventPageAside,
   EventPageContext,
@@ -949,8 +949,9 @@ function EventCardView(props: EventCardProps) {
   // An open group's head offers the members' "Group 48 events"
   // (`GroupHideContext`) in place of "Show".
   const headOpen = useContext(GroupHeadOpenContext);
+  const hideType = useContext(EventTypeHideContext);
   const headMenu =
-    !pageMode && !between && (groupMenu || props.slots.event) ? (
+    !pageMode && !between && (groupMenu || (pane && inTimeline ? hideType : props.slots.event)) ? (
       <span
         className="inline-flex items-center"
         data-event-head-menu=""
@@ -964,6 +965,7 @@ function EventCardView(props: EventCardProps) {
           shareHref={groupMenu ? null : shareHref}
           groupShow={headOpen ? undefined : groupMenu}
           txHash={groupMenu ? null : txHash}
+          hideOnly={pane != null && inTimeline}
         />
       </span>
     ) : null;
@@ -1448,17 +1450,17 @@ function EventCardView(props: EventCardProps) {
             {/* The row's stamp, before the ⋮: the event's number (or the
                 boundary's count), its date and time, or its transaction.
                 After the card in the DOM, so the keyboard reaches the header
-                first. Below 640px it stands at the row's right edge,
+                first. Beside a pane the strip's line states them. Below 640px it stands at the row's right edge,
                 level with the first node, above a node with a linked amount
                 (spine-column.tsx, max-sm:z-30), and passes taps through, so a
                 tap on that amount opens its link. */}
-            {!pageMode && (
+            {!pageMode && !(pane && inTimeline) && (
               <div
                 className={`spine-num absolute z-20 max-sm:z-40 max-sm:pointer-events-none ${inTimeline ? "flex" : "hidden sm:flex"}`}
                 data-number-column=""
                 data-spine-col={stamp}
               >
-                {between ? null : stamp === "number" ? (
+                {stamp === "number" ? (
                   (numberSlot ?? numberNode)
                 ) : (
                   // The row's number stays readable on the stamp, for the

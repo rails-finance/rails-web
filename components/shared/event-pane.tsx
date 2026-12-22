@@ -38,13 +38,17 @@ export type PaneTab = "chart" | "flows" | "activity" | "explanation" | "figures"
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot = "filters" | "chart" | "flows" | "activity" | "explanation" | "figures" | "switch" | "foot";
 
-/** The event, or the run's hidden events, at the line: their numbers, and the
- *  transaction and moment of a single event. */
+/** The event, or the run's hidden events, at the line: their numbers and first
+ *  and last moments, and a single event's transaction, moment and page. */
 export interface PanePlace {
   lo: number;
   hi: number;
   tx: string | null;
   ts: number | null;
+  href: string | null;
+  /** Unix seconds. */
+  from: number;
+  to: number;
 }
 
 interface PaneState {

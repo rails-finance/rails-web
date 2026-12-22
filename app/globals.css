@@ -3517,8 +3517,7 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-list] .group-pill-seat > .group-pill {
   left: var(--spine-node-x);
 }
-/* The word on the first flank's line, the row's number at its right end. The
-   place's row is the one in full ink. */
+/* The word on the first flank's line. The place's row is the one in full ink. */
 [data-pane-title] {
   display: flex;
   align-items: flex-start;
@@ -3527,13 +3526,13 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   grid-column: 2;
   min-width: 0;
   padding-top: calc(var(--spine-cell-top) + 4px);
-  padding-right: calc(var(--row-tools-w) + 2.25rem);
+  padding-right: var(--row-tools-w);
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--pane-quiet);
 }
-/* It states no number. */
+/* It has no ⋮. */
 [data-pane-title="between"] {
   padding-right: 0;
 }
@@ -3554,28 +3553,9 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-card]:not([data-pane-at]):hover > [data-pane-title] {
   color: color-mix(in oklab, var(--foreground) 60%, var(--pane-quiet));
 }
-[data-pane-list] [data-pane-card] > .spine-num {
-  position: absolute;
-  grid-row: 1;
-  top: calc(var(--spine-cell-top) + 2px);
-  right: var(--row-tools-w);
-  width: auto;
-  height: 24px;
-  justify-content: flex-end;
-  padding: 0;
-  transform: none;
-  z-index: auto;
-  font-size: 0.75rem;
-}
-[data-pane-list] [data-pane-card] > .spine-num .num-pill {
-  padding-inline: 0;
-}
-[data-pane-card][data-pane-at] > .spine-num .num-pill {
-  color: var(--foreground);
-}
 /* A row off the place reads quietly, its figures too. */
-[data-pane-card]:not([data-pane-at]) > :is(.spine-num, .spine-cell),
-[data-pane-card]:not([data-pane-at]) > :is(.spine-num, .spine-cell) :is(.text-foreground, .num-pill) {
+[data-pane-card]:not([data-pane-at]) > .spine-cell,
+[data-pane-card]:not([data-pane-at]) > .spine-cell .text-foreground {
   color: var(--pane-quiet);
 }
 [data-pane-list] [data-pane-card] .spine-cell .flex-1 {
@@ -3596,14 +3576,13 @@ body:has([data-pane-sheet]) [data-feedback-button] {
     min-width: calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r));
   }
 }
-/* Beside the pane on a narrow page the ⋮ stands under the number, and leaves
+/* Beside the pane on a narrow page the ⋮ stands at the list's edge, and leaves
    the word its room. */
 @media (min-width: 768px) and (max-width: 1023.98px) {
   [data-pane-list] {
-    --row-tools-w: 0rem;
+    --row-tools-w: 1rem;
   }
   [data-pane-list] [data-pane-card] [data-row-tools] {
-    top: calc(var(--card-pad) + var(--spine-cell-top) + 26px);
     right: -0.5rem;
   }
 }

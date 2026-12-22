@@ -1824,14 +1824,23 @@ function ChainTruthTimelineBody({
             : NO_IDS;
       const placeOf = (e: BaseActivityEvent) => {
         const n = tl.eventNumberOf(e);
-        return { lo: n, hi: n, tx: e.txHash || null, ts: e.timestamp };
+        return {
+          lo: n,
+          hi: n,
+          tx: e.txHash || null,
+          ts: e.timestamp,
+          href: shareHrefFor(e.id),
+          from: e.timestamp,
+          to: e.timestamp,
+        };
       };
+      const several = { tx: null, ts: null, href: null, from: bottom, to: top };
       const place =
         row.kind === "event"
           ? placeOf(row.event)
           : row.kind === "run"
-            ? { ...numberSpan(row.events), tx: null, ts: null }
-            : { lo: row.folder.ordinalFirst, hi: row.folder.ordinalFirst + row.folder.count - 1, tx: null, ts: null };
+            ? { ...numberSpan(row.events), ...several }
+            : { lo: row.folder.ordinalFirst, hi: row.folder.ordinalFirst + row.folder.count - 1, ...several };
       if (row.kind === "event")
         return { top, bottom, ids, place, find: () => document.getElementById(`event-${row.event.id}`) };
       const sel =

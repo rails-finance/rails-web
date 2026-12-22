@@ -36,7 +36,17 @@ import {
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
-import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
+import Link from "next/link";
+import {
+  Activity,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
+  SkipBack,
+  SkipForward,
+} from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -749,7 +759,7 @@ export function CombinedFlows({
   // Outside the window the bars hold the window's first day, greyed.
   const barStop = cur.barStop ?? 0;
   const barAssets = useMemo(() => assetsAt(bars, barStop), [bars, barStop]);
-  const btn = `${CTRL_GHOST} ${CTRL_OFF} size-9 shrink-0 rounded-md sm:size-7 pointer-coarse:size-9`;
+  const btn = `${CTRL_GHOST} ${CTRL_OFF} size-9 shrink-0 rounded-md sm:size-7 pointer-coarse:size-9${split ? " max-[359.98px]:w-7 pointer-coarse:max-[359.98px]:w-7" : ""}`;
   const tickHere = !cur.live ? ticks.find((t) => t.day === cur.stop) : undefined;
   // What an open segment panel reads: the date in words and the cursor's
   // steps, so the panel restates its figures as the cursor moves.
@@ -2319,7 +2329,8 @@ function StripMonths({
 
 /** The line under the strip beside a pane (event-pane.tsx), which stands
  *  still while the cursor moves: the date, the event at the reading line by
- *  its number, its time and its transaction, and the steps at the right. On a
+ *  its number, its time, its transaction and its page, and the steps at the
+ *  right. On a
  *  phone the time and the transaction take a second line. */
 function PlaceLine({ word, day, steps }: { word: string; day: number | null; steps: ReactNode }) {
   const at = useEventPaneState((s) => s.at);
@@ -2353,10 +2364,39 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
             {time ?? "00:00"}
           </span>
           {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
+          {at?.href && (
+            <Link
+              href={at.href}
+              className="focus-ring relative inline-flex items-center gap-1 rounded-sm after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] hover:text-foreground"
+              aria-label="Open event page"
+              title="Open event page"
+              data-strip-event-page=""
+            >
+              <span className="hidden lg:inline">Open event page</span>
+              <ArrowUpRight size={14} aria-hidden />
+            </Link>
+          )}
         </div>
       </div>
       {steps}
     </div>
+  );
+}
+
+/** The stretch of the strip a run's hidden events cover, while its row is at
+ *  the line. */
+function PlaceRange({ xClose }: { xClose: (day: number) => number }) {
+  const at = useEventPaneState((s) => s.at);
+  if (!at || at.lo === at.hi) return null;
+  const a = xClose(Math.floor(at.from / 86_400));
+  const b = xClose(Math.floor(at.to / 86_400));
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-y-1 rounded-sm border border-foreground/60 bg-foreground/15"
+      style={{ left: a - 5, width: b - a + 10 }}
+      data-strip-range={`${at.lo}-${at.hi}`}
+    />
   );
 }
 
@@ -2482,6 +2522,7 @@ function PipRow({
               data-flow-pips-elapsed=""
             />
           )}
+          {place && w > 0 && <PlaceRange xClose={xClose} />}
           <div aria-hidden>
             {w > 0 &&
               visiblePips(
