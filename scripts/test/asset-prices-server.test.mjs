@@ -4,7 +4,7 @@
 // fails the build, so the page says the assets were not read. Driven through
 // a stubbed global fetch.
 // Run: npm test
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -12,6 +12,16 @@ import path from "node:path";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOT = pathToFileURL(REPO + "/").href;
+// A stand-in for Next's cache: an answer kept by its key parts, a rejection not kept.
+const moduleOf = (src) => "data:text/javascript," + encodeURIComponent(src);
+const CACHE = moduleOf(`export const unstable_cache = (fn, key, opts) => async () => {
+  const kept = globalThis.__kept;
+  const k = JSON.stringify(key);
+  if (!kept.has(k)) kept.set(k, { value: JSON.stringify(await fn()), revalidate: opts.revalidate });
+  return JSON.parse(kept.get(k).value);
+};`);
+const HEADERS = moduleOf("export const headers = async () => new Headers({ 'x-real-ip': globalThis.__readerIp });");
+globalThis.__kept = new Map();
 const hook = `
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -28,6 +38,8 @@ export async function resolve(spec, ctx, next) {
     }
     return next(url, ctx);
   }
+  if (spec === "next/cache") return { url: ${JSON.stringify(CACHE)}, shortCircuit: true };
+  if (spec === "next/headers") return { url: ${JSON.stringify(HEADERS)}, shortCircuit: true };
   if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   return next(spec, ctx);
 }
@@ -39,6 +51,8 @@ process.env.API_BEARER_TOKEN = "test-token";
 process.env.RAILS_API_URL = API;
 
 const { buildAssetPrices } = await import(ROOT + "lib/api/fetch-asset-prices-server.ts");
+const { fetchAssetRosterServer } = await import(ROOT + "lib/api/fetch-asset-roster-server.ts");
+beforeEach(() => globalThis.__kept.clear());
 const { isShownChain } = await import(ROOT + "lib/shared/chains.ts");
 
 const ETHEREUM = 1;
@@ -132,4 +146,47 @@ test("a shown chain whose daily read fails makes the build reject", async () => 
     new Set([SEPOLIA]),
   );
   await assert.rejects(buildAssetPrices(), /\/api\/prices\/daily failed: 404/);
+});
+
+test("two readers share one build's reads; the first reader's address goes with them and is in no key", async () => {
+  stub([asset(ETHEREUM, "0x" + "a".repeat(40), "AAA", "aave-v3:core:aaa", "0x" + "1".repeat(40))]);
+  const answer = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (input, init) => {
+    sent.push([new URL(String(input)).pathname, init.headers["X-Rails-Reader-IP"], init.cache]);
+    return answer(input);
+  };
+  const first = await buildAssetPrices("203.0.113.7");
+  const second = await buildAssetPrices("198.51.100.9");
+  assert.deepEqual(second, first);
+  assert.deepEqual(sent, [
+    ["/api/prices/assets", "203.0.113.7", "no-store"],
+    ["/api/prices/daily", "203.0.113.7", "no-store"],
+    ["/api/prices/rounds", "203.0.113.7", "no-store"],
+  ]);
+  const kept = [...globalThis.__kept];
+  assert.deepEqual(
+    kept.map(([, v]) => v.revalidate),
+    [3600, 3600, 300],
+  );
+  assert.ok(!kept.some(([k]) => /203\.0\.113|198\.51\.100/.test(k)), "no key names a reader");
+});
+
+test("a token's roster: one read for two readers, and a 404 or a failure is not kept", async () => {
+  const sent = [];
+  let status = 404;
+  globalThis.fetch = async (input, init) => {
+    sent.push(init.headers["X-Rails-Reader-IP"]);
+    return new Response(JSON.stringify({ assets: [] }), { status });
+  };
+  globalThis.__readerIp = "203.0.113.7";
+  assert.equal(await fetchAssetRosterServer("0xab"), null);
+  status = 500;
+  await assert.rejects(fetchAssetRosterServer("0xab"), /\/api\/prices\/assets failed: 500/);
+  assert.equal(globalThis.__kept.size, 0);
+  status = 200;
+  assert.deepEqual(await fetchAssetRosterServer("0xab"), { assets: [] });
+  globalThis.__readerIp = "198.51.100.9";
+  assert.deepEqual(await fetchAssetRosterServer("0xab"), { assets: [] });
+  assert.deepEqual(sent, ["203.0.113.7", "203.0.113.7", "203.0.113.7"]);
 });

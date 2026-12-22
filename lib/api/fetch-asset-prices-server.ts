@@ -7,9 +7,11 @@
 // in the window and its day closes from the window's first day), each line
 // joined above as its page's chart joins it.
 //
+// Every read is shared by all readers (lib/api/shared-read.ts).
+//
 // SERVER-ONLY. Reads `RAILS_API_URL` + `API_BEARER_TOKEN`.
 
-import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { sharedApiRead } from "@/lib/api/shared-read";
 import { dailyPricesFromAnswer, type DailyAnswer } from "@/lib/api/fetch-daily-prices";
 import type { RoundsAnswer } from "@/lib/api/fetch-price-rounds";
 import { dailyStorePriceSeries, joinRounds, roundsOf, type PriceSeries } from "@/lib/shared/price-series";
@@ -28,16 +30,8 @@ const DAILY_REVALIDATE_S = 3600;
 export const ROUNDS_REVALIDATE_S = 300;
 const DAY_MS = 86_400_000;
 
-async function get<T>(path: string, readerIp?: string | null, revalidate = DAILY_REVALIDATE_S): Promise<T> {
-  const RAILS_API_URL = process.env.RAILS_API_URL;
-  if (!RAILS_API_URL) throw new Error("RAILS_API_URL environment variable is not set");
-  const res = await fetch(
-    `${RAILS_API_URL}${path}`,
-    createAuthFetchOptions({ next: { revalidate }, signal: AbortSignal.timeout(TIMEOUT_MS) }, readerIp ?? undefined),
-  );
-  if (!res.ok) throw new Error(`${path.split("?")[0]} failed: ${res.status} ${res.statusText}`);
-  return (await res.json()) as T;
-}
+const get = <T>(path: string, readerIp?: string | null, revalidate = DAILY_REVALIDATE_S): Promise<T> =>
+  sharedApiRead<T>(path, { revalidate, timeoutMs: TIMEOUT_MS, readerIp });
 
 export async function fetchAssetPricesServer(readerIp?: string | null): Promise<AssetPriceList> {
   return (await buildAssetPrices(readerIp)).list;
