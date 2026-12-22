@@ -82,7 +82,8 @@ function forkContext(event: BaseActivityEvent, deployment: LiquityForkDeployment
  *  delegate's fee cut, which Liquity V2 never shows, takes the forks' filter
  *  word (LIQUITY_FORK_OP_LABELS in lib/shared/event-filter-helpers.ts). */
 export function liquityForkL1Label(ctx: ForkContext, noChange = false): string {
-  switch (ctx.eventType) {
+  const op: string = ctx.eventType;
+  switch (op) {
     case "openTrove":
     case "openTroveAndJoinBatch":
       return L1_WORDS.open;
@@ -124,15 +125,20 @@ export function liquityForkL1Label(ctx: ForkContext, noChange = false): string {
       return L1_WORDS.batch_rate;
     case "lowerBatchManagerAnnualFee":
       return FEE_CUT_WORD;
+    default:
+      // An event type the switch does not know reads as itself, as in
+      // liquityL1Label.
+      return op;
   }
 }
 
 /** The delegate's fee cut, as the forks' filter names it. */
 const FEE_CUT_WORD = "Management fee";
 
-/** The event's title: T1's word and the amounts its head states (an open's
- *  and adjust's verbs on each axis, a redemption's cleared debt and reduced
- *  collateral, else what the Trove moved). Also read on the server. */
+/** The event's title: the header label (liquityForkL1Label) and the amounts
+ *  its head states (an open's and adjust's verbs on each axis, a redemption's
+ *  cleared debt and reduced collateral, else what the Trove moved). Also read
+ *  on the server. */
 export function liquityForkEventTitle(event: BaseActivityEvent, deployment: LiquityForkDeployment): EventTitle {
   const ctx = forkContext(event, deployment);
   if (!ctx) return makeEventTitle(event, event.actionLabel, []);
