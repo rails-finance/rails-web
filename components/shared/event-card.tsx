@@ -16,7 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { GroupHeadOpenContext } from "@/components/shared/group-frame";
+import { BetweenRowContext, GroupHeadOpenContext } from "@/components/shared/group-frame";
 import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
@@ -587,7 +587,25 @@ function EventCardView(props: EventCardProps) {
     inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
       ? identity.protocol.id
       : null;
-  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind, props.groupPill);
+  // The row between a run's first and last event (group-frame.tsx): one mark
+  // on the line in the run's tone, and no figures.
+  const between = useContext(BetweenRowContext);
+  const drawn = drawnOf(
+    between
+      ? {
+          ...props.slots,
+          spine: { ...props.slots.spine, tokens: undefined, warningLegs: undefined, rateSpan: undefined },
+        }
+      : props.slots,
+    pageMode,
+    breakdown,
+    inTimeline,
+    discOf,
+    captionCtx?.kind,
+    between
+      ? { words: between.word, tone: props.groupPill?.tone ?? "owner", mark: between.open ? "less" : "more" }
+      : props.groupPill,
+  );
   const {
     iconColumn,
     wordEl,
@@ -673,7 +691,9 @@ function EventCardView(props: EventCardProps) {
   // The opened timeline card's tab (ui-jobs 370): each card keeps its own,
   // opening on the Display preference's default and reset to it when the
   // preference changes.
-  const { figuresFirst, rowStamp } = useTimelineDisplay();
+  const { figuresFirst, rowStamp: chosenStamp } = useTimelineDisplay();
+  // Beside a pane a row states its number; the strip's line has the rest.
+  const rowStamp = pane ? "number" : chosenStamp;
   const [openTab, setOpenTab] = useState<CardTab>(figuresFirst ? "figures" : "explanation");
   useEffect(() => {
     setOpenTab(figuresFirst ? "figures" : "explanation");
@@ -744,6 +764,10 @@ function EventCardView(props: EventCardProps) {
   // segment holds its place on screen.
   const toggleDetail = useCallback(
     (anchor?: HTMLElement | null) => {
+      if (between) {
+        between.toggle();
+        return;
+      }
       if (pane) {
         pane.seekCard(cardId);
         // Where the pane is a sheet, the row raises it.
@@ -765,7 +789,7 @@ function EventCardView(props: EventCardProps) {
       if (!next && phoneOpen?.openId === cardId && el) phoneOpen.toggle(cardId, el);
       if (next || localOpen) setLocal(next);
     },
-    [pane, inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
+    [between, pane, inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
   );
 
   // An event naming a token whose decimals did not load (the timeline provides
@@ -926,7 +950,7 @@ function EventCardView(props: EventCardProps) {
   // (`GroupHideContext`) in place of "Show".
   const headOpen = useContext(GroupHeadOpenContext);
   const headMenu =
-    !pageMode && (groupMenu || props.slots.event) ? (
+    !pageMode && !between && (groupMenu || props.slots.event) ? (
       <span
         className="inline-flex items-center"
         data-event-head-menu=""
@@ -1026,10 +1050,23 @@ function EventCardView(props: EventCardProps) {
     ro.observe(el);
     return () => ro.disconnect();
   });
-  const nameProps = label
-    ? { "aria-label": label }
-    : { "aria-labelledby": legsDrawn ? `${labelId} ${legsId}` : labelId };
+  const nameProps = between
+    ? {
+        "aria-label": `${between.open ? "Hide" : "Show"} events ${between.range[0]} to ${between.range[1]}: ${between.count} ${between.word}`,
+      }
+    : label
+      ? { "aria-label": label }
+      : { "aria-labelledby": legsDrawn ? `${labelId} ${legsId}` : labelId };
   const panelId = `${domId}-card`;
+  // Beside a pane the control says whether its row is the page's place; a
+  // run's middle row opens its events too.
+  const paneProps = pane
+    ? {
+        "aria-expanded": between ? between.open : undefined,
+        "aria-controls": between ? undefined : "event-pane-panel",
+        "aria-current": selected ? ("true" as const) : undefined,
+      }
+    : {};
 
   /* ── Content tiers ──────────────────────────────────────────────── */
   // A timeline row's T1 surface is the desktop header's; under 640px it is the
@@ -1061,9 +1098,7 @@ function EventCardView(props: EventCardProps) {
           {...(showChevron
             ? {
                 ...disclosureProps<HTMLDivElement>(showDetail, panelId, () => toggleDetail(), "role"),
-                ...(pane
-                  ? { "aria-expanded": undefined, "aria-controls": "event-pane-panel", "aria-pressed": selected }
-                  : {}),
+                ...paneProps,
                 ...(inTimeline ? nameProps : {}),
               }
             : {})}
@@ -1252,6 +1287,11 @@ function EventCardView(props: EventCardProps) {
     slot &&
     createPortal(
       <div data-prov-scope={scopeId} data-pane-body={cardId}>
+        {between && (
+          <p className="pt-2 text-xs text-rb-500" data-pane-run="" data-prov-exempt="">
+            Totals for the whole run, events {between.whole[0]} to {between.whole[1]}.
+          </p>
+        )}
         {node ?? <p className="py-6 text-sm text-rb-500">{none}</p>}
       </div>,
       slot,
@@ -1339,9 +1379,7 @@ function EventCardView(props: EventCardProps) {
                   <button
                     data-spine-toggle=""
                     {...disclosureProps<HTMLButtonElement>(showDetail, panelId, () => toggleDetail())}
-                    {...(pane
-                      ? { "aria-expanded": undefined, "aria-controls": "event-pane-panel", "aria-pressed": selected }
-                      : {})}
+                    {...paneProps}
                     {...nameProps}
                     className="absolute inset-0 z-20 min-h-11 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:hidden"
                   />
@@ -1351,7 +1389,11 @@ function EventCardView(props: EventCardProps) {
             {pane && (
               // Beside a pane the row states its word next to its drawing; a
               // group's and a run's is the one its caption opens on.
-              <div data-pane-title="">{wordEl ?? phoneCaption ?? kind}</div>
+              <div data-pane-title={between ? "between" : ""} data-prov-exempt="">
+                {between
+                  ? `${between.open ? "" : "+ "}${between.count.toLocaleString("en-US")} ${between.word}`
+                  : (wordEl ?? phoneCaption ?? kind)}
+              </div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>
               <EventPageContext.Provider value={null}>
@@ -1416,7 +1458,7 @@ function EventCardView(props: EventCardProps) {
                 data-number-column=""
                 data-spine-col={stamp}
               >
-                {stamp === "number" ? (
+                {between ? null : stamp === "number" ? (
                   (numberSlot ?? numberNode)
                 ) : (
                   // The row's number stays readable on the stamp, for the

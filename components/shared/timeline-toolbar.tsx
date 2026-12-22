@@ -17,6 +17,7 @@
 // (`lib/shared/position-link.ts`).
 
 import { RevealTip } from "@/components/shared/reveal-tip";
+import { useEventPane } from "@/components/shared/event-pane";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
@@ -311,15 +312,26 @@ export const PETH_ACCOUNT_LINKS_ITEM: TimelineDisplayItem = {
   label: "Mark pETH account links",
 };
 
+/** The transaction on the strip's line, beside a pane. */
+const PLACE_TX_ITEM: TimelineDisplayItem = { key: "showTxHash", label: "Transaction hash" };
+
 /** The shared display "eye" menu — one FilterDropdown: the row's stamp, then a
  *  chosen subset of the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
  *  copies; callers pass only the flags that have a render path on their cards. */
-export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] }) {
+export function TimelineDisplayMenu({ items: given }: { items: TimelineDisplayItem[] }) {
   const display = useTimelineDisplay();
+  // Beside a pane each row shows its number, and the strip's line the rest
+  // (lifetime-flows-combined.tsx).
+  const pane = useEventPane() != null;
+  const items = pane ? [PLACE_TX_ITEM, ...given] : given;
   const selected = new Set<string>([display.rowStamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
   const options: FilterOption[] = [
-    ...ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" })),
-    ...items.map((it, i) => ({ key: it.key, label: it.label, separatorBefore: i === 0 || it.separatorBefore })),
+    ...(pane ? [] : ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" }))),
+    ...items.map((it, i) => ({
+      key: it.key,
+      label: it.label,
+      separatorBefore: (i === 0 && !pane) || it.separatorBefore,
+    })),
   ];
   return (
     <FilterDropdown
@@ -331,7 +343,7 @@ export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] })
       multi
       minimal
       showLabel
-      triggerTitle="Choose what each timeline row shows"
+      triggerTitle={pane ? "Choose what the timeline shows" : "Choose what each timeline row shows"}
       align="right"
       variant="pill"
       triggerIcon={<DisplaySettingsIcon size={16} />}

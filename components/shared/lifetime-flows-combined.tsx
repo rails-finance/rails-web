@@ -60,7 +60,8 @@ import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries }
 import { viewWord } from "@/lib/utils/format";
 import { bandAt, levelFormulaAt, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { TxHashCell } from "@/components/shared/event-number-pill";
 import {
   assetsAt,
   DAY_MS,
@@ -634,8 +635,9 @@ export function CombinedFlows({
   };
   // The arrows step from event to event (a day's dot on the events row), on
   // every page; forward from the last event reaches today.
-  const stepBack = () => step(eventStep(stepStops, at, -1));
-  const stepOn = () => step(eventStep(stepStops, at, 1));
+  // Beside a pane they go by the list's rows, as its count does.
+  const stepBack = () => (split ? pane.step(-1) : step(eventStep(stepStops, at, -1)));
+  const stepOn = () => (split ? pane.step(1) : step(eventStep(stepStops, at, 1)));
   const committed = stops[Math.min(at, last)];
   const committedEnd = committed
     ? committed.live
@@ -855,7 +857,6 @@ export function CombinedFlows({
       if (line) line.style.left = `${x - 0.5}px`;
       const ground = strip.querySelector<HTMLElement>("[data-flow-pips-elapsed]");
       if (ground) ground.style.width = `${Math.max(0, Math.min(w, x))}px`;
-      place(strip.querySelector<HTMLElement>("[data-flow-cursor-frame]"), x, w, "left");
     }
     const was = drawnDay.current;
     drawnDay.current = day;
@@ -942,7 +943,7 @@ export function CombinedFlows({
         type="button"
         className={btn}
         aria-label={`Jump to opening, ${dayStamp(dayStart(model, 0))}`}
-        onClick={() => step(0)}
+        onClick={() => (split ? pane.step("oldest") : step(0))}
         data-flow-jump="start"
       >
         <SkipBack size={14} aria-hidden />
@@ -1301,7 +1302,9 @@ export function CombinedFlows({
                     ticks={ticks}
                     xClose={stripX}
                     clip={!split && chartAxis != null}
-                    whole={split}
+                    place={
+                      split ? <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} steps={steps} /> : null
+                    }
                     w={split ? w : rowW}
                     today={today}
                     stops={stops}
@@ -2101,9 +2104,16 @@ function Stem({ x, w }: { x: number; w: number }) {
   );
 }
 
+/** The least room a month's name takes over the strip, less on a phone's, and
+ *  a month's before its fifteenth is named too. */
+const MONTH_ROOM = 80;
+const PHONE_MONTH_ROOM = 60;
+const FIFTEENTH_ROOM = 160;
+
 /** The months over the strip where it stands apart from the chart, the
- *  cursor's line running down through them to the row. The fifteenths show
- *  where a month is wide enough. */
+ *  cursor's line running down through them to the row. January reads as its
+ *  year; in a life with no January the first month carries the year. The
+ *  fifteenths show where a month is wide enough. */
 function StripMonths({
   x,
   from,
@@ -2117,41 +2127,83 @@ function StripMonths({
   w: number;
   cx: number;
 }) {
-  const marks: { day: number; word: string; major: boolean }[] = [];
+  const marks: { day: number; x: number; word: string; year: string | null }[] = [];
   const first = new Date(from * DAY_MS);
   const perMonth = w > 0 && to > from ? ((x(to) - x(from)) / (to - from)) * 30 : 0;
   // A long life names every second, third, sixth or twelfth month.
-  const step = [1, 2, 3, 6, 12].find((n) => n * perMonth >= 48) ?? 12;
+  const step = [1, 2, 3, 6, 12].find((n) => n * perMonth >= (w < 480 ? PHONE_MONTH_ROOM : MONTH_ROOM)) ?? 12;
+  const add = (day: number, word: string, year: string | null) => {
+    const at = x(day - 1);
+    if (day > from && at >= 20 && at <= w - 20) marks.push({ day, x: at, word, year });
+  };
   for (let y = first.getUTCFullYear(), m = first.getUTCMonth(); perMonth > 0; m++) {
     const at = Date.UTC(y, m, 1);
     if (at / DAY_MS > to) break;
     const d = new Date(at);
     const month = d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
-    if (d.getUTCMonth() % step === 0)
-      marks.push({
-        day: at / DAY_MS,
-        word: d.getUTCMonth() === 0 && step > 1 ? String(d.getUTCFullYear()) : month,
-        major: true,
-      });
-    if (perMonth >= 110) marks.push({ day: at / DAY_MS + 14, word: `15 ${month}`, major: false });
+    const year = String(d.getUTCFullYear());
+    if (d.getUTCMonth() % step === 0) add(at / DAY_MS, d.getUTCMonth() === 0 ? year : month, year);
+    if (perMonth >= FIFTEENTH_ROOM) add(at / DAY_MS + 14, `15 ${month}`, null);
   }
+  const months = marks.filter((k) => k.year != null);
+  if (months.length > 0 && !months.some((k) => k.word === k.year)) months[0].word += ` ${months[0].year}`;
   return (
-    <div aria-hidden className="relative h-11 text-xs text-rb-500 tabular-nums" data-strip-months="">
-      {marks
-        .map((k) => ({ ...k, x: x(k.day - 1) }))
-        .filter((k) => k.day > from && k.x >= 16 && k.x <= w - 16)
-        .map((k) => (
-          <span
-            key={k.day}
-            className={`absolute top-1 -translate-x-1/2 whitespace-nowrap ${k.major ? "font-semibold" : ""}`}
-            style={{ left: k.x }}
-          >
-            {k.word}
-          </span>
-        ))}
+    <div aria-hidden className="relative h-9 text-xs text-rb-500 tabular-nums" data-strip-months="" data-prov-exempt="">
+      {marks.map((k) => (
+        <span
+          key={k.day}
+          className={`absolute top-1 -translate-x-1/2 whitespace-nowrap ${k.year != null ? "font-semibold" : ""} ${k.word === k.year ? "text-foreground" : ""}`}
+          style={{ left: Math.max(k.word.length > 6 ? 30 : 0, k.x) }}
+        >
+          {k.word}
+        </span>
+      ))}
       {w > 0 && (
         <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: cx - 0.5 }} data-strip-cursor="" />
       )}
+    </div>
+  );
+}
+
+/** The line under the strip beside a pane (event-pane.tsx), which stands
+ *  still while the cursor moves: the date, the event at the reading line by
+ *  its number, its time and its transaction, and the steps at the right. On a
+ *  phone the time and the transaction take a second line. */
+function PlaceLine({ word, day, steps }: { word: string; day: number | null; steps: ReactNode }) {
+  const at = useEventPaneState((s) => s.at);
+  const total = useEventPaneState((s) => s.total);
+  const showTx = useEventPaneState((s) => s.showTx);
+  // Between two rows the date is no event's.
+  const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
+  const n = (v: number) => v.toLocaleString("en-US");
+  return (
+    <div
+      className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9"
+      data-strip-place=""
+      data-prov-exempt=""
+    >
+      <div className="flex min-w-0 flex-col justify-center sm:flex-row sm:items-center sm:gap-x-5">
+        <div className="flex items-center gap-x-3 whitespace-nowrap sm:gap-x-5">
+          <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
+            {word}
+          </span>
+          {at && at.lo > 0 && total > 0 && (
+            <span className="text-rb-500 sm:min-w-[6.5rem]" data-strip-count="">
+              <span className="font-semibold text-foreground">
+                {at.lo === at.hi ? n(at.lo) : `${n(at.lo)}–${n(at.hi)}`}
+              </span>{" "}
+              of {n(total)}
+            </span>
+          )}
+        </div>
+        <div className="flex min-h-4 items-center gap-x-3 whitespace-nowrap text-rb-500 sm:gap-x-5">
+          <span className={`min-w-[2.25rem] ${time ? "" : "invisible"}`} data-strip-time="">
+            {time ?? "00:00"}
+          </span>
+          {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
+        </div>
+      </div>
+      {steps}
     </div>
   );
 }
@@ -2172,7 +2224,7 @@ function PipRow({
   ticks,
   xClose,
   clip,
-  whole = false,
+  place = null,
   w,
   today,
   stops,
@@ -2191,9 +2243,9 @@ function PipRow({
   xClose: (day: number) => number;
   /** The axis pans (Lightweight Charts): a day outside the row is not drawn. */
   clip: boolean;
-  /** The ground up to the cursor stands at today too, for a cursor that
-   *  runs with the list. */
-  whole?: boolean;
+  /** The line under the row beside a pane, in place of the date that moves
+   *  with the cursor. */
+  place?: ReactNode;
   w: number;
   today: number;
   stops: CombinedStop[];
@@ -2269,7 +2321,7 @@ function PipRow({
           {/* No cursor line here: the dots are pressed, and the line stands on
             the charts above. The stretch up to the cursor takes a second
             ground, so the row shows where the scrubber stands. */}
-          {(dim || whole) && w > 0 && (
+          {(dim || place) && w > 0 && (
             <span
               aria-hidden
               // Following the chart, it takes the "Follows chart" button's ground.
@@ -2319,13 +2371,15 @@ function PipRow({
           />
         </div>
         {/* The date's place in the layout, under the row; the frame draws it. */}
-        <div
-          className="mt-2 h-11 sm:h-9"
-          data-flow-cursor-date={date.follow ? "following" : date.byDays ? "cut" : "plain"}
-        />
+        {place ?? (
+          <div
+            className="mt-2 h-11 sm:h-9"
+            data-flow-cursor-date={date.follow ? "following" : date.byDays ? "cut" : "plain"}
+          />
+        )}
         {open && <div style={{ height: EVENTS_H + 1 }} />}
         {/* Over the pips, under the asset list that opens down over it. */}
-        {w > 0 && (
+        {!place && w > 0 && (
           <div
             className="pointer-events-none absolute inset-y-0 z-10"
             style={{ left, width: PAIR_W }}

@@ -3445,6 +3445,7 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   }
 }
 [data-pane-list] {
+  --pane-quiet: var(--color-rb-500);
   --spine-flank-l: 5.5rem;
   --spine-flank-r: 5.5rem;
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
@@ -3453,19 +3454,24 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   /* The last row reaches the line under the strip (pane-scroll.tsx). */
   padding-bottom: var(--pane-tail, 0px);
 }
+.dark [data-pane-list] {
+  --pane-quiet: color-mix(in oklab, var(--color-rb-400) 35%, var(--color-rb-500));
+}
 @media (max-width: 359.98px) {
   [data-pane-list] {
     --spine-flank-l: 4.5rem;
     --spine-flank-r: 4.75rem;
+  }
+  [data-pane-title] > span[style*="width: 10px"] {
+    display: none;
   }
 }
 @media (min-width: 640px) {
   [data-pane-list] {
     --row-tools-w: 2.5rem;
   }
-  /* The ⋮ on the word's line, clear of the stamp under it. */
   [data-pane-list] [data-pane-card] [data-row-tools] {
-    top: calc(var(--card-pad) + 7px);
+    top: calc(var(--card-pad) + var(--spine-cell-top) + 2px);
   }
 }
 @media (min-width: 1280px) {
@@ -3479,13 +3485,6 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   border-radius: 1rem;
   outline: 2px solid transparent;
   outline-offset: -2px;
-  transition: outline-color 120ms;
-}
-[data-pane-list] [data-pane-card]:hover {
-  outline-color: var(--edge-raised);
-}
-[data-pane-list] [data-pane-card][data-pane-at] {
-  outline-color: color-mix(in oklab, var(--color-blue-500) 55%, transparent);
 }
 [data-pane-list] [data-spine-toggle] {
   outline: none;
@@ -3518,8 +3517,8 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-list] .group-pill-seat > .group-pill {
   left: var(--spine-node-x);
 }
-/* The word and the stamp under it, centred on the first flank's line, or from
-   1280px on that line, the stamp at the row's right end. */
+/* The word on the first flank's line, the row's number at its right end. The
+   place's row is the one in full ink. */
 [data-pane-title] {
   display: flex;
   align-items: flex-start;
@@ -3527,12 +3526,20 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   grid-row: 1;
   grid-column: 2;
   min-width: 0;
-  padding-top: 9px;
-  padding-right: var(--row-tools-w);
+  padding-top: calc(var(--spine-cell-top) + 4px);
+  padding-right: calc(var(--row-tools-w) + 2.25rem);
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
-  color: var(--color-rb-500);
+  color: var(--pane-quiet);
+}
+/* It states no number. */
+[data-pane-title="between"] {
+  padding-right: 0;
+}
+/* The spine carries the tone; the word's ink says which row is the place. */
+[data-pane-title] [data-t1-word] {
+  color: inherit;
 }
 /* An actor's badge, on the word's first line. */
 [data-pane-title] > span[style*="width: 10px"] {
@@ -3541,46 +3548,63 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-title] :is([data-caption-sep], [data-caption-tail]) {
   display: none;
 }
-[data-pane-card][data-pane-at] > [data-pane-title],
-[data-pane-card][data-pane-at] > [data-pane-title] [data-t1-word].text-rb-500 {
+[data-pane-card][data-pane-at] > [data-pane-title] {
   color: var(--foreground);
 }
+[data-pane-card]:not([data-pane-at]):hover > [data-pane-title] {
+  color: color-mix(in oklab, var(--foreground) 60%, var(--pane-quiet));
+}
 [data-pane-list] [data-pane-card] > .spine-num {
-  position: static;
-  grid-row: 2;
-  grid-column: 2;
+  position: absolute;
+  grid-row: 1;
+  top: calc(var(--spine-cell-top) + 2px);
+  right: var(--row-tools-w);
   width: auto;
-  height: auto;
-  justify-content: flex-start;
+  height: 24px;
+  justify-content: flex-end;
   padding: 0;
   transform: none;
   z-index: auto;
   font-size: 0.75rem;
 }
-/* The stamp reads as quietly as the word; both light on the place's row. */
-[data-pane-card]:not([data-pane-at]) > .spine-num .text-foreground {
-  color: var(--color-rb-500);
+[data-pane-list] [data-pane-card] > .spine-num .num-pill {
+  padding-inline: 0;
+}
+[data-pane-card][data-pane-at] > .spine-num .num-pill {
+  color: var(--foreground);
+}
+/* A row off the place reads quietly, its figures too. */
+[data-pane-card]:not([data-pane-at]) > :is(.spine-num, .spine-cell),
+[data-pane-card]:not([data-pane-at]) > :is(.spine-num, .spine-cell) :is(.text-foreground, .num-pill) {
+  color: var(--pane-quiet);
 }
 [data-pane-list] [data-pane-card] .spine-cell .flex-1 {
   min-height: 0;
 }
-[data-pane-list] [data-pane-card] > .spine-num .num-pill {
-  padding-inline: 0;
+/* A row that is no event (the cooldown, a market note) centres its drawing
+   and its caption on the line's x. */
+@media (max-width: 639.98px) {
+  [data-pane-list] .spine-row.spine-seg:not([data-pane-card]) > .spine-cell,
+  [data-pane-list] .spine-row.spine-seg:not([data-pane-card]) > .spine-content > .spine-t1 {
+    width: calc(2 * var(--spine-node-x));
+    justify-self: start;
+    padding-right: 0;
+  }
 }
-@media (min-width: 1280px) {
-  [data-pane-title] {
-    padding-top: calc(var(--spine-cell-top) + 4px);
-    padding-right: calc(var(--row-tools-w) + var(--col-stamp-w, var(--col-num-w)) + 0.5rem);
+@media (min-width: 640px) {
+  [data-pane-list] .spine-row.spine-seg:not([data-pane-card]) > .spine-cell {
+    min-width: calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r));
+  }
+}
+/* Beside the pane on a narrow page the ⋮ stands under the number, and leaves
+   the word its room. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  [data-pane-list] {
+    --row-tools-w: 0rem;
   }
   [data-pane-list] [data-pane-card] [data-row-tools] {
-    top: calc(var(--card-pad) + var(--spine-cell-top) + 2px);
-  }
-  [data-pane-list] [data-pane-card] > .spine-num {
-    position: absolute;
-    grid-row: 1;
-    top: calc(var(--spine-cell-top) + 2px);
-    right: var(--row-tools-w);
-    height: 24px;
+    top: calc(var(--card-pad) + var(--spine-cell-top) + 26px);
+    right: -0.5rem;
   }
 }
 [data-pane-list] [data-pane-card].evt-row.spine-seg > .spine-content > .spine-t1 {
@@ -3597,6 +3621,7 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   display: none;
 }
 /* The rows' dividers, from the word's x. */
+[data-pane-list] [data-group-members] > [data-event-id],
 [data-pane-list]
   [data-filters-results]
   > div
@@ -3604,6 +3629,7 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   ~ :is([data-row-at], [data-note-gap]:has(.spine-row)) {
   position: relative;
 }
+[data-pane-list] [data-group-members] > [data-event-id]::before,
 [data-pane-list]
   [data-filters-results]
   > div

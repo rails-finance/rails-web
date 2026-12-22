@@ -38,6 +38,15 @@ export type PaneTab = "chart" | "flows" | "activity" | "explanation" | "figures"
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot = "filters" | "chart" | "flows" | "activity" | "explanation" | "figures" | "switch" | "foot";
 
+/** The event, or the run's hidden events, at the line: their numbers, and the
+ *  transaction and moment of a single event. */
+export interface PanePlace {
+  lo: number;
+  hi: number;
+  tx: string | null;
+  ts: number | null;
+}
+
 interface PaneState {
   /** Beside the timeline, or a sheet at the foot of the screen. */
   place: "side" | "sheet";
@@ -50,6 +59,12 @@ interface PaneState {
   tx: string | null;
   /** The events at the place: the row's, a run's all of them. */
   events: readonly string[];
+  /** The row at the line, set as it is reached. */
+  at: PanePlace | null;
+  /** How many events the timeline holds. */
+  total: number;
+  /** Whether the strip's line states the transaction (Display). */
+  showTx: boolean;
   /** The Activity tab's word ("Redemptions"), where the page has a series. */
   activity: string | null;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -73,6 +88,9 @@ export interface EventPane {
   seek: (day: number | null, how: "drag" | "scroll") => void;
   /** Scrolls a card to the line. */
   seekCard: (id: string) => void;
+  /** Scrolls the next older (-1) or newer (1) row to the line, or the
+   *  oldest. */
+  step: (dir: -1 | 1 | "oldest") => void;
   get: () => PaneState;
   set: (patch: Partial<PaneState>) => void;
   subscribe: (fn: () => void) => () => void;
@@ -86,6 +104,9 @@ function createPane(): EventPane {
     card: null,
     tx: null,
     events: [],
+    at: null,
+    total: 0,
+    showTx: true,
     activity: null,
     slots: {},
   };
@@ -105,6 +126,7 @@ function createPane(): EventPane {
     },
     seek: () => {},
     seekCard: () => {},
+    step: () => {},
     get: () => state,
     set: (patch) => {
       if ((Object.keys(patch) as (keyof PaneState)[]).every((k) => state[k] === patch[k])) return;
