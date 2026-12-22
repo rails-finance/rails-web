@@ -1036,7 +1036,7 @@ body {
     .spine-cols {
       position: absolute;
       top: 36px;
-      right: var(--row-tools-w);
+      right: calc(var(--row-tools-w) + 4px);
       display: flex;
       align-items: center;
       gap: var(--col-gap);
