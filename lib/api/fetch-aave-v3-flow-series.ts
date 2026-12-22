@@ -79,10 +79,11 @@ export function fetchAaveV3FlowSeries(p: {
 
 /** GET one family's Lifetime series: `path` is the series hop
  *  ("/api/spark/flows/series"; lib/api/flow-bin-series-route.ts). In the
- *  browser each URL is read once for the life of the tab: the panel asks
- *  again whenever the page hands it a new timeline, and that ask waits on the
- *  first request or takes its answer. A caller's abort drops only its own
- *  wait. A failed read is not kept. */
+ *  browser the panel asks again whenever the page hands it a new timeline:
+ *  that ask waits on a request in flight for the same URL, or takes an
+ *  answer that settled under BIN_SERIES_KEEP_MS ago. A series runs to the
+ *  latest indexed day, so an older answer is read again. A caller's abort
+ *  drops only its own wait. A failed read is not kept. */
 export async function fetchFlowBinSeries(
   path: string,
   params: Record<string, string>,
@@ -91,18 +92,31 @@ export async function fetchFlowBinSeries(
 ): Promise<FlowBinSeries> {
   const url = `${path}?${new URLSearchParams({ ...params, bin }).toString()}`;
   if (typeof window === "undefined") return readFlowBinSeries(url, path, signal);
-  let shared = binSeriesRead.get(url);
+  const kept = binSeriesRead.get(url);
+  let shared = kept && (kept.settledAt == null || Date.now() - kept.settledAt < BIN_SERIES_KEEP_MS) ? kept.read : null;
   if (!shared) {
-    shared = readFlowBinSeries(url, path);
-    binSeriesRead.set(url, shared);
-    shared.catch(() => binSeriesRead.delete(url));
+    const entry: { read: Promise<FlowBinSeries>; settledAt: number | null } = {
+      read: readFlowBinSeries(url, path),
+      settledAt: null,
+    };
+    binSeriesRead.set(url, entry);
+    entry.read.then(
+      () => {
+        entry.settledAt = Date.now();
+      },
+      () => {
+        if (binSeriesRead.get(url) === entry) binSeriesRead.delete(url);
+      },
+    );
+    shared = entry.read;
   }
   const series = await shared;
   if (signal?.aborted) throw new DOMException("The read was aborted.", "AbortError");
   return series;
 }
 
-const binSeriesRead = new Map<string, Promise<FlowBinSeries>>();
+const BIN_SERIES_KEEP_MS = 60_000;
+const binSeriesRead = new Map<string, { read: Promise<FlowBinSeries>; settledAt: number | null }>();
 
 async function readFlowBinSeries(url: string, path: string, signal?: AbortSignal): Promise<FlowBinSeries> {
   const res = await fetch(url, { signal });
