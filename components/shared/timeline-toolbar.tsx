@@ -354,6 +354,9 @@ export interface TimelineToolbarProps {
   displayItems: TimelineDisplayItem[];
   /** Optional left-side eyebrow (e.g. "replayed from chain"). */
   leading?: React.ReactNode;
+  /** One line for a docked bar (event-pane.tsx): the display controls close
+   *  the pill row, and the filters open over what stands under it. */
+  oneRow?: boolean;
   /** A control beside Display, before it (the "Sync to chart" button). */
   beforeDisplay?: React.ReactNode;
   /** The 30-day projection's switch (ui-jobs 733), between beforeDisplay and
@@ -572,6 +575,7 @@ export function TimelineToolbar({
   tl,
   displayItems,
   leading,
+  oneRow = false,
   beforeDisplay,
   projection,
   countDraft,
@@ -740,7 +744,7 @@ export function TimelineToolbar({
     <div ref={stripRef} className="relative space-y-3" data-anatomy="L1" {...ctrlWaking(hydrated)}>
       {/* The heading line (Miles, 18 Nov 2026): the leading words inset
           CARD_INSET_START at the left, the display controls at the right. */}
-      {(leading != null || displayControls) && (
+      {!oneRow && (leading != null || displayControls) && (
         <div className="flex items-center gap-2">
           <div className={`min-w-0 ${CARD_INSET_START}`} data-anatomy="L1.1">
             {leading}
@@ -851,7 +855,16 @@ export function TimelineToolbar({
             )}
             <span className="min-w-0 sm:ml-auto">{countNode}</span>
           </div>
-          <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />
+          {oneRow && displayControls}
+          <div
+            ref={setSheetSlot}
+            className={
+              oneRow
+                ? "absolute inset-x-0 top-full z-40 max-h-[calc(100vh-var(--header-compact-h,0px)-4rem)] overflow-y-auto rounded-xl bg-background shadow-lg empty:hidden"
+                : "basis-full empty:hidden"
+            }
+            data-filter-sheet-slot=""
+          />
         </div>
       )}
 

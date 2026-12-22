@@ -5,7 +5,10 @@
 // Liquity V2). From `PANE_QUERY` the timeline stands at the left and one pane
 // at the right, its tabs all about the row at the reading line, just under
 // the docked strip (pane-scroll.tsx): the
-// chart at that day, and the selected event's explanation, figures and map.
+// chart at that day, the flows' bars there, the protocol's activity on the
+// same axis, and the selected event's explanation, figures and place on the
+// map. The timeline's filters stand over the strip and dock with it, since
+// they narrow both.
 // The selected row hands its body to the pane (event-card.tsx); the Lifetime
 // flows panel draws its strip in place and hands its bars and charts to the
 // pane (lifetime-flows-combined.tsx). Below that width, and on a page with no
@@ -27,9 +30,9 @@ import { CardTabStrip } from "@/components/shared/info-disclosure";
 
 const PANE_QUERY = "(min-width: 1024px)";
 
-export type PaneTab = "chart" | "explanation" | "figures" | "map";
+export type PaneTab = "chart" | "flows" | "activity" | "explanation" | "figures" | "map";
 /** Where a part of the pane is drawn, by portal. */
-export type PaneSlot = "chart" | "explanation" | "figures" | "switch" | "foot";
+export type PaneSlot = "filters" | "chart" | "flows" | "activity" | "explanation" | "figures" | "switch" | "foot";
 
 interface PaneState {
   tab: PaneTab;
@@ -37,6 +40,10 @@ interface PaneState {
    *  transaction (null for a group, which holds several). */
   card: string | null;
   tx: string | null;
+  /** The events at the place: the row's, a run's all of them. */
+  events: readonly string[];
+  /** The Activity tab's word ("Redemptions"), where the page has a series. */
+  activity: string | null;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
 }
 
@@ -64,7 +71,7 @@ export interface EventPane {
 }
 
 function createPane(): EventPane {
-  let state: PaneState = { tab: "chart", card: null, tx: null, slots: {} };
+  let state: PaneState = { tab: "chart", card: null, tx: null, events: [], activity: null, slots: {} };
   const subs = new Set<() => void>();
   let glide: PaneGlide = { day: null, by: "scroll" };
   const gliders = new Set<() => void>();
@@ -144,6 +151,7 @@ export function PaneStrip({ children }: { children: ReactNode }) {
       {/* Where the strip stands before it docks (pane-scroll.tsx). */}
       {docks && <div data-pane-dock="" />}
       <div ref={ref} {...(docks ? { "data-pane-strip": "" } : {})}>
+        {pane && <Slot name="filters" pane={pane} />}
         {children}
       </div>
     </>
@@ -152,14 +160,17 @@ export function PaneStrip({ children }: { children: ReactNode }) {
 
 const TABS: { key: PaneTab; label: string }[] = [
   { key: "chart", label: "Chart" },
+  { key: "flows", label: "Flows" },
+  { key: "activity", label: "Activity" },
   { key: "explanation", label: "Explanation" },
   { key: "figures", label: "Figures" },
   { key: "map", label: "Map" },
 ];
 
 /** The timeline beside its pane; the timeline alone where there is none.
- *  `map` draws a transaction's map, and is left out where maps are held. */
-export function PaneSplit({ children, map }: { children: ReactNode; map?: (tx: string) => ReactNode }) {
+ *  `map` draws the place's events on the position's map
+ *  (`useEventPaneState`), and is left out where maps are held. */
+export function PaneSplit({ children, map }: { children: ReactNode; map?: ReactNode }) {
   const pane = useEventPane();
   return (
     <div className={pane ? "grid grid-cols-2 items-start gap-x-10" : undefined}>
@@ -171,11 +182,18 @@ export function PaneSplit({ children, map }: { children: ReactNode; map?: (tx: s
   );
 }
 
-function Pane({ pane, map }: { pane: EventPane; map?: (tx: string) => ReactNode }) {
+function Pane({ pane, map }: { pane: EventPane; map?: ReactNode }) {
   const tab = useEventPaneState((s) => s.tab);
-  const tx = useEventPaneState((s) => s.tx);
   const card = useEventPaneState((s) => s.card);
-  const tabs = useMemo(() => (map ? TABS : TABS.filter((t) => t.key !== "map")), [map]);
+  const activity = useEventPaneState((s) => s.activity);
+  const hasMap = map != null;
+  const tabs = useMemo(
+    () =>
+      TABS.filter((t) => (t.key !== "map" || hasMap) && (t.key !== "activity" || activity != null)).map((t) =>
+        t.key === "activity" ? { ...t, label: activity! } : t,
+      ),
+    [hasMap, activity],
+  );
   const box = useRef<HTMLDivElement>(null);
   // A new place or tab opens at its top.
   useEffect(() => {
@@ -193,21 +211,22 @@ function Pane({ pane, map }: { pane: EventPane; map?: (tx: string) => ReactNode 
         end={<Slot name="switch" pane={pane} hidden={show("figures")} />}
       />
       <div id="event-pane-panel" role="tabpanel" aria-labelledby={`event-pane-tab-${tab}`} className="pt-2">
-        <div hidden={show("chart")}>
+        {/* The activity chart runs on this chart's axis, so under its tab
+            the chart stays laid out, unseen. */}
+        <div
+          hidden={tab !== "activity" && show("chart")}
+          {...(tab === "activity" ? { inert: true, className: "invisible h-0 overflow-hidden" } : {})}
+        >
           <Slot name="chart" pane={pane} />
+        </div>
+        <Slot name="activity" pane={pane} hidden={show("activity")} />
+        <div hidden={show("flows")}>
+          <Slot name="flows" pane={pane} />
           <Slot name="foot" pane={pane} />
         </div>
         <Slot name="explanation" pane={pane} hidden={show("explanation")} />
         <Slot name="figures" pane={pane} hidden={show("figures")} />
-        {tab === "map" &&
-          map &&
-          (tx ? (
-            map(tx)
-          ) : (
-            <p className="py-6 text-sm text-rb-500">
-              A group holds several transactions. Open it and select one event.
-            </p>
-          ))}
+        {tab === "map" && map}
       </div>
     </div>
   );

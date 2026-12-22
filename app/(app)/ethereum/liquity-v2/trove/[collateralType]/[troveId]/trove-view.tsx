@@ -135,6 +135,8 @@ export interface TroveViewProps {
   mapHref?: string | null;
   /** Whether the pane's Map tab stands. */
   paneMaps?: boolean;
+  /** The map fixture a fixture page's Map tab reads. */
+  mapFixture?: string | null;
   /** The full page's address, for the first view's "every event" button. */
   detailHref?: string;
 }
@@ -161,6 +163,7 @@ export default function TroveView({
   readBlock = null,
   mapHref = null,
   paneMaps = false,
+  mapFixture = null,
   detailHref = "",
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
@@ -840,9 +843,15 @@ export default function TroveView({
         // The overview draws no map row here: the pane has the map.
         overview={overview(<></>)}
         paneMap={
-          paneMaps && effectiveOwner
-            ? (tx) => <LiquityPaneMap address={effectiveOwner} tx={tx} branch={collateralType.toLowerCase()} />
-            : undefined
+          paneMaps && effectiveOwner ? (
+            <LiquityPaneMap
+              owner={effectiveOwner}
+              branch={collateralType.toLowerCase()}
+              troveId={troveId}
+              fixture={mapFixture}
+              events={lineEvents}
+            />
+          ) : undefined
         }
         historyNotice={tailFailed ? <IndexNotice className="" onRetry={() => void loadData()} /> : undefined}
         timelineNotice={

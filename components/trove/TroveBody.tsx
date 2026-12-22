@@ -17,7 +17,7 @@ import type { OraclePricesData } from "@/types/api/oracle";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCollSurplusClaimEvent, isLiquityEvent } from "@/lib/shared/types/event-shape";
 import type { DayObs } from "@/lib/shared/price-series";
-import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
 import type { TimelineLoadOlder } from "@/lib/shared/timeline-size";
@@ -214,8 +214,8 @@ export interface TroveBodyProps {
   /** The position overview, in the card's place: the strip then docks under
    *  the header and the timeline stands beside a tabbed pane. */
   overview?: ReactNode;
-  /** An event's map for the pane's Map tab; none where maps are held. */
-  paneMap?: (tx: string) => ReactNode;
+  /** The Trove's map for the pane's Map tab; none where maps are held. */
+  paneMap?: ReactNode;
 }
 
 export function TroveBody({
@@ -319,6 +319,24 @@ export function TroveBody({
     batched: trove.batch?.isMember === true,
   });
 
+  // The strip marks what the timeline's filters leave.
+  const { isFiltered, displayedEvents } = tl;
+  const marks = useMemo(() => {
+    if (!overview || !isFiltered || !flowTimeline) return null;
+    const left = liquityFlowTimeline(flowEvents, {
+      collSymbol,
+      debtSymbol,
+      surplusClaimed,
+      now,
+      live: null,
+      only: new Set(displayedEvents.map((e) => e.id)),
+    });
+    const m = left && left.days.length > 0 ? buildFlowModel(left) : null;
+    return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
+    // `overview` is a node the page makes each render: whether there is one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overview != null, isFiltered, displayedEvents, flowTimeline, flowEvents, collSymbol, debtSymbol, surplusClaimed]);
+
   const body = (
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
@@ -358,7 +376,7 @@ export function TroveBody({
         {economics && (
           <PaneStrip>
             <LifetimeFlowsPanel
-              scrubber={flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} /> : null}
+              scrubber={flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} marks={marks} /> : null}
               read={flowsRead}
               explanation={
                 <LiquityFlowsExplanation

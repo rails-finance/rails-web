@@ -25,6 +25,8 @@ export interface RowAnchor {
   /** The row's newest and oldest second. */
   top: number;
   bottom: number;
+  /** The row's events. */
+  ids: readonly string[];
   /** An open group's members, by event id. */
   times?: Map<string, number>;
   find: () => HTMLElement | null;
@@ -45,6 +47,7 @@ export function usePaneScroll<R>({
   const live = useRef({ rows, rowAnchor, drawn, draw });
   live.current = { rows, rowAnchor, drawn, draw };
   const remeasure = useRef<() => void>(() => {});
+  const hold = useRef<() => void>(() => {});
   const on = pane != null && rows.length > 0;
 
   useEffect(() => {
@@ -52,6 +55,7 @@ export function usePaneScroll<R>({
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let map: PaneMap | null = null;
     let cards: HTMLElement[] = [];
+    let events: (readonly string[])[] = [];
     let offset = 0;
     let at: HTMLElement | null = null;
     let lead: "scroll" | "drag" = "scroll";
@@ -74,6 +78,7 @@ export function usePaneScroll<R>({
       offset = stick + strip.offsetHeight + LINE;
       const found: PaneRow[] = [];
       cards = [];
+      events = [];
       const { rows, rowAnchor, drawn } = live.current;
       for (const row of rows.slice(0, drawn)) {
         const a = rowAnchor(row);
@@ -84,6 +89,7 @@ export function usePaneScroll<R>({
           const id = i > 0 ? c.closest<HTMLElement>("[data-event-id]")?.dataset.eventId : undefined;
           const ts = id != null ? a.times?.get(id) : undefined;
           cards.push(c);
+          events.push(id != null ? [id] : a.ids);
           found.push({
             y: c.getBoundingClientRect().top + y,
             top: utcDay(ts ?? a.top),
@@ -93,6 +99,24 @@ export function usePaneScroll<R>({
       }
       const y0 = dock.getBoundingClientRect().top + y - stick + offset;
       map = paneMap(y0, utcDay(Date.now() / 1000), found);
+      tail(found.at(-1)?.y);
+    };
+
+    /** The room under the list that lets its last row reach the line, what
+     *  stands below on the page counted towards it, with the pane whole
+     *  beside that row: the grid's end would push it up under the strip. */
+    const tail = (last: number | undefined) => {
+      const list = document.querySelector<HTMLElement>("[data-pane-list]");
+      const grid = list?.parentElement;
+      if (!list || !grid || last == null) return;
+      const y = window.scrollY;
+      const had = parseFloat(getComputedStyle(list).paddingBottom) || 0;
+      const below = document.documentElement.scrollHeight - (grid.getBoundingClientRect().bottom + y);
+      const ends = list.getBoundingClientRect().bottom + y - had;
+      const pane = grid.querySelector<HTMLElement>("[data-event-pane]")?.offsetHeight ?? 0;
+      const reach = last - offset + window.innerHeight - below;
+      const want = Math.max(0, Math.ceil(Math.max(reach, last - LINE + pane) - ends));
+      if (Math.abs(want - had) >= 1) list.style.setProperty("--pane-tail", `${want}px`);
     };
 
     const mark = (row: number) => {
@@ -104,7 +128,8 @@ export function usePaneScroll<R>({
       }
       window.clearTimeout(rest);
       const id = next?.dataset.paneCard;
-      if (id && pane.get().card !== id) rest = window.setTimeout(() => pane.set({ card: id }), REST_MS);
+      if (id && pane.get().card !== id)
+        rest = window.setTimeout(() => pane.set({ card: id, events: events[row] ?? [] }), REST_MS);
     };
 
     const read = () => {
@@ -167,7 +192,13 @@ export function usePaneScroll<R>({
       goTo(map.rows[i].y, true);
     };
 
+    // The list's rows changed (a filter): the page keeps its date.
+    hold.current = () => {
+      const { day } = pane.glide();
+      if (day != null && lead === "scroll") wanted = day;
+    };
     remeasure.current = () => {
+      if (wanted != null && !reach(wanted)) return;
       measure();
       if (wanted != null && map) {
         const to = paneY(map, wanted);
@@ -211,10 +242,12 @@ export function usePaneScroll<R>({
 
     remeasure.current();
     const ro = new ResizeObserver(() => remeasure.current());
-    for (const sel of ["[data-pane-list]", "[data-pane-strip]", "body"]) {
+    for (const sel of ["[data-pane-list]", "[data-event-pane]", "[data-pane-strip]", "body"]) {
       const el = document.querySelector(sel);
       if (el) ro.observe(el);
     }
+    const onResize = () => remeasure.current();
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", take, { passive: true });
     window.addEventListener("touchstart", take, { passive: true });
@@ -227,6 +260,7 @@ export function usePaneScroll<R>({
       window.clearTimeout(rest);
       window.clearTimeout(quiet);
       ro.disconnect();
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", take);
       window.removeEventListener("touchstart", take);
@@ -237,10 +271,16 @@ export function usePaneScroll<R>({
       at?.removeAttribute("data-pane-at");
       pane.seek = () => {};
       pane.seekCard = () => {};
+      // A list with no rows holds no place: the page is at today.
+      pane.setGlide(null, "scroll");
+      pane.set({ card: null, tx: null, events: [] });
     };
   }, [pane, on]);
 
   // A filter or a new batch of rows is a new list.
+  useLayoutEffect(() => {
+    if (on) hold.current();
+  }, [on, rows]);
   useLayoutEffect(() => {
     if (on) remeasure.current();
   }, [on, rows, drawn]);

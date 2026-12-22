@@ -472,6 +472,9 @@ export const FlowsCompactContext = createContext<{
 const EDGE_PX = 20;
 const dayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
 
+/** A day the events row marks, as the model's ticks with an absolute UTC day. */
+export type StripMark = FlowModel["ticks"][number];
+
 export interface CombinedFlowsProps {
   /** The whole life's model: the headlines and the line. */
   model: FlowModel;
@@ -493,6 +496,8 @@ export interface CombinedFlowsProps {
    *  (`FlowTimeline.chartAlone`, a Liquity V2 redeemer). The charts stay
    *  shown. */
   chartAlone?: boolean;
+  /** The days marked where the timeline's filters narrow them, beside a pane. */
+  marks?: readonly StripMark[] | null;
   /** The plain bars at a stop of `bars` (the scrubber's); `atLive` is the
    *  last stop, where no outline of today's length is drawn. */
   renderBars: (barStop: number, when: string, isLive: boolean, atLive: boolean) => ReactNode;
@@ -508,6 +513,7 @@ export function CombinedFlows({
   failed,
   priceOnly = false,
   chartAlone = false,
+  marks: shownMarks = null,
   renderBars,
 }: CombinedFlowsProps) {
   // A cut restored from the address bar puts the cursor on its day, which
@@ -557,6 +563,27 @@ export function CombinedFlows({
   };
   const step = (i: number) => (split ? pane.seek(paneDay(i), "scroll") : go(i));
   const paneSlot = useEventPaneState((s) => s.slots.chart);
+  const flowsSlot = useEventPaneState((s) => s.slots.flows);
+  const activitySlot = useEventPaneState((s) => s.slots.activity);
+  // The protocol's activity has a tab of its own beside a pane, named by
+  // what it counts.
+  const activityWord = split && model.activity ? model.activity.noun[1] : null;
+  useEffect(() => {
+    if (!pane) return;
+    pane.set({ activity: activityWord && activityWord[0].toUpperCase() + activityWord.slice(1) });
+    return () => pane.set({ activity: null });
+  }, [pane, activityWord]);
+  // The days the events row marks: the timeline's filters narrow them beside
+  // a pane, and the steps go by them.
+  const ticks = useMemo(
+    () => (split && shownMarks ? shownMarks.map((t) => ({ ...t, day: t.day - startDay })) : model.ticks),
+    [split, shownMarks, model.ticks, startDay],
+  );
+  const stepStops = useMemo(() => {
+    if (!split || !shownMarks) return stops;
+    const days = new Set(ticks.map((t) => t.day));
+    return stops.map((s) => (s.event === days.has(s.stop) ? s : { ...s, event: days.has(s.stop) }));
+  }, [split, shownMarks, ticks, stops]);
   const paneTab = useEventPaneState((s) => s.tab);
   const compact = chartAlone || split ? false : compactView;
   const [lwAxis, setLwAxis] = useState<FlowsLwAxis | null>(null);
@@ -607,8 +634,8 @@ export function CombinedFlows({
   };
   // The arrows step from event to event (a day's dot on the events row), on
   // every page; forward from the last event reaches today.
-  const stepBack = () => step(eventStep(stops, at, -1));
-  const stepOn = () => step(eventStep(stops, at, 1));
+  const stepBack = () => step(eventStep(stepStops, at, -1));
+  const stepOn = () => step(eventStep(stepStops, at, 1));
   const committed = stops[Math.min(at, last)];
   const committedEnd = committed
     ? committed.live
@@ -721,7 +748,7 @@ export function CombinedFlows({
   const barStop = cur.barStop ?? 0;
   const barAssets = useMemo(() => assetsAt(bars, barStop), [bars, barStop]);
   const btn = `${CTRL_GHOST} ${CTRL_OFF} size-9 shrink-0 rounded-md sm:size-7 pointer-coarse:size-9`;
-  const tickHere = cur.event && !cur.live ? model.ticks.find((t) => t.day === cur.stop) : undefined;
+  const tickHere = !cur.live ? ticks.find((t) => t.day === cur.stop) : undefined;
   // What an open segment panel reads: the date in words and the cursor's
   // steps, so the panel restates its figures as the cursor moves.
   const cursor = useMemo(
@@ -733,13 +760,13 @@ export function CombinedFlows({
           : `at ${dateText}`,
       prev: stepBack,
       next: stepOn,
-      canPrev: eventStep(stops, at, -1) !== at,
+      canPrev: eventStep(stepStops, at, -1) !== at,
       canNext: at < last,
       live: !outside,
     }),
     // `go` closes over `last`, listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [atClose, closeDay, head.isLive, dateText, at, last, outside, byDays, stops],
+    [atClose, closeDay, head.isLive, dateText, at, last, outside, byDays, stops, stepStops],
   );
 
   const [stripRef, w] = useWidth();
@@ -757,7 +784,7 @@ export function CombinedFlows({
   const shown =
     (!compact || noBars) &&
     !(chartAlone && prices.length === 0) &&
-    (!split || (paneSlot != null && paneTab === "chart"));
+    (!split || (paneSlot != null && (paneTab === "chart" || paneTab === "activity")));
   const chartAxis = shown ? lwAxis : null;
   const wholeAxis = useMemo(() => lifeAxis(w, startDay, span), [w, startDay, span]);
   const xClose = (day: number) => (chartAxis ? chartAxis.xClose(day) : wholeAxis(Math.min(day, today)));
@@ -1003,7 +1030,7 @@ export function CombinedFlows({
       price: priceBrief,
       unit: lineUnitWords(model),
       line: valueLineWords(model),
-      ...(model.activity ? { activity: model.activity.help } : {}),
+      ...(model.activity && !split ? { activity: model.activity.help } : {}),
     },
   });
   const priceOnlyHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
@@ -1126,6 +1153,7 @@ export function CombinedFlows({
       cursorDay={cursorDay}
       dim={dim}
       isLive={cur.live && !closed}
+      alone={split}
       frame={(plot) => (
         <StripSlider
           stops={stops}
@@ -1217,17 +1245,35 @@ export function CombinedFlows({
             paneSlot &&
             createPortal(
               <div ref={chartBox} className="text-sm" data-pane-charts="">
-                <Steady>{barsBlock}</Steady>
-                <div className="mt-6">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-rb-500">Events with value and prices</h3>
-                    <SectionHelp content={stackHelp} name="the events and charts" anatomy="F7.1" />
+                <div className="mb-5 flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-4">
+                    {bareHeadline("collateral")}
+                    {hasDebt && bareHeadline("debt")}
                   </div>
-                  {chartsNode}
-                  {activityNode}
+                  <SectionHelp content={stackHelp} name="the charts" anatomy="F7.1" />
                 </div>
+                {chartsNode}
               </div>,
               paneSlot,
+            )}
+          {split &&
+            flowsSlot &&
+            paneTab === "flows" &&
+            createPortal(
+              <div className="text-sm" data-pane-flows="">
+                <Steady>{barsBlock}</Steady>
+              </div>,
+              flowsSlot,
+            )}
+          {split &&
+            activitySlot &&
+            paneTab === "activity" &&
+            createPortal(
+              <div className="text-sm" data-pane-activity="">
+                <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre />
+                {activityNode}
+              </div>,
+              activitySlot,
             )}
 
           <div>
@@ -1252,6 +1298,7 @@ export function CombinedFlows({
                   )}
                   <PipRow
                     model={model}
+                    ticks={ticks}
                     xClose={stripX}
                     clip={!split && chartAxis != null}
                     whole={split}
@@ -2122,6 +2169,7 @@ interface CursorDateProps {
  *  inside the tip, and they stay open while the cursor moves. */
 function PipRow({
   model,
+  ticks,
   xClose,
   clip,
   whole = false,
@@ -2137,6 +2185,8 @@ function PipRow({
   changeDays,
 }: {
   model: FlowModel;
+  /** The days marked: the model's, or those the timeline's filters leave. */
+  ticks: FlowModel["ticks"];
   /** Where an absolute day's close sits on the charts' time axis. */
   xClose: (day: number) => number;
   /** The axis pans (Lightweight Charts): a day outside the row is not drawn. */
@@ -2182,7 +2232,7 @@ function PipRow({
     if (i != null) onPick(i);
   };
   const atDay = stops[at]?.stop;
-  const settledTick = model.ticks.find((k) => k.day === atDay);
+  const settledTick = ticks.find((k) => k.day === atDay);
   const [open, setOpen] = useState(false);
   const listId = useId();
 
@@ -2232,11 +2282,11 @@ function PipRow({
             {w > 0 &&
               visiblePips(
                 clip
-                  ? model.ticks.filter((t) => {
+                  ? ticks.filter((t) => {
                       const x = xClose(startDay + t.day);
                       return x >= 0 && x <= w;
                     })
-                  : model.ticks,
+                  : ticks,
                 (d) => xClose(startDay + d),
               ).map((t) => (
                 <FlowPip

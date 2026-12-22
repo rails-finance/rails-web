@@ -267,6 +267,9 @@ export interface LiquityFlowOptions {
   surplusClaimed: boolean;
   /** Unix seconds now; the page's clock. */
   now: number;
+  /** The day rows keep these events alone, each as the whole replay reads it
+   *  (the events row under the timeline's filters). */
+  only?: ReadonlySet<string>;
   /** Liquity V1, or V2 and its forks (the default). */
   family?: LiquityFamily;
   /** The branch's daily price, `[UTC day, usd, block?]` ascending, where the page
@@ -648,7 +651,7 @@ export function liquityFlowTimeline(events: LiquityFlowEvent[], o: LiquityFlowOp
   });
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
-    flowEvents,
+    o.only ? flowEvents.filter((e) => e.id != null && o.only!.has(e.id)) : flowEvents,
   );
 
   const today = Math.floor(o.now / DAY_S);

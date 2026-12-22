@@ -3388,6 +3388,9 @@ html[data-header-fixed] [data-profile-frame] {
   z-index: 30;
   background-color: var(--background);
 }
+[data-pane-slot="filters"] {
+  padding-block: 0.5rem;
+}
 [data-event-pane] {
   position: sticky;
   top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
@@ -3400,8 +3403,8 @@ html[data-header-fixed] [data-profile-frame] {
   --spine-flank-l: 11.5rem;
   --spine-flank-r: 11.5rem;
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
-  /* The last row reaches the line under the strip. */
-  padding-bottom: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 5rem);
+  /* The last row reaches the line under the strip (pane-scroll.tsx). */
+  padding-bottom: var(--pane-tail, 0px);
 }
 @media (min-width: 1280px) {
   [data-pane-list] {
