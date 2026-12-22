@@ -29,10 +29,10 @@ export class ApiReadError extends Error {
   }
 }
 
-/** `path`'s answer, shared by every reader. With no `timeoutMs` the call has no deadline. */
+/** `path`'s answer, shared by every reader; a call past `timeoutMs` is a failed read. */
 export async function sharedApiRead<T>(
   path: string,
-  { revalidate, timeoutMs, readerIp }: { revalidate: number; timeoutMs?: number; readerIp?: string | null },
+  { revalidate, timeoutMs, readerIp }: { revalidate: number; timeoutMs: number; readerIp?: string | null },
 ): Promise<T> {
   const base = process.env.RAILS_API_URL;
   if (!base) throw new Error("RAILS_API_URL environment variable is not set");
@@ -40,10 +40,7 @@ export async function sharedApiRead<T>(
     async () => {
       const res = await fetch(
         `${base}${path}`,
-        createAuthFetchOptions(
-          { cache: "no-store", signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined },
-          readerIp ?? undefined,
-        ),
+        createAuthFetchOptions({ cache: "no-store", signal: AbortSignal.timeout(timeoutMs) }, readerIp ?? undefined),
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { code?: string } | null;

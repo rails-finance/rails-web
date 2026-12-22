@@ -42,6 +42,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 process.env.API_BEARER_TOKEN = "test-token";
 process.env.RAILS_API_URL = "https://api.example";
 const { readPendleRoster, readPendleMarket } = await import(ROOT + "lib/sources/api/pendle.ts");
+const { pendleNotIndexed } = await import(ROOT + "lib/pendle/read-state.ts");
 
 let sent = [];
 const answer = (respond) => {
@@ -77,6 +78,31 @@ test("a failure gives the backend's status and code, or unreachable, and the nex
   answer(() => new Response(JSON.stringify({ markets: [] })));
   assert.equal((await readPendleRoster("203.0.113.7")).ok, true);
   assert.equal(sent.length, 4);
+});
+
+test("a read past 30 seconds is unreachable, whether the answer or its body is late, and the next read asks again", async (t) => {
+  const deadlines = [];
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    const c = new AbortController();
+    deadlines.push(ms);
+    setTimeout(() => c.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError")), 5);
+    return c.signal;
+  });
+  const late = (signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  const ask = [
+    (init) => late(init.signal),
+    (init) => ({ ok: true, json: () => late(init.signal) }),
+    () => new Response(JSON.stringify({ markets: [] })),
+  ];
+  let asked = 0;
+  globalThis.fetch = async (_input, init) => ask[asked++](init);
+  const failed = { ok: false, status: 502, code: "unreachable" };
+  assert.deepEqual(await readPendleRoster("203.0.113.7"), failed);
+  assert.deepEqual(await readPendleRoster("203.0.113.7"), failed);
+  assert.equal(globalThis.__kept.size, 0);
+  assert.equal(pendleNotIndexed(failed), false, "the page says the read failed, not that Pendle is not indexed");
+  assert.deepEqual(await readPendleRoster("198.51.100.9"), { ok: true, data: { markets: [] } });
+  assert.deepEqual(deadlines, [30_000, 30_000, 30_000]);
 });
 
 test("a market's page is read for each reader and not kept", async () => {

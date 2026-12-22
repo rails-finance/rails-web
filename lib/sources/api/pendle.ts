@@ -44,11 +44,21 @@ export const readPendleWallet = (wallet: string, readerIp?: string, market?: str
 export const readPendleMarket = (market: string, readerIp?: string, before?: string) =>
   read<PendleMarketPage>(`/market/${market.toLowerCase()}${before ? `?before=${before}` : ""}`, readerIp);
 
-/** The roster, shared by every reader; kept ten minutes, as the backend keeps it. */
+/** The roster read's deadline. The backend's rebuild after its ten minutes took about 12 s and a cached answer
+ *  2.2 s, on the old box in Nov 2026. */
+const ROSTER_TIMEOUT_MS = 30_000;
+
+/** The roster, shared by every reader; kept ten minutes, as the backend keeps it. A read past its deadline is
+ *  `unreachable`, as a failed connection is, and is not kept. */
 export async function readPendleRoster(readerIp?: string): Promise<PendleRead<PendleRoster>> {
   if (!process.env.RAILS_API_URL) return { ok: false, status: 500, code: "no_api_url" };
   try {
-    return { ok: true, data: await sharedApiRead<PendleRoster>("/api/pendle/markets", { revalidate: 600, readerIp }) };
+    const data = await sharedApiRead<PendleRoster>("/api/pendle/markets", {
+      revalidate: 600,
+      timeoutMs: ROSTER_TIMEOUT_MS,
+      readerIp,
+    });
+    return { ok: true, data };
   } catch (e) {
     if (e instanceof ApiReadError) return { ok: false, status: e.status, code: e.code };
     return { ok: false, status: 502, code: "unreachable" };
