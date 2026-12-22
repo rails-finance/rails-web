@@ -16,7 +16,8 @@
 // towers can be removed without removing the scrubber (rails-ops
 // TO-DO-ui-jobs §206).
 
-import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { usePathname } from "next/navigation";
 import {
   FlowsKey,
@@ -169,6 +170,8 @@ export function LifetimeFlowsPanel({
   // Read before paint, so a reader who keeps the charts shown never sees the
   // compact skeleton's frame (ui-jobs 591).
   useLayoutEffect(() => setCompact(readFlowsView() === "compact"), []);
+  const reportChartsShown = useContext(FlowsChartsShownContext);
+  useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
   const toggleView = () => {
     const next = !compact;
     setCompact(next);

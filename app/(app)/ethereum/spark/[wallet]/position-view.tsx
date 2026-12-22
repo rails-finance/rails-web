@@ -69,6 +69,7 @@ import {
 import { sparkLives } from "@/lib/spark/lives";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { readChainHead } from "@/hooks/useChainHead";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { blocksSharedByTransactions } from "@/lib/aave-v3/position-state";
 import { isGatewayWithdrawal, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
@@ -778,7 +779,9 @@ export default function SparkPositionDetail({
     () => (flowSeries ? sparkFlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress) : null),
     [flowSeries, towerData, view],
   );
-  // The price chart's health view (ui-jobs 328, ruling 15).
+  // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
+  // until the chart can be seen (lib/shared/health-read-gate.ts).
+  const [flowChartsShown, setFlowChartsShown] = useState(false);
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market: "spark",
@@ -786,6 +789,7 @@ export default function SparkPositionDetail({
     events: sparkEvents,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
+    chartsShown: flowChartsShown,
   });
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
@@ -924,23 +928,25 @@ export default function SparkPositionDetail({
               />
             )}
             {!onEventPage && towerData && (
-              <LifetimeFlowsPanel
-                againstHolding={{
-                  off: "No against-holding line is stated for this position yet.",
-                  standard: "S86",
-                }}
-                read={flowSeries ? "done" : flowSeriesFailed ? "failed" : "reading"}
-                explanation={sparkEconomicsExplanation(
-                  towerData,
-                  sparkEvents.some((e) => isGatewayWithdrawal(e.context.data)),
-                  activity ? sparkEvents : null,
-                  (view?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol),
-                )}
-                learnMore={sparkEconomicsContent(towerData)}
-                scrubber={
-                  flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} series={flowSeriesSource} /> : null
-                }
-              />
+              <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
+                <LifetimeFlowsPanel
+                  againstHolding={{
+                    off: "No against-holding line is stated for this position yet.",
+                    standard: "S86",
+                  }}
+                  read={flowSeries ? "done" : flowSeriesFailed ? "failed" : "reading"}
+                  explanation={sparkEconomicsExplanation(
+                    towerData,
+                    sparkEvents.some((e) => isGatewayWithdrawal(e.context.data)),
+                    activity ? sparkEvents : null,
+                    (view?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol),
+                  )}
+                  learnMore={sparkEconomicsContent(towerData)}
+                  scrubber={
+                    flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} series={flowSeriesSource} /> : null
+                  }
+                />
+              </FlowsChartsShownContext.Provider>
             )}
             <ChainTruthTimeline
               notice={
