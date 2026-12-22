@@ -147,19 +147,22 @@ export interface MvRow {
   transfer_to?: string | null;
 }
 
+// The row labels are Liquity V2's filter labels (LIQUITY_OP_LABELS in
+// lib/shared/event-filter-helpers.ts); the delegate's fee cut, which Liquity V2
+// never shows, takes the word LIQUITY_FORK_OP_LABELS gives it.
 const LABELS: Record<AsymmetryEventType, string> = {
-  openTrove: "Open Trove",
-  closeTrove: "Close Trove",
-  adjustTrove: "Adjust Trove",
-  adjustTroveInterestRate: "Adjust Interest Rate",
-  applyPendingDebt: "Apply Pending Debt",
+  openTrove: "Open",
+  closeTrove: "Close",
+  adjustTrove: "Adjust",
+  adjustTroveInterestRate: "Interest rate",
+  applyPendingDebt: "Apply debt",
   liquidate: "Liquidated",
-  redeemCollateral: "Redemption",
-  openTroveAndJoinBatch: "Open Trove + Join Batch",
-  setInterestBatchManager: "Set Batch Manager",
-  removeFromBatch: "Remove From Batch",
-  setBatchManagerAnnualInterestRate: "Batch Rate Change",
-  lowerBatchManagerAnnualFee: "Batch Fee Cut",
+  redeemCollateral: "Redeemed",
+  openTroveAndJoinBatch: "Open",
+  setInterestBatchManager: "Delegate",
+  removeFromBatch: "Leave delegate",
+  setBatchManagerAnnualInterestRate: "Interest rate",
+  lowerBatchManagerAnnualFee: "Management fee",
   transferTrove: "Transfer",
 };
 

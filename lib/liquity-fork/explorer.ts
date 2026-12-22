@@ -16,6 +16,7 @@ import {
 } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle, type EventTitleAmount } from "@/lib/shared/event-title";
 import { COLL_VERB, DEBT_VERB, FORK_DEBT_DUST_FLOAT, forkCollMove, forkDebtMove } from "@/lib/shared/liquity-fork-ops";
+import { liquityForkT1Words } from "@/lib/shared/liquity-fork-head-words";
 import { DEBT_SYMBOL as ASYMMETRY_DEBT_SYMBOL } from "@/lib/asymmetry/asset-catalog";
 import { DEBT_SYMBOL as BASEDOLLAR_DEBT_SYMBOL } from "@/lib/basedollar/asset-catalog";
 import { DEBT_SYMBOL as EBISU_DEBT_SYMBOL } from "@/lib/ebisu/asset-catalog";
@@ -70,6 +71,16 @@ function forkContext(event: BaseActivityEvent, deployment: LiquityForkDeployment
   return isBasedollarEvent(event) ? event.context.data : null;
 }
 
+/** The title's word for the act: the timeline head's kind
+ *  (lib/shared/liquity-fork-head-words.ts), its delegate clause where the
+ *  clause carries the act ("Rate to …"), else the row label. */
+function headKind(event: BaseActivityEvent, ctx: NonNullable<ReturnType<typeof forkContext>>): string {
+  const t1 = liquityForkT1Words(ctx, { noChange: event.actionType === "adjustTrove_noChange" });
+  if (t1.kind) return t1.kind;
+  const c = t1.clauses[0];
+  return c && "delegate" in c ? `${c.lead} ${c.delegate}` : event.actionLabel;
+}
+
 /** The event's title: T1's word and the amounts its head states (an open's
  *  and adjust's verbs on each axis, a redemption's cleared debt and reduced
  *  collateral, else what the Trove moved). Also read on the server. */
@@ -100,7 +111,7 @@ export function liquityForkEventTitle(event: BaseActivityEvent, deployment: Liqu
         }
       : null;
   // A redemption states the debt first, as the head does.
-  const kind = isOpen ? "Open" : ctx.eventType === "setBatchManagerAnnualInterestRate" ? "Adjusted" : event.actionLabel;
+  const kind = isOpen ? "Open" : headKind(event, ctx);
   const title = makeEventTitle(event, kind, isRedemption ? [debtAmount, collAmount] : [collAmount, debtAmount]);
   return isAdjust && title.amounts.length > 0 ? { ...title, kind: "" } : title;
 }

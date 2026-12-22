@@ -651,6 +651,9 @@ const LIQUITY_FORK_OP_LABELS: Record<string, string> = {
   openTroveAndJoinBatch: "Open",
   setInterestBatchManager: "Delegate",
   removeFromBatch: "Leave delegate",
+  // The delegate's cut to its annual fee: Liquity V2 never shows it, so the
+  // word is the forks' alone.
+  lowerBatchManagerAnnualFee: "Management fee",
 };
 
 // f(x) Protocol V2 — the xPOSITION lifecycle. Operate rows classify by their
