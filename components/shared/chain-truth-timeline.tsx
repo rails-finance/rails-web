@@ -1998,8 +1998,16 @@ function ChainTruthTimelineBody({
     // open it (the rewind's top).
     if (!row.spec.asOneEvent) {
       // A group's ⋮ hides its members' type (each member's row re-provides
-      // its own).
-      const grouped = dayMarks ? <div data-flow-run={row.events[0].id}>{node}</div> : node;
+      // its own). The group's newest moment stamps it as a row, so the
+      // divider between rows stands above it too (app/globals.css).
+      const grouped = (
+        <div
+          data-row-at={row.events[newestOf(row.events)].timestamp}
+          {...(dayMarks ? { "data-flow-run": row.events[0].id } : {})}
+        >
+          {node}
+        </div>
+      );
       return <EventTypeHideContext.Provider value={hideTypeOf(row.events[0])}>{grouped}</EventTypeHideContext.Provider>;
     }
     const lead = row.events[0];
