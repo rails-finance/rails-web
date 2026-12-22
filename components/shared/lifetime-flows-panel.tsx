@@ -16,7 +16,8 @@
 // towers can be removed without removing the scrubber (rails-ops
 // TO-DO-ui-jobs §206).
 
-import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { usePathname } from "next/navigation";
 import {
   FlowsKey,
@@ -196,6 +197,8 @@ export function LifetimeFlowsPanel({
   // The timeline's event count, for the waiting cue's scale line.
   const lifeCount = useLifeCount(pathname);
   const { compact, toggle: viewButton } = useFlowsView(bodyId);
+  const reportChartsShown = useContext(FlowsChartsShownContext);
+  useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
   // The line against holding goes with the figures; the Explanation's bullet
   // stands in both views.
   const figuresHidden = compact && sections && life === "full";

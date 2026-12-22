@@ -290,18 +290,6 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
                 <div key={viewKey ?? "list"} className="flex flex-col gap-3">
                   {items.map((item) => (
                     <div key={keyFor(item)} className={animateEntrance ? "ct-row" : undefined}>
-                      {/* prefetch={true}: the detail segments are dynamic routes with
-                          no loading.tsx boundary, and on Next 15.5 the default prefetch
-                          skips those entirely — no RSC payload, no route chunks. That
-                          cold start was the dominant leg of detail settle (§3.4 marks:
-                          0.9–1.6s to shell-mounted cold vs ~100ms with warm chunks).
-                          Still free now that some detail pages render on the server:
-                          re-measured against the SSR'd trove and Moonwell-on-Base
-                          routes, a full prefetch returns 283–393 bytes of module refs
-                          in ~4ms and carries none of the position's figures — Next
-                          does not run a dynamic route's data work to answer one. Do
-                          not infer that from the code; measure it again if the
-                          prefetch semantics move. */}
                       {/* group/listing-row: the position card's frame keys its blue
                           navigation hover border off this group. Detail pages render
                           the same cards outside any row Link, so the hover state never
@@ -348,16 +336,27 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
 }
 
 /** One row's link to its position: the listing's rows, and the wallet's
- *  other kinds under them (`components/shared/holder-kinds.tsx`). */
+ *  other kinds under them (`components/shared/holder-kinds.tsx`).
+ *
+ *  Default prefetch, on purpose. On Next 16.4 `prefetch={true}` asks for a Full
+ *  prefetch (`next/dist/client/app-dir/link.js`, `getFetchStrategyFromPrefetchIntent`),
+ *  which sends no `next-router-prefetch` header
+ *  (`next/dist/client/components/segment-cache/cache.js`), so the server
+ *  renders the whole position page, data reads included, for every row that
+ *  scrolls into view. The default runs on this app (no Partial Prefetching)
+ *  as a LoadingBoundary prefetch
+ *  (`next/dist/client/components/segment-cache/scheduler.js`): the server
+ *  renders only down to the first `loading.tsx`, and for a route with none it
+ *  sends the route tree and renders nothing
+ *  (`next/dist/server/app-render/walk-tree-with-flight-router-state.js`).
+ *  Position routes carry no `loading.tsx` (a boundary would pin a missing
+ *  position's status at 200, `components/shared/listing-route-loading.tsx`),
+ *  so a click waits for the server render and the route's chunks under the
+ *  navigation progress bar (`components/nav/navigation-progress.tsx`). The
+ *  Morpho wallet's cards and the Compound V3 overview cards link the same way. */
 export function ListingRowLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      prefetch={true}
-      className="group/listing-row block"
-      data-anatomy="N2"
-      onClick={() => markNavStart(href)}
-    >
+    <Link href={href} className="group/listing-row block" data-anatomy="N2" onClick={() => markNavStart(href)}>
       {children}
     </Link>
   );

@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
-import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
+import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth, formatMonthSpan } from "@/lib/date";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
 import { GroupPill, groupMenuWords } from "@/components/shared/group-frame";
 import {
@@ -284,7 +284,7 @@ function MiniTimeline({
   useLayoutEffect(() => onDrawn(Math.min(shown ?? rows.length, rows.length)), [shown, rows.length, onDrawn]);
   // The open groups, each with how many of its members it draws. A group
   // opens in place: its row and pill stay where they are and its members draw
-  // under it, so the panel grows below (Miles, 22 Dec 2026).
+  // under it, so the panel grows below (decision 0039, rule 7).
   const [open, setOpen] = useState<ReadonlyMap<string, number>>(() => new Map());
   const toggle = (id: string) =>
     setOpen((m) => {
@@ -409,11 +409,20 @@ function MiniTimeline({
                 className="ml-auto flex h-7 shrink-0 items-center text-row tabular-nums text-rb-500"
                 title={e.group ? formatDateRange(e.group.since, e.timestamp) : formatDate(e.timestamp)}
               >
-                {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}
+                {e.group ? (
+                  <>
+                    {/* Months only at a phone's width, where the days
+                        would run into the row's word. */}
+                    <span className="max-sm:hidden">{shortRange(e.group.since, e.timestamp)}</span>
+                    <span className="sm:hidden">{formatMonthSpan(e.group.since, e.timestamp)}</span>
+                  </>
+                ) : (
+                  formatDateShortYear(e.timestamp)
+                )}
               </span>
               {/* A group's pill on the line under its node, as the timeline
                   draws it (group-frame.tsx): it opens the group here, and
-                  stands where it is open or closed. */}
+                  stands in the same seat open or closed. */}
               {e.group && (
                 <span className="first-view-group-pill" data-first-view-group-pill="">
                   {pillFor(e, open.has(e.id))}

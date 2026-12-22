@@ -564,6 +564,7 @@ export const LOCAL_TOKEN_ICONS: Record<string, string> = {
   syrupusdt: "syrupusdt.png",
   tslac: "tslac.png",
   uni: "uni.png",
+  usat: "usat.png",
   usdaf: "usdaf.png",
   usdc: "usdc.png",
   usdfi: "usdfi.png",

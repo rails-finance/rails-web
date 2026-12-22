@@ -167,7 +167,7 @@ const FLANK_GAP = "var(--flank-gap)";
 const FLANK_ICON_SLOT = 24;
 const PILL_PAD_X = 8;
 
-/** A flank's icon slot and notch slot. */
+/** A flank's fixed-width icon slot. */
 function FlankSlot({ w, children }: { w: number; children?: ReactNode }) {
   return (
     <span className="flex shrink-0 items-center justify-center" style={{ width: w }}>
@@ -1484,8 +1484,8 @@ export function SpineColumn({
         </span>,
       );
     // A setting's mark takes the node, the word as its tooltip too; the word
-    // stands first on T1's line. An opening's rate takes the % mark on its
-    // own row's node.
+    // stands first on T1's line. An opening's rate takes the % mark on the
+    // opening's rate row's node.
     const mark = pill.mark ?? (rateSpan && !effectiveIcon ? "rate" : undefined);
     const markEl = mark && (
       <RevealTip tip={pill.markTip ?? pill.words}>
@@ -2114,8 +2114,8 @@ function PillFlank({
   data?: Record<string, string>;
   line?: FlankLine;
 }) {
-  // The figure's text at the rate pill's: the amount's own 4px, the rest of
-  // the pill's padding and the gap.
+  // The figure's text at the rate pill's: the amount's 4px, the rest of the
+  // pill's padding and the gap.
   const pad = `calc(${FLANK_GAP} + ${PILL_PAD_X - 4}px)`;
   const figure = amount && <span style={side === "left" ? { paddingRight: pad } : { paddingLeft: pad }}>{amount}</span>;
   return (

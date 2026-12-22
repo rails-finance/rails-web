@@ -81,6 +81,8 @@ import {
 } from "@/lib/aave-v3/account-switches";
 import { blocksSharedByTransactions, hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { readChainHead } from "@/hooks/useChainHead";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { aaveV3CountNote, aaveV3CountSplit, aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import {
   AaveV3PositionCard,
@@ -675,14 +677,11 @@ export default function AaveV3PositionDetail({
   useEffect(() => {
     if (fixture) return;
     let cancelled = false;
-    fetch("/api/head")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.blockTimestamp) setHead(d);
-      })
-      .catch(() => {
-        // The elapsed cell simply does not render.
-      });
+    // Shared with the recency stamp's read (hooks/useChainHead.ts); a failed
+    // read leaves the elapsed cell out.
+    readChainHead(MAINNET_CHAIN_ID).then((d) => {
+      if (!cancelled && d?.blockTimestamp) setHead(d);
+    });
     return () => {
       cancelled = true;
     };
@@ -869,7 +868,9 @@ export default function AaveV3PositionDetail({
     () => (flowSeries ? aaveV3FlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress) : null),
     [flowSeries, towerData, view],
   );
-  // The price chart's health view (ui-jobs 328, ruling 15).
+  // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
+  // until the chart can be seen (lib/shared/health-read-gate.ts).
+  const [flowChartsShown, setFlowChartsShown] = useState(false);
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market,
@@ -877,6 +878,7 @@ export default function AaveV3PositionDetail({
     events: aaveEvents,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
+    chartsShown: flowChartsShown,
   });
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
@@ -1106,18 +1108,20 @@ export default function AaveV3PositionDetail({
               )}
               <PositionMapStripSlotAt at="above-flows" strip={strip} />
               {!onEventPage && towerData && (
-                <LifetimeFlowsPanel
-                  againstHolding={{
-                    off: "No against-holding line is stated for this position yet.",
-                    standard: "S86",
-                  }}
-                  read={flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading"}
-                  explanation={aaveV3EconomicsExplanation(towerData)}
-                  learnMore={aaveV3EconomicsContent({}, towerData)}
-                  scrubber={
-                    flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} series={flowSeriesSource} /> : null
-                  }
-                />
+                <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
+                  <LifetimeFlowsPanel
+                    againstHolding={{
+                      off: "No against-holding line is stated for this position yet.",
+                      standard: "S86",
+                    }}
+                    read={flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading"}
+                    explanation={aaveV3EconomicsExplanation(towerData)}
+                    learnMore={aaveV3EconomicsContent({}, towerData)}
+                    scrubber={
+                      flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} series={flowSeriesSource} /> : null
+                    }
+                  />
+                </FlowsChartsShownContext.Provider>
               )}
               <PositionMapStripSlotAt at="above-timeline" strip={strip} />
               <ChainTruthTimeline

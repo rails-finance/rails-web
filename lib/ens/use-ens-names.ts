@@ -19,6 +19,9 @@ const ADDR_RE = /^0x[0-9a-f]{40}$/;
 const cache = new Map<string, string | null>();
 // Addresses queued for the next flush.
 const queue = new Set<string>();
+// Addresses in a call that has not answered: a pill mounting meanwhile waits
+// on that call.
+const sent = new Set<string>();
 // address → listeners waiting on it.
 const subscribers = new Map<string, Set<(name: string | null) => void>>();
 let flushScheduled = false;
@@ -40,6 +43,7 @@ async function flush() {
 
   // Chunk defensively — the queue is normally a single page, but never let one
   // call exceed the route's cap.
+  for (const addr of batch) sent.add(addr);
   for (let i = 0; i < batch.length; i += MAX_PER_CALL) {
     const chunk = batch.slice(i, i + MAX_PER_CALL);
     try {
@@ -54,6 +58,8 @@ async function flush() {
     } catch {
       // Leave these unresolved but don't pin them — a later mount can retry.
       for (const addr of chunk) subscribers.delete(addr);
+    } finally {
+      for (const addr of chunk) sent.delete(addr);
     }
   }
 }
@@ -90,8 +96,10 @@ export function useEnsName(address: string | null | undefined): string | null {
       subscribers.set(key, set);
     }
     set.add(cb);
-    queue.add(key);
-    scheduleFlush();
+    if (!sent.has(key)) {
+      queue.add(key);
+      scheduleFlush();
+    }
 
     return () => {
       live = false;

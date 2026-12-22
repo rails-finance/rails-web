@@ -332,7 +332,9 @@ function SummaryRow({
   const href = d.positionHref(wallet, pos.marketId);
   const live = chain && !chain.chainStale ? chain : null;
   return (
-    <Link href={href} prefetch={true} className="group/listing-row block">
+    // Default prefetch; the reason is at `ListingRowLink`
+    // (components/shared/chain-truth-listing.tsx).
+    <Link href={href} className="group/listing-row block">
       {!borrowerSide(pos) ? (
         live ? (
           <MorphoLenderOpenCard p={live} vault={vault} deployment={d} />

@@ -21,6 +21,12 @@ import { CTRL_GHOST, CTRL_OFF, CTRL_ON, ELLIPSIS_PILL, OVERLAY_HEADING } from "@
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 
+/** The panel's least width (`min-w-[260px]`), px. */
+const PANEL_WIDTH = 260;
+
+/** The rail's 56px and a little air: the least left edge a panel takes. */
+const RAIL_CLEAR = 64;
+
 /** One row of the Tools menu: icon, title, one line of subtitle. With `href`
  *  the row is a link (`external` opens it in a new tab). `copied` marks a copy
  *  row whose confirmation is showing. */
@@ -190,6 +196,9 @@ export function ToolsMenu({
   children?: (close: () => void, closeToTrigger: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // The heading's ⋯ after a short name: its panel, hung from its right edge,
+  // would run under the rail, so it hangs from the left one.
+  const [opensRight, setOpensRight] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -272,7 +281,11 @@ export function ToolsMenu({
         <button
           ref={triggerRef}
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            const right = triggerRef.current?.getBoundingClientRect().right;
+            setOpensRight(!!glyph && right !== undefined && right - PANEL_WIDTH < RAIL_CLEAR);
+            setOpen((v) => !v);
+          }}
           aria-expanded={open}
           aria-haspopup="menu"
           aria-current={crumb && current ? "page" : undefined}
@@ -331,7 +344,7 @@ export function ToolsMenu({
           ) : (
             <div
               ref={menuRef}
-              className={`overlay-panel absolute ${crumb ? "left-0 max-h-[70vh] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain" : "right-0 overflow-hidden"} top-full z-[var(--z-dropdown)] mt-2 min-w-[260px] py-1`}
+              className={`overlay-panel absolute ${crumb ? "left-0 max-h-[70vh] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain" : `${opensRight ? "left-0" : "right-0"} overflow-hidden`} top-full z-[var(--z-dropdown)] mt-2 min-w-[260px] py-1`}
               role="menu"
               aria-label={name}
               onKeyDown={moveFocus}

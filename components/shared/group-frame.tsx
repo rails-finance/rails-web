@@ -151,7 +151,7 @@ const GROUP_PILL_CLASS =
 /**
  * The group's pill (`data-group-pill`): the count and a chevron in rb ink on
  * the spine's ground, its ring the nodes' halo, on the list's line under the
- * group's node (closed) or at the top and foot of its members (open). A
+ * group's node, open or closed, and at the foot of its members when open. A
  * button, named in words with the range ("Show 48 grouped events, #97–144"),
  * so the count and the range are spoken where neither is drawn. No tone: the
  * pink pill on the spine is the delegate's rate, and a "+N" is the boundary's
