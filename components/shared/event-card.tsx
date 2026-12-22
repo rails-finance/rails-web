@@ -846,10 +846,9 @@ function EventCardView(props: EventCardProps) {
   // row states its span or its members' transactions. A row with no moment or
   // transaction (the boundary) keeps its number.
   const dateNode = inTimeline ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
-  // An opened timeline row from 640px states its date whatever Display says,
-  // unless the day's mark states it.
+  // An opened timeline row from 640px states its date whatever Display says.
   const openWide = inTimeline && !phone && showDetail;
-  const dateCol = openWide && !dayMark && rowStamp !== "date" ? dateNode : null;
+  const dateCol = openWide && rowStamp !== "date" ? dateNode : null;
   const txs = columnTxs ?? (txHash ? [txHash] : null);
   const txNode =
     inTimeline && rowStamp === "tx" && txs && txs.length > 0 ? (
@@ -1335,20 +1334,14 @@ function EventCardView(props: EventCardProps) {
                 data-number-column=""
                 data-spine-col={stamp}
               >
-                {stamp === "date" ? (
-                  <span data-spine-wide-stamp="">{dateNode}</span>
-                ) : stamp === "tx" ? (
-                  <span data-spine-wide-stamp="">{txNode}</span>
-                ) : rowStamp == null && dateNode ? (
-                  // Until the reader chooses, a phone states the date.
-                  <>
-                    <span className="sm:hidden" data-spine-wide-stamp="" data-spine-phone-date="">
-                      {dateNode}
-                    </span>
-                    <span className="contents max-sm:hidden">{numberSlot ?? numberNode}</span>
-                  </>
-                ) : (
+                {stamp === "number" ? (
                   (numberSlot ?? numberNode)
+                ) : (
+                  // The row's number stays readable on the stamp, for the
+                  // verifiers.
+                  <span data-spine-wide-stamp="" data-event-number={numberSlot ? undefined : rowNum?.number}>
+                    {stamp === "date" ? dateNode : txNode}
+                  </span>
                 )}
               </div>
             )}

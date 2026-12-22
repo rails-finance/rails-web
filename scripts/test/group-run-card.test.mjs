@@ -4,7 +4,7 @@
 // summed and a served shape's name keep the header's word. Every shape draws
 // its pill and the range's ends in the number column (`GroupEndNumber`), the
 // lowest left out where it is the highest. A day's mark (flow-day-mark.tsx)
-// drops its date where the row's stamp states it.
+// drops its date on a timeline row, whose stamp states the moment.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -61,7 +61,7 @@ test("the closed row's number column states the range's ends, the lowest left ou
   assert.deepEqual(ends(sameEnds), [["hi", "5"]]);
 });
 
-test("a day's mark drops its date where the row's stamp is the date, and draws no button", () => {
+test("a day's mark drops its date on a timeline row, and draws no button", () => {
   const { on, off } = RAW().dayMark;
   assert.doesNotMatch(on, /data-flow-day-date/);
   assert.match(off, /data-flow-day-date/);

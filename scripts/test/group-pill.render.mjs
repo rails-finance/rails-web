@@ -15,22 +15,28 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
 const { GroupFrame } = await import("../../components/shared/group-frame.tsx");
+const { TimelineDisplayContext } = await import("../../components/shared/timeline-display-context.tsx");
 
 const h = React.createElement;
 const members = Array.from({ length: 3 }, (_, i) => h("div", { key: `e${i}`, "data-event-id": `e${i}` }, `#${i}`));
 const frame = (open, range, canClose = true) =>
+  // Display's row stamp on the event number.
   renderToString(
-    h(GroupFrame, {
-      open,
-      canClose,
-      count: 48,
-      range,
-      show() {},
-      hide: { title: "Group 48 events", subtitle: "", hide() {} },
-      closed: h("div", { "data-closed-row": "" }, "Redemptions"),
-      members,
-      membersId: "grp-members",
-    }),
+    h(
+      TimelineDisplayContext.Provider,
+      { value: { rowStamp: "number" } },
+      h(GroupFrame, {
+        open,
+        canClose,
+        count: 48,
+        range,
+        show() {},
+        hide: { title: "Group 48 events", subtitle: "", hide() {} },
+        closed: h("div", { "data-closed-row": "" }, "Redemptions"),
+        members,
+        membersId: "grp-members",
+      }),
+    ),
   );
 process.stdout.write(
   JSON.stringify({

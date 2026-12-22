@@ -4,14 +4,13 @@
 // (flow-focus-context.tsx; rails-ops reference/lifetime-flows-scrubber.md,
 // "The day links the chart and the timeline"). The chart moves in days. The
 // last event of each day (the newest, whose close the chart shows) states the
-// day's date in its header, unless the row's stamp is the date. Every event's
-// ⋮ holds "View on chart" (event-card-menu.tsx), which moves the chart's
-// cursor to that day's close, freezes it there and scrolls to the chart
-// (`viewOnChart`). The timeline is untouched.
+// day's date in its header, except on a timeline row, whose stamp states it.
+// Every event's ⋮ holds "View on chart" (event-card-menu.tsx), which moves the
+// chart's cursor to that day's close, freezes it there and scrolls to the
+// chart (`viewOnChart`). The timeline is untouched.
 
 import { useRowColumns } from "@/components/shared/event-number-pill";
 import type { useFlowFocus } from "@/components/shared/flow-focus-context";
-import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
 export const dayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
@@ -39,13 +38,13 @@ export function viewOnChart(store: NonNullable<ReturnType<typeof useFlowFocus>>[
 
 export type FlowDayMarkProps = { ts: number; flash?: boolean };
 
-/** The mark in the card header's time slot: the day's date. `ts` is the
+/** The mark in the card header's time slot: the day's date, or on a timeline
+ *  row the day's hook alone. `ts` is the
  *  event's moment; `flash` is set briefly after "Sync to chart" or the
  *  timeline chip brings the card into view, and the card header rings while
  *  it is (event-card.tsx). */
 export function FlowDayMark({ ts, flash = false }: FlowDayMarkProps) {
   const columns = useRowColumns();
-  const { rowStamp } = useTimelineDisplay();
   return (
     <span
       className="inline-flex items-center"
@@ -53,7 +52,7 @@ export function FlowDayMark({ ts, flash = false }: FlowDayMarkProps) {
       data-anatomy="T7"
       {...(flash ? { "data-flow-day-flash": "" } : {})}
     >
-      {!(columns && rowStamp === "date") && (
+      {!columns && (
         <span className="text-xs" data-flow-day-date="">
           {dayStamp(ts)}
         </span>

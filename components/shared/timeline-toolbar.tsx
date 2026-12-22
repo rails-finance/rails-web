@@ -316,9 +316,7 @@ export const PETH_ACCOUNT_LINKS_ITEM: TimelineDisplayItem = {
  *  copies; callers pass only the flags that have a render path on their cards. */
 export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] }) {
   const display = useTimelineDisplay();
-  const phone = useMediaQuery(PHONE_QUERY);
-  const stamp: RowStamp = display.rowStamp ?? (phone ? "date" : "number");
-  const selected = new Set<string>([stamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
+  const selected = new Set<string>([display.rowStamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
   const options: FilterOption[] = [
     ...ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" })),
     ...items.map((it, i) => ({ key: it.key, label: it.label, separatorBefore: i === 0 || it.separatorBefore })),

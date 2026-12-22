@@ -28,10 +28,9 @@ export interface TimelineDisplayState {
    * (rails-ops TO-DO-ui-jobs items 118, 399). Off hides every note; nothing
    * else changes. */
   showMarketNotes: boolean;
-  /** The row's stamp, chosen in Display and kept at every width. Null until
-   *  the reader chooses: the event number from 640px, the date and time on a
-   *  phone. */
-  rowStamp: RowStamp | null;
+  /** The row's stamp, chosen in Display, the same at every width. The date
+   *  and time until the reader chooses. */
+  rowStamp: RowStamp;
   /** "Follows chart", the sync button's lock beside the timeline's Display (ui-jobs
    *  305): the timeline is cut at the Lifetime flows cursor wherever it goes.
    *  Off by default. Set through the page's flow-focus store, which the
@@ -56,7 +55,7 @@ const DEFAULTS = {
   showTickerLabels: false,
   showInterestRates: false,
   showMarketNotes: true,
-  rowStamp: null as RowStamp | null,
+  rowStamp: "date" as RowStamp,
   followChart: false,
   figuresFirst: false,
   showPethAccountLinks: true,
@@ -131,7 +130,7 @@ function migrate(
   } = parsed;
   /* eslint-enable @typescript-eslint/no-unused-vars */
   const chosen = ROW_STAMPS.find((s) => s === rowStamp);
-  return { ...rest, rowStamp: chosen ?? (showEventTimes ? "date" : showTxHashes ? "tx" : null) };
+  return { ...rest, rowStamp: chosen ?? (showTxHashes && !showEventTimes ? "tx" : "date") };
 }
 
 export function TimelineDisplayProvider({ children }: { children: ReactNode }) {

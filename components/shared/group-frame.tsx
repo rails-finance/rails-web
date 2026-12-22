@@ -248,7 +248,6 @@ export function GroupFrame({
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const { rowStamp } = useTimelineDisplay();
-  const stampIsNumber = rowStamp == null || rowStamp === "number";
   const showRef = useRef(show);
   showRef.current = show;
   useEffect(() => {
@@ -297,7 +296,7 @@ export function GroupFrame({
       <GroupHeadOpenContext.Provider value={state}>{closed}</GroupHeadOpenContext.Provider>
       <div className="group-pill-seat group-pill-foot">
         {pill(state)}
-        {!state && stampIsNumber && ends && ends[0] !== ends[1] && (
+        {!state && rowStamp === "number" && ends && ends[0] !== ends[1] && (
           <span className="group-num-lo">
             <GroupEndNumber n={ends[0]} at="lo" />
           </span>
