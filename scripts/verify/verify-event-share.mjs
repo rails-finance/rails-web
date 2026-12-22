@@ -2057,7 +2057,7 @@ async function verifyLiquityMarkdown(subject) {
       .catch(() => false);
     check(`${name} timeline: the Display menu offers Transaction hash`, offered);
     if (offered) {
-      const wasOn = (await item.getAttribute("aria-pressed")) === "true";
+      const wasOn = (await item.getAttribute("aria-checked")) === "true";
       check(`${name} timeline: Transaction hash is not the stamp by default`, !wasOn);
       if (!wasOn) await item.click();
       await trigger.click().catch(() => {});

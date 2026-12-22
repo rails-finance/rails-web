@@ -1,7 +1,7 @@
 // Run by scripts/test/group-run-card.test.mjs through tsx (the cards are .tsx
 // and import through `@/`): a run card's closed row in each of its shapes on
-// a timeline, and a day's mark, rendered on
-// the server and printed as JSON.
+// a timeline, one event's row under each stamp, the stored preference's
+// migration and a day's mark, rendered on the server and printed as JSON.
 import * as React from "react";
 import { readFileSync } from "node:fs";
 import Module, { createRequire } from "node:module";
@@ -15,10 +15,13 @@ const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
 Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
+const { EventCard } = await import("../../components/shared/event-card.tsx");
+const { EventCaptionContext } = await import("../../components/shared/mobile-spine.tsx");
+const { GroupTxContext } = await import("../../components/shared/group-frame.tsx");
 const { TimelineRunCard } = await import("../../components/shared/timeline-run-card.tsx");
 const { SpineViewProvider } = await import("../../components/shared/mobile-spine.tsx");
 const { FlowDayMark } = await import("../../components/shared/flow-day-mark.tsx");
-const { TimelineDisplayContext } = await import("../../components/shared/timeline-display-context.tsx");
+const { TimelineDisplayContext, migrate } = await import("../../components/shared/timeline-display-context.tsx");
 
 const h = React.createElement;
 const base = { count: 3, firstTimestamp: 1_760_000_000, lastTimestamp: 1_760_200_000, eventRange: [97, 99] };
@@ -55,6 +58,62 @@ const runs = {
   sameEnds: onSpine({ memberNoun: "rate change", spineIcon: "rate-change", eventRange: [5, 5] }),
 };
 
+const inStamp = (rowStamp, node) =>
+  renderToString(
+    h(SpineViewProvider, null, rowStamp ? h(TimelineDisplayContext.Provider, { value: { rowStamp } }, node) : node),
+  );
+const HASHES = ["0x" + "a".repeat(64), "0x" + "b".repeat(64)];
+// One event's card as the timeline draws it, its moment and number from the
+// caption's context.
+const row = (rowStamp, txHash, extra = {}) =>
+  inStamp(
+    rowStamp,
+    h(
+      EventCaptionContext.Provider,
+      { value: { kind: "Repaid", ts: 1_765_000_000, n: 7 } },
+      h(EventCard, {
+        avatar: null,
+        slots: {
+          event: { txHash, blockNumber: 1, timestamp: 1_765_000_000, number: 7 },
+          spine: { icon: "none" },
+          head: { label: "Repaid", deltas: [] },
+          caption: "Repaid",
+          cells: { none: "none" },
+          ledgers: { none: "none" },
+          explainer: { body: h("p", null, "A repayment.") },
+          learnMore: { none: "none" },
+        },
+        ...extra,
+      }),
+    ),
+  );
+const folder = (rowStamp, txs, props) =>
+  inStamp(
+    rowStamp,
+    h(GroupTxContext.Provider, { value: txs }, h(TimelineRunCard, { ...base, memberNoun: "redemption", ...props })),
+  );
+const stamps = {
+  byDefault: row(undefined, HASHES[0]),
+  noHash: row("tx", undefined),
+  // The Fluid round trip's: a slot of its hops' range.
+  slotted: row("date", HASHES[0], { numberSlot: h("span", null, "7–8") }),
+  servedTx: folder("tx", null, { folder: true, count: 1234 }),
+  servedOne: folder("tx", null, { folder: true, count: 1 }),
+  clientTx: folder("tx", HASHES),
+};
+const migrated = [
+  {},
+  { showTxHashes: true },
+  { showTxHashes: true, showEventTimes: true },
+  { rowStamp: "bogus" },
+  { rowStamp: "number", showTxHashes: true },
+].map((stored) => migrate(stored));
+
 process.stdout.write(
-  JSON.stringify({ runs, dayMark: renderToString(h(FlowDayMark, { ts: 1_765_000_000, flash: true })) }),
+  JSON.stringify({
+    stamps,
+    migrated,
+    runs,
+    dayMark: renderToString(h(FlowDayMark, { ts: 1_765_000_000, flash: true })),
+  }),
 );

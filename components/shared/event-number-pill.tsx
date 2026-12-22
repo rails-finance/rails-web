@@ -26,8 +26,8 @@ export const EventHeadContext = createContext<{
    *  spine (ui-jobs 250, the timeline's desktop row): the header's pill hands
    *  its number there and draws none in the header. */
   numberColumn?: (n: { number: number; last?: number } | null) => void;
-  /** Set where the row states its moment itself (a timeline row): the header
-   *  draws no time of its own. */
+  /** Set where the row states its moment (a timeline row): the header
+   *  draws no time. */
   columns?: boolean;
 } | null>(null);
 
@@ -88,34 +88,40 @@ export function EventNumberPill(props: { number: number; last?: number }) {
 }
 
 /** The row's transaction hash, abbreviated ("0x53e0…fac5"): a press copies
- *  the whole hash, ready for any explorer, and the mark turns to a tick. It
+ *  the whole hash, ready for any explorer, the mark turns to a tick and
+ *  "Copied" is announced. It
  *  carries no receipt: the spine carries none but the rate pill
  *  (rails-ops standards/detail-page-anatomy.md). */
 export function TxHashCell({ txHash }: { txHash: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        navigator.clipboard.writeText(txHash).then(
-          () => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          },
-          (err) => console.error("Failed to copy:", err),
-        );
-      }}
-      onKeyDown={(e) => e.stopPropagation()}
-      aria-label={copied ? W.copied : `${W.copy_hash} ${txHash}`}
-      title={copied ? W.copied : W.copy_hash}
-      className="focus-ring pointer-events-auto relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm font-mono text-row text-rb-500 transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] hover:text-foreground"
-      data-event-tx-hash={txHash}
-      data-prov-exempt=""
-    >
-      {shortAddr(txHash)}
-      <Icon name={copied ? "check" : "copy"} size={12} />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          navigator.clipboard.writeText(txHash).then(
+            () => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            },
+            (err) => console.error("Failed to copy:", err),
+          );
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+        aria-label={`${W.copy_hash} ${txHash}`}
+        title={copied ? W.copied : W.copy_hash}
+        className="focus-ring pointer-events-auto relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm font-mono text-row text-rb-500 transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] hover:text-foreground"
+        data-event-tx-hash={txHash}
+        data-prov-exempt=""
+      >
+        {shortAddr(txHash)}
+        <Icon name={copied ? "check" : "copy"} size={12} />
+      </button>
+      <span className="sr-only" aria-live="polite">
+        {copied ? W.copied : ""}
+      </span>
+    </>
   );
 }
 

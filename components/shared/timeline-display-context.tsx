@@ -87,7 +87,7 @@ export const TimelineDisplayContext = Ctx;
  *  `openAllMarketNotes` (every note is its row, ui-jobs 399). The two
  *  switches the row's stamp replaced, `showEventTimes` and `showTxHashes`,
  *  become the choice they made; with both on, the date. */
-function migrate(
+export function migrate(
   parsed: Partial<typeof DEFAULTS> & {
     showUsdValues?: boolean;
     showChangeBars?: boolean;

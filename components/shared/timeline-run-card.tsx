@@ -716,6 +716,7 @@ export function TimelineRunCard({
             </span>
           }
           columnTxs={groupTxs}
+          columnEvents={count}
         />
       }
       members={body}

@@ -178,7 +178,7 @@ async function readDisplayMenu(page) {
   await countSpan.waitFor({ state: "visible", timeout: 30000 });
   // The dropdown title-cases its labels, so every comparison in this file is
   // case-insensitive.
-  const anyItem = page.getByRole("button", { name: /^Transaction hash$/i });
+  const anyItem = page.getByRole("radio", { name: /^Transaction hash$/i });
   let opened = false;
   for (let attempt = 0; attempt < 6 && !opened; attempt += 1) {
     await trigger.click();

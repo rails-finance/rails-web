@@ -255,8 +255,8 @@
   /* The row's columns at its right end (event-card.tsx): the
      ⋮ and chevron's room from the head's right edge, then the row's stamp,
      as wide as what Display puts there (the number, the date and time, or
-     the transaction with its copy mark), and an opened row's date a gap
-     left of it. */
+     the transaction with its copy mark), and an opened row's date under it,
+     or a gap left of it from 1024px. */
   --row-tools-w: 72px;
   --col-num-w: 3rem;
   --col-tx-w: 7rem;
@@ -839,8 +839,8 @@ body {
     box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
   }
   /* A closed group's lowest event number, in the number column on the
-     pill's line (group-frame.tsx). From 640px only: a phone row's number
-     column states the date. */
+     pill's line (group-frame.tsx). From 640px only: below it the row's
+     stamp holds the highest alone. */
   .group-num-lo {
     display: none;
   }
@@ -1015,7 +1015,7 @@ body {
       left: var(--spine-node-x);
     }
     /* The row's stamp, right-aligned before the ⋮, on the head's 24px
-       line; an opened row's date left of it. */
+       line. */
     .spine-num {
       right: calc(var(--card-pad) + var(--row-tools-w));
       width: var(--col-stamp-w, var(--col-num-w));
@@ -1031,14 +1031,25 @@ body {
     .spine-head-pad {
       padding-right: var(--row-cols-w);
     }
+    /* An opened row's date: under the stamp, where the head has no room for
+       both on one line, and left of it from 1024px, the head clear of both. */
     .spine-cols {
       position: absolute;
-      top: 16px;
-      right: calc(var(--row-tools-w) + var(--col-stamp-w, var(--col-num-w)) + var(--col-gap));
+      top: 36px;
+      right: var(--row-tools-w);
       display: flex;
       align-items: center;
       gap: var(--col-gap);
       height: 24px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .spine-head-pad {
+      padding-right: calc(var(--row-cols-w) + var(--row-date-w, 0px));
+    }
+    .spine-cols {
+      top: 16px;
+      right: calc(var(--row-tools-w) + var(--col-stamp-w, var(--col-num-w)) + var(--col-gap));
     }
   }
   /* Canonical body copy — one treatment so body text stays in parity across

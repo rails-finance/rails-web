@@ -1,7 +1,7 @@
 "use client";
 
 // A wallet's CoW trades: the account card (C1), then the trades, newest first,
-// on the shared timeline's spine (P3, ui-jobs 988: the phone
+// on the shared timeline's spine (rails-ops reference/app-anatomy.md P3: the phone
 // caption, one card open at a time on a phone, each row's number), narrowed by
 // the shared AssetChooser. A read of the trades or of the wallet's tokens that
 // fails draws the index notice (H17) with its retry. The chosen tokens and the pair switch

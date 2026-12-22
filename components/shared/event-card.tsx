@@ -310,6 +310,9 @@ interface EventCardFrame {
   /** A group's closed row: its members' transactions, for the transaction
    *  column (one hash, or a count). */
   columnTxs?: string[] | null;
+  /** A group's closed row whose members' transactions are not read (a served
+   *  folder): the count of its events, which it states in their place. */
+  columnEvents?: number;
   /** The boundary card's controlled open. */
   detailOpen?: boolean;
   onDetailToggle?: (isOpen: boolean) => void;
@@ -550,6 +553,7 @@ function EventCardView(props: EventCardProps) {
     numberSlot,
     columnDate,
     columnTxs,
+    columnEvents,
     detailOpen: detailOpenProp,
     onDetailToggle,
   } = props;
@@ -843,8 +847,9 @@ function EventCardView(props: EventCardProps) {
   const numberNode = rowNum ? <PlainNumber number={rowNum.number} last={rowNum.last} /> : null;
   // The row's stamp at its right end, before the ⋮: the number, the date and
   // time, or the transaction, as Display chooses, at both widths. A group's
-  // row states its span or its members' transactions. A row with no moment or
-  // transaction (the boundary) keeps its number.
+  // row states its span, or its members' transactions (their events where the
+  // transactions are not read). A row with no moment or transaction (the
+  // boundary) keeps its number.
   const dateNode = inTimeline ? (columnDate ?? (captionCtx ? <EventDateTime ts={captionCtx.ts} /> : null)) : null;
   // An opened timeline row from 640px states its date whatever Display says.
   const openWide = inTimeline && !phone && showDetail;
@@ -859,6 +864,10 @@ function EventCardView(props: EventCardProps) {
           {txs.length.toLocaleString("en-US")} transactions
         </span>
       )
+    ) : inTimeline && rowStamp === "tx" && columnEvents != null ? (
+      <span className="whitespace-nowrap text-xs text-rb-500" data-prov-exempt="" data-stamp-events="">
+        {columnEvents.toLocaleString("en-US")} {columnEvents === 1 ? "event" : "events"}
+      </span>
     ) : null;
   const stamp = rowStamp === "date" && dateNode ? "date" : txNode ? "tx" : "number";
   const stampW = { number: "var(--col-num-w)", date: "var(--col-date-w)", tx: "var(--col-tx-w)" }[stamp];
@@ -971,7 +980,7 @@ function EventCardView(props: EventCardProps) {
   // A caption whose date (`data-caption-tail`) drops to a
   // second line leaves no "·" at the end of the first: the separator
   // (`data-caption-sep`) is hidden in place, keeping its width, so hiding it
-  // cannot pull the date back up (ui-jobs 620).
+  // cannot pull the date back up.
   const captionRef = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = captionRef.current;
@@ -1004,14 +1013,19 @@ function EventCardView(props: EventCardProps) {
     <div
       data-anatomy="T1"
       className={`relative overflow-visible rounded-xl ring-0 ring-teal-500/0 [transition:color_150ms,background-color_150ms,box-shadow_2000ms] has-[[data-flow-day-flash]]:ring-2 has-[[data-flow-day-flash]]:ring-teal-500/70 ${
-        // A timeline row's opened body is a card of its own beside the spine:
+        // A timeline row's opened body is a separate card beside the spine:
         // the head takes no surface.
         inTimeline ? "" : showDetail ? "rounded-b-none bg-raised" : showChevron ? "hover:bg-raised evt-t1-lit" : ""
       }${inTimeline ? " spine-t1" : ""}`}
     >
       <div
         className={`spine-head-pad${inTimeline ? " max-sm:hidden" : ""}${headMenu ? " max-sm:pr-[52px]" : ""}`}
-        style={{ "--row-cols-w": `calc(var(--row-tools-w) + ${stampW})` } as CSSProperties}
+        style={
+          {
+            "--row-cols-w": `calc(var(--row-tools-w) + ${stampW})`,
+            ...(dateCol ? { "--row-date-w": "calc(var(--col-date-w) + var(--col-gap))" } : {}),
+          } as CSSProperties
+        }
       >
         <div
           className={`${headerToggles ? "group/evt disc-row disc-row-slow cursor-pointer" : ""}`}
@@ -1067,7 +1081,7 @@ function EventCardView(props: EventCardProps) {
         // in the DOM for the row's spoken name.
         <div className="relative hidden justify-center px-7 pb-2.5 pt-1.5" data-spine-caption="">
           {/* The caption wraps rather than clips: the date and time hold
-              together and move to a second line whole (ui-jobs 620). */}
+              together and move to a second line whole. */}
           <span
             ref={captionRef}
             aria-hidden
@@ -1078,7 +1092,7 @@ function EventCardView(props: EventCardProps) {
           </span>
         </div>
       )}
-      {/* An opened row's date, left of its stamp (\`.spine-cols\` in
+      {/* An opened row's date, under its stamp, or left of it from 1024px (\`.spine-cols\` in
           app/globals.css); hidden below 640px. */}
       {dateCol && (
         <div className="spine-cols" data-spine-cols="" data-prov-exempt="">
@@ -1122,7 +1136,7 @@ function EventCardView(props: EventCardProps) {
       aria-labelledby={inTimeline ? labelId : undefined}
       data-spine-card={inTimeline ? cardId : undefined}
       className={`flow-root ${inTimeline ? "" : "bg-raised"} ${pageMode || inTimeline ? "rounded-xl" : "rounded-b-xl"}`}
-      // In a timeline the panel draws no ground of its own: it sits on the
+      // In a timeline the panel draws no ground: it sits on the
       // timeline's, and its cells take the other surface so they stand off it.
       style={
         inTimeline
@@ -1339,7 +1353,7 @@ function EventCardView(props: EventCardProps) {
                 ) : (
                   // The row's number stays readable on the stamp, for the
                   // verifiers.
-                  <span data-spine-wide-stamp="" data-event-number={numberSlot ? undefined : rowNum?.number}>
+                  <span data-spine-wide-stamp="" data-event-number={rowNum?.number}>
                     {stamp === "date" ? dateNode : txNode}
                   </span>
                 )}
