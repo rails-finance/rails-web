@@ -12,10 +12,14 @@ import {
   isAsymmetryEvent,
   isBasedollarEvent,
   isEbisuEvent,
+  type AsymmetryContext,
   type BaseActivityEvent,
+  type BasedollarContext,
+  type EbisuContext,
 } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle, type EventTitleAmount } from "@/lib/shared/event-title";
 import { COLL_VERB, DEBT_VERB, FORK_DEBT_DUST_FLOAT, forkCollMove, forkDebtMove } from "@/lib/shared/liquity-fork-ops";
+import { L1_WORDS } from "@/lib/liquity/event-templates";
 import { DEBT_SYMBOL as ASYMMETRY_DEBT_SYMBOL } from "@/lib/asymmetry/asset-catalog";
 import { DEBT_SYMBOL as BASEDOLLAR_DEBT_SYMBOL } from "@/lib/basedollar/asset-catalog";
 import { DEBT_SYMBOL as EBISU_DEBT_SYMBOL } from "@/lib/ebisu/asset-catalog";
@@ -63,16 +67,78 @@ const DEBT_SYMBOL_OF: Record<LiquityForkDeployment, string> = {
   ebisu: EBISU_DEBT_SYMBOL,
 };
 
+type ForkContext = EbisuContext | AsymmetryContext | BasedollarContext;
+
 /** The fork contexts are structural twins; any of them drives the title. */
-function forkContext(event: BaseActivityEvent, deployment: LiquityForkDeployment) {
+function forkContext(event: BaseActivityEvent, deployment: LiquityForkDeployment): ForkContext | null {
   if (deployment === "ebisu") return isEbisuEvent(event) ? event.context.data : null;
   if (deployment === "asymmetry") return isAsymmetryEvent(event) ? event.context.data : null;
   return isBasedollarEvent(event) ? event.context.data : null;
 }
 
-/** The event's title: T1's word and the amounts its head states (an open's
- *  and adjust's verbs on each axis, a redemption's cleared debt and reduced
- *  collateral, else what the Trove moved). Also read on the server. */
+/** The event page title's word for the act, case for case Liquity V2's header
+ *  label (liquityL1Label in lib/liquity/event-prose.ts) from the same L1 words;
+ *  scripts/test/liquity-fork-l1-label.test.mjs holds the two together. The
+ *  delegate's fee cut, which Liquity V2 never shows, takes the forks' filter
+ *  word (LIQUITY_FORK_OP_LABELS in lib/shared/event-filter-helpers.ts). */
+export function liquityForkL1Label(ctx: ForkContext, noChange = false): string {
+  const op: string = ctx.eventType;
+  switch (op) {
+    case "openTrove":
+    case "openTroveAndJoinBatch":
+      return L1_WORDS.open;
+    case "closeTrove":
+      return L1_WORDS.close;
+    case "liquidate":
+      return L1_WORDS.liquidation;
+    case "adjustTrove": {
+      if (noChange) return L1_WORDS.no_change;
+      const coll = forkCollMove(ctx);
+      const debt = forkDebtMove(ctx).value;
+      const hasDebt = Math.abs(debt) >= FORK_DEBT_DUST_FLOAT;
+      const hasColl = coll !== 0;
+      if (!hasDebt && !hasColl) return L1_WORDS.no_change;
+      const c = coll > 0 ? L1_WORDS.add : L1_WORDS.withdraw;
+      const d = debt > 0 ? L1_WORDS.borrow : L1_WORDS.repay;
+      if (hasDebt && !hasColl) return d;
+      if (hasColl && !hasDebt) return c;
+      return `${c} + ${d}`;
+    }
+    case "adjustTroveInterestRate": {
+      const before = ctx.rateBefore != null ? Number(ctx.rateBefore) : NaN;
+      const after = ctx.interestRate != null ? Number(ctx.interestRate) : NaN;
+      if (Number.isFinite(before) && Number.isFinite(after))
+        return after > before ? L1_WORDS.rate_up : L1_WORDS.rate_down;
+      return L1_WORDS.rate_change;
+    }
+    case "applyPendingDebt":
+      return L1_WORDS.apply_debt;
+    case "redeemCollateral":
+      return L1_WORDS.redemption;
+    case "setInterestBatchManager":
+      return L1_WORDS.delegate;
+    case "removeFromBatch":
+      return L1_WORDS.leave_delegate;
+    case "transferTrove":
+      return L1_WORDS.transfer;
+    case "setBatchManagerAnnualInterestRate":
+      return L1_WORDS.batch_rate;
+    case "lowerBatchManagerAnnualFee":
+      return FEE_CUT_WORD;
+    default:
+      // An event type the switch does not know reads as itself, as in
+      // liquityL1Label.
+      return op;
+  }
+}
+
+/** The delegate's fee cut, as the forks' filter names it. */
+const FEE_CUT_WORD = "Management fee";
+
+/** The event's title: the header label (liquityForkL1Label) and the amounts
+ *  its head states (an open's and adjust's verbs on each axis, a redemption's
+ *  cleared debt and reduced collateral, else what the Trove moved). Also read
+ *  on the server. */
 export function liquityForkEventTitle(event: BaseActivityEvent, deployment: LiquityForkDeployment): EventTitle {
   const ctx = forkContext(event, deployment);
   if (!ctx) return makeEventTitle(event, event.actionLabel, []);
@@ -100,7 +166,7 @@ export function liquityForkEventTitle(event: BaseActivityEvent, deployment: Liqu
         }
       : null;
   // A redemption states the debt first, as the head does.
-  const kind = isOpen ? "Open" : ctx.eventType === "setBatchManagerAnnualInterestRate" ? "Adjusted" : event.actionLabel;
+  const kind = liquityForkL1Label(ctx, event.actionType === "adjustTrove_noChange");
   const title = makeEventTitle(event, kind, isRedemption ? [debtAmount, collAmount] : [collAmount, debtAmount]);
   return isAdjust && title.amounts.length > 0 ? { ...title, kind: "" } : title;
 }

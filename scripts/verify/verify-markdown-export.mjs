@@ -59,6 +59,7 @@
 
 import { chromium } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const MARKET = process.env.MARKET ?? "core";
@@ -110,6 +111,7 @@ const num = (s) => Number(String(s).replace(/,/g, ""));
 async function runFixture(browser, fx) {
   console.log(`\n── ${fx.id}  ${fx.pagePath}`);
   const context = await browser.newContext({
+    extraHTTPHeaders: bypassHeaders(),
     viewport: { width: 1440, height: 1200 },
     permissions: ["clipboard-read", "clipboard-write"],
     acceptDownloads: true,
@@ -220,11 +222,11 @@ async function runFixture(browser, fx) {
   // verify-timeline-window.mjs uses.
   if (windowLen == null || olderCount == null) {
     try {
-      const rows = await (await fetch(`${BASE}/api/${PROTO}/timeline?${fx.apiParams}&recent=${RECENT}`)).json();
+      const rows = await (await hostFetch(`${BASE}/api/${PROTO}/timeline?${fx.apiParams}&recent=${RECENT}`)).json();
       if (windowLen == null && Array.isArray(rows?.events)) windowLen = rows.events.length;
       if (olderCount == null && typeof rows?.cutoffBlock === "number") {
         const s = await (
-          await fetch(`${BASE}/api/${PROTO}/timeline/summary?${fx.apiParams}&cutoffBlock=${rows.cutoffBlock}`)
+          await hostFetch(`${BASE}/api/${PROTO}/timeline/summary?${fx.apiParams}&cutoffBlock=${rows.cutoffBlock}`)
         ).json();
         olderCount = s?.totalEvents ?? null;
         openingFirstTs = s?.firstTimestamp ?? null;
@@ -423,7 +425,7 @@ async function queuedCsv(page, fx, csvItem, expectedTotal) {
   // The served total, read before the page opened and again now: a live
   // position may gain events while the file is built, and the file is the
   // history as the box served it at build time.
-  const now = await fetch(`${BASE}/api/${PROTO}/timeline/summary?${fx.apiParams}&cutoffBlock=99999999`)
+  const now = await hostFetch(`${BASE}/api/${PROTO}/timeline/summary?${fx.apiParams}&cutoffBlock=99999999`)
     .then((r) => r.json())
     .then((b) => b?.totalEvents ?? null)
     .catch(() => null);

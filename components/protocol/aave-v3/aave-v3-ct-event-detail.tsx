@@ -291,14 +291,14 @@ export function useAaveV3EventBody({
       return {
         value: since.interest,
         prov: prevEventInterestProv(a.symbol, a.side, stateCoords),
-        label: `${a.side === "debt" ? "Interest on the debt" : "Supply interest"} since the previous event`,
+        label: `${a.side === "debt" ? "Interest charged" : "Interest earned"} since the previous event`,
       };
     if (since || (ready && previous && prevState?.status === "loading")) return undefined;
     return a.chain?.interest
       ? {
           value: a.chain.interest,
           prov: rowInterestProv(a.symbol, a.side, coords),
-          label: `${a.side === "debt" ? "Interest on the debt" : "Supply interest"} since this balance last moved`,
+          label: `${a.side === "debt" ? "Interest charged" : "Interest earned"} since this balance last moved`,
         }
       : undefined;
   };
@@ -764,7 +764,7 @@ export function useAaveV3EventBody({
       ? [...readPills, ...ctxPills.filter((p) => !readPills.some((q) => q.symbol === p.symbol))]
       : ctxPills;
   // The interest line runs from the two position reads where both landed; a
-  // previous read that failed leaves the supply interest on the collateral out.
+  // previous read that failed leaves the interest earned on the collateral out.
   const prevUnread = !!ready && !!previous && prevState?.status === "unavailable";
   // The interest since the previous event, under the side it accrued on: from
   // the two position reads where both landed, else the stated balance's own
@@ -791,7 +791,7 @@ export function useAaveV3EventBody({
   if (prevUnread)
     addSub(
       "supply",
-      <>Supply interest on the collateral is left out: the position after the previous event was not read.</>,
+      <>Interest earned on the collateral is left out: the position after the previous event was not read.</>,
     );
 
   // The balances the event's row states: a ledger cell on its side where no

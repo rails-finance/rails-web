@@ -1185,7 +1185,7 @@ export function computeAaveV3Economics(
             amount,
             usd: interestUsd(side, f.symbol, lane.reserve, amount),
             prov: laneInterestProv(f.symbol, side),
-            flowLabel: side === "supply" ? "Interest earned" : "Interest accrued",
+            flowLabel: side === "supply" ? "Interest earned" : "Interest charged",
           },
         ];
       });
@@ -1232,7 +1232,7 @@ export function computeAaveV3Economics(
 
   // One debt asset and no lane: the events' net beside the balance. Where the
   // repayments exceed the borrowing, the interest they covered is its own
-  // "Interest accrued" row and the balance stays whole, so no principal line
+  // "Interest charged" row and the balance stays whole, so no principal line
   // goes below zero; otherwise the balance splits into principal and interest.
   if (!interest && lifetime && debtLines.length === 1 && !debtEarned.some((l) => l.symbol === debtLines[0].symbol)) {
     const cur = debtLines[0];
@@ -1248,7 +1248,7 @@ export function computeAaveV3Economics(
           amount: amt,
           usd: interestUsd("debt", cur.symbol, cur.key, amt),
           prov: vocab.debtInterest(cur.symbol),
-          flowLabel: "Interest accrued",
+          flowLabel: "Interest charged",
         });
         debtInterestBy.set(cur.symbol, amt);
       } else if (amt > 0) {
@@ -1381,6 +1381,8 @@ export function computeAaveV3Economics(
       inflowLines: flowLines("borrowed", "borrowed", "debt-borrowed"),
       priceChange: priceChange("debt"),
     },
+    // The debt's interest line takes the card's word (aave-v3-position-card.tsx).
+    interestLabel: "Interest charged",
     interestNote:
       interest != null || debtEarned.length > 0
         ? undefined

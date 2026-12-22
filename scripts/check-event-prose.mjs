@@ -91,8 +91,8 @@ const FAMILIES = {
       "lib/shared/liquity-fork-head-words.ts",
       "components/protocol/liquity-fork/liquity-fork-event-card.tsx",
     ],
-    /** The listing, the Trove and event pages, the run card and the position
-     *  card's explanation print trove_words. */
+    /** The listing, the Trove and event pages, the run card, the position
+     *  card's explanation and the Stability Pool deposit card's tips print trove_words. */
     nodes: {
       section: "trove_words",
       calls: ["troveWords", "troveNodes"],
@@ -108,6 +108,7 @@ const FAMILIES = {
         "lib/liquity/trove-card-tips.ts",
         "components/trove/TroveFirstView.tsx",
         "components/protocol/liquity/liquity-trove-one-map.tsx",
+        "lib/liquity/sp-card-tips.ts",
       ],
     },
     faq: { file: "lib/shared/faq-urls.ts", table: "export const FAQ_URLS" },

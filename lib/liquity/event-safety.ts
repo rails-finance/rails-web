@@ -71,10 +71,7 @@ export function liquityBeforeAmounts(ctx: LiquityContext): { coll: number; debt:
         liquidation.collGasCompensation,
     };
   }
-  const isRedemption =
-    ctx.operation === "redeemCollateral" ||
-    ctx.operation === "adjustZombieTrove" ||
-    ctx.operation === "adjustUnredeemableZombieTrove";
+  const isRedemption = ctx.operation === "redeemCollateral";
   // At the log's precision: printed at the ledger's decimals, as the
   // ledger's replay reads it.
   if (isRedemption && op && stateAfter) {

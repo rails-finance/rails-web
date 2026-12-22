@@ -19,6 +19,7 @@ import { isCollSurplusClaimEvent, isLiquityEvent } from "@/lib/shared/types/even
 import type { DayObs } from "@/lib/shared/price-series";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
+import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
 import type { TimelineLoadOlder } from "@/lib/shared/timeline-size";
 import type { TimelineBoundary } from "@/lib/shared/timeline-boundary";
 import type { PositionCardExports } from "@/components/shared/position-card";
@@ -51,7 +52,6 @@ import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-
 import { CollSurplusCtx, type CollSurplusState } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
 import { LiquityTroveMetaContext, type LiquityTroveMeta } from "@/components/protocol/liquity/event-prose-render";
-import { UserGlyph } from "@/components/shared/rate-pill";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate-cooldown-row";
 import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
@@ -253,16 +253,8 @@ export function TroveBody({
   const surplusClaimed = surplus?.claimed != null;
   const lastEventTs = tl.sortedEvents.length > 0 ? tl.sortedEvents[tl.sortedEvents.length - 1].timestamp : null;
 
-  // Delegate-set rate shares the "Interest rate" label with the owner's own
-  // rate change; the person glyph marks it as the delegate's action in the
-  // Type filter — a decoration `useTimelineEvents`'s generic
-  // eventOptions builder has no slot for, so it's layered on here.
-  const tlWithGlyph = {
-    ...tl,
-    eventOptions: tl.eventOptions.map((o) =>
-      o.key === "setBatchManagerAnnualInterestRate" ? { ...o, suffix: <UserGlyph /> } : o,
-    ),
-  };
+  // The delegate-set rate's person glyph in the Type filter.
+  const tlWithGlyph = withDelegateRateGlyph(tl);
 
   // Chronological-index lookup for `previousEvent` (interest accrued /
   // time-since-last deltas need the temporally-older event, regardless of

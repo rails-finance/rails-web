@@ -100,9 +100,7 @@ export type LiquityOperationType =
   | "setInterestBatchManager"
   | "removeFromBatch"
   | "transferTrove"
-  | "setBatchManagerAnnualInterestRate"
-  | "adjustZombieTrove"
-  | "adjustUnredeemableZombieTrove";
+  | "setBatchManagerAnnualInterestRate";
 
 export type LiquityEventType =
   | "trove"

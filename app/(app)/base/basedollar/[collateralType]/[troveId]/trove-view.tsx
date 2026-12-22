@@ -62,6 +62,7 @@ import {
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchLiquityForkPosition, type LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
+import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
 import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate-cooldown-row";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { LIQUITY_FORK_FOLDER_REGISTER, liquityForkTimelineRuns } from "@/lib/shared/liquity-fork-timeline-runs";
@@ -679,7 +680,7 @@ export default function BasedollarTroveDetail({
                     changedHands: view?.changedHands,
                   })
                 }
-                tl={tl}
+                tl={withDelegateRateGlyph(tl)}
                 runs={FORK_RUNS}
                 folderRegister={LIQUITY_FORK_FOLDER_REGISTER}
                 readFolderMembers={readFolderMembers}

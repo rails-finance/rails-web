@@ -22,6 +22,7 @@ import type {
   TransferDetail,
 } from "@/lib/shared/types/event-shape";
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
+import { actionLabel as opLabel } from "@/lib/shared/event-filter-helpers";
 import { resolveBranch, DEBT_SYMBOL, DEBT_ADDRESS, DEBT_DECIMALS, EBISU_BRANCHES } from "@/lib/ebisu/asset-catalog";
 import {
   classifyTroveAdjust,
@@ -141,22 +142,6 @@ export interface MvRow {
   transfer_from?: string | null;
   transfer_to?: string | null;
 }
-
-const LABELS: Record<EbisuEventType, string> = {
-  openTrove: "Open Trove",
-  closeTrove: "Close Trove",
-  adjustTrove: "Adjust Trove",
-  adjustTroveInterestRate: "Adjust Interest Rate",
-  applyPendingDebt: "Apply Pending Debt",
-  liquidate: "Liquidated",
-  redeemCollateral: "Redemption",
-  openTroveAndJoinBatch: "Open Trove + Join Batch",
-  setInterestBatchManager: "Set Batch Manager",
-  removeFromBatch: "Remove From Batch",
-  setBatchManagerAnnualInterestRate: "Batch Rate Change",
-  lowerBatchManagerAnnualFee: "Batch Fee Cut",
-  transferTrove: "Transfer",
-};
 
 const BATCH_RATE_KINDS = new Set<string>(["setBatchManagerAnnualInterestRate", "lowerBatchManagerAnnualFee"]);
 
@@ -491,14 +476,15 @@ export function buildEbisuTimeline(rows: MvRow[], collateralType: string, troveI
     // the epsilon, so a no-change row must never take an adjust verb. Deriving
     // here (not in the header) keeps the CSV Action column in step with the card,
     // and the rate-direction verb needs the previous event's rate, which only
-    // this transform can see. The static map is the fallback.
+    // this transform can see. The filter's word (actionLabel in
+    // lib/shared/event-filter-helpers.ts, Liquity V2's words) is the fallback.
     const actionLabel = isNoChange
       ? "No change"
       : kind === "adjustTrove"
-        ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ?? LABELS[kind])
+        ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ?? opLabel(kind, "ebisu"))
         : kind === "adjustTroveInterestRate" || kind === "setBatchManagerAnnualInterestRate"
           ? forkRateChangeLabel(rateBefore, ctx.interestRate, r.is_batched)
-          : (LABELS[kind] ?? kind);
+          : opLabel(kind, "ebisu");
 
     // Spine flows: branch collateral + ebUSD debt, signed by which way each moved.
     // "out" = leaves the wallet toward the protocol (collateral deposit / debt repay);

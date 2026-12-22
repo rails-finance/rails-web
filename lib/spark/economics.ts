@@ -188,7 +188,7 @@ function sparkTowerWords(data: AaveV3TowerData, view: SparkPositionView): AaveV3
     debt: {
       ...data.debt,
       earned: data.debt.earned?.map((l) =>
-        l.flowLabel === "Interest accrued" && l.address && !held.has(l.address.toLowerCase())
+        l.flowLabel === "Interest charged" && l.address && !held.has(l.address.toLowerCase())
           ? { ...l, flowLabel: "Interest repaid" }
           : l,
       ),

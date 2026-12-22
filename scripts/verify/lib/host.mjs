@@ -11,7 +11,9 @@
 // A request gets through with `x-vercel-protection-bypass: <secret>`, the
 // project's VERCEL_AUTOMATION_BYPASS_SECRET (.env.local, or the process env).
 // The secret is read here and sent, never printed. It is sent only to this
-// project's own hosts, so a BASE pointed elsewhere does not carry it.
+// project's own hosts, so a BASE pointed elsewhere does not carry it. An empty
+// value in the process env falls through to .env.local, so a run without the
+// secret needs it gone from both.
 //
 //   import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
 //

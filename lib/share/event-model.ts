@@ -11,6 +11,7 @@ import type { SessionProtocol } from "@/lib/shared/sessions";
 import { formatUsd } from "@/lib/shared/format-event";
 import type { EventCardModel } from "@/lib/share/event-card";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
+import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 
 /** Up to three flows: sorted by |valueUsd| descending when at least one flow
  *  carries a price (unpriced flows sink to the bottom, valued at 0 for the
@@ -44,7 +45,7 @@ export function eventCardModel(
     market: ctx.market,
     // A family whose actionLabel is empty for some rows (a composed-label edge
     // case) falls back to the raw actionType rather than an empty verb.
-    actionLabel: event.actionLabel || event.actionType,
+    actionLabel: exportActionLabel(event) || event.actionType,
     // A flow in a token whose decimals did not load states no amount.
     flows: shown.map((f) =>
       f.decimalsUnread

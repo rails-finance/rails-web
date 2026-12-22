@@ -424,8 +424,6 @@ const LIQUITY_OP_LABELS: Record<string, string> = {
   // The owner's claimCollateral(): a liquidation's surplus paid out of the
   // CollSurplusPool (a row the page adds from the chain read, not the index).
   claimCollateral: "Claim collateral",
-  adjustZombieTrove: "Redeemed",
-  adjustUnredeemableZombieTrove: "Redeemed",
   setInterestBatchManager: "Delegate",
   removeFromBatch: "Leave delegate",
   transferTrove: "Transfer",
@@ -632,8 +630,9 @@ const LIQUITY_V1_OP_LABELS: Record<string, string> = {
 };
 
 // Liquity V2 forks (Ebisu, Asymmetry, basedollar) — the same Trove lifecycle
-// vocabulary. open/adjust/close (and the batch variants) are the owner's
-// actions; liquidate and redeemCollateral are involuntary. One shared table
+// vocabulary, in Liquity V2's labels (LIQUITY_OP_LABELS). open/adjust/close
+// (and the batch variants) are the owner's actions; liquidate and
+// redeemCollateral are involuntary. One shared table
 // (was two duplicated EBISU_OP_LABELS / ASYMMETRY_OP_LABELS registries, both
 // dead under the old global first-match chain — LIQUITY_OP_LABELS always won
 // first).
@@ -642,14 +641,17 @@ const LIQUITY_FORK_OP_LABELS: Record<string, string> = {
   closeTrove: "Close",
   adjustTrove: "Adjust",
   adjustTrove_noChange: "No change",
-  adjustTroveInterestRate: "Adjust Rate",
-  applyPendingDebt: "Apply Pending Debt",
+  adjustTroveInterestRate: "Interest rate",
+  applyPendingDebt: "Apply debt",
   liquidate: "Liquidated",
   claimCollateral: "Claim collateral",
   redeemCollateral: "Redeemed",
-  openTroveAndJoinBatch: "Open + Join Batch",
-  setInterestBatchManager: "Set Batch Manager",
-  removeFromBatch: "Leave Batch",
+  openTroveAndJoinBatch: "Open",
+  setInterestBatchManager: "Delegate",
+  removeFromBatch: "Leave delegate",
+  // The delegate's cut to its annual fee: Liquity V2 never shows it, so the
+  // word is the forks' alone.
+  lowerBatchManagerAnnualFee: "Management fee",
 };
 
 // f(x) Protocol V2 — the xPOSITION lifecycle. Operate rows classify by their
@@ -899,6 +901,16 @@ export function actionLabel(actionKey: string, protocolKey?: string): string {
     LLAMALEND_OP_LABELS[actionKey] ??
     actionKey
   );
+}
+
+/** An event's action for the CSV and the share image. A Liquity V2 row is named
+ *  by its event type in LIQUITY_OP_LABELS' words, as its filter and markdown
+ *  name it: the server's label (rails-server liquity-v2-event.ts ACTION_LABELS)
+ *  names the contract's batch, a word the app does not show. Any other row
+ *  keeps its own label. */
+export function exportActionLabel(e: BaseActivityEvent): string {
+  if (isLiquityEvent(e)) return actionLabel(getEventActionKey(e), "liquity-v2-troves");
+  return e.actionLabel;
 }
 
 /** Actions that are demoted (shown last in the filter list, often noisy). */

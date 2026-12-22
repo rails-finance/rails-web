@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
+import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SPECIMENS = {
@@ -97,7 +98,11 @@ async function pills(page) {
 
 let failures = 0;
 async function run(name, fn) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1600 }, colorScheme: "light" });
+  const page = await browser.newPage({
+    extraHTTPHeaders: bypassHeaders(),
+    viewport: { width: 1280, height: 1600 },
+    colorScheme: "light",
+  });
   try {
     await fn(page);
   } catch (e) {
@@ -203,7 +208,7 @@ await run("asymmetry run folder", async (page) => {
 
   // Read the history AFTER the page has it, so both sides see the same head.
   const [, , , branch, troveId] = SPECIMENS.asymRun.url.split("/");
-  const res = await fetch(`${BASE}/api/asymmetry/${branch}/${encodeURIComponent(troveId)}/timeline?group=1`);
+  const res = await hostFetch(`${BASE}/api/asymmetry/${branch}/${encodeURIComponent(troveId)}/timeline?group=1`);
   assert(res.ok, `served timeline answered (${res.status})`);
   const served = await res.json();
   assert(served.grouped === true, "the timeline answers grouped");

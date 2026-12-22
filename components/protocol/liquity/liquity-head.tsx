@@ -60,7 +60,7 @@ const OWN_AMOUNTS = new Set([
 ]);
 
 /** The status pill a word takes (on the event page every one of them; in the
- *  timeline's head the open, close, pending-debt and zombie ones). */
+ *  timeline's head the open, close and pending-debt ones). */
 function statusOf(operation: string): ChainTruthRowSpec["status"] {
   switch (operation) {
     case "openTrove":
@@ -70,9 +70,6 @@ function statusOf(operation: string): ChainTruthRowSpec["status"] {
       return "close";
     case "applyPendingDebt":
       return "party";
-    case "adjustZombieTrove":
-    case "adjustUnredeemableZombieTrove":
-      return "marker";
     default:
       return undefined;
   }

@@ -50,6 +50,7 @@ import type { LiquityV2DepositRow } from "@/lib/sources/api/liquity-v2-sp";
 import { RawFigure, tokenIcon } from "./sp-parts";
 import { WithdrawalWords } from "./sp-liquidations";
 import { positionLink } from "@/lib/shared/position-link";
+import { spCardTips } from "@/lib/liquity/sp-card-tips";
 
 const NOUN = "Deposit";
 const ZERO = BigInt(0);
@@ -110,9 +111,6 @@ function DepositMenuRows({ row, dep }: { row: LiquityV2DepositRow<string>; dep: 
   );
 }
 
-const pendingCollTip = (b: string) =>
-  `What a claiming touch sends the depositor in ${b}: the ${b} liquidations have paid the deposit since its last touch, and what earlier touches stashed.`;
-
 export function liquityV2DepositSlots({
   row,
   dep = LIQUITY_V2_SP,
@@ -131,6 +129,7 @@ export function liquityV2DepositSlots({
   const b = row.collateral_type;
   const branch = spPoolOf(dep, b);
   const BOLD = dep.stable.symbol;
+  const tips = spCardTips(b, BOLD);
   const boldAddr = dep.stable.address;
   const icon = (symbol: string, address: string, raw: bigint, size?: number) =>
     tokenIcon(symbol, address, raw, size, dep.chainId);
@@ -178,7 +177,7 @@ export function liquityV2DepositSlots({
         : {
             id: "deposit",
             label: "Deposit",
-            labelTip: "As of the deposit's last touch. Liquidations since then have not been taken out.",
+            labelTip: tips.depositListing,
             labelTipOnListing: true,
             value: closed ? null : (
               <Prov info={spSumProv("recorded", b, "listing", dep)}>
@@ -192,7 +191,7 @@ export function liquityV2DepositSlots({
             {
               id: "pending-coll",
               label: `Pending ${b}`,
-              labelTip: pendingCollTip(b),
+              labelTip: tips.pendingColl,
               labelTipOnListing: true,
               value: (
                 <Prov info={spLiveProv("pendingColl", b, wallet, dep)}>
@@ -287,7 +286,7 @@ export function liquityV2DepositSlots({
       heads.push({
         id: "stash",
         label: `${b} unclaimed`,
-        labelTip: `${b} the deposit's touches stashed and no claim has sent yet.`,
+        labelTip: tips.stash,
         labelIcon: icon(b, branch.collateralAddr, stash, 16),
         value: (
           <Prov info={spSumProv("stash", b, "detail", dep)}>
@@ -325,7 +324,7 @@ export function liquityV2DepositSlots({
     {
       id: "pending-coll",
       label: `Pending ${b}`,
-      labelTip: pendingCollTip(b),
+      labelTip: tips.pendingColl,
       value: now ? (
         <Prov info={spLiveProv("pendingColl", b, undefined, dep)}>
           <RawFigure raw={now.pendingColl} symbol={b} />
@@ -337,7 +336,7 @@ export function liquityV2DepositSlots({
     {
       id: "pending-yield",
       label: `Pending ${BOLD} yield`,
-      labelTip: "The yield the branch's interest has paid the deposit since its last touch. The next touch pays it.",
+      labelTip: tips.pendingYield,
       value: now ? (
         <Prov info={spLiveProv("yieldGain", b, undefined, dep)}>
           <RawFigure raw={now.pendingYield} symbol={BOLD} />
@@ -359,7 +358,7 @@ export function liquityV2DepositSlots({
         : {
             id: "recorded",
             label: "At the last touch",
-            tip: `The ${BOLD} the deposit held after its last touch.`,
+            tip: tips.recorded,
             asset: { symbol: BOLD, address: boldAddr },
             value: (
               <Prov info={spSumProv("recorded", b, "detail", dep)}>
@@ -372,7 +371,7 @@ export function liquityV2DepositSlots({
       left.push({
         id: "yield-kept",
         label: "Yield kept",
-        tip: `${BOLD} yield the touches did not claim. It joined the deposit.`,
+        tip: tips.yieldKept,
         asset: { symbol: BOLD, address: boldAddr },
         value: (
           <Prov info={spSumProv("kept", b, "detail", dep)}>
@@ -387,7 +386,7 @@ export function liquityV2DepositSlots({
     right.push({
       id: "pool-share",
       label: "Share of the pool",
-      tip: `The deposit's part of all the ${BOLD} in the ${b} Stability Pool. The deposit burns this share of the ${BOLD} the pool spends on each liquidation and receives this share of the ${b} paid for it.`,
+      tip: tips.poolShare,
       value: (
         <Prov info={spPoolShareProv(b, exactUnits(now.now), exactUnits(pool.totalRaw), pool.block, dep)}>
           {share > 0 ? pctText(share) : `${TINY_AMOUNT_FLOOR_TEXT}%`}
@@ -398,7 +397,7 @@ export function liquityV2DepositSlots({
     right.push({
       id: "burned-since",
       label: "Burned since last touch",
-      tip: `${BOLD} liquidations have used from the deposit since its last touch, in exchange for the ${b} pending. The next touch writes it.`,
+      tip: tips.burnedSince,
       asset: { symbol: BOLD, address: boldAddr },
       value: (
         <Prov info={spPendingLossProv(b, dep)}>

@@ -397,7 +397,7 @@ export function useSparkEventBody({
       addSub(
         l.side,
         <span data-interest-since="" data-interest-side={l.side}>
-          {l.side === "debt" ? "Interest on the debt" : "Supply interest"} since this balance last moved:{" "}
+          {l.side === "debt" ? "Interest charged" : "Interest earned"} since this balance last moved:{" "}
           <Prov info={l.prov} value={l.value} symbol={l.symbol}>
             <span title={l.value}>
               <AmountText value={exactNumber(l.value)} />
@@ -409,7 +409,7 @@ export function useSparkEventBody({
   if (ready && previous && read.prevUnread)
     addSub(
       "supply",
-      <>Supply interest on the collateral is left out: the position after the previous event was not read.</>,
+      <>Interest earned on the collateral is left out: the position after the previous event was not read.</>,
     );
 
   const risk =
