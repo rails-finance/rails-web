@@ -2,6 +2,7 @@
 // with the bearer token. Imported by the Pendle pages and the markets proxy only.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { ApiReadError, sharedApiRead } from "@/lib/api/shared-read";
 import type { PendleMarketPage, PendleRoster, PendleTokenMeta, PendleWalletPositions } from "@/lib/pendle/types";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -14,13 +15,13 @@ export interface PendleReadFailure {
 }
 export type PendleRead<T> = { ok: true; data: T } | PendleReadFailure;
 
-async function read<T>(path: string, readerIp?: string, init?: { revalidate?: number }): Promise<PendleRead<T>> {
+async function read<T>(path: string, readerIp?: string): Promise<PendleRead<T>> {
   const base = process.env.RAILS_API_URL;
   if (!base) return { ok: false, status: 500, code: "no_api_url" };
   try {
     const res = await fetch(`${base}/api/pendle${path}`, {
       ...createAuthFetchOptions(undefined, readerIp),
-      ...(init?.revalidate ? { next: { revalidate: init.revalidate } } : { cache: "no-store" as const }),
+      cache: "no-store",
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { code?: string } | null;
@@ -43,8 +44,16 @@ export const readPendleWallet = (wallet: string, readerIp?: string, market?: str
 export const readPendleMarket = (market: string, readerIp?: string, before?: string) =>
   read<PendleMarketPage>(`/market/${market.toLowerCase()}${before ? `?before=${before}` : ""}`, readerIp);
 
-/** The roster; kept ten minutes, as the backend keeps it. */
-export const readPendleRoster = (readerIp?: string) => read<PendleRoster>(`/markets`, readerIp, { revalidate: 600 });
+/** The roster, shared by every reader; kept ten minutes, as the backend keeps it. */
+export async function readPendleRoster(readerIp?: string): Promise<PendleRead<PendleRoster>> {
+  if (!process.env.RAILS_API_URL) return { ok: false, status: 500, code: "no_api_url" };
+  try {
+    return { ok: true, data: await sharedApiRead<PendleRoster>("/api/pendle/markets", { revalidate: 600, readerIp }) };
+  } catch (e) {
+    if (e instanceof ApiReadError) return { ok: false, status: e.status, code: e.code };
+    return { ok: false, status: 502, code: "unreachable" };
+  }
+}
 
 /** The symbol and decimals of the outside tokens a market's router events
  *  move, through the shared token-metadata path (token_meta, then the chain);
