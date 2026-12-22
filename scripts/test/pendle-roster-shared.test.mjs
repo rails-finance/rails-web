@@ -1,6 +1,7 @@
 // The Pendle roster's read (lib/sources/api/pendle.ts `readPendleRoster`): one
 // answer for every reader (lib/api/shared-read.ts), and a failure answered with
-// the backend's status and code and not kept. A stubbed global fetch.
+// the backend's status and code and not kept, by the PT markets route
+// (app/api/pendle/pt-markets) included. A stubbed global fetch.
 // Run: npm test
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -26,6 +27,7 @@ const ROOT = ${JSON.stringify(ROOT)};
 export async function resolve(spec, ctx, next) {
   if (spec === "next/cache") return { url: ${JSON.stringify(CACHE)}, shortCircuit: true };
   if (spec === "@/lib/sources/chain/erc20-meta") return { url: ${JSON.stringify(META)}, shortCircuit: true };
+  if (spec === "next/server") return next("next/server.js", ctx);
   if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   let url = null;
   if (spec.startsWith("@/")) url = ROOT + spec.slice(2);
@@ -42,6 +44,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 process.env.API_BEARER_TOKEN = "test-token";
 process.env.RAILS_API_URL = "https://api.example";
 const { readPendleRoster, readPendleMarket } = await import(ROOT + "lib/sources/api/pendle.ts");
+const { GET: ptMarkets } = await import(ROOT + "app/api/pendle/pt-markets/route.ts");
 const { pendleNotIndexed } = await import(ROOT + "lib/pendle/read-state.ts");
 
 let sent = [];
@@ -103,6 +106,26 @@ test("a read past 30 seconds is unreachable, whether the answer or its body is l
   assert.equal(pendleNotIndexed(failed), false, "the page says the read failed, not that Pendle is not indexed");
   assert.deepEqual(await readPendleRoster("198.51.100.9"), { ok: true, data: { markets: [] } });
   assert.deepEqual(deadlines, [30_000, 30_000, 30_000]);
+});
+
+test("the PT markets route: a failed read is no-store, a roster and a Pendle not indexed yet keep their times", async () => {
+  const get = async () => {
+    const res = await ptMarkets(new Request("https://rails.example/api/pendle/pt-markets"));
+    return [res.status, res.headers.get("cache-control"), (await res.json()).markets];
+  };
+  answer(() => new Response("<html>", { status: 504 }));
+  assert.deepEqual(await get(), [502, "no-store", {}]);
+  answer(() => Promise.reject(new DOMException("late", "TimeoutError")));
+  assert.deepEqual(await get(), [502, "no-store", {}]);
+  answer(() => new Response(JSON.stringify({ code: "no_sieve" }), { status: 503 }));
+  assert.deepEqual(await get(), [200, "public, max-age=300, s-maxage=300", {}]);
+  const tokens = { pt: { address: "0xpt", symbol: "PT-A" }, market: { address: "0xm" } };
+  answer(() => new Response(JSON.stringify({ markets: [{ tokens }] })));
+  assert.deepEqual(await get(), [
+    200,
+    "public, max-age=600, s-maxage=600",
+    { "0xpt": { market: "0xm", name: "PT-A" } },
+  ]);
 });
 
 test("a market's page is read for each reader and not kept", async () => {
