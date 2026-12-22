@@ -78,15 +78,34 @@ export function fetchAaveV3FlowSeries(p: {
 }
 
 /** GET one family's Lifetime series: `path` is the series hop
- *  ("/api/spark/flows/series"; lib/api/flow-bin-series-route.ts). */
+ *  ("/api/spark/flows/series"; lib/api/flow-bin-series-route.ts). In the
+ *  browser each URL is read once for the life of the tab: the panel asks
+ *  again whenever the page hands it a new timeline, and that ask waits on the
+ *  first request or takes its answer. A caller's abort drops only its own
+ *  wait. A failed read is not kept. */
 export async function fetchFlowBinSeries(
   path: string,
   params: Record<string, string>,
   bin: SeriesBin,
   signal?: AbortSignal,
 ): Promise<FlowBinSeries> {
-  const qs = new URLSearchParams({ ...params, bin });
-  const res = await fetch(`${path}?${qs.toString()}`, { signal });
+  const url = `${path}?${new URLSearchParams({ ...params, bin }).toString()}`;
+  if (typeof window === "undefined") return readFlowBinSeries(url, path, signal);
+  let shared = binSeriesRead.get(url);
+  if (!shared) {
+    shared = readFlowBinSeries(url, path);
+    binSeriesRead.set(url, shared);
+    shared.catch(() => binSeriesRead.delete(url));
+  }
+  const series = await shared;
+  if (signal?.aborted) throw new DOMException("The read was aborted.", "AbortError");
+  return series;
+}
+
+const binSeriesRead = new Map<string, Promise<FlowBinSeries>>();
+
+async function readFlowBinSeries(url: string, path: string, signal?: AbortSignal): Promise<FlowBinSeries> {
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`fetchFlowBinSeries ${path} failed: ${res.status} ${res.statusText}`);
   return (await res.json()) as FlowBinSeries;
 }
