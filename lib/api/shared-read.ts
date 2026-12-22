@@ -18,15 +18,18 @@
 import { unstable_cache } from "next/cache";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 
-/** An answer that is not a 2xx. */
+/** An answer that is not a 2xx, with the `code` its body names, where it names one. */
 export class ApiReadError extends Error {
   readonly status: number;
-  constructor(status: number, path: string, statusText: string) {
+  readonly code: string | null;
+  constructor(status: number, path: string, statusText: string, code: string | null) {
     super(`${path.split("?")[0]} failed: ${status} ${statusText}`);
     this.status = status;
+    this.code = code;
   }
 }
 
+/** `path`'s answer, shared by every reader; a call past `timeoutMs` is a failed read. */
 export async function sharedApiRead<T>(
   path: string,
   { revalidate, timeoutMs, readerIp }: { revalidate: number; timeoutMs: number; readerIp?: string | null },
@@ -40,8 +43,8 @@ export async function sharedApiRead<T>(
         createAuthFetchOptions({ cache: "no-store", signal: AbortSignal.timeout(timeoutMs) }, readerIp ?? undefined),
       );
       if (!res.ok) {
-        void res.body?.cancel().catch(() => undefined);
-        throw new ApiReadError(res.status, path, res.statusText);
+        const body = (await res.json().catch(() => null)) as { code?: string } | null;
+        throw new ApiReadError(res.status, path, res.statusText, body?.code ?? null);
       }
       return (await res.json()) as T;
     },
