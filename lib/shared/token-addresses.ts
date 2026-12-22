@@ -106,6 +106,9 @@ export const TOKEN_ADDRESSES: Record<string, string> = {
   swETH: "0xf951e335afb289353dc249e82926178eac7ded78",
   tBTC: "0x18084fba666a33d37592fa2633fd49a74dd93a88",
   UNI: "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+  // Tether's USAT, Aave V3 Core reserve 68 and Aave V4 Main reserve 15. Its mark is
+  // public/icons/tokens/usat.png, Aave's asset image for this address (22 Dec 2026).
+  USAT: "0x07041776f5007aca2a54844f50503a18a72a8b68",
   USDaf: "0x9cf12ccd6020b6888e4d4c4e4c7aca33c1eb91f8",
   USDC: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
   "USDC.e": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",

@@ -382,30 +382,31 @@ export const HEADING_PROTOCOL = {
   group: `flex min-w-0 items-center gap-x-2 ${HEADING.gapX}`,
   lines: "flex min-w-0 flex-col gap-y-0.5",
   /** The address line: the address, its kind and tags, small and muted. */
-  addressLine: "relative top-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-rb-500",
+  addressLine:
+    "relative top-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs md:text-[11px] text-rb-500",
   /** The address as its menu's trigger. */
   addressTrigger:
-    "relative flex min-w-0 cursor-pointer items-center rounded-md text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
-  /** The protocol line: its mark and its name. */
-  /** The full view's protocol line (Miles, 18 Dec 2026): from md the
-   *  larger size; below md a step smaller, nested with the smaller facehash,
-   *  following its breakpoint. */
-  protocol: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-2xl md:leading-8",
-  /** The compact header's: from md a step smaller than the full view's. */
-  /** Its line height held at the full view's, so the address above it
-   *  keeps its place as the type steps down (Miles, 18 Dec 2026). */
-  protocolCompact: "flex min-w-0 items-center gap-x-2 text-base font-light text-rb-400 md:text-xl md:leading-8",
-  icon: "size-4 shrink-0 md:size-6",
-  /** The compact header's mark: a step smaller with the line. */
-  iconCompact: "size-4 shrink-0 md:size-5",
+    "relative flex min-w-0 cursor-pointer items-center rounded-md text-xs md:text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+  /** The protocol line, its mark and its name (Miles, 18 Dec 2026): from md
+   *  the larger size, in the position heading's colour (22 Dec 2026); below
+   *  md a step smaller, nested with the smaller facehash, following its
+   *  breakpoint. */
+  protocol:
+    "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-600 dark:text-rb-300 md:text-2xl md:leading-8",
+  icon: "size-5 shrink-0 md:size-6",
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
-   *  2026), at the protocol name's size, its ⋯ at the line's end. */
+   *  2026), its ⋯ at the line's end. */
   titleGap: "mt-12",
+  /** The same gap from md in `scroll`, which header-band.tsx closes with the
+   *  page (`--header-title-gap`). */
+  titleGapScroll: "mt-12 md:mt-[var(--header-title-gap,3rem)]",
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
-  title: "flex min-w-0 items-center gap-x-3 text-base font-light text-rb-300 md:text-2xl",
-  /** The heading's line height at `title`'s sizes, held while the card's
-   *  name has not arrived. */
-  titleReserve: "min-h-6 md:min-h-8",
+  /** One size at every width and in every stage, from md a step under the
+   *  protocol's name (Miles, 22 Dec 2026). */
+  title: "flex min-w-0 items-center gap-x-3 text-xl font-light text-rb-600 dark:text-rb-300 md:leading-8",
+  /** The heading's line height, held while the card's name has not
+   *  arrived. */
+  titleReserve: "min-h-7 md:min-h-8",
   titleLink: "rounded-md transition-colors hover:text-foreground focus-ring",
   /** Between the position name's pieces, as the card's name joins them. */
   join: " · ",
@@ -422,7 +423,7 @@ export const HEADING_PROTOCOL = {
  *  (Miles, 18 Dec 2026). */
 export const ELLIPSIS_PILL = {
   base: "relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
-  rest: "bg-transparent text-rb-400 hover:bg-black hover:text-white focus-visible:bg-black focus-visible:text-white",
+  rest: "bg-transparent text-rb-500 hover:bg-black hover:text-white focus-visible:bg-black focus-visible:text-white dark:text-rb-400 dark:hover:text-white dark:focus-visible:text-white",
   open: "bg-black text-white",
 } as const;
 
@@ -441,49 +442,35 @@ const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
 /** The fixed header's stages (Miles, 18 Dec 2026:
  *  components/shared/header-band.tsx), each a static layout of a moment in
  *  the scroll: the group scrolls up to the profile control's level and
- *  sticks on the page's ground, and the large position heading, in the page
- *  under the band, gives way to small words after the protocol's name.
- *  `scroll`, the default, moves between them with the page (`SCROLL`,
- *  `HEADER_SCROLL`); `?header=full|1|2|compact` holds one without
- *  scrolling. The large heading and the small words are both drawn in every
- *  stage, for the scroll to cross-fade.
+ *  sticks on the page's ground, and the position heading, one element
+ *  throughout, follows until it docks on a line under the group (Miles,
+ *  22 Dec 2026). `scroll`, the default, moves between them with the page
+ *  (`SCROLL`, `HEADER_SCROLL`), and every element keeps its size;
+ *  `?header=full|1|compact` holds one without scrolling.
  *
  *  - full: in flow, as `HEADING` and `HEADING_PROTOCOL` draw it.
  *  - 1, the group sticks: the band fixed, the group's top level with the
- *    profile control's, the large heading in the page under it, the H7 row
- *    scrolled away.
- *  - 2, the title swaps: the large heading hidden, the small words and the
- *    ⋯ shown after the protocol's name.
- *  - compact (Miles, 18 Dec 2026): the same group as full, the large
- *    heading gone, the protocol's line a step smaller from md. */
-export type HeaderStage = "scroll" | "full" | "1" | "2" | "compact";
+ *    profile control's, the position heading at its full gap under it, the
+ *    H7 row scrolled away.
+ *  - compact: the heading docked on its line under the group. */
+export type HeaderStage = "scroll" | "full" | "1" | "compact";
 
-export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["scroll", "full", "1", "2", "compact"];
+export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["scroll", "full", "1", "compact"];
 
-/** The scroll's motion: how long the swap takes once the
- *  large heading has passed under the band. The band's own rise follows the
- *  scroll. */
-const HEADER_EASE = "duration-300 ease-out motion-reduce:transition-none";
-
-/** The heading's root carries `data-header-compact` once the large heading
- *  has passed under the band (components/shared/header-band.tsx); `scroll`'s
- *  classes read it through this group. */
+/** The heading's root carries `data-header-compact` while the position
+ *  heading is docked (components/shared/header-band.tsx); `scroll`'s classes
+ *  read it through this group. */
 export const HEADER_GROUP = "group/header";
 
-/** How an element of the swap stands: shown, hidden in its place, or gone
- *  (hidden, no height); in `scroll`, fading in or out as the root turns
- *  compact. */
-export const HEADER_FADE = {
-  shown: "visible opacity-100",
-  hidden: "invisible opacity-0",
-  gone: "invisible h-0 overflow-hidden opacity-0",
-  in: `invisible opacity-0 transition-[opacity,visibility] ${HEADER_EASE} group-data-[header-compact]/header:visible group-data-[header-compact]/header:opacity-100`,
-  out: `visible opacity-100 transition-[opacity,visibility] ${HEADER_EASE} group-data-[header-compact]/header:invisible group-data-[header-compact]/header:opacity-0`,
+/** The docked band's drop shadow on the page sliding under it, darkest at
+ *  the middle and fading out to the sides (Miles, 22 Dec 2026;
+ *  `.header-shadow`, app/globals.css): in `scroll` it fades in as the
+ *  heading docks. */
+const HEADER_SHADOW = {
+  docked: "header-shadow",
+  scroll:
+    "header-shadow after:opacity-0 after:transition-opacity after:duration-300 after:ease-out motion-reduce:after:transition-none group-data-[header-compact]/header:after:opacity-100",
 } as const;
-
-/** Whether the large heading holds the page's h1 and its hooks: shown, or
- *  shown until the scroll fades it. */
-export const holdsLarge = (k: keyof typeof HEADER_FADE): boolean => k === "shown" || k === "out";
 
 export interface HeaderStageValues {
   /** The band is fixed from md, its ground `--header-stuck-bg`. */
@@ -492,55 +479,50 @@ export interface HeaderStageValues {
   drop: boolean;
   /** The H7 row and the lifecycle line under the heading. */
   pageRow: boolean;
-  /** The large position heading under the group. */
-  large: keyof typeof HEADER_FADE;
-  /** The small position words after the protocol's name. */
-  small: keyof typeof HEADER_FADE;
+  /** The gap between the group and the position heading. */
   titleGap: string;
-  /** The protocol's line: its mark, its name and the small words. */
-  line: string;
-  /** The protocol's mark on that line. */
-  icon: string;
   /** The band's top padding from md, px. */
   top: number;
   /** The fixed band's padding under its last line. */
   bottom: string;
+  /** The fixed band's drop shadow. */
+  shadow: string;
 }
 
 const FULL: HeaderStageValues = {
   fixed: false,
   drop: true,
   pageRow: true,
-  large: "shown",
-  small: "hidden",
   titleGap: HEADING_PROTOCOL.titleGap,
-  line: HEADING_PROTOCOL.protocol,
-  icon: HEADING_PROTOCOL.icon,
   top: STUCK_TOP,
   bottom: "pb-3",
+  shadow: "",
 };
 
 const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false };
 
 /** `scroll`, the default: the full layout in flow, the band fixed over it
- *  from md and placed by the scroll, the swap done by `data-header-compact`. */
+ *  from md and placed by the scroll, its shadow drawn under
+ *  `data-header-compact`. */
 const SCROLL: HeaderStageValues = {
   ...FULL,
   fixed: true,
-  large: "out",
-  small: "in",
-  line: `${HEADING_PROTOCOL.protocol} transition-[font-size] ${HEADER_EASE} group-data-[header-compact]/header:md:text-xl`,
-  icon: `${HEADING_PROTOCOL.icon} transition-[width,height] ${HEADER_EASE} group-data-[header-compact]/header:md:size-5`,
-  bottom: "pb-[18px]",
+  titleGap: HEADING_PROTOCOL.titleGapScroll,
+  // header-band.tsx opens it with the scroll, to `HEADER_SCROLL.bottom`.
+  bottom: "",
+  shadow: HEADER_SHADOW.scroll,
 };
 
 /** The band in `scroll`, px: the group stuck centred on the profile
- *  control, how far the page scrolls before it sticks, and the slack before
- *  a compact band turns full again as the large heading comes back out. */
+ *  control, how far the page scrolls before it sticks, the position heading's
+ *  gap under it, which closes over the scroll that follows, the ground under
+ *  its last line once stuck, and the slack before a compact band turns full
+ *  again. */
 const STUCK_GROUP_TOP = STUCK_TOP + PROFILE_CORNER.height / 2 - GROUP_HEIGHT / 2;
 export const HEADER_SCROLL = {
   stuckTop: STUCK_GROUP_TOP,
   travel: STUCK_TOP + HEADING.dropPx - STUCK_GROUP_TOP,
+  titleGap: 48,
   bottom: 18,
   slack: 8,
 } as const;
@@ -549,16 +531,7 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
   scroll: SCROLL,
   full: FULL,
   "1": STAGE_ONE,
-  "2": { ...STAGE_ONE, large: "hidden", small: "shown" },
-  compact: {
-    ...STAGE_ONE,
-    large: "gone",
-    small: "shown",
-    titleGap: "",
-    line: HEADING_PROTOCOL.protocolCompact,
-    icon: HEADING_PROTOCOL.iconCompact,
-    bottom: "pb-[18px]",
-  },
+  compact: { ...STAGE_ONE, titleGap: "", bottom: "pb-[18px]", shadow: HEADER_SHADOW.docked },
 };
 
 /** The fixed band (H13 from md) on its stuck ground (`--header-stuck-bg`,
@@ -591,11 +564,11 @@ export const FIRST_VIEW = {
    *  (`--breakpoint-split`, app/globals.css), stacked below it. */
   mapSplit: "split:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
   /** The map row's two headings, one size. */
-  mapRowHeading: "text-base font-semibold text-rb-300",
+  mapRowHeading: "text-base font-semibold text-rb-600 dark:text-rb-300",
   /** The side panel's heading, inside the map row under "Activity map",
    *  level with the map's top (Miles, 17 Dec 2026); its height is
    *  `PANEL_HEAD_PX` in map-row.tsx. */
-  panelHeading: "mb-3 text-sm leading-5 font-semibold text-rb-400",
+  panelHeading: "mb-3 text-sm leading-5 font-semibold text-rb-500 dark:text-rb-400",
   /** The map's full-map button: small, always shown in the map's bottom
    *  right corner, its dark disc on hover only (Miles, 17 Dec 2026). */
   mapExpand:

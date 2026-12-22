@@ -87,6 +87,7 @@ const TABLE: Record<Exclude<AssetCategory, "other">, readonly string[]> = {
     "USD1",
     "USDbC",
     "USDG",
+    "USAT",
     "USDP",
     "USDtb",
     "EURC",
@@ -189,6 +190,7 @@ const TABLE: Record<Exclude<AssetCategory, "other">, readonly string[]> = {
   "wrapped-asset": [
     "WBTC",
     "cbBTC",
+    "cirBTC",
     "tBTC",
     "FBTC",
     "BTC.b",
@@ -321,6 +323,7 @@ const TABLE: Record<Exclude<AssetCategory, "other">, readonly string[]> = {
     "savETH",
     "vaSTETH",
     "yvWETH-2",
+    "PAXGy",
   ],
   rwa: ["PAXG", "XAUt", "XAUM", "wWTGXX", "EUTBL", "wUSCC", "wJAAA", "mF-ONE", "oTFY"],
 };
