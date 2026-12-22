@@ -21,6 +21,7 @@ import type {
   TransferDetail,
 } from "@/lib/shared/types/event-shape";
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
+import { actionLabel as opLabel } from "@/lib/shared/event-filter-helpers";
 import { explorerUrl, BASE_CHAIN_ID } from "@/lib/shared/chains";
 import {
   resolveBranch,
@@ -125,26 +126,6 @@ export interface MvRow {
   transfer_from?: string | null;
   transfer_to?: string | null;
 }
-
-// The row labels are Liquity V2's filter labels (LIQUITY_OP_LABELS in
-// lib/shared/event-filter-helpers.ts); the delegate's fee cut, which Liquity V2
-// never shows, takes the word LIQUITY_FORK_OP_LABELS gives it.
-const LABELS: Record<BasedollarEventType, string> = {
-  openTrove: "Open",
-  closeTrove: "Close",
-  adjustTrove: "Adjust",
-  adjustTroveInterestRate: "Interest rate",
-  applyPendingDebt: "Apply debt",
-  liquidate: "Liquidated",
-  redeemCollateral: "Redeemed",
-  openTroveAndJoinBatch: "Open",
-  setInterestBatchManager: "Delegate",
-  removeFromBatch: "Leave delegate",
-  // Basedollar has no batch (its batch tables are empty), so these never arrive.
-  setBatchManagerAnnualInterestRate: "Interest rate",
-  lowerBatchManagerAnnualFee: "Management fee",
-  transferTrove: "Transfer",
-};
 
 const ZERO = BigInt(0);
 const RATE_DECIMALS = 16; // annual_interest_rate is 1e18-scaled ratio → 1e16 = 1%
@@ -412,14 +393,16 @@ export function buildBasedollarTimeline(
     // the epsilon, so a no-change row must never take an adjust verb. Deriving
     // here (not in the header) keeps the CSV Action column in step with the card,
     // and the rate-direction verb needs the previous event's rate, which only
-    // this transform can see. The static map is the fallback.
+    // this transform can see. The filter's word (actionLabel in
+    // lib/shared/event-filter-helpers.ts, Liquity V2's words) is the fallback.
     const actionLabel = isNoChange
       ? "No change"
       : kind === "adjustTrove"
-        ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ?? LABELS[kind])
+        ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ??
+          opLabel(kind, "basedollar"))
         : kind === "adjustTroveInterestRate"
           ? forkRateChangeLabel(rateBefore, ctx.interestRate, r.is_batched)
-          : (LABELS[kind] ?? kind);
+          : opLabel(kind, "basedollar");
 
     // Spine flows: branch collateral + BD debt, signed by which way each moved.
     // "out" = leaves the wallet toward the protocol (collateral deposit / debt repay);
