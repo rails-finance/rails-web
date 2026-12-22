@@ -99,8 +99,10 @@ async function get(base, path, timeoutMs = 180_000) {
 }
 
 /** Vercel's login page: an answer that ended on vercel.com, off the host
- *  asked, or a body carrying the login's SSO marker. */
-const VERCEL_LOGIN_MARKER = /vercel\.com\/sso-api|Vercel Authentication/;
+ *  asked, or a body carrying the login page's title or heading (read from
+ *  dev.rails.finance's answer without the header on 22 Dec 2026: a redirect to
+ *  vercel.com/login, titled "Login – Vercel"). */
+const VERCEL_LOGIN_MARKER = /<title>Login – Vercel<\/title>|Log in to Vercel/;
 function isVercelLogin(base, finalUrl, body) {
   try {
     const host = new URL(finalUrl).hostname;
