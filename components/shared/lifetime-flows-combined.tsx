@@ -779,6 +779,21 @@ export function CombinedFlows({
   const priceScales = useMemo(() => {
     return new Map(prices.map((p) => [p.key, priceLineOf(p, startDay, today)]));
   }, [prices, startDay, today]);
+  // Beside a pane the price chart's figures are labels on its scale: every
+  // text they can read, for the scale's width.
+  const [levelOn, setLevelOn] = useState(true);
+  const labelTexts = useMemo(() => {
+    if (!split || !priced) return [];
+    const { pieces, level } = priceScales.get(priced.key)!;
+    const longest = new Map<number, string>();
+    for (const v of [...pieces.solid.flat(), ...pieces.dotted.flat(), ...pieces.flat.flat(), ...level].map(
+      (p) => p[1],
+    )) {
+      const t = scaleText(priced, v);
+      longest.set(t.length, t);
+    }
+    return [...longest.values()];
+  }, [split, priced, priceScales]);
   // While the charts are shown, the HTML under and over the chart (the events
   // row, the tips, the stems) takes the chart's axis, which zooms and pans;
   // hidden, or before the chart is drawn, the whole life's.
@@ -814,10 +829,9 @@ export function CombinedFlows({
   }, [cursorDay, chartAxis != null]);
   // Beside a pane the cursor runs with the list's scroll (pane-scroll.tsx).
   // Each frame writes the light parts to the page: the strip's line, ground
-  // and date, the chart's cursor, dots and tip. The figures, the bars and the
+  // and date, the chart's cursor, dots and labels. The figures, the bars and the
   // words follow in a render, COMMIT_MS apart at most.
   const stripBox = useRef<HTMLDivElement>(null);
-  const chartBox = useRef<HTMLDivElement>(null);
   const valuesAt = useMemo(() => {
     const seen = new Map<number, FlowsLwDots>();
     return (day: number): FlowsLwDots => {
@@ -839,13 +853,6 @@ export function CombinedFlows({
   }, [model, bars, priced, today, startDay]);
   /** The last moment drawn, which a zoomed chart's window moves with. */
   const drawnDay = useRef<number | null>(null);
-  const place = (box: HTMLElement | null | undefined, x: number, width: number, prop: "left" | "marginLeft") => {
-    if (!box) return;
-    const l = Math.max(0, Math.min(width - PAIR_W, x - PAIR_W / 2));
-    box.style[prop] = `${l}px`;
-    const caret = box.querySelector<HTMLElement>("[data-cursor-caret]");
-    if (caret) caret.style.left = `${Math.max(8, Math.min(PAIR_W - 8, x - l))}px`;
-  };
   const drawGlide = () => {
     if (!split) return;
     const { day: g, by } = pane.glide();
@@ -883,12 +890,6 @@ export function CombinedFlows({
       level: mix(a.level, b.level),
       warn: mix(a.warn, b.warn),
     });
-    place(
-      chartBox.current?.querySelector<HTMLElement>("[data-price-heading]"),
-      chartAxis.xClose(day),
-      chartAxis.plotW,
-      "marginLeft",
-    );
   };
   const drawGlideRef = useRef(drawGlide);
   drawGlideRef.current = drawGlide;
@@ -1123,8 +1124,30 @@ export function CombinedFlows({
           onAxis={setLwAxis}
           apiRef={lwApi}
           onLink={setLwLink}
+          scaleLabels={
+            split && priced
+              ? {
+                  price: (
+                    <PriceScaleLabel s={priced} day={cursorDay} gapDays={model.gapDays} isLive={cur.live && !closed} />
+                  ),
+                  level: <LevelScaleLabel s={priced} day={cursorDay} isLive={cur.live && !closed} />,
+                  texts: labelTexts,
+                  levelOn,
+                }
+              : null
+          }
           tip={
-            priced ? (
+            split && priced ? (
+              <PriceLinesHeading
+                series={prices}
+                selected={priced}
+                onPick={setAssetKey}
+                day={cursorDay}
+                gapDays={model.gapDays}
+                levelOn={levelOn}
+                onLevel={() => setLevelOn((v) => !v)}
+              />
+            ) : priced ? (
               <PriceHeading
                 help={priceOnly ? <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" /> : null}
                 series={prices}
@@ -1245,7 +1268,7 @@ export function CombinedFlows({
           {split &&
             paneSlot &&
             createPortal(
-              <div ref={chartBox} className="text-sm" data-pane-charts="">
+              <div className="text-sm" data-pane-charts="">
                 <div className="mb-5 flex items-start justify-between gap-3">
                   <div className="grid min-w-0 flex-1 grid-cols-2 gap-4">
                     {bareHeadline("collateral")}
@@ -1452,7 +1475,7 @@ function StripSlider({
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // A press on the tip is the tip's (its asset list, its toggle, its
     // receipts), not the strip's.
-    if ((e.target as Element).closest?.("[data-flow-price-tip], [data-price-heading]")) return;
+    if ((e.target as Element).closest?.("[data-flow-price-tip], [data-price-heading], [data-flow-scale-label]")) return;
     if (e.pointerType === "touch") {
       fingers.current.add(e.pointerId);
       if (fingers.current.size > 1) {
@@ -1646,6 +1669,150 @@ function PriceHeading({
   );
 }
 
+/** The liquidation level's receipt at the cursor's day. */
+function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Provenance {
+  const here = s.level!.here;
+  return {
+    kind: "derived",
+    summary: `${s.level!.summary} ${
+      lv[2] == null
+        ? (here?.live ??
+          "Here at the trove's debt and collateral as the TroveManager reports them now, the card's figure.")
+        : here
+          ? here.read.replace("{block}", lv[2].toLocaleString("en-US")).replace("{day}", dayWord)
+          : `Here at the debt and collateral the trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
+    }`,
+    formula: levelFormulaAt(s.level!, lv[0]),
+    ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
+  };
+}
+
+/** What a price label prints: the figure without a token's name, which the
+ *  chart's heading carries. */
+const scaleText = (s: FlowPriceSeries, v: number) => {
+  const text = s.print ? s.print(v) : formatPrice(v, s.unitLabel, s.digits);
+  return s.unitLabel && s.unitLabel !== "USD" ? text.replace(` ${s.unitLabel}`, "") : text;
+};
+
+const SCALE_LABEL =
+  "rounded-sm px-1 text-[11px] font-semibold leading-[18px] tabular-nums whitespace-nowrap text-white";
+
+/** The cursor's price, a label on the price scale; its receipt opens from it. */
+function PriceScaleLabel({
+  s,
+  day,
+  gapDays,
+  isLive,
+}: {
+  s: FlowPriceSeries;
+  day: number;
+  gapDays: number;
+  isLive: boolean;
+}) {
+  const r = priceReadout(s, day, gapDays);
+  if (!r) return null;
+  const dayWord = isLive ? "today" : dayStamp(day * 86_400);
+  return (
+    <span
+      className={`${SCALE_LABEL} bg-blue-600`}
+      data-price-readout=""
+      data-price-day={r.point[0]}
+      data-price-block={r.point[2] ?? ""}
+      data-price-carried={r.carried ? r.ageDays : undefined}
+      data-anatomy="F19.2"
+    >
+      <Prov
+        info={s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)}
+        value={String(r.point[1])}
+      >
+        {scaleText(s, r.point[1])}
+      </Prov>
+    </span>
+  );
+}
+
+/** The liquidation level at the cursor's day, a label on the price scale. */
+function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; isLive: boolean }) {
+  const lv = s.level ? levelAt(s, day) : null;
+  if (!lv) return null;
+  return (
+    <span
+      className={`${SCALE_LABEL} bg-red-600`}
+      data-liq-readout=""
+      data-liq-day={lv[0]}
+      data-liq-block={lv[2] ?? ""}
+      data-liq-value={lv[1]}
+      data-anatomy="F19.3"
+    >
+      <Prov info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400))} value={String(lv[1])}>
+        {scaleText(s, lv[1])}
+      </Prov>
+    </span>
+  );
+}
+
+/** The price chart's heading beside a pane: its two lines by name, each with
+ *  a stroke in its colour. The liquidation line's name shows and hides it. A
+ *  day with no price to label says so here. */
+function PriceLinesHeading({
+  series,
+  selected,
+  onPick,
+  day,
+  gapDays,
+  levelOn,
+  onLevel,
+}: {
+  series: FlowPriceSeries[];
+  selected: FlowPriceSeries;
+  onPick: (key: string) => void;
+  day: number;
+  gapDays: number;
+  levelOn: boolean;
+  onLevel: () => void;
+}) {
+  const s = selected;
+  const word = s.level?.label ?? "Liquidation price";
+  const none = priceReadout(s, day, gapDays)
+    ? null
+    : s.unread && day <= s.unread.through
+      ? s.unread.text
+      : "No price recorded";
+  return (
+    <div
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-xs text-rb-500 [&>*]:bg-raised"
+      data-price-lines=""
+      data-anatomy="F19.1"
+    >
+      <span className="inline-flex min-h-6 items-center gap-1.5 pr-1" data-price-asset={s.asset.symbol}>
+        <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />
+        {series.length > 1 && <AssetPicker series={series} selected={s} onPick={onPick} />}
+        {s.name ?? `${s.asset.symbol} price`}
+      </span>
+      {s.level && (
+        <button
+          type="button"
+          aria-pressed={levelOn}
+          aria-label={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
+          title={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
+          onClick={onLevel}
+          className="focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']"
+          data-flow-level-toggle={levelOn ? "on" : "off"}
+          data-anatomy="F19.8"
+        >
+          <i aria-hidden className={`h-0.5 w-3 rounded-full ${levelOn ? "bg-red-500" : "bg-rb-500 opacity-50"}`} />
+          <span className={levelOn ? undefined : "line-through"}>{word}</span>
+        </button>
+      )}
+      {none && (
+        <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
+          {none}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** The tip's figures at the cursor's day: the asset and its price, and the
  *  liquidation level beneath where the series has one and it is shown, each with its
  *  receipt. At today the price takes the live green (color-grammar §5a;
@@ -1691,22 +1858,7 @@ function PriceFigures({
           ...(bv[3] != null ? { source: { block: bv[3] } } : {}),
         }
       : null;
-  const here = s.level?.here;
-  const levelProv: Provenance | null = lv
-    ? {
-        kind: "derived",
-        summary: `${s.level!.summary} ${
-          lv[2] == null
-            ? (here?.live ??
-              "Here at the trove's debt and collateral as the TroveManager reports them now, the card's figure.")
-            : here
-              ? here.read.replace("{block}", lv[2].toLocaleString("en-US")).replace("{day}", dayWord)
-              : `Here at the debt and collateral the trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
-        }`,
-        formula: levelFormulaAt(s.level!, lv[0]),
-        ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
-      }
-    : null;
+  const levelProv = lv ? levelProvOf(s, lv, dayWord) : null;
   const warnProv: Provenance | null =
     wv && s.warn
       ? {

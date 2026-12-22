@@ -85,6 +85,10 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 const VALUE_H = 96;
 const SIDE_H = 72;
 const PRICE_LINE_H = 84;
+/** A value's label on the price scale: its height, and its padding and slack
+ *  beyond the figure's width. */
+const LABEL_H = 18;
+const LABEL_PAD = 12;
 /** Room between the tip and the price line. */
 const TIP_GAP = 8;
 /** The grid's finest cell: the data is daily, so the zoom stops at about a
@@ -259,13 +263,24 @@ export interface MarkState {
   shadeTs: number | null;
   colors: LwColors<"fg" | "bg" | "after" | "ground" | "shade"> | null;
 }
-type Dot = { series: ISeriesApi<SeriesType>; value: number; color: string };
+/** A dot is placed through its series, or through `via` on the same scale
+ *  where that one holds no point (a series with none has no coordinates). */
+type Dot = { series: ISeriesApi<SeriesType>; via?: ISeriesApi<SeriesType>[]; value: number; color: string };
+const dotY = (d: Dot): number | null => {
+  for (const s of [d.series, ...(d.via ?? [])]) {
+    const y = s.priceToCoordinate(d.value);
+    if (y != null) return y;
+  }
+  return null;
+};
 type Target = Parameters<IPrimitivePaneRenderer["draw"]>[0];
 
 export class ScrubberMark implements ISeriesPrimitive<Time> {
   private req: (() => void) | null = null;
   private chart: IChartApi | null = null;
   dots: Dot[] = [];
+  /** Told each dot's height on every draw, so HTML can stand level with it. */
+  onDots: ((ys: (number | null)[]) => void) | null = null;
   private readonly views: IPrimitivePaneView[];
   /** `lineOnly`: the pane between the value line and the price line, where
    *  the tip stands: the cursor's line runs through it, nothing dimmed. */
@@ -319,6 +334,7 @@ export class ScrubberMark implements ISeriesPrimitive<Time> {
   private drawCursor(t: Target) {
     const { ts, dim, colors } = this.st;
     if (ts == null || !colors) return;
+    this.onDots?.(this.dots.map(dotY));
     const x = this.x(ts);
     if (x == null) return;
     t.useMediaCoordinateSpace(({ context: c, mediaSize }) => {
@@ -330,7 +346,7 @@ export class ScrubberMark implements ISeriesPrimitive<Time> {
       c.fillStyle = colors.fg;
       c.fillRect(Math.round(x) - 0.5, 0, 1, mediaSize.height);
       for (const d of this.dots) {
-        const y = d.series.priceToCoordinate(d.value);
+        const y = dotY(d);
         if (y == null) continue;
         c.beginPath();
         c.arc(x, y, 3.5, 0, Math.PI * 2);
@@ -506,6 +522,10 @@ export interface LifetimeFlowsLwProps {
   apiRef: React.MutableRefObject<FlowsLwApi | null>;
   /** The price tip, placed over the price pane. */
   tip: ReactNode;
+  /** The cursor's figures as labels on the price scale, in place of a tip's:
+   *  the scale is as wide as the widest of `texts`, so the plot holds its
+   *  width. The level's line is drawn while `level` is on. */
+  scaleLabels?: { price: ReactNode; level: ReactNode; texts: string[]; levelOn: boolean } | null;
   /** A linked chart under the events (protocol activity) takes this chart's
    *  grid and window through the link, sent on every new grid. */
   onLink?: (link: FlowsLwLink | null) => void;
@@ -529,6 +549,7 @@ export function LifetimeFlowsLw({
   onAxis,
   apiRef,
   tip,
+  scaleLabels = null,
   onLink,
 }: LifetimeFlowsLwProps) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -686,14 +707,49 @@ export function LifetimeFlowsLw({
       });
       if (marks.current.price && priced)
         marks.current.price.dots = [
-          ...(v.level != null && s.level ? [{ series: s.level, value: v.level, color: cs.liq }] : []),
+          ...(v.level != null && s.level && levelOn ? [{ series: s.level, value: v.level, color: cs.liq }] : []),
           ...(v.warn != null && s.warn ? [{ series: s.warn, value: v.warn, color: cs.warn }] : []),
-          ...(v.price != null && s.price ? [{ series: s.price, value: v.price, color: cs[priced.side] }] : []),
+          ...(v.price != null && s.price
+            ? [{ series: s.price, via: [s.priceDotted, s.priceStep], value: v.price, color: cs[priced.side] }]
+            : []),
         ];
     }
     marks.current?.value.forEach((m) => m.update());
     marks.current?.price?.update();
     marks.current?.spacer?.update();
+  };
+
+  // The labels stand at their dots' heights, moved on each draw of the price
+  // pane; two that would meet are parted about their middle.
+  const levelOn = scaleLabels?.levelOn ?? true;
+  const priceLabel = useRef<HTMLDivElement>(null);
+  const levelLabel = useRef<HTMLDivElement>(null);
+  const setLabels = useRef<(ys: (number | null)[]) => void>(() => {});
+  setLabels.current = (ys) => {
+    const m = marks.current?.price;
+    if (!m) return;
+    const yOf = (s: ISeriesApi<SeriesType> | undefined) => {
+      const i = m.dots.findIndex((d) => d.series === s);
+      return i < 0 ? null : ys[i];
+    };
+    let p = yOf(series.current.price);
+    let l = yOf(series.current.level);
+    if (p != null && l != null) {
+      const up = p <= l ? 1 : -1;
+      const mid = Math.max(LABEL_H, Math.min(PRICE_LINE_H - LABEL_H, (p + l) / 2));
+      if (Math.abs(p - l) < LABEL_H) {
+        p = mid - (up * LABEL_H) / 2;
+        l = mid + (up * LABEL_H) / 2;
+      }
+    }
+    for (const [el, y] of [
+      [priceLabel.current, p],
+      [levelLabel.current, l],
+    ] as const) {
+      if (!el) continue;
+      el.style.visibility = y == null ? "hidden" : "";
+      if (y != null) el.style.top = `${Math.max(0, Math.min(PRICE_LINE_H - LABEL_H, y - LABEL_H / 2))}px`;
+    }
   };
 
   const stemRef = useRef<HTMLSpanElement>(null);
@@ -1033,6 +1089,7 @@ export function LifetimeFlowsLw({
       ms = new ScrubberMark(markState.current, true);
       s.spacer.attachPrimitive(ms);
       mp = new ScrubberMark(markState.current);
+      mp.onDots = (ys) => setLabels.current(ys);
       s.price.attachPrimitive(mp);
       const bf = new BandFill(bandState.current, (runs) => {
         const el = bandHook.current;
@@ -1209,6 +1266,22 @@ export function LifetimeFlowsLw({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, hasPrice, paneKey, pricePane, sendAxis]);
 
+  // The price scale, as wide as its widest label.
+  const labelTexts = scaleLabels?.texts.join("\n");
+  useEffect(() => {
+    const c = chart.current;
+    const ctx = labelTexts ? document.createElement("canvas").getContext("2d") : null;
+    if (!c || !ctx || !colors) return;
+    ctx.font = `600 11px ${colors.font}`;
+    // Tabular figures: each as wide as a nought.
+    const wide = Math.max(...labelTexts!.split("\n").map((t) => ctx.measureText(t.replace(/\d/g, "0")).width));
+    c.applyOptions({ rightPriceScale: { minimumWidth: Math.ceil(wide) + LABEL_PAD } });
+    sendAxis();
+  }, [labelTexts, colors, ready, sendAxis]);
+  useEffect(() => {
+    series.current.level?.applyOptions({ visible: levelOn });
+  }, [levelOn, ready]);
+
   // Colours for the theme.
   useEffect(() => {
     const c = chart.current;
@@ -1367,6 +1440,7 @@ export function LifetimeFlowsLw({
     colors,
     ready,
     priced,
+    levelOn,
   ]);
 
   // Shown again after being hidden: the axis is re-measured.
@@ -1429,6 +1503,29 @@ export function LifetimeFlowsLw({
           <div ref={tipRef} className="pointer-events-auto" data-flow-price-tip="">
             {tip}
           </div>
+        </div>
+      )}
+      {hasPrice && scaleLabels && pw > 0 && (
+        <div className="absolute right-0" style={{ top: paneTop + spacerH + 1, left: pw }} data-flow-scale-labels="">
+          {(
+            [
+              ["price", priceLabel, scaleLabels.price],
+              ["level", levelLabel, levelOn ? scaleLabels.level : null],
+            ] as const
+          ).map(
+            ([key, ref, label]) =>
+              label && (
+                <div
+                  key={key}
+                  ref={ref}
+                  className="absolute left-0 flex items-center"
+                  style={{ height: LABEL_H, visibility: "hidden" }}
+                  data-flow-scale-label={key}
+                >
+                  {label}
+                </div>
+              ),
+          )}
         </div>
       )}
       {/* The cursor line carried over the time axis to the stem under it. */}
