@@ -91,6 +91,11 @@ export interface AaveV3PositionRow {
   priceByAddress: Record<string, number>;
   /** The block `priceByAddress` was read at, where the read named one. */
   priceBlock?: number | null;
+  /** The position's supplies and its debt in dollars, valued when the listing
+   *  last refreshed: the figures its sort and its ranges use. Null where a
+   *  reserve it holds had no price, and absent from an api that predates them. */
+  supplyUsd?: number | null;
+  debtUsd?: number | null;
   /** An open account's supplied reserves that back no borrowing (lowercased),
    *  read live from the Pool by the position page's rule
    *  (lib/aave-v3/collateral-split.ts). Absent where the read failed. */

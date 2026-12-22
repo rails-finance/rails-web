@@ -3,11 +3,14 @@
 // The Aave V3 listing as one table (`?layout=table`), in the house table
 // (rails-ops reference/app-anatomy.md, region D). A row states only what the
 // index stores: whose position it is, what it supplies and owes, its state and
-// when it last moved. "Supplied" is every supply, whether or not it backs the
-// borrowing: which of them do is a chain read, made on the position page.
+// when it last moved. The dollars are the ones the sort ranks by, valued at the
+// last refresh and marked ≈ (rails-ops decisions/0041). "Supplied" is every
+// supply, whether or not it backs the borrowing: which of them do is a chain
+// read, made on the position page.
 
 import type { ReactNode } from "react";
 import type { AaveV3PositionRow, AaveV3ReserveSummary } from "@/lib/api/fetch-aave-v3-positions";
+import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { ETHEREUM_CARD_DEPLOYMENT } from "@/lib/aave-v3/card-deployment";
 import {
   DATA_TABLE_PILL,
@@ -40,13 +43,36 @@ function amountText(raw: string, decimals: number): string {
   return n > 0 && n < TINY_AMOUNT_FLOOR ? formatTinyNonZero(n) : compact.format(n);
 }
 
-/** One side of a position: its icons, then the amount where it is one asset
- *  and the count where it is several. */
-function Side({ held, raw }: { held: AaveV3ReserveSummary[]; raw: "supplyBalanceRaw" | "debtBalanceRaw" }) {
+const usdCompact = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumSignificantDigits: 3,
+});
+
+const usdText = (n: number): string => (n < 0.01 ? "<$0.01" : `≈${usdCompact.format(n)}`);
+
+/** One side of a position: its icons, the amount where it is one asset and the
+ *  count where it is several, then its stored dollar value. On a phone the
+ *  value sits under the amount, with the side's name after it. */
+function Side({
+  held,
+  raw,
+  usd,
+  side,
+}: {
+  held: AaveV3ReserveSummary[];
+  raw: "supplyBalanceRaw" | "debtBalanceRaw";
+  usd: number | null | undefined;
+  side: string;
+}) {
   if (held.length === 0)
     return (
       <span className="text-rb-500">
-        <span aria-hidden>–</span>
+        <span aria-hidden className="max-sm:hidden">
+          –
+        </span>
+        <span aria-hidden className="sm:hidden">{`No ${side}`}</span>
         <span className="sr-only">none</span>
       </span>
     );
@@ -54,13 +80,23 @@ function Side({ held, raw }: { held: AaveV3ReserveSummary[]; raw: "supplyBalance
   let words: ReactNode = `${held.length} assets`;
   if (held.length === 1)
     words = only.decimalsUnread ? only.symbol : `${amountText(only[raw], only.decimals)} ${only.symbol}`;
+  const priced = usd != null && usd > 0;
   return (
-    <span
-      className="inline-flex items-center gap-2 whitespace-nowrap tabular-nums"
-      title={held.map((r) => r.symbol).join(", ")}
-    >
-      <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
-      {words}
+    <span className="inline-flex gap-x-2 whitespace-nowrap tabular-nums max-sm:flex-col sm:items-center">
+      <span className="inline-flex items-center gap-2" title={held.map((r) => r.symbol).join(", ")}>
+        <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
+        {words}
+      </span>
+      <span className="text-rb-500 max-sm:text-xs">
+        {priced && (
+          <span title="Valued when this listing last refreshed." data-stored-usd={usd}>
+            {usdText(usd)}
+          </span>
+        )}
+        <span aria-hidden className="sm:hidden">
+          {priced ? ` ${side}` : side}
+        </span>
+      </span>
     </span>
   );
 }
@@ -68,6 +104,7 @@ function Side({ held, raw }: { held: AaveV3ReserveSummary[]; raw: "supplyBalance
 function Owner({ row, href }: { row: AaveV3PositionRow; href: string }) {
   const name = useEnsName(row.wallet);
   const market = ETHEREUM_CARD_DEPLOYMENT.marketLabel(row.market);
+  const state = STATE[row.status];
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Facehash address={row.wallet} size={20} />
@@ -75,6 +112,12 @@ function Owner({ row, href }: { row: AaveV3PositionRow; href: string }) {
         {name ?? <span className="font-mono text-[13px]">{`${row.wallet.slice(0, 6)}…${row.wallet.slice(-4)}`}</span>}
       </DataTableRowLink>
       {market && <span className={`${DATA_TABLE_PILL} shrink-0 px-1.5 py-0.5 text-[11px]`}>{market}</span>}
+      {/* On a phone the state and the age close the first line, in place of their cells. */}
+      <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 sm:hidden">
+        <StatusDot tone={state.tone} />
+        {row.status === "open" ? <span className="sr-only">Open</span> : state.word}
+        <MountedAge from={row.lastActivityAt} short />
+      </span>
     </span>
   );
 }
@@ -87,7 +130,7 @@ export function AaveV3PositionsTable({
   hrefFor: (row: AaveV3PositionRow) => string;
 }) {
   return (
-    <DataTable caption="Aave V3 positions" stacked tableClassName="text-sm" data-positions-table="">
+    <DataTable caption="Aave V3 positions" stacked compact tableClassName="text-sm" data-positions-table="">
       <DataTableHead>
         <DataTableHeader label="Position" />
         <DataTableHeader label="Supplied" />
@@ -99,18 +142,34 @@ export function AaveV3PositionsTable({
         {rows.map((row) => {
           const href = hrefFor(row);
           const state = STATE[row.status];
+          const changed = row.latestEventBlock != null && row.latestEventBlock > row.lastBlockNumber;
           return (
             <DataTableRow key={`${row.wallet}|${row.market}`} href={href} data-position-row={row.wallet}>
-              <DataTableCell rowHeader valign="middle">
+              <DataTableCell rowHeader valign="middle" className="max-sm:pr-0!">
                 <Owner row={row} href={href} />
               </DataTableCell>
-              <DataTableCell label="Supplied" valign="middle" data-col="supplied">
-                <Side held={row.reserves.filter((r) => r.supplyBalanceRaw !== "0")} raw="supplyBalanceRaw" />
+              <DataTableCell
+                label="Supplied"
+                valign="middle"
+                data-col="supplied"
+                className="max-sm:basis-[calc(50%-6px)]"
+              >
+                <Side
+                  held={row.reserves.filter((r) => r.supplyBalanceRaw !== "0")}
+                  raw="supplyBalanceRaw"
+                  usd={row.supplyUsd}
+                  side="supplied"
+                />
               </DataTableCell>
-              <DataTableCell label="Debt" valign="middle" data-col="debt">
-                <Side held={row.reserves.filter((r) => r.debtBalanceRaw !== "0")} raw="debtBalanceRaw" />
+              <DataTableCell label="Debt" valign="middle" data-col="debt" className="max-sm:basis-[calc(50%-6px)]">
+                <Side
+                  held={row.reserves.filter((r) => r.debtBalanceRaw !== "0")}
+                  raw="debtBalanceRaw"
+                  usd={row.debtUsd}
+                  side="debt"
+                />
               </DataTableCell>
-              <DataTableCell label="State" valign="middle" data-col="state">
+              <DataTableCell label="State" valign="middle" data-col="state" className="max-sm:hidden">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <StatusDot tone={state.tone} />
                   {state.word}
@@ -120,9 +179,17 @@ export function AaveV3PositionsTable({
                 label="Last activity"
                 align="right"
                 valign="middle"
-                className="whitespace-nowrap text-rb-500"
+                data-col="last-activity"
+                className={`text-rb-500 max-sm:basis-full max-sm:text-left ${changed ? "" : "max-sm:hidden"}`}
               >
-                <MountedAge from={row.lastActivityAt} suffix=" ago" short />
+                <span className="whitespace-nowrap max-sm:hidden">
+                  <MountedAge from={row.lastActivityAt} suffix=" ago" short />
+                </span>
+                {changed && (
+                  <span className="block text-[11px] leading-tight" data-row-changed-after={row.latestEventBlock}>
+                    {AAVE_V3_CHANGED_SINCE_REFRESH}
+                  </span>
+                )}
               </DataTableCell>
             </DataTableRow>
           );

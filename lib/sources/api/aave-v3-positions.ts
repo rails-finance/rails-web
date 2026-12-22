@@ -86,6 +86,8 @@ export interface RawV3WalletRow {
    *  account changed after the hourly refresh. */
   latestEventBlock?: number | null;
   lastTxHash: string | null;
+  supplyUsd?: number | null;
+  debtUsd?: number | null;
   txCount: number;
   liquidationCount: number;
   lastLiquidationAt: number | null;
@@ -318,6 +320,8 @@ export async function buildAaveV3PositionRows(
       lastLiquidationAt: w.lastLiquidationAt,
       txCount: w.txCount,
       ensName: null,
+      supplyUsd: w.supplyUsd ?? null,
+      debtUsd: w.debtUsd ?? null,
       chainBlock: w.chainBlock ?? null,
       chainReadAt: w.chainReadAt ?? null,
       reserves: cleanReserves,
