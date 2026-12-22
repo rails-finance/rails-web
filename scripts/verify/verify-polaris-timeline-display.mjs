@@ -3,8 +3,8 @@
 // Scaffold of verify-polaris-equity.mjs. Checks (rails-ops
 // TO-DO-polaris-v2-parity §1.4 and §1.5):
 //
-//   (a) usdp/8's display menu offers Date and time, Transaction hashes and the market-note
-//       items, no "Collateral Ratio" (Miles, 18 Oct 2026: the ratio is the
+//   (a) usdp/8's display menu offers the row's three stamps, Figures first,
+//       the pETH account links and the market-note items, no "Collateral Ratio" (Miles, 18 Oct 2026: the ratio is the
 //       sheet's, never a row chip).
 //   (c) No row carries a ratio chip: none on usdp/8, none on usdp/175's
 //       liquidation or open row; the liquidation's metric and forensics
@@ -106,9 +106,9 @@ const pct1 = (pct) => {
   return `${fx(pct, d)}%`;
 };
 const pct2 = (pct) => `${pct.toFixed(2)}%`;
-// "Figures first" since ui-jobs 370 (FIGURES_FIRST_ITEM, timeline-toolbar.tsx),
-// and "Date and time".
-const MENU_LABELS = ["Date and time", "Transaction hashes", "Figures first"];
+// The row's stamps (ROW_STAMP_OPTIONS, timeline-toolbar.tsx), then the page's
+// switches (POLARIS_POSITION_DISPLAY_ITEMS, the CDP's position-view.tsx).
+const MENU_LABELS = ["Event number", "Date and time", "Transaction hash", "Figures first", "Mark pETH account links"];
 
 // ── the routes, read at run time ────────────────────────────────────────────
 const byTime = (a, b) => a.blockNumber - b.blockNumber || a.timestamp - b.timestamp;
@@ -178,7 +178,7 @@ async function readDisplayMenu(page) {
   await countSpan.waitFor({ state: "visible", timeout: 30000 });
   // The dropdown title-cases its labels, so every comparison in this file is
   // case-insensitive.
-  const anyItem = page.getByRole("button", { name: /^Transaction hashes$/i });
+  const anyItem = page.getByRole("button", { name: /^Transaction hash$/i });
   let opened = false;
   for (let attempt = 0; attempt < 6 && !opened; attempt += 1) {
     await trigger.click();
@@ -284,7 +284,7 @@ try {
   // (ui-jobs 118; "Open all market notes" went with 14499408, ui-jobs 399).
   const NOTE_LABELS = ["market notes"];
   check(
-    "a. usdp/8's display menu offers Date and time, Transaction hashes and Figures first, then Market notes and no Collateral Ratio",
+    "a. usdp/8's display menu offers the three row stamps, Figures first and the pETH account links, then Market notes and no Collateral Ratio",
     menu.length === MENU_LABELS.length + NOTE_LABELS.length &&
       MENU_LABELS.every((l, i) => menu[i] === l.toLowerCase()) &&
       NOTE_LABELS.every((l, i) => menu[MENU_LABELS.length + i] === l) &&

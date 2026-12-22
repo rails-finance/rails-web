@@ -609,7 +609,7 @@ export function CombinedFlows({
     if (prev.stops !== stops || (prev.at === at && prev.frozen === frozen)) return;
     keepDay.current = frozen && committed && !committed.live ? startDay + committed.stop : null;
   });
-  // The frozen day, which a card's chart button hides on.
+  // The frozen day, stated in the shared store.
   const frozenDay =
     frozen && committed
       ? committed.live && closed

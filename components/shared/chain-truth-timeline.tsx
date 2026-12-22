@@ -1916,9 +1916,8 @@ function ChainTruthTimelineBody({
   // day, or when nothing is drawn above it (the first row of the list, the
   // first member of an opened folder); otherwise the time alone. `dateOnce`
   // is the rule; every event row's prefix goes through it. On a page that
-  // ties the timeline to the Lifetime flows panel, the day's mark (FlowDayMark:
-  // its date) takes the prefix's place on the row that
-  // opens a day.
+  // ties the timeline to the Lifetime flows panel, the day's hook (FlowDayMark)
+  // takes the prefix's place on the row that opens a day.
   const dayMarks = useFlowFocus() != null;
   const dateOnce = (ts: number, aboveTs: number | null): string | null =>
     aboveTs != null && utcDay(aboveTs) === utcDay(ts) ? null : `${shortDate(ts)} ${shortDateYear(ts)}`;

@@ -16,7 +16,7 @@ export const EventDateContext = createContext<string | null>(null);
 /**
  * A mark that stands in the date prefix's place: on a page that ties the
  * timeline to the Lifetime flows panel, the last event of each day carries
- * the day's date (flow-day-mark.tsx).
+ * the day's hook (flow-day-mark.tsx).
  */
 export const EventDayMarkContext = createContext<ReactNode>(null);
 

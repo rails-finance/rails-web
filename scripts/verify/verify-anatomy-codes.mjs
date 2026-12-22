@@ -7,7 +7,7 @@
 // with its reason") and 309's step 11 (reference/shared-event-card-spec.md §6).
 // The codes are the app-anatomy key's (reference/app-anatomy.md, "T — event
 // card"): T1 closed card, T2 opened card, T2.1 cell ledger, T3 Explanation,
-// T4 "?" learn-more, T5 card chevron, T6 card footer, T7 day mark. T8·liquity
+// T4 "?" learn-more, T5 card chevron, T6 card footer. T8·liquity
 // and T9·liquity are Liquity V2's and are not asserted here.
 //
 // For each position, at 1280 and at 390: load the page, read every
@@ -17,8 +17,7 @@
 // the card's face; a card with no strip stands both), and read again. T4 is
 // reached by the selector `scripts/anatomy-shots.mjs` names for it (a family
 // passes its "?" into the footer). A shared code counts for the family when
-// the first card carries it at that width; T7 counts on any card of the page
-// (it marks a day's last event).
+// the first card carries it at that width.
 //
 // A code the family does not draw is listed in NA below with the reason, and a
 // reason is required: an n/a with no reason fails, and so does an n/a for a
@@ -38,7 +37,7 @@ const BASE = process.env.BASE ?? "http://localhost:3000";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",").map((s) => s.trim())) : null;
 const WIDTHS = (process.env.WIDTHS ?? "1280,390").split(",").map(Number);
 
-const SHARED = ["T1", "T2", "T2.1", "T3", "T4", "T5", "T6", "T7"];
+const SHARED = ["T1", "T2", "T2.1", "T3", "T4", "T5", "T6"];
 /** T4's selector (scripts/anatomy-shots.mjs FALLBACKS), plus the code where a
  *  family passes `anatomy` to its LearnMore. */
 const T4_SELECTOR = '[data-anatomy~="T4"], [data-anatomy~="T6"] button[aria-label^="Learn more"]';
@@ -101,7 +100,6 @@ const FAMILIES = [
 
 // ── The codes a family does not draw, with the reason ────────────────────────
 // Keyed by family, then code. Only the shared codes above are read from here.
-const NO_FLOWS_CHART = "the page is not tied to a Lifetime flows chart, so no day mark";
 const NO_LEDGER = "the family's cells carry no ledger (`ledgers: { none }`, no flows panel), so no cell opens into one";
 const NO_LEDGER_SHEET =
   "the opened card's T2 is the event sheet (ui-jobs 330), whose sides and panels hold no cell, so no cell opens into a ledger; verify-event-share.mjs reads the sheet";
@@ -153,12 +151,12 @@ const NA = {
     "T2.1":
       "the Alchemist's cells carry no ledger (`ledgers: { none }`): the page has the Lifetime flows panel, and no ledger is built for its cells",
   },
-  "alchemix-v2": { "T2.1": NO_LEDGER, T7: NO_FLOWS_CHART },
-  "alchemix-transmuter": { "T2.1": NO_LEDGER, T7: NO_FLOWS_CHART },
-  "sky-savings": { "T2.1": NO_LEDGER, T7: NO_FLOWS_CHART },
-  "morpho-base-vaults": { "T2.1": NO_LEDGER, T7: NO_FLOWS_CHART },
-  "yearn-vaults": { "T2.1": NO_LEDGER, T7: NO_FLOWS_CHART },
-  "aave-vaults": { "T2.1": NO_LEDGER, T7: NO_FLOWS_CHART },
+  "alchemix-v2": { "T2.1": NO_LEDGER },
+  "alchemix-transmuter": { "T2.1": NO_LEDGER },
+  "sky-savings": { "T2.1": NO_LEDGER },
+  "morpho-base-vaults": { "T2.1": NO_LEDGER },
+  "yearn-vaults": { "T2.1": NO_LEDGER },
+  "aave-vaults": { "T2.1": NO_LEDGER },
 };
 
 // ── the walk ─────────────────────────────────────────────────────────────────
@@ -404,8 +402,7 @@ for (const f of FAMILIES) {
       const r = byWidth[w];
       if (!r || r.error) return false;
       const onCard = new Set([...r.closed.card, ...r.opened.card]);
-      const onPage = new Set([...r.closed.page, ...r.opened.page]);
-      return code === "T7" ? onPage.has(code) : onCard.has(code);
+      return onCard.has(code);
     });
     const read = WIDTHS.filter((w) => byWidth[w] && !byWidth[w].error);
     if (na[code]) {
@@ -446,7 +443,7 @@ const w0 = Math.max(6, ...table.map((r) => r.key.length)) + 2;
 console.log(`\n${pad("family", w0)}${SHARED.map((c) => pad(c, 9)).join("")}`);
 for (const r of table) console.log(`${pad(r.key, w0)}${SHARED.map((c) => pad(r.cells[c], 9)).join("")}`);
 console.log(
-  `\nyes: on the first card at every width (T7: on the page); @w: at that width only; n/a: listed with its reason;\n` +
+  `\nyes: on the first card at every width; @w: at that width only; n/a: listed with its reason;\n` +
     `n/a?: listed n/a but found; MISSING: not found and not listed; —: the page was not read.`,
 );
 

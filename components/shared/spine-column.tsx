@@ -1201,8 +1201,8 @@ export function SpineColumn({
   // show. Only a row that is neither falls through to `no-change`.
   const effectiveIcon: SpineIcon | undefined =
     icon ?? (tokens?.length ? undefined : externalParty ? "external" : "no-change");
-  // The node's halo takes the timeline's ground (`--spine-ground`, the raised
-  // box beside the card's lozenge, else the page's): the list's line
+  // The node's halo takes the timeline's ground (`--spine-ground`,
+  // else the page's): the list's line
   // (spine-line.tsx) stops 4px short of every glyph.
   const ground = "var(--spine-ground, var(--background))";
 

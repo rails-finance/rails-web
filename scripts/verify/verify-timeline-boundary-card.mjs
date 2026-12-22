@@ -893,7 +893,7 @@ async function readPageTab(page) {
       position = kids.indexOf(card);
     }
     const pills = [
-      ...[...root.querySelectorAll("[data-event-number]")].map((s) => Number(s.textContent)),
+      ...[...root.querySelectorAll("[data-event-number]")].map((s) => Number(s.getAttribute("data-event-number"))),
       // A closed group's numbers ride its pill (group-frame.tsx).
       ...[...root.querySelectorAll('[data-group-pill="closed"][data-group-lo]')].flatMap((s) => [
         Number(s.getAttribute("data-group-lo")),
