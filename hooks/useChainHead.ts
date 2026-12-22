@@ -21,6 +21,29 @@ export interface ChainHead {
 // from blockTimestamp client-side, so the displayed age advances without any
 // further RPC — only a focus (or reload) pulls a fresh head. Fail-soft: `head` stays
 // null when the head is unavailable, so callers render nothing.
+//
+// Every reader on the page shares one request per chain (`readChainHead`): an
+// answer is kept HEAD_KEEP_MS, the floor of app/api/head/route.ts's own cache,
+// and callers that ask while it is in flight wait on the same request.
+const HEAD_KEEP_MS = 5_000;
+const heads = new Map<number, { at: number; read: Promise<ChainHead | null> }>();
+
+/** The chain's head from /api/head, shared by every caller on the page; null
+ *  where the read failed or answered no block. */
+export function readChainHead(chainId: number): Promise<ChainHead | null> {
+  const kept = heads.get(chainId);
+  if (kept && Date.now() - kept.at < HEAD_KEEP_MS) return kept.read;
+  const read = fetch(`/api/head?chain=${chainId}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => (d && typeof d.blockNumber === "number" ? (d as ChainHead) : null))
+    .catch(() => null);
+  read.then((h) => {
+    if (h == null && heads.get(chainId)?.read === read) heads.delete(chainId);
+  });
+  heads.set(chainId, { at: Date.now(), read });
+  return read;
+}
+
 /** The head and whether its read has ended without one, so a caller can hold
  *  the stamp's place while the read is out and let it go once it has failed. */
 export function useChainHeadRead(): { head: ChainHead | null; failed: boolean } {
@@ -37,16 +60,11 @@ export function useChainHeadRead(): { head: ChainHead | null; failed: boolean } 
     }
     let cancelled = false;
     const load = () =>
-      fetch(`/api/head?chain=${chainId}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (cancelled) return;
-          if (d && typeof d.blockNumber === "number") setHead(d as ChainHead);
-          else setFailed(true);
-        })
-        .catch(() => {
-          if (!cancelled) setFailed(true);
-        });
+      readChainHead(chainId).then((h) => {
+        if (cancelled) return;
+        if (h) setHead(h);
+        else setFailed(true);
+      });
     load();
     const onFocus = () => load();
     window.addEventListener("focus", onFocus);

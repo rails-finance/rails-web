@@ -68,6 +68,7 @@ import {
 } from "@/lib/aave-v3/account-switches";
 import { sparkLives } from "@/lib/spark/lives";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { readChainHead } from "@/hooks/useChainHead";
 import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { blocksSharedByTransactions } from "@/lib/aave-v3/position-state";
 import { isGatewayWithdrawal, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
@@ -624,14 +625,11 @@ export default function SparkPositionDetail({
   // block it read at but not that block's time.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/head")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.blockTimestamp) setHead(d);
-      })
-      .catch(() => {
-        // The elapsed cell simply does not render.
-      });
+    // Shared with the recency stamp's read (hooks/useChainHead.ts); a failed
+    // read leaves the elapsed cell out.
+    readChainHead(MAINNET_CHAIN_ID).then((d) => {
+      if (!cancelled && d?.blockTimestamp) setHead(d);
+    });
     return () => {
       cancelled = true;
     };
