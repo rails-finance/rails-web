@@ -119,6 +119,28 @@ function chunkReserveRatesRequests(
  */
 export async function loadAaveFamilyReserveRates(p: FetchReserveRatesParams): Promise<ReserveRateLookup | null> {
   if (p.requests.length === 0) return new Map();
+  // In the browser one question is asked once for the life of the tab: a page
+  // that asks it again (a re-render, a second caller) waits on the first
+  // request or takes its answer. A caller's abort drops only its own wait. A
+  // failed answer is not kept, so the next ask reads again.
+  if (typeof window === "undefined") return readReserveRates(p);
+  const key = JSON.stringify([p.baseUrl ?? "", p.route, p.market ?? "", p.requests]);
+  let shared = asked.get(key);
+  if (!shared) {
+    const read = readReserveRates({ ...p, signal: undefined });
+    read.then((r) => {
+      if (r == null) asked.delete(key);
+    });
+    asked.set(key, read);
+    shared = read;
+  }
+  const lookup = await shared;
+  return p.signal?.aborted ? null : lookup;
+}
+
+const asked = new Map<string, Promise<ReserveRateLookup | null>>();
+
+async function readReserveRates(p: FetchReserveRatesParams): Promise<ReserveRateLookup | null> {
   try {
     const chunks = chunkReserveRatesRequests(p.requests);
     const answers = await Promise.all(chunks.map((requests) => fetchAaveFamilyReserveRates({ ...p, requests })));
