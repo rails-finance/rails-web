@@ -22,7 +22,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
-import { EventCardMenu, EventTypeHideContext } from "@/components/shared/event-card-menu";
+import { EventCardMenu, EventTypeHideContext, HideTypeButton } from "@/components/shared/event-card-menu";
 import {
   EventPageAside,
   EventPageContext,
@@ -411,7 +411,9 @@ function drawnOf(
   return {
     iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
     // The word, first on T1's line from 640px.
-    wordEl: pill ? <SpineColumn {...slots.spine} pill={pill} wordOnly /> : null,
+    wordEl: pill ? (
+      <SpineColumn {...slots.spine} pill={pill} wordOnly rowDotted={slots.actor?.byOwner === false} />
+    ) : null,
     pillWord: pill?.words,
     endBar,
     endDisc,
@@ -950,7 +952,8 @@ function EventCardView(props: EventCardProps) {
   // still reaches the menu's document listener). On the event page the ⋮
   // stands at the card's top right (`EventPageControls`).
   // An open group's head offers the members' "Group 48 events"
-  // (`GroupHideContext`) in place of "Show".
+  // (`GroupHideContext`) in place of "Show". Beside a pane the seat holds the
+  // button that hides the row's type.
   const headOpen = useContext(GroupHeadOpenContext);
   const hideType = useContext(EventTypeHideContext);
   const rowMenu = whole ? undefined : groupMenu;
@@ -964,13 +967,16 @@ function EventCardView(props: EventCardProps) {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
       >
-        <EventCardMenu
-          chart={chart}
-          shareHref={rowMenu ? null : shareHref}
-          groupShow={headOpen ? undefined : rowMenu}
-          txHash={rowMenu ? null : txHash}
-          hideOnly={pane != null && inTimeline}
-        />
+        {pane && inTimeline && !rowMenu ? (
+          <HideTypeButton />
+        ) : (
+          <EventCardMenu
+            chart={chart}
+            shareHref={rowMenu ? null : shareHref}
+            groupShow={headOpen ? undefined : rowMenu}
+            txHash={rowMenu ? null : txHash}
+          />
+        )}
       </span>
     ) : null;
 

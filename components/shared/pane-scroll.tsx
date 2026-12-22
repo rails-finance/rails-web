@@ -19,6 +19,8 @@ const LINE = 12;
 const REST_MS = 120;
 /** How long a page laid out at a new width takes to settle. */
 const SETTLE_MS = 600;
+/** How long a page a link landed on takes to settle above its row. */
+const LAND_MS = 4000;
 /** How long a step's target stands after the scroll it made. */
 const AIM_MS = 300;
 /** Rows drawn ahead while the page is idle; the rest are drawn as they are
@@ -79,6 +81,12 @@ export function usePaneScroll<R>({
     // The event whose row the page goes back to, where runs became events or
     // events runs.
     let kept: string | null = null;
+    // The event a link landed on, until the page above it settles or the
+    // reader moves.
+    const landed: { id: string | null; until: number } = { id: null, until: 0 };
+    const landing = () => (performance.now() < landed.until ? landed.id : null);
+    // A row's own control is hiding rows: the row it leaves takes the focus.
+    let hiding = false;
     let frame = 0;
     let rest = 0;
     let quiet = 0;
@@ -214,6 +222,15 @@ export function usePaneScroll<R>({
       goTo(map.rows[i].y, true);
     };
 
+    pane.land = (id) => {
+      landed.id = id;
+      landed.until = performance.now() + LAND_MS;
+      lead = "scroll";
+      remeasure.current();
+    };
+    pane.keepRow = () => {
+      hiding = true;
+    };
     const aimFor = (i: number | null) => {
       aim = i;
       window.clearTimeout(aimed);
@@ -251,15 +268,28 @@ export function usePaneScroll<R>({
     // The list's rows changed (a filter): the page keeps its date.
     hold.current = () => {
       aim = null;
+      if (landing()) return;
       const { day } = pane.glide();
+      const row = at ? cards.indexOf(at) : -1;
+      const ids = events[row];
+      const { rows, rowAnchor } = live.current;
+      if (hiding && ids) {
+        const { from, to } = places[row];
+        const anchors = rows.map(rowAnchor);
+        const off = (a: RowAnchor) => Math.max(0, from - a.top, a.bottom - to);
+        const next =
+          anchors.find((a) => a.ids.includes(ids[0])) ??
+          anchors.reduce<RowAnchor | null>((best, a) => (best && off(best) <= off(a) ? best : a), null);
+        kept = next?.ids[0] ?? null;
+        return;
+      }
       if (day == null || lead !== "scroll") return;
       wanted = day;
-      const ids = at ? events[cards.indexOf(at)] : undefined;
-      const { rows, rowAnchor } = live.current;
       const now = ids && rows.map((r) => rowAnchor(r).ids).find((r) => r.includes(ids[0]));
       if (ids && now && now.length !== ids.length) kept = ids[0];
     };
     remeasure.current = () => {
+      kept ??= landing();
       if (kept != null) {
         const { rows, rowAnchor, drawn, draw } = live.current;
         const i = rows.findIndex((r) => rowAnchor(r).ids.includes(kept!));
@@ -270,7 +300,13 @@ export function usePaneScroll<R>({
         if (map && j >= 0) {
           wanted = null;
           mark(j);
-          goTo(map.rows[j].y, false);
+          // Above the docked strip the page stands still.
+          if (!hiding || docked()) goTo(map.rows[j].y, false);
+          if (hiding)
+            [...cards[j].querySelectorAll<HTMLElement>("[aria-controls='event-pane-panel']")]
+              .find((c) => c.getClientRects().length > 0)
+              ?.focus({ preventScroll: true });
+          hiding = false;
           return;
         }
       }
@@ -300,6 +336,7 @@ export function usePaneScroll<R>({
       // The steps' own presses keep their target.
       if (!(e.target instanceof Element && e.target.closest("[data-flow-controls]"))) aim = null;
       keep.until = 0;
+      landed.until = 0;
       lead = "scroll";
       owed = null;
     };
@@ -365,6 +402,8 @@ export function usePaneScroll<R>({
       pane.seek = () => {};
       pane.seekCard = () => {};
       pane.step = () => {};
+      pane.land = () => {};
+      pane.keepRow = () => {};
       // A list with no rows holds no place: the page is at today.
       pane.setGlide(null, "scroll");
       pane.set({ card: null, tx: null, events: [], at: null });

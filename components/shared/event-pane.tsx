@@ -95,6 +95,12 @@ export interface EventPane {
   /** Scrolls the next older (-1) or newer (1) row to the line, or the
    *  oldest. */
   step: (dir: -1 | 1 | "oldest") => void;
+  /** Puts an event's row at the line, for a link that landed on it, and holds
+   *  it there while the page above settles. */
+  land: (eventId: string) => void;
+  /** Before rows are hidden from a row's own control: the page keeps its
+   *  row, or goes to the nearest left, which takes the focus. */
+  keepRow: () => void;
   get: () => PaneState;
   set: (patch: Partial<PaneState>) => void;
   subscribe: (fn: () => void) => () => void;
@@ -131,6 +137,8 @@ function createPane(): EventPane {
     seek: () => {},
     seekCard: () => {},
     step: () => {},
+    land: () => {},
+    keepRow: () => {},
     get: () => state,
     set: (patch) => {
       if ((Object.keys(patch) as (keyof PaneState)[]).every((k) => state[k] === patch[k])) return;

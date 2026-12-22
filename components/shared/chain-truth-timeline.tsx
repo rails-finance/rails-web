@@ -1439,21 +1439,22 @@ function ChainTruthTimelineBody({
       const t = setTimeout(() => setLandingTries((n) => n + 1), 100);
       return () => clearTimeout(t);
     }
-    clickToOpenIfClosed(pendingLandingId);
+    if (!pane) clickToOpenIfClosed(pendingLandingId);
     let reduced = false;
     try {
       reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch {
       /* matchMedia unavailable — treat as no preference */
     }
-    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    if (pane) pane.land(pendingLandingId);
+    else el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
     // The page above the timeline is still settling on a live landing — the
     // position card's chain-state reads and market tables land after this
     // scroll and grow it, pushing the target back under the fold (Aave V3
     // and Maple measured ~100px below a 900px viewport). Keep the target
     // centred while the document's height is still changing, for a short
     // window, and stop the moment the reader scrolls themselves.
-    keepCentred(el, reduced);
+    if (!pane) keepCentred(el, reduced);
     if (!reduced) {
       setHighlightId(pendingLandingId);
       restartTimer(highlightTimer, () => setHighlightId(null), 2000, TIMER_CLOCK);
