@@ -80,6 +80,12 @@ const browser = await chromium.launch();
 // so a run against dev.rails.finance gets past its login and a local server
 // sees no change.
 const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(base) });
+// The Lifetime flows panel open: collapsed (the default) it draws no sides.
+await page.addInitScript(() => {
+  try {
+    localStorage.setItem("rails-flows-view-v1", "full");
+  } catch {}
+});
 
 // How long a page may take to draw the chain overlay and the flows panel
 // before the read is called early and the run says so.

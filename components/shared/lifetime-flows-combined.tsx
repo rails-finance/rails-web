@@ -1,20 +1,23 @@
 "use client";
 
 // The Lifetime flows panel on a position with a series (rails-ops
-// reference/lifetime-flows-scrubber.md), in one stacked layout: each side's
-// headline on its own line over its bar (no scale under the bars), the
-// collateral and debt line and the held asset's price chart, its readout a
-// tip at the cursor, drawn as panes of one Lightweight Charts chart
-// (components/shared/lifetime-flows-lw.tsx; "The chart engine"), and the
-// events row; each of the three sections carries its own "?" how-to-read. One
-// time axis and one cursor: a press, a press and drag (mouse, pen and touch
-// alike; hovering moves nothing) or the arrow keys on the chart move it. It stands on the line's points and on every day with events (tapping an
-// event dot jumps to it); what the headlines and the bars state there is
-// `combinedAt` (lib/shared/flows-combined.ts). The charts after the cursor are
-// dimmed. The dashed outline marks where each bar ends today. Before the bars'
-// window opens the bars grey out at the window's first day and say so. Under
-// the events, the cursor's date, which opens the timeline's two buttons (show
-// the timeline to that day, the timeline following the chart); under that the
+// reference/lifetime-flows-scrubber.md). Collapsed, the default, it is the
+// events row with its date and cursor; one button opens the rest above it, in
+// one stacked layout: each side's headline on its own line over its bar (no
+// scale under the bars), the collateral and debt line and the held asset's
+// price chart, its readout a tip at the cursor, drawn as panes of one
+// Lightweight Charts chart (components/shared/lifetime-flows-lw.tsx; "The
+// chart engine"), and the events row. The bars carry one "?" how-to-read, and
+// the events heading one for what is under it. One time axis and one cursor: a
+// press, a press and drag (mouse, pen and touch alike; hovering moves nothing)
+// or the arrow keys on the chart move it. It stands on the line's points and
+// on every day with events (tapping an event dot jumps to it); what the
+// headlines and the bars state there is `combinedAt`
+// (lib/shared/flows-combined.ts). The charts after the cursor are dimmed. The
+// dashed outline marks where each bar ends today. Before the bars' window
+// opens the bars grey out at the window's first day and say so. Under the
+// events, the cursor's date, which opens the timeline's two buttons (show the
+// timeline to that day, the timeline following the chart); under that the
 // steps: the start, the previous and next day with events, today.
 
 import {
@@ -448,13 +451,12 @@ export const FlowsKeyNodeContext = createContext<ReactNode>(null);
 /** Told while the combined panel is mounted: its sections carry the
  *  how-to-read, so the panel's header draws none. */
 export const FlowsSectionsContext = createContext<((on: boolean) => void) | null>(null);
-/** The panel's view (lib/shared/flows-view-store.ts): collapsed, the
- *  headlines and bars, the events and the steps, with the two charts
- *  hidden; the toggle that opens them stands centred under the bars in
- *  both states. */
+/** The panel's view (lib/shared/flows-view-store.ts): collapsed, the events
+ *  row and the steps; the toggle beside the events heading opens the
+ *  headlines, the bars and the two charts. */
 export const FlowsCompactContext = createContext<{
   compact: boolean;
-  /** The charts' button, given its words. */
+  /** The view's button, given its words. */
   toggle: ((label: ReactNode) => ReactNode) | null;
 }>({
   compact: false,
@@ -529,8 +531,8 @@ export function CombinedFlows({
     setAt(i >= 0 ? i : lastRef.current);
   }, [model, series, from]);
   const go = (i: number) => setAt(Math.max(0, Math.min(last, i)));
-  // Collapsed, the charts hide; the bars, the events and the steps keep
-  // the cursor.
+  // Collapsed, the events row and the steps stand alone and keep the cursor;
+  // the figures, the bars and the charts hide.
   const { compact: compactView, toggle: viewToggle } = useContext(FlowsCompactContext);
   // Bars and the value line are drawn unless the chart stands alone.
   const noBars = priceOnly || chartAlone;
@@ -556,7 +558,7 @@ export function CombinedFlows({
   const byDays = focus != null;
   const flowsKey = useContext(FlowsKeyNodeContext);
   const setSections = useContext(FlowsSectionsContext);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSections?.(true);
     return () => setSections?.(false);
   }, [setSections]);
@@ -876,11 +878,6 @@ export function CombinedFlows({
   const barsBlock = (
     <div className="relative" data-flow-combined-bars={outside ? "outside" : "inside"} data-anatomy="F3">
       <OldPriceLabel note={head.isLive ? null : oldPriceAt(model, cur.stop)} />
-      {/* The cursor's date, for a screen reader; the eye reads it
-          under the events. */}
-      <p className="sr-only" aria-live="polite" data-flow-date="" data-anatomy="F2.1">
-        {dateLine}
-      </p>
       <div
         className={outside ? "pointer-events-none opacity-35 grayscale" : undefined}
         aria-hidden={outside || undefined}
@@ -929,10 +926,9 @@ export function CombinedFlows({
           data-flows-combined={priceOnly ? "price" : chartAlone ? "alone" : ""}
           data-flow-frozen={frozen ? "" : undefined}
         >
-          {!noBars && <Steady>{barsBlock}</Steady>}
-          {/* The section's heading, its "?" and the charts' button: "Events"
-              and "+ Value and price chart" while the charts are hidden,
-              "Events with value and prices" and "× Hide charts" while shown. */}
+          {/* The section's heading, its "?" and the button that opens the
+              figures, the bars and the charts under it. The button stands
+              over what it opens, so it holds its place when pressed. */}
           {chartAlone && (
             <div className="flex items-start justify-between gap-3" data-flows-view-row="">
               <h3
@@ -947,7 +943,7 @@ export function CombinedFlows({
             </div>
           )}
           {!noBars && (
-            <div className="mt-6 flex items-start justify-between gap-3" data-flows-view-row="">
+            <div className="flex items-start justify-between gap-3" data-flows-view-row="">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {/* As tall as the "?" beside it, so the two share a centre
                     when the charts' button wraps under the heading. */}
@@ -955,9 +951,17 @@ export function CombinedFlows({
                   className="flex min-h-8 items-center text-sm font-semibold text-rb-500 pointer-coarse:min-h-11"
                   data-flow-events-label=""
                 >
-                  Events{!compact && (priced ? " with value and prices" : " with value")}
+                  Events{!compact && " and charts"}
                 </h3>
-                {viewToggle?.(compact ? (priced ? "Value and price chart" : "Value chart") : "Hide charts")}
+                {viewToggle?.(
+                  compact ? (
+                    "Figures and charts"
+                  ) : (
+                    <span>
+                      Hide<span className="sr-only"> figures and charts</span>
+                    </span>
+                  ),
+                )}
               </div>
               {/* One "?" for what is on screen: the events, or the charts and
                   the events. */}
@@ -970,10 +974,22 @@ export function CombinedFlows({
               </span>
             </div>
           )}
+          {/* The cursor's date, for a screen reader; the eye reads it
+              under the events. */}
+          {!noBars && (
+            <p className="sr-only" aria-live="polite" data-flow-date="" data-anatomy="F2.1">
+              {dateLine}
+            </p>
+          )}
+          {!noBars && !compact && (
+            <div className="mt-2">
+              <Steady>{barsBlock}</Steady>
+            </div>
+          )}
 
           <div>
             <div {...KEEP_PANEL}>
-              <div ref={stripRef} className={priceOnly ? undefined : "mt-3"}>
+              <div ref={stripRef} className={priceOnly ? undefined : noBars || compact ? "mt-3" : "mt-6"}>
                 {/* The value line, then the price chart, then the events: one
                   time axis and one cursor, which either chart moves. The
                   charts stay mounted while collapsed, so they draw at once

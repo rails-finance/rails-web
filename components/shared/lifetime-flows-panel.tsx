@@ -124,6 +124,38 @@ function HeaderHelp({ flowsKey }: { flowsKey: FlowsKeyItems | null }) {
   );
 }
 
+/** The panel's view, for the shared panel and the one Aave V4 draws around the
+ *  same scrubber. Collapsed by default to the events row; the viewer's choice
+ *  is kept (flows-view-store). The cursor and any cut it made survive the
+ *  toggle. `toggle` draws the button beside the events heading, with the label
+ *  it is given. */
+export function useFlowsView(bodyId: string): { compact: boolean; toggle: (label: ReactNode) => ReactNode } {
+  const [compact, setCompact] = useState(true);
+  // Read before paint, so a reader who keeps the charts shown never sees the
+  // compact skeleton's frame (ui-jobs 591).
+  useLayoutEffect(() => setCompact(readFlowsView() === "compact"), []);
+  const flip = () => {
+    const next = !compact;
+    setCompact(next);
+    writeFlowsView(next ? "compact" : "full");
+  };
+  const toggle = (label: ReactNode) => (
+    <button
+      type="button"
+      onClick={flip}
+      aria-expanded={!compact}
+      aria-controls={bodyId}
+      className={`${CTRL_GHOST} ${CTRL_OFF} h-8 shrink-0 gap-1.5 rounded-lg bg-sunken px-2.5 text-xs font-medium pointer-coarse:h-11`}
+      data-flows-view-toggle={compact ? "compact" : "full"}
+      data-anatomy="F21"
+    >
+      {compact ? <Plus size={14} aria-hidden /> : <X size={14} aria-hidden />}
+      {label}
+    </button>
+  );
+  return { compact, toggle };
+}
+
 export function LifetimeFlowsPanel({
   scrubber,
   read,
@@ -151,8 +183,9 @@ export function LifetimeFlowsPanel({
   const reactId = useId();
   const bodyId = collapseKey ? `flows-body-${collapseKey}` : reactId;
   const registry = useReceiptRegistry();
-  // A card's "View on chart" opens a collapsed panel.
-  const move = useFlowFocusState((s) => s.move?.n ?? 0);
+  // A card's "View on chart" opens a panel closed at its heading;
+  // opening an event does not.
+  const move = useFlowFocusState((s) => (s.move && !s.move.quiet ? s.move.n : 0));
   useEffect(() => {
     if (move === 0 || !collapseKey || !isFlowsCollapsed(collapseKey)) return;
     setCollapsed(false);
@@ -164,35 +197,12 @@ export function LifetimeFlowsPanel({
   const { remembered } = useSkeletonSizes();
   // The timeline's event count, for the waiting cue's scale line.
   const lifeCount = useLifeCount(pathname);
-  // Collapsed by default (the charts hidden); the viewer's choice is kept
-  // (flows-view-store). The cursor and any cut it made survive the toggle.
-  const [compact, setCompact] = useState(true);
-  // Read before paint, so a reader who keeps the charts shown never sees the
-  // compact skeleton's frame (ui-jobs 591).
-  useLayoutEffect(() => setCompact(readFlowsView() === "compact"), []);
+  const { compact, toggle: viewButton } = useFlowsView(bodyId);
   const reportChartsShown = useContext(FlowsChartsShownContext);
   useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
-  const toggleView = () => {
-    const next = !compact;
-    setCompact(next);
-    writeFlowsView(next ? "compact" : "full");
-  };
-  // The charts' button beside the events heading, its words the body's:
-  // "+ Value and price chart" while hidden, "× Hide charts" while shown.
-  const viewButton = (label: ReactNode) => (
-    <button
-      type="button"
-      onClick={toggleView}
-      aria-expanded={!compact}
-      aria-controls={bodyId}
-      className={`${CTRL_GHOST} ${CTRL_OFF} h-8 shrink-0 gap-1.5 rounded-lg bg-sunken px-2.5 text-xs font-medium pointer-coarse:h-11`}
-      data-flows-view-toggle={compact ? "compact" : "full"}
-      data-anatomy="F21"
-    >
-      {compact ? <Plus size={14} aria-hidden /> : <X size={14} aria-hidden />}
-      {label}
-    </button>
-  );
+  // The line against holding goes with the figures; the Explanation's bullet
+  // stands in both views.
+  const figuresHidden = compact && sections && life === "full";
   // The timeline holds back its Date pill while this reads (ui-jobs 764).
   useFlowsWaiting(scrubber == null && read === "reading");
   if (scrubber == null && (read === "done" || read === "withheld")) return null;
@@ -276,7 +286,7 @@ export function LifetimeFlowsPanel({
                 <LifetimeFlowsWaiting count={lifeCount} line={building ? flowsBuildingLine(building) : undefined} />
               </div>
             )}
-            {scrubber != null && <AgainstHoldingLine result={againstHolding} className="mt-3" />}
+            {scrubber != null && !figuresHidden && <AgainstHoldingLine result={againstHolding} className="mt-3" />}
             <ProvenanceInfoTabs
               className="mt-3"
               explanation={

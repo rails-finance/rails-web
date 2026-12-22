@@ -27,6 +27,12 @@ const oneLine = (t) => (t == null ? "(none)" : t.replace(/\s*\n+\s*/g, " · ").t
 
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ extraHTTPHeaders: bypassHeaders() })).newPage();
+// The Lifetime flows panel open: collapsed (the default) it draws no headlines.
+await page.addInitScript(() => {
+  try {
+    localStorage.setItem("rails-flows-view-v1", "full");
+  } catch {}
+});
 let missing = 0;
 const print = (tag, text) => {
   if (text == null) missing++;
