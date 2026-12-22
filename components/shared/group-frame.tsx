@@ -128,6 +128,10 @@ export const RunBetweenContext = createContext<RunBetween | null>(null);
 /** The same, with its state, for the card `GroupFrame` draws as that row. */
 export const BetweenRowContext = createContext<(RunBetween & { open: boolean; toggle: () => void }) | null>(null);
 
+/** Beside a pane with "Group like events" on: a run is this one row, which
+ *  nothing opens. Its words are its count and what its events are. */
+export const WholeRunContext = createContext<{ words: string } | null>(null);
+
 /** The event numbers a client-grouped folder holds, lowest and highest, for
  *  its node (`renderRunFolders` provides it). */
 export const GroupNumbersContext = createContext<[number, number] | null>(null);
@@ -276,6 +280,13 @@ export function GroupFrame({
   }, []);
   const between = useContext(RunBetweenContext);
   const pane = useEventPane();
+  const whole = useContext(WholeRunContext);
+  if (whole)
+    return (
+      <div ref={frameRef} data-group-frame="whole" className="group-frame relative rounded-xl">
+        {closed}
+      </div>
+    );
   if (between) {
     const inner = groupMenuWords(between.count, groupRangeText(between.range)).hide;
     return (

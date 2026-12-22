@@ -76,6 +76,9 @@ export function usePaneScroll<R>({
     // the strip stays under the pointer.
     let owed: number | null = null;
     let wanted: number | null = null;
+    // The event whose row the page goes back to, where runs became events or
+    // events runs.
+    let kept: string | null = null;
     let frame = 0;
     let rest = 0;
     let quiet = 0;
@@ -249,9 +252,28 @@ export function usePaneScroll<R>({
     hold.current = () => {
       aim = null;
       const { day } = pane.glide();
-      if (day != null && lead === "scroll") wanted = day;
+      if (day == null || lead !== "scroll") return;
+      wanted = day;
+      const ids = at ? events[cards.indexOf(at)] : undefined;
+      const { rows, rowAnchor } = live.current;
+      const now = ids && rows.map((r) => rowAnchor(r).ids).find((r) => r.includes(ids[0]));
+      if (ids && now && now.length !== ids.length) kept = ids[0];
     };
     remeasure.current = () => {
+      if (kept != null) {
+        const { rows, rowAnchor, drawn, draw } = live.current;
+        const i = rows.findIndex((r) => rowAnchor(r).ids.includes(kept!));
+        if (i >= drawn) return draw(Math.min(rows.length, i + 10));
+        measure();
+        const j = events.findIndex((ids) => ids.includes(kept!));
+        kept = null;
+        if (map && j >= 0) {
+          wanted = null;
+          mark(j);
+          goTo(map.rows[j].y, false);
+          return;
+        }
+      }
       if (keep.day != null && performance.now() < keep.until) wanted = keep.day;
       if (wanted != null && !reach(wanted)) return;
       measure();

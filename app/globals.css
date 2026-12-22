@@ -3445,6 +3445,8 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   }
 }
 [data-pane-list] {
+  /* Its captions and nodes pass under the docked strip. */
+  isolation: isolate;
   --pane-quiet: var(--color-rb-500);
   --spine-flank-l: 5.5rem;
   --spine-flank-r: 5.5rem;

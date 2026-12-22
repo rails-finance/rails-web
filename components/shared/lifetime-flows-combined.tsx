@@ -2330,8 +2330,8 @@ function StripMonths({
 /** The line under the strip beside a pane (event-pane.tsx), which stands
  *  still while the cursor moves: the date, the event at the reading line by
  *  its number, its time, its transaction and its page, and the steps at the
- *  right. On a
- *  phone the time and the transaction take a second line. */
+ *  right. On a phone the time and the transaction take a second line. A run
+ *  states its first and last date, and on a phone its numbers under them. */
 function PlaceLine({ word, day, steps }: { word: string; day: number | null; steps: ReactNode }) {
   const at = useEventPaneState((s) => s.at);
   const total = useEventPaneState((s) => s.total);
@@ -2339,6 +2339,12 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
   // Between two rows the date is no event's.
   const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
   const n = (v: number) => v.toLocaleString("en-US");
+  const run = at != null && at.lo !== at.hi;
+  const count = at && at.lo > 0 && total > 0 && (
+    <span className="text-rb-500 sm:min-w-[6.5rem]" data-strip-count="">
+      <span className="font-semibold text-foreground">{run ? `${n(at.lo)}–${n(at.hi)}` : n(at.lo)}</span> of {n(total)}
+    </span>
+  );
   return (
     <div
       className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9"
@@ -2348,19 +2354,14 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
       <div className="flex min-w-0 flex-col justify-center sm:flex-row sm:items-center sm:gap-x-5">
         <div className="flex items-center gap-x-3 whitespace-nowrap sm:gap-x-5">
           <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
-            {word}
+            {run ? daySpan(at.from, at.to) : word}
           </span>
-          {at && at.lo > 0 && total > 0 && (
-            <span className="text-rb-500 sm:min-w-[6.5rem]" data-strip-count="">
-              <span className="font-semibold text-foreground">
-                {at.lo === at.hi ? n(at.lo) : `${n(at.lo)}–${n(at.hi)}`}
-              </span>{" "}
-              of {n(total)}
-            </span>
-          )}
+          {!run && count}
+          {run && <span className="hidden sm:inline">{count}</span>}
         </div>
         <div className="flex min-h-4 items-center gap-x-3 whitespace-nowrap text-rb-500 sm:gap-x-5">
-          <span className={`min-w-[2.25rem] ${time ? "" : "invisible"}`} data-strip-time="">
+          {run && <span className="sm:hidden">{count}</span>}
+          <span className={`min-w-[2.25rem] ${time ? "" : run ? "hidden" : "invisible"}`} data-strip-time="">
             {time ?? "00:00"}
           </span>
           {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
@@ -2383,8 +2384,16 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
   );
 }
 
-/** The stretch of the strip a run's hidden events cover, while its row is at
- *  the line. */
+/** "12 Sep – 12 Oct '25": a run's first and last day. */
+function daySpan(from: number, to: number): string {
+  const [a, b] = [dayStamp(from), dayStamp(to)];
+  if (a === b) return b;
+  const [year, other] = [a.slice(-4), b.slice(-4)];
+  return `${year === other ? a.slice(0, -4) : a} – ${b}`;
+}
+
+/** The stretch of the strip a run's events cover, while its row is at the
+ *  line. */
 function PlaceRange({ xClose }: { xClose: (day: number) => number }) {
   const at = useEventPaneState((s) => s.at);
   if (!at || at.lo === at.hi) return null;

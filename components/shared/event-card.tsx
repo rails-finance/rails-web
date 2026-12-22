@@ -16,7 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { BetweenRowContext, GroupHeadOpenContext } from "@/components/shared/group-frame";
+import { BetweenRowContext, GroupHeadOpenContext, WholeRunContext } from "@/components/shared/group-frame";
 import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
@@ -590,6 +590,9 @@ function EventCardView(props: EventCardProps) {
   // The row between a run's first and last event (group-frame.tsx): one mark
   // on the line in the run's tone, and no figures.
   const between = useContext(BetweenRowContext);
+  // A run that is one row, which nothing opens: its words, and the rate it
+  // began and ended at.
+  const whole = useContext(WholeRunContext);
   const drawn = drawnOf(
     between
       ? {
@@ -950,8 +953,9 @@ function EventCardView(props: EventCardProps) {
   // (`GroupHideContext`) in place of "Show".
   const headOpen = useContext(GroupHeadOpenContext);
   const hideType = useContext(EventTypeHideContext);
+  const rowMenu = whole ? undefined : groupMenu;
   const headMenu =
-    !pageMode && !between && (groupMenu || (pane && inTimeline ? hideType : props.slots.event)) ? (
+    !pageMode && !between && (rowMenu || (pane && inTimeline ? hideType : props.slots.event)) ? (
       <span
         className="inline-flex items-center"
         data-event-head-menu=""
@@ -962,9 +966,9 @@ function EventCardView(props: EventCardProps) {
       >
         <EventCardMenu
           chart={chart}
-          shareHref={groupMenu ? null : shareHref}
-          groupShow={headOpen ? undefined : groupMenu}
-          txHash={groupMenu ? null : txHash}
+          shareHref={rowMenu ? null : shareHref}
+          groupShow={headOpen ? undefined : rowMenu}
+          txHash={rowMenu ? null : txHash}
           hideOnly={pane != null && inTimeline}
         />
       </span>
@@ -1394,7 +1398,9 @@ function EventCardView(props: EventCardProps) {
               <div data-pane-title={between ? "between" : ""} data-prov-exempt="">
                 {between
                   ? `${between.open ? "" : "+ "}${between.count.toLocaleString("en-US")} ${between.word}`
-                  : (wordEl ?? phoneCaption ?? kind)}
+                  : whole
+                    ? wholeTitle(whole.words, props.slots.spine.rateSpan)
+                    : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>
@@ -1477,6 +1483,20 @@ function EventCardView(props: EventCardProps) {
     </SpineLegsContext.Provider>
   );
   return ledgers && "provider" in ledgers ? ledgers.provider(card) : card;
+}
+
+/** A run's words on its one row, with the rates it began and ended at under
+ *  them. */
+function wholeTitle(words: string, rates?: [number, number]): ReactNode {
+  if (!rates || rates[0] <= 0) return words;
+  return (
+    <span>
+      {words}
+      <span className="block text-xs text-rb-500 tabular-nums" data-run-rates="">
+        {rates[0].toFixed(2)}% → {rates[1].toFixed(2)}%
+      </span>
+    </span>
+  );
 }
 
 /** The text a sentence node holds, where it is strings and elements' children (a card's teaser); components that

@@ -9,7 +9,8 @@ export type TimelineDisplayKey =
   | "followChart"
   | "figuresFirst"
   | "showPethAccountLinks"
-  | "showTxHash";
+  | "showTxHash"
+  | "groupEvents";
 
 /** What a timeline row states at its right end, one of three: its event
  *  number, its date and time, or its transaction hash. */
@@ -50,6 +51,9 @@ export interface TimelineDisplayState {
   /** "Transaction hash" in Display beside a pane (event-pane.tsx): the line
    *  under the Events strip states the event's transaction. On by default. */
   showTxHash: boolean;
+  /** "Group like events" in Display beside a pane: a run of like events is one
+   *  row. Off, each event is a row. On by default. */
+  groupEvents: boolean;
   toggle: (key: TimelineDisplayKey) => void;
   set: (key: TimelineDisplayKey, value: boolean) => void;
   setRowStamp: (stamp: RowStamp) => void;
@@ -64,6 +68,7 @@ const DEFAULTS = {
   figuresFirst: false,
   showPethAccountLinks: true,
   showTxHash: true,
+  groupEvents: true,
 };
 // A NEW key with a default needs no bump: the provider restores by spreading
 // the stored object over DEFAULTS, so a reader whose stored preferences

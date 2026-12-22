@@ -132,7 +132,12 @@ import {
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
 import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
-import { MemberRevealContext, RunBetweenContext, type RunBetween } from "@/components/shared/group-frame";
+import {
+  MemberRevealContext,
+  RunBetweenContext,
+  WholeRunContext,
+  type RunBetween,
+} from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
 import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
@@ -355,6 +360,8 @@ export interface TimelineRunSpec {
   floor?: number;
   /** The members' word beside a pane, after the count ("+ 6 Redeemed"). */
   word?: string;
+  /** What its events are, after the count on a run's one row ("6 redemptions"). */
+  plural?: string;
   /** Render the collapsed row. `children` holds the run's member cards
    *  (already rendered via renderCard, date-prefixed) for in-place expansion,
    *  one per member in run order; isLast is the run's spine-terminus flag. */
@@ -387,6 +394,8 @@ type TimelineRow =
       /** Beside a pane: the whole run, whose first and last event stand as
        *  rows either side of this one. */
       whole?: BaseActivityEvent[];
+      /** Beside a pane: the run is this row alone, which nothing opens. */
+      sealed?: true;
     }
   | { kind: "folder"; folder: ServedFolder; flatIdx: number; matched: number | null };
 
@@ -402,6 +411,29 @@ function openRunEnds(rows: TimelineRow[]): TimelineRow[] {
     const last = events.length - 1;
     return [loose(0), { ...row, events: events.slice(1, last), flatIdx: flatIdx + 1, whole: events }, loose(last)];
   });
+}
+
+/** A pane's rows with "Group like events" on: a run is one row, and one a
+ *  filter left under the floor stands as its events, as does the run holding
+ *  `loose`, the event a link landed on. With it off every run does. */
+function sealRuns(rows: TimelineRow[], on: boolean, loose: string | null): TimelineRow[] {
+  return rows.flatMap((row): TimelineRow[] => {
+    if (row.kind !== "run" || row.spec.asOneEvent) return [row];
+    const { events, flatIdx } = row;
+    if (on && events.length >= GROUP_MIN_TRANSACTIONS && !events.some((e) => e.id === loose))
+      return [{ ...row, sealed: true }];
+    return events.map((event, i) => ({ kind: "event", event, flatIdx: flatIdx + i }));
+  });
+}
+
+/** The two forms of a run beside a pane, side by side on localhost while one
+ *  is chosen: `?runs=ends` draws its first event, a count and its last. */
+function runsAsEnds(): boolean {
+  return (
+    process.env.NODE_ENV === "development" &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("runs") === "ends"
+  );
 }
 
 export interface ChainTruthTimelineProps {
@@ -846,7 +878,7 @@ function ChainTruthTimelineBody({
 }: ChainTruthTimelineProps) {
   const liveWindow = featureOn(liveWindowFeature);
   const loadOlder = featureOn(loadOlderFeature);
-  const { showMarketNotes, showTxHash } = useTimelineDisplay();
+  const { showMarketNotes, showTxHash, groupEvents } = useTimelineDisplay();
   const activeRuns = runs;
   // The cut (lib/shared/flow-focus.ts): once the Lifetime flows chart's
   // "Sync to chart" is pressed, the list holds every event up to that
@@ -1042,6 +1074,14 @@ function ChainTruthTimelineBody({
   // (`landingId` on the spec's render), and the DOM step below retries until
   // the member's card has mounted.
   const [landingRunMember, setLandingRunMember] = useState<string | null>(null);
+  // Beside a pane, the event a link landed on inside a grouped run: that run
+  // stands as its events until the reader sets the grouping.
+  const [looseFor, setLooseFor] = useState<string | null>(null);
+  const wasGrouped = useRef(groupEvents);
+  useEffect(() => {
+    if (wasGrouped.current !== groupEvents) setLooseFor(null);
+    wasGrouped.current = groupEvents;
+  }, [groupEvents]);
   const [landingTries, setLandingTries] = useState(0);
   // Applied at most once per mount — a visitor toggling filters afterward
   // must not re-trigger the landing off a stale `at=` the hook already
@@ -1195,8 +1235,9 @@ function ChainTruthTimelineBody({
       (cut == null || e.timestamp <= cut) &&
       (dateRange == null || (e.timestamp >= dateRange[0] && e.timestamp <= dateRange[1]));
     const settled = settleRunRows(all, activeRuns, inRange);
-    return paneHere ? openRunEnds(settled) : settled;
-  }, [events, allEvents, activeRuns, servedRows, dateRange, tl.visibleEvents, cut, paneHere]);
+    if (!paneHere) return settled;
+    return groupEvents && runsAsEnds() ? openRunEnds(settled) : sealRuns(settled, groupEvents, looseFor);
+  }, [events, allEvents, activeRuns, servedRows, dateRange, tl.visibleEvents, cut, paneHere, groupEvents, looseFor]);
 
   // Market notes, attached by anchor event id — OUTSIDE the rows.
   //
@@ -1391,7 +1432,10 @@ function ChainTruthTimelineBody({
       // folder's member is looked for again the same way.
       const row = rows[idx];
       if (row.kind === "event" || landingTries > 50) return;
-      if (row.kind === "run") setLandingRunMember(pendingLandingId);
+      if (row.kind === "run") {
+        if (row.sealed) setLooseFor(pendingLandingId);
+        else setLandingRunMember(pendingLandingId);
+      }
       const t = setTimeout(() => setLandingTries((n) => n + 1), 100);
       return () => clearTimeout(t);
     }
@@ -2118,6 +2162,14 @@ function ChainTruthTimelineBody({
             <RunBetweenContext.Provider value={betweenOf(row.events, row.whole, row.spec.word)}>
               {node}
             </RunBetweenContext.Provider>
+          ) : row.sealed ? (
+            <WholeRunContext.Provider
+              value={{
+                words: `${row.events.length.toLocaleString("en-US")} ${row.spec.plural ?? "events"}`,
+              }}
+            >
+              {node}
+            </WholeRunContext.Provider>
           ) : (
             node
           )}

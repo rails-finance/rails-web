@@ -312,6 +312,8 @@ export const PETH_ACCOUNT_LINKS_ITEM: TimelineDisplayItem = {
   label: "Mark pETH account links",
 };
 
+/** Runs of like events as one row, beside a pane. */
+const GROUP_EVENTS_ITEM: TimelineDisplayItem = { key: "groupEvents", label: "Group like events" };
 /** The transaction on the strip's line, beside a pane. */
 const PLACE_TX_ITEM: TimelineDisplayItem = { key: "showTxHash", label: "Transaction hash" };
 
@@ -320,10 +322,10 @@ const PLACE_TX_ITEM: TimelineDisplayItem = { key: "showTxHash", label: "Transact
  *  copies; callers pass only the flags that have a render path on their cards. */
 export function TimelineDisplayMenu({ items: given }: { items: TimelineDisplayItem[] }) {
   const display = useTimelineDisplay();
-  // Beside a pane each row shows its number, and the strip's line the rest
+  // Beside a pane the strip's line states the row's number, date and hash
   // (lifetime-flows-combined.tsx).
   const pane = useEventPane() != null;
-  const items = pane ? [PLACE_TX_ITEM, ...given] : given;
+  const items = pane ? [GROUP_EVENTS_ITEM, PLACE_TX_ITEM, ...given] : given;
   const selected = new Set<string>([display.rowStamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
   const options: FilterOption[] = [
     ...(pane ? [] : ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" }))),
