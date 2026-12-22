@@ -788,6 +788,41 @@ trove_words:
     The debt divided by the collateral's dollar value.
   card_tip_rate_shutdown: |-
     The annual rate the Trove carried when its branch shut down. Interest stopped accruing then.
+  # ── The Stability Pool deposit card's tips (sp-deposit-card.tsx), in a branch's symbols ──
+  sp_tip_deposit_listing: |-
+    As of the deposit's last touch. Liquidations since then have not been taken out.
+  sp_tip_pending_coll: |-
+    What a claiming touch sends the depositor in {coll_symbol}: the {coll_symbol} liquidations have paid the deposit since its last touch, and what earlier touches stashed.
+  sp_tip_stash: |-
+    {coll_symbol} the deposit's touches stashed and no claim has sent yet.
+  sp_tip_pending_yield: |-
+    The yield the branch's interest has paid the deposit since its last touch. The next touch pays it.
+  sp_tip_recorded: |-
+    The {debt_symbol} the deposit held after its last touch.
+  sp_tip_yield_kept: |-
+    {debt_symbol} yield the touches did not claim. It joined the deposit.
+  sp_tip_pool_share: |-
+    The deposit's part of all the {debt_symbol} in the {coll_symbol} Stability Pool. The deposit burns this share of the {debt_symbol} the pool spends on each liquidation and receives this share of the {coll_symbol} paid for it.
+  sp_tip_burned_since: |-
+    {debt_symbol} liquidations have used from the deposit since its last touch, in exchange for the {coll_symbol} pending. The next touch writes it.
+  # ── The deposit's "Since its last touch" sheet (sp-since-touch.tsx); its
+  # "At the last touch" row reads sp_tip_recorded ──
+  sp_tip_sheet_deposit: |-
+    The deposit's {debt_symbol} in the pool: what its last touch recorded, what liquidations have burned since and the yield pending, from the pool's getters now.
+  sp_tip_sheet_burned: |-
+    {debt_symbol} liquidations have used from the deposit since its last touch, in exchange for the {coll_symbol} paid in. The next touch writes it.
+  sp_tip_sheet_yield: |-
+    The yield the branch's interest has paid the deposit since its last touch. The next touch pays it; what it does not claim joins the deposit.
+  sp_tip_sheet_deposit_total: |-
+    The deposit now with the yield pending: what the next touch starts from, before it claims or moves anything.
+  sp_tip_sheet_coll: |-
+    The {coll_symbol} liquidations paid in to the deposit: what earlier touches left stashed, and what liquidations have paid since the last touch.
+  sp_tip_sheet_stash: |-
+    The {coll_symbol} earlier touches paid in and left unclaimed.
+  sp_tip_sheet_paid: |-
+    The {coll_symbol} liquidations have paid the deposit since its last touch. The next touch writes it.
+  sp_tip_sheet_coll_total: |-
+    What a claiming touch sends in {coll_symbol}: the stash and what liquidations have paid since.
   # ── The Trove listing: its heading, noun and search box ──
   listing_title: |-
     Liquity V2 Troves
