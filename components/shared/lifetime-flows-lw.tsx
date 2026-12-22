@@ -710,7 +710,7 @@ export function LifetimeFlowsLw({
           ...(v.level != null && s.level && levelOn ? [{ series: s.level, value: v.level, color: cs.liq }] : []),
           ...(v.warn != null && s.warn ? [{ series: s.warn, value: v.warn, color: cs.warn }] : []),
           ...(v.price != null && s.price
-            ? [{ series: s.price, via: [s.priceDotted, s.priceStep], value: v.price, color: cs[priced.side] }]
+            ? [{ series: s.price, value: v.price, color: cs[priced.side] }]
             : []),
         ];
     }
