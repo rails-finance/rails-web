@@ -91,42 +91,35 @@ export function LifetimeFlowsSkeleton({
   compact = false,
   sides = 2,
   switchRow = false,
-  viewToggle = true,
 }: FlowsSkeletonShape & {
   compact?: boolean;
-  /** The charts' button beside the events heading; a page with no toggle
-   *  keeps the heading on one row. */
-  viewToggle?: boolean;
 }) {
   return (
     <div className="skel-wait mt-2" aria-hidden data-flows-skeleton={compact ? "compact" : ""}>
       {switchRow && <div className={`${BLOCK} mb-3 h-8 w-36`} />}
-      {/* The old-price line, then each side's headline over its bar. */}
-      <div className="h-5" />
-      {Array.from({ length: sides }, (_, i) => (
-        <div key={i} className={i > 0 ? "mt-4" : undefined}>
-          <div className="mb-1.5 flex h-7 items-center">
-            <div className={`${BLOCK} h-3.5 w-32`} />
-          </div>
-          <div className={`${BLOCK} h-8`} />
-        </div>
-      ))}
-      {/* The events heading and its charts button: the button wraps under
-          the heading on a phone while the charts are shown. */}
-      <div
-        className={`mt-6 flex items-start justify-between gap-3 ${
-          !compact && viewToggle
-            ? "h-[72px] sm:h-8 pointer-coarse:h-24 sm:pointer-coarse:h-11"
-            : "h-8 pointer-coarse:h-11"
-        }`}
-      >
+      {/* The events heading and the button beside it. */}
+      <div className="flex h-8 items-start justify-between gap-3 pointer-coarse:h-11">
         <div className="flex h-8 items-center gap-3 pointer-coarse:h-11">
-          <div className={`${BLOCK} h-2 w-11`} />
-          {compact && viewToggle && <div className={`${BLOCK} h-8 w-40 pointer-coarse:h-11`} />}
+          <div className={`${BLOCK} h-2 ${compact ? "w-11" : "w-44"}`} />
+          <div className={`${BLOCK} h-8 pointer-coarse:h-11 ${compact ? "w-36" : "w-16"}`} />
         </div>
         <div className={`${BLOCK} size-7 rounded-full`} />
       </div>
-      <div className="mt-3">
+      {/* The old-price line, then each side's headline over its bar. */}
+      {!compact && (
+        <div className="mt-2">
+          <div className="h-5" />
+          {Array.from({ length: sides }, (_, i) => (
+            <div key={i} className={i > 0 ? "mt-4" : undefined}>
+              <div className="mb-1.5 flex h-7 items-center">
+                <div className={`${BLOCK} h-3.5 w-32`} />
+              </div>
+              <div className={`${BLOCK} h-8`} />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className={compact ? "mt-3" : "mt-6"}>
         {/* The value and price chart: its range buttons, then the chart. */}
         {!compact && (
           <>
