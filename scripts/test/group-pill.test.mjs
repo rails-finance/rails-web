@@ -1,7 +1,8 @@
 // A group's pill (components/shared/group-frame.tsx): closed, one pill under
 // the group's row, the visible way to open it, carrying the count and the
-// range in its name and hooks, the range's lowest number on its line; open, a
-// pill at the top and foot of the members, each closing it; held open by the
+// range in its name and hooks, the range's lowest number on its line; open, the
+// group's row kept as the head with its pill in the same seat, the members
+// under it and a pill at their foot, each closing it; held open by the
 // timeline, no pill; no bracket in any state.
 // Run: npm test
 import test from "node:test";
@@ -55,7 +56,7 @@ test("a group with no numbers names its pill without a range", () => {
   assert.equal(attr(tag, "data-group-lo"), null);
 });
 
-test("an open group draws a pill at the top and foot of its members, each closing it, and no bracket", () => {
+test("an open group keeps its row and pill seat as the head, members under it, a pill at their foot, no bracket", () => {
   const { open } = RAW();
   const got = pills(open);
   assert.deepEqual(
@@ -73,8 +74,13 @@ test("an open group draws a pill at the top and foot of its members, each closin
   const first = open.indexOf('data-event-id="e0"');
   const foot = open.indexOf('data-group-pill-row="foot"');
   assert.ok(top >= 0 && top < first && first < foot, "the pills stand above and below the members");
+  // The head is the closed row's box: the row, then the pill in the frame's
+  // foot seat, as closed; the members state their numbers, so no end number.
+  const row = open.indexOf('data-closed-row=""');
+  const seat = open.indexOf("group-pill-seat group-pill-foot");
+  assert.ok(top < row && row < seat && seat < first, "the row and the pill's seat head the members");
+  assert.doesNotMatch(open, /data-group-num=/);
   assert.doesNotMatch(open, /data-group-bracket/);
-  assert.doesNotMatch(open, /data-closed-row/);
 });
 
 test("a group the timeline holds open draws no pill and no pill rows", () => {

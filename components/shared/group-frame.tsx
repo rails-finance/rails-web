@@ -20,9 +20,11 @@ import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 // detail-page-anatomy.md, "A group is a row"): a closed group is a row on the
 // spine, its legs summed as nodes, and under its node the group's pill, "48 ⌄",
 // the count and the visible way to open it; its ⋮ offers the same ("Show 48
-// grouped events"). Open, the members draw as rows between two pills, "48 ⌃",
-// at the stretch's top and foot, marking it, and each member's ⋮ offers
-// "Group 48 events"; each closes it. The tone sits on the nodes, the T1 word
+// grouped events"). Open (the decision's amendment of 22 Dec 2026), the
+// group's row stays as the head and the pill keeps its seat under it, "48 ⌃",
+// so one press opens and the next closes without the pointer moving; the
+// members draw under it, a second pill at their foot, and each member's ⋮
+// offers "Group 48 events"; each closes it. The tone sits on the nodes, the T1 word
 // and the dotted segment; the pill has none.
 
 /** Members an open group draws at first, and adds each time the end of what
@@ -104,6 +106,10 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
     </div>
   );
 }
+
+/** True inside an open group's head: the head states no end numbers (its
+ *  members state theirs) and its ⋮ offers no "Show" (`EventCard`). */
+export const GroupHeadOpenContext = createContext(false);
 
 /** The event numbers a client-grouped folder holds, lowest and highest, for
  *  its node (`renderRunFolders` provides it). */
@@ -214,6 +220,7 @@ function GroupPill({
  *  `numberSlot`), the lowest on the pill's line (`GroupFrame`). The pill's
  *  name speaks the range, so the figures are hidden from screen readers. */
 export function GroupEndNumber({ n, at }: { n: number; at: "hi" | "lo" }) {
+  if (useContext(GroupHeadOpenContext)) return null;
   return (
     <span aria-hidden className="num-pill" data-group-num={at} data-prov-exempt="">
       {n}
@@ -223,9 +230,9 @@ export function GroupEndNumber({ n, at }: { n: number; at: "hi" | "lo" }) {
 
 /** The frame around a group. Closed it holds the group's row, its pill in
  *  the frame's foot on the line under the node (`.group-pill-seat`) and its
- *  ⋮ offering "Show"; open, the members alone between the top and foot pills,
- *  the first member under the top pill's row, every member's ⋮ offering
- *  "Group 48 events". A group the timeline holds open (`canClose` false)
+ *  ⋮ offering "Show"; open, the same row as the head with the pill in the
+ *  same seat, then the members and a pill at their foot, every member's ⋮
+ *  offering "Group 48 events". A group the timeline holds open (`canClose` false)
  *  draws neither pill nor that ⋮ entry. A `group-open` event on the frame
  *  opens it (the timeline's rewind). The closed row's number column states
  *  the range's ends, the highest on the row and the lowest on the pill's
@@ -301,9 +308,20 @@ export function GroupFrame({
       }}
     />
   );
-  const openSeat = (at: "top" | "foot") => (
-    <div className="group-pill-row relative h-7" data-group-pill-row={at}>
-      <div className="group-pill-seat">{pill(true)}</div>
+  // The group's row and the pill's seat under it, the same box open and
+  // closed, so the pill stands still under the pointer. The range's lowest
+  // number stands on the pill's line while closed.
+  const head = (state: boolean) => (
+    <div className="relative pb-8" {...(state ? { "data-group-pill-row": "top" } : {})}>
+      <GroupHeadOpenContext.Provider value={state}>{closed}</GroupHeadOpenContext.Provider>
+      <div className="group-pill-seat group-pill-foot">
+        {pill(state)}
+        {!state && ends && ends[0] !== ends[1] && (
+          <span className="group-num-lo">
+            <GroupEndNumber n={ends[0]} at="lo" />
+          </span>
+        )}
+      </div>
     </div>
   );
   return (
@@ -314,25 +332,19 @@ export function GroupFrame({
     >
       {open ? (
         <GroupHideContext.Provider value={canClose ? hide : null}>
-          {canClose && openSeat("top")}
+          {canClose && head(true)}
           <WindowedMembers id={membersId} members={members} lead={membersLead} />
-          {canClose && openSeat("foot")}
+          {canClose && (
+            <div className="group-pill-row relative h-7" data-group-pill-row="foot">
+              <div className="group-pill-seat">{pill(true)}</div>
+            </div>
+          )}
         </GroupHideContext.Provider>
       ) : (
         // The dotted stretch below the group's node runs on through the
         // frame's foot to the next row's node (spine-line.tsx), the pill on
         // it.
-        <div className="relative pb-8">
-          {closed}
-          <div className="group-pill-seat group-pill-foot">
-            {pill(false)}
-            {ends && ends[0] !== ends[1] && (
-              <span className="group-num-lo">
-                <GroupEndNumber n={ends[0]} at="lo" />
-              </span>
-            )}
-          </div>
-        </div>
+        head(false)
       )}
     </div>
   );

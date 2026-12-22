@@ -17,6 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { GroupHeadOpenContext } from "@/components/shared/group-frame";
 import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
@@ -876,6 +877,9 @@ function EventCardView(props: EventCardProps) {
   // carries Copy transaction hash (ui-jobs 535). A press on it stays with the menu (Escape
   // still reaches the menu's document listener). On the event page the ⋮
   // stands at the card's top right (`EventPageControls`).
+  // An open group's head offers the members' "Group 48 events"
+  // (`GroupHideContext`) in place of "Show".
+  const headOpen = useContext(GroupHeadOpenContext);
   const headMenu =
     !pageMode && (groupMenu || props.slots.event) ? (
       <span
@@ -888,7 +892,7 @@ function EventCardView(props: EventCardProps) {
       >
         <EventCardMenu
           shareHref={groupMenu ? null : shareHref}
-          groupShow={groupMenu}
+          groupShow={headOpen ? undefined : groupMenu}
           txHash={groupMenu ? null : txHash}
         />
       </span>
