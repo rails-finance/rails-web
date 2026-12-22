@@ -50,7 +50,11 @@ const usdCompact = new Intl.NumberFormat("en-US", {
   maximumSignificantDigits: 3,
 });
 
-const usdText = (n: number): string => (n < 0.01 ? "<$0.01" : `≈${usdCompact.format(n)}`);
+/** A stored dollar value: under a dollar "<$1", and "—" where the holding has no price. */
+const usdText = (n: number | null | undefined): string => {
+  if (n == null) return "—";
+  return n < 1 ? "<$1" : `≈${usdCompact.format(n)}`;
+};
 
 /** One side of a position: its icons, the amount where it is one asset and the
  *  count where it is several, then its stored dollar value. On a phone the
@@ -70,7 +74,7 @@ function Side({
     return (
       <span className="text-rb-500">
         <span aria-hidden className="max-sm:hidden">
-          –
+          —
         </span>
         <span aria-hidden className="sm:hidden">{`No ${side}`}</span>
         <span className="sr-only">none</span>
@@ -80,7 +84,6 @@ function Side({
   let words: ReactNode = `${held.length} assets`;
   if (held.length === 1)
     words = only.decimalsUnread ? only.symbol : `${amountText(only[raw], only.decimals)} ${only.symbol}`;
-  const priced = usd != null && usd > 0;
   return (
     <span className="inline-flex gap-x-2 whitespace-nowrap tabular-nums max-sm:flex-col sm:items-center">
       <span className="inline-flex items-center gap-2" title={held.map((r) => r.symbol).join(", ")}>
@@ -88,13 +91,16 @@ function Side({
         {words}
       </span>
       <span className="text-rb-500 max-sm:text-xs">
-        {priced && (
-          <span title="Valued when this listing last refreshed." data-stored-usd={usd}>
-            {usdText(usd)}
-          </span>
-        )}
+        <span
+          title={
+            usd == null ? "No price when this listing last refreshed." : "Valued when this listing last refreshed."
+          }
+          data-stored-usd={usd ?? "none"}
+        >
+          {usdText(usd)}
+        </span>
         <span aria-hidden className="sm:hidden">
-          {priced ? ` ${side}` : side}
+          {` ${side}`}
         </span>
       </span>
     </span>
