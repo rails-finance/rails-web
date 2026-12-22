@@ -1107,6 +1107,10 @@ export function CombinedFlows({
               <div className="text-sm" data-pane-charts="">
                 <Steady>{barsBlock}</Steady>
                 <div className="mt-6">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold text-rb-500">Events with value and prices</h3>
+                    <SectionHelp content={stackHelp} name="the events and charts" anatomy="F7.1" />
+                  </div>
                   {chartsNode}
                   {activityNode}
                 </div>

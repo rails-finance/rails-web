@@ -1059,6 +1059,9 @@ function EventCardView(props: EventCardProps) {
           {...(showChevron
             ? {
                 ...disclosureProps<HTMLDivElement>(showDetail, panelId, () => toggleDetail(), "role"),
+                ...(pane
+                  ? { "aria-expanded": undefined, "aria-controls": "event-pane-panel", "aria-pressed": selected }
+                  : {}),
                 ...(inTimeline ? nameProps : {}),
               }
             : {})}

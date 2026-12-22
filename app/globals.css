@@ -3445,7 +3445,11 @@ html[data-header-fixed] [data-profile-frame] {
 [data-event-pane] [data-explanation-body] {
   padding-top: 0.5rem;
 }
-[data-event-pane] [data-anatomy="T3"] {
+[data-event-pane] :is([data-anatomy="T3"], [data-sheet]) {
+  padding-left: 0;
+  padding-right: 0;
+}
+[data-event-pane] [data-sheet] .px-4 {
   padding-left: 0;
   padding-right: 0;
 }
