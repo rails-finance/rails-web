@@ -18,8 +18,8 @@ const ETH_CORRELATED = new Set<string>([
   "ezETH",
   "rswETH",
 ]);
-const BTC_CORRELATED = new Set<string>(["WBTC", "cbBTC", "LBTC", "tBTC", "BTCB", "eBTC", "swBTC"]);
-const GOLD = new Set<string>(["XAUt", "PAXG"]);
+const BTC_CORRELATED = new Set<string>(["WBTC", "cbBTC", "cirBTC", "LBTC", "tBTC", "BTCB", "eBTC", "swBTC"]);
+const GOLD = new Set<string>(["XAUt", "PAXG", "PAXGy"]);
 
 // Stable-DENOMINATED assets: fiat stables (USD and EUR), Ethena dollars, the
 // Pendle principal tokens of those, and the yield-bearing shares (sDAI, sUSDS,
@@ -34,6 +34,7 @@ const STABLE_DENOMINATED = new Set<string>([
   "GHO",
   "EURC",
   "USDG",
+  "USAT",
   "frxUSD",
   "RLUSD",
   "USDe",
