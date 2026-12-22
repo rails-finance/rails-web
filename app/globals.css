@@ -3376,3 +3376,76 @@ html[data-header-fixed] [data-profile-frame] {
   top: calc(-1 * var(--app-pull));
   z-index: 40;
 }
+
+/* The position page beside its pane (components/shared/event-pane.tsx, a
+   prototype on Liquity V2), from 1024px. The strip docks under the fixed
+   header and the pane under the strip. A row of the list is its drawing and
+   its stamp, the spine at the list's middle; its head stands over the whole
+   row, unseen, as the control and the name. */
+[data-pane-strip] {
+  position: sticky;
+  top: var(--header-compact-h, 0px);
+  z-index: 30;
+  background-color: var(--background);
+}
+[data-event-pane] {
+  position: sticky;
+  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
+  max-height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem));
+  overflow-y: auto;
+  overscroll-behavior: auto;
+  scrollbar-width: thin;
+}
+[data-pane-list] {
+  --spine-flank-l: 11.5rem;
+  --spine-flank-r: 11.5rem;
+  --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
+  scroll-margin-top: 12rem;
+}
+@media (min-width: 1280px) {
+  [data-pane-list] {
+    --spine-flank-l: 14rem;
+    --spine-flank-r: 14rem;
+  }
+}
+[data-pane-list] [data-pane-card] {
+  cursor: pointer;
+  border-radius: 1rem;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+[data-pane-list] [data-pane-card]:hover {
+  outline-color: var(--edge-raised);
+}
+[data-pane-list] [data-pane-card][data-pane-selected] {
+  outline-color: color-mix(in oklab, var(--color-blue-500) 55%, transparent);
+}
+[data-pane-list] [data-pane-card]:has(.disc-row:focus-visible) {
+  outline-color: var(--focus-ring);
+}
+[data-pane-list] [data-pane-card].evt-row.spine-seg {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-pane-list] [data-pane-card].evt-row.spine-seg > .spine-content > .spine-t1 {
+  position: absolute;
+  inset: 0;
+  grid-row: auto;
+  grid-column: auto;
+  pointer-events: none;
+}
+[data-pane-list] [data-pane-card] .spine-head-pad {
+  opacity: 0;
+}
+[data-pane-list] [data-pane-card] [data-evt-head-chev] {
+  display: none;
+}
+[data-pane-list] [data-filters-results] > div > :is([data-row-at], [data-note-gap])::before {
+  display: none;
+}
+[data-event-pane] [data-explanation-body] {
+  padding-top: 0.5rem;
+}
+[data-event-pane] [data-anatomy="T3"] {
+  padding-left: 0;
+  padding-right: 0;
+}

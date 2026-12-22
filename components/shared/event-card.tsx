@@ -46,8 +46,9 @@ import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } f
 import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
 import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
-import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
+import { dayStamp, cursorToEvent, utcDay, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
+import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import {
@@ -639,10 +640,22 @@ function EventCardView(props: EventCardProps) {
   const cardId = persistKey ?? domId;
   const hasPanel = detail != null;
   const localOpen = pageMode || (isControlled ? !!detailOpenProp : detailOpenInternal);
-  const showDetail = localOpen || (inTimeline && phoneOpen?.openId === cardId);
+  // On a page with a pane the row opens nothing: it is selected, and its body
+  // stands in the pane (event-pane.tsx).
+  const paneCtx = useEventPane();
+  const pane = inTimeline ? paneCtx : null;
+  const paneCard = useEventPaneState((s) => s.card);
+  const paneSlots = useEventPaneState((s) => s.slots);
+  const paneTab = useEventPaneState((s) => s.tab);
+  const selected = pane != null && paneCard === cardId;
+  const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   useEffect(() => {
-    if (showDetail) onOpen?.();
-  }, [showDetail, onOpen]);
+    if (showDetail || selected) onOpen?.();
+  }, [showDetail, selected, onOpen]);
+  const paneTx = props.groupPill ? null : (txHash ?? null);
+  useEffect(() => {
+    if (selected) pane.set({ tx: paneTx });
+  }, [selected, pane, paneTx]);
 
   // ── Receipts scope — the inspector's per-card roster ──────────────────
   // Every <Prov> value inside this card reports into a per-card registry; the
@@ -730,6 +743,11 @@ function EventCardView(props: EventCardProps) {
   // segment holds its place on screen.
   const toggleDetail = useCallback(
     (anchor?: HTMLElement | null) => {
+      if (pane) {
+        pane.set({ card: cardId, day: chartTs == null ? null : utcDay(chartTs) });
+        if (focusStore && chartTs != null) cursorToEvent(focusStore, chartTs);
+        return;
+      }
       const el = anchor ?? rowRef.current;
       if (!showDetail && inTimeline && focusStore && chartTs != null) cursorToEvent(focusStore, chartTs);
       if (inTimeline && phoneOpen && isPhoneViewport()) {
@@ -745,7 +763,7 @@ function EventCardView(props: EventCardProps) {
       if (!next && phoneOpen?.openId === cardId && el) phoneOpen.toggle(cardId, el);
       if (next || localOpen) setLocal(next);
     },
-    [inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
+    [pane, inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
   );
 
   // An event naming a token whose decimals did not load (the timeline provides
@@ -885,6 +903,11 @@ function EventCardView(props: EventCardProps) {
       ? {
           day: dayStamp(chartTs),
           view: () => {
+            if (pane) {
+              toggleDetail();
+              pane.set({ tab: "chart" });
+              return;
+            }
             const go = () => viewOnChart(focus.store, chartTs);
             // On a phone the ⋮ stands in the event drawer, which closes first.
             if (phoneOpen) phoneOpen.close(go);
@@ -1218,6 +1241,32 @@ function EventCardView(props: EventCardProps) {
         <div className="spine-body max-sm:mt-2">{panel}</div>
       ));
 
+  // The selected row's explanation and figures, drawn in the pane. The
+  // figures mount with their tab, so a card read on open asks once wanted.
+  const inPane = (slot: HTMLElement | null | undefined, node: ReactNode, none: string) =>
+    slot &&
+    createPortal(
+      <div data-prov-scope={scopeId} data-pane-body={cardId}>
+        {node ?? <p className="py-6 text-sm text-rb-500">{none}</p>}
+      </div>,
+      slot,
+    );
+  const paneBody = selected && (
+    <>
+      {inPane(paneSlots.explanation, explanationRegion, "This row has no explanation.")}
+      {paneTab === "figures" &&
+        inPane(
+          paneSlots.figures,
+          figuresNode && (
+            <SheetSwitchSlotContext.Provider value={paneSlots.switch ?? null}>
+              {figuresNode}
+            </SheetSwitchSlotContext.Provider>
+          ),
+          "This row has no figures.",
+        )}
+    </>
+  );
+
   const card = (
     <SpineLegsContext.Provider value={spineLegs}>
       <PriceBasisProvider>
@@ -1240,6 +1289,7 @@ function EventCardView(props: EventCardProps) {
               muted && !showDetail ? " opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""
             }`}
             style={stamp === "number" ? undefined : ({ "--col-stamp-w": stampW } as CSSProperties)}
+            {...(pane ? { "data-pane-card": cardId, ...(selected ? { "data-pane-selected": "" } : {}) } : {})}
             {...(rowTarget ? rowClick : {})}
             onPointerEnter={onIntent}
             onFocus={onIntent}
@@ -1312,6 +1362,7 @@ function EventCardView(props: EventCardProps) {
                   <>
                     {t1}
                     {body}
+                    {paneBody}
                   </>
                 )}
               </EventPageContext.Provider>

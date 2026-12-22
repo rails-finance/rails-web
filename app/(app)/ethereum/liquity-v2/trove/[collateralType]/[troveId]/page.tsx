@@ -141,6 +141,8 @@ export default async function TrovePage({ params, searchParams }: Props) {
             detail={detail}
             line={line}
             mapHref={mapHref}
+            // Maps are held from production.
+            paneMaps={process.env.VERCEL_ENV !== "production"}
             detailHref={detailHref}
             mapOne={mapOne}
             readBlock={(fixture ? fixtureRead?.block : read?.block) ?? null}

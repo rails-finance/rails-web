@@ -79,6 +79,7 @@ import {
   useRewindParam,
 } from "@/components/shared/flow-focus-context";
 import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
+import { dockedStripFoot, useEventPane } from "@/components/shared/event-pane";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
   DATES_WAIT_MS,
@@ -1415,8 +1416,14 @@ function ChainTruthTimelineBody({
   // carries it (`useRewindParam`). Every other keeps the Date pill and
   // `?from=&to=`.
   const focusStore = useFlowFocus()?.store ?? null;
-  useRewindParam(chartTied ? focusStore : null);
-  useFollowPreference(chartTied ? focusStore : null);
+  // Beside a pane the list stays whole and follows by selection: no cut and
+  // no "Sync to chart" (event-pane.tsx).
+  const pane = useEventPane();
+  useRewindParam(chartTied && !pane ? focusStore : null);
+  useFollowPreference(chartTied && !pane ? focusStore : null);
+  useEffect(() => {
+    if (pane && focusStore) focusStore.set({ follow: false, rewind: null });
+  }, [pane, focusStore]);
   const go = useFlowFocusState((st) => st.go);
   const [rewindNote, setRewindNote] = useState<string | null>(null);
   /** The month this code asked the page to read, and the cut it read for. */
@@ -1461,7 +1468,7 @@ function ChainTruthTimelineBody({
   }, [inSync]);
   const synced = justSynced && inSync;
   const followToggle =
-    focusStore && chartTied ? (
+    focusStore && chartTied && !pane ? (
       <SyncChartButton
         buttonRef={syncRef}
         state={following ? "follow" : synced ? "synced" : "off"}
@@ -1759,6 +1766,65 @@ function ChainTruthTimelineBody({
     const off = window.setTimeout(() => setFlash(null), 2000);
     return () => window.clearTimeout(off);
   }, [flash]);
+
+  // The strip's cursor selects the row: that day's last event, or the latest
+  // before it. A day the selected row already stands on keeps it, so an event
+  // chosen among several on its day holds. Once the cursor rests, a docked
+  // strip brings the row up under it.
+  const paneEnd = useFlowFocusState((st) => st.cursor?.endTs ?? null);
+  const paneLive = useFlowFocusState((st) => st.cursor?.live ?? false);
+  const paneSettle = useRef<number | undefined>(undefined);
+  const paneSeen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!pane || rows.length === 0) return;
+    const endTs = paneEnd ?? Number.MAX_SAFE_INTEGER;
+    const day = paneLive || paneEnd == null ? utcDay(Date.now() / 1000) : utcDay(endTs);
+    const moved = paneSeen.current !== day;
+    const { card, day: cardDay } = pane.get();
+    const drawn = card != null && document.querySelector(`[data-pane-card="${CSS.escape(card)}"]`) != null;
+    if (drawn && (!moved || cardDay === day)) {
+      paneSeen.current = day;
+      return;
+    }
+    const idx = rows.findIndex((r) => rowSpan(r).bottom <= endTs);
+    const at = idx < 0 ? rows.length - 1 : idx;
+    if (at >= windowSize) {
+      setWindowSize(Math.min(rows.length, at + 10));
+      return;
+    }
+    const row = rows[at];
+    const id =
+      row.kind === "event"
+        ? row.event.id
+        : row.kind === "run"
+          ? row.events.reduce(
+              (best, e) => (e.timestamp <= endTs && (best == null || e.timestamp > best.timestamp) ? e : best),
+              null as (typeof row.events)[number] | null,
+            )?.id
+          : undefined;
+    const el =
+      (id ? document.getElementById(`event-${id}`) : null) ??
+      (row.kind === "run"
+        ? document.querySelector<HTMLElement>(`[data-flow-run="${row.events[0].id}"]`)
+        : row.kind === "folder"
+          ? document.querySelector<HTMLElement>(`[data-flow-folder="${row.folder.responseId}"]`)
+          : null);
+    const target = el?.querySelector<HTMLElement>("[data-pane-card]");
+    if (!target) return;
+    const first = paneSeen.current == null;
+    paneSeen.current = day;
+    pane.set({ card: target.dataset.paneCard ?? null, day });
+    window.clearTimeout(paneSettle.current);
+    if (first) return;
+    paneSettle.current = window.setTimeout(() => {
+      const foot = dockedStripFoot();
+      if (foot == null) return;
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const by = target.getBoundingClientRect().top - foot - 12;
+      window.scrollBy({ top: by, behavior: still || Math.abs(by) > 3000 ? "auto" : "smooth" });
+    }, 200);
+  });
+  useEffect(() => () => window.clearTimeout(paneSettle.current), []);
 
   const hasMore = windowSize < rows.length;
   const growWindow = () => setWindowSize((s) => Math.min(s + WINDOW_CHUNK, rows.length));

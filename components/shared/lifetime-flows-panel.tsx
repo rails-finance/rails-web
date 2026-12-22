@@ -57,6 +57,8 @@ import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from
 import { AgainstHoldingBullet, AgainstHoldingLine } from "@/components/shared/against-holding-line";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { createPortal } from "react-dom";
+import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 
 /** Where the scrubber's timeline read stands. `withheld`: the page made no
  *  read, because the history it holds is not whole (a capped sweep, a horizon,
@@ -197,6 +199,10 @@ export function LifetimeFlowsPanel({
   // The timeline's event count, for the waiting cue's scale line.
   const lifeCount = useLifeCount(pathname);
   const { compact, toggle: viewButton } = useFlowsView(bodyId);
+  // Beside a pane the panel is the strip alone, with no header or ground; its
+  // Explanation stands under the pane's charts (event-pane.tsx).
+  const pane = useEventPane();
+  const paneFoot = useEventPaneState((s) => s.slots.foot);
   const reportChartsShown = useContext(FlowsChartsShownContext);
   useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
   // The line against holding goes with the figures; the Explanation's bullet
@@ -207,6 +213,83 @@ export function LifetimeFlowsPanel({
   if (scrubber == null && (read === "done" || read === "withheld")) return null;
   const loading = scrubber == null && read !== "failed";
   const none = scrubber != null && life === "none";
+  const infoTabs = (
+    <ProvenanceInfoTabs
+      className="mt-3"
+      explanation={
+        explanation == null && !outcome && !flowsKey ? undefined : (
+          <>
+            {explanation}
+            {(flowsKey?.totals || outcome || (scrubber != null && againstHolding)) && (
+              <ExplainGroup title="Lifetime totals" data-flow-totals="">
+                {flowsKey?.totals && <FlowsTotalsBullets t={flowsKey.totals} />}
+                {outcome}
+                {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
+              </ExplainGroup>
+            )}
+            {scrubber != null && flowsKey && (
+              <>
+                {(flowsKey.basis || flowsKey.priceBasis || (flowsKey.chart && flowsKey.chart.length > 0)) && (
+                  <ExplainGroup title="Chart" data-flow-chart-words="">
+                    {flowsKey.basis && <ExplainBullet data-flow-basis="">{flowsKey.basis}</ExplainBullet>}
+                    {flowsKey.priceBasis && (
+                      <ExplainBullet data-flow-price-basis="">{flowsKey.priceBasis}</ExplainBullet>
+                    )}
+                    {flowsKey.chart?.map((t) => (
+                      <ExplainBullet key={t}>{t}</ExplainBullet>
+                    ))}
+                  </ExplainGroup>
+                )}
+              </>
+            )}
+          </>
+        )
+      }
+      learnMore={learnMore}
+      anatomy={FLOWS_ANATOMY}
+      label={`${title} explanation`}
+      onExplanationToggle={setInfoOpen}
+    />
+  );
+  const drawn = (
+    <FlowsLifeContext.Provider value={setLife}>
+      <FlowsKeyContext.Provider value={setFlowsKey}>
+        <FlowsKeyNodeContext.Provider value={flowsKey ? <FlowsKey {...flowsKey} /> : null}>
+          <FlowsSectionsContext.Provider value={setSections}>
+            <FlowsCompactContext.Provider value={{ compact, toggle: viewButton }}>
+              {scrubber}
+            </FlowsCompactContext.Provider>
+          </FlowsSectionsContext.Provider>
+        </FlowsKeyNodeContext.Provider>
+      </FlowsKeyContext.Provider>
+    </FlowsLifeContext.Provider>
+  );
+  if (pane)
+    return (
+      <ProvReceiptsScope registry={registry}>
+        <section
+          data-prov-scope="flows"
+          data-lifetime-flows-panel=""
+          data-flows-life={scrubber != null ? life : undefined}
+          hidden={none || undefined}
+          aria-label={title}
+          className="min-h-[8.5rem]"
+        >
+          {scrubber != null ? (
+            drawn
+          ) : (
+            <p className="pt-12 text-sm text-rb-500" role="status" data-flows-read={read}>
+              {read === "failed"
+                ? "The flow history was not read. Reload to try again."
+                : building
+                  ? flowsBuildingLine(building)
+                  : flowsWaitingLine(lifeCount)}
+            </p>
+          )}
+        </section>
+        {paneFoot && createPortal(<div data-prov-scope="flows">{infoTabs}</div>, paneFoot)}
+      </ProvReceiptsScope>
+    );
 
   return (
     // Its own receipts scope: every traced figure in the panel registers here.
@@ -286,42 +369,7 @@ export function LifetimeFlowsPanel({
               </div>
             )}
             {scrubber != null && !figuresHidden && <AgainstHoldingLine result={againstHolding} className="mt-3" />}
-            <ProvenanceInfoTabs
-              className="mt-3"
-              explanation={
-                explanation == null && !outcome && !flowsKey ? undefined : (
-                  <>
-                    {explanation}
-                    {(flowsKey?.totals || outcome || (scrubber != null && againstHolding)) && (
-                      <ExplainGroup title="Lifetime totals" data-flow-totals="">
-                        {flowsKey?.totals && <FlowsTotalsBullets t={flowsKey.totals} />}
-                        {outcome}
-                        {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
-                      </ExplainGroup>
-                    )}
-                    {scrubber != null && flowsKey && (
-                      <>
-                        {(flowsKey.basis || flowsKey.priceBasis || (flowsKey.chart && flowsKey.chart.length > 0)) && (
-                          <ExplainGroup title="Chart" data-flow-chart-words="">
-                            {flowsKey.basis && <ExplainBullet data-flow-basis="">{flowsKey.basis}</ExplainBullet>}
-                            {flowsKey.priceBasis && (
-                              <ExplainBullet data-flow-price-basis="">{flowsKey.priceBasis}</ExplainBullet>
-                            )}
-                            {flowsKey.chart?.map((t) => (
-                              <ExplainBullet key={t}>{t}</ExplainBullet>
-                            ))}
-                          </ExplainGroup>
-                        )}
-                      </>
-                    )}
-                  </>
-                )
-              }
-              learnMore={learnMore}
-              anatomy={FLOWS_ANATOMY}
-              label={`${title} explanation`}
-              onExplanationToggle={setInfoOpen}
-            />
+            {pane ? null : infoTabs}
           </div>
         </section>
       </SectionSidebar>

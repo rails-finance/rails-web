@@ -695,13 +695,14 @@ export function LifetimeFlowsLw({
       else return;
       show({ from, to: from + w });
     },
-    showSpan: (days, day) => {
+    showSpan: (days, day, centre) => {
       const b = boundsRef.current;
       if (days == null) return show({ from: b.t0, to: b.t1 });
       const w = days * DAY_S;
       let from = b.t1 - w;
       const ts = closeTs(day);
-      if (ts < from + w * REVEAL_MARGIN) from = ts - w / 2;
+      if (centre) from = Math.max(b.t0, Math.min(from, ts - w / 2));
+      else if (ts < from + w * REVEAL_MARGIN) from = ts - w / 2;
       show({ from, to: from + w });
     },
   };

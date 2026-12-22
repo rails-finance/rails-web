@@ -33,6 +33,8 @@ import {
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
+import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -535,7 +537,12 @@ export function CombinedFlows({
   const { compact: compactView, toggle: viewToggle } = useContext(FlowsCompactContext);
   // Bars and the value line are drawn unless the chart stands alone.
   const noBars = priceOnly || chartAlone;
-  const compact = chartAlone ? false : compactView;
+  // On a page with a pane the strip stands alone here and the bars and charts
+  // are drawn in the pane's Chart tab (event-pane.tsx).
+  const split = useEventPane() != null && !noBars;
+  const paneSlot = useEventPaneState((s) => s.slots.chart);
+  const paneTab = useEventPaneState((s) => s.tab);
+  const compact = chartAlone || split ? false : compactView;
   const [lwAxis, setLwAxis] = useState<FlowsLwAxis | null>(null);
   const lwApi = useRef<FlowsLwApi | null>(null);
   const [lwLink, setLwLink] = useState<FlowsLwLink | null>(null);
@@ -731,7 +738,10 @@ export function CombinedFlows({
   // row, the tips, the stems) takes the chart's axis, which zooms and pans;
   // hidden, or before the chart is drawn, the whole life's.
   // A chart standing alone with no price to draw keeps its events row only.
-  const shown = (!compact || noBars) && !(chartAlone && prices.length === 0);
+  const shown =
+    (!compact || noBars) &&
+    !(chartAlone && prices.length === 0) &&
+    (!split || (paneSlot != null && paneTab === "chart"));
   const chartAxis = shown ? lwAxis : null;
   const wholeAxis = useMemo(() => lifeAxis(w, startDay, span), [w, startDay, span]);
   const xClose = (day: number) => (chartAxis ? chartAxis.xClose(day) : wholeAxis(Math.min(day, today)));
@@ -742,6 +752,9 @@ export function CombinedFlows({
   const lineReady = lineScale.points.length > 0;
   const ready = lineReady || showPrice;
   const cx = ready && atStop ? xStop(atStop) : rowW;
+  // Split, the strip keeps the whole life's axis over its own width.
+  const stripX = split ? (day: number) => wholeAxis(Math.min(day, today)) : xClose;
+  const stripCx = !split ? cx : atStop ? stripX(atStop.live ? today : startDay + atStop.stop) : w;
   const dim = ready && atStop != null && !atStop.live;
   const cursorDay = cur.live ? today : startDay + cur.stop;
   const cursorPrice = priced ? (priceReadout(priced, cursorDay, model.gapDays)?.point[1] ?? null) : null;
@@ -754,6 +767,15 @@ export function CombinedFlows({
     // The axis changing (a zoom) moves no cursor, so reveals nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursorDay, chartAxis != null]);
+  // In the pane a zoomed chart keeps the selected day in its middle.
+  const zoomed =
+    chartAxis != null && chartAxis.view.to - chartAxis.view.from < chartAxis.bounds.t1 - chartAxis.bounds.t0 - 86_400;
+  useEffect(() => {
+    if (split && zoomed && chartAxis)
+      lwApi.current?.showSpan(Math.round((chartAxis.view.to - chartAxis.view.from) / 86_400), cursorDay, true);
+    // Only a move of the cursor re-centres; a pan by hand stands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursorDay, split]);
   const sliderLabel = "Date, by day: moves the headlines and the bars";
   /** The stop under a pointer's x: on the chart, the day whose span holds
    *  the moment there, at any zoom; before the chart is drawn, the stop whose
@@ -917,6 +939,99 @@ export function CombinedFlows({
     </div>
   );
 
+  const chartsNode = (
+    <div className={shown ? "relative" : "hidden"} data-flows-charts={noBars ? "price" : "value"}>
+      <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre={split} />
+      {!lineReady && !noBars && (
+        <p className="pointer-events-none absolute inset-x-0 top-10 text-center text-xs text-rb-500">
+          {failed ? "The line could not be read. Reload to try again." : "Reading the line…"}
+        </p>
+      )}
+      <StripSlider
+        stops={stops}
+        at={Math.min(at, last)}
+        valueText={valueText}
+        onPick={go}
+        freeze={byDays ? { frozen, onTap: tapStop } : null}
+        ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
+        nearestAt={stopAtPx}
+        edge={chartAxis ? chartAxis.plotW : null}
+        priceOnly={noBars}
+      >
+        <LifetimeFlowsLw
+          model={model}
+          scale={lineScale}
+          hasDebt={hasDebt}
+          value={noBars ? null : model.sideUnits ? "split" : "one"}
+          priced={priced}
+          priceScale={priced ? priceScales.get(priced.key)! : null}
+          startDay={startDay}
+          today={today}
+          span={span}
+          cursorDay={cursorDay}
+          dim={dim}
+          at={{
+            collateral: head.collateral.now,
+            debt: head.debt.now,
+            price: cursorPrice,
+            level: cursorLevel,
+            warn: cursorWarn,
+          }}
+          windowFrom={from > 0 ? startDay + from : null}
+          shown={shown}
+          onAxis={setLwAxis}
+          apiRef={lwApi}
+          onLink={setLwLink}
+          tip={
+            priced ? (
+              <PriceHeading
+                help={priceOnly ? <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" /> : null}
+                series={prices}
+                selected={priced}
+                onPick={setAssetKey}
+                day={cursorDay}
+                gapDays={model.gapDays}
+                isLive={cur.live && !closed}
+                x={cx}
+                w={rowW}
+                placed={chartAxis != null}
+              />
+            ) : null
+          }
+        />
+      </StripSlider>
+    </div>
+  );
+  // Protocol activity: its own chart on the chart's time axis, while the
+  // charts are shown.
+  const activityNode = model.activity && shown && !priceOnly && (
+    <ProtocolActivityChart
+      activity={model.activity}
+      link={lwLink}
+      startDay={startDay}
+      today={today}
+      cursorDay={cursorDay}
+      dim={dim}
+      isLive={cur.live && !closed}
+      frame={(plot) => (
+        <StripSlider
+          stops={stops}
+          at={Math.min(at, last)}
+          valueText={valueText}
+          onPick={go}
+          freeze={byDays ? { frozen, onTap: tapStop } : null}
+          ariaLabel={sliderLabel}
+          nearestAt={stopAtPx}
+          edge={chartAxis ? chartAxis.plotW : null}
+          priceOnly={false}
+          mirror
+        >
+          {plot}
+        </StripSlider>
+      )}
+    />
+  );
+
   return (
     <FlowCursorContext.Provider value={cursor}>
       <SegmentTipContext.Provider value={byDays || null}>
@@ -941,7 +1056,7 @@ export function CombinedFlows({
               </span>
             </div>
           )}
-          {!noBars && (
+          {!noBars && !split && (
             <div className="flex items-start justify-between gap-3" data-flows-view-row="">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {/* As tall as the "?" beside it, so the two share a centre
@@ -980,97 +1095,49 @@ export function CombinedFlows({
               {dateLine}
             </p>
           )}
-          {!noBars && !compact && (
+          {!noBars && !compact && !split && (
             <div className="mt-2">
               <Steady>{barsBlock}</Steady>
             </div>
           )}
+          {split &&
+            paneSlot &&
+            createPortal(
+              <div className="text-sm" data-pane-charts="">
+                <Steady>{barsBlock}</Steady>
+                <div className="mt-6">
+                  {chartsNode}
+                  {activityNode}
+                </div>
+              </div>,
+              paneSlot,
+            )}
 
           <div>
             <div {...KEEP_PANEL}>
-              <div ref={stripRef} className={priceOnly ? undefined : noBars || compact ? "mt-3" : "mt-6"}>
+              <div ref={stripRef} className={priceOnly || split ? undefined : noBars || compact ? "mt-3" : "mt-6"}>
                 {/* The value line, then the price chart, then the events: one
                   time axis and one cursor, which either chart moves. The
                   charts stay mounted while collapsed, so they draw at once
                   on expanding. */}
-                <div className={shown ? "relative" : "hidden"} data-flows-charts={noBars ? "price" : "value"}>
-                  <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} />
-                  {!lineReady && !noBars && (
-                    <p className="pointer-events-none absolute inset-x-0 top-10 text-center text-xs text-rb-500">
-                      {failed ? "The line could not be read. Reload to try again." : "Reading the line…"}
-                    </p>
-                  )}
-                  <StripSlider
-                    stops={stops}
-                    at={Math.min(at, last)}
-                    valueText={valueText}
-                    onPick={go}
-                    freeze={byDays ? { frozen, onTap: tapStop } : null}
-                    ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
-                    nearestAt={stopAtPx}
-                    edge={chartAxis ? chartAxis.plotW : null}
-                    priceOnly={noBars}
-                  >
-                    <LifetimeFlowsLw
-                      model={model}
-                      scale={lineScale}
-                      hasDebt={hasDebt}
-                      value={noBars ? null : model.sideUnits ? "split" : "one"}
-                      priced={priced}
-                      priceScale={priced ? priceScales.get(priced.key)! : null}
-                      startDay={startDay}
-                      today={today}
-                      span={span}
-                      cursorDay={cursorDay}
-                      dim={dim}
-                      at={{
-                        collateral: head.collateral.now,
-                        debt: head.debt.now,
-                        price: cursorPrice,
-                        level: cursorLevel,
-                        warn: cursorWarn,
-                      }}
-                      windowFrom={from > 0 ? startDay + from : null}
-                      shown={shown}
-                      onAxis={setLwAxis}
-                      apiRef={lwApi}
-                      onLink={setLwLink}
-                      tip={
-                        priced ? (
-                          <PriceHeading
-                            help={
-                              priceOnly ? (
-                                <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" />
-                              ) : null
-                            }
-                            series={prices}
-                            selected={priced}
-                            onPick={setAssetKey}
-                            day={cursorDay}
-                            gapDays={model.gapDays}
-                            isLive={cur.live && !closed}
-                            x={cx}
-                            w={rowW}
-                            placed={chartAxis != null}
-                          />
-                        ) : null
-                      }
-                    />
-                  </StripSlider>
-                </div>
+                {!split && chartsNode}
                 {/* The events: a row of pips on the time axis, the price
                     chart's cursor line running on down to the date over it. */}
                 <div className={priceOnly ? "hidden" : compact ? "mt-2" : undefined} data-flow-events-section="">
-                  {shown && <Stem x={cx} w={rowW} />}
+                  {split ? (
+                    <StripMonths x={stripX} from={startDay} to={today} w={w} cx={stripCx} />
+                  ) : (
+                    shown && <Stem x={cx} w={rowW} />
+                  )}
                   <PipRow
                     model={model}
-                    xClose={xClose}
-                    clip={chartAxis != null}
-                    w={rowW}
+                    xClose={stripX}
+                    clip={!split && chartAxis != null}
+                    w={split ? w : rowW}
                     today={today}
                     stops={stops}
                     at={Math.min(at, last)}
-                    cx={cx}
+                    cx={stripCx}
                     dim={dim}
                     onPick={go}
                     date={dateProps}
@@ -1083,35 +1150,7 @@ export function CombinedFlows({
                     </p>
                   )}
                 </div>
-                {/* Protocol activity: its own chart on the chart's time axis,
-                    under the events, while the charts are shown. */}
-                {model.activity && shown && !priceOnly && (
-                  <ProtocolActivityChart
-                    activity={model.activity}
-                    link={lwLink}
-                    startDay={startDay}
-                    today={today}
-                    cursorDay={cursorDay}
-                    dim={dim}
-                    isLive={cur.live && !closed}
-                    frame={(plot) => (
-                      <StripSlider
-                        stops={stops}
-                        at={Math.min(at, last)}
-                        valueText={valueText}
-                        onPick={go}
-                        freeze={byDays ? { frozen, onTap: tapStop } : null}
-                        ariaLabel={sliderLabel}
-                        nearestAt={stopAtPx}
-                        edge={chartAxis ? chartAxis.plotW : null}
-                        priceOnly={false}
-                        mirror
-                      >
-                        {plot}
-                      </StripSlider>
-                    )}
-                  />
-                )}
+                {!split && activityNode}
                 {/* With the events row hidden, the cursor's date stands alone. */}
                 {priceOnly && (
                   <>
@@ -1888,6 +1927,59 @@ function Stem({ x, w }: { x: number; w: number }) {
   return (
     <div aria-hidden className="relative h-6" data-flow-stem="">
       {w > 0 && <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: x - 0.5 }} />}
+    </div>
+  );
+}
+
+/** The months over the strip where it stands apart from the chart, the
+ *  cursor's line running down through them to the row. The fifteenths show
+ *  where a month is wide enough. */
+function StripMonths({
+  x,
+  from,
+  to,
+  w,
+  cx,
+}: {
+  x: (day: number) => number;
+  from: number;
+  to: number;
+  w: number;
+  cx: number;
+}) {
+  const marks: { day: number; word: string; major: boolean }[] = [];
+  const first = new Date(from * DAY_MS);
+  const perMonth = w > 0 && to > from ? ((x(to) - x(from)) / (to - from)) * 30 : 0;
+  // A long life names every second, third, sixth or twelfth month.
+  const step = [1, 2, 3, 6, 12].find((n) => n * perMonth >= 48) ?? 12;
+  for (let y = first.getUTCFullYear(), m = first.getUTCMonth(); perMonth > 0; m++) {
+    const at = Date.UTC(y, m, 1);
+    if (at / DAY_MS > to) break;
+    const d = new Date(at);
+    const month = d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
+    if (d.getUTCMonth() % step === 0)
+      marks.push({
+        day: at / DAY_MS,
+        word: d.getUTCMonth() === 0 && step > 1 ? String(d.getUTCFullYear()) : month,
+        major: true,
+      });
+    if (perMonth >= 110) marks.push({ day: at / DAY_MS + 14, word: `15 ${month}`, major: false });
+  }
+  return (
+    <div aria-hidden className="relative h-11 text-xs text-rb-500 tabular-nums" data-strip-months="">
+      {marks
+        .map((k) => ({ ...k, x: x(k.day - 1) }))
+        .filter((k) => k.day > from && k.x >= 16 && k.x <= w - 16)
+        .map((k) => (
+          <span
+            key={k.day}
+            className={`absolute top-1 -translate-x-1/2 whitespace-nowrap ${k.major ? "font-semibold" : ""}`}
+            style={{ left: k.x }}
+          >
+            {k.word}
+          </span>
+        ))}
+      {w > 0 && <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: cx - 0.5 }} />}
     </div>
   );
 }

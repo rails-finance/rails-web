@@ -33,8 +33,8 @@ export interface FlowsLwApi {
    *  near an edge; the chart alone moves. */
   reveal: (day: number) => void;
   /** Sets the window to the last `days` of the axis (null: all of it), moved
-   *  to hold `cursorDay`. */
-  showSpan: (days: number | null, cursorDay: number) => void;
+   *  to hold `cursorDay`; `centre` puts that day in its middle. */
+  showSpan: (days: number | null, cursorDay: number, centre?: boolean) => void;
 }
 
 /** The tie from the Lifetime flows chart to a chart drawn under the events
@@ -66,11 +66,14 @@ export function LwRanges({
   api,
   span,
   cursorDay,
+  centre = false,
 }: {
   axis: FlowsLwAxis | null;
   api: React.MutableRefObject<FlowsLwApi | null>;
   span: number;
   cursorDay: number;
+  /** The spans stand around the cursor's day, not at the axis's end. */
+  centre?: boolean;
 }) {
   const w = axis ? axis.view.to - axis.view.from : null;
   const all = axis ? axis.bounds.t1 - axis.bounds.t0 : null;
@@ -78,7 +81,8 @@ export function LwRanges({
     if (w == null || all == null || !axis) return days == null;
     const want = days == null ? all : days * DAY_S;
     return (
-      Math.abs(w - want) <= want * 0.03 && (days == null || Math.abs(axis.view.to - axis.bounds.t1) <= want * 0.03)
+      Math.abs(w - want) <= want * 0.03 &&
+      (days == null || centre || Math.abs(axis.view.to - axis.bounds.t1) <= want * 0.03)
     );
   };
   const offered = RANGES.filter(([, d]) => d == null || d < span);
@@ -90,7 +94,7 @@ export function LwRanges({
           key={word}
           type="button"
           aria-pressed={active(days)}
-          onClick={() => api.current?.showSpan(days, cursorDay)}
+          onClick={() => api.current?.showSpan(days, cursorDay, centre)}
           className={`rounded px-2 py-0.5 tabular-nums pointer-coarse:min-h-9 pointer-coarse:px-3 ${active(days) ? "bg-[var(--surface-sunken)] font-semibold text-foreground" : "text-rb-500 hover:text-foreground"}`}
           data-flow-range={word}
         >
