@@ -129,8 +129,8 @@ function HeaderHelp({ flowsKey }: { flowsKey: FlowsKeyItems | null }) {
 /** The panel's view, for the shared panel and the one Aave V4 draws around the
  *  same scrubber. Collapsed by default to the events row; the viewer's choice
  *  is kept (flows-view-store). The cursor and any cut it made survive the
- *  toggle. `toggle` is the button beside the events heading, its words the
- *  body's. */
+ *  toggle. `toggle` draws the button beside the events heading, with the label
+ *  it is given. */
 export function useFlowsView(bodyId: string): { compact: boolean; toggle: (label: ReactNode) => ReactNode } {
   const [compact, setCompact] = useState(true);
   // Read before paint, so a reader who keeps the charts shown never sees the
@@ -185,7 +185,8 @@ export function LifetimeFlowsPanel({
   const reactId = useId();
   const bodyId = collapseKey ? `flows-body-${collapseKey}` : reactId;
   const registry = useReceiptRegistry();
-  // A card's "View on chart" opens a collapsed panel; opening an event does not.
+  // A card's "View on chart" opens a panel closed at its heading;
+  // opening an event does not.
   const move = useFlowFocusState((s) => (s.move && !s.move.quiet ? s.move.n : 0));
   useEffect(() => {
     if (move === 0 || !collapseKey || !isFlowsCollapsed(collapseKey)) return;
