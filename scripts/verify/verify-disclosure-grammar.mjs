@@ -838,7 +838,7 @@ const SHEET_WORDS_SUBJECTS = [
     params: ["Minimum Collateral Ratio", "Critical ratio"],
     optional: [],
     // The escrow states its amount alone on the WBTC branch: no WETH price.
-    note: /^0\.0375 WETH held in escrow$/,
+    note: /^0\.0375 WETH held as the liquidation reserve$/,
     carried: 2,
   },
   {

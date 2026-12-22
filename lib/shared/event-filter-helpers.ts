@@ -632,8 +632,9 @@ const LIQUITY_V1_OP_LABELS: Record<string, string> = {
 };
 
 // Liquity V2 forks (Ebisu, Asymmetry, basedollar) — the same Trove lifecycle
-// vocabulary. open/adjust/close (and the batch variants) are the owner's
-// actions; liquidate and redeemCollateral are involuntary. One shared table
+// vocabulary, in Liquity V2's labels (LIQUITY_OP_LABELS). open/adjust/close
+// (and the batch variants) are the owner's actions; liquidate and
+// redeemCollateral are involuntary. One shared table
 // (was two duplicated EBISU_OP_LABELS / ASYMMETRY_OP_LABELS registries, both
 // dead under the old global first-match chain — LIQUITY_OP_LABELS always won
 // first).
@@ -642,14 +643,14 @@ const LIQUITY_FORK_OP_LABELS: Record<string, string> = {
   closeTrove: "Close",
   adjustTrove: "Adjust",
   adjustTrove_noChange: "No change",
-  adjustTroveInterestRate: "Adjust Rate",
-  applyPendingDebt: "Apply Pending Debt",
+  adjustTroveInterestRate: "Interest rate",
+  applyPendingDebt: "Apply debt",
   liquidate: "Liquidated",
   claimCollateral: "Claim collateral",
   redeemCollateral: "Redeemed",
-  openTroveAndJoinBatch: "Open + Join Batch",
-  setInterestBatchManager: "Set Batch Manager",
-  removeFromBatch: "Leave Batch",
+  openTroveAndJoinBatch: "Open",
+  setInterestBatchManager: "Delegate",
+  removeFromBatch: "Leave delegate",
 };
 
 // f(x) Protocol V2 — the xPOSITION lifecycle. Operate rows classify by their

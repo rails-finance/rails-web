@@ -27,6 +27,7 @@ import { formatDuration } from "@/lib/date";
 import { LIQUITY_V2_SP, spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import { exactUnits, units } from "@/lib/liquity-v2/sp-math";
 import { spFeedProv, spLiveProv, spPendingLossProv, spSumProv } from "@/lib/liquity-v2/sp-provenance";
+import { spCardTips } from "@/lib/liquity/sp-card-tips";
 
 const ZERO = BigInt(0);
 const NEXT = "Before the next touch";
@@ -95,6 +96,7 @@ export function LiquityV2DepositSinceTouchRow({
   const c = branch;
   const collAddr = spPoolOf(dep, c).collateralAddr;
   const S = dep.stable.symbol;
+  const tips = spCardTips(c, S);
   const bo = (raw: bigint, text: string, info: Provenance) => fig(raw, text, S, dep.stable.address, info);
   const co = (raw: bigint, text: string, info: Provenance) => fig(raw, text, c, collAddr, info);
   const atHead = `at the head block ${headBlock.toLocaleString("en-US")}`;
@@ -171,7 +173,7 @@ export function LiquityV2DepositSinceTouchRow({
         side: "collateral",
         id: "deposit",
         name: "Deposit",
-        tip: `The deposit's ${S} in the pool: what its last touch recorded, what liquidations have burned since and the yield pending, from the pool's getters now.`,
+        tip: tips.sheet.deposit,
         icons: [S],
         carry: [],
         rows: [
@@ -179,7 +181,7 @@ export function LiquityV2DepositSinceTouchRow({
             key: "last",
             label: "At the last touch",
             amount: bo(recorded, fmt(recorded), spSumProv("recorded", c, "detail", dep)),
-            tip: `The ${S} the deposit held after its last touch.`,
+            tip: tips.recorded,
           },
           ...(burned > ZERO
             ? [
@@ -187,7 +189,7 @@ export function LiquityV2DepositSinceTouchRow({
                   key: "burned",
                   label: "Burned since last touch",
                   amount: bo(-burned, `−${fmt(burned)}`, spPendingLossProv(c, dep)),
-                  tip: `${S} liquidations have used from the deposit since its last touch, in exchange for the ${c} paid in. The next touch writes it.`,
+                  tip: tips.sheet.burned,
                 },
               ]
             : []),
@@ -197,7 +199,7 @@ export function LiquityV2DepositSinceTouchRow({
                   key: "yield",
                   label: `${S} yield since last touch`,
                   amount: bo(gain, `+${fmt(gain)}`, spLiveProv("yieldGain", c, undefined, dep)),
-                  tip: "The yield the branch's interest has paid the deposit since its last touch. The next touch pays it; what it does not claim joins the deposit.",
+                  tip: tips.sheet.yield,
                 },
               ]
             : []),
@@ -205,14 +207,13 @@ export function LiquityV2DepositSinceTouchRow({
         total: SHEET_NO_USD,
         after: NEXT,
         totalAmount: bo(before, fmt(before), beforeProv),
-        totalTip:
-          "The deposit now with the yield pending: what the next touch starts from, before it claims or moves anything.",
+        totalTip: tips.sheet.depositTotal,
       },
       {
         side: "debt",
         id: "coll-gains",
         name: `${c} paid in`,
-        tip: `The ${c} liquidations paid in to the deposit: what earlier touches left stashed, and what liquidations have paid since the last touch.`,
+        tip: tips.sheet.coll,
         icons: [c],
         carry: [],
         rows: [
@@ -222,7 +223,7 @@ export function LiquityV2DepositSinceTouchRow({
                   key: "last",
                   label: "Stashed at the last touch",
                   amount: co(stash, fmt(stash), spSumProv("stash", c, "detail", dep)),
-                  tip: `The ${c} earlier touches paid in and left unclaimed.`,
+                  tip: tips.sheet.stash,
                 },
               ]
             : []),
@@ -232,7 +233,7 @@ export function LiquityV2DepositSinceTouchRow({
                   key: "paid",
                   label: "Paid in since last touch",
                   amount: co(paidIn, `+${fmt(paidIn)}`, spLiveProv("collGain", c, undefined, dep)),
-                  tip: `The ${c} liquidations have paid the deposit since its last touch. The next touch writes it.`,
+                  tip: tips.sheet.paid,
                 },
               ]
             : []),
@@ -241,7 +242,7 @@ export function LiquityV2DepositSinceTouchRow({
         after: NEXT,
         untouched: "Not changed since the last touch",
         totalAmount: co(stash + paidIn, fmt(stash + paidIn), spLiveProv("pendingColl", c, undefined, dep)),
-        totalTip: `What a claiming touch sends in ${c}: the stash and what liquidations have paid since.`,
+        totalTip: tips.sheet.collTotal,
       },
     ],
     panels: [],
