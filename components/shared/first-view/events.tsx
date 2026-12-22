@@ -284,7 +284,7 @@ function MiniTimeline({
   useLayoutEffect(() => onDrawn(Math.min(shown ?? rows.length, rows.length)), [shown, rows.length, onDrawn]);
   // The open groups, each with how many of its members it draws. A group
   // opens in place: its row and pill stay where they are and its members draw
-  // under it, so the panel grows below (Miles, 22 Dec 2026).
+  // under it, so the panel grows below (decision 0039, rule 7).
   const [open, setOpen] = useState<ReadonlyMap<string, number>>(() => new Map());
   const toggle = (id: string) =>
     setOpen((m) => {
@@ -422,7 +422,7 @@ function MiniTimeline({
               </span>
               {/* A group's pill on the line under its node, as the timeline
                   draws it (group-frame.tsx): it opens the group here, and
-                  stands where it is open or closed. */}
+                  stands in the same seat open or closed. */}
               {e.group && (
                 <span className="first-view-group-pill" data-first-view-group-pill="">
                   {pillFor(e, open.has(e.id))}
