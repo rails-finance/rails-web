@@ -1,6 +1,7 @@
 // Assert: no event card renders an EMPTY spine slot. Every spine column must
-// carry either a token row or a semantic glyph — the icon states WHY there is
-// no flow. Also asserts a third-party zero-delta row keeps the PINK external
+// carry a token row, a semantic glyph or a setting's mark (the icon states WHY
+// there is no flow), or, where the row's word stands in the label column, the
+// junctions where its flows meet the spine. Also asserts a third-party zero-delta row keeps the PINK external
 // glyph rather than the neutral no-change one (who acted is the more
 // informative fact there), and that maple/makerdao no longer hide a header
 // delta into a spine row that does not exist.
@@ -87,7 +88,8 @@ const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport
 let totalCards = 0,
   totalBlank = 0,
   totalGlyph = 0,
-  totalTokens = 0;
+  totalTokens = 0,
+  totalStations = 0;
 
 for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 90000 });
@@ -95,16 +97,21 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   await page.waitForTimeout(1500);
   const r = await page.evaluate(
     ({ CARD, SPINE }) => {
-      const out = { cards: 0, blank: 0, glyph: 0, tokens: 0, blankSamples: [], handovers: [] };
+      const out = { cards: 0, blank: 0, glyph: 0, tokens: 0, stations: 0, blankSamples: [], handovers: [] };
       for (const card of document.querySelectorAll(CARD)) {
         const spine = card.querySelector(SPINE);
         if (!spine) continue;
         out.cards++;
-        // The icon well is the z-10 block above the spine line; content is either
-        // token chips (img/TokenChipIcon) or an inline SVG glyph.
-        const well = spine.querySelector("div.relative.z-10");
+        // What the slot draws (components/shared/spine-column.tsx): a node
+        // well (`div[data-spine-node]`) holding token chips (img) or a glyph
+        // (svg); or, on a row whose word stands in the label column, a
+        // setting's mark (`data-spine-mark`) or the junctions where its flows
+        // meet the spine (`data-spine-junction`).
+        const well = spine.querySelector("div[data-spine-node]");
         const hasImg = !!well?.querySelector("img");
         const hasSvg = !!well?.querySelector("svg");
+        const mark = spine.querySelector("[data-spine-mark]");
+        const junction = spine.querySelector("[data-spine-junction]");
         if (hasImg) out.tokens++;
         else if (hasSvg) {
           out.glyph++;
@@ -120,6 +127,10 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
             const isKey = !!svg && svg.classList.contains("lucide-key-round");
             out.handovers.push({ label, isKey });
           }
+        } else if (mark) {
+          out.glyph++;
+        } else if (junction) {
+          out.stations++;
         } else {
           out.blank++;
           if (out.blankSamples.length < 3)
@@ -134,6 +145,7 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   totalBlank += r.blank;
   totalGlyph += r.glyph;
   totalTokens += r.tokens;
+  totalStations += r.stations;
   if (r.cards === 0) {
     console.log(`SKIP  ${label}: no cards`);
     continue;
@@ -149,14 +161,18 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   }
   if (r.blank === 0) {
     pass++;
-    console.log(`PASS  ${label}: ${r.cards} cards, 0 blank spine slots (${r.tokens} token, ${r.glyph} glyph)`);
+    console.log(
+      `PASS  ${label}: ${r.cards} cards, 0 blank spine slots (${r.tokens} token, ${r.glyph} glyph, ${r.stations} junction)`,
+    );
   } else {
     fail++;
     console.log(`FAIL  ${label}: ${r.blank}/${r.cards} BLANK spine slots — e.g. ${JSON.stringify(r.blankSamples)}`);
   }
 }
 
-console.log(`\nTOTAL cards=${totalCards} tokenRows=${totalTokens} glyphs=${totalGlyph} BLANK=${totalBlank}`);
+console.log(
+  `\nTOTAL cards=${totalCards} tokenRows=${totalTokens} glyphs=${totalGlyph} junctions=${totalStations} BLANK=${totalBlank}`,
+);
 console.log(`\n=== SUMMARY ===\nPASS=${pass} FAIL=${fail}`);
 await browser.close();
 console.log(fail === 0 ? "ALL CHECKS: PASS" : "ALL CHECKS: FAIL");
