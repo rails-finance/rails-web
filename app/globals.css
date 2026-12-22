@@ -3219,9 +3219,10 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   width: var(--mini-spine-w);
   transform: translateX(-50%);
 }
-/* A group's pill (events.tsx `GroupPillLink`) on the spine under the group's
-   node, centred in the row's foot (`--mini-pill-row`), on the panel's ground
-   with the nodes' halo, as the timeline seats it (`.group-pill-seat`). */
+/* A group's pill (events.tsx, group-frame.tsx `GroupPill`) on the spine under
+   the group's node, centred in the row's foot (`--mini-pill-row`), or in the
+   open group's foot item, on the panel's ground with the nodes' halo, as the
+   timeline seats it (`.group-pill-seat`). */
 .first-view-group-pill {
   position: absolute;
   left: var(--mini-spine-x);
@@ -3233,7 +3234,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   background-color: var(--spine-ground, var(--background));
   box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
 }
-[data-first-view-mini-timeline] > li + li::before {
+[data-first-view-mini-timeline] > li + li:not([data-first-view-group-foot], [data-first-view-more])::before {
   content: "";
   position: absolute;
   top: calc(var(--mini-gap) / -2 - 0.5px);

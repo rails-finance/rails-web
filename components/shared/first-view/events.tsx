@@ -11,7 +11,7 @@ import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type
 import { ArrowDown } from "lucide-react";
 import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
-import { GroupPillLink, groupMenuWords } from "@/components/shared/group-frame";
+import { GroupPill, groupMenuWords } from "@/components/shared/group-frame";
 import {
   PILL_SPINE_X,
   PILL_TONE,
@@ -45,8 +45,8 @@ export interface FirstViewLineEvent {
   /** Its transaction: the group rule counts transactions. */
   tx?: string;
   /** Set on a group's row: how many events it holds, the oldest one's
-   *  moment, and the members' ids, newest first. */
-  group?: { count: number; since: number; ids: readonly string[] };
+   *  moment, and the members and their ids, newest first. */
+  group?: { count: number; since: number; ids: readonly string[]; members: readonly FirstViewLineEvent[] };
 }
 
 /** A run of like events the panel draws as one row, as the timeline groups
@@ -93,7 +93,12 @@ function groupRuns(all: readonly FirstViewLineEvent[], runs: readonly FirstViewR
       id: `run:${newest.id}`,
       lines: [...new Set(members.flatMap((m) => m.lines))],
       timestamp: newest.timestamp,
-      group: { count: members.length, since: members[members.length - 1].timestamp, ids: members.map((m) => m.id) },
+      group: {
+        count: members.length,
+        since: members[members.length - 1].timestamp,
+        ids: members.map((m) => m.id),
+        members,
+      },
     };
   });
 }
@@ -173,14 +178,7 @@ export function FirstViewEvents({
       >
         {lit ? (
           <>
-            <MiniTimeline
-              key={listKey}
-              rows={rows}
-              room={room}
-              gaps={gapsIn(rows, from)}
-              onDrawn={setDrawn}
-              detailHref={detail.href}
-            />
+            <MiniTimeline key={listKey} rows={rows} room={room} gaps={gapsIn(rows, from)} onDrawn={setDrawn} />
             <div
               className="relative min-h-(--mini-run) flex-1"
               data-anatomy="O13.24.1"
@@ -259,13 +257,10 @@ function MiniTimeline({
   room,
   gaps,
   onDrawn,
-  detailHref,
 }: {
   rows: readonly FirstViewLineEvent[];
   room: number | null;
   gaps: ReadonlySet<string>;
-  /** The full timeline's address: a group's pill opens the group there. */
-  detailHref: string;
   /** How many rows it drew, once measured. */
   onDrawn: (n: number) => void;
 }) {
@@ -282,11 +277,23 @@ function MiniTimeline({
     const run = box?.querySelector<HTMLElement>("[data-first-view-run]");
     const foot = box?.querySelector<HTMLElement>("[data-first-view-foot-row]");
     const below = (run ? parseFloat(getComputedStyle(run).minHeight) || 0 : 0) + (foot?.offsetHeight ?? 0);
-    const items = [...ol.querySelectorAll<HTMLElement>(":scope > li")];
+    const items = [...ol.querySelectorAll<HTMLElement>(":scope > li[data-first-view-row]")];
     const n = items.filter((li) => li.offsetTop + li.offsetHeight <= room - below).length;
     setShown(Math.max(FIRST_VIEW_ROWS.min, n));
   }, [room]);
   useLayoutEffect(() => onDrawn(Math.min(shown ?? rows.length, rows.length)), [shown, rows.length, onDrawn]);
+  // The open groups, each with how many of its members it draws. A group
+  // opens in place: its row and pill stay where they are and its members draw
+  // under it, so the panel grows below (Miles, 22 Dec 2026).
+  const [open, setOpen] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const toggle = (id: string) =>
+    setOpen((m) => {
+      const next = new Map(m);
+      if (next.has(id)) next.delete(id);
+      else next.set(id, MINI_MEMBER_BATCH);
+      return next;
+    });
+  const more = (id: string) => setOpen((m) => new Map(m).set(id, (m.get(id) ?? 0) + MINI_MEMBER_BATCH));
   // The line from the first row's line to the last row's node, and a break
   // mark halfway between two rows with events hidden between them; both on
   // the spine's x.
@@ -308,7 +315,20 @@ function MiniTimeline({
         at.push((prev.offsetTop + prev.offsetHeight + li.offsetTop) / 2);
     });
     setBreaks(at);
-  }, [gaps, shown, room]);
+  }, [gaps, shown, room, open]);
+  const pillFor = (row: FirstViewLineEvent, isOpen: boolean) => {
+    const count = row.group?.count ?? 0;
+    const words = groupMenuWords(count, null);
+    return (
+      <GroupPill
+        open={isOpen}
+        count={count}
+        range={null}
+        name={isOpen ? words.hide.title : words.show.title}
+        onPress={() => toggle(row.id)}
+      />
+    );
+  };
   return (
     // The chips draw no filter press: the list filters nothing.
     <SpineRowContext.Provider value={MINI_ROW}>
@@ -337,15 +357,39 @@ function MiniTimeline({
             data-first-view-gap=""
           />
         ))}
-        {rows.slice(0, shown ?? rows.length).map((e) => {
+        {miniItems(rows.slice(0, shown ?? rows.length), open).map((item) => {
+          if (item.kind === "more")
+            return (
+              <li key={`more:${item.of}`} className="relative flex" data-first-view-more="">
+                <span className="first-view-flanks shrink-0" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => more(item.of)}
+                  className="text-row text-rb-500 hover:text-foreground focus-ring"
+                >
+                  {`Show the next ${item.next.toLocaleString("en-US")} grouped ${item.next === 1 ? "event" : "events"}`}
+                </button>
+              </li>
+            );
+          if (item.kind === "foot")
+            return (
+              <li key={`foot:${item.of}`} className="relative h-(--mini-pill-row)" data-first-view-group-foot="">
+                <span className="first-view-group-pill" data-first-view-group-pill="foot">
+                  {pillFor(item.group, true)}
+                </span>
+              </li>
+            );
+          const e = item.e;
           const pill = pillOf(e);
+          const member = item.kind === "member";
           return (
             <li
               key={e.id}
-              className={`relative flex items-start gap-(--mini-gap) ${gaps.has(e.id) ? "mt-(--mini-break)" : ""} ${
+              className={`relative flex items-start gap-(--mini-gap) ${!member && gaps.has(e.id) ? "mt-(--mini-break)" : ""} ${
                 e.group ? "pb-(--mini-pill-row)" : ""
               }`}
-              {...(gaps.has(e.id) ? { "data-first-view-gap": "" } : {})}
+              {...(!member && gaps.has(e.id) ? { "data-first-view-gap": "" } : {})}
+              {...(member ? { "data-first-view-member": item.of } : { "data-first-view-row": "" })}
               data-first-view-line-event={e.lines.join(" ")}
               data-first-view-event-id={e.id}
             >
@@ -368,15 +412,11 @@ function MiniTimeline({
                 {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}
               </span>
               {/* A group's pill on the line under its node, as the timeline
-                  draws it (group-frame.tsx): a link to the timeline, the
-                  group open at its newest member. */}
+                  draws it (group-frame.tsx): it opens the group here, and
+                  stands where it is open or closed. */}
               {e.group && (
                 <span className="first-view-group-pill" data-first-view-group-pill="">
-                  <GroupPillLink
-                    count={e.group.count}
-                    href={`${detailHref}${detailHref.includes("?") ? "&" : "?"}at=${encodeURIComponent(e.group.ids[0])}`}
-                    name={`${groupMenuWords(e.group.count, null).show.title} on the timeline`}
-                  />
+                  {pillFor(e, open.has(e.id))}
                 </span>
               )}
             </li>
@@ -417,6 +457,36 @@ function EmptyTimeline({ words }: { words: string }) {
 
 /** A line with no events: the neutral spine ink, muted toward the page. */
 const MUTED_INK = `color-mix(in oklch, ${SPINE_COLORS.default} 40%, var(--background))`;
+
+/** The members an open group on the panel draws at first, and adds on its
+ *  button. */
+export const MINI_MEMBER_BATCH = 10;
+
+/** An item of the panel's list: a row; under an open group's row, a member,
+ *  the next batch's button while members remain undrawn, and the pill at the
+ *  members' foot. */
+export type MiniItem =
+  | { kind: "row"; e: FirstViewLineEvent }
+  | { kind: "member"; e: FirstViewLineEvent; of: string }
+  | { kind: "more"; of: string; next: number }
+  | { kind: "foot"; of: string; group: FirstViewLineEvent };
+
+/** The list's items from its rows and the open groups (row id → members
+ *  drawn). */
+export function miniItems(rows: readonly FirstViewLineEvent[], open: ReadonlyMap<string, number>): MiniItem[] {
+  const out: MiniItem[] = [];
+  for (const e of rows) {
+    out.push({ kind: "row", e });
+    const drawn = e.group ? open.get(e.id) : undefined;
+    if (!e.group || drawn == null) continue;
+    const members = e.group.members;
+    for (const m of members.slice(0, drawn)) out.push({ kind: "member", e: m, of: e.id });
+    const left = members.length - drawn;
+    if (left > 0) out.push({ kind: "more", of: e.id, next: Math.min(MINI_MEMBER_BATCH, left) });
+    out.push({ kind: "foot", of: e.id, group: e });
+  }
+  return out;
+}
 
 /** A row's line from its top: the middle of the pill grid's first row. */
 const ROW_LINE = PILL_SPINE_X;
