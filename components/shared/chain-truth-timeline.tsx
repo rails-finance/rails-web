@@ -79,7 +79,8 @@ import {
   useRewindParam,
 } from "@/components/shared/flow-focus-context";
 import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
-import { dockedStripFoot, useEventPane } from "@/components/shared/event-pane";
+import { useEventPane } from "@/components/shared/event-pane";
+import { usePaneScroll } from "@/components/shared/pane-scroll";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
   DATES_WAIT_MS,
@@ -285,6 +286,7 @@ const PINNED_SKELETON_HEIGHT = 96;
 /** The flash id of the cut's moment card (flow-moment-card.tsx). */
 const MOMENT_FLASH = "flow-moment";
 const WINDOW_CHUNK = TIMELINE_PAGE_ROWS;
+const NO_ROWS: never[] = [];
 
 /** Stable empties for the notes path, so a page that passes none re-renders
  *  no more than it did before notes existed. */
@@ -1460,7 +1462,9 @@ function ChainTruthTimelineBody({
   // timeline at the cursor; a second press while that cut stands locks it to
   // the cursor ("Follows chart"); a press then unlocks, the cut kept.
   const inSync = useFlowFocusState(
-    (st) => st.cursor != null && (st.cursor.live ? st.rewind == null : st.rewind?.endTs === st.cursor.endTs),
+    // Beside a pane there is no such button, and the cursor moves with every
+    // row: read here it would redraw the list.
+    (st) => !pane && st.cursor != null && (st.cursor.live ? st.rewind == null : st.rewind?.endTs === st.cursor.endTs),
   );
   const [justSynced, setJustSynced] = useState(false);
   useEffect(() => {
@@ -1767,64 +1771,22 @@ function ChainTruthTimelineBody({
     return () => window.clearTimeout(off);
   }, [flash]);
 
-  // The strip's cursor selects the row: that day's last event, or the latest
-  // before it. A day the selected row already stands on keeps it, so an event
-  // chosen among several on its day holds. Once the cursor rests, a docked
-  // strip brings the row up under it.
-  const paneEnd = useFlowFocusState((st) => st.cursor?.endTs ?? null);
-  const paneLive = useFlowFocusState((st) => st.cursor?.live ?? false);
-  const paneSettle = useRef<number | undefined>(undefined);
-  const paneSeen = useRef<number | null>(null);
-  useEffect(() => {
-    if (!pane || rows.length === 0) return;
-    const endTs = paneEnd ?? Number.MAX_SAFE_INTEGER;
-    const day = paneLive || paneEnd == null ? utcDay(Date.now() / 1000) : utcDay(endTs);
-    const moved = paneSeen.current !== day;
-    const { card, day: cardDay } = pane.get();
-    const drawn = card != null && document.querySelector(`[data-pane-card="${CSS.escape(card)}"]`) != null;
-    if (drawn && (!moved || cardDay === day)) {
-      paneSeen.current = day;
-      return;
-    }
-    const idx = rows.findIndex((r) => rowSpan(r).bottom <= endTs);
-    const at = idx < 0 ? rows.length - 1 : idx;
-    if (at >= windowSize) {
-      setWindowSize(Math.min(rows.length, at + 10));
-      return;
-    }
-    const row = rows[at];
-    const id =
-      row.kind === "event"
-        ? row.event.id
-        : row.kind === "run"
-          ? row.events.reduce(
-              (best, e) => (e.timestamp <= endTs && (best == null || e.timestamp > best.timestamp) ? e : best),
-              null as (typeof row.events)[number] | null,
-            )?.id
-          : undefined;
-    const el =
-      (id ? document.getElementById(`event-${id}`) : null) ??
-      (row.kind === "run"
-        ? document.querySelector<HTMLElement>(`[data-flow-run="${row.events[0].id}"]`)
-        : row.kind === "folder"
-          ? document.querySelector<HTMLElement>(`[data-flow-folder="${row.folder.responseId}"]`)
-          : null);
-    const target = el?.querySelector<HTMLElement>("[data-pane-card]");
-    if (!target) return;
-    const first = paneSeen.current == null;
-    paneSeen.current = day;
-    pane.set({ card: target.dataset.paneCard ?? null, day });
-    window.clearTimeout(paneSettle.current);
-    if (first) return;
-    paneSettle.current = window.setTimeout(() => {
-      const foot = dockedStripFoot();
-      if (foot == null) return;
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const by = target.getBoundingClientRect().top - foot - 12;
-      window.scrollBy({ top: by, behavior: still || Math.abs(by) > 3000 ? "auto" : "smooth" });
-    }, 200);
+  // Beside a pane the list's scroll is the page's date (pane-scroll.tsx).
+  usePaneScroll({
+    rows: pane ? rows : NO_ROWS,
+    rowAnchor: (row) => {
+      const { top, bottom } = rowSpan(row);
+      if (row.kind === "event") return { top, bottom, find: () => document.getElementById(`event-${row.event.id}`) };
+      const sel =
+        row.kind === "run"
+          ? `[data-flow-run="${CSS.escape(row.events[0].id)}"]`
+          : `[data-flow-folder="${CSS.escape(String(row.folder.responseId))}"]`;
+      const times = row.kind === "run" ? new Map(row.events.map((e) => [e.id, e.timestamp])) : undefined;
+      return { top, bottom, times, find: () => document.querySelector<HTMLElement>(sel) };
+    },
+    drawn: windowSize,
+    draw: setWindowSize,
   });
-  useEffect(() => () => window.clearTimeout(paneSettle.current), []);
 
   const hasMore = windowSize < rows.length;
   const growWindow = () => setWindowSize((s) => Math.min(s + WINDOW_CHUNK, rows.length));

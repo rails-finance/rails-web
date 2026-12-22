@@ -3,7 +3,8 @@
 // The position page split under the Events strip (rails-ops TO-DO, the
 // position page as overview, docked strip and tabbed pane; a prototype on
 // Liquity V2). From `PANE_QUERY` the timeline stands at the left and one pane
-// at the right, its tabs all about the place selected in the timeline: the
+// at the right, its tabs all about the row at the reading line, just under
+// the docked strip (pane-scroll.tsx): the
 // chart at that day, and the selected event's explanation, figures and map.
 // The selected row hands its body to the pane (event-card.tsx); the Lifetime
 // flows panel draws its strip in place and hands its bars and charts to the
@@ -32,24 +33,54 @@ export type PaneSlot = "chart" | "explanation" | "figures" | "switch" | "foot";
 
 interface PaneState {
   tab: PaneTab;
-  /** The selected card's id, the UTC day it stands for and its transaction
-   *  (null for a group, which holds several). */
+  /** The card whose body the pane draws, set once the scroll rests, and its
+   *  transaction (null for a group, which holds several). */
   card: string | null;
-  day: number | null;
   tx: string | null;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
 }
 
+/** The moment the strip, the list and the charts share, in days
+ *  (lib/shared/pane-scroll.ts); null at today. Its listeners write to the
+ *  page once a frame and set no React state there. */
+export interface PaneGlide {
+  day: number | null;
+  /** What moves it: the list's scroll, or a press on the strip or a chart. */
+  by: "scroll" | "drag";
+}
+
 export interface EventPane {
+  glide: () => PaneGlide;
+  setGlide: (day: number | null, by: PaneGlide["by"]) => void;
+  onGlide: (fn: () => void) => () => void;
+  /** Puts the list on a day (null: today), at once under a drag, or by a
+   *  scroll the reader sees. The timeline sets it (pane-scroll.tsx). */
+  seek: (day: number | null, how: "drag" | "scroll") => void;
+  /** Scrolls a card to the line. */
+  seekCard: (id: string) => void;
   get: () => PaneState;
   set: (patch: Partial<PaneState>) => void;
   subscribe: (fn: () => void) => () => void;
 }
 
 function createPane(): EventPane {
-  let state: PaneState = { tab: "chart", card: null, day: null, tx: null, slots: {} };
+  let state: PaneState = { tab: "chart", card: null, tx: null, slots: {} };
   const subs = new Set<() => void>();
+  let glide: PaneGlide = { day: null, by: "scroll" };
+  const gliders = new Set<() => void>();
   return {
+    glide: () => glide,
+    setGlide: (day, by) => {
+      if (glide.day === day && glide.by === by) return;
+      glide = { day, by };
+      gliders.forEach((fn) => fn());
+    },
+    onGlide: (fn) => {
+      gliders.add(fn);
+      return () => gliders.delete(fn);
+    },
+    seek: () => {},
+    seekCard: () => {},
     get: () => state,
     set: (patch) => {
       if ((Object.keys(patch) as (keyof PaneState)[]).every((k) => state[k] === patch[k])) return;
@@ -91,16 +122,6 @@ export function EventPaneRoot({ children }: { children: ReactNode }) {
   return <PaneContext.Provider value={wide ? pane : null}>{children}</PaneContext.Provider>;
 }
 
-/** The docked strip's foot, in px from the viewport's top, while it is
- *  docked; null while it still stands in the page. */
-export function dockedStripFoot(): number | null {
-  const el = document.querySelector<HTMLElement>("[data-pane-strip]");
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  const top = parseFloat(getComputedStyle(el).top) || 0;
-  return r.top <= top + 1 ? r.bottom : null;
-}
-
 /** The Events strip's seat: it docks under the fixed header, and states its
  *  height for the pane under it. */
 export function PaneStrip({ children }: { children: ReactNode }) {
@@ -119,9 +140,13 @@ export function PaneStrip({ children }: { children: ReactNode }) {
     };
   }, [docks]);
   return (
-    <div ref={ref} {...(docks ? { "data-pane-strip": "" } : {})}>
-      {children}
-    </div>
+    <>
+      {/* Where the strip stands before it docks (pane-scroll.tsx). */}
+      {docks && <div data-pane-dock="" />}
+      <div ref={ref} {...(docks ? { "data-pane-strip": "" } : {})}>
+        {children}
+      </div>
+    </>
   );
 }
 

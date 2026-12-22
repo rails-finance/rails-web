@@ -3400,7 +3400,8 @@ html[data-header-fixed] [data-profile-frame] {
   --spine-flank-l: 11.5rem;
   --spine-flank-r: 11.5rem;
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
-  scroll-margin-top: 12rem;
+  /* The last row reaches the line under the strip. */
+  padding-bottom: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 5rem);
 }
 @media (min-width: 1280px) {
   [data-pane-list] {
@@ -3413,11 +3414,12 @@ html[data-header-fixed] [data-profile-frame] {
   border-radius: 1rem;
   outline: 2px solid transparent;
   outline-offset: -2px;
+  transition: outline-color 120ms;
 }
 [data-pane-list] [data-pane-card]:hover {
   outline-color: var(--edge-raised);
 }
-[data-pane-list] [data-pane-card][data-pane-selected] {
+[data-pane-list] [data-pane-card][data-pane-at] {
   outline-color: color-mix(in oklab, var(--color-blue-500) 55%, transparent);
 }
 [data-pane-list] [data-pane-card]:has(.disc-row:focus-visible) {

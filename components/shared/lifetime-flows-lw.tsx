@@ -673,7 +673,38 @@ export function LifetimeFlowsLw({
     if (chart.current) show(view.current);
   }, [bounds, show]);
 
+  /** The cursor's moment, the dim after it and its dots, in every pane. */
+  const drawMark = (day: number, dimmed: boolean, v: LifetimeFlowsLwProps["at"]) => {
+    const st = markState.current;
+    st.ts = closeTs(Math.min(day, today));
+    st.dim = dimmed;
+    const s = series.current;
+    const cs = colors;
+    if (marks.current && cs) {
+      marks.current.value.forEach((m, i) => {
+        m.dots = valuePanes[i].map((k) => ({ series: s[`area-${k}`], value: v[k], color: cs[k] }));
+      });
+      if (marks.current.price && priced)
+        marks.current.price.dots = [
+          ...(v.level != null && s.level ? [{ series: s.level, value: v.level, color: cs.liq }] : []),
+          ...(v.warn != null && s.warn ? [{ series: s.warn, value: v.warn, color: cs.warn }] : []),
+          ...(v.price != null && s.price ? [{ series: s.price, value: v.price, color: cs[priced.side] }] : []),
+        ];
+    }
+    marks.current?.value.forEach((m) => m.update());
+    marks.current?.price?.update();
+    marks.current?.spacer?.update();
+  };
+
+  const stemRef = useRef<HTMLSpanElement>(null);
   apiRef.current = {
+    view: () => view.current,
+    glide: (day, dimmed, v) => {
+      if (!chart.current || !gridRef.current) return;
+      drawMark(day, dimmed, v);
+      const x = xOf(chart.current, gridRef.current, closeTs(Math.min(day, today)));
+      if (stemRef.current && x != null) stemRef.current.style.left = `${x - 0.5}px`;
+    },
     reveal: (day) => {
       const c = chart.current;
       const g = gridRef.current;
@@ -1318,26 +1349,8 @@ export function LifetimeFlowsLw({
 
   // The scrubber: the cursor's close, the dim after it, its dots, the window.
   useEffect(() => {
-    const st = markState.current;
-    st.ts = closeTs(Math.min(cursorDay, today));
-    st.dim = dim;
-    st.shadeTs = windowFrom != null && windowFrom > startDay ? windowFrom * DAY_S : null;
-    const s = series.current;
-    const cs = colors;
-    if (marks.current && cs) {
-      marks.current.value.forEach((m, i) => {
-        m.dots = valuePanes[i].map((k) => ({ series: s[`area-${k}`], value: at[k], color: cs[k] }));
-      });
-      if (marks.current.price && priced)
-        marks.current.price.dots = [
-          ...(at.level != null && s.level ? [{ series: s.level, value: at.level, color: cs.liq }] : []),
-          ...(at.warn != null && s.warn ? [{ series: s.warn, value: at.warn, color: cs.warn }] : []),
-          ...(at.price != null && s.price ? [{ series: s.price, value: at.price, color: cs[priced.side] }] : []),
-        ];
-    }
-    marks.current?.value.forEach((m) => m.update());
-    marks.current?.price?.update();
-    marks.current?.spacer?.update();
+    markState.current.shadeTs = windowFrom != null && windowFrom > startDay ? windowFrom * DAY_S : null;
+    drawMark(cursorDay, dim, at);
     // `sides` follows hasDebt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -1424,6 +1437,7 @@ export function LifetimeFlowsLw({
           aria-hidden
           className="pointer-events-none absolute w-px bg-foreground"
           style={{ left: cx - 0.5, top: boxH - axisH, height: axisH }}
+          ref={stemRef}
           data-flow-axis-stem=""
         />
       )}

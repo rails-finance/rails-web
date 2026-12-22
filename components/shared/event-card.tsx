@@ -46,7 +46,7 @@ import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } f
 import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
 import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
-import { dayStamp, cursorToEvent, utcDay, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
+import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
@@ -644,17 +644,18 @@ function EventCardView(props: EventCardProps) {
   // stands in the pane (event-pane.tsx).
   const paneCtx = useEventPane();
   const pane = inTimeline ? paneCtx : null;
-  const paneCard = useEventPaneState((s) => s.card);
-  const paneSlots = useEventPaneState((s) => s.slots);
-  const paneTab = useEventPaneState((s) => s.tab);
-  const selected = pane != null && paneCard === cardId;
+  // Read as the one card's own answer, so a change of row redraws two cards
+  // and not the list.
+  const selected = useEventPaneState((s) => pane != null && s.card === cardId);
+  const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
+  const paneTab = useEventPaneState((s) => (selected ? s.tab : null));
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   useEffect(() => {
     if (showDetail || selected) onOpen?.();
   }, [showDetail, selected, onOpen]);
   const paneTx = props.groupPill ? null : (txHash ?? null);
   useEffect(() => {
-    if (selected) pane.set({ tx: paneTx });
+    if (selected) pane?.set({ tx: paneTx });
   }, [selected, pane, paneTx]);
 
   // ── Receipts scope — the inspector's per-card roster ──────────────────
@@ -744,8 +745,7 @@ function EventCardView(props: EventCardProps) {
   const toggleDetail = useCallback(
     (anchor?: HTMLElement | null) => {
       if (pane) {
-        pane.set({ card: cardId, day: chartTs == null ? null : utcDay(chartTs) });
-        if (focusStore && chartTs != null) cursorToEvent(focusStore, chartTs);
+        pane.seekCard(cardId);
         return;
       }
       const el = anchor ?? rowRef.current;
@@ -1254,7 +1254,7 @@ function EventCardView(props: EventCardProps) {
       </div>,
       slot,
     );
-  const paneBody = selected && (
+  const paneBody = selected && paneSlots && (
     <>
       {inPane(paneSlots.explanation, explanationRegion, "This row has no explanation.")}
       {paneTab === "figures" &&

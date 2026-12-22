@@ -81,6 +81,7 @@ import {
   nearestStopAt,
   type FlowsLwApi,
   type FlowsLwAxis,
+  type FlowsLwDots,
   type FlowsLwLink,
 } from "@/components/shared/lifetime-flows-lw-axis";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
@@ -118,6 +119,8 @@ export const FLOW_TICK: Record<FlowTick, string> = {
 /** The price tip and the date under the row share one width, so the two
  *  read as one unit; event names are kept short enough to fit it. */
 const PAIR_W = 232;
+/** The least time between two renders of the figures while a list scrolls. */
+const COMMIT_MS = 90;
 /** The date tip's event list, opened by its chevron: one height whatever the
  *  day holds (about four lines, scrolling past that), so the tip keeps still
  *  while the cursor moves. */
@@ -532,7 +535,6 @@ export function CombinedFlows({
     const i = keep == null ? -1 : stopsRef.current.findIndex((x) => !x.live && x.stop === keep);
     setAt(i >= 0 ? i : lastRef.current);
   }, [model, series, from]);
-  const go = (i: number) => setAt(Math.max(0, Math.min(last, i)));
   // Collapsed, the events row and the steps stand alone and keep the cursor;
   // the figures, the bars and the charts hide.
   const { compact: compactView, toggle: viewToggle } = useContext(FlowsCompactContext);
@@ -540,7 +542,20 @@ export function CombinedFlows({
   const noBars = priceOnly || chartAlone;
   // On a page with a pane the strip stands alone here and the bars and charts
   // are drawn in the pane's Chart tab (event-pane.tsx).
-  const split = useEventPane() != null && !noBars;
+  const pane = useEventPane();
+  const split = pane != null && !noBars;
+  /** The absolute day a stop stands for in the pane's glide; null today. */
+  const paneDay = (i: number) => {
+    const s = stops[Math.max(0, Math.min(last, i))];
+    return !s || s.live ? null : startDay + s.stop;
+  };
+  // Beside a pane every move goes through the list: a press or a drag puts it
+  // on the day at once, a step scrolls it there.
+  const go = (i: number) => {
+    if (split) pane.seek(paneDay(i), "drag");
+    else setAt(Math.max(0, Math.min(last, i)));
+  };
+  const step = (i: number) => (split ? pane.seek(paneDay(i), "scroll") : go(i));
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const paneTab = useEventPaneState((s) => s.tab);
   const compact = chartAlone || split ? false : compactView;
@@ -592,8 +607,8 @@ export function CombinedFlows({
   };
   // The arrows step from event to event (a day's dot on the events row), on
   // every page; forward from the last event reaches today.
-  const stepBack = () => go(eventStep(stops, at, -1));
-  const stepOn = () => go(eventStep(stops, at, 1));
+  const stepBack = () => step(eventStep(stops, at, -1));
+  const stepOn = () => step(eventStep(stops, at, 1));
   const committed = stops[Math.min(at, last)];
   const committedEnd = committed
     ? committed.live
@@ -764,19 +779,116 @@ export function CombinedFlows({
   // A cursor that leaves the chart's window brings the window to it (a step,
   // a drag at an edge, a card's "View on chart", a restored link).
   useEffect(() => {
-    if (chartAxis) lwApi.current?.reveal(cursorDay);
+    if (chartAxis && !split) lwApi.current?.reveal(cursorDay);
     // The axis changing (a zoom) moves no cursor, so reveals nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursorDay, chartAxis != null]);
-  // In the pane a zoomed chart keeps the selected day in its middle.
-  const zoomed =
-    chartAxis != null && chartAxis.view.to - chartAxis.view.from < chartAxis.bounds.t1 - chartAxis.bounds.t0 - 86_400;
+  // Beside a pane the cursor runs with the list's scroll (pane-scroll.tsx).
+  // Each frame writes the light parts to the page: the strip's line, ground
+  // and date, the chart's cursor, dots and tip. The figures, the bars and the
+  // words follow in a render, COMMIT_MS apart at most.
+  const stripBox = useRef<HTMLDivElement>(null);
+  const chartBox = useRef<HTMLDivElement>(null);
+  const valuesAt = useMemo(() => {
+    const seen = new Map<number, FlowsLwDots>();
+    return (day: number): FlowsLwDots => {
+      let v = seen.get(day);
+      if (!v) {
+        const stop = day >= today ? model.liveStop : Math.max(0, day - startDay);
+        const h = combinedAt(model, bars, { stop, barStop: null }).head;
+        v = {
+          collateral: h.collateral.now,
+          debt: h.debt.now,
+          price: priced ? (priceReadout(priced, day, model.gapDays)?.point[1] ?? null) : null,
+          level: priced ? (levelAt(priced, day)?.[1] ?? null) : null,
+          warn: priced?.warn ? (levelAt(priced, day, "warn")?.[1] ?? null) : null,
+        };
+        seen.set(day, v);
+      }
+      return v;
+    };
+  }, [model, bars, priced, today, startDay]);
+  /** The last moment drawn, which a zoomed chart's window moves with. */
+  const drawnDay = useRef<number | null>(null);
+  const place = (box: HTMLElement | null | undefined, x: number, width: number, prop: "left" | "marginLeft") => {
+    if (!box) return;
+    const l = Math.max(0, Math.min(width - PAIR_W, x - PAIR_W / 2));
+    box.style[prop] = `${l}px`;
+    const caret = box.querySelector<HTMLElement>("[data-cursor-caret]");
+    if (caret) caret.style.left = `${Math.max(8, Math.min(PAIR_W - 8, x - l))}px`;
+  };
+  const drawGlide = () => {
+    if (!split) return;
+    const { day: g, by } = pane.glide();
+    const day = g ?? today;
+    const x = stripX(day);
+    const strip = stripBox.current;
+    if (strip && w > 0) {
+      const line = strip.querySelector<HTMLElement>("[data-strip-cursor]");
+      if (line) line.style.left = `${x - 0.5}px`;
+      const ground = strip.querySelector<HTMLElement>("[data-flow-pips-elapsed]");
+      if (ground) ground.style.width = `${Math.max(0, Math.min(w, x))}px`;
+      place(strip.querySelector<HTMLElement>("[data-flow-cursor-frame]"), x, w, "left");
+    }
+    const was = drawnDay.current;
+    drawnDay.current = day;
+    if (!chartAxis || !lwApi.current) return;
+    const { from, to } = lwApi.current.view();
+    const wide = chartAxis.bounds.t1 - chartAxis.bounds.t0;
+    if (to - from < wide - 86_400 && was != null && was !== day) {
+      if (by === "drag") lwApi.current.reveal(Math.round(day));
+      else {
+        // The window moves with the moment, and one off its middle (a drag, a
+        // pan by hand) eases back to it.
+        const off = (from + to) / 2 / 86_400 - 1 - was;
+        lwApi.current.showSpan((to - from) / 86_400, day + off * 0.85, true);
+      }
+    }
+    const lo = Math.floor(day);
+    const a = valuesAt(lo);
+    const b = day > lo ? valuesAt(lo + 1) : a;
+    const mix = (p: number | null, q: number | null) => (p == null || q == null ? p : p + (q - p) * (day - lo));
+    lwApi.current.glide(day, g != null, {
+      collateral: mix(a.collateral, b.collateral) ?? 0,
+      debt: mix(a.debt, b.debt) ?? 0,
+      price: mix(a.price, b.price),
+      level: mix(a.level, b.level),
+      warn: mix(a.warn, b.warn),
+    });
+    place(
+      chartBox.current?.querySelector<HTMLElement>("[data-price-heading]"),
+      chartAxis.xClose(day),
+      chartAxis.plotW,
+      "marginLeft",
+    );
+  };
+  const drawGlideRef = useRef(drawGlide);
+  drawGlideRef.current = drawGlide;
+  // A render puts the committed day's places back; the moment is drawn again.
+  useLayoutEffect(() => drawGlideRef.current());
+  useEffect(() => drawGlideRef.current());
   useEffect(() => {
-    if (split && zoomed && chartAxis)
-      lwApi.current?.showSpan(Math.round((chartAxis.view.to - chartAxis.view.from) / 86_400), cursorDay, true);
-    // Only a move of the cursor re-centres; a pan by hand stands.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cursorDay, split]);
+    if (!split) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let last = 0;
+    const commit = () => {
+      timer = null;
+      last = performance.now();
+      const g = pane.glide().day;
+      const s = stopsRef.current;
+      const i = g == null ? s.length - 1 : stopForDay(s, Math.floor(g) - startDay);
+      setAt(i ?? 0);
+    };
+    const off = pane.onGlide(() => {
+      drawGlideRef.current();
+      if (timer == null) timer = setTimeout(commit, Math.max(0, last + COMMIT_MS - performance.now()));
+    });
+    commit();
+    return () => {
+      off();
+      if (timer != null) clearTimeout(timer);
+    };
+  }, [split, pane, startDay, stops]);
   const sliderLabel = "Date, by day: moves the headlines and the bars";
   /** The stop under a pointer's x: on the chart, the day whose span holds
    *  the moment there, at any zoom; before the chart is drawn, the stop whose
@@ -803,7 +915,7 @@ export function CombinedFlows({
         type="button"
         className={btn}
         aria-label={`Jump to opening, ${dayStamp(dayStart(model, 0))}`}
-        onClick={() => go(0)}
+        onClick={() => step(0)}
         data-flow-jump="start"
       >
         <SkipBack size={14} aria-hidden />
@@ -819,7 +931,7 @@ export function CombinedFlows({
         className={btn}
         aria-label={closed ? `Jump to ${closeWord.toLowerCase()}, ${closeDay}` : "Jump to today"}
         onClick={() => {
-          go(last);
+          step(last);
           setFrozen(false);
         }}
         data-flow-jump="end"
@@ -953,7 +1065,7 @@ export function CombinedFlows({
         at={Math.min(at, last)}
         valueText={valueText}
         onPick={go}
-        freeze={byDays ? { frozen, onTap: tapStop } : null}
+        freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
         ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
         nearestAt={stopAtPx}
         edge={chartAxis ? chartAxis.plotW : null}
@@ -1020,7 +1132,7 @@ export function CombinedFlows({
           at={Math.min(at, last)}
           valueText={valueText}
           onPick={go}
-          freeze={byDays ? { frozen, onTap: tapStop } : null}
+          freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
           ariaLabel={sliderLabel}
           nearestAt={stopAtPx}
           edge={chartAxis ? chartAxis.plotW : null}
@@ -1092,7 +1204,7 @@ export function CombinedFlows({
           {/* The cursor's date, for a screen reader; the eye reads it
               under the events. */}
           {!noBars && (
-            <p className="sr-only" aria-live="polite" data-flow-date="" data-anatomy="F2.1">
+            <p className="sr-only" aria-live={split ? "off" : "polite"} data-flow-date="" data-anatomy="F2.1">
               {dateLine}
             </p>
           )}
@@ -1104,7 +1216,7 @@ export function CombinedFlows({
           {split &&
             paneSlot &&
             createPortal(
-              <div className="text-sm" data-pane-charts="">
+              <div ref={chartBox} className="text-sm" data-pane-charts="">
                 <Steady>{barsBlock}</Steady>
                 <div className="mt-6">
                   <div className="mb-2 flex items-center justify-between gap-3">
@@ -1128,7 +1240,11 @@ export function CombinedFlows({
                 {!split && chartsNode}
                 {/* The events: a row of pips on the time axis, the price
                     chart's cursor line running on down to the date over it. */}
-                <div className={priceOnly ? "hidden" : compact ? "mt-2" : undefined} data-flow-events-section="">
+                <div
+                  className={priceOnly ? "hidden" : compact ? "mt-2" : undefined}
+                  data-flow-events-section=""
+                  ref={stripBox}
+                >
                   {split ? (
                     <StripMonths x={stripX} from={startDay} to={today} w={w} cx={stripCx} />
                   ) : (
@@ -1138,6 +1254,7 @@ export function CombinedFlows({
                     model={model}
                     xClose={stripX}
                     clip={!split && chartAxis != null}
+                    whole={split}
                     w={split ? w : rowW}
                     today={today}
                     stops={stops}
@@ -1472,6 +1589,7 @@ function PriceHeading({
           aria-hidden
           className={`absolute top-full size-2 -translate-x-1/2 -translate-y-1 rotate-45 border-b border-r ${CURSOR_SKIN}`}
           style={{ left: caret }}
+          data-cursor-caret=""
         />
       </div>
     </div>
@@ -1984,7 +2102,9 @@ function StripMonths({
             {k.word}
           </span>
         ))}
-      {w > 0 && <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: cx - 0.5 }} />}
+      {w > 0 && (
+        <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: cx - 0.5 }} data-strip-cursor="" />
+      )}
     </div>
   );
 }
@@ -2004,6 +2124,7 @@ function PipRow({
   model,
   xClose,
   clip,
+  whole = false,
   w,
   today,
   stops,
@@ -2020,6 +2141,9 @@ function PipRow({
   xClose: (day: number) => number;
   /** The axis pans (Lightweight Charts): a day outside the row is not drawn. */
   clip: boolean;
+  /** The ground up to the cursor stands at today too, for a cursor that
+   *  runs with the list. */
+  whole?: boolean;
   w: number;
   today: number;
   stops: CombinedStop[];
@@ -2095,7 +2219,7 @@ function PipRow({
           {/* No cursor line here: the dots are pressed, and the line stands on
             the charts above. The stretch up to the cursor takes a second
             ground, so the row shows where the scrubber stands. */}
-          {dim && w > 0 && (
+          {(dim || whole) && w > 0 && (
             <span
               aria-hidden
               // Following the chart, it takes the "Follows chart" button's ground.
@@ -2162,6 +2286,7 @@ function PipRow({
                 aria-hidden
                 className={`absolute bottom-full size-2 -translate-x-1/2 translate-y-1 rotate-45 border-l border-t ${CURSOR_SKIN}`}
                 style={{ left: caret }}
+                data-cursor-caret=""
               />
               <div className="flex min-h-[42px] items-center justify-between gap-0.5 p-0.5 sm:min-h-[34px]">
                 {/* The date and its chevron, one control: it opens the day's

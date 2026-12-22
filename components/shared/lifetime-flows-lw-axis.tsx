@@ -28,6 +28,14 @@ export interface FlowsLwAxis {
   view: FlowsLwView;
   bounds: { t0: number; t1: number };
 }
+/** The cursor's figures, where its dots sit. */
+export interface FlowsLwDots {
+  collateral: number;
+  debt: number;
+  price: number | null;
+  level: number | null;
+  warn: number | null;
+}
 export interface FlowsLwApi {
   /** Brings an absolute day's close into the window, where it lies outside or
    *  near an edge; the chart alone moves. */
@@ -35,6 +43,11 @@ export interface FlowsLwApi {
   /** Sets the window to the last `days` of the axis (null: all of it), moved
    *  to hold `cursorDay`; `centre` puts that day in its middle. */
   showSpan: (days: number | null, cursorDay: number, centre?: boolean) => void;
+  /** The window as last set, before the panel hears of it. */
+  view: () => FlowsLwView;
+  /** Draws the cursor at a moment between two days' closes, its dots at the
+   *  figures given, until the panel's next render. */
+  glide: (day: number, dim: boolean, at: FlowsLwDots) => void;
 }
 
 /** The tie from the Lifetime flows chart to a chart drawn under the events
