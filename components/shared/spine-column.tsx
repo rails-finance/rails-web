@@ -159,6 +159,21 @@ const PILL_ICON = 20;
 const PILL_NOTCH = Math.round((18 * PILL_ICON) / 32);
 /** The line between a flank's icon and the pill column. */
 const PILL_STUB = 24;
+/** The flanks' grid (Miles, 22 Dec 2026): every flank row's icon, a token's
+ *  or a setting's mark, centred in one slot, its notch or arrow in the next,
+ *  and its figure after, a rate's pill and a plain figure starting their
+ *  text at one x (the pill's padding, `px-2`, matched by the figure's). */
+const FLANK_ICON_SLOT = 24;
+const FLANK_NOTCH_SLOT = 14;
+
+/** A flank's icon slot and notch slot. */
+function FlankSlot({ w, children }: { w: number; children?: ReactNode }) {
+  return (
+    <span className="flex shrink-0 items-center justify-center" style={{ width: w }}>
+      {children}
+    </span>
+  );
+}
 
 /** The protocol-change node's glyph per family; `rate` draws the rate-change % mark. */
 const CHANGE_GLYPHS: Record<ChangeGlyph, LucideIcon | null> = {
@@ -1270,17 +1285,19 @@ export function SpineColumn({
     const text = `${after.toFixed(2)}%`;
     const pill = (body: ReactNode) =>
       rateTone ? <DelegateRatePillShell>{body}</DelegateRatePillShell> : <RatePillShell>{body}</RatePillShell>;
+    const arrow =
+      direction === "flat" ? (
+        <span />
+      ) : direction === "both" ? (
+        <BothWaysArrow size={Math.round(scale.arrowSize * 0.7)} />
+      ) : (
+        <DirectionArrow direction={direction} size={Math.round(scale.arrowSize * 0.7)} />
+      );
     return (
       <>
-        {direction === "flat" ? (
-          <span />
-        ) : direction === "both" ? (
-          <BothWaysArrow size={Math.round(scale.arrowSize * 0.7)} />
-        ) : (
-          <DirectionArrow direction={direction} size={Math.round(scale.arrowSize * 0.7)} />
-        )}
+        {tight ? <FlankSlot w={FLANK_NOTCH_SLOT}>{arrow}</FlankSlot> : arrow}
         <span
-          className={`justify-self-start whitespace-nowrap leading-[0] tabular-nums ${tight ? "pl-1" : "pl-5"}`}
+          className={`justify-self-start whitespace-nowrap leading-[0] tabular-nums ${tight ? "" : "pl-5"}`}
           data-spine-rate={direction}
         >
           {pill(
@@ -1442,38 +1459,8 @@ export function SpineColumn({
           <SwapLegs legs={swapLegs} tight />
         </span>,
       );
-    // The rate after, where the row states one: a rate change, a delegate's
-    // join, or the rate an opening set beside its token rows.
-    const rateIcon = effectiveIcon === "rate-change" || effectiveIcon === "delegate";
-    if (rateSpan && (rateIcon || !effectiveIcon))
-      right.push(
-        <span key="rate" className="relative flex h-7 items-center" data-spine-rate-leg={rateActor}>
-          <PillStub />
-          {rateFlank(rateSpan, true)}
-          {!effectiveIcon && rateLegBadgedOf(rateActor) && (
-            <ActorBadge size={PILL_ICON} actor={rateActor} at={{ top: -2, left: PILL_STUB - 6 }} />
-          )}
-        </span>,
-      );
-    else if ((effectiveIcon === "rate-change" || effectiveIcon === "emode") && iconDirection)
-      right.push(
-        <span key="rate" className="flex h-7 items-center">
-          <PillStub />
-          <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
-        </span>,
-      );
-    const rowsN = Math.max(1, left.length, right.length);
-    const leadInPill = effectiveTip === "above" && (
-      <div
-        className="absolute z-20 flex -translate-x-1/2 flex-col items-center"
-        style={{ left: PILL_SPINE_X, bottom: "100%", paddingBottom: 4 }}
-      >
-        <PulsingDot dotClass={dotClass} side="above" />
-        <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
-      </div>
-    );
-    // The spine area is drawing alone; the word stands first on T1's line.
-    // A setting's mark takes the node and keeps the word as its tooltip too.
+    // A setting's mark stands on its branch in the flanks' icon slot, the
+    // word as its tooltip too; the word stands first on T1's line.
     const markEl = pill.mark && (
       <RevealTip tip={pill.markTip ?? pill.words}>
         <span
@@ -1486,6 +1473,53 @@ export function SpineColumn({
           <SettingGlyph mark={pill.mark} />
         </span>
       </RevealTip>
+    );
+    // The rate after, where the row states one: a rate change, a delegate's
+    // join, or the rate an opening set beside its token rows; else a rate or
+    // E-Mode change's arrow. A mark stands on that branch.
+    const rateIcon = effectiveIcon === "rate-change" || effectiveIcon === "delegate";
+    const rateLeg = !!rateSpan && (rateIcon || !effectiveIcon);
+    const arrowLeg = !rateLeg && (effectiveIcon === "rate-change" || effectiveIcon === "emode") && !!iconDirection;
+    if (rateSpan && rateLeg)
+      right.push(
+        <span key="rate" className="relative flex h-7 items-center" data-spine-rate-leg={rateActor}>
+          <PillStub />
+          <FlankSlot w={FLANK_ICON_SLOT}>{markEl}</FlankSlot>
+          {rateFlank(rateSpan, true)}
+          {!effectiveIcon && rateLegBadgedOf(rateActor) && (
+            <ActorBadge size={PILL_ICON} actor={rateActor} at={{ top: -2, left: PILL_STUB - 6 }} />
+          )}
+        </span>,
+      );
+    else if (arrowLeg && iconDirection)
+      right.push(
+        <span key="rate" className="flex h-7 items-center">
+          <PillStub />
+          <FlankSlot w={FLANK_ICON_SLOT}>{markEl}</FlankSlot>
+          <FlankSlot w={FLANK_NOTCH_SLOT}>
+            <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+          </FlankSlot>
+        </span>,
+      );
+    // A mark with no rate or arrow beside it takes a branch of its own.
+    if (markEl && !rateLeg && !arrowLeg) {
+      right.unshift(
+        <span key="mark" className="flex h-7 items-center">
+          <PillStub />
+          <FlankSlot w={FLANK_ICON_SLOT}>{markEl}</FlankSlot>
+        </span>,
+      );
+      rightLines.unshift(undefined);
+    }
+    const rowsN = Math.max(1, left.length, right.length);
+    const leadInPill = effectiveTip === "above" && (
+      <div
+        className="absolute z-20 flex -translate-x-1/2 flex-col items-center"
+        style={{ left: PILL_SPINE_X, bottom: "100%", paddingBottom: 4 }}
+      >
+        <PulsingDot dotClass={dotClass} side="above" />
+        <div className="w-px" style={{ height: 12, backgroundColor: isDotted ? spineRgb : SPINE_INK }} />
+      </div>
     );
     // The word, first on T1's line (event-card.tsx renders it there through
     // `wordOnly`), the actor's badge before it.
@@ -1520,7 +1554,6 @@ export function SpineColumn({
           {...nodeAttrs}
         />
         {leadInPill}
-        {markEl}
       </div>
     );
     const cells: ReactNode[] = [];
@@ -1533,39 +1566,17 @@ export function SpineColumn({
           {left[k]}
         </div>,
         <div key={`p${k}`} className="relative flex h-7 items-center">
-          {k === 0 && pill.mark ? (
-            // A setting's mark is the node: its lines run straight to it.
-            <>
-              {left[k] && (
-                <FlankLineEl
-                  line={leftLines[k]}
-                  className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2"
-                  style={{ width: PILL_SPINE_X }}
-                />
-              )}
-              {right[k] && (
-                <FlankLineEl
-                  line={rightLines[k]}
-                  className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2"
-                  style={{ left: PILL_SPINE_X }}
-                />
-              )}
-            </>
-          ) : (
-            <>
-              {left[k] && <FlankCurve side="left" line={leftLines[k]} />}
-              {right[k] && <FlankCurve side="right" line={rightLines[k]} />}
-              {/* A station where this row's flows meet the spine, a curve's
-                  radius under the flank's level. */}
-              {(left[k] || right[k]) && (
-                <span
-                  aria-hidden
-                  className="spine-junction"
-                  style={{ left: PILL_SPINE_X + 0.5, top: `calc(50% + ${SPUR_R}px)` }}
-                  data-spine-junction=""
-                />
-              )}
-            </>
+          {left[k] && <FlankCurve side="left" line={leftLines[k]} />}
+          {right[k] && <FlankCurve side="right" line={rightLines[k]} />}
+          {/* A station where this row's flows meet the spine, a curve's
+              radius under the flank's level. */}
+          {(left[k] || right[k]) && (
+            <span
+              aria-hidden
+              className="spine-junction"
+              style={{ left: PILL_SPINE_X + 0.5, top: `calc(50% + ${SPUR_R}px)` }}
+              data-spine-junction=""
+            />
           )}
           {k === 0 && pillEl}
         </div>,
@@ -2063,21 +2074,23 @@ function PillFlank({
   line?: FlankLine;
 }) {
   const arrow = notch === false ? null : <ArrowFromDot direction={side} size={PILL_NOTCH} color={notch} />;
+  // The figure's text at the rate pill's: its own 4px and 4px more.
+  const figure = amount && <span className={side === "left" ? "pr-1" : "pl-1"}>{amount}</span>;
   return (
     <span className="flex h-7 items-center" {...data}>
       {side === "left" ? (
         <>
-          {amount}
-          {arrow}
-          {icon}
+          {figure}
+          <FlankSlot w={FLANK_NOTCH_SLOT}>{arrow}</FlankSlot>
+          <FlankSlot w={FLANK_ICON_SLOT}>{icon}</FlankSlot>
           <PillStub line={line} />
         </>
       ) : (
         <>
           <PillStub line={line} />
-          {icon}
-          {arrow}
-          {amount}
+          <FlankSlot w={FLANK_ICON_SLOT}>{icon}</FlankSlot>
+          <FlankSlot w={FLANK_NOTCH_SLOT}>{arrow}</FlankSlot>
+          {figure}
         </>
       )}
     </span>

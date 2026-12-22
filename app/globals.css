@@ -3160,7 +3160,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    x, as the main timeline's. */
 [data-first-view-lines] {
   --spine-flank-l: 6rem;
-  --spine-flank-r: 5rem;
+  /* The right flank's grid (spine-column.tsx, `FLANK_ICON_SLOT`): the stub,
+     the icon and notch slots, and a rate's pill. */
+  --spine-flank-r: 7.5rem;
   /* The line's x in the list: the pill column's inset and the junction's
      half pixel. */
   --mini-spine-x: calc(var(--spine-flank-l) + var(--spine-inset) + 0.5px);
