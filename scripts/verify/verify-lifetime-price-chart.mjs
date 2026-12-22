@@ -3472,7 +3472,7 @@ async function checkPace(page, tag, pg, rows, width) {
       help.includes("grows with the square root"),
     help.slice(0, 200),
   );
-  // The charts hidden and shown again: the price tip's first frames.
+  // The figures and charts hidden and shown again: the price tip's first frames.
   const hide = page.locator('[data-flows-view-toggle="full"]').first();
   if ((await hide.count()) > 0) {
     await hide.click();
@@ -4205,8 +4205,8 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       isMobile: width < 640,
       extraHTTPHeaders: bypassHeaders(),
     });
-    // The full Lifetime flows panel: the compact view (the default) has no
-    // scrubber or events row.
+    // The Lifetime flows panel open: collapsed (the default) it draws the
+    // events row alone.
     await ctx.addInitScript(() => {
       try {
         localStorage.setItem("rails-flows-view-v1", "full");

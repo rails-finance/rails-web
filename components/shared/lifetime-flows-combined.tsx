@@ -1,7 +1,9 @@
 "use client";
 
 // The Lifetime flows panel on a position with a series (rails-ops
-// reference/lifetime-flows-scrubber.md), in one stacked layout: each side's
+// reference/lifetime-flows-scrubber.md). Collapsed, the default, it is the
+// events row with its date and cursor; one button opens the rest above it, in
+// one stacked layout: each side's
 // headline on its own line over its bar (no scale under the bars), the
 // collateral and debt line and the held asset's price chart, its readout a
 // tip at the cursor, drawn as panes of one Lightweight Charts chart
