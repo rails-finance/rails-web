@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
-import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth } from "@/lib/date";
+import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth, formatMonthSpan } from "@/lib/date";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
 import { GroupPill, groupMenuWords } from "@/components/shared/group-frame";
 import {
@@ -409,7 +409,16 @@ function MiniTimeline({
                 className="ml-auto flex h-7 shrink-0 items-center text-row tabular-nums text-rb-500"
                 title={e.group ? formatDateRange(e.group.since, e.timestamp) : formatDate(e.timestamp)}
               >
-                {e.group ? shortRange(e.group.since, e.timestamp) : formatDateShortYear(e.timestamp)}
+                {e.group ? (
+                  <>
+                    {/* Months only at a phone's width, where the days
+                        would run into the row's word. */}
+                    <span className="max-sm:hidden">{shortRange(e.group.since, e.timestamp)}</span>
+                    <span className="sm:hidden">{formatMonthSpan(e.group.since, e.timestamp)}</span>
+                  </>
+                ) : (
+                  formatDateShortYear(e.timestamp)
+                )}
               </span>
               {/* A group's pill on the line under its node, as the timeline
                   draws it (group-frame.tsx): it opens the group here, and
