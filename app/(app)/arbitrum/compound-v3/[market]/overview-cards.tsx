@@ -54,13 +54,8 @@ export function CompoundArbitrumOverviewCards({
       <ScopeNote scoped={scoped} noun={["market", "markets"]} />
       {scoped.rows.map(({ key, href, view, live }) => (
         <div key={key} data-overview-market={key}>
-          <Link
-            href={href}
-            prefetch={true}
-            className="group/listing-row block"
-            data-anatomy="N2"
-            onClick={() => markNavStart(href)}
-          >
+          {/* Default prefetch; the reason is at `ListingRowLink` (components/shared/chain-truth-listing.tsx). */}
+          <Link href={href} className="group/listing-row block" data-anatomy="N2" onClick={() => markNavStart(href)}>
             <CompoundPositionCard
               v={view}
               surface="listing"
