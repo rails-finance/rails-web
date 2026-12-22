@@ -763,7 +763,12 @@ export function TimelineToolbar({
           className="group/toolbar flex flex-wrap items-center gap-x-2 gap-y-1"
           data-filters-open={panelOpen ? "" : undefined}
         >
-          <div className="relative max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)] sm:contents">
+          <div
+            className={`relative max-sm:min-w-0 sm:contents ${
+              // Docked, the row keeps to one line on a phone too.
+              oneRow ? "max-sm:-ml-4 max-sm:flex-1" : "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
+            }`}
+          >
             <div
               className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
               data-pill-row=""
@@ -836,7 +841,7 @@ export function TimelineToolbar({
             />
           </div>
           <div
-            className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 sm:min-h-10 ${PANEL_OPEN_DIM}`}
+            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "shrink-0 sm:flex-1" : "flex-1"} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
             {/* As the listings draw it (N1.13): from sm "Clear all" once two

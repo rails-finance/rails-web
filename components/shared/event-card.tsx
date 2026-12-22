@@ -746,6 +746,8 @@ function EventCardView(props: EventCardProps) {
     (anchor?: HTMLElement | null) => {
       if (pane) {
         pane.seekCard(cardId);
+        // Where the pane is a sheet, the row raises it.
+        pane.set({ open: true });
         return;
       }
       const el = anchor ?? rowRef.current;
@@ -1079,7 +1081,7 @@ function EventCardView(props: EventCardProps) {
                 // with the actor's badge; a group's or run's header states
                 // its own.
                 <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-t1-head="">
-                  {wordEl}
+                  {!pane && wordEl}
                 </span>
               )}
               <EventHeadContext.Provider
@@ -1337,11 +1339,19 @@ function EventCardView(props: EventCardProps) {
                   <button
                     data-spine-toggle=""
                     {...disclosureProps<HTMLButtonElement>(showDetail, panelId, () => toggleDetail())}
+                    {...(pane
+                      ? { "aria-expanded": undefined, "aria-controls": "event-pane-panel", "aria-pressed": selected }
+                      : {})}
                     {...nameProps}
                     className="absolute inset-0 z-20 min-h-11 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:hidden"
                   />
                 )}
               </div>
+            )}
+            {pane && (
+              // Beside a pane the row states its word next to its drawing; a
+              // group's and a run's is the one its caption opens on.
+              <div data-pane-title="">{wordEl ?? phoneCaption ?? kind}</div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>
               <EventPageContext.Provider value={null}>

@@ -3,7 +3,9 @@
 // The position page split under the Events strip (rails-ops TO-DO, the
 // position page as overview, docked strip and tabbed pane; a prototype on
 // Liquity V2). From `PANE_QUERY` the timeline stands at the left and one pane
-// at the right, its tabs all about the row at the reading line, just under
+// at the right; below it the timeline takes the page and the pane is a sheet
+// at the foot of the screen, its tabs always in view and its body raised by
+// one of them, by a row or by its handle. Its tabs are all about the row at the reading line, just under
 // the docked strip (pane-scroll.tsx): the
 // chart at that day, the flows' bars there, the protocol's activity on the
 // same axis, and the selected event's explanation, figures and place on the
@@ -11,8 +13,8 @@
 // they narrow both.
 // The selected row hands its body to the pane (event-card.tsx); the Lifetime
 // flows panel draws its strip in place and hands its bars and charts to the
-// pane (lifetime-flows-combined.tsx). Below that width, and on a page with no
-// provider, `useEventPane` is null and each draws as before.
+// pane (lifetime-flows-combined.tsx). On a page with no provider, and in the
+// server's render, `useEventPane` is null and each draws as before.
 
 import {
   createContext,
@@ -24,17 +26,23 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 
-const PANE_QUERY = "(min-width: 1024px)";
+const PANE_QUERY = "(min-width: 768px)";
 
 export type PaneTab = "chart" | "flows" | "activity" | "explanation" | "figures" | "map";
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot = "filters" | "chart" | "flows" | "activity" | "explanation" | "figures" | "switch" | "foot";
 
 interface PaneState {
+  /** Beside the timeline, or a sheet at the foot of the screen. */
+  place: "side" | "sheet";
+  /** The sheet is raised. */
+  open: boolean;
   tab: PaneTab;
   /** The card whose body the pane draws, set once the scroll rests, and its
    *  transaction (null for a group, which holds several). */
@@ -71,7 +79,16 @@ export interface EventPane {
 }
 
 function createPane(): EventPane {
-  let state: PaneState = { tab: "chart", card: null, tx: null, events: [], activity: null, slots: {} };
+  let state: PaneState = {
+    place: "side",
+    open: false,
+    tab: "chart",
+    card: null,
+    tx: null,
+    events: [],
+    activity: null,
+    slots: {},
+  };
   const subs = new Set<() => void>();
   let glide: PaneGlide = { day: null, by: "scroll" };
   const gliders = new Set<() => void>();
@@ -104,7 +121,7 @@ function createPane(): EventPane {
 const PaneContext = createContext<EventPane | null>(null);
 const IDLE = createPane();
 
-/** The pane, where the page draws one at this width. */
+/** The pane, where the page draws one. */
 export function useEventPane(): EventPane | null {
   return useContext(PaneContext);
 }
@@ -115,18 +132,19 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
   return useSyncExternalStore(pane.subscribe, read, read);
 }
 
-/** Gives the page under it a pane from `PANE_QUERY`. */
+/** Gives the page under it a pane, and says where it stands. */
 export function EventPaneRoot({ children }: { children: ReactNode }) {
   const [pane] = useState(createPane);
-  const [wide, setWide] = useState(false);
+  const [on, setOn] = useState(false);
   useLayoutEffect(() => {
     const q = window.matchMedia(PANE_QUERY);
-    const on = () => setWide(q.matches);
-    on();
-    q.addEventListener("change", on);
-    return () => q.removeEventListener("change", on);
-  }, []);
-  return <PaneContext.Provider value={wide ? pane : null}>{children}</PaneContext.Provider>;
+    const place = () => pane.set({ place: q.matches ? "side" : "sheet", open: false });
+    place();
+    setOn(true);
+    q.addEventListener("change", place);
+    return () => q.removeEventListener("change", place);
+  }, [pane]);
+  return <PaneContext.Provider value={on ? pane : null}>{children}</PaneContext.Provider>;
 }
 
 /** The Events strip's seat: it docks under the fixed header, and states its
@@ -172,8 +190,15 @@ const TABS: { key: PaneTab; label: string }[] = [
  *  (`useEventPaneState`), and is left out where maps are held. */
 export function PaneSplit({ children, map }: { children: ReactNode; map?: ReactNode }) {
   const pane = useEventPane();
+  const side = useEventPaneState((s) => s.place === "side");
   return (
-    <div className={pane ? "grid grid-cols-2 items-start gap-x-10" : undefined}>
+    <div
+      className={
+        pane && side
+          ? "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-x-6 lg:grid-cols-2 lg:gap-x-10"
+          : undefined
+      }
+    >
       <div className="min-w-0" {...(pane ? { "data-pane-list": "" } : {})}>
         {children}
       </div>
@@ -186,6 +211,9 @@ function Pane({ pane, map }: { pane: EventPane; map?: ReactNode }) {
   const tab = useEventPaneState((s) => s.tab);
   const card = useEventPaneState((s) => s.card);
   const activity = useEventPaneState((s) => s.activity);
+  const sheet = useEventPaneState((s) => s.place === "sheet");
+  const open = useEventPaneState((s) => s.open);
+  const shut = sheet && !open;
   const hasMap = map != null;
   const tabs = useMemo(
     () =>
@@ -198,19 +226,46 @@ function Pane({ pane, map }: { pane: EventPane; map?: ReactNode }) {
   // A new place or tab opens at its top.
   useEffect(() => {
     if (box.current) box.current.scrollTop = 0;
-  }, [card, tab]);
+  }, [card, tab, shut]);
+  useEffect(() => {
+    if (!sheet || !open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      pane.set({ open: false });
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [pane, sheet, open]);
   const show = (t: PaneTab) => (t === tab ? undefined : true);
   return (
-    <div ref={box} data-event-pane={tab}>
-      <CardTabStrip
-        className="sticky top-0 z-20 bg-background pb-3 pt-1"
-        idBase="event-pane"
-        tabs={tabs}
-        openTab={tab}
-        onOpenTabChange={(k) => pane.set({ tab: k as PaneTab })}
-        end={<Slot name="switch" pane={pane} hidden={show("figures")} />}
-      />
-      <div id="event-pane-panel" role="tabpanel" aria-labelledby={`event-pane-tab-${tab}`} className="pt-2">
+    <div
+      ref={box}
+      data-event-pane={tab}
+      {...(sheet ? { "data-pane-sheet": open ? "open" : "shut", role: "region", "aria-label": "Event details" } : {})}
+    >
+      <div className="sticky top-0 z-20 bg-[var(--pane-ground,var(--background))]" data-pane-head="">
+        {sheet && <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />}
+        <CardTabStrip
+          className="pb-3 pt-1"
+          idBase="event-pane"
+          tabs={tabs}
+          openTab={tab}
+          onOpenTabChange={(k) => pane.set({ tab: k as PaneTab, open: true })}
+          end={sheet ? undefined : <Slot name="switch" pane={pane} hidden={show("figures")} />}
+        />
+      </div>
+      <div
+        id="event-pane-panel"
+        role="tabpanel"
+        aria-labelledby={`event-pane-tab-${tab}`}
+        className="pt-2"
+        inert={shut}
+      >
+        {sheet && (
+          <div className="flex justify-end">
+            <Slot name="switch" pane={pane} hidden={show("figures")} />
+          </div>
+        )}
         {/* The activity chart runs on this chart's axis, so under its tab
             the chart stays laid out, unseen. */}
         <div
@@ -229,6 +284,66 @@ function Pane({ pane, map }: { pane: EventPane; map?: ReactNode }) {
         {tab === "map" && map}
       </div>
     </div>
+  );
+}
+
+/** How far the handle is dragged before the sheet follows through. */
+const DRAG_PX = 40;
+
+/** The sheet's handle: a press raises or lowers it, a drag does the same with
+ *  the sheet under the finger. */
+function SheetHandle({
+  open,
+  box,
+  onSet,
+}: {
+  open: boolean;
+  box: RefObject<HTMLDivElement | null>;
+  onSet: (open: boolean) => void;
+}) {
+  const from = useRef<{ y: number; top: number } | null>(null);
+  const dragged = useRef(false);
+  const end = (e: PointerEvent<HTMLButtonElement>) => {
+    const el = box.current;
+    if (!from.current || !el) return;
+    const by = e.clientY - from.current.y;
+    from.current = null;
+    el.style.transform = "";
+    el.style.transition = "";
+    if (e.type === "pointerup" && Math.abs(by) > DRAG_PX) onSet(by < 0);
+  };
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls="event-pane-panel"
+      aria-label={open ? "Hide event details" : "Show event details"}
+      className="flex h-6 w-full cursor-pointer touch-none items-center justify-center rounded-t-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+      data-pane-handle=""
+      onPointerDown={(e) => {
+        const el = box.current;
+        if (!el) return;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        from.current = { y: e.clientY, top: new DOMMatrix(getComputedStyle(el).transform).m42 };
+        dragged.current = false;
+      }}
+      onPointerMove={(e) => {
+        const el = box.current;
+        if (!from.current || !el) return;
+        const by = e.clientY - from.current.y;
+        if (Math.abs(by) > 4) dragged.current = true;
+        el.style.transition = "none";
+        el.style.transform = `translateY(${Math.max(0, from.current.top + by)}px)`;
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onClick={() => {
+        if (!dragged.current) onSet(!open);
+        dragged.current = false;
+      }}
+    >
+      <span aria-hidden className="h-1 w-10 rounded-full bg-rb-300 dark:bg-rb-500" />
+    </button>
   );
 }
 

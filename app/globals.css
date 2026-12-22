@@ -3378,10 +3378,11 @@ html[data-header-fixed] [data-profile-frame] {
 }
 
 /* The position page beside its pane (components/shared/event-pane.tsx, a
-   prototype on Liquity V2), from 1024px. The strip docks under the fixed
-   header and the pane under the strip. A row of the list is its drawing and
-   its stamp, the spine at the list's middle; its head stands over the whole
-   row, unseen, as the control and the name. */
+   prototype on Liquity V2). The strip docks under the fixed header and the
+   pane under the strip, or below 768px at the foot of the screen as a sheet.
+   A row of the list is its drawing, its word and its stamp, the same at every
+   width; its head stands over the whole row, unseen, as the control and the
+   name. */
 [data-pane-strip] {
   position: sticky;
   top: var(--header-compact-h, 0px);
@@ -3399,17 +3400,78 @@ html[data-header-fixed] [data-profile-frame] {
   overscroll-behavior: auto;
   scrollbar-width: thin;
 }
+/* Shut, the sheet shows its handle and its tabs. It keeps its height, so the
+   charts in it are never resized. */
+:root {
+  --pane-peek: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+[data-event-pane][data-pane-sheet] {
+  --pane-ground: var(--surface-raised);
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 45;
+  height: 50vh;
+  height: 50dvh;
+  max-height: none;
+  padding: 0 1rem max(1rem, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--edge-raised);
+  border-radius: 1rem 1rem 0 0;
+  background-color: var(--pane-ground);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-event-pane][data-pane-sheet="shut"] {
+  overflow: hidden;
+  transform: translateY(calc(100% - var(--pane-peek)));
+}
+[data-pane-sheet] [role="tablist"] {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+[data-pane-sheet] [role="tab"] {
+  min-height: 2.75rem;
+  flex-shrink: 0;
+}
+body:has([data-pane-sheet]) {
+  padding-bottom: var(--pane-peek);
+}
+body:has([data-pane-sheet]) [data-feedback-button] {
+  bottom: calc(var(--pane-peek) + 0.75rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-event-pane][data-pane-sheet] {
+    transition: none;
+  }
+}
 [data-pane-list] {
-  --spine-flank-l: 11.5rem;
-  --spine-flank-r: 11.5rem;
+  --spine-flank-l: 5.5rem;
+  --spine-flank-r: 5.5rem;
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
+  --spine-phone-x: calc(var(--card-pad) + var(--spine-node-x));
+  --row-tools-w: 0rem;
   /* The last row reaches the line under the strip (pane-scroll.tsx). */
   padding-bottom: var(--pane-tail, 0px);
 }
+@media (max-width: 359.98px) {
+  [data-pane-list] {
+    --spine-flank-l: 4.5rem;
+    --spine-flank-r: 4.75rem;
+  }
+}
+@media (min-width: 640px) {
+  [data-pane-list] {
+    --row-tools-w: 2.5rem;
+  }
+  /* The ⋮ on the word's line, clear of the stamp under it. */
+  [data-pane-list] [data-pane-card] [data-row-tools] {
+    top: calc(var(--card-pad) + 7px);
+  }
+}
 @media (min-width: 1280px) {
   [data-pane-list] {
-    --spine-flank-l: 14rem;
-    --spine-flank-r: 14rem;
+    --spine-flank-l: 7.25rem;
+    --spine-flank-r: 7.5rem;
   }
 }
 [data-pane-list] [data-pane-card] {
@@ -3425,11 +3487,94 @@ html[data-header-fixed] [data-profile-frame] {
 [data-pane-list] [data-pane-card][data-pane-at] {
   outline-color: color-mix(in oklab, var(--color-blue-500) 55%, transparent);
 }
-[data-pane-list] [data-pane-card]:has(.disc-row:focus-visible) {
+[data-pane-list] [data-spine-toggle] {
+  outline: none;
+}
+[data-pane-list] [data-pane-card]:has(:is(.disc-row, [data-spine-toggle]):focus-visible) {
   outline-color: var(--focus-ring);
 }
 [data-pane-list] [data-pane-card].evt-row.spine-seg {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r)) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 0.75rem;
+}
+[data-pane-list] [data-pane-card] > .spine-cell {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding-right: 0;
+}
+[data-pane-list] [data-pane-card] .spine-pill-grid {
+  width: auto;
+  padding-left: var(--spine-gutter);
+  grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r);
+}
+/* The disc's slot is measured from the row's top. */
+[data-pane-list] [data-pane-card] > .spine-end-slot {
+  grid-row: 1;
+}
+[data-pane-list] [data-pane-card] > .spine-end > span,
+[data-pane-list] .group-pill-seat > .group-pill {
+  left: var(--spine-node-x);
+}
+/* The word and the stamp under it, centred on the first flank's line, or from
+   1280px on that line, the stamp at the row's right end. */
+[data-pane-title] {
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
+  padding-top: 9px;
+  padding-right: var(--row-tools-w);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--color-rb-500);
+}
+[data-pane-title] :is([data-caption-sep], [data-caption-tail]) {
+  display: none;
+}
+[data-pane-card][data-pane-at] > [data-pane-title],
+[data-pane-card][data-pane-at] > [data-pane-title] [data-t1-word].text-rb-500 {
+  color: var(--foreground);
+}
+[data-pane-list] [data-pane-card] > .spine-num {
+  position: static;
+  grid-row: 2;
+  grid-column: 2;
+  width: auto;
+  height: auto;
+  justify-content: flex-start;
+  padding: 0;
+  transform: none;
+  z-index: auto;
+  font-size: 0.75rem;
+}
+/* The stamp reads as quietly as the word; both light on the place's row. */
+[data-pane-card]:not([data-pane-at]) > .spine-num .text-foreground {
+  color: var(--color-rb-500);
+}
+[data-pane-list] [data-pane-card] .spine-cell .flex-1 {
+  min-height: 0;
+}
+[data-pane-list] [data-pane-card] > .spine-num .num-pill {
+  padding-inline: 0;
+}
+@media (min-width: 1280px) {
+  [data-pane-title] {
+    padding-top: calc(var(--spine-cell-top) + 4px);
+    padding-right: calc(var(--row-tools-w) + var(--col-stamp-w, var(--col-num-w)) + 0.5rem);
+  }
+  [data-pane-list] [data-pane-card] [data-row-tools] {
+    top: calc(var(--card-pad) + var(--spine-cell-top) + 2px);
+  }
+  [data-pane-list] [data-pane-card] > .spine-num {
+    position: absolute;
+    grid-row: 1;
+    top: calc(var(--spine-cell-top) + 2px);
+    right: var(--row-tools-w);
+    height: 24px;
+  }
 }
 [data-pane-list] [data-pane-card].evt-row.spine-seg > .spine-content > .spine-t1 {
   position: absolute;
@@ -3444,8 +3589,27 @@ html[data-header-fixed] [data-profile-frame] {
 [data-pane-list] [data-pane-card] [data-evt-head-chev] {
   display: none;
 }
-[data-pane-list] [data-filters-results] > div > :is([data-row-at], [data-note-gap])::before {
-  display: none;
+/* The rows' dividers, from the word's x. */
+[data-pane-list]
+  [data-filters-results]
+  > div
+  > :is([data-row-at], [data-note-gap]:has(.spine-row))
+  ~ :is([data-row-at], [data-note-gap]:has(.spine-row)) {
+  position: relative;
+}
+[data-pane-list]
+  [data-filters-results]
+  > div
+  > :is([data-row-at], [data-note-gap]:has(.spine-row))
+  ~ :is([data-row-at], [data-note-gap]:has(.spine-row))::before {
+  content: "";
+  position: absolute;
+  top: calc(-0.25rem - 0.5px);
+  left: calc(var(--card-pad) + var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r) + 0.75rem);
+  right: 0;
+  height: 1px;
+  background-color: var(--edge-raised);
+  pointer-events: none;
 }
 [data-event-pane] [data-explanation-body] {
   padding-top: 0.5rem;

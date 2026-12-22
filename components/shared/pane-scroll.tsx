@@ -17,6 +17,8 @@ import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared
 const LINE = 12;
 /** The scroll's rest before the pane draws the row's body. */
 const REST_MS = 120;
+/** How long a page laid out at a new width takes to settle. */
+const SETTLE_MS = 600;
 /** Rows drawn ahead while the page is idle; the rest are drawn as they are
  *  reached. */
 const DRAW_AHEAD = 400;
@@ -68,6 +70,8 @@ export function usePaneScroll<R>({
     let frame = 0;
     let rest = 0;
     let quiet = 0;
+    let width = window.innerWidth;
+    const keep: { day: number | null; until: number } = { day: null, until: 0 };
 
     const measure = () => {
       const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
@@ -113,9 +117,10 @@ export function usePaneScroll<R>({
       const had = parseFloat(getComputedStyle(list).paddingBottom) || 0;
       const below = document.documentElement.scrollHeight - (grid.getBoundingClientRect().bottom + y);
       const ends = list.getBoundingClientRect().bottom + y - had;
-      const pane = grid.querySelector<HTMLElement>("[data-event-pane]")?.offsetHeight ?? 0;
+      const side = pane.get().place === "side";
+      const beside = side ? (grid.querySelector<HTMLElement>("[data-event-pane]")?.offsetHeight ?? 0) : 0;
       const reach = last - offset + window.innerHeight - below;
-      const want = Math.max(0, Math.ceil(Math.max(reach, last - LINE + pane) - ends));
+      const want = Math.max(0, Math.ceil(Math.max(reach, last - LINE + beside) - ends));
       if (Math.abs(want - had) >= 1) list.style.setProperty("--pane-tail", `${want}px`);
     };
 
@@ -198,6 +203,7 @@ export function usePaneScroll<R>({
       if (day != null && lead === "scroll") wanted = day;
     };
     remeasure.current = () => {
+      if (keep.day != null && performance.now() < keep.until) wanted = keep.day;
       if (wanted != null && !reach(wanted)) return;
       measure();
       if (wanted != null && map) {
@@ -219,6 +225,7 @@ export function usePaneScroll<R>({
     };
     const take = () => {
       if (held) return;
+      keep.until = 0;
       lead = "scroll";
       owed = null;
     };
@@ -246,7 +253,18 @@ export function usePaneScroll<R>({
       const el = document.querySelector(sel);
       if (el) ro.observe(el);
     }
-    const onResize = () => remeasure.current();
+    // A new width lays the page out again, in more than one step: it keeps
+    // its date until that settles. A new height alone (a phone's address bar)
+    // moves nothing.
+    const onResize = () => {
+      if (window.innerWidth !== width) {
+        const { day } = pane.glide();
+        if (performance.now() > keep.until) keep.day = lead === "scroll" ? day : null;
+        keep.until = performance.now() + SETTLE_MS;
+        width = window.innerWidth;
+      }
+      remeasure.current();
+    };
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", take, { passive: true });
