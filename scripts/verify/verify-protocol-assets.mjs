@@ -29,6 +29,7 @@
 
 import { chromium } from "playwright";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
@@ -45,12 +46,12 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/78
 const browser = await chromium.launch();
 const errors = [];
 const open = async (width) => {
-  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width, height: 900 } });
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
   return page;
 };
 const go = (page, path) => page.goto(`${BASE}${path}`, { waitUntil: "networkidle", timeout: 300_000 });
-const status = async (path) => (await fetch(`${BASE}${path}`, { redirect: "manual" })).status;
+const status = async (path) => (await hostFetch(`${BASE}${path}`, { redirect: "manual" })).status;
 
 /** H3's identity and H5's entries. */
 const header = (page) =>
@@ -253,7 +254,7 @@ check(
 );
 
 // 2k the Focus's asset scope still holds the page: a view of USDC alone.
-const fctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const fctx = await browser.newContext({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 900 } });
 await fctx.addInitScript((usdc) => {
   localStorage.setItem(
     "rails-focus-views",

@@ -52,6 +52,7 @@
 // the verifier yet; the remedy is printed.
 
 import { execFileSync } from "node:child_process";
+import { hostFetch, isOwnHost } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -78,17 +79,39 @@ const REMEDY = [
 // nothing on it. Caught by break-testing it against a fake server; a gate that
 // cannot go red is worse than no gate, because the suite behind it looks
 // cleared.
+//
+// A deployment behind Vercel Authentication answers a request without the
+// bypass header with a redirect to Vercel's login, and a followed redirect
+// reads as a healthy 200. hostFetch sends the header to our hosts
+// (lib/host.mjs), and an answer that ends on Vercel's login is reported as
+// `login`, so the gate fails on it.
 async function get(base, path, timeoutMs = 180_000) {
   try {
-    const res = await fetch(`${base}${path}`, {
+    const res = await hostFetch(`${base}${path}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),
     });
-    return { status: res.status, body: await res.text() };
+    const body = await res.text();
+    return { status: res.status, body, login: isVercelLogin(base, res.url, body) };
   } catch (e) {
     return { status: 0, body: "", error: String(e?.message ?? e) };
   }
 }
+
+/** Vercel's login page: an answer that ended on vercel.com, off the host
+ *  asked, or a body carrying the login's SSO marker. */
+const VERCEL_LOGIN_MARKER = /vercel\.com\/sso-api|Vercel Authentication/;
+function isVercelLogin(base, finalUrl, body) {
+  try {
+    const host = new URL(finalUrl).hostname;
+    if (host !== new URL(base).hostname && !isOwnHost(finalUrl) && /(^|\.)vercel\.com$/.test(host)) return true;
+  } catch {}
+  return VERCEL_LOGIN_MARKER.test(body);
+}
+
+const LOGIN_REMEDY = (base) =>
+  `${base} answered with Vercel's login page, not the app: the request went without a working bypass header. ` +
+  "Set VERCEL_AUTOMATION_BYPASS_SECRET in .env.local (copy it from the rails-web-preview checkout) and re-run.";
 
 /** How many dev servers are serving THIS checkout — counted as LISTENERS whose
  *  working directory is this one, not as processes matching a name.
@@ -133,6 +156,7 @@ function devServerCount(cwd = process.cwd()) {
 export async function checkDevServer(base = BASE) {
   const res = await get(base, "/", 60_000);
   if (res.status === 0) return `${base} is not answering — ${res.error}`;
+  if (res.login) return LOGIN_REMEDY(base);
   if (res.status === 200) return null;
   if (CORRUPT_CACHE.some((re) => re.test(res.body))) {
     const n = devServerCount();
@@ -172,7 +196,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const started = Date.now();
     const res = await get(BASE, path);
     const secs = ((Date.now() - started) / 1000).toFixed(1);
-    if (res.status === 200) {
+    if (res.login) {
+      failed = true;
+      console.error(`✗ ${path}: ${LOGIN_REMEDY(BASE)}`);
+    } else if (res.status === 200) {
       console.log(`✓ warmed ${path} (${secs}s)`);
     } else {
       failed = true;

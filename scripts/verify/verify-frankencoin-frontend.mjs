@@ -342,8 +342,9 @@ const noDollar = (name, text) => {
   // and its Auction Settlement echo per bid). Since ui-jobs 250 (`9301aba`)
   // the row is a group frame (lib/group-rows.mjs): its header is named "5
   // auction slices, 7 Apr 2025 to 8 Apr 2025: sold 2 WETH, raised 2,435 ZCHF",
-  // its text the spine's two sums and "Auction 5" (the count a chip since
-  // ui-jobs 331), and its ⋮ "Show 10
+  // its text the spine's two sums and "Auction" with the count chip 5 among
+  // the number column's figures (the range's ends either side of the count,
+  // "Auction 19 5 10"), and its ⋮ "Show 10
   // grouped events" opens the members. Pinned from the live page; the auction
   // closed in Apr 2025, so its sums (the five slices above added up) cannot move.
   const runFrame = page.locator(CLOSED_GROUP, {
@@ -354,13 +355,19 @@ const noDollar = (name, text) => {
     runCount === 1 ? ((await runFrame.locator(HEADER_IN_GROUP).first().getAttribute("aria-label")) ?? "") : "";
   const runText = runCount === 1 ? (await runFrame.innerText()).replace(/\s+/g, " ").trim() : "";
   const rowsCollapsed = await page.locator("[data-event-id]").count();
+  /** The figures after "Auction" in the run header's text, read whatever
+   *  range ends sit beside the count. */
+  const auctionNumbers = (text) => {
+    const m = /(?:^|\s)(?:2 2\.4K|2\.4K 2) Auction((?:\s\d+)+)(?=\s|$)/.exec(text);
+    return m ? m[1].trim().split(/\s+/) : [];
+  };
   check(
     "auction run card collapses the settlement echoes",
     runCount === 1 &&
       /: sold 2 WETH, raised 2,435 ZCHF$/.test(runLabel) &&
-      // The header's text since ui-jobs 331: the bracket numbers, then the
-      // spine's two sums in either order, then the count chip.
-      /(^|\s)(2 2\.4K|2\.4K 2) Auction 5\b/.test(runText) &&
+      // The header's text: the spine's two sums in either order, then
+      // "Auction" and the number column, which holds the count chip 5.
+      auctionNumbers(runText).includes("5") &&
       !/Auction settled/.test(t) &&
       rowsCollapsed === 9,
     `${runCount} run row(s), label "${runLabel}", text "${runText}", ${rowsCollapsed} event rows at rest (19 events, 10 of them inside the run)`,

@@ -15,6 +15,7 @@
 
 import { chromium } from "playwright";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { bypassHeaders } from "./lib/host.mjs";
 const BASE = process.env.BASE || "http://localhost:3000";
 // The event card is the row `[data-event-id]` and its spine is the `.spine-cell` (the shared spine row).
 const CARD = "[data-event-id]";
@@ -82,7 +83,7 @@ if (selected.length && selected.length === paused.length) {
 let pass = 0,
   fail = 0;
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1440, height: 1100 } });
 let totalCards = 0,
   totalBlank = 0,
   totalGlyph = 0,
