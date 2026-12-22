@@ -948,7 +948,7 @@ export function CombinedFlows({
                   className="flex min-h-8 items-center text-sm font-semibold text-rb-500 pointer-coarse:min-h-11"
                   data-flow-events-label=""
                 >
-                  Events{!compact && " with figures and charts"}
+                  Events{!compact && " and charts"}
                 </h3>
                 {viewToggle?.(
                   compact ? (

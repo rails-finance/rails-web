@@ -100,7 +100,7 @@ export function LifetimeFlowsSkeleton({
       {/* The events heading and the button beside it. */}
       <div className="flex h-8 items-start justify-between gap-3 pointer-coarse:h-11">
         <div className="flex h-8 items-center gap-3 pointer-coarse:h-11">
-          <div className={`${BLOCK} h-2 ${compact ? "w-11" : "w-44"}`} />
+          <div className={`${BLOCK} h-2 ${compact ? "w-11" : "w-28"}`} />
           <div className={`${BLOCK} h-8 pointer-coarse:h-11 ${compact ? "w-36" : "w-16"}`} />
         </div>
         <div className={`${BLOCK} size-7 rounded-full`} />
