@@ -96,6 +96,8 @@ export interface ChainTruthListingProps<T, F extends BaseListFilters = BaseListF
   pagination?: ChainTruthListingPagination;
   /** Render one row's card body (wrapped in the row Link by the scaffold). */
   renderCard: (item: T) => ReactNode;
+  /** The rows drawn as one table, in place of the column of cards. */
+  renderRows?: (items: T[]) => ReactNode;
   /** Destination route for a row. */
   hrefFor: (item: T) => string;
   /** Stable React key for a row. */
@@ -167,6 +169,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
   viewKey,
   pagination,
   renderCard,
+  renderRows,
   hrefFor,
   keyFor,
   noun,
@@ -282,7 +285,11 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
               {/* The band about the rows — inside the dimmed column with them,
                 outside the keyed div below so it does not replay the fade. */}
               {items.length > 0 && above}
-              {items.length > 0 ? (
+              {items.length > 0 && renderRows ? (
+                <div key={viewKey ?? "list"} className={animateEntrance ? "ct-row" : undefined}>
+                  {renderRows(items)}
+                </div>
+              ) : items.length > 0 ? (
                 // Keyed by `viewKey`: a facet/sort/page change swaps the key, React
                 // re-mounts the column, and the fresh mount replays the CSS entrance
                 // fade (`.ct-row`). Search text is excluded from the key upstream,

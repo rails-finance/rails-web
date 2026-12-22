@@ -6,8 +6,9 @@
 
 import { aaveV3CountLine } from "@/lib/aave-v3/listing-visibility";
 import { type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
-import { fetchAaveV3Page, countAaveV3 } from "@/lib/aave-v3/list-fetch";
+import { fetchAaveV3Page, fetchAaveV3TablePage, countAaveV3 } from "@/lib/aave-v3/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
+import { AaveV3PositionsTable } from "@/components/protocol/aave-v3/aave-v3-positions-table";
 import { AaveV3ListingStamp } from "@/components/protocol/aave-v3/aave-v3-listing-stamp";
 import {
   AaveV3PositionCard,
@@ -19,6 +20,7 @@ import {
   AAVE_V3_LIST_DEFAULTS,
   AAVE_V3_SORT_OPTIONS,
   AAVE_V3_ITEMS_PER_PAGE,
+  AAVE_V3_TABLE_ROWS,
   type AaveV3ListFilters,
 } from "@/lib/aave-v3/list-filter-dimensions";
 
@@ -28,6 +30,8 @@ export interface AaveV3ListingProps {
   initialKey?: string;
   initialSearch?: string;
 }
+
+const hrefFor = (p: AaveV3PositionRow) => `/ethereum/aave-v3/${p.wallet}?market=${p.market}`;
 
 export function AaveV3Listing({ initialItems, initialTotal, initialKey, initialSearch }: AaveV3ListingProps) {
   return (
@@ -44,7 +48,12 @@ export function AaveV3Listing({ initialItems, initialTotal, initialKey, initialS
       sortOptions={AAVE_V3_SORT_OPTIONS}
       searchPlaceholder="Wallet address or ENS"
       renderCard={(p) => <AaveV3PositionCard v={viewFromSummary(p)} notCollateral={notCollateralOf(p)} />}
-      hrefFor={(p) => `/ethereum/aave-v3/${p.wallet}?market=${p.market}`}
+      hrefFor={hrefFor}
+      table={{
+        itemsPerPage: AAVE_V3_TABLE_ROWS,
+        fetchPage: (filters, page) => fetchAaveV3TablePage(filters, page),
+        renderRows: (items) => <AaveV3PositionsTable rows={items} hrefFor={hrefFor} />,
+      }}
       keyFor={(p) => `${p.wallet}|${p.market}`}
       // The rows are the hourly refresh's: the stamp states it (ui-jobs 806).
       stamp={<AaveV3ListingStamp />}

@@ -163,6 +163,8 @@ export interface FetchAaveV3PositionsParams {
   borrowAssets?: string[];
   sortBy?: AaveV3PositionSort;
   sortOrder?: "asc" | "desc";
+  /** Token amounts alone, with no oracle price or collateral split. */
+  amountsOnly?: boolean;
   limit?: number;
   offset?: number;
   baseUrl?: string;
@@ -195,6 +197,7 @@ export async function fetchAaveV3Positions(p: FetchAaveV3PositionsParams): Promi
   if (p.borrowAssets && p.borrowAssets.length > 0) qs.set("borrowAssets", p.borrowAssets.join(","));
   if (p.sortBy) qs.set("sortBy", p.sortBy);
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
+  if (p.amountsOnly) qs.set("amounts", "only");
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
 

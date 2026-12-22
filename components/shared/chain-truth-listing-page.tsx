@@ -17,6 +17,7 @@
 // server strategy — pagination. There is exactly ONE copy of this wiring, so the
 // facets, sort and search can't drift or go missing per protocol.
 
+import { isTableLayout, layoutKey } from "@/lib/shared/listing-layout";
 import { listingSearchNote } from "@/lib/shared/listing-search";
 import { useEnsSearchMiss } from "@/components/shared/use-ens-search-miss";
 import { useEnsOwner } from "@/components/shared/use-ens-owner";
@@ -126,6 +127,15 @@ export function serverStrategy<T, F extends BaseListFilters, Ext = undefined>(
   return { kind: "server", ...s };
 }
 
+/** The listing drawn as one table (`?layout=table`), beside its cards. A table
+ *  row states less than a card, so it brings its own page size and a fetch that
+ *  asks for no more than the row draws. */
+export interface ListingTableView<T, F extends BaseListFilters> {
+  itemsPerPage: number;
+  fetchPage: (filters: F, page: number) => Promise<{ data: T[]; total: number }>;
+  renderRows: (items: T[]) => ReactNode;
+}
+
 export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = undefined> {
   /** Page heading, e.g. "SparkLend Positions" — or read from the selection,
    *  where the resting view lists a subset the heading should name. */
@@ -156,6 +166,9 @@ export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = 
   keyFor: (item: T) => string;
   /** How the data is filtered — memory (client-side) or server (paged). */
   strategy: ListingStrategy<T, F, Ext>;
+  /** Offer the listing as a table too, with a Cards / Table switch over the
+   *  toolbar. Server tier only. */
+  table?: ListingTableView<T, F>;
   /** SSR first paint: the rows the server rendered (memory = the full set; server
    *  = the page slice). When present, the client seeds from them instead of
    *  showing a skeleton + fetching. Omit for a pure client-fetch listing. */
@@ -235,6 +248,27 @@ export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = 
   focus?: false | { keysOf?: (item: T) => string[]; noun?: [string, string] };
 }
 
+/** Cards or Table, over the toolbar of a listing that offers both. */
+function LayoutSwitch({ table, onChange }: { table: boolean; onChange: (table: boolean) => void }) {
+  return (
+    <div className="mb-3 flex justify-end gap-1" role="group" aria-label="Layout" data-layout-switch="">
+      {[false, true].map((t) => (
+        <button
+          key={String(t)}
+          type="button"
+          aria-pressed={t === table}
+          onClick={() => t !== table && onChange(t)}
+          className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold focus-ring ${
+            t === table ? "bg-rb-200 text-foreground dark:bg-white/8" : "text-rb-500 hover:text-foreground"
+          }`}
+        >
+          {t ? "Table" : "Cards"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The chain a listing's route sits on: its explorer's, else its first segment's. */
 function chainOfBase(basePath: string): number | null {
   const entry = protocolForPathname(basePath);
@@ -256,7 +290,8 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   renderCard,
   hrefFor,
   keyFor,
-  strategy,
+  strategy: givenStrategy,
+  table,
   initialItems,
   initialTotal,
   initialKey,
@@ -279,6 +314,11 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
 }: ChainTruthListingPageProps<T, F, Ext>) {
   const walletSearch = featureOn(walletSearchFeature);
   const searchParams = useUrlSearchParams(initialSearch ?? "");
+  const asTable = table != null && givenStrategy.kind === "server" && isTableLayout(searchParams);
+  const strategy: ListingStrategy<T, F, Ext> =
+    asTable && givenStrategy.kind === "server"
+      ? { ...givenStrategy, itemsPerPage: table.itemsPerPage, fetchPage: table.fetchPage }
+      : givenStrategy;
 
   // The strategy object is rebuilt each render at the call site; keep a ref so the
   // fetch effects can read the latest without churning on its identity.
@@ -414,7 +454,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     if (strategyRef.current.kind !== "server") return;
     if (skipFirstServerFetch.current) {
       skipFirstServerFetch.current = false;
-      if (initialKey != null && listKey(dims, filters, defaults, page) === initialKey) return;
+      if (initialKey != null && layoutKey(listKey(dims, filters, defaults, page), asTable) === initialKey) return;
     }
     let cancelled = false;
     setRefreshing(true);
@@ -425,7 +465,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
         if (cancelled) return;
         setFetched(res.data);
         setTotal(res.total);
-        setServerViewKey(listKey(dims, filters, defaults, page));
+        setServerViewKey(layoutKey(listKey(dims, filters, defaults, page), asTable));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -441,11 +481,11 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     return () => {
       cancelled = true;
     };
-  }, [strategy.kind, filters, page, retryTick]);
+  }, [strategy.kind, filters, page, retryTick, asTable]);
 
   const router = useRouter();
   const pushFilters = useCallback(
-    (next: F, nextPage: number) => {
+    (next: F, nextPage: number, tableNext: boolean = asTable) => {
       // A wallet named in the search opens the wallet page.
       const wallet = walletSearchHref(walletSearch, next.q, !protocolForHref(basePath)?.unlaunched);
       if (wallet) {
@@ -456,6 +496,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       }
       const qs = encodeListFilters(dims, next, defaults);
       if (nextPage > 1) qs.set("page", String(nextPage));
+      if (tableNext) qs.set("layout", "table");
       const s = qs.toString().replace(/%2C/gi, ",");
       const url = s ? `${basePath}?${s}` : basePath;
       // Update the URL on the CLIENT (History API) instead of router.push. The
@@ -473,7 +514,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       // pushState doesn't fire popstate; nudge useUrlSearchParams to re-read.
       notifyUrlChanged();
     },
-    [dims, defaults, basePath, walletSearch, router],
+    [dims, defaults, basePath, walletSearch, router, asTable],
   );
 
   // Reconcile seam (opt-in, server tier): once the external state resolves, drop
@@ -640,7 +681,16 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       <ChainTruthListing<T, F>
         title={typeof title === "function" ? title(filters) : title}
         protocol={directoryEntry}
-        headerExtra={headerExtra}
+        headerExtra={
+          table ? (
+            <>
+              {headerExtra}
+              <LayoutSwitch table={asTable} onChange={(t) => pushFilters(filters, 1, t)} />
+            </>
+          ) : (
+            headerExtra
+          )
+        }
         stamp={stamp}
         above={above}
         below={renderBelow?.(filters)}
@@ -662,6 +712,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
         pagination={pagination}
         error={error != null ? errorNode : undefined}
         renderCard={renderCard}
+        renderRows={asTable ? table.renderRows : undefined}
         hrefFor={hrefFor}
         keyFor={keyFor}
         noun={noun}

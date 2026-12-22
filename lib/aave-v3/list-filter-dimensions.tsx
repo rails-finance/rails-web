@@ -57,6 +57,8 @@ const AAVE_V3_TX_TOP = 100000;
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
 export const AAVE_V3_ITEMS_PER_PAGE = 20;
+/** The table's page: about the height of 20 cards. */
+export const AAVE_V3_TABLE_ROWS = 50;
 
 export interface AaveV3ListFilters extends BaseListFilters {
   /** One of open / closed / all, or [] for the resting choice (ui-jobs 805). */
