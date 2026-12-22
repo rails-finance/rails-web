@@ -232,8 +232,14 @@ const headerLayout = (card) =>
     !!flowsHead && !flowsHead.menu && !flowsHead.help,
     JSON.stringify(flowsHead),
   );
-  // A press before hydration is lost: pressed until the modal shows.
+  // The bars stand behind the panel's button, collapsed by default. A press
+  // before hydration is lost: each is pressed until what it opens shows.
   const howTo = page.locator('[data-flow-help="F16"] button').first();
+  const openView = page.locator('[data-flows-view-toggle="compact"]').first();
+  for (let i = 0; i < 10 && !(await howTo.isVisible()); i++) {
+    await openView.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
+  }
   const modalSel = '[role="dialog"][aria-label="How to read the bars"]';
   for (let i = 0; i < 10 && !(await page.locator(modalSel).isVisible()); i++) {
     await howTo.click({ timeout: 5000 }).catch(() => {});

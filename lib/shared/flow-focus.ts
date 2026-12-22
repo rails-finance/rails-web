@@ -667,8 +667,9 @@ export interface FlowFocusState {
   frozenDay: number | null;
   /** A card's "View on chart": the chart's cursor goes to that day's close
    *  and freezes there. The timeline is untouched. `free`: the cursor goes
-   *  there unfrozen (the chip's × while the timeline follows the chart). */
-  move: { ts: number; n: number; free?: boolean } | null;
+   *  there unfrozen (the chip's × while the timeline follows the chart).
+   *  `quiet`: an event was opened; a panel closed at its heading stays closed. */
+  move: { ts: number; n: number; free?: boolean; quiet?: boolean } | null;
   /** The cut applied to the timeline by "Sync to chart": the
    *  list holds every event up to `endTs` (that day's close), named `word`
    *  ("2 Sep '26"). Null where nothing is cut. Freezing or moving the chart

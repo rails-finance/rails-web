@@ -46,7 +46,7 @@ import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } f
 import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
 import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
-import { dayStamp, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
+import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
@@ -719,12 +719,19 @@ function EventCardView(props: EventCardProps) {
       row.style.removeProperty("--spine-end-at");
     };
   }, [endSlot]);
+  // The day the row states on the page's chart: the one its mark names, else
+  // the event's. Opening the row brings the chart's cursor to it.
+  const focus = useFlowFocus();
+  const chartDrawn = useFlowFocusState((s) => s.cursor != null);
+  const chartTs = isValidElement<FlowDayMarkProps>(dayMark) ? dayMark.props.ts : captionCtx?.ts;
+  const focusStore = focus?.model ? focus.store : null;
   // One toggle for every control. On a phone (read at click time) a timeline
   // row opens through the one open id, closing any other, and the tapped
   // segment holds its place on screen.
   const toggleDetail = useCallback(
     (anchor?: HTMLElement | null) => {
       const el = anchor ?? rowRef.current;
+      if (!showDetail && inTimeline && focusStore && chartTs != null) cursorToEvent(focusStore, chartTs);
       if (inTimeline && phoneOpen && isPhoneViewport()) {
         if (!showDetail) {
           if (el) phoneOpen.toggle(cardId, el);
@@ -738,7 +745,7 @@ function EventCardView(props: EventCardProps) {
       if (!next && phoneOpen?.openId === cardId && el) phoneOpen.toggle(cardId, el);
       if (next || localOpen) setLocal(next);
     },
-    [inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal],
+    [inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
   );
 
   // An event naming a token whose decimals did not load (the timeline provides
@@ -873,9 +880,6 @@ function EventCardView(props: EventCardProps) {
   const stampW = { number: "var(--col-num-w)", date: "var(--col-date-w)", tx: "var(--col-tx-w)" }[stamp];
   // "View on chart" in the ⋮, where the page ties its timeline to a chart
   // whose cursor is drawn: the day the row's mark names, else the event's.
-  const focus = useFlowFocus();
-  const chartDrawn = useFlowFocusState((s) => s.cursor != null);
-  const chartTs = isValidElement<FlowDayMarkProps>(dayMark) ? dayMark.props.ts : captionCtx?.ts;
   const chart =
     inTimeline && focus?.model && chartDrawn && chartTs != null
       ? {

@@ -26,7 +26,9 @@
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { FlowsCompactContext } from "@/components/shared/lifetime-flows-combined";
+import { useFlowsView } from "@/components/shared/lifetime-flows-panel";
 import { useParams } from "next/navigation";
 import { aaveV4Explorer } from "@/lib/aave-v4/explorer";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -1052,6 +1054,8 @@ function AaveV4SpokeFlowsBlock({
   // scrubber reports it: "none" hides the panel, "price" is drawn by the
   // scrubber.
   const [life, setLife] = useState<FlowsLife>("full");
+  const flowsBodyId = useId();
+  const flowsView = useFlowsView(flowsBodyId);
   // The series is still on its way: the panel holds its settled shape in the
   // loading skeleton.
   const flowsPending = flowSeriesEnabled && flowSeries == null && !flowsFailed;
@@ -1087,19 +1091,21 @@ function AaveV4SpokeFlowsBlock({
           <div className="space-y-3">
             <div className="flex min-h-[28px] items-center">{title}</div>
             {shape === "scrubber" && flowTimeline != null ? (
-              <div className="mt-2">
+              <div id={flowsBodyId} className="mt-2">
                 <FlowsKeyContext.Provider value={setFlowsKey}>
                   <FlowsLifeContext.Provider value={setLife}>
-                    <LifetimeFlowsScrubber
-                      timeline={flowTimeline}
-                      series={{ path: "/api/aave-v4/flows/series", params: { wallet, spoke: spokeName } }}
-                    />
+                    <FlowsCompactContext.Provider value={flowsView}>
+                      <LifetimeFlowsScrubber
+                        timeline={flowTimeline}
+                        series={{ path: "/api/aave-v4/flows/series", params: { wallet, spoke: spokeName } }}
+                      />
+                    </FlowsCompactContext.Provider>
                   </FlowsLifeContext.Provider>
                 </FlowsKeyContext.Provider>
               </div>
             ) : shape === "pending" ? (
               <div data-flows-read="pending">
-                <LifetimeFlowsSkeleton viewToggle={false} />
+                <LifetimeFlowsSkeleton compact={flowsView.compact} />
               </div>
             ) : shape === "failed" ? (
               <p
@@ -1110,7 +1116,7 @@ function AaveV4SpokeFlowsBlock({
               </p>
             ) : null}
 
-            {flowTimeline != null && <AgainstHoldingLine result={holding} />}
+            {flowTimeline != null && !(flowsView.compact && life === "full") && <AgainstHoldingLine result={holding} />}
 
             {/* The panel's info area: the (i) Explanation, the lifetime totals
               narrated with their figures. */}

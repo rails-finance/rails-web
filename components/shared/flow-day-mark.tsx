@@ -35,6 +35,15 @@ export function viewOnChart(store: NonNullable<ReturnType<typeof useFlowFocus>>[
   el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
 }
 
+/** An event opened on the timeline: the chart's cursor goes to that day's
+ *  close and holds there, and the page stays where it is. While the timeline
+ *  follows the chart a cursor move would cut the list, so nothing moves. */
+export function cursorToEvent(store: NonNullable<ReturnType<typeof useFlowFocus>>["store"], tsSec: number): void {
+  const { cursor, follow, move } = store.get();
+  if (!cursor || follow) return;
+  store.set({ move: { ts: tsSec, n: (move?.n ?? 0) + 1, quiet: true } });
+}
+
 export type FlowDayMarkProps = { ts: number; flash?: boolean };
 
 /** The day's hook on the row that opens it; it draws nothing, the row's stamp
