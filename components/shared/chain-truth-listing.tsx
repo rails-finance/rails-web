@@ -76,7 +76,23 @@ export interface ChainTruthListingPagination {
   countNote?: string;
 }
 
-export interface ChainTruthListingProps<T, F extends BaseListFilters = BaseListFilters> {
+/** How a listing draws its rows: a column of cards, or one table. */
+export type ListingRowsAs<T> =
+  | {
+      /** One row's card body (wrapped in the row Link by the scaffold). */
+      renderCard: (item: T) => ReactNode;
+      renderRows?: never;
+    }
+  | {
+      /** The page's rows as one table. */
+      renderRows: (items: T[]) => ReactNode;
+      renderCard?: never;
+    };
+
+export type ChainTruthListingProps<T, F extends BaseListFilters = BaseListFilters> = ChainTruthListingBase<T, F> &
+  ListingRowsAs<T>;
+
+interface ChainTruthListingBase<T, F extends BaseListFilters = BaseListFilters> {
   /** Page heading, e.g. "Morpho Blue Positions". */
   title: string;
   /** The position rows to render. */
@@ -94,11 +110,6 @@ export interface ChainTruthListingProps<T, F extends BaseListFilters = BaseListF
   viewKey?: string;
   /** Server-side pagination. Omit for the in-memory tier (renders every item). */
   pagination?: ChainTruthListingPagination;
-  /** Render one row's card body (wrapped in the row Link by the scaffold).
-   *  Omit where `renderRows` draws the page. */
-  renderCard?: (item: T) => ReactNode;
-  /** The rows drawn as one table, in place of the column of cards. */
-  renderRows?: (items: T[]) => ReactNode;
   /** Destination route for a row. */
   hrefFor: (item: T) => string;
   /** Stable React key for a row. */

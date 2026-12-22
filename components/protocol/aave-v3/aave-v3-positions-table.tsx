@@ -2,8 +2,8 @@
 
 // The Aave V3 listing's rows as one table, in the house table
 // (rails-ops reference/app-anatomy.md, region D). A row states only what the
-// index stores: whose position it is, what it supplies and owes, its state and
-// when it last moved. The dollars are the ones the sort ranks by, valued at the
+// index stores: whose position it is, what it supplies and owes, its status
+// and when it last moved. The dollars are the ones the sort ranks by, valued at the
 // last refresh and marked ≈ (rails-ops decisions/0041). "Supplied" is every
 // supply, whether or not it backs the borrowing: which of them do is a chain
 // read, made on the position page.
@@ -27,13 +27,14 @@ import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { MountedAge } from "@/components/shared/mounted-age";
 import { StatusDot, type DotTone } from "@/components/shared/status-dot";
 import { useEnsName } from "@/lib/ens/use-ens-names";
+import { markNavStart } from "@/lib/perf/settle-marks";
 import { formatTinyNonZero, formatUnitsExact, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 
-const STATE: Record<AaveV3PositionRow["status"], { word: string; tone: DotTone }> = {
+const STATUS: Record<AaveV3PositionRow["status"], { word: string; tone: DotTone }> = {
   open: { word: "Open", tone: "open" },
   closed: { word: "Closed", tone: "muted" },
   liquidated: { word: "Liquidated", tone: "danger" },
-  unread: { word: "Not read", tone: "muted" },
+  unread: { word: "Not loaded", tone: "muted" },
 };
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 4 });
@@ -53,7 +54,7 @@ const usdCompact = new Intl.NumberFormat("en-US", {
 /** A stored dollar value: under a dollar "<$1", and "—" where the holding has no price. */
 const usdText = (n: number | null | undefined): string => {
   if (n == null) return "—";
-  return n < 1 ? "<$1" : `≈${usdCompact.format(n)}`;
+  return n < 1 ? "<$1" : `≈\u00a0${usdCompact.format(n)}`;
 };
 
 /** One side of a position: its icons, the amount where it is one asset and the
@@ -112,12 +113,13 @@ function Side({
 function Owner({ row, href }: { row: AaveV3PositionRow; href: string }) {
   const name = useEnsName(row.wallet);
   const market = ETHEREUM_CARD_DEPLOYMENT.marketLabel(row.market);
-  const state = STATE[row.status];
+  const status = STATUS[row.status];
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Facehash address={row.wallet} size={20} />
       <DataTableRowLink
         href={href}
+        prefetch={null}
         title={name ? `${name} · ${row.wallet}` : row.wallet}
         className="min-w-0 truncate"
         data-wallet-label={name ? "name" : "address"}
@@ -125,10 +127,10 @@ function Owner({ row, href }: { row: AaveV3PositionRow; href: string }) {
         {name ?? <span className="font-mono text-[13px]">{`${row.wallet.slice(0, 6)}…${row.wallet.slice(-4)}`}</span>}
       </DataTableRowLink>
       {market && <span className={`${DATA_TABLE_PILL} shrink-0 px-1.5 py-0.5 text-[11px]`}>{market}</span>}
-      {/* On a phone the state and the age close the first line, in place of their cells. */}
+      {/* On a phone the status and the age close the first line, in place of their cells. */}
       <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 sm:hidden">
-        <StatusDot tone={state.tone} />
-        {row.status === "open" ? <span className="sr-only">Open</span> : state.word}
+        <StatusDot tone={status.tone} />
+        {row.status === "open" ? <span className="sr-only">Open</span> : status.word}
         <MountedAge from={row.lastActivityAt} short />
       </span>
     </span>
@@ -148,16 +150,21 @@ export function AaveV3PositionsTable({
         <DataTableHeader label="Position" />
         <DataTableHeader label="Supplied" />
         <DataTableHeader label="Debt" />
-        <DataTableHeader label="State" />
+        <DataTableHeader label="Status" />
         <DataTableHeader label="Last activity" align="right" />
       </DataTableHead>
       <DataTableBody>
         {rows.map((row) => {
           const href = hrefFor(row);
-          const state = STATE[row.status];
+          const status = STATUS[row.status];
           const changed = row.latestEventBlock != null && row.latestEventBlock > row.lastBlockNumber;
           return (
-            <DataTableRow key={`${row.wallet}|${row.market}`} href={href} data-position-row={row.wallet}>
+            <DataTableRow
+              key={`${row.wallet}|${row.market}`}
+              href={href}
+              data-position-row={row.wallet}
+              onClickCapture={() => markNavStart(href)}
+            >
               <DataTableCell rowHeader valign="middle" className="max-sm:pr-0!">
                 <Owner row={row} href={href} />
               </DataTableCell>
@@ -182,14 +189,14 @@ export function AaveV3PositionsTable({
                   side="debt"
                 />
               </DataTableCell>
-              <DataTableCell label="State" valign="middle" data-col="state" className="max-sm:hidden!">
+              <DataTableCell label="Status" valign="middle" data-col="status" className="max-sm:hidden!">
                 <span
                   className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                  data-card-status-dot={state.tone}
-                  title={state.word}
+                  data-card-status-dot={status.tone}
+                  title={status.word}
                 >
-                  <StatusDot tone={state.tone} />
-                  {state.word}
+                  <StatusDot tone={status.tone} />
+                  {status.word}
                 </span>
               </DataTableCell>
               <DataTableCell

@@ -240,7 +240,8 @@ export function aaveV3FiltersToFetchParams(filters: AaveV3ListFilters, page: num
   };
 }
 
-/** The Ethereum listing's page: the table's rows, their token amounts alone. */
+/** The fetch params of one page of the Ethereum listing's table. It asks for no
+ *  oracle price and no collateral split. */
 export function aaveV3TableParams(filters: AaveV3ListFilters, page: number): FetchAaveV3PositionsParams {
   return {
     ...aaveV3FiltersToFetchParams(filters, page),

@@ -168,7 +168,7 @@ export interface FetchAaveV3PositionsParams {
   borrowAssets?: string[];
   sortBy?: AaveV3PositionSort;
   sortOrder?: "asc" | "desc";
-  /** Token amounts alone, with no oracle price or collateral split. */
+  /** No oracle price or collateral split is read (the listing's table). */
   amountsOnly?: boolean;
   limit?: number;
   offset?: number;

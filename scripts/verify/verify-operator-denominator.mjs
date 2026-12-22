@@ -143,7 +143,8 @@ const COUNT_BULLET = /\brecords?\b|\brecorded\b/;
 
 const SHOW = '[aria-label^="Show"][aria-label$="explanation"]';
 const HIDE = '[aria-label^="Hide"][aria-label$="explanation"]';
-const ROW = 'a[class~="group/listing-row"]';
+// A card's link, or a listing table's (`a[data-row-link]`).
+const ROW = 'a[class~="group/listing-row"], [data-positions-table] a[data-row-link]';
 // How many listed positions to try before giving up on a protocol. Third-party
 // action is genuinely rare on some explorers — measured on /ethereum/spark,
 // exactly one of the first twenty listed positions carries any — so the walk

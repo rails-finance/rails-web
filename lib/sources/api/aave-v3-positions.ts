@@ -135,8 +135,7 @@ function dominant(cs: Candidate[]): Candidate | null {
 export async function buildAaveV3PositionRows(
   raw: RawV3WalletRow[],
   deployment: AaveV3ListingDeployment = ETHEREUM_DEPLOYMENT,
-  /** Amounts alone: no oracle price and no collateral split, so the rows wait
-   *  on no chain read (the listing's table). */
+  /** No oracle price or collateral split is read (the listing's table). */
   amountsOnly = false,
 ): Promise<AaveV3PositionRow[]> {
   // One cached multicall over every referenced reserve address — including the

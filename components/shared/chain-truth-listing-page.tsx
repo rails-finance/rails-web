@@ -27,7 +27,7 @@ import { walletSearchHref } from "@/lib/wallet/wallet-filters";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChainTruthListing, ListingUnavailable } from "@/components/shared/chain-truth-listing";
+import { ChainTruthListing, ListingUnavailable, type ListingRowsAs } from "@/components/shared/chain-truth-listing";
 import type { SortOption } from "@/components/shared/filter-bar/sort-control";
 import {
   applyListFilter,
@@ -126,7 +126,10 @@ export function serverStrategy<T, F extends BaseListFilters, Ext = undefined>(
   return { kind: "server", ...s };
 }
 
-export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = undefined> {
+export type ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = undefined> = ListingPageBase<T, F, Ext> &
+  ListingRowsAs<T>;
+
+interface ListingPageBase<T, F extends BaseListFilters, Ext = undefined> {
   /** Page heading, e.g. "SparkLend Positions" — or read from the selection,
    *  where the resting view lists a subset the heading should name. */
   title: string | ((filters: F) => string);
@@ -151,10 +154,6 @@ export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = 
    *  searches its own rows only so far, `{ none }` where the surface has
    *  none by design (row 3.80), each with why. */
   walletSearch: Feature<string>;
-  /** One row as a card. Omit where `renderRows` draws the page. */
-  renderCard?: (item: T) => ReactNode;
-  /** The page's rows as one table, in place of a column of cards. */
-  renderRows?: (items: T[]) => ReactNode;
   hrefFor: (item: T) => string;
   keyFor: (item: T) => string;
   /** How the data is filtered — memory (client-side) or server (paged). */
@@ -665,8 +664,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
         viewKey={viewKey}
         pagination={pagination}
         error={error != null ? errorNode : undefined}
-        renderCard={renderCard}
-        renderRows={renderRows}
+        {...(renderRows ? { renderRows } : { renderCard })}
         hrefFor={hrefFor}
         keyFor={keyFor}
         noun={noun}
