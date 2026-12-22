@@ -1680,7 +1680,7 @@ templates:
     title: |-
       Redemption
     when: |-
-      redeemCollateral, or a zombie trove's adjustZombieTrove / adjustUnredeemableZombieTrove
+      redeemCollateral
     L5: redemption
     variants:
       at_event: |-

@@ -117,8 +117,6 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
     const showColl = ctx.operation === "closeTrove" || Math.abs(collOp) >= 0.01 || !ctx.troveOperation;
     const isActiveOp = ![
       "redeemCollateral",
-      "adjustZombieTrove",
-      "adjustUnredeemableZombieTrove",
       "liquidate",
       "applyPendingDebt",
       "adjustTroveInterestRate",

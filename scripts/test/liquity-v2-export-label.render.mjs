@@ -38,7 +38,6 @@ const ROWS = {
   removeFromBatch: v2("removeFromBatch", "Leave Batch"),
   transferTrove: v2("transferTrove", "Transfer Trove"),
   setBatchManagerAnnualInterestRate: v2("setBatchManagerAnnualInterestRate", "Update Batch Rate"),
-  adjustZombieTrove: v2("adjustZombieTrove", "Adjust Zombie Trove"),
 };
 
 const fork = {
