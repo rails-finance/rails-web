@@ -271,6 +271,11 @@
   --spine-flank-l: 8rem;
   /* The right flank's fixed width. */
   --spine-flank-r: 8rem;
+  /* A flank row's line from the spine's curve to its icon, and the gap from
+     the icon to its figure (spine-column.tsx `PILL_STUB`, `FLANK_GAP`): the
+     spread opens on wide screens. */
+  --flank-stub: 1rem;
+  --flank-gap: 0.25rem;
   /* One text size across a timeline row: the flank amounts,
      the date, transaction and number columns. */
   --row-text: 13px;
@@ -763,11 +768,12 @@ body {
     height: calc(var(--spine-end-disc) + 1rem);
   }
   /* With the row closed it stands in its fixed slot (`--spine-end-slot`),
-     and the row keeps the room for it. */
+     and the row keeps the room for it. Placed in the row's grid, its
+     containing block is the grid area, already inside the row's padding. */
   .spine-end.spine-end-slot {
     position: absolute;
-    left: var(--card-pad);
-    right: var(--card-pad);
+    left: 0;
+    right: 0;
     top: calc(var(--node-y) + var(--spine-end-at, var(--spine-end-slot)));
     height: var(--spine-end-disc);
   }
@@ -776,7 +782,10 @@ body {
       var(--node-y) + var(--spine-end-at, var(--spine-end-slot)) + var(--spine-end-disc) + var(--card-pad)
     );
   }
+  /* On the line's centre: the node's 1px anchor and its half pixel
+     (spine-line.tsx). */
   .spine-end > span.spine-disc {
+    margin-left: 0.5px;
     width: var(--spine-end-disc);
     height: var(--spine-end-disc);
     background-color: oklch(var(--spine-disc-l) var(--spine-band-c) var(--brand-hue, 0));
@@ -3150,6 +3159,14 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
 }
 
+/* The flanks' wide spread (`--flank-stub`, `--flank-gap`) from 1280px. */
+@media (min-width: 80rem) {
+  :root {
+    --flank-stub: 1.5rem;
+    --flank-gap: 0.5rem;
+  }
+}
+
 /* The Trove page's mini timeline (MiniTimeline): its spine's sides cut to
    the amounts they hold, an amount on the left and a chip on the right, so
    its labels keep their room at 390px. */
@@ -3161,8 +3178,10 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 [data-first-view-lines] {
   --spine-flank-l: 6rem;
   /* The right flank's grid (spine-column.tsx, `FLANK_ICON_SLOT`): the stub,
-     the icon and notch slots, and a rate's pill. */
-  --spine-flank-r: 7.5rem;
+     the icon slot, the gap and a rate's pill, at the narrow spread. */
+  --spine-flank-r: 6.5rem;
+  --flank-stub: 1rem;
+  --flank-gap: 0.25rem;
   /* The line's x in the list: the pill column's inset and the junction's
      half pixel. */
   --mini-spine-x: calc(var(--spine-flank-l) + var(--spine-inset) + 0.5px);
