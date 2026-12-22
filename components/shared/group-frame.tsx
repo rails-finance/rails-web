@@ -13,6 +13,7 @@ import {
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { GroupHideContext } from "@/components/shared/event-card-menu";
 import { useRowColumns } from "@/components/shared/event-number-pill";
+import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 
 // A group on the timeline (rails-ops decision 0039; standards/
@@ -246,6 +247,8 @@ export function GroupFrame({
   membersId?: string;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const { rowStamp } = useTimelineDisplay();
+  const stampIsNumber = rowStamp == null || rowStamp === "number";
   const showRef = useRef(show);
   showRef.current = show;
   useEffect(() => {
@@ -294,7 +297,7 @@ export function GroupFrame({
       <GroupHeadOpenContext.Provider value={state}>{closed}</GroupHeadOpenContext.Provider>
       <div className="group-pill-seat group-pill-foot">
         {pill(state)}
-        {!state && ends && ends[0] !== ends[1] && (
+        {!state && stampIsNumber && ends && ends[0] !== ends[1] && (
           <span className="group-num-lo">
             <GroupEndNumber n={ends[0]} at="lo" />
           </span>

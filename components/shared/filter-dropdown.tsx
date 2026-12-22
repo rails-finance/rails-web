@@ -88,6 +88,10 @@ export interface FilterOption {
   /** Draw a rule above this option, opening a group of its own (the Display
    *  menu's market-note items). */
   separatorBefore?: boolean;
+  /** One of an either/or group in a multi menu: the group's heading, drawn
+   *  above its first option. Each draws a radio mark; the caller's `onToggle`
+   *  makes the choice. */
+  choice?: string;
   /** The umbrella type this option is a leg of (ui-jobs 735): the pill
    *  editors nest it under a row that ticks every leg at once. */
   parent?: { key: string; label: string; count?: number };
@@ -369,7 +373,7 @@ export function FilterDropdown({
         {searchable && (
           <OptionSearchInput value={query} onChange={setQuery} autoFocus={!isPhone} onEscape={() => setOpen(false)} />
         )}
-        {shownOptions.map((opt) => {
+        {shownOptions.map((opt, i) => {
           const checked = minimal
             ? selectedSet.has(opt.key)
             : multi
@@ -380,17 +384,30 @@ export function FilterDropdown({
               {opt.separatorBefore && !narrowed && (
                 <div role="separator" className="my-1 mx-3 border-t border-rb-300 dark:border-rb-700" />
               )}
+              {opt.choice && shownOptions[i - 1]?.choice !== opt.choice && (
+                <div className="px-4 pb-1 pt-2 text-xs text-rb-500">{opt.choice}</div>
+              )}
               <button
                 onClick={() => {
                   if (!opt.disabled) handleItemClick(opt.key);
                 }}
+                aria-pressed={opt.choice ? checked : undefined}
                 aria-disabled={opt.disabled || undefined}
                 title={opt.title}
                 className={`overlay-item ${opt.disabled ? "opacity-50 cursor-not-allowed" : ""} ${
                   !multi && checked ? "overlay-item-active text-foreground" : opt.demoted && !checked ? "" : ""
                 }`}
               >
-                {multi && (
+                {multi && opt.choice && (
+                  <span
+                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                      checked ? "border-rb-500" : "border-rb-400 dark:border-rb-600"
+                    }`}
+                  >
+                    {checked && <span className="h-2.5 w-2.5 rounded-full bg-rb-500" />}
+                  </span>
+                )}
+                {multi && !opt.choice && (
                   <span
                     className={`inline-flex items-center justify-center w-5 h-5 rounded-full transition-colors shrink-0 ${
                       checked ? "bg-rb-500" : "border-2 border-rb-400 dark:border-rb-600"

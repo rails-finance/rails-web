@@ -57,17 +57,17 @@ const store = createFlowFocusStore();
 store.set({ cursor: { ts: 1_760_000_000 } });
 const focus = { store, model: { addresses: {} }, events: [] };
 const ts = 1_765_000_000;
-const mark = (showEventTimes) =>
+const mark = (rowStamp) =>
   renderToString(
     h(
       FlowFocusContext.Provider,
       { value: focus },
       h(
         TimelineDisplayContext.Provider,
-        { value: { showEventTimes } },
+        { value: { rowStamp } },
         h(EventHeadContext.Provider, { value: { chevron: null, columns: true } }, h(FlowDayMark, { ts })),
       ),
     ),
   );
 
-process.stdout.write(JSON.stringify({ runs, dayMark: { on: mark(true), off: mark(false) } }));
+process.stdout.write(JSON.stringify({ runs, dayMark: { on: mark("date"), off: mark(null) } }));

@@ -87,11 +87,11 @@ for (const name of Object.keys(before)) {
 
 for (const c of CHAINS) {
   const { name: explorer, host } = EXPLORER[c];
-  test(`the row's transaction column names the transaction and the explorer, the whole hash in its name: ${c}`, () => {
+  test(`the row's transaction stamp is a copy button holding the whole hash, and links nowhere: ${c}`, () => {
     const html = after[`txHash-${c}`];
-    const a = linked(html, `${TX}: Transaction 0x5c50…2060, View on ${explorer}`);
-    external(a, `${host}/tx/${TX}`);
-    assert.match(a, new RegExp(`data-event-tx-hash="${TX}"`));
+    assert.match(html, new RegExp(`<button [^>]*aria-label="Copy transaction hash ${TX}"`));
+    assert.match(html, new RegExp(`data-event-tx-hash="${TX}"`));
+    assert.doesNotMatch(html, /<a\b/);
   });
 
   test(`a block stamp names the block and the explorer: ${c}`, () => {

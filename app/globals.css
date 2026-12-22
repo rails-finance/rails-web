@@ -253,13 +253,14 @@
   --spine-end-slot: 6.5rem;
 
   /* The row's columns at its right end (event-card.tsx): the
-     ⋮ and chevron's room from the head's right edge, then the number column,
-     and the date and transaction columns Display switches on (from 640px),
-     a gap between each. */
+     ⋮ and chevron's room from the head's right edge, then the row's stamp,
+     as wide as what Display puts there (the number, the date and time, or
+     the transaction with its copy mark), and an opened row's date a gap
+     left of it. */
   --row-tools-w: 72px;
   --col-num-w: 3rem;
-  --col-tx-w: 6rem;
-  --col-date-w: 6.5rem;
+  --col-tx-w: 7rem;
+  --col-date-w: 7rem;
   --col-gap: 0.75rem;
 
   /* The spine's x from 640px, from the row's inner left edge:
@@ -801,20 +802,14 @@ body {
     width: 2.75rem;
     justify-content: center;
   }
-  /* The date and transaction columns (event-card.tsx), from 640px. */
+  /* An opened row's date beside its stamp (event-card.tsx), from 640px. */
   .spine-cols {
     display: none;
   }
-  .spine-col-date,
-  .spine-col-tx {
+  .spine-col-date {
     display: flex;
     justify-content: flex-end;
-  }
-  .spine-col-date {
     width: var(--col-date-w);
-  }
-  .spine-col-tx {
-    width: var(--col-tx-w);
   }
   /* The group's pill on the list's line (group-frame.tsx): a seat across
      the row's inner width, the pill centred on the line's x
@@ -926,11 +921,11 @@ body {
       right: 0;
       top: calc(var(--node-y) - 10px);
     }
-    /* The date is wider than the number column: it ends at the column's
+    /* The date or the hash is wider than the number column: it ends at the column's
        right edge and runs left, inside the row, its foot 3px under the top
        of the node, above a right flank value centred on the node's line
        (20px tall at most), so the two never meet. */
-    .spine-num:has([data-spine-phone-date]) {
+    .spine-num:has([data-spine-wide-stamp]) {
       justify-content: flex-end;
       top: calc(var(--node-y) + 3px);
       transform: translateY(-100%);
@@ -1019,11 +1014,11 @@ body {
     .spine-end > span {
       left: var(--spine-node-x);
     }
-    /* The number column, right-aligned before the ⋮, on the head's 24px
-       line; the date and transaction columns left of it. */
+    /* The row's stamp, right-aligned before the ⋮, on the head's 24px
+       line; an opened row's date left of it. */
     .spine-num {
       right: calc(var(--card-pad) + var(--row-tools-w));
-      width: var(--col-num-w);
+      width: var(--col-stamp-w, var(--col-num-w));
       justify-content: flex-end;
       padding-right: 4px;
     }
@@ -1031,15 +1026,15 @@ body {
       height: 24px;
       align-items: center;
     }
-    /* The head keeps clear of the columns (event-card.tsx sets
-       `--row-cols-w` from the columns that are on). */
+    /* The head keeps clear of the stamp (event-card.tsx sets
+       `--row-cols-w` from the one Display chose). */
     .spine-head-pad {
       padding-right: var(--row-cols-w);
     }
     .spine-cols {
       position: absolute;
       top: 16px;
-      right: calc(var(--row-tools-w) + var(--col-num-w) + var(--col-gap));
+      right: calc(var(--row-tools-w) + var(--col-stamp-w, var(--col-num-w)) + var(--col-gap));
       display: flex;
       align-items: center;
       gap: var(--col-gap);

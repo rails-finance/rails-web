@@ -25,7 +25,7 @@ import { useMountedNow } from "@/hooks/useMountedNow";
 import {
   useTimelineDisplay,
   type TimelineDisplayKey,
-  type TimelineDisplayState,
+  type RowStamp,
 } from "@/components/shared/timeline-display-context";
 import { CARD_INSET_START, ctrlWaking, INPLACE_TEXT, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth, formatDuration } from "@/lib/date";
@@ -284,11 +284,13 @@ export const MARKET_NOTE_ITEMS: TimelineDisplayItem[] = [
   { key: "showMarketNotes", label: "Market notes", separatorBefore: true },
 ];
 
-/** "Date and time" and "Transaction hashes": the timeline row's date and
- *  transaction columns (event-card.tsx), which every family's
- *  row draws, so every preset carries them, in the columns' order. */
-export const EVENT_TIME_ITEM: TimelineDisplayItem = { key: "showEventTimes", label: "Date and time" };
-export const TX_HASH_ITEM: TimelineDisplayItem = { key: "showTxHashes", label: "Transaction hashes" };
+/** The row's stamp (event-card.tsx): one choice of three, at the top of every
+ *  family's Display menu. */
+const ROW_STAMP_OPTIONS: { key: RowStamp; label: string }[] = [
+  { key: "number", label: "Event number" },
+  { key: "date", label: "Date and time" },
+  { key: "tx", label: "Transaction hash" },
+];
 
 /** "Figures first": the default tab of every family's opened card
  *  (event-card.tsx, ui-jobs 370), so every preset carries it, last. */
@@ -297,9 +299,8 @@ export const FIGURES_FIRST_ITEM: TimelineDisplayItem = { key: "figuresFirst", la
 /** Display flags the chain-state timeline exposes: the ones with a render path
  *  on every family's cards (Morpho, MakerDAO, Aave V3 + Spark, the Liquity
  *  forks, Liquity V1, Polaris). USD and the spine's values always show, so
- *  Date and time, Transaction hashes and Figures first are the items. ChainTruthTimeline appends Collapse-runs
- *  whenever the page passes `runs`. */
-export const CHAIN_TRUTH_DISPLAY_ITEMS: TimelineDisplayItem[] = [EVENT_TIME_ITEM, TX_HASH_ITEM, FIGURES_FIRST_ITEM];
+ *  Figures first is the one switch, under the row's stamp. */
+export const CHAIN_TRUTH_DISPLAY_ITEMS: TimelineDisplayItem[] = [FIGURES_FIRST_ITEM];
 
 /** "Mark pETH account links" (ui-jobs 872): adds or removes the hairline
  *  border on a Polaris position's amounts that moved pETH or fpETH with the
@@ -310,17 +311,18 @@ export const PETH_ACCOUNT_LINKS_ITEM: TimelineDisplayItem = {
   label: "Mark pETH account links",
 };
 
-/** The shared display "eye" menu — one FilterDropdown over a chosen subset of
- *  the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
+/** The shared display "eye" menu — one FilterDropdown: the row's stamp, then a
+ *  chosen subset of the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
  *  copies; callers pass only the flags that have a render path on their cards. */
 export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] }) {
-  const display = useTimelineDisplay() as TimelineDisplayState & Record<string, boolean>;
-  const selected = new Set(items.filter((it) => display[it.key]).map((it) => it.key));
-  const options: FilterOption[] = items.map((it) => ({
-    key: it.key,
-    label: it.label,
-    separatorBefore: it.separatorBefore,
-  }));
+  const display = useTimelineDisplay();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const stamp: RowStamp = display.rowStamp ?? (phone ? "date" : "number");
+  const selected = new Set<string>([stamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
+  const options: FilterOption[] = [
+    ...ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" })),
+    ...items.map((it, i) => ({ key: it.key, label: it.label, separatorBefore: i === 0 || it.separatorBefore })),
+  ];
   return (
     <FilterDropdown
       label="Display"
@@ -335,7 +337,11 @@ export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] })
       align="right"
       variant="pill"
       triggerIcon={<DisplaySettingsIcon size={16} />}
-      onToggle={(key) => display.toggle(key as TimelineDisplayKey)}
+      onToggle={(key) => {
+        const chosen = ROW_STAMP_OPTIONS.find((o) => o.key === key);
+        if (chosen) display.setRowStamp(chosen.key);
+        else display.toggle(key as TimelineDisplayKey);
+      }}
     />
   );
 }
