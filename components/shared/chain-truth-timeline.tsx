@@ -1914,8 +1914,8 @@ function ChainTruthTimelineBody({
   const windowed = hasMore ? rows.slice(0, windowSize) : rows;
   const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
 
-  // Each drawn row stamps its own moment as `data-row-at`, which lets a
-  // check assert that every row of a loaded segment falls inside its month.
+  // Each drawn row stamps its moment as `data-row-at`; the hairline between
+  // rows hangs on it (the row divider in `app/globals.css`).
 
   // The date once per day (ui-jobs 250, open for Miles's ruling): a row's
   // time slot carries the date when the row drawn above it is on another UTC
