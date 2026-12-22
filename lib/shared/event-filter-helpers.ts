@@ -424,8 +424,6 @@ const LIQUITY_OP_LABELS: Record<string, string> = {
   // The owner's claimCollateral(): a liquidation's surplus paid out of the
   // CollSurplusPool (a row the page adds from the chain read, not the index).
   claimCollateral: "Claim collateral",
-  adjustZombieTrove: "Redeemed",
-  adjustUnredeemableZombieTrove: "Redeemed",
   setInterestBatchManager: "Delegate",
   removeFromBatch: "Leave delegate",
   transferTrove: "Transfer",

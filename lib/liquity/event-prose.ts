@@ -159,8 +159,6 @@ export const explanationRuns = PROSE.explanationRuns;
 
 // ── L1 ───────────────────────────────────────────────────────────────────────
 
-const REDEMPTION_OPS = new Set(["redeemCollateral", "adjustZombieTrove", "adjustUnredeemableZombieTrove"]);
-
 /** The header's label for the event. */
 export function liquityL1Label(ctx: LiquityContext): string {
   switch (ctx.operation) {
@@ -197,9 +195,6 @@ export function liquityL1Label(ctx: LiquityContext): string {
       return L1_WORDS.apply_debt;
     case "redeemCollateral":
       return L1_WORDS.redemption;
-    case "adjustZombieTrove":
-    case "adjustUnredeemableZombieTrove":
-      return L1_WORDS.redeemed;
     case "setInterestBatchManager":
       return L1_WORDS.delegate;
     case "removeFromBatch":
@@ -270,9 +265,6 @@ export function liquityT1Words(
       if (ctx.noChangeRun)
         return { kind: fillText(L1_WORDS.no_change_run, { run_count: ctx.noChangeRun.count }), clauses: [] };
       if (ctx.troveOperation && !adjustLegs(ctx)) return { kind: L1_WORDS.no_change, clauses: [] };
-      return { kind: adjustLegs(ctx) ?? L1_WORDS.t1_adjusted, clauses: [] };
-    case "adjustZombieTrove":
-    case "adjustUnredeemableZombieTrove":
       return { kind: adjustLegs(ctx) ?? L1_WORDS.t1_adjusted, clauses: [] };
     case "adjustTroveInterestRate":
     case "setBatchManagerAnnualInterestRate":
@@ -373,8 +365,6 @@ function pick(ctx: LiquityContext): { id: string; variant: string } {
         variant: ctx.stateAfter.annualInterestRate > ctx.stateBefore.annualInterestRate ? "raised" : "lowered",
       };
     case "redeemCollateral":
-    case "adjustZombieTrove":
-    case "adjustUnredeemableZombieTrove":
       return { id: "liquity2.redemption", variant: ctx.redemption ? "at_event" : "no_detail" };
     case "setInterestBatchManager":
       return { id: "liquity2.delegation.join", variant: "default" };
@@ -437,7 +427,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
   // A redemption on a shut-down branch: the urgent path, which reaches the
   // Troves its redeemer picks, not the lowest rates (lib/liquity-fork/shutdown.ts).
   const urgentPath =
-    REDEMPTION_OPS.has(ctx.operation) && redemptionPath(event.timestamp, input.shutdownAt) === "urgent";
+    ctx.operation === "redeemCollateral" && redemptionPath(event.timestamp, input.shutdownAt) === "urgent";
   const collDecimals = input.collDecimals ?? null;
   const sel = pick(ctx);
   const variant = sel.variant;
@@ -878,7 +868,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
   const { stateBefore, stateAfter, troveOperation: op, liquidation } = ctx;
   const isClose = ctx.operation === "closeTrove";
   const isLiquidation = ctx.operation === "liquidate";
-  const isRedemption = REDEMPTION_OPS.has(ctx.operation);
+  const isRedemption = ctx.operation === "redeemCollateral";
   const rateOnly = ctx.operation === "setBatchManagerAnnualInterestRate";
   const price = ctx.collateralPrice ?? 0;
   const collSym = ctx.collateralType;

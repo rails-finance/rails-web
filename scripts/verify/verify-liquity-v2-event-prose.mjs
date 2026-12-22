@@ -217,8 +217,7 @@ function beforeAmounts(c) {
       coll: l.collSentToSP + l.collRedistributed + l.collSurplus + l.collGasCompensation,
     };
   const price = c.collateralPrice ?? 0;
-  if (["redeemCollateral", "adjustZombieTrove", "adjustUnredeemableZombieTrove"].includes(c.operation) && op)
-    return { price, debt: debtAfter + dDebt, coll: collAfter + dColl };
+  if (c.operation === "redeemCollateral" && op) return { price, debt: debtAfter + dDebt, coll: collAfter + dColl };
   if (c.operation === "closeTrove" && op && sb.debt === 0 && sb.coll === 0) return { price, debt: dDebt, coll: dColl };
   return { price, coll: rawAt(sb.raw?.coll, 18, sb.coll), debt: rawAt(sb.raw?.debt, 18, sb.debt) };
 }

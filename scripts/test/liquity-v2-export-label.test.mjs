@@ -40,7 +40,6 @@ const EXPECTED = {
   removeFromBatch: "Leave delegate",
   transferTrove: "Transfer",
   setBatchManagerAnnualInterestRate: "Interest rate",
-  adjustZombieTrove: "Redeemed",
 };
 
 for (const [op, word] of Object.entries(EXPECTED)) {

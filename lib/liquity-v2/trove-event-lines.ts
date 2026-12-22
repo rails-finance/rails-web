@@ -40,7 +40,6 @@ const LINES: Record<string, "borrow" | ((k: string) => string | string[])> = {
   openTrove: "borrow",
   openTroveAndJoinBatch: "borrow",
   adjustTrove: "borrow",
-  adjustZombieTrove: "borrow",
   closeTrove: "borrow",
   // The owner's rate: the Trove's settings line. The owner handing it to a
   // batch manager or taking it back: the settings line and the manager's
@@ -54,7 +53,6 @@ const LINES: Record<string, "borrow" | ((k: string) => string | string[])> = {
   // Interest and redistributed debt added to the Trove.
   applyPendingDebt: (k) => `lane:interest:${k}`,
   redeemCollateral: (k) => act("redeemer", k),
-  adjustUnredeemableZombieTrove: (k) => act("redeemer", k),
   liquidate: (k) => act("liquidator", k),
   // The NFT moved to another owner.
   transferTrove: () => "holder",

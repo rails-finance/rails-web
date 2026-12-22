@@ -261,7 +261,6 @@ function oldLines(op, k, moved = {}) {
     setBatchManagerAnnualInterestRate: `mark:rate:${k}`,
     applyPendingDebt: `lane:interest:${k}`,
     redeemCollateral: both("from-redemptions"),
-    adjustUnredeemableZombieTrove: both("from-redemptions"),
     liquidate: both("liquidations"),
     transferTrove: "holder",
   };
