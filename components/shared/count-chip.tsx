@@ -1,8 +1,8 @@
 // A run's count where the run is not a group frame (the market-note,
-// protocol-change and liquidation runs between rows, and the first view's
-// mini timeline): a small chip after the word, the count in bold on the
-// marker fill, a step smaller than the word. A group frame's count is its
-// pill (group-frame.tsx). The row's name carries the count in words, so the
+// protocol-change and liquidation runs between rows): a small chip after
+// the word, the count in bold on the marker fill, a step smaller than the
+// word. A group's count is its pill (group-frame.tsx), on the first view's
+// mini timeline too. The row's name carries the count in words, so the
 // chip is hidden from assistive technology. `data-group-count` carries the number for the verifiers;
 // `data-prov-exempt`: a row count, the "event numbers" class.
 

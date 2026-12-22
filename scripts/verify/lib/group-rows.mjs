@@ -10,9 +10,10 @@
 // 1,798 sUSDS"), and a click on that header opens the summary card. The
 // members open from the group's pill under the node (`data-group-pill`, a
 // <button> named "Show 72 grouped events, #97–168") or from the row's ⋮,
-// "Show 72 grouped events" (`data-menu-item="show-group"`); open, the frame
-// holds the members between two pills that close it, and each member's ⋮
-// offers "Group 72 events".
+// "Show 72 grouped events" (`data-menu-item="show-group"`); open (since 22
+// Dec 2026), the frame keeps the group's row as its head with the pill in the
+// same seat, then the members and a second pill, both closing it; the head's
+// ⋮ and each member's offer "Group 72 events".
 //
 //   import { GROUP_FRAME, GROUP_HEADER, groupCount, openGroup } from "./lib/group-rows.mjs";
 

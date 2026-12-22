@@ -160,6 +160,20 @@ export function formatDaySpan(startDate: string | number | Date, endDate: string
   return `${my(from)} \u2013 ${my(to)}`;
 }
 
+/** A span in months, for a date column at a phone's width: "Feb '26",
+ *  "Feb – Nov '26", "Nov '25 – Feb '26". */
+export function formatMonthSpan(startDate: string | number | Date, endDate: string | number | Date): string {
+  const a = toDate(startDate);
+  const b = toDate(endDate);
+  const [from, to] = a.getTime() <= b.getTime() ? [a, b] : [b, a];
+  const yy = (d: Date) => `'${String(d.getUTCFullYear()).slice(-2)}`;
+  const toWord = `${monthShort(to.getUTCMonth())} ${yy(to)}`;
+  if (from.getUTCFullYear() !== to.getUTCFullYear())
+    return `${monthShort(from.getUTCMonth())} ${yy(from)} \u2013 ${toWord}`;
+  if (from.getUTCMonth() === to.getUTCMonth()) return toWord;
+  return `${monthShort(from.getUTCMonth())} \u2013 ${toWord}`;
+}
+
 export function formatDateRange(startDate: string | number | Date, endDate: string | number | Date): string {
   const startDateObj = toDate(startDate);
   const endDateObj = toDate(endDate);

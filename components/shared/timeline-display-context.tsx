@@ -6,11 +6,14 @@ export type TimelineDisplayKey =
   | "showTickerLabels"
   | "showInterestRates"
   | "showMarketNotes"
-  | "showTxHashes"
-  | "showEventTimes"
   | "followChart"
   | "figuresFirst"
   | "showPethAccountLinks";
+
+/** What a timeline row states at its right end, one of three: its event
+ *  number, its date and time, or its transaction hash. */
+export type RowStamp = "number" | "date" | "tx";
+const ROW_STAMPS: readonly RowStamp[] = ["number", "date", "tx"];
 
 export interface TimelineDisplayState {
   /** When true, position-snapshot rows show the asset ticker text alongside
@@ -25,14 +28,9 @@ export interface TimelineDisplayState {
    * (rails-ops TO-DO-ui-jobs items 118, 399). Off hides every note; nothing
    * else changes. */
   showMarketNotes: boolean;
-  /** "Transaction hashes" in Display (ui-jobs 294): the timeline row's
-   *  transaction column, from 640px, the short hash left of the event number.
-   *  Off by default. */
-  showTxHashes: boolean;
-  /** "Date and time" in Display: the timeline row's date
-   *  column, from 640px, each row's full date and time left of the
-   *  transaction column. Off by default. */
-  showEventTimes: boolean;
+  /** The row's stamp, chosen in Display, the same at every width. The date
+   *  and time until the reader chooses. */
+  rowStamp: RowStamp;
   /** "Follows chart", the sync button's lock beside the timeline's Display (ui-jobs
    *  305): the timeline is cut at the Lifetime flows cursor wherever it goes.
    *  Off by default. Set through the page's flow-focus store, which the
@@ -50,14 +48,14 @@ export interface TimelineDisplayState {
   showPethAccountLinks: boolean;
   toggle: (key: TimelineDisplayKey) => void;
   set: (key: TimelineDisplayKey, value: boolean) => void;
+  setRowStamp: (stamp: RowStamp) => void;
 }
 
 const DEFAULTS = {
   showTickerLabels: false,
   showInterestRates: false,
   showMarketNotes: true,
-  showTxHashes: false,
-  showEventTimes: false,
+  rowStamp: "date" as RowStamp,
   followChart: false,
   figuresFirst: false,
   showPethAccountLinks: true,
@@ -71,6 +69,7 @@ const Ctx = createContext<TimelineDisplayState>({
   ...DEFAULTS,
   toggle: () => {},
   set: () => {},
+  setRowStamp: () => {},
 });
 
 /** The context, for a server render that sets a switch (the markup tests). */
@@ -85,8 +84,10 @@ export const TimelineDisplayContext = Ctx;
  *  `showFullBreakdown` (the sheet's breakdown is each card's, ui-jobs 330),
  *  `flowsView` (the Lifetime flows panel draws both strips) and
  *  `showCollateralRatio` (Polaris's row ratio chip, ui-jobs 368) and
- *  `openAllMarketNotes` (every note is its row, ui-jobs 399). */
-function migrate(
+ *  `openAllMarketNotes` (every note is its row, ui-jobs 399). The two
+ *  switches the row's stamp replaced, `showEventTimes` and `showTxHashes`,
+ *  become the choice they made; with both on, the date. */
+export function migrate(
   parsed: Partial<typeof DEFAULTS> & {
     showUsdValues?: boolean;
     showChangeBars?: boolean;
@@ -102,6 +103,8 @@ function migrate(
     flowsView?: unknown;
     showCollateralRatio?: boolean;
     openAllMarketNotes?: boolean;
+    showEventTimes?: boolean;
+    showTxHashes?: boolean;
   },
 ): Partial<typeof DEFAULTS> {
   /* eslint-disable @typescript-eslint/no-unused-vars */
@@ -120,10 +123,14 @@ function migrate(
     flowsView,
     showCollateralRatio,
     openAllMarketNotes,
+    showEventTimes,
+    showTxHashes,
+    rowStamp,
     ...rest
   } = parsed;
   /* eslint-enable @typescript-eslint/no-unused-vars */
-  return rest;
+  const chosen = ROW_STAMPS.find((s) => s === rowStamp);
+  return { ...rest, rowStamp: chosen ?? (showTxHashes && !showEventTimes ? "tx" : "date") };
 }
 
 export function TimelineDisplayProvider({ children }: { children: ReactNode }) {
@@ -159,7 +166,17 @@ export function TimelineDisplayProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  return <Ctx.Provider value={{ ...state, toggle, set }}>{children}</Ctx.Provider>;
+  const setRowStamp = useCallback((rowStamp: RowStamp) => {
+    setState((prev) => {
+      const next = { ...prev, rowStamp };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  return <Ctx.Provider value={{ ...state, toggle, set, setRowStamp }}>{children}</Ctx.Provider>;
 }
 
 export function useTimelineDisplay(): TimelineDisplayState {

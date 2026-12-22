@@ -1,7 +1,7 @@
 "use client";
 
 // A wallet's CoW trades: the account card (C1), then the trades, newest first,
-// on the shared timeline's spine in its raised box (P3, ui-jobs 988: the phone
+// on the shared timeline's spine (rails-ops reference/app-anatomy.md P3: the phone
 // caption, one card open at a time on a phone, each row's number), narrowed by
 // the shared AssetChooser. A read of the trades or of the wallet's tokens that
 // fails draws the index notice (H17) with its retry. The chosen tokens and the pair switch
@@ -77,7 +77,7 @@ import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { assetKey } from "@/lib/shared/asset-family";
 import { FocusCountNote } from "@/components/shared/asset-scope-note";
-import { TIMELINE_BOX, TIMELINE_GROUND, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
+import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 
 const PAGE = 50;
 /** The most tokens the trades route filters by at once. */
@@ -482,7 +482,7 @@ export function CowWalletView({
 
       {tokens && summary && summary.trades > 0 && (
         <SectionSidebar section="timeline">
-          <section className={TIMELINE_BOX} style={TIMELINE_GROUND} data-anatomy="P3" aria-label="Trades">
+          <section className="space-y-3" data-anatomy="P3" aria-label="Trades">
             <div className={`flex flex-wrap items-baseline justify-between gap-2 ${CARD_INSET_START}`}>
               <h2 className={SECTION_HEADING}>Trades</h2>
               {scope.ready && scope.on && !selected.length && total != null ? (

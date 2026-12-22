@@ -255,13 +255,14 @@
   --spine-end-slot: 6.5rem;
 
   /* The row's columns at its right end (event-card.tsx): the
-     ⋮ and chevron's room from the head's right edge, then the number column,
-     and the date and transaction columns Display switches on (from 640px),
-     a gap between each. */
+     ⋮ and chevron's room from the head's right edge, then the row's stamp,
+     as wide as what Display puts there (the number, the date and time, or
+     the transaction with its copy mark), and an opened row's date under it,
+     or a gap left of it from 1024px. */
   --row-tools-w: 72px;
   --col-num-w: 3rem;
-  --col-tx-w: 6rem;
-  --col-date-w: 6.5rem;
+  --col-tx-w: 7rem;
+  --col-date-w: 7rem;
   --col-gap: 0.75rem;
 
   /* The spine's x from 640px, from the row's inner left edge:
@@ -273,6 +274,11 @@
   --spine-flank-l: 8rem;
   /* The right flank's fixed width. */
   --spine-flank-r: 8rem;
+  /* A flank row's line from the spine's curve to its icon, and the gap from
+     the icon to its figure (spine-column.tsx `PILL_STUB`, `FLANK_GAP`): the
+     spread opens on wide screens. */
+  --flank-stub: 1rem;
+  --flank-gap: 0.25rem;
   /* One text size across a timeline row: the flank amounts,
      the date, transaction and number columns. */
   --row-text: 13px;
@@ -766,11 +772,12 @@ body {
     height: calc(var(--spine-end-disc) + 1rem);
   }
   /* With the row closed it stands in its fixed slot (`--spine-end-slot`),
-     and the row keeps the room for it. */
+     and the row keeps the room for it. Placed in the row's grid, its
+     containing block is the grid area, already inside the row's padding. */
   .spine-end.spine-end-slot {
     position: absolute;
-    left: var(--card-pad);
-    right: var(--card-pad);
+    left: 0;
+    right: 0;
     top: calc(var(--node-y) + var(--spine-end-at, var(--spine-end-slot)));
     height: var(--spine-end-disc);
   }
@@ -779,7 +786,10 @@ body {
       var(--node-y) + var(--spine-end-at, var(--spine-end-slot)) + var(--spine-end-disc) + var(--card-pad)
     );
   }
+  /* On the line's centre: the node's 1px anchor and its half pixel
+     (spine-line.tsx). */
   .spine-end > span.spine-disc {
+    margin-left: 0.5px;
     width: var(--spine-end-disc);
     height: var(--spine-end-disc);
     background-color: oklch(var(--spine-disc-l) var(--spine-band-c) var(--brand-hue, 0));
@@ -795,20 +805,14 @@ body {
     width: 2.75rem;
     justify-content: center;
   }
-  /* The date and transaction columns (event-card.tsx), from 640px. */
+  /* An opened row's date beside its stamp (event-card.tsx), from 640px. */
   .spine-cols {
     display: none;
   }
-  .spine-col-date,
-  .spine-col-tx {
+  .spine-col-date {
     display: flex;
     justify-content: flex-end;
-  }
-  .spine-col-date {
     width: var(--col-date-w);
-  }
-  .spine-col-tx {
-    width: var(--col-tx-w);
   }
   /* The group's pill on the list's line (group-frame.tsx): a seat across
      the row's inner width, the pill centred on the line's x
@@ -838,8 +842,8 @@ body {
     box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
   }
   /* A closed group's lowest event number, in the number column on the
-     pill's line (group-frame.tsx). From 640px only: a phone row's number
-     column states the date. */
+     pill's line (group-frame.tsx). From 640px only: below it the row's
+     stamp holds the highest alone. */
   .group-num-lo {
     display: none;
   }
@@ -920,11 +924,11 @@ body {
       right: 0;
       top: calc(var(--node-y) - 10px);
     }
-    /* The date is wider than the number column: it ends at the column's
+    /* The date or the hash is wider than the number column: it ends at the column's
        right edge and runs left, inside the row, its foot 3px under the top
        of the node, above a right flank value centred on the node's line
        (20px tall at most), so the two never meet. */
-    .spine-num:has([data-spine-phone-date]) {
+    .spine-num:has([data-spine-wide-stamp]) {
       justify-content: flex-end;
       top: calc(var(--node-y) + 3px);
       transform: translateY(-100%);
@@ -1013,11 +1017,11 @@ body {
     .spine-end > span {
       left: var(--spine-node-x);
     }
-    /* The number column, right-aligned before the ⋮, on the head's 24px
-       line; the date and transaction columns left of it. */
+    /* The row's stamp, right-aligned before the ⋮, on the head's 24px
+       line. */
     .spine-num {
       right: calc(var(--card-pad) + var(--row-tools-w));
-      width: var(--col-num-w);
+      width: var(--col-stamp-w, var(--col-num-w));
       justify-content: flex-end;
       padding-right: 4px;
     }
@@ -1025,18 +1029,48 @@ body {
       height: 24px;
       align-items: center;
     }
-    /* The head keeps clear of the columns (event-card.tsx sets
-       `--row-cols-w` from the columns that are on). */
+    /* The head keeps clear of the stamp (event-card.tsx sets
+       `--row-cols-w` from the one Display chose). */
     .spine-head-pad {
       padding-right: var(--row-cols-w);
+    }
+  }
+  /* Between 640px and 1023px the head has little room beside the stamp: its
+     clauses wrap under its word, and a long word wraps. An opened row's date
+     takes a line under the head, ending on the stamp's edge. */
+  @media (min-width: 640px) and (max-width: 1023.98px) {
+    .spine-head-pad :has(> [data-t1-head]) {
+      flex-wrap: wrap;
+    }
+    .spine-head-pad [data-t1-head] {
+      height: auto;
+      min-width: 0;
+      min-height: 24px;
+      flex-shrink: 1;
+    }
+    .spine-head-pad .spine-pill-word {
+      white-space: normal;
+    }
+    .spine-cols {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      height: 20px;
+      margin-top: -12px;
+      padding-right: calc(var(--row-tools-w) + 4px);
+    }
+  }
+  /* From 1024px the date stands left of the stamp, the head clear of both. */
+  @media (min-width: 1024px) {
+    .spine-head-pad {
+      padding-right: calc(var(--row-cols-w) + var(--row-date-w, 0px));
     }
     .spine-cols {
       position: absolute;
       top: 16px;
-      right: calc(var(--row-tools-w) + var(--col-num-w) + var(--col-gap));
+      right: calc(var(--row-tools-w) + var(--col-stamp-w, var(--col-num-w)) + var(--col-gap));
       display: flex;
       align-items: center;
-      gap: var(--col-gap);
       height: 24px;
     }
   }
@@ -3153,6 +3187,14 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
 }
 
+/* The flanks' wide spread (`--flank-stub`, `--flank-gap`) from 1280px. */
+@media (min-width: 80rem) {
+  :root {
+    --flank-stub: 1.5rem;
+    --flank-gap: 0.5rem;
+  }
+}
+
 /* The Trove page's mini timeline (MiniTimeline): its spine's sides cut to
    the amounts they hold, an amount on the left and a chip on the right, so
    its labels keep their room at 390px. */
@@ -3163,7 +3205,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    x, as the main timeline's. */
 [data-first-view-lines] {
   --spine-flank-l: 6rem;
-  --spine-flank-r: 5rem;
+  /* The right flank's grid (spine-column.tsx, `FLANK_ICON_SLOT`): the stub,
+     the icon slot, the gap and a rate's pill, at the narrow spread. */
+  --spine-flank-r: 6.5rem;
+  --flank-stub: 1rem;
+  --flank-gap: 0.25rem;
   /* The line's x in the list: the pill column's inset and the junction's
      half pixel. */
   --mini-spine-x: calc(var(--spine-flank-l) + var(--spine-inset) + 0.5px);
@@ -3171,6 +3217,8 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
      room a break adds above its row (`data-first-view-gap`). */
   --mini-gap: 0.75rem;
   --mini-break: 1rem;
+  /* A group row's foot, where its pill stands on the spine. */
+  --mini-pill-row: 1.75rem;
   /* The foot row: the spine's run on to the protocol's disc, and the disc. */
   --mini-foot: 3rem;
   --mini-disc: 1.75rem;
@@ -3220,7 +3268,22 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   width: var(--mini-spine-w);
   transform: translateX(-50%);
 }
-[data-first-view-mini-timeline] > li + li::before {
+/* A group's pill (events.tsx, group-frame.tsx `GroupPill`) on the spine under
+   the group's node, centred in the row's foot (`--mini-pill-row`), or in the
+   open group's foot item, on the panel's ground with the nodes' halo, as the
+   timeline seats it (`.group-pill-seat`). */
+.first-view-group-pill {
+  position: absolute;
+  left: var(--mini-spine-x);
+  bottom: calc(var(--mini-pill-row) / 2);
+  z-index: 10;
+  transform: translate(-50%, 50%);
+}
+.first-view-group-pill > .group-pill {
+  background-color: var(--spine-ground, var(--background));
+  box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
+}
+[data-first-view-mini-timeline] > li + li:not([data-first-view-group-foot], [data-first-view-more])::before {
   content: "";
   position: absolute;
   top: calc(var(--mini-gap) / -2 - 0.5px);

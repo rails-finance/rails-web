@@ -2,19 +2,21 @@
 
 // The event card's ⋮ (rails-ops TO-DO-ui-jobs 281, 308, 535), at the T1 row's
 // right end (ui-jobs 295), the same on every family. On a timeline: View in
-// timeline where the row's event lives on another position's page, Open event
-// page, Copy transaction hash, inside a group Group {n} events, and Hide the
-// row's type of event, the Type filter's untick; a closed group's
-// row holds Show {n} grouped events. On the event page it stands at the
+// timeline where the row's event lives on another position's page, View on
+// chart where the page ties its timeline to a chart, Open event page, Copy
+// transaction hash, inside a group Group {n} events, and Hide the row's type
+// of event, the Type filter's untick; a closed group's row holds View on
+// chart and Show {n} grouped events. On the event page it stands at the
 // card's top right: View in timeline (`timelineHref`), Copy transaction hash,
 // then the page's rows (`pageRows`: copy link, the explorer, the Markdown and
 // Copy for LLM; `components/shared/event-page-aside.tsx`, which reuses
-// `useMenuCopied` and `eventMarkdownHref` from here). The explorer link is the
-// row's hash under Display's Transaction hashes (ui-jobs 294).
+// `useMenuCopied` and `eventMarkdownHref` from here). The explorer link is
+// the event page's.
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, EyeOff } from "lucide-react";
+import { LifetimeFlowsIcon } from "@/components/shared/lifetime-flows-icon";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
 import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
 import { timelineHrefOf } from "@/components/shared/event-number-pill";
@@ -23,6 +25,8 @@ import { timelineHrefOf } from "@/components/shared/event-number-pill";
 const WORDS = {
   menu: "Event menu",
   heading: "Event",
+  on_chart: "View on chart",
+  on_chart_hint: (day: string) => `Moves the chart to ${day}`,
   view_page: "Open event page",
   view_page_hint: "Open this event's page",
   hide_type_hint: "Tick it in the Type filter to bring them back",
@@ -88,6 +92,8 @@ export function hideTypeWords(label: string, suffix?: ReactNode): { title: React
 }
 
 type EventCardMenuProps = {
+  /** The event's day on the page's chart, and the move there. */
+  chart?: { day: string; view: () => void };
   /** A closed group's row: its one item, "Show 48 grouped events", the only
    *  way to open the group (ui-jobs 250, third revision). */
   groupShow?: { title: string; subtitle: string; show: () => void };
@@ -113,6 +119,7 @@ export function EventCardMenu(props: EventCardMenuProps) {
 /** The ⋮'s rows, drawn while the menu is open; `close` shuts the menu and
  *  `closeToTrigger` shuts it with focus back on the ⋮. */
 export function EventCardMenuRows({
+  chart,
   shareHref,
   groupShow,
   txHash,
@@ -145,8 +152,22 @@ export function EventCardMenuRows({
       />
     );
 
+  const chartRow = chart && (
+    <ToolsMenuItem
+      item="view-chart"
+      icon={<LifetimeFlowsIcon size={16} />}
+      title={WORDS.on_chart}
+      subtitle={WORDS.on_chart_hint(chart.day)}
+      onClick={() => {
+        close();
+        chart.view();
+      }}
+    />
+  );
+
   return groupShow ? (
     <>
+      {chartRow}
       <ToolsMenuItem
         item="show-group"
         expanded={false}
@@ -173,6 +194,7 @@ export function EventCardMenuRows({
           onClick={close}
         />
       )}
+      {chartRow}
       {shareHref && !onEventPage && (
         <ToolsMenuItem
           item="view-page"

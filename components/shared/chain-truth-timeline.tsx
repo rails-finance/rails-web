@@ -93,7 +93,6 @@ import { FlowMomentCard, type MomentNeighbour } from "@/components/shared/flow-m
 import { Link2, List, Lock, X } from "lucide-react";
 import { BlockTransactionsContext, blockTransactionsOf } from "@/components/shared/chain-truth-event";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
-import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname } from "next/navigation";
@@ -168,7 +167,7 @@ import {
   monthStartTs,
   newestLifeDayBefore,
 } from "@/lib/shared/timeline-segments";
-import { TIMELINE_BOX, TIMELINE_GROUND, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
+import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -819,11 +818,6 @@ function ChainTruthTimelineBody({
   const liveWindow = featureOn(liveWindowFeature);
   const loadOlder = featureOn(loadOlderFeature);
   const { showMarketNotes } = useTimelineDisplay();
-  // Beside the card's lozenge the timeline stands in a rounded box, as the
-  // card's body and Lifetime flows do (ui-jobs 730). An open or hovered event
-  // and a note row at rest take the page's ground, their cells the raised one,
-  // and the spine's halos the box's.
-  const boxed = usePositionCardIdentity() != null;
   const activeRuns = runs;
   // The cut (lib/shared/flow-focus.ts): once the Lifetime flows chart's
   // "Sync to chart" is pressed, the list holds every event up to that
@@ -1914,17 +1908,16 @@ function ChainTruthTimelineBody({
   const windowed = hasMore ? rows.slice(0, windowSize) : rows;
   const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
 
-  // Each drawn row stamps its own moment as `data-row-at`, which lets a
-  // check assert that every row of a loaded segment falls inside its month.
+  // Each drawn row stamps its moment as `data-row-at`; the hairline between
+  // rows hangs on it (the row divider in `app/globals.css`).
 
   // The date once per day (ui-jobs 250, open for Miles's ruling): a row's
   // time slot carries the date when the row drawn above it is on another UTC
   // day, or when nothing is drawn above it (the first row of the list, the
   // first member of an opened folder); otherwise the time alone. `dateOnce`
   // is the rule; every event row's prefix goes through it. On a page that
-  // ties the timeline to the Lifetime flows panel, the day's mark (FlowDayMark:
-  // its date and "View on chart") takes the prefix's place on the row that
-  // opens a day.
+  // ties the timeline to the Lifetime flows panel, the day's hook (FlowDayMark)
+  // takes the prefix's place on the row that opens a day.
   const dayMarks = useFlowFocus() != null;
   const dateOnce = (ts: number, aboveTs: number | null): string | null =>
     aboveTs != null && utcDay(aboveTs) === utcDay(ts) ? null : `${shortDate(ts)} ${shortDateYear(ts)}`;
@@ -1998,8 +1991,16 @@ function ChainTruthTimelineBody({
     // open it (the rewind's top).
     if (!row.spec.asOneEvent) {
       // A group's ⋮ hides its members' type (each member's row re-provides
-      // its own).
-      const grouped = dayMarks ? <div data-flow-run={row.events[0].id}>{node}</div> : node;
+      // its own). The group's newest moment stamps it as a row, so the
+      // divider between rows stands above it too (app/globals.css).
+      const grouped = (
+        <div
+          data-row-at={row.events[newestOf(row.events)].timestamp}
+          {...(dayMarks ? { "data-flow-run": row.events[0].id } : {})}
+        >
+          {node}
+        </div>
+      );
       return <EventTypeHideContext.Provider value={hideTypeOf(row.events[0])}>{grouped}</EventTypeHideContext.Provider>;
     }
     const lead = row.events[0];
@@ -2278,8 +2279,7 @@ function ChainTruthTimelineBody({
         rule is in the sidebar. */}
       <SectionSidebar section="timeline">
         <div
-          className={boxed ? TIMELINE_BOX : "space-y-3"}
-          style={boxed ? TIMELINE_GROUND : undefined}
+          className="space-y-3"
           data-anatomy="P3"
           data-timeline-rows-drawn={Math.min(windowSize, rows.length)}
           data-timeline-rows-loaded={rows.length}

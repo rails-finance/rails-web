@@ -663,7 +663,7 @@ const NO_PRICE_REST = "No dollar figure: a line above has no price at its block.
 export interface FlowFocusState {
   cursor: FlowCursorAt | null;
   /** The chart's frozen day (absolute UTC day; today's at the live stop), or
-   *  null while the cursor is not frozen. A card's chart button hides on it. */
+   *  null while the cursor is not frozen. */
   frozenDay: number | null;
   /** A card's "View on chart": the chart's cursor goes to that day's close
    *  and freezes there. The timeline is untouched. `free`: the cursor goes

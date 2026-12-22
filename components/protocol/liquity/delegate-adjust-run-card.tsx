@@ -427,6 +427,7 @@ export function DelegateAdjustRunCard({
             </span>
           }
           columnTxs={groupTxs}
+          columnEvents={count}
           slots={{
             spine: column,
             head: { row: <div className="pl-5 pt-4 pb-3">{words}</div> },

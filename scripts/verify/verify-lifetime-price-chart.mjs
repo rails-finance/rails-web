@@ -42,9 +42,9 @@
 //     card's "Liquidates at", and the runway at the last stop is the card's;
 //   - on the liquidated and the closed Trove the last stop reads "At close"
 //     on the close day, and the price line draws no day after it (ruling 14);
-//   - at 390 a timeline card's caption carries "View on chart" beside its
-//     date, a 36px target, and a tap on it moves the cursor to that day and
-//     leaves the card closed.
+//   - at 390 an event's ⋮, in its drawer, holds "View on chart": a tap closes
+//     the drawer, moves the cursor to the event's day and brings the panel
+//     into view.
 //
 // The chart engine (ui-jobs 328 step 4c): the Liquity and Aave families draw
 // on Lightweight Charts, one canvas for the value line and the price chart, one
@@ -3669,37 +3669,35 @@ async function checkTroveEnd(page, tag, pg, rows, sl) {
   // 2026): the heading states the price and the level alone.
 }
 
-/** Under 640px a timeline card's "View on chart" stands in its caption,
- *  beside the date, a 36px target: a tap moves the chart's cursor to that
- *  day and leaves the card closed. */
-async function checkPhoneDayMark(page, tag) {
-  const btn = page.locator("[data-flow-day-mark-phone] [data-flow-day-move]").nth(1);
-  if (!check(`${tag}: 390, the captions carry "View on chart"`, (await btn.count()) > 0)) return;
-  await btn.scrollIntoViewIfNeeded();
-  const want = await btn.evaluate((b) => {
-    const r = b.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + 3);
-    return {
-      w: Math.round(r.width),
-      h: Math.round(r.height),
-      top: hit != null && b.contains(hit),
-      day: Number(b.closest("[data-flow-day-mark-phone]").getAttribute("data-flow-day-mark-phone")),
-    };
-  });
-  check(
-    `${tag}: 390, the caption's chart button is a 36px target, its top edge its own`,
-    want.w === 36 && want.h === 36 && want.top,
-    JSON.stringify(want),
-  );
-  const opened = () => page.locator('[data-anatomy="T2"]').count();
-  const before = await opened();
-  await btn.tap();
-  await page.waitForTimeout(600);
+/** Under 640px an event's ⋮ stands in its drawer and holds "View on chart",
+ *  its hint naming the day: a tap closes the drawer, moves the chart's cursor
+ *  to that day and scrolls to the panel. */
+async function checkPhoneViewOnChart(page, tag) {
+  const row = page.locator("[data-spine-toggle]:visible").nth(1);
+  if (!check(`${tag}: 390, a second event row to open`, (await row.count()) > 0)) return;
+  await row.scrollIntoViewIfNeeded();
+  await row.tap({ position: { x: 20, y: 25 } });
+  await page.locator("[data-drawer-menu] button").first().tap();
+  const item = page.locator('[data-menu-item="view-chart"]');
+  const offered = await item
+    .waitFor({ state: "visible", timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!check(`${tag}: 390, the event's ⋮ offers "View on chart"`, offered)) return;
+  const want = dayOfWord(/Moves the chart to (.+)$/m.exec(await item.innerText())?.[1] ?? "");
+  await item.tap();
+  await page.waitForTimeout(2000);
   const heading = (await page.locator("[data-flow-date]").first().textContent()) ?? "";
+  const top = await page
+    .locator("[data-lifetime-flows-panel]")
+    .first()
+    .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const drawers = await page.locator("[data-event-drawer]").count();
+  const inView = await page.evaluate((t) => t >= 0 && t < window.innerHeight / 2, top);
   check(
-    `${tag}: 390, a tap on it moves the chart's cursor to that day, the card left closed`,
-    dayOfWord(heading) === want.day && (await opened()) === before,
-    `heading "${heading}", day ${want.day}, cards open ${before} → ${await opened()}`,
+    `${tag}: 390, a tap on it closes the drawer, moves the chart's cursor to that day and shows the panel`,
+    want != null && dayOfWord(heading) === want && drawers === 0 && inView,
+    `heading "${heading}", day ${want}, drawers ${drawers}, panel top ${top}`,
   );
 }
 
@@ -4489,7 +4487,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       `${tag}: the value line is unchanged by the stops`,
       (await valueLine()) === lineBeforeStops && lineBeforeStops.length > 0,
     );
-    if (pg.trove && width < 640) await checkPhoneDayMark(page, tag);
+    if (pg.trove && width < 640) await checkPhoneViewOnChart(page, tag);
     check(`${tag}: console clean`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }

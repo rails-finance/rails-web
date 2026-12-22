@@ -1,5 +1,5 @@
 // The Lifetime flows mark: lucide's chart-bar-big with its lower bar drawn as
-// the panel's line. Used on the panel heading and the timeline's "View on chart".
+// the panel's line. Used on "View on chart" in the event ⋮.
 export function LifetimeFlowsIcon({ size = 14, className }: { size?: number; className?: string }) {
   return (
     <svg

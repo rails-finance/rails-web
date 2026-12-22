@@ -10,10 +10,8 @@ export const OnChain = ({ chainId, children }: { chainId: ChainId; children: Rea
   <ChainProvider chainId={chainId}>{children}</ChainProvider>
 );
 
-/** Display's "Transaction hashes" switched on. */
+/** Display's row stamp on "Transaction hash". */
 export function WithTxHashes({ children }: { children: ReactNode }) {
   const d = useTimelineDisplay();
-  return (
-    <TimelineDisplayContext.Provider value={{ ...d, showTxHashes: true }}>{children}</TimelineDisplayContext.Provider>
-  );
+  return <TimelineDisplayContext.Provider value={{ ...d, rowStamp: "tx" }}>{children}</TimelineDisplayContext.Provider>;
 }

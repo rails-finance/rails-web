@@ -16,8 +16,7 @@ export const EventDateContext = createContext<string | null>(null);
 /**
  * A mark that stands in the date prefix's place: on a page that ties the
  * timeline to the Lifetime flows panel, the last event of each day carries
- * the day's date and a "View on chart" button (flow-day-mark.tsx). It shows
- * with timestamps off too, since nothing else dates the day there.
+ * the day's hook (flow-day-mark.tsx).
  */
 export const EventDayMarkContext = createContext<ReactNode>(null);
 
@@ -38,7 +37,7 @@ export function EventTime({ ts }: { ts: number }) {
   const mark = useContext(EventDayMarkContext);
   const columns = useRowColumns();
   const time = formatTimestamp(ts);
-  // A timeline row states its moment in the date column (`EventDateTime`);
+  // A timeline row states its moment in its stamp (`EventDateTime`);
   // the header keeps the day's mark alone.
   if (columns) return mark ? <>{mark}</> : null;
   return (
@@ -51,8 +50,8 @@ export function EventTime({ ts }: { ts: number }) {
   );
 }
 
-/** The timeline row's date column: the full date and the
- *  time on every row, "3 Dec '26 08:40", the time muted. The title names the
+/** The timeline row's date stamp: the full date and the
+ *  time, "3 Dec '26 08:40", the time muted. The title names the
  *  UTC day, as `EventTime`'s does. */
 export function EventDateTime({ ts }: { ts: number }) {
   const time = formatTimestamp(ts);

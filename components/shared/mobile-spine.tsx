@@ -35,6 +35,9 @@ interface SpineViewState {
   /** Open `id` (closing any other) or close it if it is the open one. `anchor`
    *  is the tapped segment, which holds its place on screen. */
   toggle: (id: string, anchor: HTMLElement) => void;
+  /** Close the open drawer as its × does, then run `after`; with none open,
+   *  `after` runs at once. */
+  close: (after: () => void) => void;
   /** The open drawer's body, title and menu slots, which the open card draws
    *  its panel, its word and date, and its ⋮ into; null while no drawer is
    *  open. */
@@ -73,6 +76,11 @@ export function SpineViewProvider({ children }: { children: ReactNode }) {
     setOpenId((cur) => (cur === id ? null : id));
   }, []);
 
+  const close = useCallback((after: () => void) => {
+    if (closeRef.current) closeRef.current(after);
+    else after();
+  }, []);
+
   const own = () => anchorRef.current?.querySelector<HTMLElement>("[data-spine-toggle]") ?? null;
 
   // The open row in the top half, above the sheet; which neighbours exist.
@@ -99,6 +107,7 @@ export function SpineViewProvider({ children }: { children: ReactNode }) {
     setBody(null);
     setTitle(null);
     setMenu(null);
+    closeRef.current = null;
     back?.focus({ preventScroll: true });
   };
 
@@ -106,7 +115,7 @@ export function SpineViewProvider({ children }: { children: ReactNode }) {
     () => (openId && body && title && menu ? { body, title, menu } : null),
     [openId, body, title, menu],
   );
-  const value = useMemo(() => ({ openId, toggle, drawer }), [openId, toggle, drawer]);
+  const value = useMemo(() => ({ openId, toggle, close, drawer }), [openId, toggle, close, drawer]);
   const arrow =
     "inline-flex size-9 items-center justify-center rounded-md text-rb-500 hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rb-400";
   return (

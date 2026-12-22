@@ -2040,7 +2040,8 @@ async function verifyLiquityMarkdown(subject) {
     await ctx.close();
   }
   {
-    // The timeline card: the Display menu offers Transaction hashes.
+    // The timeline card: the Display menu offers Transaction hash, one of
+    // the row's three stamps.
     const { ctx, page, errors } = await open(1280, `${BASE}${positionPath}?at=${encodeURIComponent(decodedId)}`);
     const card = page.locator(`[data-event-id="${decodedId}"]`).first();
     await card.waitFor({ timeout: 120000 }).catch(() => {});
@@ -2049,15 +2050,15 @@ async function verifyLiquityMarkdown(subject) {
 
     const trigger = page.locator('button[aria-label="Display"][title="Choose what each timeline row shows"]').first();
     await trigger.click().catch(() => {});
-    const item = page.locator("button.overlay-item", { hasText: /^Transaction hashes$/i }).first();
+    const item = page.locator("button.overlay-item", { hasText: /^Transaction hash$/i }).first();
     const offered = await item
       .waitFor({ state: "visible", timeout: 5000 })
       .then(() => true)
       .catch(() => false);
-    check(`${name} timeline: the Display menu offers Transaction hashes`, offered);
+    check(`${name} timeline: the Display menu offers Transaction hash`, offered);
     if (offered) {
-      const wasOn = (await item.locator(".bg-rb-500").count()) > 0;
-      check(`${name} timeline: Transaction hashes is off by default`, !wasOn);
+      const wasOn = (await item.getAttribute("aria-checked")) === "true";
+      check(`${name} timeline: Transaction hash is not the stamp by default`, !wasOn);
       if (!wasOn) await item.click();
       await trigger.click().catch(() => {});
       await page.waitForTimeout(300);

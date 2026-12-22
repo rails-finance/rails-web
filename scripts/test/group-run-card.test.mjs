@@ -4,8 +4,7 @@
 // summed and a served shape's name keep the header's word. Every shape draws
 // its pill and the range's ends in the number column (`GroupEndNumber`), the
 // lowest left out where it is the highest. A day's mark (flow-day-mark.tsx)
-// drops its date where the row's date column is on; the chart button's name
-// keeps the date.
+// is a hook and draws nothing.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -62,9 +61,45 @@ test("the closed row's number column states the range's ends, the lowest left ou
   assert.deepEqual(ends(sameEnds), [["hi", "5"]]);
 });
 
-test("a day's mark drops its date where the date column is on, and its button keeps the dated name", () => {
-  const { on, off } = RAW().dayMark;
-  assert.doesNotMatch(on, /data-flow-day-date/);
-  assert.match(off, /data-flow-day-date/);
-  for (const html of [on, off]) assert.match(html, /aria-label="View 6 Dec &#x27;25 on the chart"/);
+test("a day's mark is a hook that draws nothing", () => {
+  assert.equal(RAW().dayMark, '<span data-flow-day-mark="20428" data-flow-day-flash=""></span>');
+});
+
+/** The stamp column: what it is on, and its markup. */
+const stampOf = (html) => {
+  const m = /data-spine-col="(\w+)">(.*?)<\/div>/.exec(html);
+  return { col: m?.[1], html: m?.[2] ?? "", text: (m?.[2] ?? "").replace(/<[^>]*>/g, "") };
+};
+
+test("a row states its date until the reader chooses, its number kept on the stamp", () => {
+  const s = stampOf(RAW().stamps.byDefault);
+  assert.equal(s.col, "date");
+  assert.match(s.html, /data-spine-wide-stamp="" data-event-number="7"/);
+  assert.match(s.text, /^6 Dec '25|^6 Dec &#x27;25/);
+});
+
+test("a row with no transaction keeps its number under Transaction hash", () => {
+  const s = stampOf(RAW().stamps.noHash);
+  assert.deepEqual([s.col, s.text], ["number", "7"]);
+});
+
+test("a row with a number slot keeps its first number on a wide stamp", () => {
+  assert.match(stampOf(RAW().stamps.slotted).html, /data-spine-wide-stamp="" data-event-number="7"/);
+});
+
+test("under Transaction hash a served folder counts its events and a client run its transactions", () => {
+  const { servedTx, servedOne, clientTx } = RAW().stamps;
+  const at = (html) => [stampOf(html).col, stampOf(html).text.replace(/\s+/g, " ")];
+  assert.deepEqual(at(servedTx), ["tx", "1,234 events"]);
+  assert.deepEqual(at(servedOne), ["tx", "1 event"]);
+  assert.deepEqual(at(clientTx), ["tx", "2 transactions"]);
+  assert.deepEqual(ends(servedTx), []);
+});
+
+test("the retired switches become the stamp they chose", () => {
+  assert.deepEqual(
+    RAW().migrated.map((d) => d.rowStamp),
+    ["date", "tx", "date", "date", "number"],
+  );
+  for (const d of RAW().migrated) assert.ok(!("showTxHashes" in d) && !("showEventTimes" in d));
 });
