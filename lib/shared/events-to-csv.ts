@@ -34,6 +34,7 @@ import {
 import type { QueuedExportProtocol } from "./queued-export";
 import { compoundV2LiquidationValues } from "@/lib/compound-v2/liquidation-values";
 import { toPlainDecimal } from "@/lib/utils/format";
+import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { NOT_LOADED_CELL, unreadToken } from "./decimals-unread";
 import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
 import { lidoLendView, type LidoLendEventView } from "@/lib/lido-lend/view";
@@ -76,7 +77,7 @@ function summarizeFlows(flows: AssetFlow[] | undefined): string {
 const CORE_COLUMNS: Column[] = [
   { header: "Date (UTC)", get: (e) => isoDate(e.timestamp) },
   { header: "Block", get: (e) => e.blockNumber },
-  { header: "Action", get: (e) => e.actionLabel },
+  { header: "Action", get: (e) => exportActionLabel(e) },
   { header: "Wallet", get: (e) => e.wallet },
   { header: "Token Flows", get: (e) => summarizeFlows(e.flows) },
   { header: "Gas (ETH)", get: (e) => e.gas?.gasCostEth ?? "" },
