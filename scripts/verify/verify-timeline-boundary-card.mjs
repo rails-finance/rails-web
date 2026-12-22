@@ -242,6 +242,7 @@ import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
+import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
@@ -1051,7 +1052,7 @@ function newestEventOf(json) {
 }
 
 async function getJson(path) {
-  const res = await fetch(`${BASE}${path}`, { cache: "no-store" });
+  const res = await hostFetch(`${BASE}${path}`, { cache: "no-store" });
   if (!res.ok) return { error: `HTTP ${res.status}` };
   return res.json();
 }
@@ -1159,7 +1160,11 @@ if (selected.length === paused.length && !runsRewind) {
 
 console.log(`Boundary card checks — against ${BASE}\n`);
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+const ctx = await browser.newContext({
+  extraHTTPHeaders: bypassHeaders(),
+  viewport: { width: 1280, height: 900 },
+  colorScheme: "light",
+});
 await ctx.addInitScript(INIT);
 
 for (const f of FIXTURES) {
@@ -1775,7 +1780,11 @@ const dayOfWord = (w) => {
 };
 for (const follow of ONLY && !ONLY.has("rewind") ? [] : [false, true]) {
   const mode = follow ? "on" : "off";
-  const rctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+  const rctx = await browser.newContext({
+    extraHTTPHeaders: bypassHeaders(),
+    viewport: { width: 1280, height: 900 },
+    colorScheme: "light",
+  });
   await rctx.addInitScript(INIT);
   await rctx.addInitScript(`
     try {
