@@ -65,10 +65,11 @@ export async function applyFilterSheet(page) {
   await sheetGone(page);
 }
 
-/** Open one dimension's options in the open sheet; false where it has no
- *  drill-in row. */
+/** Open one dimension's options in the open sheet, or find them standing in
+ *  the list in place of its one row; false where it has neither. */
 export async function openSheetRow(page, id) {
   const sheet = filterSheet(page);
+  if ((await sheet.locator(`[data-filter-sheet-in-place][data-filter-sheet-view="${id}"]`).count()) > 0) return true;
   const row = sheet.locator(`button[data-filter-sheet-row="${id}"]:not([role="switch"])`).first();
   if ((await row.count()) === 0) return false;
   await row.click();
@@ -79,7 +80,7 @@ export async function openSheetRow(page, id) {
 /** Back from a sub-view to the list of rows, keeping the draft. */
 export async function leaveSheetRow(page) {
   const sheet = filterSheet(page);
-  if ((await sheet.locator("[data-filter-sheet-view]").count()) === 0) return;
+  if ((await sheet.locator("[data-filter-sheet-view]:not([data-filter-sheet-in-place])").count()) === 0) return;
   await sheet.locator("[data-filter-sheet-back]").first().click();
   await sheet.locator("[data-filter-sheet-view]").first().waitFor({ state: "detached", timeout: 5000 });
 }
@@ -146,7 +147,8 @@ export async function setFilterViaSheet(page, id, values, { scope = page } = {})
       if ((await opt.getAttribute("aria-checked")) === "true") await leaveSheetRow(page);
       else {
         await opt.click();
-        await view.waitFor({ state: "detached", timeout: 5000 });
+        if ((await view.getAttribute("data-filter-sheet-in-place")) == null)
+          await view.waitFor({ state: "detached", timeout: 5000 });
       }
     }
   } else {

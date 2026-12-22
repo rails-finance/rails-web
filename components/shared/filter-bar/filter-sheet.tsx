@@ -13,7 +13,9 @@
  * The sheet lists one row per dimension, its name at the left and the current
  * choice with a chevron at the right; a row opens that dimension's options
  * (multi, or single with three or more) as a sub-view with its own back
- * control. Short choices sit in the list: a single dimension with one option
+ * control. A list whose one row would open such a sub-view draws its options
+ * at once, under its name, where they need no search and no scrolling.
+ * Short choices sit in the list: a single dimension with one option
  * is on or off, a switch in its row; one with two options is a segmented
  * "Any / A / B" under its name ("A / B" where the dimension rests on one of
  * them, a preset); a range draws its slider under its name.
@@ -134,6 +136,30 @@ const isToggle = <F,>(dim: FilterDimension<F>) => dim.cardinality === "single" &
 /** A dimension short enough to choose in place: Any or one of two. */
 const isSegmented = <F,>(dim: FilterDimension<F>) =>
   dim.cardinality === "single" && (dim.options.length === 2 || dim.segmented === true);
+
+/** A dimension whose row opens a sub-view of options. */
+const opensView = <F,>(dim: FilterDimension<F>, f: F) =>
+  !dim.pinned?.(f) && !isToggle(dim) && !isSegmented(dim) && dim.cardinality !== "range";
+
+/** Option rows a column of the panel shows without scrolling. */
+const COLUMN_ROWS = 6;
+
+/** The rows a dimension's options take, an umbrella's row included. */
+const optionRows = <F,>(dim: FilterDimension<F>) =>
+  dim.options.length + new Set(dim.options.flatMap((o) => (o.parent ? [o.parent.value] : []))).size;
+
+/** Where the options part into two columns: past the first half, before an
+ *  option that is no umbrella's later leg. */
+function columnBreak(options: FilterOptionDef[]): number {
+  const total = options.length + new Set(options.flatMap((o) => (o.parent ? [o.parent.value] : []))).size;
+  let rows = 0;
+  for (let i = 0; i < options.length; i++) {
+    const leads = !options[i].parent || options[i - 1]?.parent?.value !== options[i].parent!.value;
+    if (leads && rows >= total / 2) return i;
+    rows += options[i].parent && leads ? 2 : 1;
+  }
+  return options.length;
+}
 
 /** The row's right-hand text: the current choice in the option words. */
 function currentChoice<F>(dim: FilterDimension<F>, f: F): string {
@@ -619,7 +645,31 @@ function Sheet<F>({
   // dimensions in the last.
   const sectionA = sizeDims.length > 0 && sizeDims.length < section.length ? sizeDims : section;
   const sectionB = section.filter((d) => !sectionA.includes(d));
+  // The list's one row, where it would open a sub-view: its options stand in
+  // its place. Past one column they take two, where the panel's last column
+  // has no filters of its own.
+  const only = plain.length === 1 && opensView(plain[0], filters) ? plain[0] : null;
+  const rowsOfOnly = only ? optionRows(only) : 0;
+  const shownDim =
+    only && !isOptionSearchable(only.options.length) && rowsOfOnly <= COLUMN_ROWS * (sectionB.length === 0 ? 2 : 1)
+      ? only
+      : null;
+  const wideOptions = shownDim != null && inline && rowsOfOnly > COLUMN_ROWS;
+  const optionsInPlace = shownDim && (
+    <>
+      <h3 className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">{shownDim.label}</h3>
+      <div className="-mx-4">
+        <DimensionView dim={shownDim} filters={filters} onChange={onChange} twoColumns={wideOptions} />
+      </div>
+    </>
+  );
   const listItems = dims.flatMap((dim) => {
+    if (dim === shownDim)
+      return [
+        <li key={dim.id} className="pt-5">
+          {optionsInPlace}
+        </li>,
+      ];
     if (!section.includes(dim)) return [dimRow(dim)];
     if (dim !== section[0]) return [];
     return [
@@ -657,7 +707,7 @@ function Sheet<F>({
   if (inline && !slot) return null;
   if (inline && slot) {
     const sectionHead = <h3 className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">{SECTION_TITLE}</h3>;
-    const columns = section.length === 0 ? "lg:grid-cols-2" : "lg:grid-cols-3";
+    const columns = section.length === 0 && !wideOptions ? "lg:grid-cols-2" : "lg:grid-cols-3";
     return createPortal(
       <div
         ref={panelRef}
@@ -672,37 +722,44 @@ function Sheet<F>({
           Filters
         </h2>
         <div className={`grid gap-y-4 ${columns} lg:divide-x lg:divide-rb-200 dark:lg:divide-rb-800`}>
-          <div className="min-w-0 lg:pr-8">
-            {openDim ? (
-              <>
-                <div className="flex h-12 items-center gap-1 border-b border-rb-200 dark:border-rb-800">
-                  <button
-                    type="button"
-                    onClick={leaveSub}
-                    className={`${CTRL_GHOST} ${CTRL_OFF} size-10 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500`}
-                    aria-label="Back to filters"
-                    data-filter-sheet-back=""
-                  >
-                    <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-                  </button>
-                  <h3 className="flex-1 truncate text-sm font-semibold">{openDim.label}</h3>
-                  {resetOpenDim}
-                </div>
-                <div className="-mx-4 max-h-80 overflow-y-auto overscroll-contain">
-                  <DimensionView dim={openDim} filters={filters} onChange={onChange} onPicked={leaveSub} />
-                </div>
-              </>
-            ) : (
-              <ul className={LAST_ROW_OPEN}>{plain.map(dimRow)}</ul>
-            )}
+          <div className={`min-w-0 lg:pr-8 ${wideOptions ? "lg:col-span-2" : ""}`}>
+            {optionsInPlace ??
+              (openDim ? (
+                <>
+                  <div className="flex h-12 items-center gap-1 border-b border-rb-200 dark:border-rb-800">
+                    <button
+                      type="button"
+                      onClick={leaveSub}
+                      className={`${CTRL_GHOST} ${CTRL_OFF} size-10 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                      aria-label="Back to filters"
+                      data-filter-sheet-back=""
+                    >
+                      <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                    <h3 className="flex-1 truncate text-sm font-semibold">{openDim.label}</h3>
+                    {resetOpenDim}
+                  </div>
+                  <div className="-mx-4 max-h-80 overflow-y-auto overscroll-contain">
+                    <DimensionView dim={openDim} filters={filters} onChange={onChange} onPicked={leaveSub} />
+                  </div>
+                </>
+              ) : (
+                <ul className={LAST_ROW_OPEN}>{plain.map(dimRow)}</ul>
+              ))}
           </div>
-          {section.length > 0 && (
+          {section.length > 0 && !wideOptions && (
             <div className="min-w-0 lg:px-8" data-filter-sheet-section="" data-anatomy="N1.8.10">
               {sectionHead}
               <ul className={LAST_ROW_OPEN}>{sectionA.map(dimRow)}</ul>
             </div>
           )}
           <div className="flex min-w-0 flex-col lg:pl-8">
+            {section.length > 0 && wideOptions && (
+              <div data-filter-sheet-section="" data-anatomy="N1.8.10">
+                {sectionHead}
+                <ul className={LAST_ROW_OPEN}>{sectionA.map(dimRow)}</ul>
+              </div>
+            )}
             {sectionB.length > 0 && (
               <>
                 {/* The heading's line, kept so the two columns' rows start level. */}
@@ -1065,11 +1122,14 @@ function DimensionView<F>({
   filters,
   onChange,
   onPicked,
+  twoColumns = false,
 }: {
   dim: FilterDimension<F>;
   filters: F;
   onChange: (next: F) => void;
-  onPicked: () => void;
+  /** Unset where the options stand in the list, which a pick leaves as it is. */
+  onPicked?: () => void;
+  twoColumns?: boolean;
 }) {
   const [query, setQuery] = useState("");
 
@@ -1087,46 +1147,65 @@ function DimensionView<F>({
     }
     const isSel = cur.length === 1 && cur[0] === value;
     onChange(dim.set(filters, isSel ? (dim.defaultValues?.(filters) ?? []) : [value]));
-    onPicked();
+    onPicked?.();
   };
 
+  const rowEls = rows.map((opt, i) => {
+    const row = (
+      <SheetOption
+        key={opt.value}
+        opt={opt}
+        multi={multi}
+        checked={selected.has(opt.value)}
+        onClick={() => pick(opt.value)}
+        nested={multi && opt.parent != null}
+      />
+    );
+    // An umbrella type's row above its first leg, as in the pill editor.
+    if (!multi || !opt.parent || rows[i - 1]?.parent?.value === opt.parent.value) return row;
+    const parent = opt.parent;
+    const legs = dim.options.filter((o) => o.parent?.value === parent.value).map((o) => o.value);
+    const on = legs.filter((v) => selected.has(v)).length;
+    return (
+      <Fragment key={opt.value}>
+        <SheetOption
+          opt={{ value: parent.value, label: parent.label, meta: parent.meta }}
+          parentRow
+          multi
+          checked={on === legs.length}
+          mixed={on > 0 && on < legs.length}
+          onClick={() => {
+            const cur = dim.get(filters).filter((v) => !legs.includes(v));
+            onChange(dim.set(filters, on === legs.length ? cur : [...cur, ...legs]));
+          }}
+        />
+        {row}
+      </Fragment>
+    );
+  });
+  const at = twoColumns ? columnBreak(rows) : 0;
+
   return (
-    <div className="pt-2" data-filter-sheet-view={dim.id} data-anatomy="N1.8.7">
+    <div
+      className="pt-2"
+      data-filter-sheet-view={dim.id}
+      data-filter-sheet-in-place={onPicked ? undefined : ""}
+      data-anatomy="N1.8.7"
+    >
       {searchable && <OptionSearchInput value={query} onChange={setQuery} />}
-      <div role="group" aria-label={dim.label} className="px-4">
-        {rows.map((opt, i) => {
-          const row = (
-            <SheetOption
-              key={opt.value}
-              opt={opt}
-              multi={multi}
-              checked={selected.has(opt.value)}
-              onClick={() => pick(opt.value)}
-              nested={multi && opt.parent != null}
-            />
-          );
-          // An umbrella type's row above its first leg, as in the pill editor.
-          if (!multi || !opt.parent || rows[i - 1]?.parent?.value === opt.parent.value) return row;
-          const parent = opt.parent;
-          const legs = dim.options.filter((o) => o.parent?.value === parent.value).map((o) => o.value);
-          const on = legs.filter((v) => selected.has(v)).length;
-          return (
-            <Fragment key={opt.value}>
-              <SheetOption
-                opt={{ value: parent.value, label: parent.label, meta: parent.meta }}
-                parentRow
-                multi
-                checked={on === legs.length}
-                mixed={on > 0 && on < legs.length}
-                onClick={() => {
-                  const cur = dim.get(filters).filter((v) => !legs.includes(v));
-                  onChange(dim.set(filters, on === legs.length ? cur : [...cur, ...legs]));
-                }}
-              />
-              {row}
-            </Fragment>
-          );
-        })}
+      <div
+        role="group"
+        aria-label={dim.label}
+        className={`px-4 ${twoColumns ? "sm:grid sm:grid-cols-2 sm:gap-x-8" : ""}`}
+      >
+        {twoColumns ? (
+          <>
+            <div className="min-w-0 sm:[&>button:last-child]:border-b-0">{rowEls.slice(0, at)}</div>
+            <div className="min-w-0 [&>button:last-child]:border-b-0">{rowEls.slice(at)}</div>
+          </>
+        ) : (
+          rowEls
+        )}
       </div>
       {narrowed && rows.length === 0 && <OptionSearchNote>No options match.</OptionSearchNote>}
       {narrowed && narrowed.hiddenMatches > 0 && (
