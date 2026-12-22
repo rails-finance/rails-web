@@ -3286,6 +3286,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 html[data-header-fixed] {
   scroll-padding-top: var(--header-compact-h);
 }
+/* The profile control and its menu stand over the band, inside that padding:
+   with it, each focus they take would scroll the page. */
+html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
+  scroll-padding-top: 0;
+}
 /* The docked band's shadow: half an ellipse under its bottom edge, fading
    down and out to the sides. */
 .header-shadow::after {

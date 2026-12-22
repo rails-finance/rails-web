@@ -388,10 +388,11 @@ export const HEADING_PROTOCOL = {
   addressTrigger:
     "relative flex min-w-0 cursor-pointer items-center rounded-md text-xs md:text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   /** The protocol line, its mark and its name (Miles, 18 Dec 2026): from md
-   *  the larger size; below md a step smaller, nested with the smaller facehash,
-   *  following its breakpoint. */
+   *  the larger size, in the position heading's colour (22 Dec 2026); below
+   *  md a step smaller, nested with the smaller facehash, following its
+   *  breakpoint. */
   protocol:
-    "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-500 dark:text-rb-400 md:text-2xl md:leading-8",
+    "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-600 dark:text-rb-300 md:text-2xl md:leading-8",
   icon: "size-5 shrink-0 md:size-6",
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
    *  2026), its ⋯ at the line's end. */
