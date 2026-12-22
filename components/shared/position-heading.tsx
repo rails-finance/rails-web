@@ -21,13 +21,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
-import {
-  HEADER_FADE,
-  HEADER_STAGES,
-  HEADING_PROTOCOL,
-  holdsLarge,
-  type HeaderStageValues,
-} from "@/lib/shared/ui-grammar";
+import { HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { Tipped } from "@/components/shared/first-view/first-view";
 import { usePositionCardMenu, usePositionCardName, useProtocolRowWords } from "@/components/shared/position-card-strip";
@@ -154,7 +148,7 @@ export function usePositionHeading({
     tip: words?.protocol.tip ? { tip: words.protocol.tip, label: words.protocol.label } : null,
     title,
     /** A position page whose name the card publishes after hydration: the
-     *  large heading's line is held until it arrives. */
+     *  heading's line is held until it arrives. */
     reserve:
       titleReserve && title === null && page === "position" && !!wallet && !t.crumb?.current && !(t.mapIsPage && t.map),
     /** The wallet's other protocols, for the address menu. */
@@ -195,23 +189,9 @@ function TitleWords({ title, linkClass }: { title: NonNullable<Title>; linkClass
   );
 }
 
-/** The protocol line under the address: its mark and its name, then the
- *  position's small words and ⋯, shown from stage 2 and
- *  drawn hidden before it (`HEADER_STAGES`). The page's h1 where the large heading is not shown
- *  (`asTitle`). */
-export function ProtocolName({
-  h,
-  asTitle,
-  withMenu,
-  stage = HEADER_STAGES.full,
-}: {
-  h: PositionHeadingModel;
-  asTitle: boolean;
-  /** Whether the position's ⋯ stands on this line: one of it and
-   *  `PositionTitle` mounts the menu. */
-  withMenu: boolean;
-  stage?: HeaderStageValues;
-}) {
+/** The protocol line under the address: its mark and its name. The page's
+ *  h1 where the page has no position name (`asTitle`). */
+export function ProtocolName({ h, asTitle }: { h: PositionHeadingModel; asTitle: boolean }) {
   const { t, icon, label, name } = h;
   if (!icon || !label) return null;
   const row = t.crumb?.row ?? null;
@@ -222,73 +202,44 @@ export function ProtocolName({
       {name}
     </span>
   );
-  const title = h.title;
-  const shown = stage.small === "shown";
-  const fade = HEADER_FADE[stage.small];
   const Tag = asTitle ? "h1" : "div";
   return (
-    <Tag className={stage.line} data-protocol-line="">
-      <ProtocolMark h={h} className={stage.icon} />
+    <Tag className={HEADING_PROTOCOL.protocol} data-protocol-line="">
+      <ProtocolMark h={h} className={HEADING_PROTOCOL.icon} />
       {crumb}
-      {title && (
-        <span
-          className={`flex min-w-0 items-center gap-x-2 ${fade}`}
-          aria-hidden={shown ? undefined : true}
-          data-position-words={stage.small}
-          data-wallet-trail-position={shown ? "" : undefined}
-        >
-          <TitleWords title={title} linkClass={HEADING_PROTOCOL.titleLink} />
-        </span>
-      )}
-      {withMenu && title?.kind === "position" && title.menu && (
-        <span
-          className={`flex shrink-0 ${fade}`}
-          aria-hidden={shown ? undefined : true}
-          data-position-heading-menu={shown ? "" : undefined}
-        >
-          {title.menu}
-        </span>
-      )}
     </Tag>
   );
 }
 
-/** The position's large heading under the group: the page's h1 while it is
- *  shown, its ⋯ at the end and no status dot (Miles, 18 Dec 2026); hidden from stage
- *  2, gone in compact. An event page's links to its position and is no
- *  h1: the event's title is. */
+/** The position's heading under the group: the page's h1, its ⋯ at the end
+ *  and no status dot (Miles, 18 Dec 2026). One element in every stage: from
+ *  md it scrolls up and docks on a line under the group (header-band.tsx).
+ *  An event page's links to its position and is no h1: the event's title
+ *  is. */
 export function PositionTitle({
   h,
-  withMenu,
   stage = HEADER_STAGES.full,
 }: {
   h: PositionHeadingModel;
-  /** Whether the position's ⋯ stands on this line (see `ProtocolName`). */
-  withMenu: boolean;
   stage?: HeaderStageValues;
 }) {
   const title = h.title;
   if (!title)
     return h.reserve ? (
       <div
-        className={`${stage.titleGap} ${HEADING_PROTOCOL.titleReserve} ${HEADER_FADE[stage.large]}`.trim()}
+        className={`${stage.titleGap} ${HEADING_PROTOCOL.titleReserve}`.trim()}
         aria-hidden="true"
         data-position-heading-reserve=""
       />
     ) : null;
-  const shown = holdsLarge(stage.large);
-  const Tag = title.kind === "event" || !shown ? "div" : "h1";
+  const Tag = title.kind === "event" ? "div" : "h1";
   return (
-    <div
-      className={`${stage.titleGap} ${HEADING_PROTOCOL.titleLine} ${HEADER_FADE[stage.large]}`.trim()}
-      aria-hidden={shown ? undefined : true}
-      data-position-heading={title.kind}
-    >
-      <Tag className={HEADING_PROTOCOL.title} data-wallet-trail-position={shown ? "" : undefined}>
+    <div className={`${stage.titleGap} ${HEADING_PROTOCOL.titleLine}`.trim()} data-position-heading={title.kind}>
+      <Tag className={HEADING_PROTOCOL.title} data-wallet-trail-position="">
         <TitleWords title={title} linkClass={HEADING_PROTOCOL.titleLink} />
       </Tag>
-      {withMenu && title.kind === "position" && title.menu && (
-        <div className="flex shrink-0" data-position-heading-menu={shown ? "" : undefined}>
+      {title.kind === "position" && title.menu && (
+        <div className="flex shrink-0" data-position-heading-menu="">
           {title.menu}
         </div>
       )}

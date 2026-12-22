@@ -29,22 +29,12 @@ import {
   HEADER_STAGES,
   HEADING,
   HEADING_PROTOCOL,
-  holdsLarge,
   HOVER_ROW,
   type HeaderStage,
 } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
@@ -340,7 +330,7 @@ export interface PositionOwner {
    *  read: the positions line shows a bar until it settles. */
   pending?: boolean;
   /** False on a page whose card will not publish the position's name (a
-   *  refused or failed read): the large heading holds no empty line for it. */
+   *  refused or failed read): the heading holds no empty line for it. */
   titleReserve?: boolean;
   /** The page's chain, which a contract's tip names ("a program on Base"); the tip says Ethereum
    *  where omitted. */
@@ -443,20 +433,6 @@ export function PositionWalletHeading({
     )
   ) : null;
   const v = HEADER_STAGES[stage];
-  // One ⋯ mounts: on the line that shows the position's words, which in
-  // `scroll` turns with the root's `data-header-compact` (header-band.tsx).
-  const root = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
-  useLayoutEffect(() => {
-    const row = root.current;
-    if (stage !== "scroll" || !row) return;
-    const read = () => setCompact(row.dataset.headerCompact !== undefined);
-    read();
-    const seen = new MutationObserver(read);
-    seen.observe(row, { attributes: true, attributeFilter: ["data-header-compact"] });
-    return () => seen.disconnect();
-  }, [stage]);
-  const menuSmall = v.small === "shown" || (v.small === "in" && compact);
   const face = (
     <HeadingFace
       address={owner.wallet}
@@ -481,16 +457,9 @@ export function PositionWalletHeading({
       {owner.extra}
     </div>
   );
-  // The page's h1 where the large heading is not shown or none is drawn; an
-  // event page's is the event's title.
-  const line = (
-    <ProtocolName
-      h={h}
-      stage={v}
-      withMenu={menuSmall}
-      asTitle={page !== "event" && (!holdsLarge(v.large) || !h.title)}
-    />
-  );
+  // The page's h1 where no position name is drawn; an event page's is the
+  // event's title.
+  const line = <ProtocolName h={h} asTitle={page !== "event" && !h.title} />;
   const end = tools && (
     <span className="ml-auto flex min-h-7 shrink-0 items-center">
       <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
@@ -498,7 +467,6 @@ export function PositionWalletHeading({
   );
   return (
     <div
-      ref={root}
       className={`${HEADER_GROUP} ${className ?? ""} ${v.drop ? HEADING.drop : ""}`.trim()}
       style={v.drop ? (HEADING.dropVars as CSSProperties) : undefined}
       data-anatomy="H13"
@@ -507,8 +475,8 @@ export function PositionWalletHeading({
       {/* The wallet group (Miles's mock, 18 Dec 2026): the facehash on the
           cards' sidebar column, the address over the protocol, both lines
           centred on it, in every stage (`HEADER_STAGES`). */}
-      {/* The band holds the group alone; the large heading stays in the
-          page under it and scrolls beneath it (Miles, 18 Dec 2026). */}
+      {/* The band holds the group and the position's heading, which docks
+          under it as the page scrolls (Miles, 22 Dec 2026). */}
       <HeaderBand stage={stage}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-header-stage={stage}>
           <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
@@ -520,8 +488,8 @@ export function PositionWalletHeading({
           </div>
           {end}
         </div>
+        <PositionTitle h={h} stage={v} />
       </HeaderBand>
-      <PositionTitle h={h} stage={v} withMenu={!menuSmall} />
     </div>
   );
 }

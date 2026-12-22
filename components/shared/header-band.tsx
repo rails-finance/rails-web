@@ -7,13 +7,15 @@
 //
 // `scroll`, the default, moves with the page: the band rises with the scroll
 // until the group is centred on the profile control (`HEADER_SCROLL`), then
-// holds there. Once the large position heading has passed under the band the
-// heading's root takes `data-header-compact`, and the classes `scroll` draws
-// cross-fade the large heading into the small words after the protocol's
-// name and step the protocol's line down; coming back, the root lets it go
-// once the heading's bottom is `HEADER_SCROLL.slack` px below the band's.
+// holds there. The position heading, in the band under the group, keeps its
+// place in the page until it meets the group, and docks there on a line of
+// its own (`--header-title-gap` closes from `HEADER_SCROLL.titleGap` to 0).
+// Docked, the heading's root takes `data-header-compact`, which draws the
+// band's shadow, and every element keeps its size (Miles, 22 Dec 2026);
+// coming back, the root lets it go `HEADER_SCROLL.slack` px before the
+// heading leaves the group.
 // The band's place and the flag are written to the DOM in one animation
-// frame per scroll, with no render. `?header=full|1|2|compact` holds one
+// frame per scroll, with no render. `?header=full|1|compact` holds one
 // static stage instead.
 //
 // The server paints the heading in flow. After hydration, in one layout
@@ -43,8 +45,11 @@ const WIDE = "(min-width: 768px)";
 /** The heading's root, which carries the compact flag. */
 const ROOT = "[data-position-wallet-row]";
 
-/** The large position heading, whose passing under the band turns it compact. */
-const LARGE = "[data-position-heading]";
+/** The wallet group's row in the band. */
+const GROUP = "[data-header-stage]";
+
+/** The position heading under it, or the line held for it. */
+const TITLE = "[data-position-heading], [data-position-heading-reserve]";
 
 /** The stage the address asks for, read once after hydration; `scroll` by
  *  default. */
@@ -96,16 +101,20 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     }
     const root = document.documentElement;
     const row = b.closest<HTMLElement>(ROOT);
-    // The group's height: the band's content less its top padding.
-    const groupHeight = () => n.getBoundingClientRect().height - parseFloat(n.style.paddingTop || "0");
+    const heightOf = (selector: string) => n.querySelector(selector)?.getBoundingClientRect().height ?? 0;
     const measure = () => {
       const r = s.getBoundingClientRect();
       const left = r.left - b.getBoundingClientRect().left;
       if (moving) {
-        // In flow the heading keeps its drop; the spacer holds the group.
-        const group = groupHeight();
-        s.style.setProperty("--header-full-h", `${group}px`);
-        root.style.setProperty("--header-compact-h", `${HEADER_SCROLL.stuckTop + group + HEADER_SCROLL.bottom}px`);
+        // The spacer holds the full layout, so the page never moves with
+        // the docking.
+        const group = heightOf(GROUP);
+        const title = heightOf(TITLE);
+        s.style.setProperty("--header-full-h", `${group + (title && HEADER_SCROLL.titleGap + title)}px`);
+        root.style.setProperty(
+          "--header-compact-h",
+          `${HEADER_SCROLL.stuckTop + group + title + HEADER_SCROLL.bottom}px`,
+        );
       } else {
         const height = b.getBoundingClientRect().height;
         const top = r.top + window.scrollY;
@@ -113,21 +122,23 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
         root.style.setProperty("--header-compact-h", `${height}px`);
       }
       setBox((was) => (was && was.left === left && was.width === r.width ? was : { left, width: r.width }));
-      // The spacer's height moves the large heading: judge the flag again.
+      // A heading that has arrived moves the docking: judge the flag again.
       place();
     };
     let frame = 0;
     const place = () => {
       frame = 0;
       if (!moving) return;
-      n.style.paddingTop = `${HEADER_SCROLL.stuckTop + Math.max(0, HEADER_SCROLL.travel - window.scrollY)}px`;
+      const past = window.scrollY - HEADER_SCROLL.travel;
+      n.style.paddingTop = `${HEADER_SCROLL.stuckTop + Math.max(0, -past)}px`;
+      // The ground under the heading opens once the page slides beneath it, so
+      // at the top it covers nothing that follows the heading.
+      n.style.paddingBottom = `${Math.min(HEADER_SCROLL.bottom, Math.max(0, past))}px`;
+      const gap = n.querySelector(TITLE) ? HEADER_SCROLL.titleGap : 0;
+      n.style.setProperty("--header-title-gap", `${Math.max(0, gap - Math.max(0, past))}px`);
       if (!row) return;
-      const large = row.querySelector(LARGE);
       const compact = row.dataset.headerCompact !== undefined;
-      const bandBottom = b.getBoundingClientRect().bottom;
-      const next = large
-        ? large.getBoundingClientRect().bottom < bandBottom + (compact ? HEADER_SCROLL.slack : 0)
-        : window.scrollY > HEADER_SCROLL.travel;
+      const next = past > gap - (compact ? HEADER_SCROLL.slack : 0);
       if (next !== compact) {
         if (next) row.dataset.headerCompact = "";
         else delete row.dataset.headerCompact;
@@ -152,6 +163,8 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       delete root.dataset.headerFixed;
       if (row) delete row.dataset.headerCompact;
       n.style.removeProperty("padding-top");
+      n.style.removeProperty("padding-bottom");
+      n.style.removeProperty("--header-title-gap");
       root.style.removeProperty("--header-compact-h");
     };
   }, [on, moving]);
@@ -160,7 +173,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   return (
     <>
       <div ref={spacer} className="h-[var(--header-full-h)]" aria-hidden="true" data-header-spacer="" />
-      <div ref={band} className={`${HEADER_BAND.band} ${v.bottom}`} data-header-band="fixed">
+      <div ref={band} className={`${HEADER_BAND.band} ${v.bottom} ${v.shadow}`} data-header-band="fixed">
         <div
           ref={inner}
           style={
