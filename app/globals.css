@@ -3521,6 +3521,9 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 /* The word and the stamp under it, centred on the first flank's line, or from
    1280px on that line, the stamp at the row's right end. */
 [data-pane-title] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
   grid-row: 1;
   grid-column: 2;
   min-width: 0;
@@ -3530,6 +3533,10 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--color-rb-500);
+}
+/* An actor's badge, on the word's first line. */
+[data-pane-title] > span[style*="width: 10px"] {
+  margin-top: 5px;
 }
 [data-pane-title] :is([data-caption-sep], [data-caption-tail]) {
   display: none;
