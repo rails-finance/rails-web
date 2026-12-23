@@ -36,7 +36,8 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { makerFlowEvents, makerFlowMarks, replayMaker } = await import("@/lib/makerdao/flows");
-const { makerLife, makerLifeAuctions, penaltyProv } = await import("@/lib/makerdao/life");
+const { clearedProv, makerEnding, makerLife, makerLifeAuctions, makerLifeView, makerMatAtNewest, makerReturned } =
+  await import("@/lib/makerdao/life");
 const { fetchMakerVaultState, makerLiveNotePending } = await import("@/lib/makerdao/live-reads");
 const { fetchMakerRateLog } = await import("@/lib/api/fetch-makerdao-rate-log");
 const { MAKER_FIRST_VIEW } = await import("@/lib/makerdao/first-view-words");
@@ -98,7 +99,7 @@ test("a vault its liquidation ended closes there, its leftover put back and take
   const life = makerLife(rows);
   assert.equal(life.from, rows[0].ev.ts);
   assert.equal(life.to, grab.ev.ts);
-  assert.equal(life.grabs, 1);
+  assert.equal(life.grabs.length, 1);
   assert.equal(life.seized, 72.5);
   assert.ok(life.fee > 0);
 });
@@ -108,6 +109,103 @@ test("a vault used again after its liquidation is in a new life", () => {
   const rows = replayed(name, new Set([firstBack(name)]));
   const grab = rows.find((r) => r.ev.kind === "grab");
   assert.ok(makerLife(rows).from > grab.ev.ts);
+  assert.deepEqual(
+    makerLife(rows).earlier.map((g) => g.at),
+    [grab.ev.ts],
+  );
+});
+
+/** A page fixture's rows, replayed as the page does, and its auctions. */
+async function fixture(name) {
+  const file = makerFixturePath(name, { NODE_ENV: "development" }, REPO);
+  const { vault: own } = JSON.parse(readFileSync(file, "utf8"));
+  const f = await readMakerFixture(file, own);
+  const auctions = new Map(f.reads.auctions.map((a) => [a.txHash.toLowerCase(), a]));
+  // The page links a deposit of the amount an auction handed back.
+  const left = new Set([...auctions.values()].map((a) => a.leftoverInk));
+  const returned = new Set(f.events.filter((e) => left.has(e.context.data.dink)).map((e) => e.id));
+  const rows = replayMaker(makerFlowEvents(f.events, returned), {
+    collSymbol: "ETH",
+    debtSymbol: "DAI",
+    now: 1_797_768_011,
+    live: null,
+    daily: null,
+  });
+  return { f, auctions, rows };
+}
+
+test("fixtures: returned collateral taken out is dated, and waits where no row took it", async () => {
+  const taken = await fixture("liquidated");
+  assert.deepEqual(
+    makerReturned(taken.rows, taken.auctions).map((r) => [r.takenAt, r.waiting]),
+    [[1_770_806_687, false]],
+  );
+  const waits = await fixture("waiting");
+  const [r] = makerReturned(waits.rows, waits.auctions);
+  assert.deepEqual([r.takenAt, r.waiting], [null, true]);
+  assert.ok(Math.abs(r.amount - 16.401) < 0.001);
+});
+
+test("fixtures: a vault used again and closed by its owner is closed, with that life's peaks", async () => {
+  const { f, rows, auctions } = await fixture("reopened");
+  const life = makerLife(rows, auctions);
+  const v = { status: f.summary.status, peakInk: 100, peakDebtDai: 121_938 };
+  assert.equal(v.status, "liquidated");
+  const seen = makerLifeView(v, life);
+  assert.equal(seen.status, "closed");
+  assert.equal(seen.peakInk, 60);
+  assert.ok(seen.peakDebtDai < 80_000);
+  assert.equal(makerEnding(rows, auctions).liquidated, null);
+  assert.equal(life.earlier.length, 1);
+});
+
+test("fixtures: two liquidations of one life both count, one returning and one falling short", async () => {
+  const { rows, auctions } = await fixture("seized-twice");
+  const life = makerLife(rows, auctions);
+  assert.equal(life.grabs.length, 2);
+  assert.equal(life.seized, 90);
+  const sold = makerLifeAuctions(life, auctions);
+  assert.ok(sold.returned > 0 && sold.shortfall > 0);
+});
+
+test("collateral LockStake's engine puts back as the auction settles is that auction's", () => {
+  const tx = "0xaa";
+  const row = (i, ts, dink, debtChange, inkAfter, debtAfter, kind = "frob") => ({
+    id: `l-${i}`,
+    ts,
+    block: i,
+    kind,
+    dink,
+    debtChange,
+    inkAfter,
+    debtAfter,
+    rate: 1,
+    stated: null,
+    price: 1,
+    returned: false,
+    tx: kind === "grab" ? tx : `0x${i}`,
+  });
+  const run = (rows) =>
+    replayMaker(rows, { collSymbol: "SKY", debtSymbol: "USDS", now: 1000, live: null, daily: null });
+  const head = [row(0, 100, 10, 90, 10, 90), row(1, 200, -10, -90, 0, 0, "grab"), row(2, 300, 1.8, 0, 1.8, 0)];
+  const auctions = new Map([[tx, { kind: "clipper", settled: true, settledAt: 300, leftoverInk: "2" }]]);
+  const out = run([...head, row(3, 400, -1.8, 0, 0, 0)]);
+  assert.equal(makerEnding(out, auctions).by, "liquidation");
+  assert.deepEqual(
+    makerReturned(out, auctions).map((r) => [r.takenAt, r.waiting]),
+    [[400, false]],
+  );
+  assert.equal(makerReturned(run(head), auctions)[0].waiting, false);
+});
+
+test("the minimum at the newest event is that event's read or none", () => {
+  const rows = [{ blockNumber: 10 }, { blockNumber: 20 }];
+  const older = new Map([[10, { mat: 1.45 }]]);
+  assert.equal(makerMatAtNewest(rows, null, older), null);
+  assert.equal(makerMatAtNewest(rows, null, new Map([...older, [20, { mat: 1.5 }]])), 1.5);
+  // A served folder's last event is the newest.
+  assert.equal(makerMatAtNewest(rows, [{ lastBlock: 30 }], new Map([[20, { mat: 1.5 }]])), null);
+  assert.equal(makerMatAtNewest([], null, older), null);
 });
 
 test("each fixture answers for its own vault alone, and on no production deployment", async () => {
@@ -128,12 +226,15 @@ test("the life's auctions add up, and wait where one is not read", () => {
     auctionId: id,
     block: 1,
     penaltyDai: "10",
+    raisedDai: "100",
+    soldInk: "4",
     shortfallDai: "0",
     leftoverInk: "1",
     settled: true,
     ...o,
   });
-  const life = { grabs: 2, grabTxs: ["0xa", "0xb"] };
+  const grabs = (...txs) => ({ grabs: txs.map((tx, i) => ({ at: i, block: i, tx })) });
+  const life = grabs("0xa", "0xb");
   const both = makerLifeAuctions(
     life,
     new Map([
@@ -141,14 +242,14 @@ test("the life's auctions add up, and wait where one is not read", () => {
       ["0xb", read("2", { penaltyDai: "5", shortfallDai: "3", leftoverInk: "0" })],
     ]),
   );
-  assert.deepEqual([both.penalty, both.shortfall, both.returned], [15, 3, 1]);
+  assert.deepEqual([both.penalty, both.shortfall, both.returned, both.sold, both.raised], [15, 3, 1, 8, 200]);
   assert.deepEqual(
-    penaltyProv(both.auctions, "DAI").inputs.map((i) => i.value),
-    ["10 DAI", "5 DAI"],
+    clearedProv(both.auctions, 2, { coll: "ETH", debt: "DAI" }).inputs.map((i) => i.value),
+    ["2 DAI", "10 DAI", "4 ETH for 100 DAI", "5 DAI", "4 ETH for 100 DAI"],
   );
   assert.equal(makerLifeAuctions(life, new Map([["0xa", read("1")]])), "unread");
-  assert.equal(makerLifeAuctions({ grabs: 2, grabTxs: ["0xa", "0xa"] }, new Map([["0xa", read("1")]])), null);
-  assert.equal(makerLifeAuctions({ grabs: 0, grabTxs: [] }, new Map()), null);
+  assert.equal(makerLifeAuctions(grabs("0xa", "0xa"), new Map([["0xa", read("1")]])), null);
+  assert.equal(makerLifeAuctions(grabs(), new Map()), null);
 });
 
 test("the collateral type's tip names its minimum ratio once read", () => {

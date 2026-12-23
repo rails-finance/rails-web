@@ -331,6 +331,9 @@ const auction = (o = {}) =>
         auctionId: "777",
         block: 24_000_001,
         penaltyDai: "1183",
+        raisedDai: "10283",
+        soldInk: "7.5",
+        mat: 1.45,
         shortfallDai: "0",
         leftoverInk: "2.5",
         settled: true,
@@ -344,8 +347,10 @@ const makerGrabbed = replayMaker(
   [mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000), { ...mrow(1, T0, -10, -9100, 0, 0, "grab"), tx: GRAB_TX }],
   { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null },
 );
-const maker = (v, lifeRows = null, auctions = new Map()) =>
-  draw(h(MakerdaoFirstView, { v, lifeRows, auctions, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+const maker = (v, lifeRows = null, auctions = new Map(), ilkAt = new Map()) =>
+  draw(
+    h(MakerdaoFirstView, { v, lifeRows, auctions, ilkAt, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }),
+  );
 
 // A LockStake urn at 118% on a 125% minimum: its price capped under the
 // oracle's, 1,500 USDS of fee, its auctions off.
@@ -374,10 +379,13 @@ const makerEnded = makerView({
   everLiquidated: true,
 });
 // How a vault ended, each through the page's replay.
-const ended = (status, rows) =>
+const replayRows = (rows) =>
+  replayMaker(rows, { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null });
+const ended = (status, rows, auctions) =>
   maker(
     { ...makerEnded, status, everLiquidated: status === "liquidated", lastActivityAt: T0 + 86400 * 14 },
-    replayMaker(rows, { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null }),
+    replayRows(rows),
+    auctions,
   );
 const OPENED = mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000);
 const PART_GRAB = { ...mrow(1, T0 - 86400 * 30, -4, -9000, 6, 0, "grab"), tx: GRAB_TX };
@@ -398,13 +406,23 @@ const ledger = (settled) =>
       ),
     ),
   );
+// Liquidated, then filled again, on its second life's first two rows.
+const FIRST_LIFE = [OPENED, { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX }];
+const REOPENED = [...FIRST_LIFE, mrow(2, T0 - 86400 * 20, 5, 1000, 5, 1000)];
+// Two liquidations of one life, 30 days and 1 day before T0.
+const GRAB_TX_2 = `0x${"cd".repeat(32)}`;
+const SEIZED_TWICE = [OPENED, PART_GRAB, { ...mrow(2, T0 - 86400, -6, -500, 0, 0, "grab"), tx: GRAB_TX_2 }];
+const TWO_AUCTIONS = new Map([
+  ...auction(),
+  [GRAB_TX_2, { ...auction({ auctionId: "778", leftoverInk: "0", shortfallDai: "640.5" }).get(GRAB_TX) }],
+]);
 const NO_DEBT = { art: 0, debtDai: 0, liquidationPriceUsd: null };
 // The minimum leaves 10,100 DAI of room; the ilk's ceiling is `left` above
 // its debt.
 const makerCeiling = (left) =>
   maker(makerView({ lineDai: 1_000_000 + left, ilkDebtDai: 1_000_000, systemLineDai: 1e10, systemDebtDai: 5e9 }));
-const notice = (v, matThen) => {
-  const el = makerVaultNotice(v, matThen);
+const notice = (v, matThen, waiting) => {
+  const el = makerVaultNotice(v, matThen, waiting);
   return el ? draw(el) : null;
 };
 
@@ -588,19 +606,41 @@ process.stdout.write(
     makerMovedOut: ended("closed", [OPENED, mrow(1, T0, -10, -9000, 0, 0, "fork")]),
     makerEmptiedAfter: ended("liquidated", [OPENED, PART_GRAB, mrow(2, T0, -6, 0, 0, 0)]),
     makerMovedAfter: ended("liquidated", [OPENED, PART_GRAB, mrow(2, T0, -6, 0, 0, 0, "fork")]),
-    makerReturnedTaken: ended("liquidated", [
-      OPENED,
-      { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX },
-      { ...mrow(2, T0, 2.5, 0, 2.5, 0), returned: true },
-      mrow(3, T0, -2.5, 0, 0, 0),
-    ]),
+    makerReturnedTaken: ended(
+      "liquidated",
+      [
+        OPENED,
+        { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX },
+        { ...mrow(2, T0, 2.5, 0, 2.5, 0), returned: true },
+        mrow(3, T0, -2.5, 0, 0, 0),
+      ],
+      auction(),
+    ),
     // A second life its owner closed, after a liquidation ended the first.
-    makerReopened: ended("liquidated", [
-      OPENED,
-      { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX },
-      mrow(2, T0 - 86400 * 20, 5, 1000, 5, 1000),
-      mrow(3, T0, -5, -1000, 0, 0),
-    ]),
+    makerReopened: ended("liquidated", [...REOPENED, mrow(3, T0, -5, -1000, 0, 0)], auction()),
+    // The second life ended in a liquidation too.
+    makerReopenedSeized: ended(
+      "liquidated",
+      [...REOPENED, { ...mrow(3, T0, -5, -1000, 0, 0, "grab"), tx: GRAB_TX_2 }],
+      TWO_AUCTIONS,
+    ),
+    makerReopenedOpen: maker(makerView({ everLiquidated: true }), replayRows(REOPENED), auction()),
+    makerSeizedTwice: ended("liquidated", SEIZED_TWICE, TWO_AUCTIONS),
+    makerSeizedTwiceOpen: maker(
+      makerView({ everLiquidated: true }),
+      replayRows([...SEIZED_TWICE, mrow(3, T0, 5, 1000, 5, 1000)]),
+      TWO_AUCTIONS,
+    ),
+    // No minimum with the auction: the collateral type's at the block, or none.
+    makerMinimumAtBlock: maker(
+      makerEnded,
+      makerGrabbed,
+      auction({ mat: null }),
+      new Map([[24_000_001, { block: 24_000_001, mat: 1.7 }]]),
+    ),
+    makerMinimumUnread: maker(makerEnded, makerGrabbed, auction({ mat: null })),
+    makerWaiting: notice(makerEnded, null, 2.5),
+    makerNotWaiting: notice(makerEnded, null, 0),
     // A trace under the status's dust line is an emptied vault.
     makerTrace: ended("closed", [OPENED, mrow(1, T0, -10, -9000, 1e-7, 0)]),
     makerLiquidatedUnread: maker(makerEnded),

@@ -77,6 +77,8 @@ export interface MakerVaultView {
    *  closed/liquidated cards where the live ink/art have settled to 0. */
   peakInk: number;
   peakDebtDai: number | null;
+  /** The peaks are the vault's last life's (`makerLifeView`). */
+  peaksOfLastLife?: boolean;
   /** Activity-meta. txCount = distinct transactions of the vault's OWN record
    *  (grab seizures and lse-* auction markers excluded — what the chip's title
    *  claims); eventCount keeps the raw MV row count for surfaces that speak in
@@ -327,14 +329,15 @@ export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVa
   // rate). DAI is measured at recorded on-chain events, so between-event fee
   // accrual is not reflected.
   if (v.status === "closed" || v.status === "liquidated") {
+    const since = v.peaksOfLastLife ? " since it was last opened" : "";
     const heads: PositionCardHead[] = [
       {
         id: "peak-collateral",
         label: CARD_VOCAB.peakCollateral,
-        labelTip: "The most collateral the vault held at any of its events.",
+        labelTip: `The most collateral the vault held at any of its events${since}.`,
         value:
           v.peakInk > 0 ? (
-            <Prov info={peakInkProv(v.collateralSymbol, { ilk: v.ilk })}>
+            <Prov info={peakInkProv(v.collateralSymbol, { ilk: v.ilk }, v.peaksOfLastLife)}>
               <AssetAmount value={v.peakInk} symbol={v.collateralSymbol} />
             </Prov>
           ) : null,
@@ -342,10 +345,10 @@ export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVa
       {
         id: "peak-debt",
         label: CARD_VOCAB.peakDebt,
-        labelTip: "The most the vault owed at any of its events, stability fee accrued to that event included.",
+        labelTip: `The most the vault owed at any of its events${since}, stability fee accrued to that event included.`,
         value:
           v.peakDebtDai != null && v.peakDebtDai > 0 ? (
-            <Prov info={peakDebtProv(debtSym, { ilk: v.ilk })}>
+            <Prov info={peakDebtProv(debtSym, { ilk: v.ilk }, v.peaksOfLastLife)}>
               <AssetAmount value={v.peakDebtDai} symbol={debtSym} />
             </Prov>
           ) : null,

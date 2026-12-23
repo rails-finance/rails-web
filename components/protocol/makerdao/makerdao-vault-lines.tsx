@@ -1,13 +1,14 @@
 "use client";
 
-// What an open Maker vault's page says beside its overview's figures: where a
-// figure comes from and what the holder's terms are, under the summary
-// (`makerVaultNote`); and what has changed the vault's risk, under the
-// overview (`makerVaultNotice`). The words are content/makerdao/event-prose.yaml's
+// What a Maker vault's page says beside its overview's figures: where a
+// figure comes from, what the holder's terms are and an earlier liquidation,
+// under the summary (`makerVaultNote`); and what has changed the vault's risk
+// or waits for its owner, under the overview (`makerVaultNotice`). The words are content/makerdao/event-prose.yaml's
 // `position_words`; the figures are the live chain overlay's.
 
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { AmountText } from "@/components/shared/amount-text";
 import { LinkedAddress } from "@/components/shared/linked-address";
 import { Prov } from "@/components/shared/provenance";
 import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
@@ -16,8 +17,10 @@ import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { auctionsOffSteps, auctionsSwitchedOff } from "@/lib/makerdao/auctions-off";
 import { collateralRatioProv } from "@/lib/makerdao/event-provenance";
 import { positionNodes } from "@/lib/makerdao/position-nodes";
+import type { MakerGrab } from "@/lib/makerdao/life";
 import { usdPrice } from "@/lib/makerdao/price-format";
 import { makerVaultCollateralUsd } from "@/lib/makerdao/usd-receipt";
+import { formatDate } from "@/lib/date";
 import { formatUsd } from "@/lib/shared/format-event";
 import { formatNumber } from "@/lib/utils/format";
 
@@ -41,10 +44,27 @@ function sentences(parts: ReactNode[]): ReactNode {
 }
 
 /** No debt, the price cap, the debt ceiling where it sets the room to borrow,
- *  the fee in the debt, a LockStake urn's farm and delegate, and its exit fee;
- *  null where none applies. */
-export function makerVaultNote(v: MakerVaultView): ReactNode | null {
-  if (!isLive(v)) return null;
+ *  the fee in the debt, a LockStake urn's farm and delegate, and its exit fee,
+ *  on an open vault the chain read states; then the liquidations before what
+ *  the overview tells. Null where none applies. */
+export function makerVaultNote(v: MakerVaultView, liquidatedBefore: readonly MakerGrab[] = []): ReactNode | null {
+  const lines: ReactNode[] = isLive(v) ? termLines(v) : [];
+  const last = liquidatedBefore[liquidatedBefore.length - 1];
+  if (last)
+    lines.push(
+      positionNodes(liquidatedBefore.length > 1 ? "liq_before_many" : "liq_before", {
+        liquidated: formatDate(last.at),
+        seizures: String(liquidatedBefore.length),
+      }),
+    );
+  return lines.length > 0 ? (
+    <p className="text-sm leading-relaxed text-rb-500" data-maker-vault-note="">
+      {sentences(lines)}
+    </p>
+  ) : null;
+}
+
+function termLines(v: MakerVaultView): ReactNode[] {
   const lines: ReactNode[] = [];
   if (v.debtDai != null && v.debtDai <= 0) lines.push(positionNodes("no_debt"));
   const cap = v.priceCap;
@@ -72,19 +92,36 @@ export function makerVaultNote(v: MakerVaultView): ReactNode | null {
     );
   if (v.lse && ls && ls.exitFee > 0)
     lines.push(positionNodes("exit_fee", { exit_fee: `${(ls.exitFee * 100).toFixed(2)}%` }));
-  return lines.length > 0 ? (
-    <p className="text-sm leading-relaxed text-rb-500" data-maker-vault-note="">
-      {sentences(lines)}
-    </p>
-  ) : null;
+  return lines;
 }
 
 /** The vault under its minimum, the minimum moved since its newest event
  *  (`matThen`, the ratio then; null where unread) and its collateral type's
- *  auctions switched off; null where none holds. A vault that owes nothing has
- *  the auctions alone. */
-export function makerVaultNotice(v: MakerVaultView, matThen: number | null): ReactNode | null {
-  if (!isLive(v)) return null;
+ *  auctions switched off, on an open vault the chain read states; and
+ *  collateral an auction returned that no row took out (`waiting`, an
+ *  amount). Null where none holds. A vault that owes nothing has the last two
+ *  alone. */
+export function makerVaultNotice(v: MakerVaultView, matThen: number | null, waiting = 0): ReactNode | null {
+  const lines: ReactNode[] = isLive(v) ? riskLines(v, matThen) : [];
+  if (waiting > 0)
+    lines.push(
+      positionNodes("returned_waiting", {
+        returned: <AmountText value={waiting} />,
+        coll_symbol: v.collateralSymbol,
+      }),
+    );
+  return lines.length > 0 ? (
+    <div
+      className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
+      data-maker-vault-notice=""
+    >
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm leading-relaxed">{sentences(lines)}</p>
+    </div>
+  ) : null;
+}
+
+function riskLines(v: MakerVaultView, matThen: number | null): ReactNode[] {
   const lines: ReactNode[] = [];
   const off = auctionsSwitchedOff(v.auction);
   const coll = makerVaultCollateralUsd(v);
@@ -105,13 +142,5 @@ export function makerVaultNotice(v: MakerVaultView, matThen: number | null): Rea
   if (off && !below) lines.push(positionNodes("auctions_off", { ilk: v.ilk }));
   // Under the minimum with auctions off: what a sale would need.
   if (off && below) lines.push(...auctionsOffSteps(v.ilk, v.collateralSymbol, capBinds(v)));
-  return lines.length > 0 ? (
-    <div
-      className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
-      data-maker-vault-notice=""
-    >
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <p className="min-w-0 flex-1 text-sm leading-relaxed">{sentences(lines)}</p>
-    </div>
-  ) : null;
+  return lines;
 }

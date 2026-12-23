@@ -673,10 +673,10 @@ export const collateralRatioProv = (collUsdHuman: string, daiDebtHuman: string):
 /** Peak collateral on a terminal card — the peak ink over the
  *  vault's life. Exact at recorded events: ink is a Vat slot that only moves
  *  when a frob / grab / fork touches it, so the replayed maximum IS the peak. */
-export const peakInkProv = (collSym: string, coords?: MakerCoords): Provenance => ({
+export const peakInkProv = (collSym: string, coords?: MakerCoords, lastLife = false): Provenance => ({
   kind: "derived",
   pclass: "indexed",
-  summary: `The highest ${collSym} collateral this vault ever recorded — the maximum of the running ink balance after each captured event (frobs, liquidation seizures, vault-to-vault moves), from open to close. Ink only moves when an event touches it, so the recorded maximum is the vault's true peak. A token amount in the vault's own collateral.`,
+  summary: `The highest ${collSym} collateral this vault ${lastLife ? "recorded since it was last opened" : "ever recorded"} — the maximum of the running ink balance after each captured event (frobs, liquidation seizures, vault-to-vault moves), from open to close. Ink only moves when an event touches it, so the recorded maximum is the vault's true peak. A token amount in the vault's own collateral.`,
   contract: VAT,
   via: `${MAKER_VIA} · max(ink after each event) · open → close${coords?.ilk ? ` · ${coords.ilk}` : ""}`,
 });
@@ -684,10 +684,10 @@ export const peakInkProv = (collSym: string, coords?: MakerCoords): Provenance =
 /** Peak DAI/USDS debt on a terminal card — each event's normalized art repriced
  *  at the Vat rate accumulator in force AT that event (mig 051), so it is the
  *  debt actually owed at each on-chain touch, not a head-rate approximation. */
-export const peakDebtProv = (symbol: string, coords?: MakerCoords): Provenance => ({
+export const peakDebtProv = (symbol: string, coords?: MakerCoords, lastLife = false): Provenance => ({
   kind: "derived",
   pclass: "indexed",
-  summary: `The most ${symbol} this vault owed at any of its events, stability fee accrued to that event included — the larger of each event's normalized art before and after it, repriced at the Vat rate accumulator in force at that event. A liquidation's debt before is what it seized against. Measured at recorded events: the fee also accrues between events with no log of its own.`,
+  summary: `The most ${symbol} this vault owed at any of its events${lastLife ? " since it was last opened" : ""}, stability fee accrued to that event included — the larger of each event's normalized art before and after it, repriced at the Vat rate accumulator in force at that event. A liquidation's debt before is what it seized against. Measured at recorded events: the fee also accrues between events with no log of its own.`,
   contract: VAT,
   via: `${MAKER_VIA} · max(max(art before, art after) × rate-at-block) · open → close${coords?.ilk ? ` · ${coords.ilk}` : ""}`,
 });

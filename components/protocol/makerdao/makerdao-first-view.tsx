@@ -23,19 +23,22 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import type { MakerReplayed } from "@/lib/makerdao/flows";
 import { MAKER_FIRST_VIEW as W } from "@/lib/makerdao/first-view-words";
-import type { MakerAuctionRead } from "@/lib/makerdao/chain-history-types";
+import type { MakerAuctionRead, MakerIlkAt } from "@/lib/makerdao/chain-history-types";
 import {
-  CLEARED_PROV,
+  clearedProv,
   FEE_PROV,
   makerEnding,
   makerLife,
   makerLifeAuctions,
-  penaltyProv,
+  makerLifeView,
+  makerReturned,
   returnedProv,
   SEIZED_PROV,
   shortfallProv,
   type MakerEnding,
+  type MakerGrab,
   type MakerLife,
+  type MakerReturned,
 } from "@/lib/makerdao/life";
 import { formatDate } from "@/lib/date";
 import { ratioLabel } from "@/lib/shared/card-vocab";
@@ -58,54 +61,75 @@ const FIGURES = [
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 
-/** A closed vault's lifetime figures, "—" with why while the history is
- *  not read. */
-function closedFigures(
-  v: MakerVaultView,
-  life: MakerLife | null,
-  auctions: ReadonlyMap<string, MakerAuctionRead>,
-  debtSym: string,
-): FirstViewFigure[] {
-  const unread = (label: string, tip: string = W.unread): FirstViewFigure => ({ label, value: "—", tip });
-  const liquidated = v.status === "liquidated";
-  const amount = (n: number, sym: string, info: Provenance) => (
-    <Prov info={info} value={formatExact(n)} symbol={sym}>
-      {formatHeadlineAmount(n, sym)} {sym}
-    </Prov>
-  );
-  const open = openForFigure(life ? [{ from: life.from, to: life.to }] : null, {
+const amount = (n: number, sym: string, info: Provenance) => (
+  <Prov info={info} value={formatExact(n)} symbol={sym}>
+    {formatHeadlineAmount(n, sym)} {sym}
+  </Prov>
+);
+const unread = (label: string, tip: string = W.unread): FirstViewFigure => ({ label, value: "—", tip });
+const openFor = (life: MakerLife | null) =>
+  openForFigure(life ? [{ from: life.from, to: life.to }] : null, {
     label: W.openFor,
     tip: W.openForTip,
     unread: W.unread,
   });
-  if (!life)
-    return [open, unread(W.fee), ...(liquidated ? [unread(W.seized), unread(W.cleared), unread(W.penalty)] : [])];
-  const sold = makerLifeAuctions(life, auctions);
-  const auctionFigures = (): FirstViewFigure[] => {
-    if (sold == null) return [];
-    if (sold === "unread") return [unread(W.penalty, W.auctionUnread)];
-    const { auctions: each, penalty, shortfall, returned } = sold;
-    const coll = v.collateralSymbol;
+
+/** A closed vault's lifetime figures, "—" with why while the history is
+ *  not read: how long it was open and its fee, or on a liquidated vault what
+ *  was seized, cleared, returned and left unpaid. The liquidated vault's
+ *  summary then says how long it was open, and its Debt cleared the rest. */
+function closedFigures(
+  v: MakerVaultView,
+  life: MakerLife | null,
+  auctions: ReadonlyMap<string, MakerAuctionRead>,
+  returns: readonly MakerReturned[],
+): FirstViewFigure[] {
+  const debtSym = ilkDebtSymbol(v.ilk);
+  const coll = v.collateralSymbol;
+  if (v.status !== "liquidated")
     return [
-      ...(penalty > 0
-        ? [{ label: W.penalty, value: amount(penalty, debtSym, penaltyProv(each, debtSym)), tip: W.penaltyTip }]
-        : []),
-      ...(shortfall
-        ? [{ label: W.shortfall, value: amount(shortfall, debtSym, shortfallProv(each, debtSym)), tip: W.shortfallTip }]
-        : []),
-      ...(returned
-        ? [{ label: W.returned, value: amount(returned, coll, returnedProv(each, coll)), tip: W.returnedTip }]
-        : []),
+      openFor(life),
+      life ? { label: W.fee, value: amount(life.fee, debtSym, FEE_PROV), tip: W.feeTip(debtSym) } : unread(W.fee),
     ];
-  };
+  if (!life) return [unread(W.seized), unread(W.cleared), unread(W.returned)];
+  const said = (n: number, sym: string) => `${formatHeadlineAmount(n, sym)} ${sym}`;
+  const sold = makerLifeAuctions(life, auctions);
+  const read = sold != null && sold !== "unread" ? sold : null;
+  const back = returns.filter((r) => life.grabs.some((g) => g.tx === r.tx));
+  const takenAt = back.length > 0 && back.every((r) => r.takenAt != null) ? back.map((r) => r.takenAt as number) : null;
+  const sale = !read
+    ? W.clearedUnread
+    : read.sold != null && read.raised != null
+      ? W.clearedSold(said(read.sold, coll), said(read.raised, debtSym), said(read.penalty, debtSym))
+      : W.clearedPenalty(said(read.penalty, debtSym));
   return [
-    open,
-    { label: W.fee, value: amount(life.fee, debtSym, FEE_PROV), tip: W.feeTip(debtSym) },
-    ...(life.grabs > 0
+    {
+      label: W.seized,
+      value: amount(life.seized, coll, SEIZED_PROV),
+      tip: life.grabs.length > 1 ? `${W.seizedTip} ${W.seizedTimes(life.grabs.length)}` : W.seizedTip,
+    },
+    {
+      label: W.cleared,
+      value: amount(life.cleared, debtSym, clearedProv(read?.auctions ?? [], life.fee, { coll, debt: debtSym })),
+      tip: `${W.clearedTip} ${sale} ${W.clearedFee(said(life.fee, debtSym))}`,
+    },
+    ...(sold === "unread" ? [unread(W.returned, W.auctionUnread)] : []),
+    ...(read?.returned
       ? [
-          { label: W.seized, value: amount(life.seized, v.collateralSymbol, SEIZED_PROV), tip: W.seizedTip },
-          { label: W.cleared, value: amount(life.cleared, debtSym, CLEARED_PROV), tip: W.clearedTip },
-          ...auctionFigures(),
+          {
+            label: W.returned,
+            value: amount(read.returned, coll, returnedProv(read.auctions, coll)),
+            tip: takenAt ? `${W.returnedTip} ${W.returnedTaken(formatDate(Math.max(...takenAt)))}` : W.returnedTip,
+          },
+        ]
+      : []),
+    ...(read?.shortfall
+      ? [
+          {
+            label: W.shortfall,
+            value: amount(read.shortfall, debtSym, shortfallProv(read.auctions, debtSym)),
+            tip: W.shortfallTip,
+          },
         ]
       : []),
   ];
@@ -113,9 +137,20 @@ function closedFigures(
 
 /** Which ending the summary and the outcome's tip tell. */
 function endingKey(v: MakerVaultView, ending: MakerEnding | null): keyof typeof W.ended {
-  if (v.status !== "liquidated" && ending?.liquidatedAt == null) return ending?.by === "move" ? "moved" : "closed";
-  if (ending?.liquidatedAt == null) return "liquidatedUndated";
+  if (v.status !== "liquidated") return ending?.by === "move" ? "moved" : "closed";
+  if (ending?.liquidated == null) return "liquidatedUndated";
   return ({ liquidation: "liquidated", owner: "liquidatedEmptied", move: "liquidatedMoved" } as const)[ending.by];
+}
+
+/** The minimum ratio in force at a liquidation: its auction's read, else the
+ *  collateral type's at its block. */
+function minimumAt(
+  grab: MakerGrab,
+  auctions: ReadonlyMap<string, MakerAuctionRead>,
+  ilkAt: ReadonlyMap<number, MakerIlkAt>,
+): number | null {
+  const a = grab.tx ? auctions.get(grab.tx) : undefined;
+  return (a?.kind === "clipper" ? a.mat : null) ?? ilkAt.get(grab.block)?.mat ?? null;
 }
 
 export interface MakerdaoFirstViewProps {
@@ -125,6 +160,8 @@ export interface MakerdaoFirstViewProps {
   lifeRows: readonly MakerReplayed[] | null;
   /** The auctions the page read, by the liquidation's transaction. */
   auctions: ReadonlyMap<string, MakerAuctionRead>;
+  /** The collateral type's state at the rows' blocks. */
+  ilkAt: ReadonlyMap<number, MakerIlkAt>;
   priceAssets: LatestPriceAsset[];
   /** A closed vault's closing row, whose prices `priceAssets` then are. */
   pricesAt?: PricesAt;
@@ -139,13 +176,24 @@ function urnId(v: MakerVaultView, noun: string) {
   return { text, label: `${noun} ${text}`, tip: `${URN_TIP} ${v.lse ? LOCKSTAKE_TIP : DIRECT_TIP}` };
 }
 
-export function MakerdaoFirstView({ v, lifeRows, auctions, priceAssets, pricesAt, menu }: MakerdaoFirstViewProps) {
+export function MakerdaoFirstView({
+  v: vault,
+  lifeRows,
+  auctions,
+  ilkAt,
+  priceAssets,
+  pricesAt,
+  menu,
+}: MakerdaoFirstViewProps) {
+  const life = useMemo(() => (lifeRows ? makerLife(lifeRows, auctions) : null), [lifeRows, auctions]);
+  const ending = useMemo(() => (lifeRows ? makerEnding(lifeRows, auctions) : null), [lifeRows, auctions]);
+  const returns = useMemo(() => (lifeRows ? makerReturned(lifeRows, auctions) : []), [lifeRows, auctions]);
+  const v = makerLifeView(vault, life);
   const card = makerVaultCardSlots({ v, surface: "detail", exports: null });
-  const life = useMemo(() => (lifeRows ? makerLife(lifeRows) : null), [lifeRows]);
-  const ending = useMemo(() => (lifeRows ? makerEnding(lifeRows) : null), [lifeRows]);
   const endedAs = endingKey(v, ending);
   // A liquidated vault's outcome is dated by its liquidation.
-  const endedAt = ending ? (ending.liquidatedAt ?? ending.at) : undefined;
+  const endedAt = ending ? (ending.liquidated?.at ?? ending.at) : undefined;
+  const minimum = ending?.liquidated ? minimumAt(ending.liquidated, auctions, ilkAt) : null;
   const debtSym = ilkDebtSymbol(v.ilk);
   const noun = POSITION_NOUN.makerdao;
   const collUsd = v.collateralUsd ?? null;
@@ -170,7 +218,7 @@ export function MakerdaoFirstView({ v, lifeRows, auctions, priceAssets, pricesAt
     figures: FIGURES,
     // The card states a vault with no art as owing 0.
     noDebt: v.art <= 0,
-    closedFigures: closedFigures(v, life, auctions, debtSym),
+    closedFigures: closedFigures(v, life, auctions, returns),
     outcomeLabel: W.outcome,
     liquidated: v.status === "liquidated",
     ...(endedAt != null ? { endedAt } : {}),
@@ -183,6 +231,9 @@ export function MakerdaoFirstView({ v, lifeRows, auctions, priceAssets, pricesAt
           seized: ended ?? "—",
           coll,
           debt,
+          drawn: debtSym,
+          open: openFor(life).value,
+          minimum: W.minimum(minimum != null ? pct(minimum) : null),
         },
         "the Maker overview's summary",
       ),
@@ -192,6 +243,8 @@ export function MakerdaoFirstView({ v, lifeRows, auctions, priceAssets, pricesAt
     },
   });
   if (!slots) return null;
+  // An open vault's liquidations, or those before a closed vault's last life.
+  const liquidatedBefore = life ? (life.to == null ? [...life.earlier, ...life.grabs] : life.earlier) : [];
   const tips: Partial<Record<keyof typeof W.ended, string>> = W.endedTip;
   const outcome = slots.outcome && {
     ...slots.outcome,
@@ -199,5 +252,5 @@ export function MakerdaoFirstView({ v, lifeRows, auctions, priceAssets, pricesAt
     // The card's date is its last activity, which may not be the liquidation.
     ...(endedAs === "liquidatedUndated" ? { date: null } : {}),
   };
-  return <FirstViewWithReceipts slots={{ ...slots, outcome, note: makerVaultNote(v) }} />;
+  return <FirstViewWithReceipts slots={{ ...slots, outcome, note: makerVaultNote(v, liquidatedBefore) }} />;
 }
