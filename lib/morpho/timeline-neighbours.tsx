@@ -23,10 +23,6 @@ export interface MorphoNeighbours {
   prev?: { kind: MorphoContext["eventType"]; at: number; run?: number };
 }
 
-/** The Lifetime flows read has finished, with a model or without: a card's
- *  ledger cells stop waiting for one. */
-export const MorphoFlowsSettledContext = createContext(false);
-
 const Ctx = createContext<Map<string, MorphoNeighbours> | null>(null);
 
 const logIndex = (id: string) => Number(id.split(":")[1] ?? 0) || 0;

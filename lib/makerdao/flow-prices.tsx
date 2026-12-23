@@ -12,8 +12,4 @@ export type MakerFlowPrices = ReadonlyMap<string, { price: number; at: MakerRowP
 
 export const MakerFlowPricesContext = createContext<MakerFlowPrices | null>(null);
 
-/** The Lifetime flows read has finished, with a model or without: a card's
- *  ledger cells stop waiting for one. */
-export const MakerFlowsSettledContext = createContext(false);
-
 export const useMakerFlowPrice = (eventId: string) => useContext(MakerFlowPricesContext)?.get(eventId) ?? null;

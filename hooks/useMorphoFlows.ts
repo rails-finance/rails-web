@@ -252,7 +252,6 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     () => (replay && p.loanSymbol ? morphoFocusEvents(replay, p.loanSymbol, p.collSymbol ?? "collateral") : []),
     [replay, p.loanSymbol, p.collSymbol],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo<MorphoFlowsNoteFacts | null>(() => {
     if (!replay) return null;
     const collFlows = replay.replayed.filter((r) =>
@@ -277,5 +276,6 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       : now == null || (source != null && priced == null)
         ? "reading"
         : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return { timeline, read, focus, facts, over, life };
 }
