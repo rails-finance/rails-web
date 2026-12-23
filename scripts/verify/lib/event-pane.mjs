@@ -14,6 +14,13 @@
 //     await paneBody(page, "figures", id).locator("[data-sheet]").count();
 
 export const PANE = "[data-event-pane]";
+/** Whether an address opens on the shared page with a pane: a Liquity V2
+ *  Trove or an Aave V3 account on Ethereum. An event's address (one card, no
+ *  pane) and Aave's vaults do not. */
+export const drawsPane = (path) => {
+  const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
+  return /^\/ethereum\/(liquity-v2\/trove\/[^/]+\/\d+|aave-v3\/0x[0-9a-f]{40})$/i.test(at);
+};
 /** The parts of Lifetime flows, wherever the page stands them: the panel
  *  holds them all on a page with no pane, the pane its charts and bars. */
 export const FLOWS = ":is([data-flows-combined], [data-event-pane])";
@@ -59,7 +66,11 @@ export async function selectRow(page, id, { tries = 8, timeout = 60_000 } = {}) 
     .waitFor({ state: "attached", timeout })
     .then(() => true)
     .catch(() => false);
-  if (!there) return false;
+  return there && pressRow(page, row, () => isSelected(page, id), tries);
+}
+
+/** Press `row` until `selected` answers true. */
+async function pressRow(page, row, selected, tries) {
   const phone = (page.viewportSize()?.width ?? 1280) < 640;
   const press = row.locator(phone ? "[data-spine-toggle]" : "[data-pane-title]").first();
   for (let i = 0; i < tries; i++) {
@@ -75,7 +86,7 @@ export async function selectRow(page, id, { tries = 8, timeout = 60_000 } = {}) 
     await press.click({ timeout: 5000 }).catch(() => {});
     const until = Date.now() + 3000;
     while (Date.now() < until) {
-      if (await isSelected(page, id).catch(() => false)) return true;
+      if (await selected().catch(() => false)) return true;
       await page.waitForTimeout(100);
     }
   }
@@ -127,6 +138,31 @@ export async function firstPaneRow(page, timeout = 240_000) {
     )
     .then((h) => h.jsonValue())
     .catch(() => null);
+}
+
+/** The numbers of the first and the last row drawn. A row beside a pane states
+ *  no number: the pane's foot states the selected one's, "40 of 68", or a
+ *  group's first and last, "97–144 of 168". Each row is pressed and the foot
+ *  read: `{ first, last }`, each `{ lo, hi, total }`, or null where the page
+ *  draws no such row or states no number for it. */
+export async function paneEndNumbers(page) {
+  const out = { first: null, last: null };
+  for (const end of ["first", "last"]) {
+    const card = page.locator(PANE_ROW)[end]();
+    if ((await card.count()) === 0) continue;
+    const handle = await card.elementHandle();
+    const marked = () => handle.evaluate((el) => el.isConnected && el.hasAttribute("data-pane-selected"));
+    if (!(await pressRow(page, card, marked, 8))) continue;
+    const said = await page
+      .locator("[data-pane-foot] [data-place-count]")
+      .first()
+      .textContent({ timeout: 5000 })
+      .catch(() => null);
+    const m = /^\s*([\d,]+)(?:–([\d,]+))? of ([\d,]+)\s*$/.exec(said ?? "");
+    const n = (v) => Number(v.replace(/,/g, ""));
+    if (m) out[end] = { lo: n(m[1]), hi: n(m[2] ?? m[1]), total: n(m[3]) };
+  }
+  return out;
 }
 
 /** The strip's date once the list has come to rest: a step scrolls the list

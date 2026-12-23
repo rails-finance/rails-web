@@ -35,11 +35,15 @@ const BY_THE_PAGE = [
   "EventPaneRoot",
   "PaneStrip",
   "PaneSplit",
-  "PositionMapStripSlotAt",
 ];
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "ethereum/aave-v3/[wallet]": {
+    file: "components/protocol/aave-v3/position-page.tsx",
+    component: "AaveV3PositionPage",
+    fixture: "/ethereum/aave-v3/0x1111111111111111111111111111111111111111?market=prime&fixture=sample",
+  },
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]": {
     file: "components/protocol/liquity/position-page.tsx",
     component: "LiquityV2PositionPage",
@@ -49,7 +53,6 @@ const MOVED = {
 };
 
 const NOT_YET = [
-  "ethereum/aave-v3/[wallet]",
   "ethereum/aave-v3/vaults/[vault]/[holder]",
   "ethereum/aave-v4/spoke/[spoke]/[wallet]",
   "ethereum/alchemix/[lineKey]/[tokenId]",

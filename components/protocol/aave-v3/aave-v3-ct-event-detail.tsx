@@ -824,7 +824,8 @@ export function useAaveV3EventBody({
   // The sheet (ui-jobs 330), on the read lane once the read has landed. The
   // assets repaid in full: the debt assets the page's flows moved up to this
   // event that the account owes none of after it.
-  const readLane = !!market && !feeOf;
+  // A fixture page makes no read (`state` null), so its card is the row's cells.
+  const readLane = !!market && !feeOf && !(active && state == null);
   let sheet: EventSheet | null | undefined = readLane ? null : undefined;
   if (readLane && ready && risk) {
     let repaid: string[] | undefined;

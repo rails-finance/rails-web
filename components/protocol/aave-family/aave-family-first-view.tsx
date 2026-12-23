@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
+  firstToLastFigure,
   openForFigure,
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
@@ -47,10 +48,15 @@ export interface AaveFamilyFirstViewProps {
   /** The account's lives, oldest first (`to` null while open); null while
    *  the whole history is not read. */
   lives: readonly { from: number; to: number | null }[] | null;
+  /** The account's first event, where `lives` is null and the page still knows
+   *  its date (unix seconds). */
+  openedAt?: number | null;
   /** The account ended in a liquidation. */
   liquidated: boolean;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
+  /** The map row, on an overview that draws one. */
+  map?: ReactNode;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -66,8 +72,11 @@ const livesProv: Provenance = {
  *  and started again, how many times. */
 function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
   const w = p.words;
+  const closedAt = p.card.outcome?.dates?.[0]?.at;
   return [
-    openForFigure(p.lives, { label: w.openFor, tip: w.openForTip, unread: w.unread }),
+    !p.lives && p.openedAt != null && closedAt != null && closedAt >= p.openedAt
+      ? firstToLastFigure({ from: p.openedAt, to: closedAt }, { label: w.firstToLast, tip: w.firstToLastTip })
+      : openForFigure(p.lives, { label: w.openFor, tip: w.openForTip, unread: w.unread }),
     ...(p.lives && p.lives.length > 1
       ? [
           {
@@ -122,5 +131,6 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
 }
 
 export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
-  return <FirstViewWithReceipts slots={aaveFamilyFirstViewSlots(props)} />;
+  const slots = aaveFamilyFirstViewSlots(props);
+  return <FirstViewWithReceipts slots={slots && { ...slots, map: props.map ?? null }} />;
 }

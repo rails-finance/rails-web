@@ -41,6 +41,7 @@ import {
 } from "@/lib/shared/flows-timeline";
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
+import { accountLives, type AccountLife } from "../aave-family/account-lives";
 import { AAVE_V3_SERVED_NOTE, aaveV3PriceNote } from "./price-notes";
 import {
   aaveV3EventLegs,
@@ -283,6 +284,46 @@ export function aaveV3FlowTimeline(
     todayPrices,
     totalEvents: flows.events.length,
   };
+}
+
+/** The events with every leg counted, priced or not: for what reads no value. */
+function aaveV3UnvaluedEvents(events: BaseActivityEvent[]): FlowEvent[] {
+  const one: Record<string, number> = {};
+  for (const e of events.filter(isAaveV3Event))
+    for (const l of aaveV3FlowLegs(e, new Set())) if (l.address) one[l.address.toLowerCase()] = 1;
+  return aaveV3FlowEvents(events, one)?.events ?? [];
+}
+
+/** The days these events fall on and the side each moved: the strip's marks
+ *  under a filter. Its values are not read. */
+export function aaveV3FlowMarks(events: BaseActivityEvent[]): FlowTimeline | null {
+  const flows = aaveV3UnvaluedEvents(events);
+  if (flows.length === 0) return null;
+  return {
+    buckets: AAVE_V3_FLOW_BUCKETS,
+    days: daysFromEvents(
+      AAVE_V3_FLOW_BUCKETS.map((b) => b.key),
+      flows,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: flows.length,
+  };
+}
+
+/** What a withdrawal in full can leave behind in rounding. */
+const DUST = 1e-9;
+
+/** A closed account's lives, from the balances each event states; null where
+ *  they do not end empty. `events` must be the whole history. */
+export function aaveV3ClosedLives(events: BaseActivityEvent[]): AccountLife[] | null {
+  const held = new Map<string, number>();
+  const lives = accountLives(
+    aaveV3UnvaluedEvents(events).map((e) => {
+      for (const b of e.balances) held.set(`${b.side}:${b.asset}`, b.amount);
+      return { timestamp: e.ts, holds: [...held.values()].some((a) => a > DUST) };
+    }),
+  );
+  return lives.length > 0 && lives[lives.length - 1].to != null ? lives : null;
 }
 
 /** Each event's legs in USD, the balances it states and the prices it

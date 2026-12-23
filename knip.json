@@ -8,7 +8,8 @@
     "scripts/yaml-loader.cjs",
     "lib/aave-v3/account-map-strip-load.ts",
     "lib/liquity-v2/trove-map-strip-load.ts",
-    "components/protocol/liquity/liquity-trove-map-strip.tsx"
+    "components/protocol/liquity/liquity-trove-map-strip.tsx",
+    "components/protocol/aave-v3/aave-account-map-strip.tsx"
   ],
   "project": [
     "app/**/*.{ts,tsx}",

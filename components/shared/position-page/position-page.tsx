@@ -17,7 +17,7 @@ import { useMemo, type ReactNode } from "react";
 import { ChainTruthTimeline, type ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
 import { EventPaneRoot, PaneSplit, PaneStrip, type PaneActivity } from "@/components/shared/event-pane";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
+import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -38,8 +38,8 @@ export interface PositionFlows
   over: (events: ReadonlySet<string>) => FlowTimeline | null;
   /** The route a day's legs are read from, where the history holds sums. */
   series?: FlowSeriesSource;
-  /** Told when the charts can be seen, for reads that wait on them. */
-  onChartsShown?: (shown: boolean) => void;
+  /** The liquidation prices, where the page reads them once asked. */
+  levels?: FlowsLevelsAsk;
 }
 
 /** The timeline, less what this page decides. */
@@ -111,7 +111,7 @@ export function PositionPage({
             {notice}
             <PaneStrip>
               {flows && (
-                <FlowsChartsShownContext.Provider value={flows.onChartsShown ?? null}>
+                <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
                   <LifetimeFlowsPanel
                     read={flows.read}
                     building={flows.building}
@@ -125,7 +125,7 @@ export function PositionPage({
                       ) : null
                     }
                   />
-                </FlowsChartsShownContext.Provider>
+                </FlowsLevelsAskContext.Provider>
               )}
             </PaneStrip>
             <PaneSplit map={featureOn(map)} activity={featureOn(activity)}>
@@ -135,6 +135,26 @@ export function PositionPage({
           {!still && <ProvInspectorLayer />}
         </WalletToolsInShare.Provider>
       </EventPaneRoot>
+    </FlowFocusContext.Provider>
+  );
+}
+
+/** One event of the position at its address: its card, opened, under the
+ *  position's heading. */
+export function PositionEventPage({
+  heading,
+  timeline,
+  around,
+  focus,
+}: Pick<PositionParts, "heading" | "timeline" | "around" | "focus">) {
+  const card = <ChainTruthTimeline {...timeline} />;
+  return (
+    <FlowFocusContext.Provider value={focus}>
+      <div className="space-y-6 py-8">
+        {heading}
+        {around ? around(card) : card}
+        <ProvInspectorLayer />
+      </div>
     </FlowFocusContext.Provider>
   );
 }

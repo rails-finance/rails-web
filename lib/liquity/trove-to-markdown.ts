@@ -6,8 +6,8 @@
 // than leaving an LLM to guess them.
 //
 // This is a PURE function of the data already in scope on the trove detail
-// page — it does no fetching. Its headline figures are the overview's
-// (components/trove/TroveFirstView.tsx).
+// page — it does no fetching. It works out its headline figures here,
+// apart from the overview's (components/trove/TroveFirstView.tsx).
 //
 // Numbers are emitted at full precision (no compact "60K" notation) because an
 // LLM reasons better over exact values than over rounded display strings.
@@ -137,8 +137,6 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
   return lines;
 }
 
-// Mirror of buildOpenItems' computations. Kept faithful so the markdown and the
-// on-page explanation agree number-for-number.
 function openHeadlines(args: TroveMarkdownArgs): string[] {
   const { trove, liveState, prices, debtInFront, trovesAhead } = args;
   const ct = trove.collateralType;

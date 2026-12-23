@@ -55,6 +55,7 @@ import {
   useFlowHues,
 } from "@/components/shared/lifetime-flows-tip";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
+import { FlowsLevelsAskContext } from "@/components/shared/flows-charts-shown";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
@@ -1744,6 +1745,9 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
   );
 }
 
+const LEVEL_BUTTON =
+  "focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']";
+
 /** The price chart's heading beside a pane: its two lines by name, each with
  *  a stroke in its colour. The liquidation line's name shows and hides it. A
  *  day with no price to label says so here. */
@@ -1765,12 +1769,18 @@ function PriceLinesHeading({
   onLevel: () => void;
 }) {
   const s = selected;
-  const word = s.level?.label ?? "Liquidation price";
+  // The line at a health factor of 1 is no price.
+  const word = s.level?.label ?? (s.health ? "Liquidation line" : "Liquidation price");
+  const levels = useContext(FlowsLevelsAskContext);
+  const levelless = levels != null && !s.level && s.side === "collateral";
+  const unasked = levelless && !levels.settled;
   const none = priceReadout(s, day, gapDays)
     ? null
-    : s.unread && day <= s.unread.through
-      ? s.unread.text
-      : "No price recorded";
+    : s.health
+      ? `No ${viewWord(s.asset.symbol)}`
+      : s.unread && day <= s.unread.through
+        ? s.unread.text
+        : "No price recorded";
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-xs text-rb-500 [&>*]:bg-raised"
@@ -1780,7 +1790,7 @@ function PriceLinesHeading({
       <span className="inline-flex min-h-6 items-center gap-1.5 pr-1" data-price-asset={s.asset.symbol}>
         <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />
         {series.length > 1 && <AssetPicker series={series} selected={s} onPick={onPick} />}
-        {s.name ?? `${s.asset.symbol} price`}
+        {s.name ?? (s.health ? s.asset.symbol : `${s.asset.symbol} price`)}
       </span>
       {s.level && (
         <button
@@ -1789,7 +1799,7 @@ function PriceLinesHeading({
           aria-label={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
           title={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
           onClick={onLevel}
-          className="focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']"
+          className={LEVEL_BUTTON}
           data-flow-level-toggle={levelOn ? "on" : "off"}
           data-anatomy="F19.12.1"
         >
@@ -1797,6 +1807,27 @@ function PriceLinesHeading({
           <span className={levelOn ? undefined : "line-through"}>{word}</span>
         </button>
       )}
+      {unasked && (
+        <button
+          type="button"
+          aria-pressed={levels.asked}
+          aria-busy={levels.asked}
+          aria-label={`Show ${word.toLowerCase()}`}
+          title={`Show ${word.toLowerCase()}`}
+          onClick={() => {
+            // The asset stays: the health factor's line would lead the list.
+            onPick(s.key);
+            levels.ask();
+          }}
+          className={LEVEL_BUTTON}
+          data-flow-level-toggle={levels.asked ? "reading" : "ask"}
+          data-anatomy="F19.12.1"
+        >
+          <i aria-hidden className="h-0.5 w-3 rounded-full bg-rb-500 opacity-50" />
+          <span className={levels.asked ? "animate-pulse" : "line-through"}>{word}</span>
+        </button>
+      )}
+      {levelless && levels.settled && <span data-flow-level-none="">No {word.toLowerCase()} to show</span>}
       {none && (
         <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
           {none}

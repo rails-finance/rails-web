@@ -462,6 +462,8 @@ export interface FlowTimeline {
   /** Per asset, what the price view draws beside `dailyPrices`: the rows'
    *  prices as marks and the liquidation level (Liquity V2). */
   priceMarks?: Record<string, PriceMarks>;
+  /** The liquidation prices were read and none could be worked out. */
+  noLevels?: true;
   /** The position's health factor per day against its line at 1, the price
    *  view's default where the family has it (ruling 7; Aave V3 Ethereum). */
   health?: PriceSeries;

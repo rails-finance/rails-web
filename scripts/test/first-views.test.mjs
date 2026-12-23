@@ -84,6 +84,16 @@ test("SparkLend's lives: a row that leaves an empty account empty starts none an
   assert.deepEqual(got.sparkTrailing, [{ from: 1_769_000_000 - 86400 * 30, to: 1_769_000_000 }]);
 });
 
+test("Aave V3: a closed account with grouped events counts from its first event's date", () => {
+  has("aaveClosed", "First to last event");
+  lacks("aaveClosed", "Open for");
+  has("aaveClosed", "7 months");
+  has("aaveClosed", "Any time it stood empty in between is included.");
+  lacks("aaveClosed", "Times opened");
+  has("aaveClosedUnread", "The page has not read the account's whole history");
+  lacks("aaveClosedUnread", "7 months");
+});
+
 test("Maker: the type's minimum on the glance, the card's four figures", () => {
   assert.match(got.makerLive.html, /data-makerdao-first-view=""/);
   has("makerLive", "The orange mark is where the collateral ratio falls to the type's minimum, 150%");
