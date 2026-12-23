@@ -15,6 +15,12 @@ export const SKY_FIRST_VIEW = {
   statusOpen: "Open",
   statusClosed: "Closed",
   summaryOpen:
-    "This position holds {shares} sUSDS, worth {worth} USDS. It has earned {earned} USDS of interest, at a Savings Rate of {rate} a year now.",
-  summaryClosed: "This position holds no sUSDS now. It earned {earned} USDS of interest.",
+    "This position holds {shares} sUSDS, worth {worth} USDS. It has earned {earned} USDS of interest, at a Savings Rate of {rate} a year now. Sky governance can change the rate at any block. Checked against the contract at block {checked}.",
+  /** `earned` below zero: what rounding left. */
+  summaryOpenRounding:
+    "This position holds {shares} sUSDS, worth {worth} USDS. Rounding leaves its interest at {earned} USDS. The Savings Rate is {rate} a year now, and Sky governance can change it at any block. Checked against the contract at block {checked}.",
+  summaryClosed:
+    "This position holds no sUSDS now. It earned {earned} USDS of interest. Checked against the contract at block {checked}.",
+  summaryClosedRounding:
+    "This position holds no sUSDS now. Rounding leaves its interest at {earned} USDS. Checked against the contract at block {checked}.",
 } as const;

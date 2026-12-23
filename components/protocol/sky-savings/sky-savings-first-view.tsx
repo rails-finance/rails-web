@@ -12,11 +12,13 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
 import { firstViewFromCard, type FirstViewGlance } from "@/components/shared/first-view/slots";
 import { skySavingsCardSlots } from "@/components/protocol/sky-savings/sky-savings-position-card";
+import { Prov } from "@/components/shared/provenance";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import { units } from "@/lib/sky-savings/math";
+import { checkedBlockProv } from "@/lib/sky-savings/provenance";
 import type { SkyAsOf, SkyGate, SkyPosition } from "@/lib/sky-savings/types";
 
 // check:prov reads this.
@@ -84,19 +86,33 @@ export function SkySavingsFirstView({
     },
     map: null,
   });
-  const [rate, balance] = slots.figures;
+  const figure = (id: string) =>
+    card.heads.find((h) => h.id === id)?.value ?? (card.panel ?? []).flat().find((r) => r.id === id)?.value ?? "—";
   const open = position.status === "open";
+  const below = position.earned != null && BigInt(position.earned.raw) < BigInt(0);
+  const words = below
+    ? open
+      ? SKY_FIRST_VIEW.summaryOpenRounding
+      : SKY_FIRST_VIEW.summaryClosedRounding
+    : open
+      ? SKY_FIRST_VIEW.summaryOpen
+      : SKY_FIRST_VIEW.summaryClosed;
   return (
     <FirstViewWithReceipts
       slots={{
         ...slots,
         summary: fillNodes(
-          open ? SKY_FIRST_VIEW.summaryOpen : SKY_FIRST_VIEW.summaryClosed,
+          words,
           {
-            shares: balance?.said ?? balance?.value ?? "—",
+            shares: figure("balance"),
             worth: plain(position.value?.raw),
             earned: plain(position.earned?.raw),
-            rate: rate?.said ?? rate?.value ?? "—",
+            rate: figure("rate"),
+            checked: (
+              <Prov info={checkedBlockProv(gate.block)} value={String(gate.block)}>
+                {gate.block.toLocaleString("en-US")}
+              </Prov>
+            ),
           },
           "the Sky Savings overview's summary",
         ),

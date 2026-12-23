@@ -28,6 +28,16 @@ const scaling18 = (raw: string, from: "log" | "call" = "call") => ({
 
 // ── the position, at the sealed block ───────────────────────────────────────
 
+/** The block the ledger was last compared with the contract at. */
+export const checkedBlockProv = (block: number): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  summary: `Block checked — at block ${n(block)} Rails compared every holder's sUSDS, replayed from the contract's events, with the contract's balanceOf, and their sum with its totalSupply.`,
+  contract: SUSDS_CONTRACT,
+  via: "sUSDS.balanceOf(holder) and sUSDS.totalSupply()",
+  source: { block },
+});
+
 export const sharesHeldProv = (holder: string, block: number, raw: string): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
