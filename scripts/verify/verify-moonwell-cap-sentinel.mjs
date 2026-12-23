@@ -35,7 +35,8 @@
 // Run:
 //   BASE=http://localhost:3000 node scripts/verify/verify-moonwell-cap-sentinel.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const NAV = { waitUntil: "domcontentloaded", timeout: 300000 };
@@ -53,7 +54,7 @@ async function waitForBase() {
   const deadline = Date.now() + 120000;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(`${BASE}/`, { redirect: "manual" });
+      const res = await hostFetch(`${BASE}/`, { redirect: "manual" });
       if (res.status > 0) return;
     } catch {
       /* not up yet */
@@ -71,7 +72,7 @@ const closed = (cap, used, decimals) => oneUnit(cap, decimals) || (used != null 
 await waitForBase();
 
 // ── 0. Precondition ───────────────────────────────────────────────────────
-const res = await fetch(`${BASE}/api/chain/moonwell-base/markets`);
+const res = await hostFetch(`${BASE}/api/chain/moonwell-base/markets`);
 if (!res.ok) throw new Error(`markets route ${res.status}`);
 const data = await res.json();
 const ms = data.markets ?? [];

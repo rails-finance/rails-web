@@ -13,7 +13,6 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { serverReadAt } from "@/lib/shared/server-head-read";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -40,7 +39,7 @@ import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-r
 import { usdPrice } from "@/lib/makerdao/price-format";
 import { MakerdaoFirstView } from "@/components/protocol/makerdao/makerdao-first-view";
 import { makerVaultNotice } from "@/components/protocol/makerdao/makerdao-vault-lines";
-import { viewFromSummary, type MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
+import { mergeView, type MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
 import { MakerdaoPositionPage } from "@/components/protocol/makerdao/position-page";
 import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows, type FirstViewMenuTone } from "@/components/shared/first-view/menu-rows";
@@ -93,54 +92,6 @@ const STATUS: Record<MakerVaultView["status"], { key: string; word: string; tone
   closed: { key: "closed", word: "Closed", tone: "muted" },
   liquidated: { key: "liquidated", word: "Liquidated", tone: "danger" },
 };
-
-/** Merge the live chain state (authoritative ink/art/debt) with the replay
- *  summary (status / liquidated flag, which the slot read can't infer). */
-function mergeView(chain: MakerVaultState | null, summary: MakerVaultSummary | null): MakerVaultView | null {
-  if (chain) {
-    return {
-      cdpId: chain.cdpId,
-      urn: chain.urn,
-      ilk: chain.ilk,
-      collateralSymbol: chain.collateralSymbol,
-      owner: chain.owner,
-      status: summary?.status ?? (chain.ink > 0 || chain.art > 0 ? "open" : "closed"),
-      ink: chain.ink,
-      art: chain.art,
-      rate: chain.rate,
-      debtDai: chain.debtDai,
-      priceUsd: chain.priceUsd,
-      collateralUsd: chain.collateralUsd,
-      // Peak is a whole-life aggregate the slot read can't infer — carry it from
-      // the replay summary; fall back to the current live values.
-      peakInk: summary?.peak.collateral ?? chain.ink,
-      peakDebtDai: summary?.peak.debtDai ?? chain.debtDai,
-      eventCount: summary?.activity.eventCount ?? 0,
-      txCount: summary?.activity.txCount ?? 0,
-      lastActivityAt: summary?.activity.lastEventAt ?? null,
-      everLiquidated: summary?.everLiquidated ?? false,
-      source: "chain",
-      atBlock: chain.atBlock || undefined,
-      readBy: serverReadAt(chain.head, chain.atBlock),
-      lse: chain.lse || (summary?.lse ?? false),
-      // Live-overlay-only risk facts (runway / CR strip / fee captions).
-      matRatio: chain.matRatio,
-      liquidationPriceUsd: chain.liquidationPriceUsd,
-      stabilityFeeApr: chain.stabilityFeeApr,
-      dustDai: chain.dustDai,
-      lineDai: chain.lineDai,
-      ilkDebtDai: chain.ilkDebtDai,
-      systemLineDai: chain.systemLineDai,
-      systemDebtDai: chain.systemDebtDai,
-      maxLineDai: chain.maxLineDai,
-      autoline: chain.autoline,
-      priceCap: chain.priceCap ?? null,
-      auction: chain.auction ?? null,
-      lockstake: chain.lockstake ?? null,
-    };
-  }
-  return summary ? viewFromSummary(summary) : null;
-}
 
 interface MakerVaultViewProps {
   /** A cdp id, or a urn ADDRESS for a LockStake engine urn (cdp-less). */

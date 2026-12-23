@@ -91,7 +91,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve as resolvePath } from "node:path";
 import { readFileSync, existsSync } from "node:fs";
-import { BASE, hostFetch, bypassHeaders, reserveTimeline } from "./lib/host.mjs";
+import { BASE, hostFetch, reserveTimeline } from "./lib/host.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolvePath(HERE, "../..");
@@ -678,7 +678,7 @@ async function runPage(f, got) {
   const { chromium } = await import("playwright");
   const browser = await chromium.launch();
   const id = (s) => `${s} [${f.id}]`;
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1400 }, extraHTTPHeaders: bypassHeaders() });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1400 } });
   const countLine = async (page) =>
     page
       .waitForFunction(

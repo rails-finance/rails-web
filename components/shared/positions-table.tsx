@@ -16,9 +16,10 @@
 // named beside the amount and with no dollars (rails-ops
 // standards/lexicon.md, "Number abbreviations").
 //
-// Below lg each row is a card of two or three lines, below xl a value sits
-// under its amount, and a long name or tag gives way at every width: the frame
-// never scrolls, so a tip on the first row shows whole.
+// Below lg each row is a card of two or three lines, where a long name, tag or
+// amount wraps whole; from lg it gives way. Below xl a value sits under its
+// amount. The frame never scrolls, so a tip on the first row shows whole
+// (scripts/test/positions-table-phone.test.mjs measures it on a phone).
 
 import type { ReactNode } from "react";
 import {
@@ -215,7 +216,7 @@ function SideCells<T>({
         valign="middle"
         data-col={col}
         data-dt-stack-hidden={alone && !lone ? "" : undefined}
-        className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} xl:w-px xl:pr-0!`}
+        className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} max-lg:self-start xl:w-px xl:pr-0!`}
       >
         {held.length === 0 ? (
           <span className="text-rb-500">
@@ -235,7 +236,7 @@ function SideCells<T>({
               <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
               {held.length === 1 ? (
                 <span
-                  className="min-w-0 truncate lg:max-w-[150px] xl:max-w-[200px]"
+                  className="min-w-0 max-lg:whitespace-normal lg:max-w-[150px] lg:truncate xl:max-w-[200px]"
                   title={held[0].note ? `${heldText(held[0])}. ${held[0].note}` : heldText(held[0])}
                 >
                   {heldText(held[0])}
@@ -312,8 +313,8 @@ function Name({
   const name = useEnsName(owner);
   const pills = owner ? tags : tags.slice(1);
   return (
-    // Three tags are wider than a phone's line, so they wrap there.
-    <span className={`flex min-w-0 items-center gap-2 ${pills.length > 2 ? "max-lg:flex-wrap" : ""}`}>
+    // A phone's line takes what fits of these whole, and the rest wrap under it.
+    <span className="flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap">
       {owner && <Facehash address={owner} size={20} />}
       <DataTableRowLink
         href={href}
@@ -328,7 +329,7 @@ function Name({
         <span
           key={t.word}
           title={t.tip}
-          className={`${DATA_TABLE_PILL} ${t.word.length > SHORT_TAG ? "min-w-0 max-w-32 truncate" : "shrink-0"} px-1.5 py-0.5 text-[11px]`}
+          className={`${DATA_TABLE_PILL} ${t.word.length > SHORT_TAG ? "min-w-0 truncate lg:max-w-32" : "shrink-0"} px-1.5 py-0.5 text-[11px]`}
         >
           {t.word}
         </span>

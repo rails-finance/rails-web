@@ -20,6 +20,8 @@
 //
 // Usage: BASE=http://localhost:3000 node scripts/verify/verify-book-listing-link.mjs
 
+import { hostFetch } from "./lib/host.mjs";
+
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const BOOK = "/ethereum/pwn/book";
 // The loans in escrow ARE the listing's resting view (lib/pwn/listing-visibility.ts),
@@ -54,7 +56,7 @@ const dueAt = (l) => {
 // ── the index, whole (paged: the route caps `limit` at 100) ──────────────────
 const loans = [];
 for (let i = 0; i < 200; i++) {
-  const res = await fetch(`${BASE}/api/pwn/positions?limit=100&offset=${i * 100}`);
+  const res = await hostFetch(`${BASE}/api/pwn/positions?limit=100&offset=${i * 100}`);
   if (!res.ok) {
     console.log(`  FAIL: /api/pwn/positions → HTTP ${res.status}`);
     process.exit(1);

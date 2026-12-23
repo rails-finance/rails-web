@@ -18,6 +18,7 @@
 // their labels and tips, unread.
 
 import type { Provenance } from "@/components/shared/provenance";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { SHEET_WORDS, type EventSheet, type SheetRow, type SheetSide } from "@/components/shared/event-sheet";
 import { useContext } from "react";
@@ -328,29 +329,32 @@ export function useMoonwellSheet({
   const pending = useFlowModelPending();
   if (!focus || !data) return undefined;
   const model = focus.model;
-  const state = model ? data.states?.get(eventId) : undefined;
+  const { states } = data;
+  const state = model ? states?.get(eventId) : undefined;
   // The skeleton while the model is on its way; the cells once the read has
   // ended without it.
   if (pending) return null;
-  if (!model || !data.states || !state) return undefined;
+  if (!model || !states || !state) return undefined;
 
-  // The previous transaction on the timeline, and the debt assets the page's
-  // flows moved up to this event that the account owes none of after it.
-  const tx = txEventsOf(focus.events, eventId);
-  let prev: CTokenEventState | null = null;
-  let repaid: string[] | undefined;
-  if (tx) {
-    prev = tx.prev ? (data.states.get(tx.prev.id) ?? null) : null;
-    const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
-    repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
-  }
+  return sheetOnRead(() => {
+    // The previous transaction on the timeline, and the debt assets the page's
+    // flows moved up to this event that the account owes none of after it.
+    const tx = txEventsOf(focus.events, eventId);
+    let prev: CTokenEventState | null = null;
+    let repaid: string[] | undefined;
+    if (tx) {
+      prev = tx.prev ? (states.get(tx.prev.id) ?? null) : null;
+      const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
+      repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
+    }
 
-  const addresses = model.addresses;
-  const sides = (["collateral", "debt"] as const).map((side) =>
-    sheetSide(side, state, prev, ctx, coords, label, addresses, side === "debt" ? repaid : undefined),
-  );
+    const addresses = model.addresses;
+    const sides = (["collateral", "debt"] as const).map((side) =>
+      sheetSide(side, state, prev, ctx, coords, label, addresses, side === "debt" ? repaid : undefined),
+    );
 
-  // Risk and Limits need the Comptroller at the event's block, which the page
-  // does not read: the sheet states the two sides alone.
-  return { sides, panels: [] };
+    // Risk and Limits need the Comptroller at the event's block, which the page
+    // does not read: the sheet states the two sides alone.
+    return { sides, panels: [] };
+  });
 }

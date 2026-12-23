@@ -20,8 +20,8 @@
 // Run:
 //   BASE=http://localhost:3234 node scripts/verify/verify-asset-chart-lines.mjs
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const NAV = { waitUntil: "domcontentloaded", timeout: 180000 };
@@ -69,7 +69,6 @@ try {
   {
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
-      extraHTTPHeaders: bypassHeaders(),
     });
     const page = await ctx.newPage();
     const errors = [];
@@ -201,7 +200,6 @@ try {
   {
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
-      extraHTTPHeaders: bypassHeaders(),
     });
     const page = await ctx.newPage();
     for (const path of ["/", "/ethereum/aave-v3/assets", ETH_VIA]) {
@@ -238,7 +236,6 @@ try {
         hasTouch: touch,
         isMobile: touch,
         colorScheme: scheme,
-        extraHTTPHeaders: bypassHeaders(),
       });
       await ctx.addInitScript((s) => localStorage.setItem("theme", s), scheme);
       const page = await ctx.newPage();

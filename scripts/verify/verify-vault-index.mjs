@@ -48,7 +48,8 @@
 //      each internal link answers 200, no link goes to a protocol's app, and
 //      one link name never names two places
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -112,7 +113,7 @@ const strip = (html) =>
     .replace(/\s+/g, " ");
 
 async function get(pathname) {
-  const res = await fetch(`${BASE}${pathname}`, { signal: AbortSignal.timeout(300_000) });
+  const res = await hostFetch(`${BASE}${pathname}`, { signal: AbortSignal.timeout(300_000) });
   return { status: res.status, html: await res.text() };
 }
 
@@ -253,8 +254,8 @@ const readMenu = async (p) => {
     ways.cards.map((c) => `${c.key} ${c.href}`).join(", "),
   );
   for (const c of ways.cards) {
-    const r = await page.request.get(`${BASE}${c.href}`, { timeout: 300_000 });
-    check(`0w3 ${c.key} links ${c.href}, which answers 200`, r.status() === 200, String(r.status()));
+    const r = await hostFetch(`${BASE}${c.href}`, { signal: AbortSignal.timeout(300_000) });
+    check(`0w3 ${c.key} links ${c.href}, which answers 200`, r.status === 200, String(r.status));
   }
   check(
     "0w4 every lead-in is a sentence, none a fragment ending in a colon",

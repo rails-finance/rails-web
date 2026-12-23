@@ -29,13 +29,13 @@
 // RECENT, LIFETIME_RE (empty string skips that one check — pwn has no lifetime
 // Σ to state), SHOT=path. Unset, it runs the Aave V3 pilot exactly as before.
 
-import { chromium } from "@playwright/test";
+import { chromium } from "./lib/browser.mjs";
 import { countLineText, parseCountLine, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { enGb } from "./lib/date.mjs";
 import { closeAxis, openAxis } from "./lib/timeline-pills.mjs";
 import { drawsPane, paneEndNumbers } from "./lib/event-pane.mjs";
 
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 const WALLET = (process.env.WALLET ?? "0xee7ca610d896c53ffe716b801c05748efd902954").toLowerCase();
 const MARKET = process.env.MARKET ?? "core";
 // The window the page itself loads: TIMELINE_WINDOW_ROWS in
@@ -129,7 +129,7 @@ async function main() {
   // ── The page ─────────────────────────────────────────────────────────────
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
     const url = `${BASE}${PAGE_PATH}`;
     // A protocol whose deepest position is shallower than the page's own
     // TIMELINE_WINDOW_ROWS can never window in production, so the page's own

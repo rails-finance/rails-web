@@ -49,8 +49,8 @@
  * hardcoded to "LlamaLend V2" specifically).
  */
 import fs from "node:fs";
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 let failures = 0;
@@ -278,7 +278,6 @@ const browser = await chromium.launch();
 async function desktop(theme) {
   console.log(`\n== desktop 1280px · ${theme} ==`);
   const page = await browser.newPage({
-    extraHTTPHeaders: bypassHeaders(),
     viewport: { width: 1280, height: 1800 },
     colorScheme: theme,
   });
@@ -851,7 +850,6 @@ async function desktop(theme) {
 async function mobile(theme) {
   console.log(`\n== mobile 375px · ${theme} ==`);
   const page = await browser.newPage({
-    extraHTTPHeaders: bypassHeaders(),
     viewport: { width: 375, height: 1400 },
     colorScheme: theme,
   });
@@ -1015,7 +1013,7 @@ async function mobile(theme) {
 // trailing-paragraph phrasing is gone for good.
 async function comingSoon() {
   console.log("\n== /coverage coming-soon row (desktop viewport) ==");
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 1800 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
   await page.goto(BASE + "/coverage/ethereum", { waitUntil: "networkidle" });
   const body = await page.locator("body").innerText();
 
@@ -1075,7 +1073,7 @@ async function comingSoon() {
 // the notes roster has one.
 async function base() {
   console.log("\n== /coverage/base (desktop viewport) ==");
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 1800 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
   await page.goto(BASE + "/coverage/base", { waitUntil: "networkidle" });
   assert(/What Rails covers/.test(await page.locator("h1").first().innerText()), "base page loaded");
 
@@ -1122,7 +1120,7 @@ async function base() {
 // legend's beta line (H23.1) stands where a badge does, and only there.
 async function beta() {
   console.log("\n== beta badges (/coverage/ethereum, home) ==");
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 1800 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
   await page.goto(BASE + "/coverage/ethereum", { waitUntil: "networkidle" });
   const rows = await page.evaluate(() =>
     [...document.querySelectorAll('table tbody tr [data-beta-badge="coverage"]')].map((b) => ({

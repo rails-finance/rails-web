@@ -30,7 +30,7 @@
 // apart (locale-only vs zone-only) is what separated them.
 //
 //   BASE=http://localhost:3111 node scripts/verify/verify-locale-hydration.mjs
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 

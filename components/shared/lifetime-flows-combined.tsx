@@ -60,7 +60,7 @@ import { FlowsLevelsAskContext } from "@/components/shared/flows-charts-shown";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
-import { bandAt, levelFormulaAt, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
+import { bandAt, levelFormulaAt, levelReceiptText, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
@@ -1712,17 +1712,9 @@ function PriceHeading({
 
 /** The liquidation level's receipt at the cursor's day. */
 function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Provenance {
-  const here = s.level!.here;
   return {
     kind: "derived",
-    summary: `${s.level!.summary} ${
-      lv[2] == null
-        ? (here?.live ??
-          "Here at the Trove's debt and collateral as the TroveManager reports them now, the card's figure.")
-        : here
-          ? here.read.replace("{block}", lv[2].toLocaleString("en-US")).replace("{day}", dayWord)
-          : `Here at the debt and collateral the Trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
-    }`,
+    summary: levelReceiptText(s.level!, lv[2], dayWord),
     formula: levelFormulaAt(s.level!, lv[0]),
     ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
   };

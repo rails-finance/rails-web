@@ -139,8 +139,9 @@ export interface HealthSource {
      *  health factor. */
     liquidates: "below" | "above";
     formula: string;
-    /** The line's formula and receipt. */
-    line: { formula: string; summary: string };
+    /** The line's formula and receipt; `here`, the sentence on a day's line
+     *  where the line steps. */
+    line: { formula: string; summary: string; here?: { live: string; read: string } };
     /** The view's sentence in the charts' how-to-read. */
     help: string;
     /** Places in percent where the card prints other than one. */
@@ -399,6 +400,7 @@ export function healthView(
       summary:
         ratio?.line.summary ??
         `Liquidation line. Below a health factor of 1 ${src.below ?? `${src.pool} lets a liquidator repay the debt`}.`,
+      here: ratio?.line.here ?? null,
       end: endWord,
     },
     ...(ratio?.warn && warnPoints.length

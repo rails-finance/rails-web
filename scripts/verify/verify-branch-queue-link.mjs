@@ -26,7 +26,8 @@
 // Usage: BASE=http://localhost:3000 node scripts/verify/verify-branch-queue-link.mjs
 //        PROTOS=liquity-v2,ebisu to narrow it.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -79,7 +80,7 @@ const browser = await chromium.launch({ channel: "chrome" });
 for (const [proto, cfg] of targets) {
   console.log(`\n=== ${proto}`);
 
-  const res = await fetch(BASE + cfg.chainApi);
+  const res = await hostFetch(BASE + cfg.chainApi);
   if (!res.ok) {
     console.log(`    FAIL: ${cfg.chainApi} → HTTP ${res.status}`);
     failures++;

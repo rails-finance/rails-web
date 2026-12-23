@@ -135,8 +135,8 @@
 //
 // Run:  BASE_URL=http://localhost:3190 node scripts/verify/verify-lifetime-price-chart.mjs
 
-import { chromium } from "playwright";
-import { BASE as HOST_BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE as HOST_BASE, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { drawsPane, FLOWS, openPaneTab, PANE, settledDate } from "./lib/event-pane.mjs";
 
@@ -4889,7 +4889,6 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       viewport: { width, height: 1000 },
       hasTouch: width < 640,
       isMobile: width < 640,
-      extraHTTPHeaders: bypassHeaders(),
     });
     // The Lifetime flows panel open: collapsed (the default) it draws the
     // events row alone.

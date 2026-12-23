@@ -43,7 +43,8 @@
 //   28/28, one INFO (a hydration mismatch on the 139M-debt Aave V3 wallet, not
 //   seen again on two reloads).
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
 import { drawsPane } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
@@ -118,7 +119,7 @@ const info = (name, detail) => console.log(`INFO  ${name} — ${detail}`);
 
 /** The open rows of one listing page, whatever envelope the lane answers in. */
 async function openRows(api) {
-  const res = await fetch(`${BASE}/api/${api}/positions?status=open&limit=${PAGE}`, { cache: "no-store" });
+  const res = await hostFetch(`${BASE}/api/${api}/positions?status=open&limit=${PAGE}`, { cache: "no-store" });
   if (!res.ok) return { error: `HTTP ${res.status}` };
   const body = await res.json();
   const rows = Array.isArray(body.rows) ? body.rows : Array.isArray(body.data) ? body.data : null;

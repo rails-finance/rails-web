@@ -47,10 +47,10 @@
 // Run with the dev server up:
 //   BASE=http://localhost:3000 node scripts/verify/verify-swap-cards.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { PRESS_SHOW_MORE } from "../lib/timeline-draw.mjs";
 
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 import { openPaneTab, paneBody, PANE, selectRow } from "./lib/event-pane.mjs";
 // CoW's chip draws its mono glyph (data-party-icon="glyph:cow"), no image.
 const COW_ICON = "glyph:cow";
@@ -229,7 +229,7 @@ const bad = (msg) => {
 };
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1440, height: 1100 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
 
 for (const fx of FIXTURES) {
   if (only && !only.test(fx.label)) continue;

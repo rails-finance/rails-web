@@ -36,7 +36,7 @@
 // Run against the worktree's own dev server:
 //   BASE=http://localhost:3021 node scripts/verify/verify-q-refilter.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 let failures = 0;

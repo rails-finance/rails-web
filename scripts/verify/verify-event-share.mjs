@@ -84,7 +84,8 @@
 //   BASE=http://localhost:3101 node scripts/verify/verify-event-share.mjs
 //   BASE=http://localhost:3101 FAMILIES=spark,fluid node scripts/verify/verify-event-share.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import { firstPaneRow, isSelected, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
@@ -288,7 +289,7 @@ async function firstRowPaneLink(page) {
  *  plain `fetch`, not routed through Playwright, since this is a raw HTTP
  *  check on an image route, not a browser interaction. */
 async function fetchImage(url) {
-  const res = await fetch(url);
+  const res = await hostFetch(url);
   const bytes = new Uint8Array(await res.arrayBuffer());
   return {
     status: res.status,
@@ -398,7 +399,7 @@ async function pickWorkingSubject(hrefs, rowHrefRe) {
     const eventUrl = `${BASE}${positionPath}/event/${encodeURIComponent(ids[0])}`;
     // Plain fetch, no browser: the event page renders on the server and
     // `og:image` is in the markup it sends.
-    const og = await fetch(eventUrl)
+    const og = await hostFetch(eventUrl)
       .then((r) => (r.ok ? r.text() : ""))
       .then((html) => html.match(/property="og:image"\s+content="([^"]+)"/)?.[1] ?? null)
       .catch(() => null);
@@ -1646,7 +1647,7 @@ async function verifyFamilyOnce(
  *  the backend cannot answer `?group=1`, which is the skip signal. */
 async function groupedAnswer(apiPath, params) {
   const qs = new URLSearchParams({ ...params, group: "1" });
-  const res = await fetch(`${BASE}${apiPath}?${qs.toString()}`).catch(() => null);
+  const res = await hostFetch(`${BASE}${apiPath}?${qs.toString()}`).catch(() => null);
   if (!res || !res.ok) return null;
   const json = await res.json().catch(() => null);
   if (!json || !Array.isArray(json.rowPlan)) return null;
@@ -1762,7 +1763,7 @@ async function verifyServedFolders(name, { listingPath, rowHrefRe, apiPath, para
   // between the reads, 2026-09-21).
   const target = folders[folders.length - 1];
   const memberQs = new URLSearchParams({ ...params, folder: target.responseId ?? target.id });
-  const members = await fetch(`${BASE}${apiPath}/folder?${memberQs.toString()}`)
+  const members = await hostFetch(`${BASE}${apiPath}/folder?${memberQs.toString()}`)
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
   if (check(`${name}: the folder route answers its own id`, !!members && Array.isArray(members.events))) {
@@ -2017,7 +2018,7 @@ async function verifyLiquityMarkdown(subject) {
   const { positionPath, decodedId, link } = subject;
   const pagePath = new URL(link).pathname;
   const mdPath = `${pagePath}.md`;
-  const res = await fetch(`${BASE}${mdPath}`);
+  const res = await hostFetch(`${BASE}${mdPath}`);
   const body = await res.text();
   check(`${name}: ${mdPath.slice(-24)} answers 200`, res.status === 200, String(res.status));
   check(
@@ -2036,7 +2037,7 @@ async function verifyLiquityMarkdown(subject) {
     res.headers.get("link") ?? "",
   );
   check(`${name}: Markdown body opens with the context header`, body.startsWith("# Liquity V2 · "), body.slice(0, 60));
-  const fake = await fetch(`${BASE}${positionPath}/event/${encodeURIComponent(FAKE_ID)}.md`);
+  const fake = await hostFetch(`${BASE}${positionPath}/event/${encodeURIComponent(FAKE_ID)}.md`);
   check(`${name}: an unknown event's Markdown answers 404`, fake.status === 404, String(fake.status));
 
   // The event's ⋮ at the card's top right: View in timeline, Copy
@@ -2278,7 +2279,7 @@ await verifySheet("llamalend");
  *  (`status=closed`, the first row with events), or null when none answers. */
 async function closedSubject(name, apiPath, toHref) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return null;
-  const body = await fetch(`${BASE}${apiPath}?status=closed&limit=10`)
+  const body = await hostFetch(`${BASE}${apiPath}?status=closed&limit=10`)
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
   const row = (body?.data ?? []).find((r) => r.status === "closed" && (r.eventCount ?? 0) > 0);
@@ -2428,7 +2429,7 @@ async function verifyPolarisOwn() {
   const isStatic = (bytes) => Buffer.compare(Buffer.from(bytes), staticBytes) === 0;
 
   const wire = async (id) => {
-    const res = await fetch(`${BASE}/api/polaris/timeline?market=usdp&id=${id}`);
+    const res = await hostFetch(`${BASE}/api/polaris/timeline?market=usdp&id=${id}`);
     return res.ok ? res.json() : null;
   };
   // `actionLabel` is dictionary-encoded on the wire (lib/shared/timeline-wire.ts).
@@ -2444,7 +2445,7 @@ async function verifyPolarisOwn() {
 
   // 1 — the liquidation's page and image
   const liqPath = `/sepolia/polaris/usdp/175/event/${encodeURIComponent(liq.id)}`;
-  const liqHtml = await fetch(`${BASE}${liqPath}`).then((r) => r.text());
+  const liqHtml = await hostFetch(`${BASE}${liqPath}`).then((r) => r.text());
   const liqTitle = /<title>([^<]*)<\/title>/.exec(liqHtml)?.[1] ?? "";
   // The image URL is read off the page's own `og:image`, never spelled here:
   // Next serves a dynamic segment's image at `opengraph-image-<hash>`, and the

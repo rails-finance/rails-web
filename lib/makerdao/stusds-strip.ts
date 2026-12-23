@@ -1,7 +1,7 @@
 // The stUSDS strip on LSEV2-SKY-A's ilk page (ui-jobs 902): StUsds's total
 // assets, the most its holders can withdraw now and its savings rate, from the
-// one-ilk read (lib/sources/chain/makerdao-ilk.ts). Pure: no imports
-// (scripts/test/makerdao-stusds-strip.test.mjs).
+// one-ilk read (lib/sources/chain/makerdao-ilk.ts). Pure: its one import is
+// Jug's rpow from lib/makerdao/drip.ts (scripts/test/makerdao-stusds-strip.test.mjs).
 //
 // The withdrawable bound is the second term of StUsds.maxWithdraw
 // (sky-ecosystem/stusds, src/StUsds.sol):
@@ -13,22 +13,13 @@
 // The view carries the rate forward by the ilk's `duty` alone (no Jug.base),
 // and reads `Due` from its immutable `clip`; this reproduces both.
 
-const ZERO = BigInt(0);
-const ONE = BigInt(1);
-const TWO = BigInt(2);
-export const RAY = BigInt(10) ** BigInt(27);
+import { jugRpow, RAY } from "./drip";
 
-/** StUsds._rpow (and Jug's): x^n in ray, rounding each product half up. */
-export function rpow(x: bigint, n: bigint): bigint {
-  if (x === ZERO) return n === ZERO ? RAY : ZERO;
-  const half = RAY / TWO;
-  let z = n % TWO === ZERO ? RAY : x;
-  for (n = n / TWO; n > ZERO; n = n / TWO) {
-    x = (x * x + half) / RAY;
-    if (n % TWO === ONE) z = (z * x + half) / RAY;
-  }
-  return z;
-}
+export { RAY };
+const ZERO = BigInt(0);
+
+/** StUsds._rpow, which is Jug's at base RAY: x^n, each product rounded half up. */
+export const rpow = (x: bigint, n: bigint): bigint => jugRpow(x, n, RAY);
 
 /** An accumulator carried from `rho` to `ts` at the per-second `per`, as the
  *  contract's views do. Unchanged at or before `rho`. */

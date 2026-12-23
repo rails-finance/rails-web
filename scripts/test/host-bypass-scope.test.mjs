@@ -1,6 +1,6 @@
 // The Vercel bypass header reaches our hosts only: scripts/verify/lib/host.mjs
 // strips it from a browser context's extraHTTPHeaders, sends it by route to
-// our hosts whichever route handler continues, falls back or fetches, scopes
+// our hosts whichever route handler continues or fetches, scopes
 // both Playwrights the repo installs, and drops it on a fetch redirect to
 // another host. No browser is launched and nothing is sent: the routes, the
 // prototypes and fetch are stand-ins (the real browser is
@@ -22,10 +22,10 @@ const OURS = [
   "https://rails.finance/",
   "https://rails-web.vercel.app/x",
   "https://rails-web-onboarding.vercel.app/",
-  "https://rails-clr6m54q0-team-rails.vercel.app/",
-  "https://rails-web-git-preview-team-rails.vercel.app/",
 ];
 const OTHERS = [
+  "https://rails-clr6m54q0-team-rails.vercel.app/",
+  "https://rails-web-git-preview-team-rails.vercel.app/",
   "https://fonts.googleapis.com/css",
   "https://reference-data-directory.vercel.app/feeds-mainnet.json",
   "https://someone-else.vercel.app/",
@@ -39,7 +39,7 @@ const OTHERS = [
   "not a url",
 ];
 
-test("isOwnHost takes rails.finance and the project's vercel.app deployments, and no other host", () => {
+test("isOwnHost takes rails.finance and the project's two vercel.app aliases, and no other host", () => {
   for (const u of OURS) assert.equal(host.isOwnHost(u), true, u);
   for (const u of OTHERS) assert.equal(host.isOwnHost(u), false, u);
   assert.equal(host.isOwnHost(new URL(OURS[0])), true);
@@ -58,7 +58,7 @@ function fakeContext() {
 }
 
 /** A stand-in Route, its prototype scoped as Playwright's are: each of
- *  continue, fallback and fetch records the options it was sent with. */
+ *  continue and fetch records the options it was sent with. */
 class FakeRoute {
   constructor(ctx, url) {
     this._context = ctx;
@@ -68,6 +68,7 @@ class FakeRoute {
   request() {
     return {
       url: () => this.url,
+      method: () => "GET",
       allHeaders: async () => ({ accept: "text/html", cookie: "a=1", ":authority": "x" }),
       _fallbackOverridesForContinue: () => ({}),
     };
@@ -75,12 +76,11 @@ class FakeRoute {
   async continue(o = {}) {
     this.sent.push(["continue", o]);
   }
-  async fallback(o = {}) {
-    this.sent.push(["fallback", o]);
-  }
   async fetch(o = {}) {
     this.sent.push(["fetch", o]);
+    return { status: () => 200, headers: () => ({}) };
   }
+  async fulfill() {}
 }
 host.scopeRoutePrototype(FakeRoute.prototype);
 
@@ -104,13 +104,17 @@ test("routeBypass routes our hosts only and sends their requests on with the hea
   for (const u of OTHERS.slice(0, -1)) assert.equal(await routed(ctx, u), null, u);
 });
 
-test("a script's own continue, fallback or fetch on a scoped context sends the header to our host only", async () => {
+test("a script's own continue or fetch on a scoped context sends the header to our host only", async () => {
   const ctx = fakeContext();
   await host.routeBypass(ctx);
-  for (const name of ["continue", "fallback", "fetch"]) {
+  for (const name of ["continue", "fetch"]) {
     const ours = new FakeRoute(ctx, OURS[0]);
     await ours[name]();
-    assert.deepEqual(ours.sent[0], [name, { headers: WITH_HEADER }], name);
+    // `continue` fetches too: the browser would carry the header off our hosts.
+    assert.equal(ours.sent[0][0], "fetch", name);
+    assert.deepEqual(ours.sent[0][1].headers, WITH_HEADER, name);
+    assert.equal(ours.sent[0][1].maxRedirects, 0, name);
+    assert.equal(ours.sent[0][1].timeout, 0, `${name} waits as long as the page does`);
     const set = new FakeRoute(ctx, OURS[0]);
     await set[name]({ headers: { x: "1" } });
     assert.deepEqual(set.sent[0][1].headers, { x: "1", [HEADER]: SECRET }, `${name} with headers`);
@@ -189,8 +193,7 @@ test("importing host.mjs scopes both Playwrights: playwright's and @playwright/t
       dir,
     );
     const route = core(path.join(dir, "lib/client/network.js")).Route.prototype;
-    for (const name of ["continue", "fallback", "fetch"])
-      assert.equal(route[name].railsBypassScoped, true, `${dir} ${name}`);
+    for (const name of ["continue", "fetch"]) assert.equal(route[name].railsBypassScoped, true, `${dir} ${name}`);
   }
   // The two entry points' chromium objects come from these cores.
   assert.notEqual(req("playwright").chromium, req("@playwright/test").chromium);

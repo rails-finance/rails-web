@@ -39,7 +39,7 @@
 // bundle is unminified and compiled on demand, so the fast profile is not fast
 // and D fails for a reason that has nothing to do with the code under test.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3020";
 const SAMPLE_MS = 16;

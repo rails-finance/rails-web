@@ -32,12 +32,12 @@
 //   8  with Focus on Ethereum alone: one tab, Ethereum's; ?chain=8453 shows
 //      Ethereum with the URL kept; the chooser lists Ethereum's explorers alone
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
-import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
@@ -67,7 +67,7 @@ const ROSTER = launched();
 const browser = await chromium.launch();
 const errors = [];
 const open = async (width) => {
-  const p = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width, height: 900 } });
+  const p = await browser.newPage({ viewport: { width, height: 900 } });
   p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`));
   return p;
 };
@@ -590,7 +590,7 @@ check("7d no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 
 // 8 the tabs follow the Focus (Miles, 20 Nov 2026): a view focused on
 // Ethereum alone, as the profile menu saves it.
-const focused = await browser.newContext({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 900 } });
+const focused = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await focused.addInitScript(() => {
   localStorage.setItem(
     "rails-focus-views",

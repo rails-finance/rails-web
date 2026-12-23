@@ -47,7 +47,8 @@
 // claude-in-chrome cannot reach localhost — this script is the check.
 // Run:  BASE=http://localhost:3000 node scripts/verify/verify-polaris-since-last-touch.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -99,7 +100,7 @@ const fmtPrice = (p) =>
 async function api(p_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${p_}`).catch((e) => ((last = e), null));
+    const res = await hostFetch(`${BASE}${p_}`).catch((e) => ((last = e), null));
     if (res?.ok) return res.json();
     if (res) last = new Error(`${res.status} ${p_}`);
     await new Promise((r) => setTimeout(r, 1500 * (i + 1)));

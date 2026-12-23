@@ -67,7 +67,8 @@
 // costs nothing when there is nothing to say. The names themselves are held
 // against this script's own `balanceOf` sweep at the route's own block.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { base } from "viem/chains";
 import fs from "node:fs";
@@ -204,7 +205,7 @@ check(
 );
 
 // ── 1: the SSR HTML (no JS at all) carries no note ──────────────────────────
-const ssrHtml = await (await fetch(walletHref(HOLDER))).text();
+const ssrHtml = await (await hostFetch(walletHref(HOLDER))).text();
 check(
   "1  the SSR HTML contains no note text",
   !ssrHtml.includes("holds shares of") && !ssrHtml.includes("MetaMorpho vault"),

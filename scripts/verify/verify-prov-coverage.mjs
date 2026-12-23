@@ -72,7 +72,7 @@
 // with ONLY=peth: that page FAILs and names the figure.
 
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { drawsPane, firstPaneRow, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 

@@ -18,11 +18,11 @@
 //   • a closed V1 position with mints (0x9872…1ef3): the interest line names
 //     the 4-week minimum and the rate fixed at opening.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { frankencoinChargedTerm } from "../../lib/frankencoin/use-event-read";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 
 let pass = 0;
 let fail = 0;
@@ -66,7 +66,7 @@ const V1_POSITION = "0x98725ee62833096c1c9be26001f3cda9a6241ef3";
 async function live(): Promise<void> {
   const browser = await chromium.launch();
   try {
-    const ctx = await browser.newContext({ extraHTTPHeaders: bypassHeaders() as Record<string, string> });
+    const ctx = await browser.newContext();
     const page = await ctx.newPage();
 
     await page.goto(`${BASE}/ethereum/frankencoin/system`, { waitUntil: "domcontentloaded", timeout: 120_000 });

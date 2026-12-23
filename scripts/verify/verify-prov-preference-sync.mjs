@@ -6,8 +6,8 @@
 // the switch turned on arms the page at once, and turned off disarms it.
 // Read on an Aave V3 position (a route the preference arms, no dock).
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { openAdvanced } from "./lib/prov-inspector.mjs";
 
 const PATH = "/ethereum/aave-v3/0x8008316e61985599dc62d69716bab3ebe643c0a8?market=core";
@@ -26,7 +26,7 @@ function check(name, ok, detail = "") {
 }
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
 const page = await ctx.newPage();
 const ready = async () => {
   await page.waitForSelector("[data-prov-covered], .prov-locate-box", { timeout: 120000 }).catch(() => {});

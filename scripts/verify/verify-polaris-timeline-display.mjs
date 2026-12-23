@@ -38,7 +38,8 @@
 // claude-in-chrome cannot reach localhost — this script is the check.
 // Run:  BASE=http://localhost:3103 node scripts/verify/verify-polaris-timeline-display.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
 
@@ -56,7 +57,7 @@ const check = (name, cond, detail = "") => {
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`).catch((e) => {
       last = e;
       return null;
     });

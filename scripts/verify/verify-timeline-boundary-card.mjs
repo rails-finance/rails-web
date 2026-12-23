@@ -237,13 +237,13 @@
 //   `aave-v3-grouped`, check 1 alone red ("914 row(s): 0 card(s), 0 bare
 //   row(s)"); restored → 11/11.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { drawsPane, paneEndNumbers, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
-import { bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
@@ -1179,7 +1179,6 @@ if (selected.length === paused.length && !runsRewind) {
 console.log(`Boundary card checks — against ${BASE}\n`);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({
-  extraHTTPHeaders: bypassHeaders(),
   viewport: { width: 1280, height: 900 },
   colorScheme: "light",
 });
@@ -1810,7 +1809,6 @@ const dayOfWord = (w) => {
 for (const follow of runsRewind ? [false, true] : []) {
   const mode = follow ? "on" : "off";
   const rctx = await browser.newContext({
-    extraHTTPHeaders: bypassHeaders(),
     viewport: { width: 1280, height: 900 },
     colorScheme: "light",
   });

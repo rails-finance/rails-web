@@ -53,8 +53,9 @@
 // Run:
 //   BASE=http://localhost:3111 node scripts/verify/verify-timeline-asset-axis.mjs
 
+import { hostFetch } from "./lib/host.mjs";
 import { axisRows, keepOnly, openAxis, optionsOf } from "./lib/timeline-pills.mjs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { COUNT_LINE_SEL, countLineText, parseCountLine, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -251,7 +252,7 @@ const TOTAL = atRest?.total ?? 0;
 // about their number. The ratio checks below need the grain all the same, and
 // an expectation read from the route rather than from the page is the stronger
 // source in any case.
-const sparkRoute = await fetch(`${BASE}/api/spark/timeline?wallet=${SPARK_WALLET}&group=1`)
+const sparkRoute = await hostFetch(`${BASE}/api/spark/timeline?wallet=${SPARK_WALLET}&group=1`)
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null);
 const SERVED_EVENTS = sparkRoute?.eventsServed ?? null;
@@ -446,11 +447,11 @@ await exactArm("Types of event", "X2");
     const k = assetKeys(e);
     return k.length === 0 || k.some((x) => x !== HIDE);
   };
-  const grouped = await (await fetch(`${api}&group=1`)).json();
+  const grouped = await (await hostFetch(`${api}&group=1`)).json();
   const folderList = (grouped.rowPlan ?? []).filter((r) => r.kind === "folder").map((r) => r.folder);
   let expected = (grouped.events ?? []).filter(passes).length;
   for (const f of folderList) {
-    const r = await fetch(
+    const r = await hostFetch(
       `${BASE}/api/aave-v3/timeline/folder?wallet=${WALLET}&market=core&folder=${encodeURIComponent(f.responseId)}`,
     );
     expected += ((await r.json()).events ?? []).filter(passes).length;

@@ -6,9 +6,9 @@
 // and no tooltip. Read on three families, since RevealTip is shared: a
 // Liquity V2 Trove, an Aave V3 position and a MetaMorpho vault page.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 import { ARMED, armInspector } from "./lib/prov-inspector.mjs";
 
 const PAGES = [
@@ -75,7 +75,7 @@ const closePop = async (page) => {
 
 const browser = await chromium.launch();
 for (const { tag, path } of PAGES) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   const page = await ctx.newPage();
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page.waitForSelector("[data-reveal-tip]", { timeout: 120000 }).catch(() => {});
