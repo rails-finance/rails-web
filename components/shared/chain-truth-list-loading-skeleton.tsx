@@ -11,9 +11,9 @@
 // a figure and its USD line, and the counters at the bottom right. Offsets
 // measured on settled Compound V3, Aave V3 and Liquity V2 listings, 24 Nov
 // 2026, at 1440 and 390. No filter row: the shell above draws that.
-// `table`: the rows of a listing drawn as one table (`renderRows`), a hairline
+// `table`: the rows of a listing drawn as one table (`table`), a hairline
 // under each. Heights measured on the settled Aave V3 table, 22 Dec 2026: 48px
-// from sm, 88px on two lines below it.
+// from xl, 61px from lg, 88px as a card below it.
 
 import { SkeletonBar, SkeletonBlock } from "@/components/shared/skeleton-card";
 import { LozengeRow } from "@/components/shared/detail-body-skeleton";
@@ -55,8 +55,8 @@ const ROW_BARS = (
 
 const TABLE_ROWS = 12;
 
-/** The columns of the Aave V3 listing's table at 1280. */
-const TABLE_COLUMNS = "sm:grid sm:grid-cols-[22%_26%_25%_1fr] sm:items-center sm:px-3";
+/** The columns of the positions table at 1280 (components/shared/positions-table.tsx). */
+const TABLE_COLUMNS = "lg:grid lg:grid-cols-[22%_26%_25%_1fr] lg:items-center lg:px-3";
 
 const TABLE_HEAD = (
   <div className={`hidden h-9 ${TABLE_COLUMNS}`}>
@@ -71,18 +71,18 @@ const TABLE_HEAD = (
 );
 
 const TABLE_ROW = (
-  <div className={`h-[88px] border-b border-[var(--edge-row-line)] sm:h-12 ${TABLE_COLUMNS}`}>
-    <span className="flex items-center justify-between max-sm:h-10">
+  <div className={`h-[88px] border-b border-[var(--edge-row-line)] lg:h-[61px] xl:h-12 ${TABLE_COLUMNS}`}>
+    <span className="flex items-center justify-between max-lg:h-10">
       <SkeletonBar width={150} wait={false} />
-      <span className="sm:hidden">
+      <span className="lg:hidden">
         <SkeletonBar width={48} wait={false} />
       </span>
     </span>
-    <span className="grid grid-cols-2 items-center max-sm:h-10 sm:contents">
+    <span className="grid grid-cols-2 items-center max-lg:h-10 lg:contents">
       <SkeletonBar width={120} wait={false} />
       <SkeletonBar width={90} wait={false} />
     </span>
-    <span className="flex justify-between max-sm:hidden">
+    <span className="flex justify-between max-lg:hidden">
       <SkeletonBar width={48} wait={false} />
       <SkeletonBar width={72} wait={false} />
     </span>

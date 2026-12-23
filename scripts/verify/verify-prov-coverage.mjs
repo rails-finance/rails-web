@@ -9,6 +9,13 @@
 // empty card gives the tripwire nothing to judge (ui-jobs 874: figure-level
 // coverage comes from this sweep, while check:prov stays the file-level gate).
 //
+// A page with a pane beside its timeline (PANE_PAGES) portals its charts, its
+// bars and the selected event's explanation and figures into the pane, which
+// stands outside the tripwire's bookends. The script sweeps those tabs with the
+// tripwire's rule, its patterns read from its source: the chart, the bars and
+// the figures must each hold a traced figure, the explanation its words, and no
+// tab an untraced figure.
+//
 // DEV ONLY. The tripwire renders only when NODE_ENV !== "production", and so
 // does <Prov>'s `data-prov-covered` stamp. When no page has either and React
 // runs its production build, every check reports SKIP and the run prints an
@@ -64,14 +71,15 @@
 // `Figure` in components/protocol/polaris/polaris-peth-places.tsx) and re-run
 // with ONLY=peth: that page FAILs and names the figure.
 
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { firstPaneRow, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
 const LOCAL_ONLY = process.env.LOCAL_ONLY === "1";
 const ALL_PAGES = [
-  // The Trove's full page: its first view is exempt from receipts.
-  "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770?view=detail",
+  "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770",
   "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
   "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c",
   "/base/morpho/0xd13de0ab683e6b1eef10532759d9717b65d8a8bd/0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
@@ -106,6 +114,77 @@ const LOAD_MS = 45_000; // per load; a typical run of 17 pages × 2 loads stays 
 const HYDRATE_MS = 20_000; // for React to reach the bookends
 const QUIET_MS = 1_000; // no DOM change for this long: past the tripwire's 400 ms debounce
 const SETTLE_CAP_MS = 20_000; // a page that never goes quiet is read at this point
+
+const PANE_PAGES = (p) => p.includes("/liquity-v2/trove/");
+/** The tripwire's patterns, off its source: a rename there is a crash here. */
+const RULE = (() => {
+  const src = readFileSync(new URL("../../components/shared/prov-coverage-tripwire.tsx", import.meta.url), "utf8");
+  const stat = src.match(/^const STAT_RE = \/(.+)\/;$/m)?.[1];
+  const skip = src.match(/^const SKIP = "(.+)";$/m)?.[1];
+  const covered = src.match(/^const COVERED = "(.+)";$/m)?.[1];
+  if (!stat || !skip || !covered)
+    throw new Error("the tripwire's STAT_RE, SKIP and COVERED were not found in its source");
+  return { stat, skip, covered };
+})();
+
+/** The pane's shown slots under the tripwire's rule: the traced figures in
+ *  them, and the figures no <Prov> covers. */
+const sweepPane = ({ stat, skip, covered }) => {
+  const re = new RegExp(stat);
+  const text = (el) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  const slots = [...document.querySelectorAll("[data-event-pane] [data-pane-slot]")].filter(
+    (s) => !s.closest("[hidden]"),
+  );
+  const uncovered = [];
+  let traced = 0;
+  for (const slot of slots) {
+    traced += slot.querySelectorAll("[data-prov-covered]").length;
+    for (const el of slot.querySelectorAll("*")) {
+      if (el.closest(skip) || !re.test(text(el))) continue;
+      if (el.parentElement && re.test(text(el.parentElement))) continue;
+      if (el.querySelector(covered)) continue;
+      uncovered.push(`"${text(el)}" <${el.tagName.toLowerCase()}> in [data-pane-slot="${slot.dataset.paneSlot}"]`);
+    }
+  }
+  return { traced, uncovered };
+};
+
+/** Each tab of the pane, swept with the first lone event selected. Null where
+ *  all is traced, else what is wrong; `counts` for the PASS line. */
+async function readPane(page) {
+  const wrong = [];
+  const counts = [];
+  const id = await firstPaneRow(page, 30_000);
+  if (!id || !(await selectRow(page, id))) return { wrong: ["no event was selected in the pane"], counts };
+  for (const tab of ["chart", "flows", "explanation", "figures"]) {
+    if (!(await openPaneTab(page, tab, { timeout: 10_000 }))) {
+      wrong.push(`the pane's ${tab} tab never showed`);
+      continue;
+    }
+    if (tab === "figures")
+      await paneBody(page, tab, id)
+        .locator("[data-sheet]")
+        .first()
+        .waitFor({ timeout: 20_000 })
+        .catch(() => {});
+    await page.waitForTimeout(QUIET_MS);
+    const { traced, uncovered } = await page.evaluate(sweepPane, RULE);
+    counts.push(`${tab} ${traced}`);
+    // A rate change's explanation may state no figure of its own.
+    if (tab === "explanation") {
+      if (
+        (
+          (await paneBody(page, tab, id)
+            .innerText()
+            .catch(() => "")) ?? ""
+        ).trim() === ""
+      )
+        wrong.push("the pane's explanation tab drew no explanation");
+    } else if (traced === 0) wrong.push(`the pane's ${tab} tab drew no traced figure`);
+    if (uncovered.length) wrong.push(`the pane's ${tab} tab: ${uncovered.length} uncovered: ${uncovered.join("; ")}`);
+  }
+  return { wrong, counts };
+}
 
 const results = []; // { page, verdict: "PASS" | "FAIL" | "SKIP", detail, dev }
 const b = await chromium.launch();
@@ -297,13 +376,19 @@ for (const p of PAGES.filter(shownRoute)) {
   } else if (covered === 0) {
     results.push({ page: p, verdict: "FAIL", detail: `scope drew no traced figure (${pairs} scope(s))${note}`, dev });
   } else {
+    const pane = PANE_PAGES(p) ? await readPane(page) : null;
+    if (pane?.wrong.length) {
+      results.push({ page: p, verdict: "FAIL", detail: pane.wrong.join(" — ") + note, dev });
+      continue;
+    }
+    const inPane = pane ? `; in the pane, traced figures by tab: ${pane.counts.join(", ")}` : "";
     const narrowed = LOCAL_ONLY
       ? "; LOCAL_ONLY: browser /api/ reads aborted, so only what the server rendered was swept"
       : "";
     results.push({
       page: p,
       verdict: "PASS",
-      detail: `${pairs} scope(s) swept, ${covered} traced figure(s) in them, nothing uncovered${narrowed}${note}`,
+      detail: `${pairs} scope(s) swept, ${covered} traced figure(s) in them, nothing uncovered${inPane}${narrowed}${note}`,
       dev,
     });
   }

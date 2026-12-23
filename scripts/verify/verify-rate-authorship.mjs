@@ -44,6 +44,7 @@ import { chromium } from "playwright";
 
 import { startInjectingProxy } from "./injecting-proxy.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, rowById, selectRow } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3021";
 
@@ -58,7 +59,7 @@ const FORK = {
 // A Liquity V2 trove that IS in a batch — the reader for whom "the borrower
 // chooses the rate" was flatly untrue.
 const V2_BATCHED =
-  "/ethereum/liquity-v2/trove/WETH/30404411686890082603025828629969289056413589403947755681351563798146900259572?view=detail";
+  "/ethereum/liquity-v2/trove/WETH/30404411686890082603025828629969289056413589403947755681351563798146900259572";
 
 // Semantic guards, not pinned literals: the copy has been reworded since the
 // 2026-07-20 fix (now "the rate the borrower chooses" / "set by its batch
@@ -205,23 +206,38 @@ console.log("§3 Liquity V2 'How borrowing works' modal — on a batched trove")
   const body = await page.evaluate(() => document.body.innerText);
   assert(!/No transaction history available/.test(body), "V2 timeline actually loaded");
 
-  const openCard = await expandCardWithLabel(page, /^Opened trove/);
+  // A row opens nothing on this page: it is selected, and its explanation
+  // stands in the pane.
+  const id = await page
+    .waitForFunction(
+      () => {
+        const title = [...document.querySelectorAll("[data-event-id] [data-pane-title]")].find((t) =>
+          /^Opened trove/i.test((t.textContent ?? "").trim()),
+        );
+        return title?.closest("[data-event-id]").getAttribute("data-event-id") ?? false;
+      },
+      null,
+      { timeout: 60_000, polling: 250 },
+    )
+    .then((h) => h.jsonValue())
+    .catch(() => null);
+  if (!id) throw new Error("no Opened trove row on the V2 page");
+  if (!(await selectRow(page, id))) throw new Error("the Opened trove row was never selected");
+  if (!(await openPaneTab(page, "explanation"))) throw new Error("the pane's Explanation tab never showed");
+  const explanation = paneBody(page, "explanation", id);
+  const openCard = `${await rowById(page, id).innerText()}\n${await explanation.innerText()}`;
   // Confirm this really is an openTroveAndJoinBatch — the reader for whom the
   // old sentence was flatly untrue. Without this the section would assert the
   // copy against an ordinary borrower and the fixture would prove nothing.
   assert(/joined delegate/i.test(openCard), "the fixture trove opened straight into a batch");
 
-  // The Learn-More trigger, scoped to THIS card — an unscoped document-wide
-  // search picks up whichever card comes first in the DOM.
-  const opened = await page.evaluate((sel) => {
-    const card = document.querySelector("[data-verify-target]")?.closest(sel);
-    const t = Array.from(card?.querySelectorAll("button") || []).find((b) =>
-      /learn more/i.test(`${b.innerText || ""} ${b.getAttribute("aria-label") || ""}`.trim()),
-    );
-    if (!t) return false;
-    t.click();
-    return true;
-  }, CARD_SEL);
+  // The Learn-More trigger, scoped to this event's explanation.
+  const opened = await explanation
+    .getByRole("button", { name: /learn more/i })
+    .first()
+    .click({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
   assert(opened, "the Learn-More trigger exists on the open-trove card");
   // The modal is a portal, not an ARIA dialog — it renders as a fixed
   // full-viewport overlay appended to <body>.

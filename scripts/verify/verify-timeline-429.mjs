@@ -97,7 +97,7 @@ const proxy = http.createServer((req, res) => {
 await new Promise((r) => proxy.listen(PROXY_PORT, "127.0.0.1", r));
 
 const TROVE =
-  "/ethereum/liquity-v2/trove/wstETH/19637415915845063529691472571981524597420629400849605482742369806375355807889?view=detail";
+  "/ethereum/liquity-v2/trove/wstETH/19637415915845063529691472571981524597420629400849605482742369806375355807889";
 const MORPHO =
   "/ethereum/morpho/e23380494e365453f72f736f2d941959ae945773eb67a06cf4f538c7c4201264-0x272c39c82ca9f10e5338a6ee75927cfe00c82e2c";
 // A cut below the preload: the page reads the cut's month after hydration.
