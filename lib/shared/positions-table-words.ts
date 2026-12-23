@@ -15,7 +15,10 @@ export const POSITION_STATUS = {
 export const POSITIONS_TABLE_ROWS = 50;
 
 /** The opt-outs most families share, each read by `check:standard`. */
-export const NO_MEASURE = { none: "The two sides and the status say what this listing states.", standard: "S23" } as const;
+export const NO_MEASURE = {
+  none: "The two sides and the status say what this listing states.",
+  standard: "S23",
+} as const;
 export const NO_LATER_EVENT = {
   none: "The listing's route returns no event later than the rows it serves.",
   standard: "S3",
