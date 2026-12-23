@@ -74,17 +74,12 @@ const BASE = process.env.BASE || "http://localhost:3000";
 // Seeded 2026-07-27, re-measured 2026-09-01. `listing` is the explorer's
 // chain-scoped roster, walked only when the seed renders no operator bullet.
 const FIXTURES = [
-  // Aave V3's Ethereum page, SparkLend's, Maker's, Compound V3's and V2's draw
+  // Aave V3's and V4's Ethereum pages, SparkLend's, Maker's, Compound V3's and V2's draw
   // no position explanation and so no operator bullet; Aave V3's Base page draws the family's.
   {
     proto: "aave-v3-base",
     listing: "/base/aave-v3",
     path: "/base/aave-v3/0x7ac2887e026e4239416aac6483c15df05a04a92e",
-  },
-  {
-    proto: "aave-v4",
-    listing: "/ethereum/aave-v4",
-    path: "/ethereum/aave-v4/spoke/main/0x7eac02864fbae93de38394a3e7b72a22e9b5fa09",
   },
   {
     proto: "moonwell",

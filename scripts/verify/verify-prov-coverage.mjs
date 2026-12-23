@@ -46,7 +46,7 @@
 //   fluid 11044                   the PositionCard scope on a Fluid NFT position (verify-event-share)
 //   frankencoin 0x6377…           the PositionCard scope on a Frankencoin position (verify-event-share)
 //   pwn 0x0598…?loan=20           the PositionCard scope on a PWN loan (verify-event-share)
-//   aave-v4 spoke/main/0x7eac…    aave-v4-spoke-view's scope (verify-event-share)
+//   aave-v4 spoke/main/0x7eac…    the overview's and the pane's scopes (verify-event-share)
 //   sky-savings 0xef42…           the app/** position-view's scope, which check:prov did not scan before 874 (verify-anatomy-codes)
 //   alchemix eth-alusd/1221       alchemist-position-view's scope (verify-no-blank-spine)
 //   maple 0xd2f8…                 the Maple pool position (verify-event-share)

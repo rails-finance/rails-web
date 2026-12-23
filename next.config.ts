@@ -251,6 +251,7 @@ const nextConfig: NextConfig = {
           "/ethereum/makerdao/[vault]": ["./scripts/fixtures/makerdao-position-page/**"],
           "/ethereum/compound-v2/[wallet]": ["./scripts/fixtures/compound-v2-position-page/**"],
           "/ethereum/dolomite/[owner]/[accountNumber]": ["./scripts/fixtures/dolomite-position-page/**"],
+          "/ethereum/aave-v4/spoke/[spoke]/[wallet]": ["./scripts/fixtures/aave-v4-position-page/**"],
           "/ethereum/compound-v3/[market]/[wallet]": [
             "./scripts/fixtures/compound-v3-rail-map/**",
             "./scripts/fixtures/compound-v3-position-page/**",

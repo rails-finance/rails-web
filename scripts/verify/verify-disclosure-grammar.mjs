@@ -66,7 +66,7 @@ const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?marke
 const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
 /** Its cards open in place: sections 2, 4 and 5e are deleted with the last family whose do. */
 const MOONWELL = "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05";
-/** Three collaterals, whose card states the drop to liquidation; read by 4i. */
+/** Three collaterals, whose overview states the drop to liquidation; read by 4i. */
 const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x756281ae56c3d51bcdb0f46518ba1d148282af18";
 const STORE = "rails-open-cards-v1";
 
@@ -506,20 +506,22 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// 4i. Aave V4: 1h moved here from Liquity V2. A card that states its health
-// factor carries the drop that brings it to 1 (aave-v4-spoke-card.tsx).
+// 4i. Aave V4: 1h moved here from Liquity V2. An overview that states its
+// health factor carries the drop that brings it to 1 (aave-v4-first-view.tsx).
 {
   const { ctx, page, errors } = await open(1280, AAVE_V4);
-  const panelRows = page.locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]');
+  const figures = page.locator("[data-first-view-figure]");
   await page
-    .locator('[data-anatomy~="P1"] [data-panel-row="liquidation-drop"]')
+    .locator('[data-first-view-figure="Liquidates on a drop of"]')
     .first()
     .waitFor({ timeout: 45000 })
     .catch(() => {});
-  const rowIds = await panelRows.evaluateAll((els) => els.map((e) => e.getAttribute("data-panel-row"))).catch(() => []);
+  const labels = await figures
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-first-view-figure")))
+    .catch(() => []);
   // Below the line only: at or past it no fall is left to state.
   const stated = await page
-    .locator('[data-anatomy~="P1"] [data-card-head="health-factor"]')
+    .locator('[data-first-view-figure="Health factor"] > :last-child')
     .first()
     .innerText({ timeout: 2000 })
     .catch(() => "");
@@ -530,9 +532,9 @@ for (const [name, path, ready] of [
       ?.pop() ?? NaN,
   );
   check(
-    "4i. a card with its health factor carries the drop to liquidation",
-    rowIds.length > 0 && !Number.isNaN(factor) && (factor <= 1 || rowIds.includes("liquidation-drop")),
-    `health factor ${Number.isNaN(factor) ? "not read" : factor}, ${JSON.stringify(rowIds)}`,
+    "4i. an overview with its health factor carries the drop to liquidation",
+    labels.length > 0 && !Number.isNaN(factor) && (factor <= 1 || labels.includes("Liquidates on a drop of")),
+    `health factor ${Number.isNaN(factor) ? "not read" : factor}, ${JSON.stringify(labels)}`,
   );
   check("4j. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
@@ -1020,6 +1022,7 @@ const SHEET_WORDS_SUBJECTS = [
   },
   {
     name: "Aave V4",
+    pane: true,
     path: "/ethereum/aave-v4/spoke/main/0x7eac02864fbae93de38394a3e7b72a22e9b5fa09",
     id: "0x93924cd94df220dd1ab3691d52e949bc413fa9fd03838d20dae69195db1d6898-6",
     risk: ["Health factor", "Collateral can fall"],

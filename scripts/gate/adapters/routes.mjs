@@ -374,7 +374,7 @@ const POSITIONS = [
       ]),
   },
   {
-    // components/protocol/aave-v4/aave-v4-spoke-view.tsx: the wallet's
+    // hooks/useAaveV4SpokePosition.ts: the wallet's
     // positions, the spoke's live read and the timeline window, under the
     // deployment's api root.
     id: "aave-v4",
