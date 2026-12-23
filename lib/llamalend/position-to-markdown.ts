@@ -70,8 +70,12 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
     lines.push(
       `- **Hard liquidations:** ${view.liquidationCount}` +
         (before
-          ? ` (${before.liquidations} on ${before.loans === 1 ? "an earlier loan" : "earlier loans"}, ${before.liquidations > 1 ? "last " : ""}on ${fmtUtc(before.last)})`
-          : ""),
+          ? ` (${before.liquidations} on ${before.loans === 1 ? "an earlier loan" : "earlier loans"}` +
+            (before.last != null ? `, ${before.liquidations > 1 ? "last " : ""}on ${fmtUtc(before.last)}` : "") +
+            ")"
+          : "") +
+        // Only a loan opened after a liquidated one is open again.
+        (before && view.status === "open" ? " — the pair holds an open loan again" : ""),
     );
   }
   lines.push("");

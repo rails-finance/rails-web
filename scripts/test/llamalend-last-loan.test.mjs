@@ -84,6 +84,23 @@ test("an open position counts its open loan's liquidations apart from an earlier
   has("windowed", "This position has been hard-liquidated 1 time and holds an open loan.");
 });
 
+test("a liquidation with no block time is stated without a date", () => {
+  assert.equal(got.undatedOne.lastLoan.before.last, null);
+  has("undatedOne", "An earlier loan in this market was hard-liquidated. The borrower");
+  has("undatedSeveral", "An earlier loan in this market was hard-liquidated 2 times. The borrower");
+  has("undatedLatest", "The first cleared 400");
+  for (const state of ["undatedOne", "undatedSeveral", "undatedLatest"]) {
+    lacks(state, "1970");
+    assert.ok(!got[state].export.split("\n").some((l) => l.includes("Hard liquidations") && l.includes("1970")));
+  }
+  assert.match(got.undatedSeveral.export, /\*\*Hard liquidations:\*\* 2 \(2 on an earlier loan\)\n/);
+});
+
+test("the export says the pair owes again only after a liquidated loan", () => {
+  assert.match(got.reopenedOpen.export, /on an earlier loan, on 2025-06-25.*\) — the pair holds an open loan again/);
+  assert.ok(!got.partOpen.export.includes("open loan again"));
+});
+
 test("no liquidation on any loan reads never, and a missing one is not denied", () => {
   has("neverLiquidated", "It was never hard-liquidated.");
   has("neverLiquidated", "Its latest loan opened on 5 Jul 2025");

@@ -103,6 +103,8 @@ const read = (events, status, { whole = true, liquidationCount } = {}) => {
   };
 };
 
+/** A row whose block time is missing. */
+const undated = (e) => ({ ...e, timestamp: 0 });
 const reopened = [borrow(0), seize(10), borrow(20), repay(30)];
 process.stdout.write(
   JSON.stringify({
@@ -120,6 +122,9 @@ process.stdout.write(
     single: read([borrow(0), seize(10)], "liquidated"),
     // The new loan is on the live read and not in the rows yet.
     unlisted: read([borrow(0), seize(10)], "open"),
+    undatedOne: read([borrow(0), undated(seize(10)), borrow(20)], "open"),
+    undatedSeveral: read([borrow(0), part(5), undated(seize(10)), borrow(20), repay(30)], "closed"),
+    undatedLatest: read([borrow(0), undated(part(5)), seize(10)], "liquidated"),
     windowed: read([borrow(20)], "open", { whole: false, liquidationCount: 1 }),
     // The liquidation is counted and its rows are not here.
     missing: read([borrow(20), repay(30)], "liquidated", { liquidationCount: 1 }),

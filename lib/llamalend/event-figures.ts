@@ -182,7 +182,9 @@ export interface LlamalendLoan {
 
 type LoanRow = { blockNumber: number; timestamp: number; context: { data: LlamalendContext } };
 
-/** Whether a row leaves no debt, which ends its loan. */
+/** Whether a row leaves no debt, which ends its loan. The index ends one at a
+ *  debt of 0; the line here also takes a remainder under 1e-12 of a token, and
+ *  a row that states no debt after it ends none. */
 export const llamalendEndsLoan = (e: { context: { data: LlamalendContext } }): boolean =>
   e.context.data.debtAfter != null && Number(e.context.data.debtAfter) <= 1e-12;
 
@@ -190,7 +192,8 @@ export const llamalendEndsLoan = (e: { context: { data: LlamalendContext } }): b
 const byThirdParty = (c: LlamalendContext): boolean =>
   c.eventType === "liquidation" && !c.selfLiquidation && c.role !== "self";
 
-/** The borrower's rows in order, one list per loan. */
+/** The borrower's rows in order, one list per loan. Rows of one block keep the
+ *  order they came in, which is the api's: transaction, then log. */
 function loanRows<E extends LoanRow>(events: readonly E[]): E[][] {
   const loans: E[][] = [];
   let ended = true;
@@ -212,8 +215,9 @@ export interface LlamalendLastLoan<E extends LoanRow = LoanRow> {
   /** The rows of its liquidations. */
   liquidations: E[];
   /** Null where no earlier loan was liquidated. `loans`: how many were;
-   *  `last`: the last liquidation's time (unix seconds). */
-  before: { loans: number; liquidations: number; last: number } | null;
+   *  `last`: the last liquidation's time (unix seconds), null where its row
+   *  has none. */
+  before: { loans: number; liquidations: number; last: number | null } | null;
   /** The pair has carried more than one loan. */
   several: boolean;
 }
@@ -234,7 +238,9 @@ export function llamalendLastLoan<E extends LoanRow>(events: readonly E[], open:
   return {
     rows,
     liquidations: taken(rows),
-    before: all.length ? { loans: before.length, liquidations: all.length, last: all[all.length - 1].timestamp } : null,
+    before: all.length
+      ? { loans: before.length, liquidations: all.length, last: all[all.length - 1].timestamp || null }
+      : null,
     several: loans.length > 1 || unlisted,
   };
 }

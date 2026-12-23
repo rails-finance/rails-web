@@ -320,15 +320,18 @@ function earlierLine(loan: LlamalendLastLoan<LlamalendRow> | null | undefined): 
   if (!before) return null;
   return (
     <span key="earlier-loans" data-llamalend-earlier="">
-      {before.loans === 1 ? "An earlier loan in this market was" : "Earlier loans in this market were"} hard-liquidated{" "}
+      {before.loans === 1 ? "An earlier loan in this market was" : "Earlier loans in this market were"} hard-liquidated
       {before.liquidations > 1 ? (
         <>
-          <H>{before.liquidations}</H> times, last on{" "}
+          {" "}
+          <H>{before.liquidations}</H> times{before.last != null ? `, last on ${formatDate(before.last)}` : ""}
         </>
+      ) : before.last != null ? (
+        ` on ${formatDate(before.last)}`
       ) : (
-        "on "
+        ""
       )}
-      {formatDate(before.last)}. The borrower has opened another loan here since.
+      . The borrower has opened another loan here since.
     </span>
   );
 }
@@ -446,7 +449,8 @@ function ClosedExplanation({
     const rest = i > 0 && llamalendEndsLoan(e);
     bullets.push(
       <span key={e.id}>
-        {nth}, on {formatDate(e.timestamp)}, cleared {rest ? "the rest of the debt, " : ""}
+        {nth}
+        {e.timestamp ? `, on ${formatDate(e.timestamp)},` : ""} cleared {rest ? "the rest of the debt, " : ""}
         <H>
           {formatNumber(abs(c.debtDelta))} {bSym}
         </H>
