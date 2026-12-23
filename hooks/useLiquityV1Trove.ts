@@ -228,6 +228,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
   const readAll = useCallback(async () => {
     const res = await fetchLiquityV1Timeline(wallet);
     const served = res.events ?? [];
+    keepServedReads(wallet, served);
     return { events: served, missing: Math.max((res.rowCeiling?.total ?? served.length) - served.length, 0) };
   }, [wallet]);
   const fetchAllHistory = useCallback(async () => {

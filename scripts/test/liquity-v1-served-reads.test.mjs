@@ -16,7 +16,7 @@ const got = JSON.parse(
 );
 
 test("only the row with no stored read is asked for", () => {
-  assert.deepEqual(got.askedServed, [got.hash[1]]);
+  assert.deepEqual(got.askedServed, [got.hash[2]]);
   assert.deepEqual(got.served.held, [true, false]);
 });
 
@@ -27,6 +27,27 @@ test("the flows take the price, the fee and the gas from the row's read", () => 
 });
 
 test("an api without the field: every transaction is asked for", () => {
-  assert.deepEqual(got.askedOld, [got.hash[2], got.hash[3]]);
+  assert.deepEqual(got.askedOld, [got.hash[3], got.hash[4]]);
   assert.deepEqual(got.old.held, [false, false]);
+});
+
+test("a liquidated life's outcome comes from its rows' reads", () => {
+  assert.deepEqual(got.liquidation.asked, []);
+  const o = got.liquidation.outcome;
+  assert.equal(o.lusdReceived, 2000);
+  assert.equal(o.liquidationPrice, 260);
+  assert.equal(o.ethLost, 5);
+  assert.equal(o.route.liquidatorLusd, "200");
+});
+
+test("a close is priced from its row's read, and a redemption from its row", () => {
+  assert.deepEqual(got.close.asked, []);
+  assert.equal(got.close.read.priceUsd, 1700);
+  assert.equal(got.close.read.lusdBurnedFromOwner, "1010");
+  assert.deepEqual(got.close.prices, [1500, 1450, 1700]);
+  assert.deepEqual(got.close.askedFlows, []);
+});
+
+test("an incomplete read, or another transaction's, is asked for", () => {
+  assert.deepEqual(got.partial, [got.hash[31], got.hash[32], got.hash[33]]);
 });
