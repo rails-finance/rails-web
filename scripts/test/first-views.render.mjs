@@ -38,6 +38,9 @@ const { compoundRiskSlots, compoundRateRow } = await import("@/components/protoc
 const { compoundV2RiskHead, compoundV2LineRows } = await import(
   "@/components/protocol/compound-v2/compound-v2-risk-slot"
 );
+const { CompoundV2FirstView } = await import("@/components/protocol/compound-v2/compound-v2-first-view");
+const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
+const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctoken-flows");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -507,6 +510,102 @@ const liveStates = Object.fromEntries(
   }),
 );
 
+// Compound V2: an account across markets, its live Comptroller read, and a
+// closed account's flows replayed from the recorded pages.
+const v2Supply = (market, symbol, decimals, amount) => ({
+  market,
+  symbol,
+  cSymbol: `c${symbol}`,
+  decimals,
+  cTokens: amount * 50,
+  cTokensRaw: String(Math.round(amount * 50 * 1e8)),
+  principal: amount,
+  current: amount,
+});
+const v2Borrow = (market, symbol, decimals, amount) => ({
+  market,
+  symbol,
+  cSymbol: `c${symbol}`,
+  decimals,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(decimals - 6),
+  live: true,
+});
+const v2Peak = (market, symbol, decimals, amount) => ({
+  market,
+  symbol,
+  decimals,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(decimals - 6),
+});
+function v2View(o = {}) {
+  return {
+    wallet: "0x2222222222222222222222222222222222222222",
+    status: "open",
+    everLiquidated: false,
+    supplies: [v2Supply("eth", "ETH", 18, 10), v2Supply("usdc", "USDC", 6, 5000)],
+    borrows: [v2Borrow("dai", "DAI", 18, 12000)],
+    peakSupplies: [v2Peak("eth", "ETH", 18, 10), v2Peak("usdc", "USDC", 6, 5000)],
+    peakBorrows: [v2Peak("dai", "DAI", 18, 12000)],
+    liquidationCount: 0,
+    txCount: 5,
+    lastActivityAt: T0,
+    priceByMarket: { eth: 3000, usdc: 1, dai: 1 },
+    ...o,
+  };
+}
+const v2Market = (market, symbol, decimals, supply, borrow, price, cf, entered) => ({
+  market,
+  symbol,
+  decimals,
+  ctokenBalanceRaw: String(Math.round(supply * 50 * 1e8)),
+  exchangeRate: 0.02,
+  supplyUnderlying: supply,
+  borrowBalanceRaw: "0",
+  borrowUnderlying: borrow,
+  priceUsd: price,
+  priceHasFeed: true,
+  collateralFactor: cf,
+  collateralDisabled: false,
+  entered,
+  supplyApr: 0.02,
+  borrowApr: 0.05,
+  blocksPerYear: 2628000,
+});
+// 10 ETH at $3,000 entered at an 82.5% factor, 5,000 USDC not entered, 12,000
+// DAI borrowed: capacity 24,750, liquidity 12,750.
+const v2Chain = {
+  wallet: "0x2222222222222222222222222222222222222222",
+  blockNumber: 24_400_000,
+  oracle: null,
+  markets: [
+    v2Market("eth", "ETH", 18, 10, 0, 3000, 0.825, true),
+    v2Market("usdc", "USDC", 6, 5000, 0, 1, 0.855, false),
+    v2Market("dai", "DAI", 18, 0, 12000, 1, 0.835, false),
+  ],
+  liquidityUsd: 12750,
+  shortfallUsd: 0,
+  collateralValueUsd: 30000,
+  collateralCapacityUsd: 24750,
+  debtValueUsd: 12000,
+  healthReplica: 24750 / 12000,
+  closeFactor: 0.5,
+  liquidationIncentive: 1.08,
+  chainStale: false,
+};
+const V2_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 4.1, avg: false, symbol: "DAI" } };
+const V2_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v2-flows.json", "utf8")).fixtures;
+function v2Flows(name) {
+  const f = V2_FLOWS.find((x) => x.name === name);
+  const rows = compoundV2FlowRows(f.events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)]));
+  const o = { vocab: { brand: "Compound", receipt: "cToken" }, now: 1_790_883_600, live: null };
+  return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
+}
+const V2_UNREAD = { read: "reading", timeline: null, replay: null };
+const v2Ended = (o) => v2View({ supplies: [], borrows: [], status: "closed", ...o });
+const v2 = (v, live, flows = V2_UNREAD, captions = V2_RATE) =>
+  draw(h(CompoundV2FirstView, { v, live, captions, flows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -571,6 +670,32 @@ process.stdout.write(
     waits,
     liveStates,
     compoundThrown: compound(compoundView(), "failed"),
+    v2Live: v2(v2View(), v2Chain),
+    v2Reading: v2(v2View(), null),
+    v2Failed: v2(v2View(), "failed"),
+    v2Lender: v2(v2View({ borrows: [], peakBorrows: [] }), { ...v2Chain, debtValueUsd: 0, healthReplica: null }),
+    v2Closed: v2(
+      v2Ended({
+        peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],
+        peakBorrows: [v2Peak("dai", "DAI", 18, 100000)],
+        lastActivityAt: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events.at(-1).timestamp,
+      }),
+      null,
+      v2Flows("closed-repaid-transfers"),
+    ),
+    v2Liquidated: v2(
+      v2Ended({
+        status: "liquidated",
+        everLiquidated: true,
+        liquidationCount: 1,
+        peakSupplies: [v2Peak("dai", "DAI", 18, 1000)],
+        peakBorrows: [v2Peak("usdt", "USDT", 6, 600)],
+        priceByMarket: { dai: 1, usdt: 1 },
+      }),
+      null,
+      v2Flows("liquidated-protocol-share"),
+    ),
+    v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),

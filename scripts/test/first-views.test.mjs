@@ -288,3 +288,48 @@ test("Compound V3 and V2: a live read's wait ends on a stale answer and on a thr
   has("compoundThrown", "Borrow CFs. — Liquidates on a drop of");
   has("compoundThrown", "reaches the liquidation point. —");
 });
+
+test("Compound V2: the supplies and the debt lead, the glance marks the collateral factors, the risk figures follow", () => {
+  assert.match(got.v2Live.html, /data-compound-v2-first-view=""/);
+  assert.match(got.v2Live.html, /data-first-view-headline="collateral"[\s\S]*data-first-view-headline="debt"/);
+  // 10 ETH at $3,000 entered at 82.5% against 12,000 DAI.
+  has("v2Live", "The orange mark is the collateral factors weighted by value, 82.5%");
+  assert.match(got.v2Live.html, /data-first-view-eyeball-max=""/);
+  has("v2Live", "This position on Compound V2 holds $35.0K of supplied assets and 12.0K 12,000 DAI of debt.");
+  has("v2Live", "Its liquidation line used is 48.5% and its borrow APY is 4.10%");
+  has("v2Live", "Account liquidity");
+  has("v2Live", "$12.8K");
+  has("v2Live", "52%");
+  // The read out: the risk figures wait with a bar; failed, a dash in place.
+  assert.equal((got.v2Reading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
+  lacks("v2Reading", "The orange mark");
+  assert.doesNotMatch(got.v2Failed.html, /data-first-view-pending/);
+  has(
+    "v2Failed",
+    "Rails's name for the ratio; Compound's docs state the account liquidity and its shortfall in dollars. —",
+  );
+  has("v2Failed", "(a replica of its walk). —");
+  // A lender: one headline, no glance, no risk figures.
+  has("v2Lender", "This position on Compound V2 holds $35.0K of supplied assets.");
+  assert.doesNotMatch(got.v2Lender.html, /data-first-view-eyeball=/);
+  assert.doesNotMatch(got.v2Lender.html, /data-first-view-figure=/);
+});
+
+test("Compound V2: a closed account states its peaks, how long it was open and its lifetime interest", () => {
+  // closed-repaid-transfers: 10 days in June 2021, then September 2021 to March 2022.
+  has("v2Closed", "This account on Compound V2 was closed on 20 Mar 2022. At its peak it supplied 714.07");
+  has("v2Closed", "over each time it was open. 6 months");
+  has("v2Closed", "$4.9K");
+  has("v2Closed", "$866.40");
+  lacks("v2Closed", "Collateral seized");
+  // liquidated-protocol-share: its markets keep more than a cent, so no event emptied it.
+  has("v2Liquidated", "was liquidated on");
+  has("v2Liquidated", "so no event emptied it. —");
+  has("v2Liquidated", "Collateral seized");
+  has("v2Liquidated", "$30.87");
+  // The history not read: "—" with why; a never-borrowed account names no debt.
+  has("v2ClosedUnread", "At its peak it supplied 10.00 10 ETH .");
+  lacks("v2ClosedUnread", "owed");
+  lacks("v2ClosedUnread", "Interest paid");
+  assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 2);
+});

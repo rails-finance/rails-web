@@ -12,7 +12,7 @@ export interface AaveFamilyFirstViewWords {
   outcome: string;
   /** A closed account's summary, `{name}` standing for a value
    *  (`fillNodes`): how and when it ended, and its peaks. */
-  ended: { closed: string; liquidated: string };
+  ended: { closed: string; liquidated: string; closedNoDebt?: string };
   openFor: string;
   openForTip: string;
   /** Where only the first and last events' dates are known. */

@@ -1,0 +1,46 @@
+// The words of a Compound V2 account's position overview (the first view):
+// one account across Compound's markets, each supply earning its market's
+// rate, the entered ones backing the debt up to one collateral factor each.
+
+import type { AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+
+const GLANCE =
+  "The supplies entered as collateral in blue and the debt in green, on one scale, at Compound's oracle prices.";
+
+export const COMPOUND_V2_FIRST_VIEW = {
+  protocolTip:
+    "Compound V2 lends from one pool per asset. An account supplies to any of them and earns each market's rate; the markets it enters as collateral back what it borrows.",
+  market: null,
+  glance: "At a glance",
+  glanceTip: (cf: string | null) =>
+    cf
+      ? `${GLANCE} The orange mark is the collateral factors weighted by value, ${cf}: the liquidation line, where the account can be liquidated.`
+      : GLANCE,
+  outcome: "Outcome",
+  ended: {
+    closed: "This account on Compound V2 was closed on {ended}. At its peak it supplied {supplied} and owed {debt}.",
+    closedNoDebt: "This account on Compound V2 was closed on {ended}. At its peak it supplied {supplied}.",
+    liquidated:
+      "This account on Compound V2 was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.",
+  },
+  openFor: "Open for",
+  openForTip: "From the account's first event to the event that left it holding nothing, over each time it was open.",
+  firstToLast: "First to last event",
+  firstToLastTip: "From the account's first event to its last. Any time it stood empty in between is included.",
+  lives: "Times opened",
+  livesTip: "How many times the account was emptied and started again.",
+  dustLeft: "The account's events leave a cent or more in a market, so no event emptied it.",
+  unread: "The page has not read the account's whole history, so this figure is not shown.",
+  /** The supplied side as the summary names it. */
+  suppliedTerm: "supplied assets",
+  paid: "Interest paid",
+  paidTip:
+    "The interest the account's debts built between its events, in dollars at Compound's oracle price at each event, added up over every market.",
+  earned: "Interest earned",
+  earnedTip:
+    "The interest the account's supplies earned between its events, in dollars at Compound's oracle price at each event, added up over every market.",
+  seized: "Collateral seized",
+  seizedTip:
+    "The supplies the account's liquidations took, in dollars at Compound's oracle price at each liquidation, added up over every market.",
+  unpriced: "An event behind this figure has no oracle price, so it is not shown.",
+} as const satisfies AaveFamilyFirstViewWords & Record<string, unknown>;
