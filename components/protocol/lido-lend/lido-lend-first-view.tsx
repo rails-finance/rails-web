@@ -53,7 +53,7 @@ import { headFigureProv, headRateProv } from "@/lib/lido-lend/provenance";
 import type { LidoLendPositionSummary, LidoLendStatus } from "@/lib/lido-lend/rows";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
-import { formatHeadlineAmount } from "@/lib/shared/format-compact";
+import { formatHeadlineAmount, factorText } from "@/lib/shared/format-compact";
 import { earlierTimes, type LatestLife } from "@/lib/shared/latest-life";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { LidoLendPositionSide } from "@/lib/shared/types/event-shape";
@@ -397,7 +397,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     },
     glance: {
       label: W.glance,
-      tip: pos?.ltv != null ? W.glanceTipLltv(`${Math.round(m.lltv * 100)}%`) : W.glanceTip,
+      tip: pos?.ltv != null ? W.glanceTipLltv(factorText(m.lltv)) : W.glanceTip,
       // The LTV is null without a debt or a price.
       ...(!pos
         ? GLANCE_NOT_READ

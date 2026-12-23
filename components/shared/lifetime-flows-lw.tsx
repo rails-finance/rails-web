@@ -1001,7 +1001,11 @@ export function LifetimeFlowsLw({
     }
     // A side's pane keeps room over its line for its token's name.
     for (let i = 0; i < nV; i++)
-      c.priceScale("right", i).applyOptions({ scaleMargins: { top: split ? 0.22 : 0.08, bottom: 0.02 } });
+      // A label the pane's edge would cut is left out.
+      c.priceScale("right", i).applyOptions({
+        entireTextOnly: true,
+        scaleMargins: { top: split ? 0.22 : 0.08, bottom: 0.08 },
+      });
     if (hasPrice) {
       const unit = priced!.unitLabel;
       const px = {

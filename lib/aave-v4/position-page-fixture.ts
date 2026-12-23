@@ -19,13 +19,15 @@ import type { OracleRead } from "./use-oracle-prices";
  *  collateral, a liquidation, a swap and a borrow a position manager sent;
  *  `past-line` has a health factor under 1; `closed` was repaid and
  *  withdrawn; `windowed` serves the newest 14 of 60 events; `acting` holds
- *  no position and sent two transactions for another account. */
+ *  no position and sent two transactions for another account; `two-hubs`
+ *  supplies one token to two hubs and owes another from two. */
 export const AAVE_V4_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "past-line",
   "closed",
   "windowed",
   "acting",
+  "two-hubs",
 ]);
 
 /** The fixture file `name` names, or null. */

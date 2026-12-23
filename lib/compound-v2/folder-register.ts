@@ -4,8 +4,11 @@
 import type { FolderRegisterEntry, ServedFolder, ServedFolderRegister } from "@/lib/shared/timeline-folder";
 import { OWNER_RUN_KIND, ownerRunEntry } from "../shared/owner-run-folders";
 
+/** One liquidation is a repayment row and a row per seizure leg, so the group
+ *  counts its repayments (`countKey`). */
 const LIQUIDATION_FOLDER: FolderRegisterEntry = {
   memberNoun: "liquidation",
+  countKey: "liquidation",
   tone: "critical",
   kindWord: "Liquidations",
   effectivePrice: false,
