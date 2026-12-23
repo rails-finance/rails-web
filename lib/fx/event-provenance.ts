@@ -392,7 +392,29 @@ export const debtSincePreviousProv = (coords: FxCoords): Provenance => ({
   inputs: eventInputs(coords),
 });
 
-// ── the drift panel (archive boundary reads) ─────────────────────────────────
+// ── funding now ──────────────────────────────────────────────────────────────
+
+/** The yearly funding rate, as the page's terms read has it. */
+export const fxFundingRateProv = (pool: FxPoolKey, block: number): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  summary:
+    "The pool's funding rate now, a share of the collateral a year. The pool takes it from every position's collateral through its collateral index, with no event.",
+  contract: fundingPool(pool),
+  via: `configuration.getLongPoolFundingRatio(pool) ÷ 1e18 at block ${block}`,
+  source: { block },
+  verify: { kind: "recompute", text: "Call getLongPoolFundingRatio(pool) on the pool's configuration contract" },
+});
+
+/** A year of it on this position. */
+export const fxFundingYearProv = (pool: FxPoolKey, block: number): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  summary: "Funding over a year. What the rate now would take from the collateral the position holds now.",
+  contract: fundingPool(pool),
+  via: `the position's collateral × getLongPoolFundingRatio(pool) at block ${block}`,
+  formula: "collateral × yearly funding rate",
+});
 
 // ── per-row reads (getPosition at block − 1 and at the block) ────────────────
 

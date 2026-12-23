@@ -24,12 +24,15 @@ const COLL = new Set<string>([FXF.funding, FXF.collRebalanced, FXF.collRedeemed,
 const CLEARED = new Set<string>([FXF.debtRebalanced, FXF.debtRedeemed, FXF.debtPoolLiq]);
 
 /** Over the rows from `from` (unix seconds; absent, the whole history).
- *  `settled` is what an open position holds now, null on an ended one. */
+ *  `settled` is what an open position holds now, null on an ended one. Null
+ *  where a side of it is not read: what moved since the last event is then not
+ *  known. */
 export function fxPoolMoved(
   replayed: readonly FxReplayed[],
   settled: { colls: number | null; debts: number | null } | null,
   from?: number,
-): FxPoolMoved {
+): FxPoolMoved | null {
+  if (settled && (settled.colls == null || settled.debts == null)) return null;
   const out: FxPoolMoved = { collateral: 0, cleared: 0, added: 0 };
   for (const r of replayed) {
     if (from != null && r.row.ts < from) continue;

@@ -373,10 +373,12 @@ export default function FxPositionView({
   const lastLoanFrom = life?.reopened ? life.from : undefined;
   const poolMoved = useMemo<FxPoolMovedRead>(() => {
     if (view?.status === "unknown") return "unsettled";
-    if (flows.read !== "done") return flows.read === "failed" ? "failed" : "reading";
-    if (!flows.replayed) return "failed";
-    return { moved: fxPoolMoved(flows.replayed, view?.status === "open" ? view.settled : null, lastLoanFrom) };
-  }, [view, flows.read, flows.replayed, lastLoanFrom]);
+    // The rows need no price, so they stand where the flows could not be drawn.
+    if (!flows.replayed)
+      return flows.stopped === "mismatch" ? "mismatch" : flows.read === "failed" ? "failed" : "reading";
+    const moved = fxPoolMoved(flows.replayed, view?.status === "open" ? view.settled : null, lastLoanFrom);
+    return moved ? { moved } : "unsettled";
+  }, [view, flows.read, flows.stopped, flows.replayed, lastLoanFrom]);
 
   // A closed position's price: the oracle read its closing row's snapshot
   // carries.
@@ -483,7 +485,13 @@ export default function FxPositionView({
             />
           )}
           {view.status === "open" && terms && (
-            <FxFundingLine rate={terms.fundingRatio} colls={view.settled.colls ?? 0} symbol={view.normalizedSymbol} />
+            <FxFundingLine
+              rate={terms.fundingRatio}
+              block={terms.block}
+              pool={view.pool}
+              colls={view.settled.colls ?? 0}
+              symbol={view.normalizedSymbol}
+            />
           )}
           {holder && <FxHolderLine holder={holder} />}
         </>

@@ -9,6 +9,8 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
 import { FX_FIRST_VIEW as W } from "@/lib/fx/first-view-words";
+import type { FxPoolKey } from "@/lib/fx/asset-catalog";
+import { fxFundingRateProv, fxFundingYearProv } from "@/lib/fx/event-provenance";
 import type { currentHolder } from "@/lib/fx/holders";
 import { FX_POOL_MOVED_PROV as P, type FxPoolMoved } from "@/lib/fx/pool-moved";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -26,7 +28,13 @@ const COLL_DUST = 1e-9;
 const DEBT_DUST = 0.0005;
 
 /** What the page knows of it: the figures, or why there are none. */
-export type FxPoolMovedRead = { moved: FxPoolMoved } | "reading" | "failed" | "unsettled";
+export type FxPoolMovedRead = { moved: FxPoolMoved } | "reading" | "failed" | "mismatch" | "unsettled";
+
+const MISSING = {
+  failed: W.poolMovedFailed,
+  mismatch: W.poolMovedMismatch,
+  unsettled: W.poolMovedUnsettled,
+} as const;
 
 export function FxPoolMovedLine({
   read,
@@ -49,7 +57,7 @@ export function FxPoolMovedLine({
   if (typeof read === "string")
     return (
       <p className={LINE} data-fx-pool-moved={read}>
-        {read === "failed" ? W.poolMovedFailed : W.poolMovedUnsettled}
+        {MISSING[read]}
       </p>
     );
   const { collateral, cleared, added } = read.moved;
@@ -81,15 +89,36 @@ export function FxPoolMovedLine({
 }
 
 /** What the pool charges the collateral a year; nothing while it charges none. */
-export function FxFundingLine({ rate, colls, symbol }: { rate: number; colls: number; symbol: string }) {
+export function FxFundingLine({
+  rate,
+  block,
+  pool,
+  colls,
+  symbol,
+}: {
+  rate: number;
+  /** The block the rate was read at. */
+  block: number;
+  pool: FxPoolKey;
+  colls: number;
+  symbol: string;
+}) {
   if (!(rate > 0) || !(colls > 0)) return null;
   return (
     <p className={LINE} data-fx-funding="">
       {fillNodes(
         W.fundingNow,
         {
-          rate: `${(rate * 100).toFixed(2).replace(/\.?0+$/, "")}%`,
-          amount: `${formatHeadlineAmount(colls * rate, symbol)} ${symbol}`,
+          rate: (
+            <Prov info={fxFundingRateProv(pool, block)} value={`${formatExact(rate * 100)}%`}>
+              {(rate * 100).toFixed(2).replace(/\.?0+$/, "")}%
+            </Prov>
+          ),
+          amount: (
+            <Prov info={fxFundingYearProv(pool, block)} value={formatExact(colls * rate)} symbol={symbol}>
+              {formatHeadlineAmount(colls * rate, symbol)} {symbol}
+            </Prov>
+          ),
         },
         NAME,
       )}

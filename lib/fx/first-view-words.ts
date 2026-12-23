@@ -22,6 +22,8 @@ export const FX_FIRST_VIEW = {
   pastLine: "at or past the line now",
   ltvTip: "The debt as a share of the collateral's value at the oracle's anchor price.",
   ltvMinTip: (ratio: string) => `The pool judges its lines at the oracle's min price, where the LTV is ${ratio}.`,
+  withdrawTip: (ratio: string) =>
+    `The owner can withdraw collateral while the LTV afterwards is at or under ${ratio} at the oracle's min price.`,
   /** The tick the position sits in and the ticks with debt above it. */
   tickTip: (tick: number, above: number | null) =>
     `The position sits in the pool's tick #${tick}. A rebalance moves a whole tick, and a redemption starts from the highest one with debt${
@@ -82,6 +84,8 @@ export const FX_FIRST_VIEW = {
     "What the pool moved with no transaction from the owner is not shown until its figures for the position now have been read.",
   poolMovedFailed:
     "What the pool moved with no transaction from the owner is not shown, because its figures at the position's events could not be read.",
+  poolMovedMismatch:
+    "What the pool moved with no transaction from the owner is not shown, because the pool's figures at one of the position's events do not match what that event does.",
   fundingNow: "Funding takes collateral at {rate} a year now, about {amount} a year on this position.",
   heldBy: "Held by {holder} since {since}.",
   heldAndOpened: "Held by {holder} since {since}, opened by {opener}.",

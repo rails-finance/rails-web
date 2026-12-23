@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const { buildFxTimeline } = await import("@/lib/sources/api/fx-timeline");
 const { fxFlowMarks, fxFlowReplay, fxFlowRows, fxFlowTimeline, replayFx } = await import("@/lib/fx/flows");
 const { fxPoolMoved } = await import("@/lib/fx/pool-moved");
+const { fxRebalanceCost, fxRebalanceCostWords } = await import("@/lib/fx/rebalance-cost");
 const { fxLifeOf } = await import("@/lib/fx/life");
 const { fxPositionToMarkdown } = await import("@/lib/fx/position-to-markdown");
 const { FX_FIXTURE_NAMES, fxFixturePath, readFxFixture } = await import("@/lib/fx/position-page-fixture");
@@ -64,6 +65,7 @@ function byStretch(f, rows, settled) {
 }
 
 const totals = {};
+const costs = {};
 const marks = {};
 for (const f of FILE) {
   const { position, events } = buildFxTimeline(f.resp);
@@ -71,6 +73,14 @@ for (const f of FILE) {
   const r = replayed(f, events);
   const m = fxPoolMoved(r.replayed, position.status === "open" ? position.settled : null);
   totals[f.name] = { replay: m, stretches: byStretch(f, rows, position.settled) };
+  const cost = fxRebalanceCost(r.replayed, f.reads);
+  const bare = Object.fromEntries(Object.entries(f.reads).map(([k, x]) => [k, { ...x, rebalanceBonus: null }]));
+  costs[f.name] = {
+    cost,
+    words: cost && fxRebalanceCostWords(cost),
+    unread: fxRebalanceCost(r.replayed, bare),
+    rebalances: r.replayed.filter((x) => x.row.kind === "rebalance").length,
+  };
   if (f.name !== "redemptions") continue;
   const rp = fxFlowReplay(r.replayed);
   const last = r.replayed.at(-1).row;
@@ -85,6 +95,10 @@ for (const f of FILE) {
   marks.balances = [one.days[0].balances, same.balances];
   marks.none = fxFlowMarks(rp, new Set(), "stETH");
   const { life } = fxLifeOf(events, position.status);
+  marks.halfSettled = [
+    fxPoolMoved(r.replayed, { ...position.settled, colls: null }),
+    fxPoolMoved(r.replayed, { ...position.settled, debts: null }),
+  ];
   marks.life = [
     m,
     fxPoolMoved(r.replayed, position.settled, life.from),
@@ -104,10 +118,11 @@ const lines = {
   one: line({ moved: { collateral: 0.728, cleared: 0, added: 0 } }),
   none: line({ moved: { collateral: 0, cleared: 0, added: 0 } }),
   failed: line("failed"),
+  mismatch: line("mismatch"),
   unsettled: line("unsettled"),
   reading: line("reading"),
-  funding: text(h(FxFundingLine, { rate: 0.0434, colls: 2, symbol: "stETH" })),
-  noFunding: text(h(FxFundingLine, { rate: 0, colls: 2, symbol: "stETH" })),
+  funding: text(h(FxFundingLine, { rate: 0.0434, pool: "wsteth", block: 26_100_000, colls: 2, symbol: "stETH" })),
+  noFunding: text(h(FxFundingLine, { rate: 0, pool: "wsteth", block: 26_100_000, colls: 2, symbol: "stETH" })),
   held: text(h(FxHolderLine, { holder: { owner: "0x" + "a".repeat(40), since: 1_750_000_000, openedBy: null } })),
   heldOpened: text(
     h(FxHolderLine, {
@@ -148,6 +163,7 @@ const md = (m) =>
 process.stdout.write(
   JSON.stringify({
     totals,
+    costs,
     marks,
     lines,
     fixtures,

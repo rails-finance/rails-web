@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
+import { fxRebalanceCostWords } from "@/lib/fx/rebalance-cost";
 
 const DOCS = "https://fxprotocol.gitbook.io/fx-docs";
 
@@ -52,6 +53,7 @@ export function FxFlowsNote({ facts, collSymbol, tokenSymbol }: FxFlowsNoteProps
             "Each rebalance, redemption and pool-wide liquidation is the position's change across its block, read from the pool; where several share a block, the change is on the block's last row."}
         </p>
       )}
+      {facts?.rebalanceCost && <p data-fx-rebalance-cost="">{fxRebalanceCostWords(facts.rebalanceCost)}</p>}
       {facts && facts.unrecorded > 0 && (
         <p>
           {facts.unrecorded === 1 ? "Once" : `${facts.unrecorded.toLocaleString("en-US")} times`}, the debt stood lower

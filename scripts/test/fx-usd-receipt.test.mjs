@@ -129,6 +129,8 @@ test("every receipt naming the AaveFundingPool carries the pool's address", () =
     fxProv.settledDebtProv("wsteth", 1),
     fxProv.settledDebtRatioProv("wbtc", 1),
     fxProv.oracleLegAtProv("wbtc", "anchor", "WBTC", 1),
+    fxProv.fxFundingRateProv("wsteth", 1),
+    fxProv.fxFundingYearProv("wbtc", 1),
   ];
   for (const p of built) assert.match(p.contract.address, /^0x[0-9a-f]{40}$/, p.summary);
   assert.equal(built[1].contract.address, FX_POOLS.wbtc.address);

@@ -43,6 +43,7 @@ import {
 import { fxMergedReads, fxRatioChangeReads, fxRatioChanges, type FxRatioLog } from "@/lib/fx/ratio-log";
 import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
+import { fxRebalanceCost, type FxRebalanceCost } from "@/lib/fx/rebalance-cost";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { changesByDay, withChanges } from "@/lib/shared/flows-changes";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
@@ -98,6 +99,8 @@ export interface FxFlowsNoteFacts {
   badDebtRows: number;
   /** Debt falls between rows with no row of their own. */
   unrecorded: number;
+  /** What rebalances cost the owner; null with none, or a read missing. */
+  rebalanceCost: FxRebalanceCost | null;
 }
 
 const leg = (ls: { bucket: string }[], k: string) => ls.some((l) => l.bucket === k);
@@ -107,8 +110,11 @@ export function useFxFlows(p: FxFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: FxFlowsNoteFacts | null;
-  /** The replay's rows, null while it is out and where it stopped. */
+  /** The replay's rows, null while it is out and where it stopped. They stand
+   *  whether or not a price was found to draw them at. */
   replayed: FxReplayed[] | null;
+  /** Why the replay stopped (`FxReplayResult`). */
+  stopped: "reads" | "mismatch" | null;
   /** The same history over some of its events, by id. */
   over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
@@ -273,8 +279,9 @@ export function useFxFlows(p: FxFlowsInput): {
       fundingRows: r.filter((x) => leg(x.legs, FXF.funding)).length,
       badDebtRows: r.filter((x) => leg(x.legs, FXF.badDebt)).length,
       unrecorded: r.filter((x) => x.unrecorded).length,
+      rebalanceCost: reads ? fxRebalanceCost(r, reads) : null,
     };
-  }, [replay]);
+  }, [replay, reads]);
   const read: FlowsRead = !p.enabled
     ? "failed"
     : p.wholeEvents == null && fetched.read !== "done"
@@ -292,5 +299,13 @@ export function useFxFlows(p: FxFlowsInput): {
     (only: ReadonlySet<string>) => (replay && collSymbol ? fxFlowMarks(replay, only, collSymbol) : null),
     [replay, collSymbol],
   );
-  return { timeline: changed, read, focus, facts, replayed: replay?.replayed ?? null, over };
+  return {
+    timeline: changed,
+    read,
+    focus,
+    facts,
+    replayed: replay?.replayed ?? null,
+    stopped: result && !result.ok ? result.reason : null,
+    over,
+  };
 }

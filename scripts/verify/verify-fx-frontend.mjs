@@ -423,6 +423,16 @@ check(
   /Cleared by rebalances/.test(p243.flows) && /Cleared by redemptions/.test(p243.flows),
 );
 check(
+  "243 r3: the Flows tab sets what rebalances cost against the pool's bounty",
+  /collateral rebalances took was worth [\d,.]+ fxUSD, [\d,.]+ fxUSD more than the [\d,.]+ fxUSD of debt they cleared\. The pool's 2\.5% bounty/.test(
+    p243.flows,
+  ),
+);
+check(
+  "243 r3: the collateral's tip gives the withdrawal limit",
+  /The owner can withdraw collateral while the LTV afterwards is at or under [\d.]+%/.test(p243.overview),
+);
+check(
   "243 r3: same-block rebalances state the change once",
   /both in this block/.test(p243.text) && /included above/.test(p243.text),
 );

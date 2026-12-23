@@ -168,6 +168,16 @@ function ltvTip(v: FxPositionView, reads: FxCardReads): string {
     .join(" ");
 }
 
+/** The collateral's tip: how far the owner can withdraw while the position
+ *  owes something, as the pool's terms are read. */
+function withdrawTip(v: FxPositionView, reads: FxCardReads): string | null {
+  const limit = reads.terms.value?.maxBorrowRatio;
+  const { debts } = v.settled;
+  return limit && debts != null && debts > DUST
+    ? W.withdrawTip(`${(limit * 100).toFixed(2).replace(/\.?0+$/, "")}%`)
+    : null;
+}
+
 /** How far the pool's two lines are, in words. */
 function linesSentence(v: FxPositionView, reads: FxCardReads): ReactNode {
   const lines = linesOf(v, reads);
@@ -362,7 +372,12 @@ export function FxOverview({
         figures: slots.figures.map((f) => (f.label === "LTV" ? { ...f, tip: ltvTip(v, reads) } : f)),
         headlines: slots.headlines.map((h) => {
           const [n, sym] = h.hook === "debt" ? [debts, DEBT] : [colls, v.normalizedSymbol];
-          return n == null ? h : { ...h, said: said(n, sym) };
+          const tip = h.hook === "debt" ? null : withdrawTip(v, reads);
+          return {
+            ...h,
+            ...(n != null ? { said: said(n, sym) } : {}),
+            ...(tip ? { tip: [h.tip, tip].filter(Boolean).join(" ") } : {}),
+          };
         }),
       };
   const lines = closed ? null : linesSentence(v, reads);

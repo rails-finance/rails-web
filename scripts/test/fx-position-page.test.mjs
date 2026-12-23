@@ -1,6 +1,7 @@
 // The f(x) position page's parts beyond its overview: what the pool moved with
 // no transaction of the owner's (lib/fx/pool-moved.ts), the lines that state
-// it, the strip's marks under a filter, the LTV's tip and the fixture switch.
+// it, the strip's marks under a filter, what rebalances cost, the headlines'
+// tips and the fixture switch.
 // The states are drawn in scripts/test/fx-position-page.render.mjs.
 // Run: npm test
 import test from "node:test";
@@ -58,7 +59,10 @@ test("the note's line names each move once, and says what it covers", () => {
 test("without the pool's readings the line says so and gives no total", () => {
   assert.match(got.lines.failed, /is not shown, because its figures at the position's events could not be read\./);
   assert.match(got.lines.unsettled, /is not shown until its figures for the position now have been read\./);
-  for (const k of ["failed", "unsettled", "reading"]) assert.doesNotMatch(got.lines[k], /\d/);
+  assert.match(got.lines.mismatch, /do not match what that event does\./);
+  // A side of what the position holds now unread: what moved since is not known.
+  assert.deepEqual(got.marks.halfSettled, [null, null]);
+  for (const k of ["failed", "mismatch", "unsettled", "reading"]) assert.doesNotMatch(got.lines[k], /\d/);
   assert.equal(got.lines.reading, "");
 });
 
@@ -85,6 +89,30 @@ test("the LTV's tip names the tick and the ticks above it, and neither without t
   assert.match(got.overview.above, /Redemption is closed now/);
   assert.doesNotMatch(got.overview.unread, /tick #|Redemption is/);
   assert.match(got.overview.unread, /A line of the page's\./);
+});
+
+test("what rebalances cost is the collateral's worth over the debt, beside the pool's bounty", () => {
+  const c = got.costs.redemptions;
+  assert.equal(c.rebalances, 140);
+  assert.ok(Math.abs(c.cost.bounty - c.cost.cleared * 0.025) < 1e-6);
+  assert.equal(
+    c.words,
+    "At the oracle's min price at the block before each, the collateral rebalances took was worth 5,715.25 fxUSD, 146.31 fxUSD more than the 5,568.94 fxUSD of debt they cleared. The pool's 2.5% bounty on that debt, which the owner pays, comes to 139.22 fxUSD; the 7.08 fxUSD between the two is the price's change from that block to the rebalance's.",
+  );
+  assert.match(
+    got.costs["liquidated-many"].words,
+    /That is the pool's 2\.5% bounty on the debt, which the owner pays\.$/,
+  );
+  // No rebalance, or a bounty unread: nothing is said.
+  assert.equal(got.costs["closed-withdrawn"].cost, null);
+  assert.equal(c.unread, null);
+});
+
+test("the collateral's tip gives the LTV a withdrawal can go to", () => {
+  assert.match(
+    got.overview.above,
+    /The owner can withdraw collateral while the LTV afterwards is at or under 85(\.\d+)?% at the oracle's min price\./,
+  );
 });
 
 test("the export states the collateral the pool took, and nothing of it unread", () => {
