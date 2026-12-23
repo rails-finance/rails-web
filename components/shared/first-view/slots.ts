@@ -90,26 +90,41 @@ export interface FirstViewHeadline {
   said?: ReactNode;
   /** Drawn in the muted ink: a closed position's peak, a past amount. */
   muted?: boolean;
+  /** A small line under the amount: a closed side's other assets. */
+  below?: ReactNode;
   /** The assets behind the amount, opened by a press on it. */
   assetsPart?: FirstViewAssetsPart;
 }
 
-/** The assets behind a headline made of several (the card's C19 dropdown):
- *  an open side's breakdown, each asset's amount and value with its receipt
- *  and the dust behind "Show dust", or a closed side's peaks per asset; then
- *  the card's rows that belong to the side under their own labels. */
+/** The assets behind a headline (the card's C19 dropdown): an open side's
+ *  breakdown, each asset's amount and value with its receipt and the dust
+ *  behind "Show dust", or a closed side's peaks per asset; a side of one
+ *  asset leads with that asset as the headline states it. Then the card's
+ *  rows that belong to the side, each under its label with its figure. */
 export interface FirstViewAssetsPart {
   /** The dropdown's heading: the side's label, a closed side's peak label. */
   label: string;
   side: BreakdownSide;
   /** The assets the press opens, for its name. */
   count: number;
+  /** Why a closed side's figure leads, for the button's name where the
+   *  side has no total ("largest by value at the oracle price"). */
+  state?: string;
   /** The side's dollar total and its receipt, exact in the heading. */
   total?: { usd: number; info: Provenance };
   breakdown?: AssetBreakdown;
   list?: ReactNode;
   peak?: PeakHeadFigure;
-  besides: { id: string; label: string; body: ReactNode }[];
+  /** A side of one asset: its amount, icon and dollar line. */
+  lead?: { value: ReactNode; assets?: ReactNode; usd?: ReactNode | null };
+  besides: {
+    id: string;
+    label: string;
+    /** The row's dollar total and its receipt, where its assets open a
+     *  breakdown of their own (the body). */
+    total?: { usd: number; info: Provenance };
+    body: ReactNode;
+  }[];
 }
 
 /** One of the figures beside the summary. */
@@ -207,26 +222,32 @@ const shown = (v: ReactNode | null, unavailable?: true | string): ReactNode =>
   unavailable ? unavailableWords(unavailable) : (v ?? "—");
 
 /** A headline's assets part, where the side holds two or more assets or
- *  rows of the card belong to it. */
+ *  rows of the card belong to it; none while its figure waits on a read or
+ *  the read failed, as the card draws no button then. */
 function partOf(
   card: PositionCardDetailSlots,
   h: PositionCardHead,
   rowIds: readonly string[],
 ): { assetsPart?: FirstViewAssetsPart } {
+  if (h.pending || h.unavailable || h.value == null) return {};
   const rows = (card.panel ?? []).flat().filter((r) => rowIds.includes(r.id));
-  const count = h.list?.count ?? h.breakdown?.assets.length ?? 0;
+  const count = h.list?.count ?? h.breakdown?.assets.length ?? 1;
   if (count < 2 && rows.length === 0) return {};
+  const several = count > 1;
   return {
     assetsPart: {
       label: h.list?.label ?? h.label,
       side: h.id === "debt" ? "debt" : "collateral",
       count,
+      ...(h.state ? { state: h.state } : {}),
       ...(h.total ? { total: h.total } : {}),
-      ...(h.list ? { list: h.list.panel, ...(h.peak ? { peak: h.peak } : {}) } : {}),
-      ...(!h.list && h.breakdown ? { breakdown: h.breakdown } : {}),
+      ...(several && h.list ? { list: h.list.panel, ...(h.peak ? { peak: h.peak } : {}) } : {}),
+      ...(several && !h.list && h.breakdown ? { breakdown: h.breakdown } : {}),
+      ...(several ? {} : { lead: { value: h.value, assets: h.assets, usd: h.usd } }),
       besides: rows.map((r) => ({
         id: r.id,
         label: r.label,
+        ...(r.breakdown?.total ? { total: r.breakdown.total } : {}),
         body: r.breakdown ? r.breakdown.panel : shown(r.value, r.unavailable),
       })),
     },
@@ -268,6 +289,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       value: shown(h.value, h.unavailable),
       assets: h.assets,
       usd: h.usd,
+      ...(h.below != null ? { below: h.below } : {}),
       ...partOf(card, h, besides?.[h.id] ?? []),
     })),
     figures: figures.slice(0, FIRST_VIEW_MAX_FIGURES),

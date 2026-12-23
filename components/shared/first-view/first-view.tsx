@@ -21,7 +21,7 @@ import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/f
 import { hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
-import { ProvInert } from "@/components/shared/provenance";
+import { Prov, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -133,12 +133,18 @@ function Headline({
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
   const amount = (
-    <>
-      <span className={`text-3xl font-bold tabular-nums sm:text-4xl ${h.muted ? "text-rb-500" : "text-foreground/90"}`}>
-        {h.value}
+    <span className="flex flex-col items-start">
+      <span className="flex items-center gap-2.5">
+        <span
+          className={`text-3xl font-bold tabular-nums sm:text-4xl ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
+        >
+          {h.value}
+        </span>
+        {h.assets}
       </span>
-      {h.assets}
-    </>
+      {/* A closed side's other assets, small, under its leading one. */}
+      {h.below != null && <span className="mt-0.5 text-xs font-normal text-rb-500">{h.below}</span>}
+    </span>
   );
   const part = h.assetsPart;
   return (
@@ -157,7 +163,10 @@ function Headline({
           aria-expanded={toggle.open}
           aria-controls={toggle.open ? toggle.panelId : undefined}
           aria-label={[
+            // A closed side's name leads with its peak label and, where it
+            // has no total, why its figure leads, as the card's does.
             part.total ? `${part.label} ${formatUsdValue(part.total.usd)}` : part.label,
+            part.total ? null : (part.state ?? null),
             part.count > 1 ? assetsWords(part.count) : null,
             "show breakdown",
           ]
@@ -174,7 +183,7 @@ function Headline({
           </QuietTipsContext.Provider>
         </button>
       ) : (
-        <div className="mt-1 flex items-center gap-2.5">{amount}</div>
+        <div className="mt-1">{amount}</div>
       )}
       {h.usd != null && (
         <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
@@ -184,7 +193,7 @@ function Headline({
 }
 
 /** The dropdown's body: the side's assets, then its rows under their
- *  labels. */
+ *  labels with their figures. */
 function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart }) {
   return (
     <div className="flex flex-col gap-4" data-first-view-assets-part="">
@@ -195,10 +204,25 @@ function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart })
         </div>
       ) : part.breakdown ? (
         <AssetBreakdownPanel id={`${id}-body`} name={part.label} side={part.side} breakdown={part.breakdown} />
+      ) : part.lead ? (
+        <div data-first-view-assets-lead="">
+          <div className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground">
+            {part.lead.value}
+            {part.lead.assets}
+          </div>
+          {part.lead.usd != null && <div className="mt-0.5 text-xs tabular-nums">{part.lead.usd}</div>}
+        </div>
       ) : null}
       {part.besides.map((b) => (
         <div key={b.id} data-first-view-assets-besides={b.id}>
-          <div className="mb-1 text-xs text-rb-500">{b.label}</div>
+          <div className="mb-1 flex items-baseline gap-2 text-xs text-rb-500">
+            {b.label}
+            {b.total && (
+              <Prov info={b.total.info}>
+                <span className="font-semibold tabular-nums text-foreground">{formatUsdValue(b.total.usd)}</span>
+              </Prov>
+            )}
+          </div>
           {b.body}
         </div>
       ))}

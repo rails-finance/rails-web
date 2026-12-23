@@ -23,6 +23,10 @@ const { sparkLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { replayMaker } = await import("@/lib/makerdao/flows");
 const { firstViewFromCard } = await import("@/components/shared/first-view/slots");
+const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
+const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
+const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
+const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -313,9 +317,70 @@ const assetsParts = partSlots.headlines.map((x) =>
     : { hook: x.hook, none: true },
 );
 
+// The parts through the Aave family's slots, from each card's own rows: a
+// probe draws the card's hook and keeps the overview's headlines.
+function familyParts(useCard, props) {
+  let slots = null;
+  const Probe = () => {
+    const card = useCard(props);
+    slots = aaveFamilyFirstViewSlots({
+      card,
+      words: aaveFamilyFirstViewWords("SparkLend", null),
+      hook: "probe",
+      noun: "Account",
+      protocol: { icon: "spark", name: "SparkLend" },
+      chain: null,
+      figures: [],
+      lives: null,
+      liquidated: false,
+      priceAssets: [],
+      menu: null,
+    });
+    return null;
+  };
+  renderToStaticMarkup(h(Probe));
+  return slots.headlines.map((x) =>
+    x.assetsPart
+      ? {
+          hook: x.hook,
+          count: x.assetsPart.count,
+          breakdown: x.assetsPart.breakdown != null,
+          lead: x.assetsPart.lead ? draw(h(React.Fragment, null, x.assetsPart.lead.value)).text : null,
+          besides: x.assetsPart.besides.map((b) => [b.id, draw(h(React.Fragment, null, b.body)).text]),
+        }
+      : { hook: x.hook, none: true },
+  );
+}
+const severalProps = {
+  v: sparkView({
+    supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 2), reserve("USDC", USDC, 6, 5000)],
+    priceByAddress: { [WETH]: 3000, [WSTETH]: 3600, [USDC]: 1, [DAI]: 1 },
+  }),
+  chain: sparkChain,
+  captions: RATE,
+  notCollateral: new Set([USDC]),
+  surface: "detail",
+  exports: null,
+};
+// One collateral and a supply that backs no borrowing.
+const oneCollProps = (extra) => ({
+  v: sparkView({
+    supplies: [reserve("WETH", WETH, 18, 1.5), reserve("USDC", USDC, 6, 5000)],
+    priceByAddress: { [WETH]: 3000, [USDC]: 1, [DAI]: 1 },
+    market: "core",
+  }),
+  notCollateral: new Set([USDC]),
+  surface: "detail",
+  exports: null,
+  ...extra,
+});
+
 process.stdout.write(
   JSON.stringify({
     assetsParts,
+    sparkParts: familyParts(useSparkCardSlots, severalProps),
+    sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
+    aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
     sparkTrailing,
     makerLive: maker(makerView()),
     makerClosed: maker(

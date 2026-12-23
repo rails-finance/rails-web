@@ -14,7 +14,7 @@ import type { AaveV3FlowSeries } from "../api/fetch-aave-v3-flow-series";
 import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
-export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
+export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed"]);
 
 /** The rail-map fixture beside each page fixture: its account's answer
  *  (scripts/fixtures/aave-v3-rail-map/<name>.json). */
