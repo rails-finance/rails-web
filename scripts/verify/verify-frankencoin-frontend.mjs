@@ -246,8 +246,8 @@ const noDollar = (name, text) => {
     api.challengedAmount > 0 ? /running now$/i.test(challenges) : /^None$|none running$/.test(challenges),
     challenges,
   );
-  const cautions = await page.$$eval("[data-frankencoin-caution] [data-frankencoin-notice]", (els) =>
-    els.map((e) => e.getAttribute("data-frankencoin-notice")),
+  const cautions = await page.$$eval("[data-notice-caution] [data-notice-line]", (els) =>
+    els.map((e) => e.getAttribute("data-notice-line")),
   );
   check(
     "a running challenge or a passed expiry, and only those, draw the caution",

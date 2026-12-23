@@ -5,14 +5,13 @@
 // expiry with the forced sale's (in the caution tone), then a contract that
 // was not read, a pause and minting that is over. The dates are the
 // challenge's phases (lib/frankencoin/challenges.ts) and the expiry plus the
-// position's challenge period. The
-// words are content/frankencoin/event-prose.yaml's `position_words`.
+// position's challenge period. PositionNotice draws them. The words are content/frankencoin/event-prose.yaml's `position_words`.
 
-import { Fragment, type ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
+import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import type { FrankencoinPositionView } from "@/components/protocol/frankencoin/frankencoin-position-card";
-import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { PositionNotice, type NoticeSentence as Sentence } from "@/components/shared/position-page/position-notice";
+import { Prov } from "@/components/shared/provenance";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import { formatDate } from "@/lib/date";
 import type { FrankencoinChallenge } from "@/lib/frankencoin/challenges";
@@ -24,10 +23,8 @@ import { positionNodes } from "@/lib/frankencoin/position-nodes";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { formatUnitsExact } from "@/lib/utils/format";
 
-interface Sentence {
-  id: string;
-  node: ReactNode;
-}
+// check:prov reads this.
+const PROV_EXEMPT = "a notice's sentences: they draw inside PositionNotice, which holds their receipts scope";
 
 /** A price raise pauses minting and withdrawals for three days. */
 const RAISE_PAUSE_S = 3 * 86_400;
@@ -165,7 +162,6 @@ export function FrankencoinPositionNotice({
   /** When the declared price was raised, unix seconds. */
   priceRaises: readonly number[];
 }) {
-  const registry = useReceiptRegistry();
   const now = Date.now() / 1000;
   if (!settled || view.status === "closed") return null;
   const caution = chain && !chain.isClosed ? [...challenged(chain, challenges, now), ...expired(chain, now)] : [];
@@ -174,36 +170,5 @@ export function FrankencoinPositionNotice({
     : chain.isClosed
       ? []
       : paused(chain, view, priceRaises, now);
-  if (caution.length === 0 && lines.length === 0) return null;
-  return (
-    <ProvReceiptsScope registry={registry} bounds={false}>
-      <div className="space-y-3">
-        {caution.length > 0 && (
-          <div
-            className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
-            data-frankencoin-caution=""
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="min-w-0 flex-1 space-y-1 text-sm leading-relaxed">
-              {caution.map((s) => (
-                <p key={s.id} data-frankencoin-notice={s.id}>
-                  {s.node}
-                </p>
-              ))}
-            </div>
-          </div>
-        )}
-        {lines.length > 0 && (
-          <p className="text-sm text-rb-500" data-frankencoin-position-notice="">
-            {lines.map((s, i) => (
-              <Fragment key={s.id}>
-                {i > 0 && " "}
-                <span data-frankencoin-notice={s.id}>{s.node}</span>
-              </Fragment>
-            ))}
-          </p>
-        )}
-      </div>
-    </ProvReceiptsScope>
-  );
+  return <PositionNotice caution={caution} lines={lines} />;
 }

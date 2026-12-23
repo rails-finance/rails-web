@@ -232,7 +232,7 @@ const R = () =>
       { cwd: REPO, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
     ),
   ));
-const ids = (html) => [...html.matchAll(/data-frankencoin-notice="([a-z0-9-]+)"/g)].map((m) => m[1]);
+const ids = (html) => [...html.matchAll(/data-notice-line="([a-z0-9-]+)"/g)].map((m) => m[1]);
 const lines = (html) => [...html.matchAll(/data-frankencoin-note-line="([a-z-]+)"/g)].map((m) => m[1]);
 const figures = (html) => [...html.matchAll(/data-first-view-figure="([^"]+)"/g)].map((m) => m[1]);
 const text = (html) =>
@@ -240,7 +240,7 @@ const text = (html) =>
     .replace(/<[^>]+>/g, "")
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ");
-const caution = (html) => /data-frankencoin-caution/.test(html);
+const caution = (html) => /data-notice-caution/.test(html);
 
 test("the notice says nothing over a quiet position, a read still out, a closed one or an expired one with nothing to sell", () => {
   const n = R().notice;
