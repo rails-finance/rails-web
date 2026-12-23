@@ -181,14 +181,14 @@ test("$50k of cbBTC at 0.97 (derived): up to half of one debt asset", async () =
 test("$50k of cbBTC at 1.37 (derived): the loan-to-value against the Max LTV", async () => {
   const html = notice(await pageProps(derivedAt(1.37)));
   // 0.82 liquidation threshold / 1.37
-  assert.equal(text(html), "Borrowing stands at 59.9% of the collateral's value, against a 81.0% Max LTV.");
+  assert.equal(text(html), "Borrowing stands at 59.9% of the collateral's value, against a Max LTV of 81.0%.");
   assert.doesNotMatch(html, /data-spark-past-line/);
 });
 
 test("in E-mode the category is named, by its id where it has no label", async () => {
   const at = (label) => ({ ...derivedAt(1.37), ltv: 0.9, emode: { id: 1, label, ltv: 0.9, lt: 0.93 } });
-  assert.match(text(notice(await pageProps(at("BTC")))), /against the BTC E-mode category's 90\.0% Max LTV\.$/);
-  assert.match(text(notice(await pageProps(at(null)))), /against the 1 E-mode category's 90\.0% Max LTV\.$/);
+  assert.match(text(notice(await pageProps(at("BTC")))), /against the BTC E-mode category's Max LTV of 90\.0%\.$/);
+  assert.match(text(notice(await pageProps(at(null)))), /against the 1 E-mode category's Max LTV of 90\.0%\.$/);
 });
 
 test("past the line the warning leads and the loan-to-value closes it", async () => {
@@ -196,7 +196,7 @@ test("past the line the warning leads and the loan-to-value closes it", async ()
   assert.match(html, /data-spark-past-line=""/);
   assert.match(
     text(html),
-    /^Anyone can now repay.*is paused\.Borrowing stands at 84\.5% of the collateral's value, against a 81\.0% Max LTV\.$/,
+    /^Anyone can now repay.*is paused\.Borrowing stands at 84\.5% of the collateral's value, against a Max LTV of 81\.0%\.$/,
   );
 });
 
