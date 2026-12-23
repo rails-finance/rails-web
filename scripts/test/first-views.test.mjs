@@ -260,6 +260,8 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerLive", "Collateral ratio");
   has("makerLive", "Stability fee");
   has("makerLive", "Liquidates at");
+  // The debt is art × the Vat's rate, which holds the fee up to the ilk's last drip.
+  has("makerLive", "plus the stability fee up to the last update of ETH-A's rate");
 });
 
 test("Maker: no debt drops the debt side, the glance and the debt's figures", () => {
