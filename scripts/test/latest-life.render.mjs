@@ -115,6 +115,10 @@ const v4State = (events, { total = null, served = null } = {}) => {
     word: slots.outcome.word,
     count: slots.counters.liquidationCount,
     says: say(on(h(AaveV4ClosedExplanation, { spoke: card, embedded: true }))),
+    earlierLine:
+      renderToStaticMarkup(on(h(AaveV4ClosedExplanation, { spoke: card, embedded: true }))).match(
+        /data-aave-v4-earlier="".{0,200}/,
+      )?.[0] ?? null,
     ...(({ status, stats }) => ({ share: status, shareStats: stats }))(
       aaveV4SpokeShareCardModel(
         { chain: { chainStale: false, reserves: [] }, events, spokeTotalEvents: total, servedStatus: served },
@@ -125,6 +129,7 @@ const v4State = (events, { total = null, served = null } = {}) => {
     md: spokeToMarkdown({ spokeName: "Main", wallet: ME, card, reserves: [], events: [], generatedAt: new Date(0) }),
   };
 };
+const bareRepay = v4(2, "repay", { reserveId: 1, reserveSymbol: "USDC", amount: "1000" });
 // Rows the wallet sent for another account's position.
 const forOther = (e) => ({
   ...e,
@@ -221,6 +226,11 @@ const dlState = (events, status, { whole = true, count } = {}) => {
     }),
   };
 };
+// A vaporization ends the first life: a liquidation with no story.
+const writtenOff = (day) => [
+  dl(day, 5, "a", "vaporize", 1, "0", { weiDelta: "1000", balanceBefore: "-1000", balanceAfter: "0" }),
+  dl(day + 1, 1, "a", "withdraw", 0, "0"),
+];
 const trade = [
   dl(0, 1, "a", "deposit", 0, "10"),
   dl(1, 2, "taker", "trade_taker", 0, "0"),
@@ -244,6 +254,23 @@ console.log(
         debt(3, "repay", "0"),
         withdraw(4),
       ]),
+      // Interest between: the withdrawal clears the amount and leaves shares.
+      sharesLeft: v4State([
+        ...taken(0).slice(0, 2),
+        debt(2, "repay", "0"),
+        v4(3, "withdraw", { reserveId: 0, amount: "10", supplyAfter: "0", raw: { supplySharesAfter: "3" } }),
+        debt(4, "borrow", "1000"),
+        liq(5),
+      ]),
+      // A liquidation empties WETH and USDC while DAI stays supplied.
+      oneReserve: v4State([
+        ...taken(0).slice(0, 2),
+        v4(1, "supply", { reserveId: 2, reserveSymbol: "DAI", amount: "7", raw: { supplySharesAfter: "7" } }),
+        liq(2),
+        v4(20, "withdraw", { reserveId: 2, reserveSymbol: "DAI", amount: "7", raw: { supplySharesAfter: "0" } }),
+      ]),
+      // The emptying repayment states no shares; the index then keeps it held.
+      noSharesHeld: v4State([...taken(0).slice(0, 2), bareRepay, withdraw(3), ...taken(10)], { served: "liquidated" }),
       windowed: v4State([...taken(0), ...repaid(10)], { total: 40 }),
       windowedClosed: v4State([...taken(0), ...repaid(10)], { total: 40, served: "closed" }),
       windowedUnseen: v4State(repaid(10), { total: 40, served: "liquidated" }),
@@ -259,6 +286,7 @@ console.log(
       noShares: v4State([supply(0), noShares, liq(2), ...repaid(10)]),
     },
     dl: {
+      writtenOff: dlState([...open(0), ...writtenOff(5), ...open(10), ...seized(15)], "liquidated"),
       before564: dlState([...open(0), ...seized(5), ...open(10), ...close(15)], "liquidated"),
       after564: dlState([...open(0), ...seized(5), ...open(10), ...close(15)], "closed"),
       openAgain: dlState([...open(0), ...seized(5), ...open(10)], "open"),

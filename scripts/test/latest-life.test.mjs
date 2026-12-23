@@ -44,6 +44,22 @@ test("Aave V4: liquidated, started again and closed by the owner reads Closed, t
   has(v4.twice, "It was liquidated 2 times, last on 27 Jun 2025, before it last started from nothing.");
 });
 
+test("Aave V4: several earlier liquidations read their count in bold, on a line of their own", () => {
+  assert.match(v4.twice.earlierLine, /liquidated <(\w+)[^>]*>2<\/\1> times, last on 27 Jun 2025/);
+  assert.equal(v4.ended.earlierLine, null);
+});
+
+test("Aave V4: shares left, or another reserve held, keep the life going", () => {
+  // One life, so its liquidation is the outcome's.
+  for (const s of [v4.sharesLeft, v4.oneReserve]) {
+    assert.deepEqual([s.life.from, s.life.liquidations, s.life.earlier], [T0, 1, null]);
+    words(s, "Liquidated");
+  }
+  // Missing shares: the lives are not known, and the index's word stands.
+  assert.equal(v4.noSharesHeld.life, null);
+  words(v4.noSharesHeld, "Liquidated");
+});
+
 test("Aave V4: a latest life that never borrowed repaid no debt", () => {
   has(v4.reopenedSupply, "The owner closed this position on the Main spoke, withdrawing its last supply.");
   lacks(v4.reopenedSupply, "repaying");
@@ -107,6 +123,11 @@ test("Dolomite: an earlier life's liquidation is one dated line under either ser
   has(dl.both, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
   lacks(dl.ended, "last started from nothing");
   lacks(dl.windowed, "last started from nothing");
+});
+
+test("Dolomite: an earlier vaporization leaves the latest life's liquidation told", () => {
+  has(dl.writtenOff, "liquidated 1 time since it last started from nothing. On 30 Jun 2025 a liquidator");
+  has(dl.writtenOff, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
 });
 
 test("Dolomite: an open account says it survived only what its present life did", () => {
