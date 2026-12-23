@@ -268,8 +268,6 @@ words:
     The yearly rate the ilk's debt accrues, set by Maker governance in the Jug.
   tip_minimum_ratio: |-
     The collateral ratio below which a {ilk} vault can be liquidated, the Spotter's value at this block.
-  tip_debt_ceiling: |-
-    The most {debt_symbol} the Vat lets the ilk carry across all its vaults, set by Maker governance.
   tip_minimum_debt: |-
     The least {debt_symbol} a vault of this ilk may owe while it owes anything, set by Maker governance.
 

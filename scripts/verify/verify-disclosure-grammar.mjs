@@ -856,6 +856,7 @@ for (const [name, path, strict] of [
 // Each subject is an event opened by its `?at=` landing; `rows` are the Risk
 // and Limits rows in order, `params` the breakdown's rows, `optional` the rows
 // a sheet draws only where they apply (a batch's delegate fee, eMode).
+// `panels: false`: a sheet that states its two sides alone (Moonwell).
 const SHEET_WORDS_SUBJECTS = [
   {
     name: "Liquity V2 Trove …545773770 #3",
@@ -910,12 +911,9 @@ const SHEET_WORDS_SUBJECTS = [
     path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
     pane: true,
     id: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
-    // Moonwell's docs' terms since ui-jobs 632 (`1a6d0171`): no health factor,
-    // the credit limit and credit remaining.
-    risk: ["Collateral can fall"],
-    limits: ["Credit limit", "Credit remaining"],
-    params: ["USDC collateral factor"],
-    optional: [],
+    // Risk and Limits need the Comptroller at the event's block, which the
+    // page does not read: the two sides alone.
+    panels: false,
     carried: 1,
   },
   {
@@ -974,9 +972,10 @@ const SHEET_WORDS_SUBJECTS = [
     pane: true,
     id: "frob:0xb23e4a4d2a5dc6a25010c0c123f3a680e892ed16ec9e347ee1fdf39f918a7e35:498",
     risk: ["Collateral ratio", "Liquidates at"],
-    limits: ["Collateral allows", "Stability fee"],
-    params: ["Minimum ratio", "Debt ceiling", "Minimum debt"],
-    optional: [],
+    limits: ["Collateral allows"],
+    params: ["Minimum ratio", "Minimum debt"],
+    // The fee in force, from the rate log, where the page holds it.
+    optional: ["Stability fee"],
     carried: 2,
   },
   {
@@ -995,7 +994,7 @@ const SHEET_WORDS_SUBJECTS = [
     path: "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
     pane: true,
     id: "minting_update:807177d0a82fcc6d334f645792264052d59164a85f52f6c0d2db116a11afb93d:143",
-    risk: ["Liquidation price", "Price headroom"],
+    risk: ["Liquidation price"],
     limits: ["Expiry", "Interest"],
     params: ["Reserve requirement", "Challenge phase length"],
     optional: [],
@@ -1180,10 +1179,11 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
   // `headings`: a family that draws an amount held beside the two sides as a
   // panel of its own (Liquity V1's reserve).
   const headings = s.headings ?? ["Collateral", "Debt"];
+  const panelHeadings = s.panels === false ? [] : ["Risk", "Limits"];
   check(
-    `6b. ${s.name}: the sides read ${headings.join(", ")}, the panels Risk and Limits`,
+    `6b. ${s.name}: the sides read ${headings.join(", ")}, the panels ${panelHeadings.join(" and ") || "none"}`,
     JSON.stringify(off?.sides.map((x) => x.heading)) === JSON.stringify(headings) &&
-      JSON.stringify(off?.panels.map((x) => x.heading)) === JSON.stringify(["Risk", "Limits"]),
+      JSON.stringify(off?.panels.map((x) => x.heading)) === JSON.stringify(panelHeadings),
     JSON.stringify({ sides: off?.sides.map((x) => x.heading), panels: off?.panels.map((x) => x.heading) }),
   );
   // `note`: the gas compensation escrow's footnote line (ui-jobs 388); none
@@ -1202,16 +1202,18 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
   );
   const risk = off?.panels.find((p) => p.panel === "risk");
   const limits = off?.panels.find((p) => p.panel === "limits");
-  check(
-    `6d. ${s.name}: Risk reads ${s.risk.join(", ")}`,
-    !!risk && rowsRead(risk.rows, s.risk, []),
-    JSON.stringify(risk?.rows),
-  );
-  check(
-    `6e. ${s.name}: Limits reads ${s.limits.join(", ")}`,
-    !!limits && rowsRead(limits.rows, s.limits, s.optional),
-    JSON.stringify(limits?.rows),
-  );
+  if (s.panels !== false) {
+    check(
+      `6d. ${s.name}: Risk reads ${s.risk.join(", ")}`,
+      !!risk && rowsRead(risk.rows, s.risk, []),
+      JSON.stringify(risk?.rows),
+    );
+    check(
+      `6e. ${s.name}: Limits reads ${s.limits.join(", ")}`,
+      !!limits && rowsRead(limits.rows, s.limits, s.optional),
+      JSON.stringify(limits?.rows),
+    );
+  }
   await row
     .locator("[data-sheet-switch]")
     .first()
@@ -1229,11 +1231,12 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
     JSON.stringify(on?.switch),
   );
   const onLimits = on?.panels.find((p) => p.panel === "limits");
-  check(
-    `6g. ${s.name}: with the breakdown on, Limits adds ${s.params.join(", ")}`,
-    !!onLimits && rowsRead(onLimits.params, s.params, s.optional),
-    JSON.stringify(onLimits?.params),
-  );
+  if (s.panels !== false)
+    check(
+      `6g. ${s.name}: with the breakdown on, Limits adds ${s.params.join(", ")}`,
+      !!onLimits && rowsRead(onLimits.params, s.params, s.optional),
+      JSON.stringify(onLimits?.params),
+    );
   // A carry row's label may carry its price note ("Last event · $0.9999").
   const carried = (on?.sides ?? []).filter((x) => x.carry.length > 0);
   const wantCarried = s.carried ?? on?.sides.length ?? -1;

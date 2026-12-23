@@ -19,13 +19,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
-import {
-  SHEET_WORDS,
-  type EventSheet,
-  type SheetRow,
-  type SheetSide,
-  type SheetStat,
-} from "@/components/shared/event-sheet";
+import { SHEET_WORDS, type EventSheet, type SheetRow, type SheetSide } from "@/components/shared/event-sheet";
 import { useContext } from "react";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
@@ -373,30 +367,7 @@ export function useMoonwellSheet({
     sheetSide(side, state, prev, ctx, coords, label, addresses, side === "debt" ? repaid : undefined),
   );
 
-  // Risk and Limits: the Comptroller at the event's block, which the page
-  // does not read.
-  const unread = { none: MOONWELL_WORDS.sheet_unread };
-  // Moonwell's docs state the credit limit and credit remaining (ui-jobs 632).
-  const risk: SheetStat[] = [
-    { key: "collateral-can-fall", label: MOONWELL_WORDS.sheet_fall, tip: MOONWELL_WORDS.tip_fall, value: unread },
-  ];
-  const limits: SheetStat[] = [
-    { key: "credit-limit", label: MOONWELL_WORDS.sheet_limit, tip: MOONWELL_WORDS.tip_limit, value: unread },
-    { key: "borrowable", label: MOONWELL_WORDS.sheet_borrowable, tip: MOONWELL_WORDS.tip_borrowable, value: unread },
-  ];
-  const params: SheetStat[] = state.balances.collateral
-    .filter((b) => b.amount > DUST)
-    .map((b) => ({
-      key: `collateral-factor-${b.symbol}`,
-      label: fillText(MOONWELL_WORDS.sheet_collateral_factor, { symbol: b.symbol }),
-      tip: fillText(MOONWELL_WORDS.tip_collateral_factor, { symbol: b.symbol }),
-      value: unread,
-    }));
-  return {
-    sides,
-    panels: [
-      { panel: "risk", rows: risk },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+  // Risk and Limits need the Comptroller at the event's block, which the page
+  // does not read: the sheet states the two sides alone.
+  return { sides, panels: [] };
 }
