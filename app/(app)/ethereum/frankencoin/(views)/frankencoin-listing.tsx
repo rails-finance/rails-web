@@ -14,7 +14,7 @@ import { fetchFrankencoinCollateralRoster } from "@/lib/api/fetch-frankencoin-co
 import type { FrankencoinPositionSummary } from "@/lib/sources/api/frankencoin-positions";
 import { fetchFrankencoinPage, countFrankencoin } from "@/lib/frankencoin/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { FrankencoinPositionCard, viewFromSummary } from "@/components/protocol/frankencoin/frankencoin-position-card";
+import { FRANKENCOIN_POSITIONS_TABLE } from "@/components/protocol/frankencoin/positions-table";
 import {
   frankencoinListDimensions,
   FRANKENCOIN_LIST_DEFAULTS,
@@ -77,7 +77,7 @@ export function FrankencoinListing({ initialItems, initialTotal, initialKey, ini
       defaults={FRANKENCOIN_LIST_DEFAULTS}
       sortOptions={FRANKENCOIN_SORT_OPTIONS}
       searchPlaceholder="Owner address or ENS"
-      renderCard={(p) => <FrankencoinPositionCard v={viewFromSummary(p)} surface="listing" />}
+      table={FRANKENCOIN_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/frankencoin/${p.position}`}
       keyFor={(p) => p.position}
       strategy={serverStrategy<FrankencoinPositionSummary, FrankencoinListFilters, FrankencoinRosterState>({
