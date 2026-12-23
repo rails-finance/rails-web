@@ -1,0 +1,187 @@
+// An Alchemist position's latest life as its overview tells it, from the
+// replayed rows (lib/alchemix/flows.ts). The position is an NFT that outlives
+// what it holds: a deposit into an empty one opens it again, so a life runs
+// from the block that left it holding something to the one that left it empty.
+// The readings belong to blocks, so a life is found by block and a block's
+// rows are never split.
+//
+// Client-safe.
+
+import type { Provenance } from "@/components/shared/provenance";
+import { accountLifeRows } from "@/lib/aave-family/account-lives";
+import { AX, type AlchemixFlowEvent, type AlchemixFlowReplay } from "@/lib/alchemix/flows";
+import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
+
+const DUST = 1e-12;
+
+export type AlchemixEnding = "collateral" | "repaid" | "redeemed" | "liquidated";
+
+export interface AlchemixLife {
+  /** Unix seconds of its first and last block; `to` null while it is open. */
+  from: number;
+  to: number | null;
+  /** When the life before it ended; null where it is the first. */
+  reopenedAfter: number | null;
+  /** The highest readings: the deposit in the underlying, the debt in the
+   *  synthetic. */
+  peakDeposit: number;
+  peakDebt: number;
+  minted: number;
+  /** The debt the owner cleared; null where a repay's figure is unstated. */
+  paid: number | null;
+  /** The debt redemptions cleared and the shares they took; null where one of
+   *  them has no figure. */
+  redeemed: number | null;
+  redeemedShares: number | null;
+  /** The debt liquidations cleared; null where one of them has no figure. */
+  liquidated: number | null;
+  /** Each partial or whole liquidation's time. */
+  liquidations: number[];
+  /** What emptied it; null while it is open. */
+  ending: AlchemixEnding | null;
+}
+
+export interface AlchemixLifeRead {
+  life: AlchemixLife | null;
+  /** The liquidations of the lives before it. */
+  earlier: LatestLife["earlier"];
+}
+
+interface BlockRow {
+  timestamp: number;
+  holds: boolean;
+  liquidated: boolean;
+  /** The debt a batch liquidation cleared, whose log names no position. */
+  batchDebt: number;
+  shares: number;
+  debt: number;
+  price: number;
+  rows: AlchemixFlowEvent[];
+}
+
+const legSum = (legs: readonly { bucket: string; amount: number }[], keys: readonly string[]) =>
+  legs.reduce((s, l) => (keys.includes(l.bucket) ? s + l.amount : s), 0);
+
+const isLiquidation = (e: AlchemixFlowEvent) => e.kind === "liquidated";
+
+function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
+  const out: (BlockRow & { block: number })[] = [];
+  let [shares, debt, price] = [0, 0, 0];
+  for (const r of rows) {
+    if (r.reading) {
+      shares = r.reading.shares;
+      debt = r.reading.debt;
+      price = r.reading.sharePrice ?? price;
+    }
+    const at = { holds: shares > DUST || debt > DUST, shares, debt, price };
+    const last = out.at(-1);
+    if (last?.block === r.block) {
+      last.rows.push(r);
+      Object.assign(last, at, { liquidated: last.liquidated || isLiquidation(r) });
+    } else out.push({ block: r.block, timestamp: r.ts, liquidated: isLiquidation(r), batchDebt: 0, rows: [r], ...at });
+  }
+  // A redemption or a batch liquidation names no position in its log. A block
+  // that emptied this one with no event of its own is the redemption's, unless
+  // a batch liquidation stands in it or since the reading before. That log
+  // names none of the positions it took, so one that took others alone still
+  // makes such an end a liquidation.
+  let batch = false;
+  out.forEach((b, i) => {
+    const before = out[i - 1];
+    batch ||= b.rows.some((r) => r.kind === "batch_liquidated");
+    const batched = batch;
+    if (b.rows.some((r) => r.reading)) batch = false;
+    if (b.holds || !before?.holds || b.rows.some((r) => r.scope === "position")) return;
+    if (!batched && b.rows.some((r) => r.kind === "redemption")) return;
+    b.liquidated = true;
+    b.batchDebt = Math.max(0, before.debt - b.debt - b.rows.reduce((t, r) => t + legSum(r.legs, [AX.redeemedDebt]), 0));
+  });
+  return out;
+}
+
+function endingOf(b: BlockRow): AlchemixEnding {
+  if (b.rows.some((r) => r.kind === "self_liquidated")) return "collateral";
+  if (b.liquidated) return "liquidated";
+  return b.rows.some((r) => r.scope === "position") ? "repaid" : "redeemed";
+}
+
+/** `open`: the position holds or owes something now. No life where the rows
+ *  have not reached the one that is open, or do not end the one that is not. */
+export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean): AlchemixLifeRead {
+  const blocks = replay ? byBlock(replay.rows) : [];
+  const last = latestLife(blocks, open);
+  const earlier = last?.earlier ?? null;
+  if (!replay || !last || last.from == null || (!open && last.to == null)) return { life: null, earlier };
+  const lives = accountLifeRows(blocks, 0);
+  const span = lives[lives.length - 1];
+  const within = blocks.slice(span.first, span.last + 1);
+  const ids = new Set(within.flatMap((b) => b.rows.map((r) => r.id)));
+  const rows = replay.replayed.filter((r) => ids.has(r.ev.id));
+  // The repay a liquidation makes first is the liquidator's, as is the rest.
+  const forced = new Set(within.flatMap((b) => (b.liquidated ? b.rows.map((r) => r.id) : [])));
+  const [theirs, own] = [rows.filter((r) => forced.has(r.ev.id)), rows.filter((r) => !forced.has(r.ev.id))];
+  const sumOf = (of: typeof rows, ...keys: string[]) => of.reduce((t, r) => t + legSum(r.legs, keys), 0);
+  const sum = (...keys: string[]) => sumOf(own, ...keys);
+  const unstated = (redemption: boolean, side: "collateral" | "debt") =>
+    rows.some((r) => (r.ev.kind === "redemption") === redemption && r.ev.unstated.some((u) => u.side === side));
+  return {
+    life: {
+      from: last.from,
+      to: last.to,
+      reopenedAfter: lives.length > 1 ? lives[lives.length - 2].to : null,
+      peakDeposit: Math.max(...within.map((b) => b.shares * b.price)),
+      peakDebt: Math.max(...within.map((b) => b.debt)),
+      minted: sumOf(rows, AX.minted),
+      paid: unstated(false, "debt") ? null : sum(AX.burned, AX.repaid, AX.forcedDebt, AX.closedDebt),
+      redeemed: unstated(true, "debt") ? null : sumOf(rows, AX.redeemedDebt),
+      redeemedShares: unstated(true, "collateral") ? null : sumOf(rows, AX.redeemedColl),
+      liquidated: theirs.some((r) => r.ev.unstated.some((u) => u.side === "debt"))
+        ? null
+        : sumOf(theirs, AX.liquidatedDebt, AX.forcedDebt) + within.reduce((t, b) => t + b.batchDebt, 0),
+      liquidations: within.filter((b) => b.liquidated).map((b) => b.timestamp),
+      ending: last.to == null ? null : endingOf(within[within.length - 1]),
+    },
+    earlier,
+  };
+}
+
+const prov = (summary: string, formula: string): Provenance => ({
+  kind: "derived",
+  via: "from the position's events and the readings at their blocks, since it was last opened",
+  summary,
+  formula,
+});
+
+/** The receipts of the figures a life states. */
+export const ALCHEMIX_LIFE_PROV = {
+  peakDeposit: prov(
+    "Peak deposit. The highest worth of the position's vault shares at a reading: the shares getCDP states, at the share price read with them.",
+    "max(shares × share price)",
+  ),
+  peakDebt: prov("Peak debt. The highest debt getCDP states at a reading on the timeline.", "max(debt)"),
+  minted: prov("Minted. The amounts of the position's Mint events.", "Σ each Mint event's amount"),
+  paid: prov(
+    "Paid off by the owner. The debt cleared by burns, by repayments in vault shares and by a close with the collateral.",
+    "Σ debt cleared by Burn, Repay and SelfLiquidated events",
+  ),
+  redeemed: prov(
+    "Cleared by redemptions. The debt before each redemption on the timeline less the debt after it, two getCDP readings.",
+    "Σ (debt before − debt after) over the redemptions",
+  ),
+  liquidated: prov(
+    "Cleared by liquidation. The debt before each liquidation less the debt after it, two getCDP readings.",
+    "Σ (debt before − debt after) over the liquidations",
+  ),
+  redeemedShares: prov(
+    "Taken by redemptions. The vault shares before each redemption on the timeline less the shares after it, two getCDP readings.",
+    "Σ (shares before − shares after) over the redemptions",
+  ),
+  closePaid: prov(
+    "Paid at the close. The vault shares the close used to pay the debt, its fee included.",
+    "the SelfLiquidated event's shares + the ForceRepay event's fee",
+  ),
+  closeReturned: prov(
+    "Returned at the close. The vault shares the position held at the reading before the close, less those that paid the debt.",
+    "shares before the close − shares paid",
+  ),
+} satisfies Record<string, Provenance>;

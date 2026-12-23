@@ -1,0 +1,611 @@
+{
+  "note": "Composed for the position page: made-up addresses and figures.",
+  "lineKey": "eth-aleth",
+  "tokenId": "99999903",
+  "owner": "0x2222222222222222222222222222222222222222",
+  "bound": 1.05263157895,
+  "position": {
+    "lineKey": "eth-aleth",
+    "chainId": 1,
+    "chainName": "ethereum",
+    "tokenId": "99999903",
+    "owner": "0x2222222222222222222222222222222222222222",
+    "syntheticSymbol": "alETH",
+    "lineDisplayName": "alETH",
+    "status": "open",
+    "refusedReason": null,
+    "positionUrl": null,
+    "figures": {
+      "grade": "read",
+      "gradeReason": "Read from the Alchemist at each block that could move it.",
+      "basis": "getCDP-at-block",
+      "exactness": null,
+      "debt": {
+        "raw": "8639999999999999936",
+        "formatted": 8.64,
+        "asOfBlock": 26524000
+      },
+      "collateral": {
+        "raw": "17150207850633526246",
+        "formatted": 17.150207850633524,
+        "unit": "myt-shares",
+        "mytSymbol": "mixWETH",
+        "underlying": {
+          "symbol": "WETH",
+          "decimals": 18,
+          "address": "0x5a7e00000000000000000000000000000000c0d2",
+          "raw": "17471230609737475643",
+          "formatted": 17.471230609737475,
+          "sharePriceAsOfBlock": 26761600,
+          "sharePriceRaw": "1018718301369863040"
+        },
+        "usd": null,
+        "asOfBlock": 26524000
+      },
+      "earmarked": {
+        "raw": "480000000000000000",
+        "formatted": 0.48,
+        "asOfBlock": 26524000
+      },
+      "derivedLowerBound": null
+    },
+    "activity": {
+      "firstEventBlock": 25321600,
+      "lastEventBlock": 26524000,
+      "reducedToBlock": 26761600
+    },
+    "chainReading": {
+      "blockNumber": 26524000,
+      "stale": false,
+      "isLive": false,
+      "refreshedAt": "2026-12-21T09:00:00.000Z",
+      "mytSharePriceRaw": "1018718301369863040"
+    }
+  },
+  "timeline": {
+    "events": [
+      {
+        "id": "0xa7f3426e6c18853c495cf338cd6cb8dade9ab95f5c11a0cb9c79e37df07d035d:100",
+        "txHash": "0xa7f3426e6c18853c495cf338cd6cb8dade9ab95f5c11a0cb9c79e37df07d035d",
+        "blockNumber": 26524000,
+        "timestamp": 1794992400,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0xa7f3426e6c18853c495cf338cd6cb8dade9ab95f5c11a0cb9c79e37df07d035d",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "390000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "550000000000000064",
+              "fromBlock": 26171200,
+              "atBlock": 26524000,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26524000,
+              "debtRaw": "8639999999999999936",
+              "collateralRaw": "17150207850633526246",
+              "earmarkedRaw": "300000000000000000",
+              "sharePriceRaw": "1016000547945205504",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0x9f8c9872973d17227af57d66c8ade9dac34183aeccb926bb2fb6654813a9b4d7:100",
+        "txHash": "0x9f8c9872973d17227af57d66c8ade9dac34183aeccb926bb2fb6654813a9b4d7",
+        "blockNumber": 26171200,
+        "timestamp": 1790758800,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0x9f8c9872973d17227af57d66c8ade9dac34183aeccb926bb2fb6654813a9b4d7",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "505000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "310000000000000000",
+              "fromBlock": 26056000,
+              "atBlock": 26171200,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26171200,
+              "debtRaw": "9190000000000000000",
+              "collateralRaw": "17692899487085022115",
+              "earmarkedRaw": "400000000000000000",
+              "sharePriceRaw": "1011965095890411008",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0xfbb30cd5e811e684408fb069050fbeaed0701c69b79f88b8a004d758aa217002:100",
+        "txHash": "0xfbb30cd5e811e684408fb069050fbeaed0701c69b79f88b8a004d758aa217002",
+        "blockNumber": 26056000,
+        "timestamp": 1789376400,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "mint",
+        "actionLabel": "Mint Debt",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0d3",
+            "tokenSymbol": "alETH",
+            "tokenDecimals": 18,
+            "amount": "9500000000000000000",
+            "amountFormatted": 9.5,
+            "direction": "in",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xfbb30cd5e811e684408fb069050fbeaed0701c69b79f88b8a004d758aa217002",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "mint",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": "99999903",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "9500000000000000000",
+              "recipient": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26056000,
+              "debtRaw": "9500000000000000000",
+              "collateralRaw": "18000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1010647397260273920",
+              "reason": null,
+              "positionEventsInBlock": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "0x8560111dd9c5ffc57286ea5644044255e39f168f56919f323756028eb9a3f48a:100",
+        "txHash": "0x8560111dd9c5ffc57286ea5644044255e39f168f56919f323756028eb9a3f48a",
+        "blockNumber": 26048800,
+        "timestamp": 1789290000,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "deposit",
+        "actionLabel": "Deposit Collateral",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0df",
+            "tokenSymbol": "mixWETH",
+            "tokenDecimals": 18,
+            "amount": "18000000000000000000",
+            "amountFormatted": 18.0,
+            "direction": "out",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x8560111dd9c5ffc57286ea5644044255e39f168f56919f323756028eb9a3f48a",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "deposit",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": "99999903",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "18000000000000000000"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26048800,
+              "debtRaw": "0",
+              "collateralRaw": "18000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1010565041095890432",
+              "reason": null,
+              "positionEventsInBlock": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "0xff9ba451e336908809f6a2f58e2bb4c4e74ee4537d35eb97b835cd7c8e45e846:101",
+        "txHash": "0xff9ba451e336908809f6a2f58e2bb4c4e74ee4537d35eb97b835cd7c8e45e846",
+        "blockNumber": 25739200,
+        "timestamp": 1785574800,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "self_liquidated",
+        "actionLabel": "Self-Liquidate",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0df",
+            "tokenSymbol": "mixWETH",
+            "tokenDecimals": 18,
+            "amount": "5759546523179140605",
+            "amountFormatted": 5.75954652317914,
+            "direction": "out",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xff9ba451e336908809f6a2f58e2bb4c4e74ee4537d35eb97b835cd7c8e45e846",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "self_liquidated",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": "99999903",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount_liquidated": "5759546523179140605"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25739200,
+              "debtRaw": "0",
+              "collateralRaw": "0",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1007023726027397376",
+              "reason": null,
+              "positionEventsInBlock": 2
+            }
+          }
+        }
+      },
+      {
+        "id": "0xff9ba451e336908809f6a2f58e2bb4c4e74ee4537d35eb97b835cd7c8e45e846:100",
+        "txHash": "0xff9ba451e336908809f6a2f58e2bb4c4e74ee4537d35eb97b835cd7c8e45e846",
+        "blockNumber": 25739200,
+        "timestamp": 1785574800,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "force_repay",
+        "actionLabel": "Force Repay",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0df",
+            "tokenSymbol": "mixWETH",
+            "tokenDecimals": 18,
+            "amount": "347558841915982622",
+            "amountFormatted": 0.34755884191598263,
+            "direction": "out",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          },
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0df",
+            "tokenSymbol": "mixWETH",
+            "tokenDecimals": 18,
+            "amount": "868897104789956",
+            "amountFormatted": 0.000868897104789956,
+            "direction": "out",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xff9ba451e336908809f6a2f58e2bb4c4e74ee4537d35eb97b835cd7c8e45e846",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "force_repay",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": "99999903",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "350000000000000000",
+              "credit_to_yield": "347558841915982622",
+              "protocol_fee_total": "868897104789956"
+            },
+            "resolvedAtCapture": {
+              "debtCredit": "350000000000000000",
+              "collateralFee": "868897104789956"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25739200,
+              "debtRaw": "0",
+              "collateralRaw": "0",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1007023726027397376",
+              "reason": null,
+              "positionEventsInBlock": 2
+            }
+          }
+        }
+      },
+      {
+        "id": "0x34b291ae05d64742ea419c57cc89aa7cd54065a0e5b3834d913642556ed48a7f:100",
+        "txHash": "0x34b291ae05d64742ea419c57cc89aa7cd54065a0e5b3834d913642556ed48a7f",
+        "blockNumber": 25537600,
+        "timestamp": 1783155600,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0x34b291ae05d64742ea419c57cc89aa7cd54065a0e5b3834d913642556ed48a7f",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "310000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "200000000000000000",
+              "fromBlock": 25321600,
+              "atBlock": 25537600,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25537600,
+              "debtRaw": "5800000000000000000",
+              "collateralRaw": "9800441467948007943",
+              "earmarkedRaw": "350000000000000000",
+              "sharePriceRaw": "1004717753424657664",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98:102",
+        "txHash": "0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98",
+        "blockNumber": 25321600,
+        "timestamp": 1780563600,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "mint",
+        "actionLabel": "Mint Debt",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0d3",
+            "tokenSymbol": "alETH",
+            "tokenDecimals": 18,
+            "amount": "6000000000000000000",
+            "amountFormatted": 6.0,
+            "direction": "in",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "mint",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": "99999903",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "6000000000000000000",
+              "recipient": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25321600,
+              "debtRaw": "6000000000000000000",
+              "collateralRaw": "10000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1002247068493150848",
+              "reason": null,
+              "positionEventsInBlock": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98:101",
+        "txHash": "0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98",
+        "blockNumber": 25321600,
+        "timestamp": 1780563600,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "deposit",
+        "actionLabel": "Deposit Collateral",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0df",
+            "tokenSymbol": "mixWETH",
+            "tokenDecimals": 18,
+            "amount": "10000000000000000000",
+            "amountFormatted": 10.0,
+            "direction": "out",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "deposit",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": "99999903",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "10000000000000000000"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25321600,
+              "debtRaw": "6000000000000000000",
+              "collateralRaw": "10000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1002247068493150848",
+              "reason": null,
+              "positionEventsInBlock": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98:100",
+        "txHash": "0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98",
+        "blockNumber": 25321600,
+        "timestamp": 1780563600,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "transfer",
+        "actionLabel": "Transfer Position",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0x6a7c3a06ecb37c6e8175de537816a861665bf926204f6ffe66ace59e66b6cc98",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "transfer",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-aleth",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "tokenId": "99999903",
+            "emitter": "0x5a7e00000000000000000000000000000000c0d1",
+            "raw": {
+              "from_addr": "0x0000000000000000000000000000000000000000",
+              "to_addr": "0x2222222222222222222222222222222222222222"
+            },
+            "transfer": {
+              "transferType": "mint",
+              "fromAddress": "0x0000000000000000000000000000000000000000",
+              "toAddress": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25321600,
+              "debtRaw": "6000000000000000000",
+              "collateralRaw": "10000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1002247068493150848",
+              "reason": null,
+              "positionEventsInBlock": 3
+            }
+          }
+        }
+      }
+    ],
+    "totalEvents": 10,
+    "lineScopedNote": null,
+    "lineEventWindow": {
+      "fromBlock": 25321600,
+      "toBlock": 26761600,
+      "positionEnded": false,
+      "endedAtBlock": null,
+      "lineFrontierBlock": 26761600
+    }
+  },
+  "live": {
+    "lineKey": "eth-aleth",
+    "tokenId": "99999903",
+    "chainId": 1,
+    "asOfBlock": 26761600,
+    "source": "getCDP",
+    "cache": "fresh",
+    "readAt": "2026-12-21T09:00:00.000Z",
+    "debt": {
+      "raw": "8639999999999999936",
+      "formatted": 8.64
+    },
+    "collateral": {
+      "raw": "17150207850633526246",
+      "formatted": 17.150207850633524,
+      "unit": "myt-shares",
+      "mytSymbol": "mixWETH",
+      "underlying": {
+        "symbol": "WETH",
+        "decimals": 18,
+        "address": "0x5a7e00000000000000000000000000000000c0d2",
+        "raw": "17471230609737475643",
+        "formatted": 17.471230609737475,
+        "sharePriceAsOfBlock": 26761600,
+        "sharePriceRaw": "1018718301369863040"
+      },
+      "usd": null,
+      "mytAddress": "0x5a7e00000000000000000000000000000000c0df"
+    },
+    "earmarked": {
+      "raw": "480000000000000000",
+      "formatted": 0.48
+    },
+    "health": {
+      "asOfBlock": 26761600,
+      "collateralValueRaw": "17471230609737475643",
+      "collateralizationRaw": "2022133172423318955",
+      "minimumCollateralizationRaw": "1111111111111111111",
+      "collateralizationLowerBoundRaw": "1052631578950000000",
+      "lineLiquidations": {
+        "count": 0,
+        "throughBlock": 26761600
+      }
+    }
+  },
+  "v2History": null
+}

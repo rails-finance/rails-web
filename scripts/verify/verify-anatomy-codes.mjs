@@ -174,10 +174,7 @@ const NA = {
     "T2.1":
       "the first card is a Challenge Started row, whose cells are stat cells (collateral challenged); the ledgers stand on mint, deposit, withdraw and sale rows",
   },
-  "alchemix-v3": {
-    "T2.1":
-      "the Alchemist's cells carry no ledger (`ledgers: { none }`): the page has the Lifetime flows panel, and no ledger is built for its cells",
-  },
+  "alchemix-v3": IN_PANE,
   "alchemix-v2": { "T2.1": NO_LEDGER },
   "alchemix-transmuter": { "T2.1": NO_LEDGER },
   "morpho-base-vaults": { "T2.1": NO_LEDGER },
@@ -206,6 +203,7 @@ const PANE_FAMILIES = new Set([
   "compound-v3",
   "dolomite",
   "fx",
+  "alchemix-v3",
 ]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 

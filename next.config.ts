@@ -246,6 +246,7 @@ const nextConfig: NextConfig = {
           ],
           "/ethereum/lido-lend/[positionId]": ["./scripts/fixtures/lido-lend-position-page/**"],
           "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
+          "/ethereum/alchemix/[lineKey]/[tokenId]": ["./scripts/fixtures/alchemix-position-page/**"],
           "/ethereum/fluid/[nft]": ["./scripts/fixtures/fluid-position-page/**"],
           "/ethereum/frankencoin/[position]": ["./scripts/fixtures/frankencoin-position-page/**"],
           "/ethereum/fx/[position]": ["./scripts/fixtures/fx-position-page/**"],
