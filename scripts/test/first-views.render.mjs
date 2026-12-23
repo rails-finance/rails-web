@@ -34,6 +34,10 @@ const { isCompoundEvent } = await import("@/lib/shared/types/event-shape");
 const { marketOf } = await import("@/lib/compound/asset-catalog");
 const { compoundFlowEvents, compoundFlowReplay } = await import("@/lib/compound/flows");
 const { COMPOUND_ARBITRUM_DEPLOYMENT } = await import("@/lib/compound-arbitrum/asset-catalog");
+const { compoundRiskSlots, compoundRateRow } = await import("@/components/protocol/compound/compound-risk-slot");
+const { compoundV2RiskHead, compoundV2LineRows } = await import(
+  "@/components/protocol/compound-v2/compound-v2-risk-slot"
+);
 const h = React.createElement;
 
 const draw = (el) => {
@@ -477,6 +481,32 @@ const waits = {
   besides: waitSlots.headlines[1].assetsPart?.besides.map((b) => [b.id, b.pending ?? false]) ?? null,
 };
 
+// The Compound live reads' three states as the cards take them: null while
+// the read is out, "failed" after a throw, a stale answer: a bar while out,
+// a dash after, never a bar that stays.
+const cell = (x) => (x == null ? null : { id: x.id, pending: x.pending ?? false, value: x.value ?? null });
+const liveStates = Object.fromEntries(
+  [
+    ["out", null, null],
+    ["thrown", "failed", "failed"],
+    ["stale", { chainStale: true, debtValue: 0, borrowCapacity: 0, liquidationCapacity: 0 }, { chainStale: true }],
+  ].map(([name, v3, v2]) => {
+    const risk = compoundRiskSlots(v3);
+    const lines = compoundV2LineRows(v2, true);
+    return [
+      name,
+      {
+        v3: { head: cell(risk.head), rows: risk.rows.map(cell), rate: cell(compoundRateRow("borrow", v3)) },
+        v2: {
+          head: cell(compoundV2RiskHead(v2, true)),
+          rows: [...lines.collateral, ...lines.debt].map(cell),
+          noDebt: compoundV2LineRows(v2, false).debt.length,
+        },
+      },
+    ];
+  }),
+);
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -539,6 +569,8 @@ process.stdout.write(
   JSON.stringify({
     assetsParts,
     waits,
+    liveStates,
+    compoundThrown: compound(compoundView(), "failed"),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),

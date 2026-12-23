@@ -191,12 +191,9 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   has("compoundLive", "5.00%");
   lacks("compoundLive", "Supply APR");
   // The live read out: the figures wait, the glance draws no mark.
-  assert.match(
-    got.compoundReading.html,
-    /data-first-view-figure="Borrowing capacity used">[\s\S]*?data-first-view-pending=""/,
-  );
-  assert.match(got.compoundReading.html, /data-first-view-figure="Borrow APR">[\s\S]*?data-first-view-pending=""/);
-  has("compoundReading", "Room to borrow — Liquidates on a drop of —");
+  // Every figure the overview names waits with a bar, and no dash.
+  assert.equal((got.compoundReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
+  lacks("compoundReading", "—");
   assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
   has("compoundFailed", "more supplied lowers it. — Room to borrow");
   lacks("compoundReading", "Liquidation CF, 88%");
@@ -246,4 +243,39 @@ test("The shared overview: a read still out draws the card's bar, a failed one i
   lacks("waits", "— of collateral");
   // A row beside a headline's assets carries its wait into the dropdown.
   assert.deepEqual(got.waits.besides, [["fee", true]]);
+});
+
+test("Compound V3 and V2: a live read's wait ends on a stale answer and on a throw", () => {
+  const { out, thrown, stale } = got.liveStates;
+  // Out: the headline and the rows the overview names hold a bar.
+  assert.deepEqual(
+    [out.v3.head, ...out.v3.rows, out.v3.rate].map((c) => [c.id, c.pending]),
+    [
+      ["borrowing-limit-used", true],
+      ["room-to-borrow", true],
+      ["liquidates-on-drop", true],
+      ["borrow-apr", true],
+    ],
+  );
+  assert.deepEqual(
+    [out.v2.head, ...out.v2.rows].map((c) => [c.id, c.pending]),
+    [
+      ["liquidation-line-used", true],
+      ["room-to-borrow", true],
+      ["liquidation-drop", true],
+    ],
+  );
+  // A supply-only V2 account holds no risk rows while it waits.
+  assert.equal(out.v2.noDebt, 0);
+  // Thrown and stale end the same way: a dash, no bar, no live rows.
+  for (const ended of [thrown, stale]) {
+    assert.deepEqual(ended.v3.head, { id: "borrowing-limit-used", pending: false, value: null });
+    assert.deepEqual(ended.v3.rows, []);
+    assert.deepEqual(ended.v3.rate, { id: "borrow-apr", pending: false, value: "—" });
+    assert.deepEqual(ended.v2.head, { id: "liquidation-line-used", pending: false, value: null });
+    assert.deepEqual(ended.v2.rows, []);
+  }
+  // The overview after a throw: dashes where the bars stood.
+  assert.doesNotMatch(got.compoundThrown.html, /data-first-view-pending/);
+  has("compoundThrown", "Room to borrow — Liquidates on a drop of —");
 });

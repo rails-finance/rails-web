@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import { Fragment, useMemo } from "react";
 import { useCompoundCardSlots, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
+import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
 import type { FirstViewFigure, FirstViewGlance } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -113,8 +114,9 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null): Firs
 export interface CompoundFirstViewProps {
   /** The page's account view, its balance the live read's where it landed. */
   v: CompoundPositionView;
-  /** The live Comet read; null while it is out. */
-  live: CompoundMarketChainResponse | null;
+  /** The live Comet read: null while it is out, "failed" where it ended
+   *  with no answer. */
+  live: CompoundLiveRead;
   /** The page's Lifetime flows (`useCompoundFlows`'s `replay`), set
    *  only once the whole history is read; null until then. */
   flows: CompoundFlowReplay | null;
@@ -125,7 +127,7 @@ export interface CompoundFirstViewProps {
 export function CompoundFirstView({ v, live, flows, priceAssets, menu }: CompoundFirstViewProps) {
   const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
   const life = useMemo(() => (flows ? compoundLife(flows) : null), [flows]);
-  const chain = live && !live.chainStale ? live : null;
+  const chain = compoundLiveAnswer(live);
   const noun = POSITION_NOUN.compound;
   const borrowedAtPeak = v.peak.borrowedBase > 0;
   const slots = cardFirstViewSlots({

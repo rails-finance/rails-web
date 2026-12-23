@@ -61,7 +61,11 @@ import { compoundPositionModal, type CompoundPositionDeployment } from "@/lib/co
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { CARD_VOCAB, notRecordedNote } from "@/lib/shared/card-vocab";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
-import { compoundRateRow, compoundRiskSlots } from "@/components/protocol/compound/compound-risk-slot";
+import {
+  compoundRateRow,
+  compoundRiskSlots,
+  type CompoundLiveRead,
+} from "@/components/protocol/compound/compound-risk-slot";
 import type {
   CompoundPositionSummary,
   CompoundAssetAmount,
@@ -332,9 +336,9 @@ const COUNT_TIP =
 interface CompoundPositionCardBase {
   v: CompoundPositionView;
   /** The page's live Comet read for an open position: null while it is out
-   *  (the risk headline waits), absent where the page has none to give (a
-   *  stale read, the listing). */
-  live?: CompoundMarketChainResponse | null;
+   *  (the risk headline waits), "failed" where it ended with no answer (a
+   *  dash), absent where the page has none to give (the listing). */
+  live?: CompoundLiveRead;
   /** The receipts behind the base and collateral figures. The default names
    *  the rails-server index and its replay; the Base explorer passes the
    *  swept-lane vocabulary, whose figures are pinned Comet reads. */
