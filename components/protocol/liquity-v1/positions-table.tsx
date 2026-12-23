@@ -30,7 +30,11 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
       word: "debt",
       empty: "No debt",
       held: (r) => held("LUSD", r.debt),
-      value: { none: "The debt is counted in LUSD, which Liquity V1 does not price.", standard: "S42" },
+      value: {
+        of: (r) => r.debt,
+        title: "At $1 each, the face Liquity V1 redeems LUSD at.",
+        missing: "The debt did not load.",
+      },
       peak: { label: CARD_VOCAB.peakDebt, held: (r) => held("LUSD", r.peakDebt) },
     },
   ],

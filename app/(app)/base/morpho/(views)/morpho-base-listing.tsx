@@ -22,16 +22,9 @@ import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import { fetchMorphoBasePage, countMorphoBase, morphoBaseMarketFetch } from "@/lib/morpho-base/list-fetch";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { MORPHO_BASE_POSITIONS_TABLE } from "@/components/protocol/morpho/positions-table";
+import { MORPHO_BASE_POSITIONS_TABLE } from "@/components/protocol/morpho-base/positions-table";
 import { MorphoMarketPageLine } from "@/components/protocol/morpho/morpho-market-link";
 import { morphoBasePositionHref } from "@/lib/morpho-base/routes";
-// A row's owner is any address the singleton has ever named, and a handful of
-// them are catalogued MetaMorpho vaults, not people — 505 rows, ~26 KB
-// gzipped. This is the one client component on the explorer that imports the
-// catalog directly: the listing's rows are paged through a client fetch, so
-// there is no server render to resolve it in first (contrast the wallet and
-// position pages, which read it on the server and pass down only a name and
-// an href). Base-only file, so nothing here reaches the Ethereum listing.
 import {
   morphoBaseListDimensions,
   morphoBaseMarketDefaults,

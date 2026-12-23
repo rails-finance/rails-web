@@ -77,7 +77,8 @@ export interface ChainTruthListingPagination {
   countNote?: string;
 }
 
-/** How a listing draws its rows: a column of cards, or one table. */
+/** How a listing draws its rows: a column of cards, or one table
+ *  (a `PositionsTableParts`). */
 export type ListingRowsAs<T> =
   | {
       /** One row's card body (wrapped in the row Link by the scaffold). */

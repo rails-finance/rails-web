@@ -11,8 +11,8 @@ export const POSITION_STATUS = {
   redeemed: { word: "Redeemed", tone: "caution", ended: true },
   denied: { word: "Denied", tone: "muted", ended: true },
   unsettled: { word: "Unsettled", tone: "caution", ended: false },
-  unread: { word: "Not loaded", tone: "muted", ended: false },
-} as const satisfies Record<string, { word: string; tone: DotTone; ended: boolean }>;
+  unread: { word: "Not loaded", tone: "muted", ended: false, unread: true },
+} as const satisfies Record<string, { word: string; tone: DotTone; ended: boolean; unread?: boolean }>;
 
 /** A page of the table: about the height of 20 cards. */
 export const POSITIONS_TABLE_ROWS = 50;
