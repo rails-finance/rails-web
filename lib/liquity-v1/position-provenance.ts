@@ -132,10 +132,40 @@ export function ratioConstantProv(what: string, getter: string): Provenance {
   };
 }
 
+/** What a liquidated Trove's owner kept, or the whole it received where that
+ *  is what the sentence prints. */
+export const ownerKeptProv = (received: string, repaid: string, net: boolean): Provenance => ({
+  kind: "derived",
+  via: "added up across the Trove's events",
+  summary: net
+    ? "LUSD kept. The LUSD the Trove's opening and borrows minted to its owner, less the LUSD repaid to it."
+    : "LUSD received. The LUSD the Trove's opening and borrows minted to its owner.",
+  formula: net ? "LUSD received − LUSD repaid" : "Σ LUSD minted to the owner",
+  inputs: [
+    { label: "LUSD received", value: received, kind: "chain", pclass: "indexed", note: "LUSD Transfer logs" },
+    ...(net
+      ? [
+          {
+            label: "LUSD repaid",
+            value: repaid,
+            kind: "chain" as const,
+            pclass: "indexed" as const,
+            note: "TroveUpdated",
+          },
+        ]
+      : []),
+  ],
+});
+
 /** The ETH price at which this Trove's ratio hits the 110% minimum — the
  *  liquidation equation rearranged for price: debt × MCR ÷ collateral, every
  *  input a chain read at the same block. */
-export function liquidationPriceProv(ops?: { debt?: number; coll?: number }): Provenance {
+export function liquidationPriceProv(ops?: {
+  debt?: number;
+  coll?: number;
+  /** How far the price can fall to it, as the figure's tip states it. */
+  fall?: { price: string; drop: string };
+}): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -161,6 +191,23 @@ export function liquidationPriceProv(ops?: { debt?: number; coll?: number }): Pr
         note: "getEntireDebtAndColl @ head",
       },
       { label: "MCR", value: "1.10", kind: "chain", pclass: "state", note: "TroveManager.MCR constant" },
+      ...(ops?.fall
+        ? [
+            {
+              label: "ETH price",
+              value: ops.fall.price,
+              kind: "chain" as const,
+              pclass: "oracle" as const,
+              note: "PriceFeed.fetchPrice @ head",
+            },
+            {
+              label: "1 − liquidation price ÷ ETH price",
+              value: ops.fall.drop,
+              kind: "derived" as const,
+              step: true as const,
+            },
+          ]
+        : []),
     ],
   };
 }

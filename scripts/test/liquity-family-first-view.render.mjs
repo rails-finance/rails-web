@@ -32,6 +32,7 @@ const { viewFromForkSummary, liveFromForkChain } = await import(
 const { liquityForkPanelColumns } = await import("@/components/protocol/liquity-fork/liquity-fork-risk-slot");
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
+const { liquityFlowTimeline } = await import("@/lib/shared/liquity-flows");
 const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
 const IS = { asymmetry: isAsymmetryEvent, basedollar: isBasedollarEvent, ebisu: isEbisuEvent };
 const h = React.createElement;
@@ -215,6 +216,19 @@ const V1_LIFE = [
   v1e(2, "redemption", { cb: 10, ca: 6, db: 6000, da: 2000 }),
   v1e(4, "redemption", { cb: 6, ca: 5.2, db: 2000, da: 0 }),
 ];
+
+const V1_LIQUIDATED = [
+  v1e(0, "openTrove", { ca: 14, da: 11000, fee: 50 }),
+  v1e(4, "liquidation", { cb: 14, ca: 0, db: 11000, da: 0 }),
+];
+const V1_CLAIMED = {
+  pool: "0x3D32e8b97Ed5881324241Cf03b2DA5E2EBcE5521",
+  blockNumber: 24_400_000,
+  surplus: 5.2,
+  claimable: 0,
+  claimableRaw: "0",
+  claimed: { block: 24_400_100, txHash: null, timestamp: T0 + 6 * 86400 },
+};
 
 const assets = [{ symbol: "BTC", price: 98000 }];
 const text = (el) =>
@@ -401,5 +415,36 @@ process.stdout.write(
     v1Unread: v1({}, null, null, null, { priceUsd: null, chain: null, riskPending: false }),
     v1Reopened: v1({}, null, V1_REOPENED),
     v1Redeemed: v1({ status: "closed", collateral: 0, debt: 0, redemptionCount: 3 }, "redemption", V1_LIFE),
+    v1RedeemedClaimed: v1(
+      { status: "closed", collateral: 0, debt: 0, redemptionCount: 3 },
+      "redemption",
+      V1_LIFE,
+      null,
+      { surplus: V1_CLAIMED },
+    ),
+    v1Kept: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 10750, lusdRepaid: 1000 },
+    }),
+    v1KeptAll: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 10750, lusdRepaid: 0 },
+    }),
+    carried: Object.fromEntries(
+      [
+        ["v1", "ETH", "LUSD"],
+        ["v2", "WETH", "BOLD"],
+      ].map(([family, collSymbol, debtSymbol]) => {
+        const t = liquityFlowTimeline(v1Flow(V1_LIFE).events, {
+          collSymbol,
+          debtSymbol,
+          family,
+          now: T0 + 9 * 86400,
+          dailyColl: [[Math.floor(T0 / 86400), 3000, 24_400_000]],
+          live: null,
+        });
+        return [family, [t.carriedWhy[collSymbol], t.priceSource]];
+      }),
+    ),
+    v1LiveBand: v1({}, null, null, { ...V1_CHAIN, recoveryMode: true, tcr: V1_CHAIN.icr + 0.05 }),
+    noticeDebtAlone: v1Notice({ pendingEthReward: 0, pendingLusdReward: 512.25 }),
   }),
 );

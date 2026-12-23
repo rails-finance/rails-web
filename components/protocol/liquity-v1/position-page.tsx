@@ -181,6 +181,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
             surplus={surplus}
             priceUsd={priceNow}
             endedBy={t.endedBy}
+            ownerOutcome={t.ownerOutcome}
             priceAssets={closing?.assets ?? assets}
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
             readBlock={chain?.blockNumber ?? null}

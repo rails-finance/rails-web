@@ -402,7 +402,7 @@ test("908 liquity-v1: under 110% anyone can liquidate for the reserve and the co
   assert.equal(v1Notice({ icr: 1.6, recovery: false }), "");
 });
 
-// ui-jobs 916: with this Trove's ratio from the total up to 150%, one
+// With this Trove's ratio from the total up to 150%, one
 // statement names the route no price move takes.
 const TCR_ROUTE =
   /This Trove can be liquidated if other Troves' activity lifts the total collateral ratio above its (\d+\.\d)% and the Stability Pool covers its debt\./;

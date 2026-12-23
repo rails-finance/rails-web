@@ -95,6 +95,8 @@ export interface LiquityFamilyFirstViewProps {
   priceReason?: string;
   /** A closed Trove's prices are its closing row's. */
   pricesAt?: PricesAt;
+  /** What an ended Trove left its owner, said after how it ended. */
+  kept?: ReactNode;
   readBlock: number | null;
   /** The Trove's ⋯ menu (`DetailMenu` with `pill`). */
   menu: ReactNode;
@@ -162,7 +164,16 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
       note: coverage,
     };
     const ending = told ? endingNode(p, told) : null;
-    if (told && ending) return { ...base, history: { facts: historyFacts(p, told, false), close: ending } };
+    if (told && ending) {
+      const close = p.kept ? (
+        <>
+          {ending} {p.kept}
+        </>
+      ) : (
+        ending
+      );
+      return { ...base, history: { facts: historyFacts(p, told, false), close } };
+    }
     return {
       ...base,
       summary: words.endedSummary({

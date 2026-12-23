@@ -46,7 +46,7 @@ import {
   debtUsdProv,
 } from "@/lib/liquity-v1/position-provenance";
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
-import { liquityV1PositionModal, type LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
+import { liquityV1PositionModal, V1_WORDS, type LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
@@ -299,6 +299,7 @@ export function liquityV1CardSlots({
       {
         id: "debt",
         label: CARD_VOCAB.debt,
+        labelTip: detail ? V1_WORDS.tip_debt : undefined,
         value:
           v.debt > 0 ? (
             <Prov info={live ? entireDebtProv(v.atBlock, v.readBy) : positionDebtProv(v.atBlock)}>

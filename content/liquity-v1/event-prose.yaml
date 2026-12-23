@@ -364,6 +364,8 @@ words:
     The collateral's dollar value divided by the debt after this event, at Liquity's ETH price at this block.
   tip_liquidates_at: |-
     The ETH price at which the Trove's collateral ratio meets the 110% minimum: the debt times the minimum ratio, divided by the collateral.
+  tip_debt: |-
+    The LUSD the Trove owes, including the 200 LUSD liquidation reserve and the one-time borrowing fees. Liquity V1 charges no interest.
   tip_debt_in_front: |-
     Troves are redeemed lowest collateral ratio first. This is the debt of every Trove below yours.
   tip_to_minimum: |-
@@ -402,6 +404,17 @@ position_words:
     The history here ends before that event, so the figures show the Trove as last recorded.
   superseded_joins: |-
     The closing event joins the timeline once it is recorded.
+  # ── What an ended life left its owner, on the overview ──
+  kept_net: |-
+    The owner kept {kept} LUSD: what it received less what it repaid.
+  kept_all: |-
+    The owner kept the {kept} LUSD received over the Trove's life.
+  kept_none: |-
+    The owner received and repaid {kept} LUSD over the Trove's life.
+  surplus_claimed_on: |-
+    {surplus} ETH was left over, and the owner claimed it on {claimed}.
+  surplus_claimed: |-
+    {surplus} ETH was left over, and the owner claimed it.
   # ── A life whose ending left ETH for its owner ──
   surplus_waiting: |-
     {surplus} ETH is left over, claimable with claimCollateral() by the wallet that held the Trove.

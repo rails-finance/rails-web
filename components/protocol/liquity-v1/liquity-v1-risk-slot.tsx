@@ -35,6 +35,7 @@ import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquit
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
+import { priceFallText } from "@/lib/shared/price-fall";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 
 /** Whether the read describes an active Trove with debt and a live ratio. */
@@ -57,6 +58,10 @@ export function LiquityV1RiskHeadline({ chain }: { chain: LiquityV1PositionChain
 export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionPanelColumns {
   if (!liquityV1HasRisk(chain)) return [[], []];
   const liqPrice = chain.coll > 0 ? (chain.debt * chain.mcr) / chain.coll : null;
+  // In Recovery Mode a Trove under the total ratio can be liquidated now
+  // (liquity-v1-position-notice.tsx), so no fall is stated.
+  const open = chain.recoveryMode && chain.icr != null && chain.icr < chain.tcr;
+  const fall = liqPrice != null && !open ? priceFallText(chain.price, liqPrice) : null;
   // Headroom to the ACTIVE minimum: 110% normally; while the system is in
   // Recovery Mode a Trove below 150% is at risk, so that becomes the line.
   const activeRatio = chain.recoveryMode ? chain.ccr : chain.mcr;
@@ -120,13 +125,17 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
             {
               id: "liquidates-at",
               label: "Liquidates at",
-              tip: "The ETH price at which this Trove's collateral ratio reaches the 110% minimum: its debt times 110% over its collateral, from the TroveManager's reads at the latest block.",
+              tip: `The ETH price at which this Trove's collateral ratio reaches the 110% minimum: its debt times 110% over its collateral, from the TroveManager's reads at the latest block.${fall ? ` ETH can fall ${fall} before liquidation.` : ""}`,
               value: (
                 <span className="inline-flex items-center gap-1">
                   <TokenChipIcon symbol={COLLATERAL_SYMBOL} address={COLLATERAL_ADDRESS} size={14} filterable={false} />
                   <Prov
                     info={stampServerRead(
-                      liquidationPriceProv({ debt: chain.debt, coll: chain.coll }),
+                      liquidationPriceProv({
+                        debt: chain.debt,
+                        coll: chain.coll,
+                        ...(fall ? { fall: { price: fmtPrice(chain.price), drop: fall } } : {}),
+                      }),
                       serverReadOf(chain),
                     )}
                   >
