@@ -837,8 +837,6 @@ trove_words:
     Liquity V2
   trove_not_found: |-
     Trove not found
-  trove_loading_state: |-
-    Loading current state...
   history_unreadable: |-
     This Trove’s history could not be read.
   history_empty: |-
@@ -952,111 +950,7 @@ trove_words:
   # A {name} is a figure or a linked value the hook draws in its receipt; the rest is the sentence.
   # The bullets sit under the four headings below (rails-ops standards/prose-limits-and-zones.md
   # 3.3) when two or more of them hold two or more bullets; otherwise they stand as one list.
-  heading_holdings: |-
-    Holdings
-  heading_risk: |-
-    Risk
-  heading_rate: |-
-    Rate
-  heading_history: |-
-    History
-  liq_lead: |-
-    Trove {id} was liquidated when its LTV rose above the Max LTV ({max_ltv} for {coll_type}).
-  liq_lifecycle: |-
-    Trove was active for {duration} before liquidation from {range}
-  liq_nft: |-
-    The {nft} representing trove {id} was held by {owner} at the time of liquidation
-  closed_lead_redeemed: |-
-    This trove closed after redemptions cleared its debt, and the owner took back the collateral left and the 0.0375 ETH liquidation reserve.
-  closed_lead_repaid: |-
-    This trove closed with its debt repaid in full, and the owner took back all the collateral and the 0.0375 ETH liquidation reserve.
-  closed_peak_debt: |-
-    This trove reached a maximum debt of {debt} during its lifetime
-  closed_peak_coll: |-
-    The peak collateral was {coll}
-  closed_lifecycle: |-
-    Trove was active for {duration} from {range}
-  open_lead: |-
-    This trove holds {coll} of collateral against {debt} of debt.
-  debt_breakdown: |-
-    The debt includes {interest} of interest accrued since the last event
-  debt_breakdown_shutdown: |-
-    The debt includes {interest} of interest accrued until the branch shut down on {date}
-  debt_breakdown_stopped: |-
-    Interest stopped when the branch shut down on {date}
-  debt_breakdown_fee: |-
-    and {fee} of delegate fees
-  coll_worth: |-
-    The collateral is worth {usd} at the latest {coll_type} price of {price}
-  coll_secures: |-
-    {coll} collateral secures this position
-  ltv_ratio: |-
-    LTV of {ltv} means the debt is worth {multiple}× the collateral
-  liq_runway: |-
-    {coll_type} would need to fall {drop} to {price} before the trove can be liquidated
-  liq_runway_now: |-
-    The {coll_type} price is at or below the liquidation price, so the trove can be liquidated now
-  rate_cost_delegate: |-
-    {delegate} sets the {rate} interest rate and charges a {fee_rate} management fee
-  rate_cost_owner: |-
-    The owner sets the {rate} interest rate, which costs about {interest_year} a year
-  delegate_visit: |-
-    Visit {name} website
-  delegate_fallback: |-
-    Delegate
-  debt_in_front: |-
-    {debt} of debt at the same or lower rate is redeemed before or with this trove
-  queue_share: |-
-    {share} of the {coll_type} redemption queue, {debt} of debt, is redeemed before or with this trove
-  nft_held: |-
-    A transferable {nft} representing trove {id} is held by wallet {owner}
-  nft_word: |-
-    NFT
-  nft_open_title: |-
-    View the NFT on Etherscan
-  counts_both: |-
-    Redeemed against {redemptions} {time_word} across {owner_txs} {tx_word}
-  counts_owner: |-
-    Shaped by {owner_txs} {tx_word}
-  counts_redeemed: |-
-    Redeemed against {redemptions} {time_word}
-  time_one: |-
-    time
-  time_many: |-
-    times
-  owner_tx_one: |-
-    owner transaction
-  owner_tx_many: |-
-    owner transactions
   # ── The explanation's receipts: summary, formula, inputs ──
-  state_live: |-
-    live on-chain read
-  state_indexed: |-
-    indexed
-  input_mgmt_rate: |-
-    mgmt rate
-  prov_accrued: |-
-    Accrued interest — the interest built up on the trove’s debt since its last change.
-  prov_mgmt_fee: |-
-    Accrued delegate fee — the delegate’s management fee built up on the trove’s debt since its last change. It is charged on top of the interest.
-  field_accrued_interest: |-
-    accrued interest
-  field_accrued_fee: |-
-    accrued batch management fee
-  prov_mgmt_rate: |-
-    Delegate management rate — the delegate’s annual fee, charged on top of the interest rate. The delegate sets one rate for every trove in the batch.
-  prov_mgmt_rate_via: |-
-    the batch’s most recent BatchUpdated log: _annualManagementFee
-  prov_redemption_count: |-
-    Redemption count — the number of redemptions that have taken collateral from this trove.
-  prov_redemption_count_via: |-
-    count of the trove’s redemption events
-  prov_owner_tx_count: |-
-    Owner transactions — the number of events in the trove’s history minus its redemptions, which other BOLD holders start.
-  prov_owner_tx_count_formula: |-
-    transaction count − redemption count
-  prov_owner_tx_count_via: |-
-    counts of the trove’s events
   # ── The Trove page's first view: its headings, and
   # the tip each one opens ──
   first_view_tip_protocol: |-

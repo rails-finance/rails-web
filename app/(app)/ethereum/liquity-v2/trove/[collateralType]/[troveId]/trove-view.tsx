@@ -25,7 +25,7 @@ import { troveWords } from "@/lib/liquity/event-templates";
 import { troveChangedHands } from "@/lib/liquity/event-page";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
-import { useTroveFlows } from "@/components/trove/TroveBody";
+import { useTroveFlows } from "@/components/trove/use-trove-flows";
 import { LiquityV2PositionPage } from "@/components/protocol/liquity/position-page";
 import { LiquityPaneMap } from "@/components/protocol/liquity/liquity-pane-map";
 import { TroveFirstView } from "@/components/trove/TroveFirstView";
@@ -94,7 +94,7 @@ import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes through TroveBody, which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes through LiquityV2PositionPage, which hold the receipts scopes";
 
 export interface TroveViewProps {
   collateralType: string;
@@ -484,7 +484,7 @@ export default function TroveView({
       };
     return { state: "loading", load: () => {} };
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
-  // The "Against holding" line's inputs (components/trove/TroveBody.tsx):
+  // The "Against holding" line's inputs (components/trove/use-trove-against-holding.ts):
   // ownership over the whole history, and BOLD's head price where the page
   // reads one; a fixture page reads none, so BOLD stands at its face. Kept
   // stable, so the Trove's replay runs only when they change.
@@ -550,8 +550,7 @@ export default function TroveView({
     [flowReplayed, flowPace.pace],
   );
 
-  // The first view's "Against holding" (the full page's panel reads the
-  // same figure through TroveBody). A fixture page has no live state read:
+  // "Against holding", for the overview and the Flows tab. A fixture page has no live state read:
   // the fixture's state after its last event stands in.
   const fixtureState = useMemo(
     () => (fixture && troveData?.status === "open" ? fixtureTroveState(liquityEvents) : null),

@@ -84,6 +84,9 @@ export interface PaneGlide {
 }
 
 export interface EventPane {
+  /** A picture of the page (the home page's example): the pane stands beside
+   *  the list, the strip docks nowhere and the newest row is the place. */
+  still: boolean;
   glide: () => PaneGlide;
   setGlide: (day: number | null, by: PaneGlide["by"]) => void;
   onGlide: (fn: () => void) => () => void;
@@ -106,7 +109,7 @@ export interface EventPane {
   subscribe: (fn: () => void) => () => void;
 }
 
-function createPane(): EventPane {
+function createPane(still = false): EventPane {
   let state: PaneState = {
     place: "side",
     open: false,
@@ -123,6 +126,7 @@ function createPane(): EventPane {
   let glide: PaneGlide = { day: null, by: "scroll" };
   const gliders = new Set<() => void>();
   return {
+    still,
     glide: () => glide,
     setGlide: (day, by) => {
       if (glide.day === day && glide.by === by) return;
@@ -166,17 +170,18 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
 }
 
 /** Gives the page under it a pane, and says where it stands. */
-export function EventPaneRoot({ children }: { children: ReactNode }) {
-  const [pane] = useState(createPane);
+export function EventPaneRoot({ children, still = false }: { children: ReactNode; still?: boolean }) {
+  const [pane] = useState(() => createPane(still));
   const [on, setOn] = useState(false);
   useLayoutEffect(() => {
+    if (still) return setOn(true);
     const q = window.matchMedia(PANE_QUERY);
     const place = () => pane.set({ place: q.matches ? "side" : "sheet", open: false });
     place();
     setOn(true);
     q.addEventListener("change", place);
     return () => q.removeEventListener("change", place);
-  }, [pane]);
+  }, [pane, still]);
   return <PaneContext.Provider value={on ? pane : null}>{children}</PaneContext.Provider>;
 }
 
@@ -185,7 +190,7 @@ export function EventPaneRoot({ children }: { children: ReactNode }) {
 export function PaneStrip({ children }: { children: ReactNode }) {
   const pane = useEventPane();
   const ref = useRef<HTMLDivElement>(null);
-  const docks = pane != null;
+  const docks = pane != null && !pane.still;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!docks || !el) return;
@@ -259,7 +264,7 @@ export function PaneSplit({
           // The foot sticks to the bottom of the window, under every tab.
           <div className="flex min-w-0 flex-col self-stretch">
             <Pane pane={pane} map={map} activity={activity} />
-            <PaneFoot />
+            {!pane.still && <PaneFoot />}
           </div>
         ) : (
           <Pane pane={pane} map={map} activity={activity} />

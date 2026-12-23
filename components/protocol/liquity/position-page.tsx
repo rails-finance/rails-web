@@ -64,6 +64,11 @@ export interface LiquityV2PositionPageProps {
   flowFocus: FlowFocusValue;
   flowsRead: FlowsRead;
   againstHolding: AgainstHolding | null;
+  /** The whole history, oldest first, where `tl` holds its newest rows alone
+   *  (the home page's example). */
+  history?: readonly BaseActivityEvent[];
+  /** See `PositionParts.still`. */
+  still?: boolean;
   /** The clock the debt owed today accrues to. */
   now: number;
   /** The daily prices were read. */
@@ -93,13 +98,15 @@ export function LiquityV2PositionPage({
   flowFocus,
   flowsRead,
   againstHolding,
+  history,
+  still = false,
   now,
   daily,
 }: LiquityV2PositionPageProps) {
   const closed = trove.status !== "open";
   const collSymbol = trove.collateralType;
   const debtSymbol = trove.assetType || "BOLD";
-  const chrono = tl.sortedEvents;
+  const chrono = history ?? tl.sortedEvents;
 
   // A card's previous event (interest accrued, time since the last), whatever
   // the filters leave.
@@ -116,14 +123,14 @@ export function LiquityV2PositionPage({
   // closed or zombie Trove or a shut-down branch, where a rate change reverts.
   const cooldownWindow = useRateCooldownWindow({
     events: liquityEvents,
-    active: !closed && !trove.isZombie && shutdown == null,
+    active: !still && !closed && !trove.isZombie && shutdown == null,
     positionPath: `/ethereum/liquity-v2/trove/${trove.collateralType}/${trove.id}`,
   });
 
   // One clock for the debt, interest and cost figures: a shut-down branch's
   // accrual stops at the shutdown (ui-jobs 626).
   const accrualNow = liquityAccrualNow(now, shutdown?.at);
-  const economics = computeLiquityEconomics(chrono, {
+  const economics = computeLiquityEconomics([...chrono], {
     currentPrice,
     collateralType: collSymbol,
     surplusClaimed,
@@ -142,6 +149,7 @@ export function LiquityV2PositionPage({
       overview={overview}
       notice={branchNotice}
       focus={flowFocus}
+      still={still}
       map={map}
       activity={redemptions}
       flows={

@@ -901,9 +901,7 @@ function proseSegments(raw) {
 }
 
 function otherFamilies() {
-  const files = discoverGenericCopyFiles(ROOT).filter(
-    (f) => /\.tsx$/.test(f) && !/use-trove-explanation-items/.test(f),
-  );
+  const files = discoverGenericCopyFiles(ROOT).filter((f) => /\.tsx$/.test(f));
   const found = [];
   let units = 0;
   for (const f of files) {

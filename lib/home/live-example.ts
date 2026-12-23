@@ -1,7 +1,7 @@
 // Home hero live example — shared constants + types.
 // ----------------------------------------------------------------------------
-// The hero renders the Trove page's body (components/trove/TroveBody.tsx: the
-// position card, Lifetime flows, the timeline's first rows) fed by a
+// The hero renders the Trove's position page
+// (components/protocol/liquity/position-page.tsx) fed by a
 // server-side fetch of the showcased trove — see live-example-data.ts
 // (SERVER-ONLY loader; this module is the isomorphic half, safe to import from
 // client components).
@@ -71,8 +71,6 @@ export interface LiveExampleData {
   trove: TroveSummary;
   liveState?: TroveStateData;
   prices?: OraclePricesData;
-  debtInFront: number | null;
-  trovesAhead: number | null;
   /** The newest timeline rows as FULL events, oldest first: whole rows, so a
    *  run row counts what the page's counts (live-example-data.ts). */
   rowEvents: BaseActivityEvent[];

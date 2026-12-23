@@ -370,8 +370,6 @@ export function discoverGenericCopyFiles(ROOT) {
       if (/-position-explanation\.tsx$/.test(name)) files.push(path.join(protoDir, entry.name, name));
     }
   }
-  const trovePane = path.join(ROOT, "components", "trove", "use-trove-explanation-items.tsx");
-  if (fs.existsSync(trovePane)) files.push(trovePane);
   return files.sort();
 }
 
