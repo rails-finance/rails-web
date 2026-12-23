@@ -370,7 +370,10 @@ function judge(proto, subject, { bullets, idx }) {
 // believed. With none named the whole roster runs.
 const only = new Set(process.argv.slice(2));
 const selected = only.size ? FIXTURES.filter((f) => only.has(f.proto)) : FIXTURES;
-// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is
+// skipped. The run exits 2, incomplete, only when every selected fixture is
+// paused; one that skipped some takes its verdict from the rest, and its last
+// line names those it did not check.
 const paused = selected.filter((f) => !shownRoute(f.path));
 const subjects = selected.filter((f) => shownRoute(f.path));
 if (paused.length)
@@ -442,6 +445,12 @@ for (const { proto, path, listing } of subjects) {
 
 await browser.close();
 
+/** The run's last line, where paused fixtures were left out. */
+const nameUnchecked = () => {
+  if (paused.length)
+    console.log(`NOT CHECKED: ${paused.map((f) => f.proto).join(", ")} (on a paused chain, PAUSED_CHAINS)`);
+};
+
 // The run-level control. Every denominator assertion above is conditional on
 // finding a bullet, so a run that found none asserted nothing about a
 // denominator — that must not read as a pass.
@@ -450,6 +459,7 @@ if (withBullet === 0) {
     `\nNO EVIDENCE — not one of the ${subjects.length} explorers rendered an operator bullet, ` +
       `so no denominator was ever judged.`,
   );
+  nameUnchecked();
   process.exit(1);
 }
 
@@ -457,4 +467,5 @@ console.log(
   `\n=== SUMMARY ===\nPASS=${pass} FAIL=${fail} across ${subjects.length} fixtures` +
     ` · ${withBullet} rendered an operator bullet (the control)`,
 );
+nameUnchecked();
 process.exit(fail === 0 ? 0 : 1);

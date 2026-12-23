@@ -31,6 +31,7 @@
 //
 //   BASE=http://localhost:3111 node scripts/verify/verify-locale-hydration.mjs
 import { chromium } from "playwright";
+import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -101,14 +102,17 @@ for (const route of SHOWN_ROUTES) {
     const dot = body.match(DOT_GROUPED) ?? [];
     const comma = body.match(COMMA_GROUPED) ?? [];
     if (comma.length) withNumbers += 1;
+    const noPane = drawsPane(route) && !(await standsPane(page));
     const hyd = errs.filter((e) => /#418|#423|hydrat/i.test(e));
-    if (hyd.length || status >= 500 || dot.length) {
+    if (hyd.length || status >= 500 || dot.length || noPane) {
       failed += 1;
       const why = hyd.length
         ? hyd.slice(0, 2).join(" | ")
         : dot.length
           ? `de-grouped figures on the page: ${dot.slice(0, 4).join(", ")}`
-          : "server error";
+          : noPane
+            ? "no pane stands beside the timeline"
+            : "server error";
       console.log(`FAIL  ${route}  [${status}]  ${why}`);
     } else {
       console.log(`PASS  ${route}  [${status}]  ${comma.length} comma-grouped figures, 0 hydration errors`);

@@ -20,6 +20,7 @@
 
 import { axisOptions, closeAxis, openAxis } from "./lib/timeline-pills.mjs";
 import { chromium } from "playwright";
+import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { marketNoteCount } from "./lib/market-notes.mjs";
 
@@ -225,6 +226,7 @@ for (const width of [1280, 390]) {
     .first()
     .waitFor({ state: "attached", timeout: 60000 })
     .catch(() => {});
+  if (drawsPane(URL_GROUP)) check(`8. (${width}) the page stands a pane beside its timeline`, await standsPane(page));
   const lines = card.locator('[data-market-note$="-head"]');
   const n = await lines.count();
   const headRows = await page.locator('[data-market-note$="-head"]').count();

@@ -2308,6 +2308,12 @@ async function checkChanges(page, tag, pg, width) {
   );
   const zoom = ranges.includes("1Y") ? "1Y" : ranges.find((r) => r !== "All");
   if (zoom) {
+    // Beside a pane a zoom keeps the cursor in its window: from the last stop
+    // the window opens at the life's end, with days before it to pan to.
+    if (pane) {
+      await page.locator(PRICE_STRIP).first().press("End");
+      await page.waitForTimeout(700);
+    }
     await page.locator(`${FLOWS} [data-flow-range="${zoom}"]`).first().click();
     await page.waitForTimeout(900);
     const z = await read();
@@ -2729,18 +2735,43 @@ async function checkShareLine(page, tag) {
   await sl.focus();
   await page.keyboard.press("End");
   await page.waitForTimeout(250);
-  const end = await page.$eval("[data-price-heading]", (h) => ({
-    text: h.querySelector("[data-price-readout]")?.textContent ?? "",
-    block: h.querySelector("[data-price-readout]")?.getAttribute("data-price-block") ?? "",
-    toggle: document.querySelector("[data-flow-level-toggle]") != null,
-  }));
+  // In a pane the price is a label on the chart's scale, a figure with no
+  // unit, and the line over the chart names it. The overview states the card's
+  // figures.
+  const pane = await inPane(page);
+  const box = pane ? `${PANE} [data-pane-charts]` : "[data-price-heading]";
+  const priced = pane ? /^\s*(\d+\.\d{6})\s*$/ : /(\d+\.\d{6}) USDS/;
+  const readout = () =>
+    page.$eval(box, (h) => ({
+      text: h.querySelector("[data-price-readout]")?.textContent ?? "",
+      block: h.querySelector("[data-price-readout]")?.getAttribute("data-price-block") ?? "",
+      toggle: document.querySelector("[data-flow-level-toggle]") != null,
+    }));
+  const end = await readout();
+  if (pane)
+    check(
+      `${tag}: the line over the chart names the share price`,
+      (await page
+        .locator(`${PANE} [data-price-lines]`)
+        .first()
+        .innerText()
+        .then((t) => t.trim())
+        .catch(() => "")) === "sUSDS share price",
+    );
   check(`${tag}: the share price has no level`, !end.toggle, JSON.stringify(end));
   check(`${tag}: the share price rests on a block`, /^\d+$/.test(end.block), JSON.stringify(end));
-  const card = await page.$eval('[data-panel-row="share-price"] dd', (d) => d.textContent ?? "").catch(() => "");
-  const held = await page.$eval('[data-card-head="worth"]', (d) => d.textContent ?? "").catch(() => "");
-  const chartV = end.text.match(/(\d+\.\d{6}) USDS/)?.[1];
+  const card = await page
+    .$eval(
+      pane ? '[data-first-view-figure="Share price"]' : '[data-panel-row="share-price"] dd',
+      (d) => d.textContent ?? "",
+    )
+    .catch(() => "");
+  const held = pane
+    ? await page.$eval("[data-first-view-summary]", (d) => d.textContent ?? "")
+    : await page.$eval('[data-card-head="worth"]', (d) => d.textContent ?? "").catch(() => "");
+  const chartV = end.text.match(priced)?.[1];
   const cardV = card.match(/= (\d+\.\d{6}) USDS/)?.[1];
-  if (!held.includes("nothing held"))
+  if (!held.includes(pane ? "This position holds no sUSDS now." : "nothing held"))
     check(
       `${tag}: today's share price is the card's`,
       chartV != null && chartV === cardV,
@@ -2753,15 +2784,15 @@ async function checkShareLine(page, tag) {
       `chart ${end.text}, card ${card}`,
     );
   // A past day: chi at its day's drip block, in the receipt's words.
-  await page.keyboard.press("Home");
-  await page.waitForTimeout(250);
-  const first = await page.$eval("[data-price-heading] [data-price-readout]", (r) => ({
-    text: r.textContent ?? "",
-    block: r.getAttribute("data-price-block") ?? "",
-  }));
+  if (pane) check(`${tag}: Home takes the cursor to the first day`, await keysTo(page, sl, 0));
+  else {
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(250);
+  }
+  const first = await readout();
   check(
     `${tag}: the first day's share price is chi at a drip block`,
-    /USDS/.test(first.text) && /^\d+$/.test(first.block),
+    (pane ? priced : /USDS/).test(first.text) && /^\d+$/.test(first.block),
     JSON.stringify(first),
   );
   const help = await howToRead(page);
@@ -4744,7 +4775,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         continue;
       }
       if (pg.priceOnly) await checkLwKeys(page, tag);
-      else await checkLwSteps(page, tag, width < 640);
+      else await ((await inPane(page)) ? checkPaneSteps : checkLwSteps)(page, tag, width < 640);
       await checkLwClick(page, tag);
       if (width >= 640) await checkLwWheel(page, tag);
       if (pg.health) await checkHealthAlone(page, tag, pg);
