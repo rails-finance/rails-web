@@ -4,8 +4,9 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 
 // Chain arm of the PWN collateral-return read: how an NFT collateral came back
 // to a borrower between an earlier loan's default claim and a new loan
-// (lib/sources/chain/pwn-collateral-transfer.ts). Node runtime. A
-// past span's transfers do not change: an answer is kept a day at the edge.
+// (lib/sources/chain/pwn-collateral-transfer.ts). Node runtime. An
+// answer is kept ten minutes at the edge, as long as the reader keeps one: a
+// span that ends near the head can be read before its last blocks arrive.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
       fromBlock,
       toBlock,
     });
-    return NextResponse.json({ transfers }, { headers: { "Cache-Control": "public, s-maxage=86400" } });
+    return NextResponse.json({ transfers }, { headers: { "Cache-Control": "public, s-maxage=600" } });
   } catch (error) {
     console.error("PWN collateral transfer read failed:", error);
     return NextResponse.json({ error: publicErrorMessage(error, "read failed") }, { status: 500 });

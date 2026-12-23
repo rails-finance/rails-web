@@ -167,11 +167,11 @@ function storedReadAt(s: V4Stored, what: string) {
 
 /** The deployment's price book (ui-jobs 743): the spoke oracle's prices
  *  (Ethereum: `/api/oracle/aave-v4`; Base: stored with each row), and for a
- *  line that map leaves out, its spoke's reserve read (getReservePrice at the
- *  head, its block named). No off-chain price enters. Null until the oracle
+ *  line that map leaves out, the reserve read of the first spoke that lists the
+ *  asset (getReservePrice at the head, its block named). No off-chain price enters. Null until the oracle
  *  read and those reserve reads settle, so no figure moves after it shows.
- *  `reads` false leaves out the reserve reads: a spoke's page reads each of its
- *  reserves for its rows. */
+ *  `reads` false leaves out the reserve reads: a spoke's page prices each row
+ *  from the row's own reserve read, then from the oracle's map alone. */
 export function useV4PriceBook(s: V4Stored | null, reads = true): V4PriceBook | null {
   const eth = s?.d.chain === "ethereum";
   const [oracle, setOracle] = useState<

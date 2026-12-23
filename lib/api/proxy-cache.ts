@@ -33,8 +33,8 @@ export const ROSTER_CACHE_CONTROL = "public, s-maxage=600, stale-while-revalidat
  *  at, with a link to the block (components/shared/aave-market-page.tsx). */
 export const CHAIN_MARKET_CACHE_CONTROL = "public, s-maxage=600, stale-while-revalidate=1800";
 
-/** A head read every reader shares: 30 s at the edge, as long as rails-server
- *  keeps one. For the answer of a read that succeeded; a failed one, a
+/** A head read every reader shares: 30 s at the edge. rails-server keeps one for
+ *  30 s too, so an answer can be a minute old; it names its block. For the answer of a read that succeeded; a failed one, a
  *  `chainStale` stub among them, takes no header. */
 export const HEAD_READ_CACHE_CONTROL = "public, s-maxage=30";
 

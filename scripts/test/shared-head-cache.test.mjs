@@ -13,6 +13,7 @@ const STUBS = {
   "@/lib/sources/chain/aave-v4-position": ["loadAaveV4SpokePositionFromChain"],
   "@/lib/sources/chain/liquity-v2-branch-ccr": ["loadLiquityV2BranchCcr"],
   "@/lib/sources/chain/liquity-fork-shutdown": ["readForkShutdown"],
+  "@/lib/sources/chain/pwn-bundle": ["loadPwnBundleContents"],
 };
 register(
   "data:text/javascript," +
@@ -52,6 +53,13 @@ test("an Aave V4 position at a block is kept, its stub and a head read are not",
   assert.match(await cacheOf("chain/aave-v4/spoke-position", { chainStale: false }, at), /s-maxage=31536000/);
   assert.equal(await cacheOf("chain/aave-v4/spoke-position", { chainStale: true }, at), null);
   assert.equal(await cacheOf("chain/aave-v4/spoke-position", { chainStale: false }, "?wallet=0x1&spoke=main"), null);
+});
+
+test("a PWN bundle is kept a day where every asset's name was read", async () => {
+  const at = "?id=58&block=22000000&address=0x19e3293196aee99bb3080f28b9d3b4ea7f232b8d";
+  const bundle = (...named) => ({ assets: named.map((n) => ({ named: n })) });
+  assert.equal(await cacheOf("chain/pwn/bundle", bundle(true, true), at), "public, s-maxage=86400");
+  assert.equal(await cacheOf("chain/pwn/bundle", bundle(true, false), at), "no-store");
 });
 
 test("Liquity V2's branches are kept 30 s where every branch was read", async () => {
