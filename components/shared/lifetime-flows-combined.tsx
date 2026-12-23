@@ -1190,7 +1190,13 @@ export function CombinedFlows({
   // Protocol activity: its own chart on the chart's time axis, while the
   // charts are shown.
   const placeLine = split ? (
-    <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} after={after?.ts ?? null} steps={steps} />
+    <PlaceLine
+      word={cursorWord}
+      day={cur.live ? null : cursorDay}
+      after={after?.ts ?? null}
+      start={startDay}
+      steps={steps}
+    />
   ) : null;
   const activityNode = model.activity && shown && !priceOnly && (
     <ProtocolActivityChart
@@ -2400,12 +2406,15 @@ function PlaceLine({
   word,
   day,
   after,
+  start,
   steps,
 }: {
   word: string;
   day: number | null;
   /** The moment the Flows tab's figures stand at, where it is an event's. */
   after: number | null;
+  /** The first day drawn. */
+  start: number;
   steps: ReactNode;
 }) {
   const at = useEventPaneState((s) => s.at);
@@ -2413,7 +2422,7 @@ function PlaceLine({
   const seat = useEventPaneState((s) => s.slots.place);
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   const tab = useEventPaneState((s) => s.tab);
-  const said = placeWords(at, tab, day, word, after);
+  const said = placeWords(at, tab, day, word, { after, start });
   const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
     <div
@@ -2432,9 +2441,9 @@ function PlaceLine({
             {time}
           </span>
         )}
-        {said.close && !shut && (
-          <span className="text-rb-500" data-strip-close="">
-            at the day&rsquo;s close
+        {said.note && !shut && (
+          <span className="text-rb-500" data-strip-note="">
+            {said.note}
           </span>
         )}
         {shut && <PlaceCount />}
