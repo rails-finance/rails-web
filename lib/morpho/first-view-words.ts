@@ -29,12 +29,19 @@ export const MORPHO_FIRST_VIEW = {
   ended: {
     repaid:
       "This position on Morpho Blue ({market}) was closed on {ended}, its debt repaid and its collateral withdrawn. The most it held was {coll} and the most it owed was {debt}.",
-    /** Liquidated in part, then closed: the note says what followed. */
+    /** Liquidated in part on a day the page has not read, then closed: the
+     *  note says what followed. */
     closed:
       "This position on Morpho Blue ({market}) was closed on {ended}. The most it held was {coll} and the most it owed was {debt}.",
     liquidated:
       "This position on Morpho Blue ({market}) was liquidated on {ended}. The most it held was {coll} and the most it owed was {debt}.",
   },
+  /** Liquidated in part, then emptied by its owner. */
+  thenClosed: (text: string, sameDay: boolean) =>
+    text.replace(
+      "was closed on {ended}",
+      sameDay ? "was liquidated and then closed on {ended}" : "was liquidated on {liquidated} and closed on {ended}",
+    ),
   /** The live read finds nothing where the index's row is open. */
   empty: "This position on Morpho Blue ({market}) holds nothing at the block this page is read at.",
   /** Open for a supply the live read has not given. */
