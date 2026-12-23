@@ -560,7 +560,7 @@ export default function MorphoPositionView({
         leading: () => (
           <MorphoHeadingMenuRows
             positionId={positionId}
-            marketId={liveView?.marketId ?? marketId}
+            marketId={liveView?.marketId ?? supplyOnly?.marketId ?? marketId}
             loanToken={liveView?.loanToken ?? supplyOnly?.loanToken}
             status={liveView?.status ?? "open"}
             wallet={user}
