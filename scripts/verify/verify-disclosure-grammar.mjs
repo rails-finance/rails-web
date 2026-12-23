@@ -10,11 +10,11 @@
 // no position card, the card menu opened from the position heading's ⋯; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. A Compound V3 account, whose cards open in place: the Lifetime flows
+// chevron. A Compound V2 account, whose cards open in place: the Lifetime flows
 // header's chevron after its heading, no ⋮; the first card's chevron in the
 // row's tools, the number in the number column; the opened card's
 // Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
-// row's right end on the Figures tab. Compound V2: the event ⋮ in the header, a
+// row's right end on the Figures tab. The same account: the event ⋮ in the header, a
 // press on it opening the menu and leaving the card closed, T6 holding the "?"
 // alone, and the position card's price strip, no card chevron and its
 // liquidation stat. Aave V3 on Ethereum, SparkLend, Ebisu and Asymmetry, whose
@@ -55,8 +55,6 @@ const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
 /** The older page, kept behind the parameter: no timeline and no pane. */
 const TROVE_FIRST = `${TROVE}?view=first`;
-/** Cards that open in place. These sections are deleted with the last family that has them. */
-const COMPOUND = "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c";
 /** A Trove whose cards open in place, a run of redemptions among them. On a
  *  paused chain (PAUSED_CHAINS) it serves the paused page. */
 const BASEDOLLAR =
@@ -66,6 +64,7 @@ const ASYMMETRY =
   "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
 const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
+/** Its cards open in place: sections 2, 4 and 5e are deleted with the last family whose do. */
 const COMPOUND_V2 = "/ethereum/compound-v2/0x1a6bae20f70691ce1755a003c4560879b7798910";
 const STORE = "rails-open-cards-v1";
 
@@ -234,9 +233,9 @@ const headerLayout = (card) =>
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. Compound V3: Lifetime flows and the first card, 1280 ──────────
+// ── 2. Compound V2: Lifetime flows and the first card, 1280 ──────────
 {
-  const { ctx, page, errors } = await open(1280, COMPOUND);
+  const { ctx, page, errors } = await open(1280, COMPOUND_V2);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -776,7 +775,7 @@ for (const [name, path, strict] of [
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
 {
-  const { ctx, page, errors } = await open(1280, COMPOUND);
+  const { ctx, page, errors } = await open(1280, COMPOUND_V2);
   await waitHeads(page);
   const { card } = await firstCard(page);
   await card.scrollIntoViewIfNeeded();
@@ -1018,6 +1017,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Compound V3",
     path: "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c",
+    pane: true,
     id: "0x1b24d1761a9ca435f2b63b76ed2f6b7b119c9474b37e2fc2c60e7266b9e55fec-1",
     // Compound's docs' words (ui-jobs 629): the debt side is the borrow balance.
     risk: ["Borrowing capacity used", "Collateral can fall"],

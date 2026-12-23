@@ -669,42 +669,47 @@ export function holds(r: CompoundReplayed, dust: number): boolean {
   return false;
 }
 
-/** The position's rows as the Lifetime flows panel's timeline, in USD. Null
- *  with no rows. */
-export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlowOptions): FlowTimeline | null {
-  if (events.length === 0) return null;
-  const rp = compoundFlowReplay(events, o);
-  const { replayed, roles, base } = rp;
+/** The bars the replayed legs fill. */
+function bucketsOf(rp: CompoundFlowReplay): FlowBucket[] {
   const filled = new Set<string>();
-  for (const r of replayed) for (const l of r.legs) filled.add(l.bucket);
-  const buckets = compoundFlowBuckets(roles, filled);
-  const dust = rp.dust;
-  const collTokens = new Set<string>();
-  for (const r of replayed) for (const t of r.coll.keys()) collTokens.add(t);
+  for (const r of rp.replayed) for (const l of r.legs) filled.add(l.bucket);
+  return compoundFlowBuckets(rp.roles, filled);
+}
 
-  // The base's index on each side, implied by the rows: a balance between two
-  // rows is the earlier balance's principal at the later index, so its
-  // interest over the earlier balance is the index's growth. 1 at the first
-  // row; a balance recorded at a row carries that row's index, and a later
-  // day grows it (FlowTimeline.indexes).
+/** The base's index on each side, implied by the rows: a balance between two
+ *  rows is the earlier balance's principal at the later index, so its
+ *  interest over the earlier balance is the index's growth. 1 at the first
+ *  row; a balance recorded at a row carries that row's index, and a later
+ *  day grows it (FlowTimeline.indexes). */
+function baseIndexes(rp: CompoundFlowReplay): { sIdx: number[]; bIdx: number[] } {
+  const { replayed } = rp;
   const sIdx: number[] = [];
   const bIdx: number[] = [];
-  {
-    let si = 1;
-    let bi = 1;
-    replayed.forEach((r, i) => {
-      const prev = replayed[i - 1];
-      if (prev) {
-        const earned = r.legs.filter((l) => l.bucket === CV3.earned).reduce((a, l) => a + l.amount, 0);
-        const accrued = r.legs.filter((l) => l.bucket === CV3.accrued).reduce((a, l) => a + l.amount, 0);
-        if (prev.base > rp.dust) si *= 1 + earned / prev.base;
-        if (-prev.base > rp.dust) bi *= 1 + accrued / -prev.base;
-      }
-      sIdx.push(si);
-      bIdx.push(bi);
-    });
-  }
-  const flowEvents: FlowEvent[] = replayed.map((r, i) => {
+  let si = 1;
+  let bi = 1;
+  replayed.forEach((r, i) => {
+    const prev = replayed[i - 1];
+    if (prev) {
+      const earned = r.legs.filter((l) => l.bucket === CV3.earned).reduce((a, l) => a + l.amount, 0);
+      const accrued = r.legs.filter((l) => l.bucket === CV3.accrued).reduce((a, l) => a + l.amount, 0);
+      if (prev.base > rp.dust) si *= 1 + earned / prev.base;
+      if (-prev.base > rp.dust) bi *= 1 + accrued / -prev.base;
+    }
+    sIdx.push(si);
+    bIdx.push(bi);
+  });
+  return { sIdx, bIdx };
+}
+
+/** The replayed rows as the timeline's events: each one's legs, balances and
+ *  prices. */
+function flowRows(
+  rp: CompoundFlowReplay,
+  o: CompoundFlowOptions,
+  { sIdx, bIdx }: { sIdx: number[]; bIdx: number[] },
+): FlowEvent[] {
+  const { replayed, base } = rp;
+  return replayed.map((r, i) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (ACCRUAL_KEYS.has(l.bucket)) continue;
@@ -752,6 +757,43 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
       prices,
     };
   });
+}
+
+/** The days the events in `only` fall on and the side each moved: the strip's
+ *  marks under a filter. A row's legs are its difference from the row before,
+ *  so the whole history is replayed and then cut. Its values are not read. */
+export function compoundFlowMarks(
+  rp: CompoundFlowReplay,
+  o: CompoundFlowOptions,
+  only: ReadonlySet<string>,
+): FlowTimeline | null {
+  const left = flowRows(rp, o, baseIndexes(rp)).filter((r) => only.has(r.id));
+  if (left.length === 0) return null;
+  const buckets = bucketsOf(rp);
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: left.length,
+  };
+}
+
+/** The position's rows as the Lifetime flows panel's timeline, in USD. Null
+ *  with no rows. */
+export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlowOptions): FlowTimeline | null {
+  if (events.length === 0) return null;
+  const rp = compoundFlowReplay(events, o);
+  const { replayed, roles, base } = rp;
+  const buckets = bucketsOf(rp);
+  const dust = rp.dust;
+  const collTokens = new Set<string>();
+  for (const r of replayed) for (const t of r.coll.keys()) collTokens.add(t);
+
+  const { sIdx, bIdx } = baseIndexes(rp);
+  const flowEvents = flowRows(rp, o, { sIdx, bIdx });
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,
