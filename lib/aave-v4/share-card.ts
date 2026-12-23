@@ -15,6 +15,7 @@
 // `groupBySpoke` run, just without the price multiply neither of them needs
 // for the token-unit fields.
 
+import { aaveV4LatestLife } from "@/lib/aave-v4/latest-life";
 import { calculateAaveEconomics } from "@/lib/aave-v4/spoke-cards";
 import { scaleChainBalance, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
@@ -54,7 +55,12 @@ function chainAmounts(
 }
 
 export function aaveV4SpokeShareCardModel(
-  tail: { chain: AaveV4SpokePositionChainResponse | null; events: BaseActivityEvent[] | null },
+  tail: {
+    chain: AaveV4SpokePositionChainResponse | null;
+    events: BaseActivityEvent[] | null;
+    /** The spoke's events over its whole life, where the read was a window. */
+    spokeTotalEvents?: number | null;
+  },
   wallet: string,
   // `session` defaults to the Ethereum row; the Base wrapper
   // (`lib/aave-v4-base/share-card.ts`) passes "aave-v4-base" so the card's
@@ -120,12 +126,12 @@ export function aaveV4SpokeShareCardModel(
       stats.push({ label: ratioLabel("pooled"), value: hfLabel(chain.healthFactor) });
     }
   } else {
-    // Outcome is a history fact (matches the live card's `wasLiquidated`,
-    // rails-ops TO-DO-ui-jobs.md item 97, Miles 2026-09-28): any liquidation
-    // on the record wears "Liquidated", whether or not a later owner
-    // transaction is what actually zeroed the position.
-    const everLiquidated = (economics?.reserves ?? []).some((r) => r.liquidationCount > 0);
-    status = everLiquidated ? "Liquidated" : "Closed";
+    // The live card's outcome (`endedLiquidated`): a liquidation in the latest
+    // life, or any on the record where the events do not give the lives.
+    const whole = tail.spokeTotalEvents == null || spokeEvents.length >= tail.spokeTotalEvents;
+    const life = whole ? aaveV4LatestLife(spokeEvents, opts.spokeName) : null;
+    const liquidated = life ? life.liquidations > 0 : (economics?.reserves ?? []).some((r) => r.liquidationCount > 0);
+    status = liquidated ? "Liquidated" : "Closed";
     const topSupply = largest(peakSupplies);
     if (topSupply)
       stats.push({ label: CARD_VOCAB.peakCollateral, value: `${formatCompact(topSupply.amount)} ${topSupply.symbol}` });

@@ -10,6 +10,7 @@
 
 import type { OnchainUsdTotals } from "@/lib/aave-v4/onchain-usd";
 import type { OracleRead } from "@/lib/aave-v4/use-oracle-prices";
+import { aaveV4LatestLife, type AaveV4LatestLife } from "@/lib/aave-v4/latest-life";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import type { Provenance } from "@/components/shared/provenance";
 import { aaveV4UsdReceipt, type AaveV4UsdRow } from "@/lib/aave-v4/usd-receipt";
@@ -262,18 +263,19 @@ export interface AaveSpokeCardInfo {
   }[];
   /** Remaining USD that can be borrowed before HF=1. */
   borrowingPowerUsd: number;
-  /** True when the wallet has ever been liquidated on this spoke. Drives the
-   *  closed card's Outcome ("Liquidated" vs "Closed") and the red liquidation
-   *  indicator alongside it — the position may still be active afterwards,
-   *  but a debt cleared by a seizure marks the outcome regardless of what
-   *  happened next (rails-ops TO-DO-ui-jobs.md item 97, Miles 2026-09-28;
-   *  matches Aave V3's `everLiquidated` rule). */
+  /** True when the wallet has ever been liquidated on this spoke: the red
+   *  liquidation indicator. */
   wasLiquidated: boolean;
+  /** An ended position's outcome is Liquidated: its latest life holds a
+   *  liquidation, or, where `lastLife` is null, any on the record. */
+  endedLiquidated: boolean;
+  /** Its latest life; null where the page holds a window of the history or an
+   *  event states no shares (lib/aave-v4/latest-life.ts). */
+  lastLife: AaveV4LatestLife | null;
   /** True when the life's FINAL event is a liquidation — the position's own
    *  transactions never resumed after the seizure. Distinguishes the closed
    *  explanation's two liquidated tellings ("ended in liquidation" vs "ran
-   *  its course and closed … with liquidation seizures in its record"); it no
-   *  longer decides the Outcome word itself (see `wasLiquidated`). */
+   *  its course and closed … with liquidation seizures in its record"). */
   endedByLiquidation: boolean;
   /** Lifetime count of liquidation events on this spoke (summed across
    *  reserves). Drives the red triangle + count indicator; >0 ⟺ wasLiquidated.
@@ -1024,6 +1026,8 @@ function unpricedHoldingsOf(
 export function buildSpokeCards(
   spokeGroups: SpokeGroup[],
   prices?: Record<string, PriceEntry | number>,
+  /** The groups hold the spokes' whole history. */
+  whole = true,
 ): AaveSpokeCardInfo[] {
   return spokeGroups.map((g) => {
     // Portfolio-wide single-instant high-water marks (computed in
@@ -1109,6 +1113,7 @@ export function buildSpokeCards(
 
     const liquidationCount = g.result.reserves.reduce((n, r) => n + r.liquidationCount, 0);
     const wasLiquidated = liquidationCount > 0;
+    const lastLife = whole ? aaveV4LatestLife(g.events, g.name) : null;
 
     // Collateral-only blended LT on the chain-state basis:
     // Σ(collateralUsd × lt) / Σ(collateralUsd) over collateral-enabled reserves,
@@ -1166,6 +1171,8 @@ export function buildSpokeCards(
       supplyLegs: calcSupplies,
       borrowingPowerUsd: calcResult.borrowCapacityUsd,
       wasLiquidated,
+      endedLiquidated: lastLife ? lastLife.liquidations > 0 : wasLiquidated,
+      lastLife,
       endedByLiquidation: g.result.lastAction === "liquidation",
       liquidationCount,
       supplyBreakdown: computeSupplyBreakdown(calcSupplies),
@@ -1177,9 +1184,11 @@ export function buildAaveV4SpokeCards(
   events: BaseActivityEvent[],
   eventIndexMap: Map<string, number> | undefined,
   prices: Record<string, PriceEntry | number> | undefined,
+  /** `events` hold every spoke's whole history. */
+  whole = true,
 ): AaveSpokeCardInfo[] {
   const groups = groupBySpoke(events, eventIndexMap, prices);
-  return buildSpokeCards(groups, prices);
+  return buildSpokeCards(groups, prices, whole);
 }
 
 export interface LiquidationBuffer {

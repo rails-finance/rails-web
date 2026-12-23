@@ -1,0 +1,104 @@
+// An ended Aave V4 or Dolomite position is told by its latest life, with an
+// earlier life's liquidations in one dated line, in words that hold whether the
+// index's status counts every life or the latest alone. The states are drawn in
+// scripts/test/latest-life.render.mjs.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const { v4, dl } = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/latest-life.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  ),
+);
+const DAY = 86_400;
+const T0 = 1_750_000_000;
+const has = (s, words) => assert.ok(s.says.includes(words), `lacks "${words}": ${s.says}`);
+const lacks = (s, words) => assert.ok(!s.says.includes(words), `has "${words}": ${s.says}`);
+const words = (s, word) => assert.deepEqual([s.word, s.share], [word, word]);
+
+test("Aave V4: liquidated, started again and closed by the owner reads Closed, the liquidation dated", () => {
+  words(v4.reopened, "Closed");
+  assert.deepEqual(v4.reopened.life.earlier, { liquidations: 1, last: T0 + 2 * DAY });
+  has(
+    v4.reopened,
+    "The owner closed this position on the Main spoke, repaying the debt and withdrawing the collateral.",
+  );
+  has(v4.reopened, "It was liquidated on 17 Jun 2025, before it last started from nothing.");
+  lacks(v4.reopened, "Liquidators seized");
+  // The triangle still counts every life.
+  assert.equal(v4.reopened.count, 1);
+  assert.match(v4.reopened.md, /\*\*Status:\*\* Closed/);
+  assert.match(v4.reopened.md, /1 on this spoke \(1 before the position last started from nothing, last on 2025-06-17/);
+  has(v4.twice, "It was liquidated 2 times, last on 27 Jun 2025, before it last started from nothing.");
+});
+
+test("Aave V4: a latest life that never borrowed repaid no debt", () => {
+  has(v4.reopenedSupply, "The owner closed this position on the Main spoke, withdrawing its last supply.");
+  lacks(v4.reopenedSupply, "repaying");
+});
+
+test("Aave V4: a liquidation in the latest life reads Liquidated, whoever withdrew the rest", () => {
+  for (const s of [v4.ended, v4.both, v4.survived]) words(s, "Liquidated");
+  has(v4.ended, "Liquidators seized its collateral once.");
+  lacks(v4.ended, "before it last started");
+  has(v4.both, "Liquidators seized its collateral once since it last started from nothing.");
+  has(v4.both, "It was liquidated on 17 Jun 2025, before it last started from nothing.");
+  assert.equal(v4.survived.life.from, T0);
+});
+
+test("Aave V4: a liquidation the wallet performed is another position's", () => {
+  words(v4.performed, "Closed");
+  assert.equal(v4.performed.life.liquidations, 0);
+});
+
+test("Aave V4: a window of the history, or a row with no shares, keeps the whole record's word", () => {
+  for (const s of [v4.windowed, v4.noShares]) {
+    assert.equal(s.life, null);
+    words(s, "Liquidated");
+    lacks(s, "last started from nothing");
+  }
+});
+
+test("Dolomite: an earlier life's liquidation is one dated line under either served status", () => {
+  for (const s of [dl.before564, dl.after564]) {
+    has(s, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
+    lacks(s, "a liquidator repaid");
+  }
+  has(dl.before564, "This account closed with liquidation in its record");
+  has(dl.after564, "This account ran its course and closed");
+  has(dl.both, "The account was liquidated 1 time since it last started from nothing. On 30 Jun 2025 a liquidator");
+  has(dl.both, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
+  lacks(dl.ended, "last started from nothing");
+  lacks(dl.windowed, "last started from nothing");
+});
+
+test("Dolomite: an open account says it survived only what its present life did", () => {
+  for (const s of [dl.openAgain, dl.notReached]) {
+    has(s, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
+    lacks(s, "remains open");
+    assert.doesNotMatch(s.md, /remains open/);
+  }
+  has(dl.survivor, "The account has been liquidated 1 time and remains open");
+});
+
+test("Dolomite: a trade of one whole balance for another ends no life", () => {
+  assert.deepEqual(dl.tradeLives, [{ from: T0, to: T0 + 2 * DAY, first: 0, last: 3 }]);
+});
+
+test("a liquidation with no block time is told without a date", () => {
+  has(v4.undated, "It was liquidated once, before it last started from nothing.");
+  has(dl.undated, "The account was liquidated once, before it last started from nothing.");
+  for (const s of [v4.undated, dl.undated]) lacks(s, "1970");
+});

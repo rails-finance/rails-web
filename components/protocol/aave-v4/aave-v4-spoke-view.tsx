@@ -321,8 +321,20 @@ function AaveV4SpokePageInner({
     return out;
   }, [oraclePrices]);
   const prices = chainTruthPrices;
+  // The rows are a window of the wallet's; the spoke's are all here where they
+  // reach its own count.
+  const wholeSpoke = useMemo(
+    () =>
+      spokeTotalEvents == null ||
+      events.filter((e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === spokeName).length >=
+        spokeTotalEvents,
+    [spokeTotalEvents, events, spokeName],
+  );
   const spokeGroups = useMemo(() => groupBySpoke(sortedEvents, undefined, prices), [sortedEvents, prices]);
-  const spokeCards = useMemo(() => buildAaveV4SpokeCards(sortedEvents, undefined, prices), [sortedEvents, prices]);
+  const spokeCards = useMemo(
+    () => buildAaveV4SpokeCards(sortedEvents, undefined, prices, wholeSpoke),
+    [sortedEvents, prices, wholeSpoke],
+  );
   // The one card we render (single-spoke breadcrumb). If the URL spoke doesn't
   // exist for this wallet we fall back to "no activity on this spoke" below.
   // When chain-state data is available it overrides the event-derived headline
@@ -345,7 +357,7 @@ function AaveV4SpokePageInner({
           reserves: resolveFallbackCollateral(eventActiveGroup.result.reserves),
         },
       };
-      const built = buildSpokeCards([hardenedGroup], prices)[0] ?? eventActiveCard;
+      const built = buildSpokeCards([hardenedGroup], prices, wholeSpoke)[0] ?? eventActiveCard;
       return { ...built, oracleRead };
     }
     const patched = patchSpokeCardWithChain(eventActiveCard, chainPosition, chainTruthPrices);
@@ -372,7 +384,17 @@ function AaveV4SpokePageInner({
       onchainUsd: computeOnchainUsd(chainPosition, oracleRead),
       oracleRead,
     };
-  }, [eventActiveCard, eventActiveGroup, chainPosition, prices, chainTruthPrices, oracleRead, sortedEvents, spokeName]);
+  }, [
+    eventActiveCard,
+    eventActiveGroup,
+    chainPosition,
+    prices,
+    chainTruthPrices,
+    oracleRead,
+    sortedEvents,
+    spokeName,
+    wholeSpoke,
+  ]);
   const activeGroup = useMemo(() => {
     if (!eventActiveGroup) return undefined;
     if (!chainPosition || chainPosition.chainStale) {

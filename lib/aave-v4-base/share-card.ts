@@ -10,7 +10,11 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { PositionCardModel } from "@/lib/share/position-card";
 
 export function aaveV4BaseSpokeShareCardModel(
-  tail: { chain: AaveV4SpokePositionChainResponse | null; events: BaseActivityEvent[] | null },
+  tail: {
+    chain: AaveV4SpokePositionChainResponse | null;
+    events: BaseActivityEvent[] | null;
+    spokeTotalEvents?: number | null;
+  },
   wallet: string,
   opts: { spokeName: string; market: string },
 ): PositionCardModel | null {
