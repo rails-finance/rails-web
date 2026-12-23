@@ -53,7 +53,7 @@ test("SparkLend: the health factor says it was not read only once the Pool read 
 });
 
 test("SparkLend: a closed account's peak labels say what a peak is", () => {
-  const several = /peaks of different reserves need not coincide/g;
+  const several = /Peaks of different reserves need not coincide/g;
   assert.equal(got.sparkPeaks.html.match(several)?.length, 1, "the side with two assets alone");
   has("sparkPeaks", "The largest balance it reached at any event, interest to then included.");
 });
