@@ -161,8 +161,8 @@ type ServedSplit = NonNullable<NonNullable<LidoLendPositionSummary["borrow"]>["s
 /** The split's tooltip: what each bucket is, and how a lot matures. */
 const SPLIT_TIP = `Collateral that backs borrowing. New collateral is activating until its delay ends, and a supply under the amount that starts activation is held as dust: both protect the position from liquidation and back no borrowing. ${LIDO_MATURING_RULE}`;
 
-/** The split as Rails states it now, where the page has no head read (the
- *  listing, the wallet): the positions route's `activation`. */
+/** The split's active part where the page has no head read: the positions
+ *  route's `activation`. */
 function servedSplitRow(sp: ServedSplit, m: LidoLendMarket, c: LidoLendCoords): PositionPanelRow {
   return {
     id: "collateral-split",

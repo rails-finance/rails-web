@@ -16,10 +16,9 @@
 export const PANE = "[data-event-pane]";
 /** Whether an address opens on the shared page with a pane: a Liquity V2,
  *  Ebisu or Asymmetry Trove, a Liquity V1, Aave V3, SparkLend or Compound V2
- *  account, a
- *  Compound V3 account in one market, a LlamaLend position, a Sky Savings holder, a Lido Lend or
- *  Morpho market
- *  position or a Maker vault on Ethereum.
+ *  account, a Compound V3 account in one market, a LlamaLend position, a Sky
+ *  Savings holder, a Lido Lend or Morpho market position or a Maker vault on
+ *  Ethereum.
  *  An event's address (one card, no pane) and the Aave and Morpho vaults do not. */
 export const drawsPane = (path) => {
   const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
