@@ -1,0 +1,115 @@
+"use client";
+
+// An Alchemist position on Ethereum, on the shared position page: what
+// hooks/useAlchemistPosition.tsx has read, handed to the overview, the notice
+// and the page's parts (position-page.tsx). Base keeps its page as it is
+// (alchemist-position-view.tsx).
+
+import { useMemo } from "react";
+import { useParams } from "next/navigation";
+import {
+  alchemixEnded,
+  AlchemixFirstView,
+  AlchemixHeadingMenuRows,
+} from "@/components/protocol/alchemix/alchemix-first-view";
+import { alchemixNote } from "@/components/protocol/alchemix/alchemix-overview-note";
+import { AlchemixPositionNotice } from "@/components/protocol/alchemix/alchemix-position-notice";
+import { AlchemixPositionPage } from "@/components/protocol/alchemix/position-page";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailMenu } from "@/components/shared/position-card";
+import { useAlchemistPosition, type AlchemistPositionProps } from "@/hooks/useAlchemistPosition";
+import { alchemixLifeOf } from "@/lib/alchemix/life";
+import { linesForChain, v3PositionPath } from "@/lib/alchemix/lines";
+import { alchemixMarketWord } from "@/lib/alchemix/naming";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+
+// check:prov reads this.
+const PROV_EXEMPT =
+  "a page's client half: the overview, the notice and the page's parts hold the receipts scopes its figures draw in";
+
+export function AlchemixPositionView(props: AlchemistPositionProps) {
+  const { deployment, lineKey, tokenId, position, v2History = null } = props;
+  // The event route draws the heading and the event's card in page mode with
+  // the shared column.
+  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const state = useAlchemistPosition(props);
+  const { live, livePending, flows, sym, mytSymbol } = state;
+  const ended = alchemixEnded(position, live);
+  const lifeRead = useMemo(() => alchemixLifeOf(flows.replay, !ended), [flows.replay, ended]);
+  const readAt = live ? Date.parse(live.readAt) / 1000 : NaN;
+  const now = Number.isFinite(readAt) ? readAt : state.alchemistEvents.reduce((t, e) => Math.max(t, e.timestamp), 0);
+  const under =
+    state.flowUnder?.symbol ?? linesForChain(deployment.chainId).find((l) => l.key === lineKey)?.underlying ?? "";
+
+  const noun = POSITION_NOUN.alchemix;
+  const named = { noun, id: tokenId, market: alchemixMarketWord(sym) };
+  const identityText = () => positionTitle("Alchemix", named);
+  const name = positionName(named).text;
+
+  return (
+    <AlchemixPositionPage
+      deployment={deployment}
+      position={position}
+      state={state}
+      ended={ended}
+      onEventPage={onEventPage}
+      heading={
+        <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+          session={deployment.session}
+          wallet={position.owner}
+          owner={{ wallet: position.owner, chain: deployment.chainId }}
+          assets={state.priceAssets}
+          priceReason={state.priceReason}
+          closed={ended}
+          tools={false}
+          {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+        />
+      }
+      overview={
+        <AlchemixFirstView
+          position={position}
+          live={live}
+          livePending={livePending}
+          card={state.cardSlots}
+          life={lifeRead.life}
+          mytSymbol={mytSymbol}
+          underlyingSymbol={under}
+          now={now}
+          priceAssets={state.priceAssets}
+          priceReason={state.priceReason}
+          note={alchemixNote({ state, deployment, lifeRead, ended, v2History })}
+          menu={
+            <DetailMenu
+              pill={{ noun }}
+              menu={{
+                leading: () => (
+                  <AlchemixHeadingMenuRows
+                    position={position}
+                    live={live}
+                    life={lifeRead.life}
+                    pagePath={v3PositionPath(deployment, lineKey, tokenId)}
+                    identityText={identityText}
+                    name={name}
+                  />
+                ),
+                exports: { off: "No exports on this card yet.", standard: "S57" },
+              }}
+              identityText={identityText}
+              name={name}
+            />
+          }
+        />
+      }
+      positionNotice={
+        <AlchemixPositionNotice
+          live={live}
+          livePending={livePending}
+          refusedReason={position.refusedReason}
+          coords={state.coords}
+        />
+      }
+    />
+  );
+}

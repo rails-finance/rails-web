@@ -87,6 +87,11 @@ const MOVED = {
     component: "CompoundV3PositionPage",
     fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/alchemix/[lineKey]/[tokenId]": {
+    file: "components/protocol/alchemix/position-page.tsx",
+    component: "AlchemixPositionPage",
+    fixture: "/ethereum/alchemix/eth-alusd/99999901?fixture=sample",
+  },
   "ethereum/llamalend/[controller]/[user]": {
     file: "components/protocol/llamalend/position-page.tsx",
     component: "LlamalendPositionPage",
@@ -109,7 +114,6 @@ const MOVED = {
 const NOT_YET = [
   "ethereum/aave-v3/vaults/[vault]/[holder]",
   "ethereum/aave-v4/spoke/[spoke]/[wallet]",
-  "ethereum/alchemix/[lineKey]/[tokenId]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",

@@ -23,13 +23,18 @@ import { eventCardModel } from "@/lib/share/event-model";
 import { eventImage } from "@/lib/share/event-image";
 import { alchemixEventPageDescription } from "@/lib/alchemix/explorer";
 import { alchemixEventSentence } from "@/lib/alchemix/event-sentence";
+import { AlchemixPositionView } from "@/components/protocol/alchemix/position-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { alchemixPageFixturePath, readAlchemixPageFixture } from "@/lib/alchemix/position-page-fixture";
 import { AlchemistPositionView } from "@/components/protocol/alchemix/alchemist-position-view";
 import { isLineOnChain, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { loadAlchemistPositionTail, loadAlchemistLiveState } from "@/lib/alchemix/position-page-data";
 import { alchemixShareCardModel } from "@/lib/alchemix/share-card";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { loadAlchemixV2Position } from "@/lib/alchemix/v2-page-data";
-import type { AlchemixV2History } from "@/components/protocol/alchemix/alchemist-position-view";
+import type { AlchemixV2History } from "@/hooks/useAlchemistPosition";
 import { ALCHEMIX_TOKEN_ID } from "@/lib/sources/api/alchemix-position-backend";
 
 export interface AlchemixPositionParams {
@@ -37,19 +42,26 @@ export interface AlchemixPositionParams {
   tokenId: string;
 }
 
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
 export async function alchemixPositionMetadata(
   deployment: AlchemixDeployment,
   { lineKey, tokenId }: AlchemixPositionParams,
+  fixture?: string | string[],
 ): Promise<Metadata> {
-  // The page's own cached read, so the title costs no second request.
-  const tail = await loadAlchemistPositionTail(deployment.chainId, lineKey, tokenId);
+  // The page's own cached read, so the title costs no second request. A
+  // fixture page reads nothing live, for its title either.
+  const file = alchemixPageFixturePath(one(fixture), process.env, process.cwd());
+  const tail = file
+    ? await readAlchemixPageFixture(file, lineKey, tokenId)
+    : await loadAlchemistPositionTail(deployment.chainId, lineKey, tokenId);
   return positionMetadata({
     session: deployment.session,
     subject: tokenId,
     // "Alchemix alUSD Position 1221": the naming ruling (lib/alchemix/naming.ts)
     // in the house title's capitalisation. The line key stands in only when
     // the read failed.
-    market: alchemixMarketWord(tail.position?.syntheticSymbol ?? lineKey),
+    market: alchemixMarketWord(tail?.position?.syntheticSymbol ?? lineKey),
     canonicalPath: `${deployment.basePath}/${lineKey}/${tokenId}`,
     // This route carries its own opengraph-image; the static per-explorer PNG
     // stays its fallback.
@@ -60,11 +72,47 @@ export async function alchemixPositionMetadata(
 export async function AlchemixPositionPage({
   deployment,
   params,
+  fixture: fixtureParam,
 }: {
   deployment: AlchemixDeployment;
   params: AlchemixPositionParams;
+  /** `?fixture=<name>`: on a preview or in local dev, the page's reads from
+   *  scripts/fixtures/alchemix-position-page. A fixture made for another
+   *  position is a 404: a fixture page never falls through to live reads. */
+  fixture?: string | string[];
 }) {
   const { lineKey, tokenId } = params;
+  const fixtureName = one(fixtureParam);
+  const fixtureFile = alchemixPageFixturePath(fixtureName, process.env, process.cwd());
+  if (fixtureFile && fixtureName) {
+    const f = await readAlchemixPageFixture(fixtureFile, lineKey, tokenId);
+    if (!f) notFound();
+    const at = fixtureReadOf(f);
+    return (
+      <PageFixtureProvider value={{ name: fixtureName }}>
+        <PositionReadProvider
+          focus={{ source: alchemistFocusSource(deployment, f.position, f.live) }}
+          key={`${lineKey}:${tokenId}`}
+          read={(f.live ? chainRead(f.live.asOfBlock, f.live.readAt) : null) ?? (at && { kind: "index", ...at })}
+        >
+          <AlchemixPositionView
+            key={`${lineKey}:${tokenId}`}
+            deployment={deployment}
+            lineKey={lineKey}
+            tokenId={tokenId}
+            position={f.position}
+            events={f.events}
+            totalEvents={null}
+            lineScopedNote={null}
+            lineEventWindow={f.lineEventWindow}
+            initialLiveState={f.live}
+            v2History={f.v2History}
+            fixtureBound={f.bound}
+          />
+        </PositionReadProvider>
+      </PageFixtureProvider>
+    );
+  }
   const tail = await loadAlchemistPositionTail(deployment.chainId, lineKey, tokenId);
   // Only an ANSWERED backend with no such position reaches this. A read that
   // failed leaves `missing` false, and the page renders what it has.
@@ -89,13 +137,16 @@ export async function AlchemixPositionPage({
   // would sit past a cut the page has not drawn.
   const v2History = await loadV2History(deployment, tail.position.v2Predecessors ?? [], !tail.hasMore);
 
+  // Base keeps its page as it is while it is paused.
+  const View = deployment.chainId === MAINNET_CHAIN_ID ? AlchemixPositionView : AlchemistPositionView;
+
   return (
     <PositionReadProvider
       focus={{ source: alchemistFocusSource(deployment, tail.position, live) }}
       key={`${lineKey}:${tokenId}`}
       read={read}
     >
-      <AlchemistPositionView
+      <View
         // Keyed on the position so a client-side move to another one remounts
         // with the new server tail as its initial state.
         key={`${lineKey}:${tokenId}`}
@@ -146,18 +197,23 @@ export interface AlchemixEventParams extends AlchemixPositionParams {
 export async function alchemixEventMetadata(
   deployment: AlchemixDeployment,
   { lineKey, tokenId, eventId }: AlchemixEventParams,
+  fixture?: string | string[],
 ): Promise<Metadata> {
   const decoded = decodeEventId(eventId);
-  const tail = await loadAlchemistPositionTail(deployment.chainId, lineKey, tokenId);
-  const event = tail.events?.find((e) => e.id === decoded) ?? null;
-  const sym = tail.position?.syntheticSymbol ?? lineKey;
+  // A fixture page reads nothing live, for its title either.
+  const file = alchemixPageFixturePath(one(fixture), process.env, process.cwd());
+  const tail = file
+    ? await readAlchemixPageFixture(file, lineKey, tokenId)
+    : await loadAlchemistPositionTail(deployment.chainId, lineKey, tokenId);
+  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
+  const sym = tail?.position?.syntheticSymbol ?? lineKey;
   return eventMetadata({
     session: deployment.session,
     subject: tokenId,
     market: alchemixMarketWord(sym),
     canonicalPath: `${deployment.basePath}/${lineKey}/${tokenId}/event/${encodeURIComponent(decoded)}`,
     event:
-      event && tail.events
+      event && tail?.events
         ? {
             actionLabel: alchemixEventSentence(event, tail.events, {
               mytSymbol: tail.position?.figures.collateral?.mytSymbol,
