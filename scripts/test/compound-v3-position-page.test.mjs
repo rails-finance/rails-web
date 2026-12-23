@@ -147,7 +147,9 @@ test("the Comet read's wait ends on a stale answer, on none and on a failure, an
 });
 
 test("the price list names the base once, after the collateral, though both sides held it", () => {
-  const symbols = flowPriceSeries(compoundFlowTimeline(replay, opts)).map((s) => s.asset.symbol);
+  const symbols = flowPriceSeries(compoundFlowTimeline(rows, { ...opts, dailyPrices: sample.prices.daily })).map(
+    (s) => s.asset.symbol,
+  );
   assert.equal(symbols.filter((s) => s === base.symbol).length, 1);
   assert.equal(symbols.at(-1), base.symbol);
   assert.equal(symbols.length, 4);
