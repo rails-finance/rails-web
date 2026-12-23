@@ -5,13 +5,12 @@
 // an auction handed back, put into the emptied vault and taken out again, is
 // the end of the life the liquidation closed.
 
+import { MAKER_STATUS_DUST } from "@/lib/makerdao/asset-catalog";
 import { MK, type MakerReplayed } from "@/lib/makerdao/flows";
 import type { Provenance } from "@/components/shared/provenance";
 import { lastLife } from "@/lib/shared/last-life";
 
 const DUST = 1e-9;
-/** Collateral too small to be a balance left in the vault. */
-const TRACE = 1e-6;
 
 export interface MakerLife {
   /** Unix seconds of the row that filled the vault. */
@@ -34,7 +33,7 @@ const sum = (rows: readonly MakerReplayed[], bucket: string) =>
  *  and nothing else. */
 const onlyReturned = (life: readonly MakerReplayed[]) =>
   life[0].ev.returned &&
-  life[life.length - 1].ev.inkAfter < TRACE &&
+  life[life.length - 1].ev.inkAfter <= MAKER_STATUS_DUST &&
   life.every((r) => r.ev.debtAfter <= DUST && (r.ev.returned || r.ev.dink <= 0));
 
 export function makerLife(replayed: readonly MakerReplayed[]): MakerLife | null {
