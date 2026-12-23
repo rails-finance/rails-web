@@ -168,7 +168,15 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     ...(life?.to != null ? { endedAt: life.to } : {}),
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
-        liquidated ? W.ended.liquidated : borrowedAtPeak ? W.ended.closed : W.ended.closedNoDebt,
+        life?.reopened
+          ? liquidated
+            ? W.ended.liquidatedLast
+            : W.ended.closedLast
+          : liquidated
+            ? W.ended.liquidated
+            : borrowedAtPeak
+              ? W.ended.closed
+              : W.ended.closedNoDebt,
         { market: v.marketLabel, ended: ended ?? "—", coll, debt },
         "the Compound V3 overview's summary",
       ),
@@ -189,6 +197,9 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
         slots && {
           ...slots,
           outcome,
+          // The peaks are the whole history's (the index's): an account that
+          // emptied and filled again names none.
+          ...(slots.outcome && life?.reopened ? { headlines: [] } : {}),
           ...(lending
             ? {
                 summary: fillNodes(

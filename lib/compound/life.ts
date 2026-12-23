@@ -26,6 +26,9 @@ export interface CompoundLife {
   seized: { token: string; symbol: string; amount: number }[];
   cleared: number;
   absorbs: number;
+  /** A row before the life left the account holding something: it emptied
+   *  and filled again. */
+  reopened: boolean;
 }
 
 const sum = (rows: readonly CompoundReplayed[], bucket: string) =>
@@ -33,7 +36,8 @@ const sum = (rows: readonly CompoundReplayed[], bucket: string) =>
 
 export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
   const { replayed, dust } = replay;
-  const span = lastLife(replayed, (r) => Math.abs(r.base) > dust || [...r.coll.values()].some((c) => c > 0));
+  const holds = (r: CompoundReplayed) => Math.abs(r.base) > dust || [...r.coll.values()].some((c) => c > 0);
+  const span = lastLife(replayed, holds);
   if (!span) return null;
   const life = replayed.slice(span.start, span.end + 1);
   const stated = life.every((r) => !r.ev.baseUnsettled);
@@ -55,6 +59,7 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
     seized: [...seized.values()],
     cleared: sum(life, CV3.cleared),
     absorbs: life.filter((r) => r.ev.kind === "absorb_debt").length,
+    reopened: replayed.slice(0, span.start).some(holds),
   };
 }
 
