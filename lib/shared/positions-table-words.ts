@@ -32,3 +32,6 @@ export const STORED_VALUE_WORDS = {
   title: "Valued when this listing last refreshed.",
   missing: "No price when this listing last refreshed.",
 } as const;
+
+/** The tag on a position the searched wallet held and sent to the owner shown. */
+export const MOVED_ON = "Moved on";

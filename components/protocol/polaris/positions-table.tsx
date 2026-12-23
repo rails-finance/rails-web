@@ -5,7 +5,7 @@ import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import { MOVED_ON, NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
 const held = (token: { symbol: string; address: string }, amount: number): HeldAsset[] =>
   amount > 0 ? [{ symbol: token.symbol, address: token.address, amount }] : [];
@@ -13,7 +13,7 @@ const held = (token: { symbol: string; address: string }, amount: number): HeldA
 export const POLARIS_POSITIONS_TABLE: PositionsTableParts<PolarisPositionSummary> = {
   caption: "Polaris positions",
   owner: (p) => p.owner || null,
-  tags: (p) => [p.stableSymbol, `ID ${p.cdpId}`],
+  tags: (p) => [p.stableSymbol, `ID ${p.cdpId}`, p.formerHold && MOVED_ON],
   sides: [
     {
       label: CARD_VOCAB.collateral,
