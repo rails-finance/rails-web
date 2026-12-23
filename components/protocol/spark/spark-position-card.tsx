@@ -54,7 +54,7 @@ import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { noFigureWords } from "@/lib/aave-family/liquidation-read";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
-import { sparkPositionModal } from "@/lib/spark/event-templates";
+import { positionText, sparkPositionModal } from "@/lib/spark/event-templates";
 import { formatUsd } from "@/lib/shared/format-event";
 import { fmtLiqPrice, hfLabelV4 } from "@/lib/aave-v4/format";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
@@ -488,12 +488,15 @@ export function useSparkCardSlots({
             )}
           </span>
         );
-      return assetsHead(
-        side === "debt" ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied,
-        reserves.map((r) => ({ symbol: r.symbol, address: r.address })),
-        panel,
-        figure,
-      );
+      return {
+        labelTip: detail ? positionText(reserves.length > 1 ? "peak_several" : "peak_one") : undefined,
+        ...assetsHead(
+          side === "debt" ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied,
+          reserves.map((r) => ({ symbol: r.symbol, address: r.address })),
+          panel,
+          figure,
+        ),
+      };
     };
     heads = withPeaks(
       [
@@ -596,13 +599,14 @@ export function useSparkCardSlots({
     // The live health factor: the position page's chain read. Absent on every
     // listing (0018); pending while the page's read is out.
     if (!v.chainHfStale || v.hfRead) {
+      const reading = v.chainHfStale && v.hfRead === "reading";
       const noDebtRead = !v.chainHfStale && v.healthFactor == null && v.borrows.length > 0;
       heads.push({
         id: "health-factor",
         label: ratioLabel("pooled"),
         labelTip: HF_TIP,
-        pending: v.chainHfStale && v.hfRead === "reading",
-        value: v.chainHfStale ? (
+        pending: reading,
+        value: reading ? null : v.chainHfStale ? (
           <span className="text-sm font-normal text-rb-400" data-spark-hf={v.hfRead}>
             not read, reload to try again
           </span>

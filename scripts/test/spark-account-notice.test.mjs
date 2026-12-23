@@ -200,10 +200,16 @@ test("past the line the warning leads and the loan-to-value closes it", async ()
   );
 });
 
-test("an account that owes nothing states no loan-to-value", async () => {
+test("an account that owes nothing says it cannot be liquidated, and no loan-to-value", async () => {
   const { chain, view } = await pageProps(derivedAt(1.37));
   const none = { ...view, borrows: [], healthFactor: null };
-  assert.equal(notice({ chain: { ...chain, totalDebtUsd: 0, healthFactor: null }, view: none }), "");
+  assert.equal(
+    text(notice({ chain: { ...chain, totalDebtUsd: 0, healthFactor: null }, view: none })),
+    "This account owes nothing, so it has no health factor and cannot be liquidated.",
+  );
+  // Out or failed, the read has not shown the account to be free of debt.
+  assert.equal(notice({ chain: null, view: { ...none, hfRead: "reading" } }), "");
+  assert.doesNotMatch(text(notice({ chain: null, view: { ...none, hfRead: "unread" } })), /cannot be liquidated/);
 });
 
 test("a Max LTV of 0 says nothing more can be borrowed", async () => {

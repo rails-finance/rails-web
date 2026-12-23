@@ -305,6 +305,22 @@ process.stdout.write(
     sparkLive: spark(sparkView(), sparkChain),
     // The Pool read is out: the health factor waits, the glance dims.
     sparkReading: spark(sparkView({ chainHfStale: true, hfRead: "reading", healthFactor: null }), null),
+    // The Pool read failed or came back stale: the page passes no chain.
+    sparkUnread: spark(sparkView({ chainHfStale: true, hfRead: "unread", healthFactor: null }), null, null, {
+      captions: null,
+    }),
+    // Closed, with two supplies at their peaks and one debt.
+    sparkPeaks: spark(
+      sparkView({
+        status: "closed",
+        supplies: [],
+        borrows: [],
+        healthFactor: null,
+        chainHfStale: true,
+        peakSupplies: [reserve("WETH", WETH, 18, 12), reserve("USDC", USDC, 6, 2500)],
+      }),
+      null,
+    ),
     // No debt: the debt side and the debt's figures drop out.
     sparkNoDebt: spark(sparkView({ borrows: [], healthFactor: null }), {
       ...sparkChain,

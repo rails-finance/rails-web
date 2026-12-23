@@ -355,6 +355,13 @@ position_words:
     The account was not read from the Pool. Reload to try again.
   no_debt_read: |-
     The Pool reads no debt at block {block}; the balances shown predate the account's latest events.
+  no_debt: |-
+    This account owes nothing, so it has no health factor and cannot be liquidated.
+  # The tip on a closed account's "Peak supplied" and "Peak debt".
+  peak_one: |-
+    The largest balance it reached at any event, interest to then included.
+  peak_several: |-
+    Each reserve's peak is the largest balance it reached at any event, interest to then included; peaks of different reserves need not coincide.
   ltv: |-
     Borrowing stands at {ltv} of the collateral's value, against a Max LTV of {max_ltv}.
   ltv_emode: |-
