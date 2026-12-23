@@ -393,18 +393,34 @@ const headerLayout = (card) =>
 }
 
 // ── 3. Liquity V2 at 390, a touch screen: the page and its older first view ──
+// `?view=first` draws the first view on a preview and under `next dev`
+// (lib/shared/position-maps.ts), and the full page on production. A
+// `next start` server on localhost is read as `next dev`, and fails here.
+const host = new URL(BASE).hostname;
+const drawsFirstView =
+  ["localhost", "127.0.0.1", "[::1]", "dev.rails.finance"].includes(host) ||
+  (host.endsWith(".vercel.app") && !["rails-web.vercel.app", "rails-web-onboarding.vercel.app"].includes(host));
 for (const [name, path, ready] of [
   ["first view", TROVE_FIRST, "[data-first-view-headline], [data-first-view-outcome]"],
   ["Trove page", TROVE, "[data-event-id]"],
 ]) {
   const { ctx, page, errors } = await open(390, path, { touch: true });
   check(`390 ${name} reports no hover`, await page.evaluate(() => !matchMedia("(hover: hover)").matches));
-  await page
+  const drawn = await page
     .locator(ready)
     .first()
     .waitFor({ timeout: 120000 })
-    .catch(() => {});
-  // 3a dropped: it read the card rows' chevrons on touch ([data-card-row]
+    .then(() => true)
+    .catch(() => false);
+  if (path === TROVE_FIRST) {
+    if (!drawn && !drawsFirstView) {
+      console.log(`SKIP  3b, 3c. ${name}: not drawn; production opens the full page on ?view=first`);
+      await ctx.close();
+      continue;
+    }
+    check(`3a. ${name}: drawn on ?view=first`, drawn, host);
+  }
+  // The old 3a is dropped: it read the card rows' chevrons on touch ([data-card-row]
   // [data-disc-chev]); 322/330 retired the row toggles.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(`3b. ${name}: no horizontal overflow`, overflow <= 0, `${overflow}px`);
