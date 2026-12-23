@@ -664,18 +664,18 @@ test("Compound V2: a closed account states its last life; one that reopened name
   );
   // The history still being read: the peak, the summary and the figures wait,
   // since a second life would take the peak away.
-  // Two peak headlines, Open for and Interest earned.
-  assert.equal((got.v2ClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
-  assert.match(
-    got.v2ClosedReading.html,
-    /data-first-view-summary=""><span aria-hidden="true"[^>]*><span[^>]*data-skel-bar/,
-  );
+  // Two peak headlines, the summary, Open for and Interest earned.
+  assert.equal((got.v2ClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
+  assert.match(got.v2ClosedReading.html, /data-first-view-summary=""><span class="block" data-first-view-pending="">/);
   lacks("v2ClosedReading", "At its peak");
   // The history not read: "—" with why; a never-borrowed account names no debt.
-  has("v2ClosedUnread", "At its peak it supplied 10.00 10 ETH .");
-  lacks("v2ClosedUnread", "owed");
+  // The read ended without the history: the peaks are "—" (it may have
+  // reopened), the summary names none, and a never-borrowed account names no debt.
+  has("v2ClosedUnread", "This account on Compound V2 was closed on 21 Jan 2026.");
+  lacks("v2ClosedUnread", "At its peak");
   lacks("v2ClosedUnread", "Interest paid");
-  assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 2);
+  // Two peaks, Open for and Interest earned.
+  assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
 });
 
 test("Compound V3: an account an absorb left lending reads open, its note says how the borrowing ended", () => {
@@ -717,7 +717,7 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
 
 test("Compound V3: the history read tells whether a closed account reopened", () => {
   // Still being read: the peaks, the summary and the figures wait.
-  assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
+  assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
   lacks("compoundClosedReading", "At its peak");
   // weth-repaid emptied and started again: no whole-history peak.
   has("compoundReopened", "was closed on 1 Oct 2026, after it last started again from nothing.");
@@ -784,4 +784,15 @@ test("Morpho: a card's ledger cells wait for the flows read and stop when it end
 
 test("cToken lives end when the account empties, however soon it starts again", () => {
   assert.deepEqual(JSON.parse(got.ctokenRestart.text), { hour: 2, block: { from: 600, liquidations: 0, before: 1 } });
+});
+
+test("Compound V3: a closed account whose history read failed names no peak; the rate row is Ethereum's", () => {
+  has("compoundClosedFailed", "This USDC account on Compound V3 was closed on 21 Jan 2026.");
+  lacks("compoundClosedFailed", "At its peak");
+  const lanes = JSON.parse(got.cv3Lanes.text);
+  assert.deepEqual(lanes.compound.out, ["room-to-borrow", "liquidates-on-drop", "borrow-apr", "read-at-block"]);
+  for (const lane of ["compound-base", "compound-v3-arbitrum"]) {
+    assert.deepEqual(lanes[lane].out, ["read-at-block"], lane);
+    assert.ok(!lanes[lane].answered.includes("borrow-apr"), lane);
+  }
 });

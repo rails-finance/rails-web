@@ -36,6 +36,7 @@ const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-
 const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
 const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
 const { CompoundFirstView } = await import("@/components/protocol/compound/compound-first-view");
+const { useCompoundCardSlots } = await import("@/components/protocol/compound/compound-position-card");
 const { rehydrateChainTimelineWire } = await import("@/lib/shared/timeline-wire");
 const { isCompoundEvent } = await import("@/lib/shared/types/event-shape");
 const { marketOf } = await import("@/lib/compound/asset-catalog");
@@ -1132,6 +1133,28 @@ process.stdout.write(
       cv3Replay("usdc-absorbed"),
     ),
     compoundClosedUnread: compound(cv3Ended({}), null, null),
+    compoundClosedFailed: compound(cv3Ended({}), null, null, "failed"),
+    // The card's panel rows on each lane: Ethereum's page reads the rate and
+    // holds the risk rows; Base's draws as before.
+    cv3Lanes: {
+      text: JSON.stringify(
+        Object.fromEntries(
+          ["compound", "compound-base", "compound-v3-arbitrum"].map((session) => {
+            const panel = (live) => {
+              let card;
+              function Probe() {
+                card = useCompoundCardSlots({ v: compoundView(), surface: "detail", live, session, exports: null });
+                return null;
+              }
+              renderToStaticMarkup(h(Probe));
+              return card.panel[1].map((r) => r.id);
+            };
+            return [session, { out: panel(null), answered: panel(compoundLive()) }];
+          }),
+        ),
+      ),
+      html: "",
+    },
     compoundClosedReading: compound(cv3Ended({}), null, null, "reading"),
     // weth-repaid: emptied, then a second life opened and closed on 1 Oct 2026.
     compoundReopened: compound(cv3Ended({}), null, cv3Replay("weth-repaid")),
