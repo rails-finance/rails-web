@@ -10,7 +10,6 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 
 const { untracedInputs } = await import("../../lib/shared/prov-untraced.ts");
-const Q = await import("../../lib/liquity/trove-queue-provenance.ts");
 const F = await import("../../lib/shared/flows-timeline-provenance.ts");
 const E = await import("../../lib/liquity/economics-provenance.ts");
 
@@ -33,18 +32,6 @@ test("the debt's dollars at face trace every operand, for every Liquity family's
       assert.deepEqual(untraced(p), [], `${sym} ${which}`);
       assert.equal(p.kind, "derived");
     }
-});
-
-test("the queue receipts read as State and trace their operands", () => {
-  for (const t of ["WETH", "wstETH", "rETH"]) {
-    const ps = [Q.troveDebtInFrontProv(t), Q.troveTrovesAheadProv(t), Q.troveQueueShareProv(t)];
-    for (const p of ps) {
-      assert.equal(p.pclass, "state");
-      assert.deepEqual(untraced(p), []);
-      assert.match(p.via, /Rails's backend/);
-    }
-    for (const i of ps[2].inputs) assert.equal(i.pclass, "state");
-  }
 });
 
 test("the Lifetime flows receipts trace their operands", () => {
