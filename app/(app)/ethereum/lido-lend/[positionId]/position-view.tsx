@@ -30,6 +30,7 @@ import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
 import { CONTROL_KINDS } from "@/lib/lido-lend/words";
 import { fetchLidoLendHead } from "@/lib/api/fetch-lido-lend-head";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
+import { lidoLendPastLiquidations } from "@/lib/lido-lend/life";
 import { lidoLendLiveSummary } from "@/lib/lido-lend/live-view";
 import { headOraclePriceProv } from "@/lib/lido-lend/provenance";
 import { lidoLendExports } from "@/components/protocol/lido-lend/lido-lend-export-menu";
@@ -235,7 +236,18 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
             live={liveFailed ? undefined : live}
             exports={exports}
             vaultLedger={ledger}
-            explanation={<ProseExplainer items={lidoLendPositionSentences(position, market.label, live, ext, where)} />}
+            explanation={
+              <ProseExplainer
+                items={lidoLendPositionSentences(
+                  position,
+                  market.label,
+                  live,
+                  ext,
+                  where,
+                  lidoLendPastLiquidations(position, flowRows, market),
+                )}
+              />
+            }
           />
         )}
 

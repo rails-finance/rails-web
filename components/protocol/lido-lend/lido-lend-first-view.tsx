@@ -69,13 +69,8 @@ const amount = (n: number, sym: string, info: Provenance) => (
 type Lives = Partial<Record<LidoLendPositionSide, LidoLendSideLife | null>>;
 
 /** The side the overview tells. */
-function sideTold(p: LidoLendPositionSummary, lives: Lives): LidoLendPositionSide {
-  const sides = (["borrow", "lend", "vault"] as const).filter((s) => p[s] != null);
-  const open = sides.find((s) => p[s]!.status === "open");
-  if (open) return open;
-  const ended = (s: LidoLendPositionSide) => lives[s]?.to ?? 0;
-  return sides.reduce((a, s) => (ended(s) > ended(a) ? s : a), sides[0] ?? "borrow");
-}
+const sideTold = (p: LidoLendPositionSummary): LidoLendPositionSide =>
+  (["borrow", "lend", "vault"] as const).find((s) => p[s]?.status === "open") ?? p.lastSide;
 
 /** The card as the overview reads it: a closed side's heads are its latest
  *  life's peaks; what the head read gives an open borrow side is a bar while it is out. */
@@ -299,7 +294,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     const of = (s: LidoLendPositionSide) => (p[s] ? lidoLendSideLife(rows, s, p[s]!.status === "open", m) : null);
     return { borrow: of("borrow"), lend: of("lend"), vault: of("vault") };
   }, [rows, p, m]);
-  const side = sideTold(p, lives);
+  const side = sideTold(p);
   const life = lives[side] ?? null;
   const open = p[side]?.status === "open";
   const status: LidoLendStatus = open ? "open" : (life?.status ?? p[side]?.status ?? p.status);
@@ -381,10 +376,12 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
       if (past) notes.push(W.before(times(past)));
       else if (b?.liquidated) notes.push(W.liquidatedSome);
     }
+    if (!life && !open && status !== "liquidated" && b?.liquidated) notes.push(W.borrowingLiquidatedUndated);
     if (open && pos?.isNextToSettle && !noDebt) notes.push(W.nextToSettle);
   } else {
     const past = rows && lidoLendBorrowLiquidations(rows);
     if (past) notes.push(W.borrowingLiquidated(times(past)));
+    else if (!rows && b?.liquidated) notes.push(W.borrowingLiquidatedUndated);
   }
   if (side !== "lend" && l?.status === "open" && l.supplied) notes.push(W.alsoSupplied(said(l.supplied.n, L)));
   if (side !== "vault" && vault?.status === "open")

@@ -5,6 +5,7 @@
 // vault's shares are not in the read. Relative imports only, so the unit tests
 // read it.
 
+import { lidoLendMarket, WETH_WSTETH_MARKET } from "./deployment";
 import type { HeadAmount, LidoLendHeadResponse } from "./head";
 import type { Amount, LidoLendPositionSummary } from "./rows";
 import { units } from "./view";
@@ -13,7 +14,11 @@ import { units } from "./view";
 export const LIDO_DUST_SHARES = BigInt(1_000_000);
 const ZERO = BigInt(0);
 
-const amountOf = (h: HeadAmount): Amount => ({ raw: h.raw, n: h.n, text: units(BigInt(h.raw), 18) });
+const amountOf = (h: HeadAmount, decimals: number): Amount => ({
+  raw: h.raw,
+  n: h.n,
+  text: units(BigInt(h.raw), decimals),
+});
 
 export function lidoLendLiveSummary(
   p: LidoLendPositionSummary,
@@ -21,6 +26,7 @@ export function lidoLendLiveSummary(
 ): LidoLendPositionSummary {
   const h = live?.position;
   if (!live || !h || live.user !== p.account || live.market.blockNumber < p.lastBlock) return p;
+  const m = lidoLendMarket(p.marketId) ?? WETH_WSTETH_MARKET;
   const headBlock = live.market.blockNumber;
   const b = p.borrow;
   const l = p.lend;
@@ -35,9 +41,9 @@ export function lidoLendLiveSummary(
           // The index's split is of the balances it holds.
           split: null,
           status: "open" as const,
-          collateral: amountOf(h.collateral),
+          collateral: amountOf(h.collateral, m.collateral.decimals),
           borrowShares: h.borrowShares,
-          debt: amountOf(h.debt),
+          debt: amountOf(h.debt, m.loan.decimals),
           headBlock,
         }
       : b;
@@ -47,7 +53,7 @@ export function lidoLendLiveSummary(
           settled: l?.settled ?? false,
           status: "open" as const,
           supplyShares: h.supplyShares,
-          supplied: amountOf(h.supplied),
+          supplied: amountOf(h.supplied, m.loan.decimals),
           headBlock,
         }
       : l;

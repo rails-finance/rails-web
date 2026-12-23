@@ -246,7 +246,41 @@ test("Lido Lend: a closed position states its latest life", () => {
   lacks("lidoUnread", "The most it");
 });
 
-test("Lido Lend: an earlier life's liquidation is the note's, not the status", () => {
+test("Lido Lend: a position whose supply ended last reads by it, its liquidation in the note", () => {
+  has("lidoLentLast", "Outcome Closed");
+  has("lidoLentLast", "The account's borrowing in this market was liquidated on 5 Dec 2026.");
+  has("lidoLentLastUnread", "Outcome Closed");
+  has("lidoLentLastUnread", "The account's borrowing in this market has been liquidated.");
+  // The side with the newest event; the borrow side on a tie.
+  assert.deepEqual(JSON.parse(got.lidoLasts.text), [
+    ["lend", "closed"],
+    ["borrow", "liquidated"],
+    ["borrow", "liquidated"],
+  ]);
+});
+
+test("Lido Lend: the Explanation states a liquidation once", () => {
+  const s = JSON.parse(got.lidoSentences.text);
+  const once = "The account's borrowing in this market was liquidated on 5 Dec 2026.";
+  assert.equal(s.liquidated, "It was liquidated.");
+  assert.equal(s.settled, "It was settled.");
+  assert.equal(s.lentLast, once);
+  assert.equal(s.lentLastUnread, "The account's borrowing in this market has been liquidated.");
+  assert.equal(s.reopened, once);
+  assert.equal(s.twice, "It was liquidated. Before it last opened it was liquidated on 5 Dec 2026.");
+  assert.doesNotMatch(s.never, /liquidated/);
+});
+
+test("Lido Lend: a transfer to oneself starts no life, and an exit settles only what it says it settled", () => {
+  const { selfTransfer, exits } = JSON.parse(got.lidoVaultRows.text);
+  assert.deepEqual(selfTransfer, ["settled", "settled"]);
+  assert.deepEqual(exits, [
+    [false, "closed"],
+    [true, "settled"],
+  ]);
+});
+
+test("Lido Lend: an earlier life's liquidation is told in the note", () => {
   has("lidoLater", "Outcome Closed 22 Apr 2027");
   has("lidoLater", "Before it last opened it was liquidated on 5 Dec 2026.");
   lacks("lidoLater", "Collateral taken");
@@ -260,6 +294,9 @@ test("Lido Lend: a holding the head read finds wins over an index that calls the
   lacks("lidoAhead", "Outcome");
   const said = JSON.parse(got.lidoWords.text);
   assert.deepEqual([said.ahead, said.older, said.unread], ["open", "liquidated", "liquidated"]);
+  assert.equal(said.sameBlock, "open");
+  // Borrow shares at the server's dust line hold nothing; one more is a position.
+  assert.deepEqual(said.dust, ["liquidated", "open"]);
 });
 
 test("Lido Lend: an ended side is worded by its latest life", () => {

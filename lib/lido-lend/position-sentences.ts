@@ -5,6 +5,8 @@
 
 import type { ExternalActorSummary } from "../shared/external-actor";
 import { operatorLead } from "../shared/external-actor";
+import { earlierTimes, type LatestLife } from "../shared/latest-life";
+import { LIDO_LEND_FIRST_VIEW as W } from "./first-view-words";
 import { lidoLendMatured, type LidoLendHeadResponse } from "./head";
 import type { LidoLendPositionSummary } from "./rows";
 import { amountWords, LIDO_MATURED_LINE, timeWords } from "./words";
@@ -19,6 +21,8 @@ export function lidoLendPositionSentences(
   live: LidoLendHeadResponse | null,
   ext: ExternalActorSummary,
   where: string,
+  /** The liquidations its status leaves out (`lidoLendPastLiquidations`). */
+  past: LatestLife["earlier"] | "undated" = null,
 ): string[] {
   const out: string[] = [];
   if (p.isVault)
@@ -68,6 +72,11 @@ export function lidoLendPositionSentences(
     );
   if (p.status === "liquidated") out.push("It was liquidated.");
   if (p.status === "settled") out.push("It was settled.");
+  if (past === "undated") out.push(W.borrowingLiquidatedUndated);
+  else if (past) {
+    const { count, when } = earlierTimes(past);
+    out.push((p.status === "liquidated" ? W.before : W.borrowingLiquidated)(`${count ?? ""}${when}`));
+  }
   // Who acted for the position: Morpho's operator line (lib/shared/external-actor.ts).
   if (ext.external > 0) {
     const lead = ext.actors[0];

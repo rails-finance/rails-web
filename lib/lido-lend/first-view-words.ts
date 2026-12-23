@@ -2,7 +2,7 @@
 // one market, borrowing WETH against wstETH, or supplying WETH directly or
 // through the market's lender vault.
 
-import { MORPHO_TERMS } from "@/lib/morpho/terms";
+import { MORPHO_TERMS } from "../morpho/terms";
 
 type Ended = "liquidated" | "settled" | "closed";
 
@@ -10,7 +10,7 @@ export const LIDO_LEND_FIRST_VIEW = {
   protocolTip:
     "Lido Lend lends WETH against wstETH on a fork of Morpho Blue. Each market has a controller that delays new collateral before it backs borrowing.",
   marketTip: (market: string) =>
-    `This position is in the ${market} market, which has its own rate and ${MORPHO_TERMS.lltv}.`,
+    `This position is in the ${market} market, at the market's rate and ${MORPHO_TERMS.lltv}.`,
   glance: "At a glance",
   glanceTip: "The collateral's value in blue and the debt in green, on one scale, both in WETH.",
   glanceTipLltv: (lltv: string) =>
@@ -77,6 +77,7 @@ export const LIDO_LEND_FIRST_VIEW = {
   before: (when: string) => `Before it last opened it was liquidated ${when}.`,
   /** The account's borrowing, where the overview tells another side. */
   borrowingLiquidated: (when: string) => `The account's borrowing in this market was liquidated ${when}.`,
+  borrowingLiquidatedUndated: "The account's borrowing in this market has been liquidated.",
   settledPart: (n: number, coll: string, debt: string, date: string) =>
     `${n === 1 ? "A lender has" : `Lenders have ${n} times`} settled against it, taking ${coll} for ${debt} of its debt, ${n === 1 ? "" : "last "}on ${date}.`,
   badDebt: (amount: string) => `A liquidation left ${amount} of bad debt, which the market's lenders bore.`,

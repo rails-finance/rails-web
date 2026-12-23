@@ -232,7 +232,10 @@ const { FIXTURE_ACCOUNTS, fixtureHeadRaw, fixturePositions, fixtureTimeline } = 
 const { buildLidoLendTimeline, lidoLendSummary } = await import("@/lib/lido-lend/rows");
 const { lidoLendHead } = await import("@/lib/lido-lend/head");
 const { lidoLendLiveSummary } = await import("@/lib/lido-lend/live-view");
-const { lidoLendSideLife } = await import("@/lib/lido-lend/life");
+const { lidoLendEndedStatus, lidoLendPastLiquidations, lidoLendSettles, lidoLendSideLife } = await import(
+  "@/lib/lido-lend/life"
+);
+const { lidoLendPositionSentences } = await import("@/lib/lido-lend/position-sentences");
 const { WETH_WSTETH_MARKET: LM } = await import("@/lib/lido-lend/deployment");
 const lidoSummary = (who) => lidoLendSummary(fixturePositions({ user: FIXTURE_ACCOUNTS[who] }).rows);
 const lidoRows = (who) =>
@@ -261,6 +264,27 @@ const lido = (who, o = {}) =>
       menu: null,
     }),
   );
+// The liquidated borrower with a supply of theirs that ended `later` blocks on.
+const lidoServed = (who) => fixturePositions({ user: FIXTURE_ACCOUNTS[who] }).rows;
+const lidoLendAfter = (later) => {
+  const [b] = lidoServed("liquidated");
+  const [l] = lidoServed("lender");
+  const last = String(Number(b.last_block) + later);
+  // The lend side is served first: the order must not decide a tie.
+  return lidoLendSummary([
+    { ...l, owner: b.owner, borrower: b.borrower, ssh_raw: "0", supplied_raw: "0", status: "closed", last_block: last },
+    b,
+  ]);
+};
+const lidoSays = (p, rows) =>
+  lidoLendPositionSentences(
+    p,
+    LM.label,
+    null,
+    { total: 0, external: 0, actors: [] },
+    "",
+    lidoLendPastLiquidations(p, rows, LM),
+  ).join(" ");
 const lidoSide = (who, side) => lidoSummary(who)[side];
 // The settled then liquidated account, borrowing once more and closing by its
 // own hand: the second time is the banned account's collateral, in and out.
@@ -303,6 +327,47 @@ const states = {
   }),
   // The index has the position liquidated; the head read finds a new one.
   lidoAhead: lido("liquidated", { live: lidoHead("borrower", "liquidated") }),
+  // Its supply ended after its borrowing was liquidated, with the history and without.
+  lidoLentLast: lido("liquidated", { live: undefined, p: lidoLendAfter(10) }),
+  lidoLentLastUnread: lido("liquidated", { live: undefined, p: lidoLendAfter(10), rows: null }),
+  lidoSentences: say({
+    liquidated: lidoSays(lidoSummary("liquidated"), lidoRows("liquidated")),
+    settled: lidoSays(lidoSummary("depositor"), lidoRows("depositor")),
+    lentLast: lidoSays(lidoLendAfter(10), lidoRows("liquidated")),
+    lentLastUnread: lidoSays(lidoLendAfter(10), null),
+    reopened: lidoSays({ ...lidoSummary("liquidated"), status: "closed" }, lidoTwice),
+    twice: lidoSays(lidoSummary("liquidated"), [...lidoRows("liquidated"), ...lidoAgain(lidoRows("liquidated"))]),
+    never: lidoSays(lidoSummary("banned"), lidoRows("banned")),
+  }),
+  lidoLasts: say([10, 0, -10].map((n) => [lidoLendAfter(n).lastSide, lidoLendAfter(n).status])),
+  lidoVaultRows: (() => {
+    const leg = (log_index, src, vsh_after, detail = null) => ({
+      id: `${log_index}:${src}`,
+      ts: 1_800_000_000 + log_index,
+      block: 26_600_000 + log_index,
+      tx: `0x${log_index}`,
+      owner: FIXTURE_ACCOUNTS.holder,
+      row: { ...lidoRows("holder")[0].row, src, vsh_after, log_index, detail },
+    });
+    const self = [leg(3, "vault_transfer_out", "0"), leg(3, "vault_transfer_in", "20")];
+    const rows = (legs) => [
+      leg(1, "vault_transfer_in", "40"),
+      leg(2, "vault_settle", "20", { collateralSeized: "0" }),
+      ...legs,
+      leg(4, "vault_transfer_out", "0"),
+    ];
+    const word = (legs) => lidoLendSideLife(rows(legs), "vault", false, LM)?.status ?? null;
+    const exit = (sharesSettled) => leg(5, "fallback_exit", "0", { sharesSettled }).row;
+    return say({
+      selfTransfer: [word(self), word([...self].reverse())],
+      exits: ["0", "5"].map((n) => [
+        lidoLendSettles(exit(n)),
+        lidoLendEndedStatus([leg(1, "vault_transfer_in", "5").row, leg(4, "vault_transfer_out", "0").row, exit(n)], {
+          first: 0,
+        }),
+      ]),
+    });
+  })(),
   lidoWords: (() => {
     const life = (who, side, rows = lidoRows(who)) => lidoLendSideLife(rows, side, false, LM)?.status ?? null;
     const p = lidoSummary("liquidated");
@@ -316,6 +381,14 @@ const states = {
       served: Object.fromEntries(Object.keys(FIXTURE_ACCOUNTS).map((who) => [who, lidoSummary(who).status])),
       ahead: lidoLendLiveSummary(p, ahead).status,
       older: lidoLendLiveSummary(p, older).status,
+      sameBlock: lidoLendLiveSummary(p, { ...ahead, market: { ...ahead.market, blockNumber: p.lastBlock } }).status,
+      dust: ["1000000", "1000001"].map(
+        (borrowShares) =>
+          lidoLendLiveSummary(p, {
+            ...ahead,
+            position: { ...ahead.position, collateral: { raw: "0", n: 0 }, supplyShares: "0", borrowShares },
+          }).status,
+      ),
       unread: lidoLendLiveSummary(p, null).status,
     });
   })(),
