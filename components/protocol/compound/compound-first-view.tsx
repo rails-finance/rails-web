@@ -26,6 +26,7 @@ import {
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import {
+  GLANCE_NOT_READ,
   glanceShare,
   type FirstViewFigure,
   type FirstViewGlance,
@@ -71,16 +72,19 @@ const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
  *  unit: the collateral at its price feeds, the borrow balance at the
  *  base's, and the liquidation capacity over the collateral as the mark. */
 function glanceOf(chain: CompoundMarketChainResponse | null): FirstViewGlance {
-  const held = chain?.collateral ?? [];
-  const unpriced = !chain || held.some((c) => !(c.price > 0)) || !(chain.basePrice > 0);
+  if (!chain) return { label: W.glance, tip: W.glanceTip, ...GLANCE_NOT_READ, mark: null };
+  const held = chain.collateral;
+  const unpriced = held.some((c) => !(c.price > 0));
+  // The debt's value is 0 on a base with no price, whatever is borrowed.
+  const owed = BigInt(chain.borrowBalanceRaw) > BigInt(0) && !(chain.basePrice > 0) ? null : chain.debtValue;
   const value = held.reduce((t, c) => t + scaleCompoundChainBalance(c.balanceRaw, c.decimals) * c.price, 0);
   if (unpriced || !(value > 0))
-    return { label: W.glance, tip: W.glanceTip, ...glanceShare(value, chain?.debtValue ?? null, unpriced), mark: null };
+    return { label: W.glance, tip: W.glanceTip, ...glanceShare(unpriced ? null : value, owed), mark: null };
   const mark = Math.min(1, chain.liquidationCapacity / value);
   return {
     label: W.glance,
     tip: held.length === 1 ? W.glanceTipOne(held[0].symbol, pct(mark)) : W.glanceTipMany(pct(mark)),
-    ...glanceShare(value, chain.debtValue),
+    ...glanceShare(value, owed),
     mark,
   };
 }

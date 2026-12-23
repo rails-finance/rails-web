@@ -217,7 +217,7 @@ export function MakerdaoFirstView({
     glance: {
       label: W.glance,
       tip: mat != null ? W.glanceTipMat(pct(mat)) : W.glanceTip,
-      ...glanceShare(collUsd, v.debtDai ?? null),
+      ...glanceShare(v.ink > 0 ? collUsd : 0, v.art > 0 ? (v.debtDai ?? null) : 0),
       mark: mat != null ? 1 / mat : null,
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },

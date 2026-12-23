@@ -155,12 +155,13 @@ const SEVERAL_UNPRICED = {
   supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 5)],
   priceByAddress: { [WETH]: 3000, [DAI]: 1 },
 };
-const aaveOpen = (o) =>
+const POOL_NO_DEBT = { totalDebtUsd: 0, healthFactor: null };
+const aaveOpen = (o, chain = sparkChain) =>
   draw(
     h(AaveV3FirstView, {
       card: { receipts: true, v: sparkView({ market: "core", ...o }), surface: "detail", exports: null },
       market: "core",
-      chain: sparkChain,
+      chain,
       life: null,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
@@ -1069,6 +1070,53 @@ process.stdout.write(
         ],
       }),
     ),
+    // Nothing owed.
+    v2UnpricedNoDebt: v2(v2View({ borrows: [], peakBorrows: [] }), {
+      ...v2Chain,
+      markets: [v2Market("wbtc", "WBTC", 8, 1, 0, null, 0.7, true)],
+      collateralValueUsd: 0,
+      collateralCapacityUsd: 0,
+      debtValueUsd: 0,
+      healthReplica: null,
+    }),
+    mwUnpricedNoDebt: mw(mwView({ borrows: [], peakBorrows: [] }), {
+      ...mwChain,
+      markets: [{ entered: true, supplyUnderlying: 1, borrowUnderlying: 0, priceUsd: null }],
+      debtValueUsd: 0,
+      healthFactor: null,
+    }),
+    compoundUnpricedNoDebt: compound(
+      compoundView({ baseAmount: 0 }),
+      compoundLive({ borrow: 0, collateral: [{ units: 1, price: 0 }] }),
+    ),
+    compoundBaseUnpriced: compound(compoundView(), { ...compoundLive(), basePrice: 0, debtValue: 0 }),
+    makerUnpricedNoDebt: maker(makerView({ priceUsd: null, collateralUsd: null, art: 0, debtDai: 0 })),
+    morphoNoDebt: morpho(morphoView({ borrowed: 0, borrowSharesRaw: "0", currentDebt: null }), {
+      ...morphoLive,
+      borrowSharesRaw: "0",
+      currentDebt: 0,
+      ltv: null,
+      healthFactor: null,
+      healthy: null,
+    }),
+    morphoFailed: morpho(morphoView(), { ...morphoLive, chainStale: true }),
+    // Repaid since the index's row, with an unpriced supply.
+    v2Repaid: v2(v2View(), {
+      ...v2Chain,
+      markets: [v2Market("wbtc", "WBTC", 8, 1, 0, null, 0.7, true)],
+      collateralValueUsd: 0,
+      collateralCapacityUsd: 0,
+      debtValueUsd: 0,
+      healthReplica: null,
+    }),
+    mwRepaid: mw(mwView(), {
+      ...mwChain,
+      markets: [{ entered: true, supplyUnderlying: 1, borrowUnderlying: 0, priceUsd: null }],
+      debtValueUsd: 0,
+      healthFactor: null,
+    }),
+    compoundRepaid: compound(compoundView(), compoundLive({ borrow: 0, collateral: [{ units: 1, price: 0 }] })),
+    morphoRepaid: morpho(morphoView(), { ...morphoLive, currentDebt: 0, ltv: null, healthFactor: null, healthy: null }),
     makerUnpriced: maker(makerView({ priceUsd: null, collateralUsd: null })),
     morphoUnpriced: morpho(morphoView(), { ...morphoLive, ltv: null, healthFactor: null, collateralValue: 0 }),
     v2Reading: v2(v2View(), null),
@@ -1342,6 +1390,14 @@ process.stdout.write(
     sparkUnpriced: spark(sparkView(SEVERAL_UNPRICED), sparkChain),
     aaveUnpriced: aaveOpen(SEVERAL_UNPRICED),
     aavePriced: aaveOpen({}),
+    // The price read failed: the Pool's totals stand.
+    aavePricesFailed: aaveOpen({ ...SEVERAL_UNPRICED, priceByAddress: {} }),
+    aaveUnread: aaveOpen({}, null),
+    aaveUnpricedNoDebt: aaveOpen({ ...SEVERAL_UNPRICED, borrows: [] }, { ...sparkChain, ...POOL_NO_DEBT }),
+    aaveUnpricedDebt: aaveOpen({ priceByAddress: { [WETH]: 3000 } }, { ...sparkChain, totalDebtUsd: 0 }),
+    aaveRepaid: aaveOpen({}, { ...sparkChain, ...POOL_NO_DEBT }),
+    aaveEmptied: aaveOpen({}, { ...sparkChain, ...POOL_NO_DEBT, totalCollateralUsd: 0 }),
+    sparkUnpricedNoDebt: spark(sparkView({ ...SEVERAL_UNPRICED, borrows: [] }), { ...sparkChain, ...POOL_NO_DEBT }),
     sparkSeveral: spark(
       sparkView({
         supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 2), reserve("USDC", USDC, 6, 5000)],

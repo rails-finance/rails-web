@@ -86,8 +86,23 @@ test("a fork's figures hold a bar while its live read is out, and none once it h
   assert.doesNotMatch(got.asymmetryNoDebt.html, /data-first-view-eyeball-unavailable/);
   has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
   has("asymmetryFailedUnpriced", "Costs per year —");
+  assert.match(got.ebisuFailedUnpriced.html, /data-first-view-eyeball-unavailable="">price unavailable</);
   // A shut-down branch has no costs to wait for.
   assert.equal(bars("ebisuWaiting"), 0);
+});
+
+test("Liquity V1's glance waits on its read, then says whether the read or the price is missing", () => {
+  const glance = (name) => {
+    const { html } = got[name];
+    return [
+      /bg-blue-500" data-glance-track/.test(html),
+      /<div class="mt-3[^>]*data-first-view-pending=""/.test(html),
+      html.match(/data-first-view-eyeball-unavailable="">([^<]*)</)?.[1] ?? null,
+    ];
+  };
+  assert.deepEqual(glance("v1Waiting"), [false, true, null]);
+  assert.deepEqual(glance("v1Open"), [false, false, "not read"]);
+  assert.deepEqual(glance("v1Unpriced"), [false, false, "price unavailable"]);
 });
 
 test("a closed Trove: outcome in the glance's place and its peaks", () => {

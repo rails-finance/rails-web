@@ -107,6 +107,7 @@ export function LiquityV1FirstView({
       glance={{
         collUsd: price != null ? v.collateral * price : null,
         debtUsd: v.debt,
+        unread: !live,
         mark: 1 / LIQUITY_V1_MCR,
         limit: `${Math.round(LIQUITY_V1_MCR * 100)}%`,
       }}

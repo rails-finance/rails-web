@@ -63,7 +63,7 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
     flows: { read: flows.read, timeline: flows.timeline },
   });
   const chain = moonwellLiveAnswer(live);
-  const unpriced = chain != null && ctokenUnpriced(chain.markets);
+  const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
   const life = useMemo(() => ctokenLife(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const note = liquidationNote(
@@ -93,7 +93,7 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
                 totalCollateralUsd: chain.collateralValueUsd,
                 totalDebtUsd: chain.debtValueUsd,
                 avgLiquidationThreshold:
-                  !unpriced && chain.collateralValueUsd > 0
+                  !unpriced?.held && chain.collateralValueUsd > 0
                     ? chain.collateralCapacityUsd / chain.collateralValueUsd
                     : 0,
                 blockNumber: chain.blockNumber,

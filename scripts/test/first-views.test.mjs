@@ -867,18 +867,43 @@ test("the glance draws no filled bar while an asset it needs has no price", () =
     "compoundLive",
     "makerUnder",
     "morphoLive",
+    "aavePricesFailed",
   ])
     assert.deepEqual(glance(name), drawn, name);
+  // The card states no debt: no glance, priced or not.
+  for (const name of [
+    "aaveUnpricedNoDebt",
+    "sparkUnpricedNoDebt",
+    "v2Lender",
+    "v2UnpricedNoDebt",
+    "mwUnpricedNoDebt",
+    "compoundUnpricedNoDebt",
+    "makerUnpricedNoDebt",
+    "morphoNoDebt",
+  ]) {
+    assert.doesNotMatch(got[name].html, /data-first-view-eyeball/, name);
+  }
+  // The card still states a debt the live read no longer finds: the first
+  // side whole, priced or not.
+  for (const name of ["aaveRepaid", "v2Repaid", "mwRepaid", "compoundRepaid", "morphoRepaid"]) {
+    assert.deepEqual(glance(name), drawn, name);
+    assert.match(got[name].html, /style="width:0%"/, name);
+  }
+  // And nothing held either: no bar, and nothing is missing.
+  assert.deepEqual(glance("aaveEmptied"), { held: false, owed: false, waits: false, says: null });
+  // The live read failed.
+  for (const name of ["aaveUnread", "v2Failed", "mwFailed", "compoundThrown", "morphoFailed"])
+    assert.deepEqual(glance(name), { held: false, owed: false, waits: false, says: "not read" }, name);
   const unpriced = { held: false, owed: false, waits: false, says: "price unavailable" };
   for (const name of [
     "sparkUnpriced",
     "aaveUnpriced",
     "v2UnpricedSupply",
     "v2UnpricedDebt",
-    "v2Failed",
+    "aaveUnpricedDebt",
     "mwUnpriced",
     "compoundUnpriced",
-    "compoundThrown",
+    "compoundBaseUnpriced",
     "makerUnpriced",
     "morphoUnpriced",
   ])

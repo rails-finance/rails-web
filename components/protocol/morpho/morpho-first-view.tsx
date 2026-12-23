@@ -25,7 +25,12 @@ import {
   morphoSupplyLine,
 } from "@/components/protocol/morpho/morpho-position-explanation";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
-import { glanceShare, type FirstViewFigure, type FirstViewHeadline } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewHeadline,
+} from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -259,10 +264,13 @@ export function MorphoFirstView({
     glance: {
       label: W.glance,
       tip: lltv != null ? W.glanceTipLltv(pct(lltv)) : W.glanceTip,
-      // The market read's LTV is null without a price.
-      ...(chain && chain.ltv == null && !(chain.collateral > 0)
-        ? { share: null }
-        : glanceShare(chain?.ltv != null ? 1 : null, chain?.ltv ?? null)),
+      // The market read's LTV is null without a debt or a price.
+      ...(!chain
+        ? GLANCE_NOT_READ
+        : glanceShare(
+            !(chain.collateral > 0) ? 0 : chain.ltv != null ? 1 : null,
+            chain.currentDebt === 0 ? 0 : chain.ltv,
+          )),
       mark: lltv,
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },

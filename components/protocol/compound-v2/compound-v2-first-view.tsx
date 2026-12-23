@@ -109,7 +109,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
     flows: { read: flows.read, timeline: flows.timeline },
   });
   const chain = compoundV2LiveAnswer(live);
-  const unpriced = chain != null && ctokenUnpriced(chain.markets);
+  const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
   const life = useMemo(() => ctokenLife(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const note = liquidationNote(
@@ -139,7 +139,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
                 totalCollateralUsd: chain.collateralValueUsd,
                 totalDebtUsd: chain.debtValueUsd,
                 avgLiquidationThreshold:
-                  !unpriced && chain.collateralValueUsd > 0
+                  !unpriced?.held && chain.collateralValueUsd > 0
                     ? chain.collateralCapacityUsd / chain.collateralValueUsd
                     : 0,
                 blockNumber: chain.blockNumber,

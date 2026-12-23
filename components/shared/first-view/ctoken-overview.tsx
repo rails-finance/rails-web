@@ -66,12 +66,17 @@ export function ctokenLifeRead(
   };
 }
 
-/** An entered supply or a debt with no oracle price: the read's totals leave
- *  it out. */
-export const ctokenUnpriced = (
+/** The sides with an asset the oracle gives no price, an entered supply or a
+ *  debt: the read's totals leave it out. */
+export function ctokenUnpriced(
   markets: readonly { entered: boolean; supplyUnderlying: number; borrowUnderlying: number; priceUsd: number | null }[],
-): boolean =>
-  markets.some((m) => m.priceUsd == null && ((m.entered && m.supplyUnderlying > 0) || m.borrowUnderlying > 0));
+): { held: boolean; owed: boolean } {
+  const unpriced = markets.filter((m) => m.priceUsd == null);
+  return {
+    held: unpriced.some((m) => m.entered && m.supplyUnderlying > 0),
+    owed: unpriced.some((m) => m.borrowUnderlying > 0),
+  };
+}
 
 /** A closed account's figures from its last life: how long it was open, the
  *  interest it paid and earned, and what liquidations seized. A bar while

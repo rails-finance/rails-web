@@ -332,6 +332,10 @@ process.stdout.write(
     }),
     asymmetryFailedUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0),
     asymmetryNoDebt: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED, debt: 0 }, 0),
+    // Read live, its branch's price missing and not.
+    v1Waiting: v1({}, null, null, null, { riskPending: true }),
+    v1Unpriced: v1({}, null, null, V1_CHAIN, { priceUsd: null }),
+    ebisuFailedUnpriced: fork("ebisu", UNPRICED, 0),
     ebisuWaiting: fork("ebisu", {}, 0, null, { livePending: true }),
     // Every Ebisu branch is shut down (lib/ebisu/asset-catalog.ts).
     ebisuShut: fork("ebisu", {}, 8),

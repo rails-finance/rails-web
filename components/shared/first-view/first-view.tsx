@@ -78,7 +78,7 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
   const { share, mark, pending, unavailable } = glance;
   const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (
-    <div data-first-view-eyeball="">
+    <div data-first-view-eyeball="" data-anatomy="Z1.2">
       <div className="text-sm text-rb-500">
         <Tipped tip={glance.tip} label={glance.label}>
           {glance.label}

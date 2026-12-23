@@ -67,19 +67,18 @@ export interface FirstViewGlance {
   mark: number | null;
 }
 
-/** The glance's share from its two sides' values. `unpriced`: an asset either
- *  side counts has no price, so a total leaves it out. A side with no value
- *  has no share, and neither has a debt against nothing. */
-export function glanceShare(
-  held: number | null,
-  owed: number | null,
-  unpriced = false,
-): Pick<FirstViewGlance, "share" | "unavailable"> {
-  if (unpriced) return { share: null, unavailable: true };
+/** The glance's share from its two sides' values, `null` for a side whose
+ *  total leaves an asset with no price out. With nothing owed the first side
+ *  is whole whatever it is worth; with nothing held there is no share. */
+export function glanceShare(held: number | null, owed: number | null): Pick<FirstViewGlance, "share" | "unavailable"> {
+  if (held === 0) return { share: null };
   if (owed === 0) return { share: 0 };
   if (held == null || owed == null) return { share: null, unavailable: true };
-  return { share: held > 0 ? Math.min(1, Math.max(0, owed / held)) : null };
+  return { share: Math.min(1, Math.max(0, owed / held)) };
 }
+
+/** The glance where the live read its sides come from ended with no answer. */
+export const GLANCE_NOT_READ: Pick<FirstViewGlance, "share" | "unavailable"> = { share: null, unavailable: "not read" };
 
 /** A closed position's outcome, in the glance's place (Miles, 17 Dec 2026):
  *  how it ended, large, and the day under it. The tone is the position

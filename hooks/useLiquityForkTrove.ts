@@ -180,6 +180,7 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
   useEffect(() => {
     // The live figures are an open Trove's.
     if (fixture || !open) return;
+    setChainSettled(false);
     return startLiveRead(() => fetchLiquityForkPosition({ protocol, branch: collateralType, troveId }), {
       answer: setChain,
       settled: () => setChainSettled(true),

@@ -11,6 +11,7 @@
 import type { ReactNode } from "react";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
+  GLANCE_NOT_READ,
   glanceShare,
   firstViewFromCard,
   type FirstViewFigure,
@@ -74,8 +75,15 @@ export interface LiquityFamilyFirstViewProps {
   troveId: string | null;
   shortId?: (id: string) => string;
   /** The glance's sides in USD and the limit's place on the track (1 ÷
-   *  MCR), with the limit as printed for its tip. */
-  glance: { collUsd: number | null; debtUsd: number | null; mark: number | null; limit: string | null };
+   *  MCR), with the limit as printed for its tip. `unread`: the read the
+   *  sides come from is not in. */
+  glance: {
+    collUsd: number | null;
+    debtUsd: number | null;
+    unread?: boolean;
+    mark: number | null;
+    limit: string | null;
+  };
   /** The open Trove's figures, in order. */
   figures: CardFigure[];
   /** How the Trove ended, null while it is open; with its peaks, for the
@@ -126,7 +134,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
       : {
           label: words.glance,
           tip: words.glanceTip(p.glance.mark != null ? p.glance.limit : null),
-          ...glanceShare(p.glance.collUsd, p.glance.debtUsd),
+          ...(p.glance.unread ? GLANCE_NOT_READ : glanceShare(p.glance.collUsd, p.glance.debtUsd)),
           mark: p.glance.mark,
         },
     // The outcome's day is the emptying event's where the history is read.
