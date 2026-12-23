@@ -16,6 +16,7 @@ import { PositionNotice, type NoticeSentence } from "@/components/shared/positio
 import { AmountText } from "@/components/shared/amount-text";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { llamalendLostProv, llamalendSoldProv, positionStateProv } from "@/lib/llamalend/event-provenance";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import { llamalendConvertedProv, llamalendSeizableProv } from "@/lib/llamalend/live-provenance";
 import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 import { formatExact } from "@/lib/utils/format";
@@ -143,7 +144,7 @@ function converting(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): Noti
 function earlier(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): NoticeSentence[] {
   const { priceOracle: price, pUp } = chain;
   if (price == null || pUp == null || price <= pUp) return [];
-  if ((chain.converted ?? 0) > 0)
+  if (llamalendConverted(chain.converted) > 0)
     return [
       {
         id: "still-converted",

@@ -33,8 +33,10 @@ test("LlamaLend: the open overview says what it holds and where the price stands
   has("llOpen", "would have to fall 20% for the AMM to start converting its collateral.");
   has("llOpen", "The orange mark is the debt at which health reaches 0");
   has("llInside", "The price is inside its bands, so the AMM is converting its collateral.");
-  has("llBelow", "The price is below its bands, so the AMM has converted all of its collateral.");
-  has("llBelow", "holds 0 WETH of collateral");
+  has("llBelow", "The price is below its bands.");
+  lacks("llBelow", "so the AMM has converted all");
+  has("llBelow", "all of its WETH converted by the AMM, against ");
+  lacks("llBelow", "0 WETH");
   assert.doesNotMatch(got.llOpen.html, /data-first-view-outcome|data-first-view-note/);
 });
 

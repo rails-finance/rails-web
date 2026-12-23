@@ -178,6 +178,8 @@ test("the history is told from the events, with how much of it the page holds", 
   has("ebisuLiquidated", "It was liquidated on 2 Mar 2026 , which seized 0.08 LBTC of collateral, leaving 0.004 LBTC");
   lacks("ebisuLiquidated", "of interest");
   assert.match(got.ebisuLiquidated.text, /Interest paid Interest paid\.[^—]*—/);
+  // Liquity V1's MCR, named in the glance's tip, is listed under it with its receipt.
+  has("v1Open", "there the Trove can be liquidated. Minimum Collateral Ratio (MCR) 110%.");
   has("v1Redeemed", "It was redeemed 3 times");
   has("v1Redeemed", "It paid 50.00 LUSD of borrowing fees");
   has("v1Redeemed", "It closed on 21 Jan 2026");

@@ -22,7 +22,7 @@ import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
 import { familyLife } from "@/lib/liquity/family-life";
 import type { LiquityV1FlowEvents } from "@/lib/liquity-v1/flows";
-import { peakCollateralProv, peakDebtProv } from "@/lib/liquity-v1/event-provenance";
+import { minimumRatioProv, peakCollateralProv, peakDebtProv } from "@/lib/liquity-v1/event-provenance";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -110,6 +110,7 @@ export function LiquityV1FirstView({
         unread: !live,
         mark: 1 / LIQUITY_V1_MCR,
         limit: `${Math.round(LIQUITY_V1_MCR * 100)}%`,
+        limitInfo: minimumRatioProv(),
       }}
       figures={[
         { id: "collateral-ratio", label: ratioLabel("cdp") },
