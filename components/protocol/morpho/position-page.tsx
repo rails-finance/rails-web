@@ -33,6 +33,8 @@ export interface MorphoPositionPageProps
   positionId: string;
   /** The market and its tokens; null where the index holds no row. */
   market: { label: string; loanSymbol: string; collateralSymbol: string | null } | null;
+  /** The chain shows a supply and no borrowing. */
+  supplyOnly: boolean;
   heading: ReactNode;
   /** The overview, or the position's slot while its read is out. */
   overview: ReactNode;
@@ -46,6 +48,7 @@ export interface MorphoPositionPageProps
 export function MorphoPositionPage({
   positionId,
   market,
+  supplyOnly,
   heading,
   overview,
   onEventPage,
@@ -114,7 +117,9 @@ export function MorphoPositionPage({
               learnMore: morphoFlowsContent("Morpho Blue"),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
-          : undefined
+          : supplyOnly
+            ? { none: "The index lists no events for a supply, so no flows are drawn.", standard: "S70" }
+            : undefined
       }
       around={around}
       timeline={timeline}

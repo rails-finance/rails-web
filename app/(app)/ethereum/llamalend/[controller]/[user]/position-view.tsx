@@ -71,6 +71,7 @@ import { LlamalendFlowsNote, llamalendFlowsContent } from "@/components/protocol
 import { useLlamalendFlows } from "@/hooks/useLlamalendFlows";
 import {
   llamalendLoanMarks,
+  llamalendLastLoan,
   llamalendLoans,
   llamalendNextRowMap,
   llamalendPreviousStatedMap,
@@ -306,6 +307,10 @@ export default function LlamalendPositionView({
     () => (cutoffBlock == null ? llamalendLoans(llamalendEvents) : []),
     [llamalendEvents, cutoffBlock],
   );
+  const lastLoan = useMemo(
+    () => (cutoffBlock == null ? llamalendLastLoan(llamalendEvents, liveView?.status === "open") : null),
+    [llamalendEvents, cutoffBlock, liveView?.status],
+  );
   // Which row opens or closes each loan; read only over the whole history.
   const loanMarks = useMemo(
     () => (cutoffBlock == null ? llamalendLoanMarks(llamalendEvents) : null),
@@ -412,6 +417,7 @@ export default function LlamalendPositionView({
             view: liveView,
             chain,
             events: llamalendEvents,
+            lastLoan,
             history: markdownHistoryScope(historyWindow, llamalendEvents),
             generatedAt: new Date(),
           }),
@@ -512,6 +518,7 @@ export default function LlamalendPositionView({
                         ? { view: liveView, events: llamalendEvents }
                         : null
                     }
+                    lastLoan={lastLoan}
                     lost={lost}
                     sold={soldInBands}
                     factory={liveView.factory ?? null}

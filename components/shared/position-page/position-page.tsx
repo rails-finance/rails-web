@@ -102,8 +102,9 @@ export function PositionPage({
 
   const list = <ChainTruthTimeline {...timeline} still={still} />;
   // A position with no event has nothing to filter, scrub or select: the page
-  // says why in the timeline's place, with no strip and no pane.
-  const empty = timeline.tl.totalCount === 0;
+  // says why in the timeline's place, with no strip and no pane. A picked month
+  // counts its own events, and its controls undo the pick.
+  const empty = timeline.tl.totalCount === 0 && timeline.segments?.month == null;
   return (
     <FlowFocusContext.Provider value={focus}>
       <EventPaneRoot still={still}>
