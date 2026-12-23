@@ -32,6 +32,9 @@ test("the info bar keeps its height when the prices land", async (t) => {
       const seen = {};
       for (const s of states) {
         await page.evaluate(([s, b]) => window.probe.render(s, b), [s, block]);
+        // The icons are refused here: each shows its name, on two lines, until
+        // its letter takes its place.
+        await page.waitForFunction(() => !document.querySelector("[data-first-view-foot] img"));
         seen[s] = await page.evaluate(measure);
       }
       const where = `at ${width}px, ${block ? "with" : "without"} a block`;

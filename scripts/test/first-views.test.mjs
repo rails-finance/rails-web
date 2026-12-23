@@ -1029,8 +1029,8 @@ test("Dolomite: the open overview draws the core's adjusted values against the a
   has("dlLive", "a debt worth 90% of the supplies");
   has("dlLive", "Its margin ratio is 211.63% and its borrow rate is 5.40%");
   has("dlLive", "111.11% (account override)");
-  // The read out: the ratio, the line, the drop and the glance wait; failed, a dash in each.
-  assert.equal((got.dlReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
+  // The read out: the ratio, the line, the drop, the glance and the info bar's prices wait; failed, a dash in each figure.
+  assert.equal((got.dlReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
   assert.doesNotMatch(got.dlFailed.html, /data-first-view-pending/);
   assert.equal((got.dlFailed.text.match(/ —/g) ?? []).length, 3);
   // No debt: no ratio and no glance.
@@ -1112,11 +1112,11 @@ test("Aave V4: the open overview draws the spoke's read, a bar while a read is o
   assert.equal(bars("v4Reading"), 4);
   assert.equal((got.v4Failed.text.match(/ —/g) ?? []).length, 3);
   for (const k of ["v4Failed", "v4PricesFailed", "v4DebtUnpriced", "v4AllFailed"]) assert.equal(bars(k), 0, k);
-  // The prices out: the health factor is the spoke's, the weighed two and the glance wait.
-  assert.equal(bars("v4PricesOut"), 3);
+  // The prices out: the health factor is the spoke's, the weighed two, the glance and the info bar's prices wait.
+  assert.equal(bars("v4PricesOut"), 4);
   has("v4PricesOut", "1.60");
   has("v4PricesOut", "Liquidates at");
-  assert.equal(bars("v4AllOut"), 6);
+  assert.equal(bars("v4AllOut"), 7);
 });
 
 test("Aave V4: a price never decides whether the position is open or owes", () => {

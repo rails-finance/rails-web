@@ -41,7 +41,8 @@ test("LlamaLend: the open overview says what it holds and where the price stands
 });
 
 test("LlamaLend: a bar while the live read is out, a dash where it failed", () => {
-  assert.equal(pending("llReading"), 5);
+  // The info bar's prices wait with the figures, here and on f(x).
+  assert.equal(pending("llReading"), 6);
   assert.equal(pending("llFailed"), 0);
   has("llFailed", "Band state — Bands — Converted —");
   lacks("llFailed", "Its health is");
@@ -121,7 +122,7 @@ test("f(x): the open overview says what it holds and how far the pool's two line
 });
 
 test("f(x): a bar while a read is out, a dash where it failed", () => {
-  assert.equal(pending("fxReading"), 2);
+  assert.equal(pending("fxReading"), 3);
   assert.equal(pending("fxFailed"), 0);
   has("fxFailed", "Rebalances at — Liquidates at —");
   assert.equal(pending("fxClosedOut"), 1);
@@ -179,7 +180,7 @@ test("f(x): an event listed since the sweep states what the position holds", () 
   has("fxFundedPriced", "Its LTV is 40.");
   has("fxFundedPriced", "for a keeper to be able to rebalance it");
   assert.match(got.fxFundedPriced.html, /data-first-view-eyeball/);
-  assert.equal(pending("fxFundedReading"), 4);
+  assert.equal(pending("fxFundedReading"), 5);
 });
 
 test("f(x): figures from an event carry that event's receipts", () => {
