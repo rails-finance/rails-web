@@ -1,6 +1,7 @@
 // What a Liquity V2 fork hands the shared positions table. A row is one Trove,
 // its amounts as of its last event and its collateral at the branch's stored
-// feed price.
+// feed price, where that is under two days old
+// (lib/liquity-fork/stored-price.ts).
 
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
@@ -50,7 +51,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
             t.priceBlock == null
               ? "At the branch's last stored price."
               : `At the branch's price at block ${t.priceBlock.toLocaleString("en-US")}, as last stored.`,
-          missing: "No stored price for this branch.",
+          missing: "No price stored for this branch in the last two days.",
         },
         peak: { label: CARD_VOCAB.peakCollateral, held: (t) => held(t.collateralType, t.peakCollateral) },
       },

@@ -13,6 +13,7 @@
 
 import type { ForkFormerHolder, ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
 import { resolveBranch } from "@/lib/ebisu/asset-catalog";
+import { recentStoredUsd } from "@/lib/liquity-fork/stored-price";
 import type { LiquityForkPriceMap } from "@/lib/sources/chain/liquity-fork-prices";
 import { forkExactAmount } from "@/lib/shared/liquity-fork-ops";
 
@@ -60,7 +61,8 @@ export interface EbisuTroveSummary {
   priceStale: boolean;
   /** collateral × priceUsd. Null when unpriced. */
   collateralUsd: number | null;
-  /** The block of the stored price behind `collateralUsd`, on a stored-values row. */
+  /** The block of the branch's newest stored price, on a stored-values row;
+   *  `collateralUsd` is null where that block is over two days old. */
   priceBlock?: number | null;
   /** collateral × priceUsd ÷ debt — mirrors the contract's ICR formula
    *  (identity verified BigInt-exact). Null when no debt or unpriced. */
@@ -117,15 +119,20 @@ export interface RawEbisuTroveRow {
 /** Shape the listing rows from the rails route's page slice. Filtering, sorting and
  *  pagination already happened server-side — order is preserved. `prices` is the
  *  route's per-branch PriceFeed resolution (keyed by branch key); a branch absent
- *  from it leaves the row unpriced. */
-export function buildEbisuTroveRows(raw: RawEbisuTroveRow[], prices?: LiquityForkPriceMap): EbisuTroveSummary[] {
+ *  from it values the row at its stored price while that is recent, else leaves
+ *  it unpriced. */
+export function buildEbisuTroveRows(
+  raw: RawEbisuTroveRow[],
+  prices?: LiquityForkPriceMap,
+  nowMs: number = Date.now(),
+): EbisuTroveSummary[] {
   return raw.map((r) => {
     const branch = resolveBranch(r.collateralType);
     const p = branch ? prices?.get(branch.key) : undefined;
     const collateral = forkExactAmount(r.collateral.amountRaw, branch?.decimals ?? 18, r.collateral.amount);
     const debt = forkExactAmount(r.debt.currentRaw, 18, r.debt.current);
     const collateralUsd =
-      collateral > 0 ? (p != null ? collateral * p.priceUsd : (r.collateral.storedValueUsd ?? null)) : null;
+      collateral > 0 ? (p != null ? collateral * p.priceUsd : recentStoredUsd(r.collateral, nowMs)) : null;
     return {
       id: r.id,
       status: r.status,
