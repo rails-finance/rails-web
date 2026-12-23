@@ -80,6 +80,7 @@ export function usePaneScroll<R>({
     let offset = 0;
     let line = 0;
     let at: HTMLElement | null = null;
+    let above: HTMLElement | null = null;
     let lead: "scroll" | "drag" = "scroll";
     let down = false;
     let held = false;
@@ -160,6 +161,12 @@ export function usePaneScroll<R>({
 
     const mark = (row: number) => {
       const next = cards[row] ?? null;
+      const over = cards[row - 1] ?? null;
+      if (over !== above) {
+        above?.removeAttribute("data-pane-above");
+        over?.setAttribute("data-pane-above", "");
+        above = over;
+      }
       if (next !== at || (next && !next.hasAttribute("data-pane-at"))) {
         at?.removeAttribute("data-pane-at");
         next?.setAttribute("data-pane-at", "");
@@ -430,6 +437,7 @@ export function usePaneScroll<R>({
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onUp, true);
       at?.removeAttribute("data-pane-at");
+      above?.removeAttribute("data-pane-above");
       document.documentElement.removeAttribute("data-pane-docked");
       document.documentElement.removeAttribute("data-pane-snap");
       pane.seek = () => {};

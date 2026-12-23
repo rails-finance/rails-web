@@ -3545,8 +3545,10 @@ html[data-pane-docked] {
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    /* From the row's top, which is where the line finds it. */
-    .pane-row {
+    /* From the row's top, which is where the line finds it. Only the rows
+       between the line and the strip are timed: a timeline on every row costs
+       frames. */
+    .pane-row:is([data-pane-at], [data-pane-above]) {
       transform-origin: calc(var(--card-pad) + var(--spine-node-x)) 0;
       animation: pane-duck linear both;
       animation-timeline: view(block calc(var(--pane-line) - var(--pane-duck)) 0px);
