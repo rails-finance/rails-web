@@ -21,6 +21,7 @@
 // find a position, and risk is read live on the position page — whose Pool
 // getUserAccountData read is the only HF this card ever shows.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { positionName } from "@/lib/shared/position-name";
@@ -946,7 +947,7 @@ export function useAaveV3CardSlots({
               id: "liquidation-drop",
               label: "Liquidates on a drop of",
               tip: "How far the dollar value of all the collateral can fall, the debt standing still, before the health factor reaches 1 and the position can be liquidated: 1 − 1 ÷ health factor.",
-              value: <Prov info={dep.liqDrop(v.market)}>{liq.dropPct.toFixed(0)}%</Prov>,
+              value: <Prov info={dep.liqDrop(v.market)}>{fallText(liq.dropPct / 100)}</Prov>,
             }
           : null;
 

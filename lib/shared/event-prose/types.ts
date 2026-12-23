@@ -25,6 +25,8 @@ export type Rounding =
   | "rate"
   | "rate_step"
   | "pct_whole"
+  /** A fall to a liquidation line, rounded down (lib/shared/price-fall.ts). */
+  | "fall_whole"
   | "pct3"
   | "count"
   | "compact"

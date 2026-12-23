@@ -15,6 +15,7 @@
 // carries no health factor (rails-ops decision 0018): the position page's
 // Pool.getUserAccountData read is the only health factor the card shows.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { RevealTip, TitleTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
 import {
@@ -798,7 +799,7 @@ export function useSparkCardSlots({
       right.push({
         id: "liquidates-on-drop",
         label: "Liquidates on a drop of",
-        value: <Prov info={sparkLiqDropProv()}>{read.dropPct.toFixed(0)}%</Prov>,
+        value: <Prov info={sparkLiqDropProv()}>{fallText(read.dropPct / 100)}</Prov>,
         tip: "How far the collateral's value at SparkLend's oracle prices can fall before the health factor reaches 1.",
       });
     } else if (v.healthFactor != null && v.borrows.length > 0) {

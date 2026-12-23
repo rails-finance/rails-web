@@ -21,6 +21,7 @@
 // force, or say why there is none). With no reading before, only the log's
 // amounts on deposit, withdraw, mint and burn make the event's rows.
 
+import { fallText } from "@/lib/shared/price-fall";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_NO_USD,
@@ -121,7 +122,7 @@ const abs = (v: bigint) => (v < ZERO ? -v : v);
 const signedAmount = (v: bigint) => `${v < ZERO ? "−" : ""}${fmtPositionAmount(units(abs(v)))}`;
 const signedExact = (v: bigint) => `${v < ZERO ? "−" : "+"}${formatUnitsExact(abs(v).toString(), DECIMALS)}`;
 const pts = (a: number) => `${a.toFixed(2)} pts`;
-const fallText = (n: number) => `${n < 10 ? n.toFixed(1) : n.toFixed(0)}%`;
+const fallShown = (n: number) => (n < 10 ? `${n.toFixed(1)}%` : fallText(n / 100));
 
 /** What a figure became since the previous event: after less after then. */
 const sinceProv = (what: string): Provenance => ({
@@ -592,7 +593,7 @@ export function alchemixSheet({
             ? { none: WORDS.unread }
             : fall != null && fall > 0
               ? {
-                  text: fallText(fall),
+                  text: fallShown(fall),
                   info: thresholdDerivedProv(
                     "Collateral can fall",
                     "1 − LTV ÷ liquidation threshold",

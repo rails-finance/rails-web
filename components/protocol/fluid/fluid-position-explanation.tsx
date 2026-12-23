@@ -12,7 +12,7 @@
 // carries a twin. A closed position gets its pane too (the old pane rendered
 // nothing there).
 
-import { priceFallPct } from "@/lib/shared/price-fall";
+import { priceFallText } from "@/lib/shared/price-fall";
 import { fluidPastLineWords } from "@/lib/fluid-base/words";
 import { formatNumber } from "@/lib/utils/format";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
@@ -356,16 +356,16 @@ export function FluidPositionExplanation({
       "ethereum",
     ) ?? [])
       list.push(<>{line}</>);
-    const dropPct =
+    const fall =
       live.liqPriceDebtPerCol != null
-        ? priceFallPct(live.oraclePriceLiquidateDebtPerCol, live.liqPriceDebtPerCol)
+        ? priceFallText(live.oraclePriceLiquidateDebtPerCol, live.liqPriceDebtPerCol)
         : null;
-    if (dropPct != null && dropPct > 0 && live.liqPriceDebtPerCol != null) {
+    if (fall != null && live.liqPriceDebtPerCol != null) {
       list.push(
         <>
-          {colSym} can fall about <H>{dropPct}%</H> against {debtSym} (to <AmountText value={live.liqPriceDebtPerCol} />{" "}
-          {debtSym}) before liquidation begins. A Fluid liquidation takes only what brings the position back to its
-          liquidation threshold.
+          {colSym} can fall <H>{fall}</H> against {debtSym} (to <AmountText value={live.liqPriceDebtPerCol} /> {debtSym}
+          ) before liquidation begins. A Fluid liquidation takes only what brings the position back to its liquidation
+          threshold.
         </>,
       );
     }

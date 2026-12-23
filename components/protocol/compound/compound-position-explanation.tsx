@@ -12,7 +12,7 @@
 // market), so magnitudes are stated in base tokens. The mechanisms behind them
 // are the card's "?" (position_* in the same file).
 
-import { priceFallPct } from "@/lib/shared/price-fall";
+import { priceFallText } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { scaleCompoundChainBalance } from "@/lib/api/fetch-compound-position";
@@ -169,7 +169,7 @@ export function CompoundPositionExplanation({
   const collateralSyms = chain.collateral.map((c) => c.symbol);
   const toBase = (n: number) => (chain.basePrice > 0 ? n / chain.basePrice : n);
   const hf = chain.healthFactor;
-  const dropPct = priceFallPct(hf, 1);
+  const fall = priceFallText(hf, 1);
   const deprecated = compoundDeprecated(chain);
   const base = (n: number) => (
     <H>
@@ -238,7 +238,7 @@ export function CompoundPositionExplanation({
           : positionNodes("liq_line", { share: <H>{share.text}</H>, line: base(toBase(chain.liquidationCapacity)) }),
       );
     }
-    if (dropPct != null && dropPct > 0) add("risk", "drop", positionNodes("drop", { drop: <H>{dropPct}%</H> }));
+    if (fall != null) add("risk", "drop", positionNodes("drop", { drop: <H>{fall}</H> }));
     if (chain.borrowCapacity > chain.debtValue)
       add("risk", "power", positionNodes("capacity", { room: base(toBase(chain.borrowCapacity - chain.debtValue)) }));
   } else if (supplyBase > 0) {

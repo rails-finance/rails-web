@@ -1,19 +1,18 @@
 // How far a price can fall before a position reaches its liquidation line, as
-// the pages print it. Always rounded down: a fall rounded up would overstate
-// the room left.
+// every surface prints it in whole percents. Always rounded down: a fall
+// rounded up would overstate the room left.
 
-/** The whole percent; null at or under the line. A health factor is measured
- *  the same way, against 1. */
-export function priceFallPct(price: number | null, line: number): number | null {
-  if (price == null || !(price > line)) return null;
+/** A fall as a fraction (0.5 is half), in words: "50%", "under 1%", and
+ *  "over 99%" where the line is a sliver of the price. */
+export function fallText(fall: number): string {
+  if (!(fall > 0)) return "0%";
   // The nudge keeps an exact percent (0.45) from landing a hair under itself.
-  return Math.floor((1 - line / price) * 100 + 1e-9);
+  const whole = Math.floor(fall * 100 + 1e-9);
+  return whole >= 100 ? "over 99%" : whole < 1 ? "under 1%" : `${whole}%`;
 }
 
-/** The same in words: "42%", "under 1%", and "over 99%" where the line is a
- *  sliver of the price. */
+/** The fall from `price` to `line` in the same words; null at or under the
+ *  line. A health factor is measured the same way, against 1. */
 export function priceFallText(price: number | null, line: number): string | null {
-  const whole = priceFallPct(price, line);
-  if (whole == null) return null;
-  return whole >= 100 ? "over 99%" : whole < 1 ? "under 1%" : `${whole}%`;
+  return price != null && price > line ? fallText(1 - line / price) : null;
 }

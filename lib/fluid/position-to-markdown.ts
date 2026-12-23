@@ -9,6 +9,7 @@
 // stated in the vault's own debt-token unit, and the preamble says so. A PURE
 // function of the data already in scope on the detail page — no fetching.
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFluidEvent } from "@/lib/shared/types/event-shape";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
@@ -104,7 +105,7 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
       if (live.liqPriceDebtPerCol != null) {
         const drop =
           live.oraclePriceLiquidateDebtPerCol != null && live.oraclePriceLiquidateDebtPerCol > live.liqPriceDebtPerCol
-            ? ` — ${num((1 - live.liqPriceDebtPerCol / live.oraclePriceLiquidateDebtPerCol) * 100, 0)}% below the current oracle price`
+            ? ` — ${priceFallText(live.oraclePriceLiquidateDebtPerCol, live.liqPriceDebtPerCol)} below the current oracle price`
             : "";
         lines.push(
           `- **Liquidation price:** ${amt(live.liqPriceDebtPerCol)} ${debtSym} per ${colSym} (borrow ÷ (supply × threshold))${drop}. A Fluid liquidation takes only what brings a position back to its liquidation threshold`,

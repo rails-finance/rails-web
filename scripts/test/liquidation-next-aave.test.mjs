@@ -421,7 +421,7 @@ test("aave-v3 pane: a supply that is not collateral does not hide the liquidatio
   const view = { ...viewOf(chain.healthFactor, ARB_PRICES), supplies };
   for (const el of [h(panes.AaveV3PositionExplanation, { chain, liquidationRules: ARB_RULES, view })]) {
     assert.match(text(el), /WBTC\b[^.]*\$50\.6K/);
-    assert.doesNotMatch(text(el), /USDT falls|fall of about \d+% in USDT/);
+    assert.doesNotMatch(text(el), /USDT falls|fall of (?:about )?[^.]*% in USDT/);
   }
 });
 

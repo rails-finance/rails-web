@@ -30,8 +30,8 @@ roundings:
     three places, grouped (6,500.123)
   ratio_frac: |-
     a ratio given as a fraction, as a percent at two places (0.0953 → 9.53%)
-  pct_whole: |-
-    whole percent of a fraction (0.32 → 32%), unsigned
+  fall_whole: |-
+    a fall to a liquidation line as a whole percentage, rounded down, "under 1%" below that
   usd: |-
     whole dollars ($4,490)
   count: |-
@@ -119,7 +119,7 @@ placeholders:
     means: |-
       the debt the liquidation line covers
   drop:
-    rounding: pct_whole
+    rounding: fall_whole
     means: |-
       how far the collateral can fall before the account can be liquidated
   supply_apr:

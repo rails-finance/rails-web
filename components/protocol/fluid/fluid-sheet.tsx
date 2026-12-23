@@ -22,6 +22,7 @@
 // row's previous event through `FluidSheetProvider`; of the terms, the event
 // rows carry only the penalty read at their block.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { createContext, useContext, type ReactNode } from "react";
 import type { FluidContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
@@ -519,7 +520,7 @@ export function fluidSheet({
     tip: TIPS.fall(colSym, debtSym),
     value:
       fall != null && fallProv
-        ? { text: `${(fall * 100).toFixed(fall < 0.1 ? 1 : 0)}%`, info: fallProv }
+        ? { text: fall < 0.1 ? `${(fall * 100).toFixed(1)}%` : fallText(fall), info: fallProv }
         : { none: noDebt ? WORDS.no_debt : ratio != null && lt != null ? WORDS.liquidatable : WORDS.unread },
     change:
       fall != null && fallPrev != null

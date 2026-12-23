@@ -6,7 +6,7 @@
 // risk override where one is set); the dollar line is the adjusted debt at
 // which the ratio reaches it.
 
-import { priceFallPct } from "@/lib/shared/price-fall";
+import { priceFallText } from "@/lib/shared/price-fall";
 import { Prov } from "@/components/shared/provenance";
 import type { PositionPanelRow } from "@/components/shared/position-card";
 import {
@@ -81,14 +81,14 @@ export function dolomiteRiskRows(chain: DolomiteChainResponse): PositionPanelRow
   const c = chain.collateralization;
   const req = chain.requiredCollateralization;
   if (c == null || req <= 0) return [];
-  const dropPct = priceFallPct(c, req);
+  const fall = priceFallText(c, req);
   return [
-    ...(dropPct != null && dropPct > 0
+    ...(fall != null
       ? [
           {
             id: "liquidates-on-drop",
             label: "Liquidates on a drop of",
-            value: <Prov info={dolomiteDropProv(serverReadOf(chain))}>{dropPct}%</Prov>,
+            value: <Prov info={dolomiteDropProv(serverReadOf(chain))}>{fall}</Prov>,
             tip: DROP_TIP,
           },
         ]

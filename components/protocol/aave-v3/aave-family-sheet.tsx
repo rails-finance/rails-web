@@ -14,6 +14,7 @@
 // borrowed; the weighted max LTV, the liquidation threshold and the eMode
 // category as parameters.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { isBelowOne } from "@/lib/aave-family/health";
 import { aaveFamilyTermsOfPool, type AaveFamilyTerms } from "@/lib/aave-family/terms";
 import type { Provenance } from "@/components/shared/provenance";
@@ -501,7 +502,7 @@ export function aaveFamilySheet({
       tip: TIPS.fall,
       value:
         drop != null
-          ? { text: `${drop.toFixed(0)}%`, info: dropProv }
+          ? { text: fallText(drop / 100), info: dropProv }
           : {
               none: sameAsset
                 ? WORDS.one_asset

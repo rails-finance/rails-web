@@ -17,8 +17,8 @@ roundings:
     A token amount as the card's rows print it: whole from 1,000, four places from 1.
   hf: |-
     A health factor as the card prints it: four places below 1.1, two above.
-  pct_whole: |-
-    A fraction as a whole percentage.
+  fall_whole: |-
+    A fall to a liquidation line as a whole percentage, rounded down, "under 1%" below that.
   pct_plain: |-
     A fraction as a percentage to two places, trailing zeros dropped.
   ratio_frac: |-
@@ -101,7 +101,7 @@ placeholders:
     means: |-
       The health factor at the prices the liquidation ran at.
   drop_pct:
-    rounding: pct_whole
+    rounding: fall_whole
     means: |-
       The fall in the collateral's value that takes the health factor to 1.
   coll_symbol:
@@ -226,7 +226,7 @@ placeholders:
     means: |-
       The single collateral's price at which the account becomes liquidatable.
   drop:
-    rounding: pct_whole
+    rounding: fall_whole
     means: |-
       The fall in the collateral that takes the health factor to 1.
   capacity:
@@ -457,9 +457,9 @@ position_words:
   ltv_cap_zero: |-
     Borrowing stands at {ltv} of the collateral, and the Max LTV is 0%, so nothing more can be borrowed.
   liq_single: |-
-    If {liq_symbol} falls about {drop} to {liq_price}, the account can be liquidated.
+    If {liq_symbol} falls {drop} to {liq_price}, the account can be liquidated.
   liq_basket: |-
-    The collateral can fall about {drop} in value before liquidation.
+    The collateral can fall {drop} in value before liquidation.
   capacity: |-
     About {capacity} more could be borrowed at current prices.
   emode: |-

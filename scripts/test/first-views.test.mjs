@@ -1038,7 +1038,7 @@ test("Aave V4: the open overview draws the spoke's read, a bar while a read is o
   // The health factor and the liquidation price say in their tips how each is
   // worked out, and the fall from today's price.
   has("v4Live", "each asset counted at its collateral factor, divided by the debt");
-  has("v4Live", "From today's price that is a fall of about 38%.");
+  has("v4Live", "From today's price that is a fall of 37%.");
   // The spoke's read out: the health factor, the factor, the liquidation and the glance wait.
   assert.equal(bars("v4Reading"), 4);
   assert.equal((got.v4Failed.text.match(/ —/g) ?? []).length, 3);

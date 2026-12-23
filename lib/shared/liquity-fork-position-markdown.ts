@@ -8,6 +8,7 @@
 // computed numbers rather than leaving an LLM to guess. A PURE function of
 // the data already in scope on the detail page — no fetching.
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
@@ -193,7 +194,7 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
         lines.push(
           `- **Liquidation price:** ${usd(live.liqPriceUsd)} per ${coll} (${t.ltv ? "entire debt ÷ (entire collateral × Max LTV)" : "entire debt × MCR ÷ entire collateral"})` +
             (live.priceUsd != null && live.priceUsd > live.liqPriceUsd
-              ? `, ${num((1 - live.liqPriceUsd / live.priceUsd) * 100, 0)}% below the current price`
+              ? `, ${priceFallText(live.priceUsd, live.liqPriceUsd)} below the current price`
               : ""),
         );
       if (shut) {

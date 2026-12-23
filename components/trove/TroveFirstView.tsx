@@ -6,6 +6,7 @@
 // and heading explains itself in a tip. The full page (`?view=detail`) keeps
 // the deeper parts until the layout settles.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { type ReactNode } from "react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
@@ -180,7 +181,7 @@ export function TroveFirstView({
   const ltv = collUsd && collUsd > 0 && debt > 0 ? (debt / collUsd) * 100 : null;
   const mcr = liquityV2Mcr(trove.collateralType);
   const liqPrice = mcr != null && coll > 0 && debt > 0 ? (debt * mcr) / coll : null;
-  const drop = liqPrice != null && price != null && price > 0 ? (1 - liqPrice / price) * 100 : null;
+  const drop = liqPrice != null && price != null && price > 0 ? fallText(1 - liqPrice / price) : null;
   const fee = trove.batch.isMember ? (trove.batch.managementFee ?? 0) : 0;
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
   const maxLtv = fmtMaxLtv(trove.collateralType);
@@ -341,9 +342,7 @@ export function TroveFirstView({
         label: troveWords("first_view_drop"),
         value:
           drop != null && liqPrice != null && price != null ? (
-            <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price)}>
-              {pct(Math.max(0, drop), 0)}
-            </Prov>
+            <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price)}>{drop}</Prov>
           ) : liqPrice != null && priceless ? (
             priceless
           ) : (
