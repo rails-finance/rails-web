@@ -20,10 +20,35 @@
 import type { AaveSpokeCardInfo, ReserveStats } from "./spoke-cards";
 import type { AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { holdsNothingOnChain, scaleChainBalance } from "@/lib/api/fetch-aave-v4-spoke-position";
-import { calculateAaveV4Position, computeSupplyBreakdown, type CalcPositionInputs } from "./utils/position-calculation";
+import {
+  calculateAaveV4Position,
+  computeSupplyBreakdown,
+  sameToken,
+  type CalcPositionInputs,
+} from "./utils/position-calculation";
 import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
 import { pricesHaveLoaded } from "@/lib/aave-v4/unpriced";
 import { debtHubsOf } from "@/components/protocol/aave-v4/aave-v4-spoke-constants";
+
+/** The chain read's rows per token: balances summed, collateral where any
+ *  reserve of it is, and the collateral factor that counts the same dollars
+ *  (each reserve's by its amount, one that is not collateral at 0). */
+function chainPerToken(reserves: AaveV4SpokePositionChainResponse["reserves"]) {
+  const by = new Map<string, { supplied: number; borrowed: number; isCollateral: boolean; lt: number | undefined }>();
+  for (const symbol of new Set(reserves.map((r) => r.symbol))) {
+    const rows = reserves.filter((r) => r.symbol === symbol);
+    const supply = rows.map((r) => scaleChainBalance(r.supplyBalanceRaw, r.decimals));
+    const supplied = supply.reduce((n, x) => n + x, 0);
+    const counted = rows.reduce((n, r, i) => n + (r.isCollateral ? supply[i] * (r.lt ?? 0) : 0), 0);
+    by.set(symbol, {
+      supplied,
+      borrowed: rows.reduce((n, r) => n + scaleChainBalance(r.debtBalanceRaw, r.decimals), 0),
+      isCollateral: rows.some((r) => r.isCollateral),
+      lt: rows.length > 1 && counted > 0 ? counted / supplied : (rows[0].lt ?? undefined),
+    });
+  }
+  return by;
+}
 
 /** Patch a ReserveStats[] so each row carries the chain-state current
  *  balance alongside the event-derived lifetime fields. Lifetime
@@ -41,17 +66,11 @@ export function patchReservesWithChain(
   reserves: ReserveStats[],
   chain: AaveV4SpokePositionChainResponse,
 ): ReserveStats[] {
-  // Address lookup for ReserveStats by symbol. ReserveStats doesn't carry
-  // address, so we resolve via the chain map (symbol → address). When a
-  // symbol appears once in chain that's the only candidate; if it doesn't
-  // appear at all we leave the existing event-derived numbers alone (with
-  // a hint that they may be stale).
-  const chainBySymbol = new Map<string, (typeof chain.reserves)[number]>();
-  for (const r of chain.reserves) {
-    if (!chainBySymbol.has(r.symbol)) chainBySymbol.set(r.symbol, r);
-  }
+  // The events' rows are per token, and a spoke can hold one token in two
+  // reserves (one per hub): its chain rows are summed.
+  const chainBySymbol = chainPerToken(chain.reserves);
 
-  const seenChainAddrs = new Set<string>();
+  const seen = new Set<string>();
   const patched: ReserveStats[] = reserves.map((r) => {
     const c = chainBySymbol.get(r.symbol);
     if (!c) {
@@ -60,26 +79,23 @@ export function patchReservesWithChain(
       // to 0; keep lifetime history intact.
       return { ...r, currentSupplied: 0, currentBorrowed: 0 };
     }
-    seenChainAddrs.add(c.address);
+    seen.add(r.symbol);
     return {
       ...r,
-      currentSupplied: scaleChainBalance(c.supplyBalanceRaw, c.decimals),
-      currentBorrowed: scaleChainBalance(c.debtBalanceRaw, c.decimals),
+      currentSupplied: c.supplied,
+      currentBorrowed: c.borrowed,
       collateralEnabled: c.isCollateral,
-      lt: c.lt ?? undefined,
+      lt: c.lt,
     };
   });
 
   // Append chain rows that the event history didn't know about. Common when
   // the indexer is behind on a brand-new reserve. Lifetime fields stay 0
   // since we never saw the supply/borrow events.
-  for (const c of chain.reserves) {
-    if (seenChainAddrs.has(c.address)) continue;
-    const live = scaleChainBalance(c.supplyBalanceRaw, c.decimals);
-    const debt = scaleChainBalance(c.debtBalanceRaw, c.decimals);
-    if (live <= 0 && debt <= 0) continue;
+  for (const [symbol, c] of chainBySymbol) {
+    if (seen.has(symbol) || (c.supplied <= 0 && c.borrowed <= 0)) continue;
     patched.push({
-      symbol: c.symbol,
+      symbol,
       supplied: 0,
       withdrawn: 0,
       borrowed: 0,
@@ -98,9 +114,9 @@ export function patchReservesWithChain(
       repaidUsd: 0,
       liquidatedDebtUsd: 0,
       liquidatedCollateralUsd: 0,
-      currentSupplied: live,
-      currentBorrowed: debt,
-      lt: c.lt ?? undefined,
+      currentSupplied: c.supplied,
+      currentBorrowed: c.borrowed,
+      lt: c.lt,
     });
   }
 
@@ -188,6 +204,13 @@ export function patchSpokeCardWithChain(
         usdShare: (usd / totalSupplyUsd) * 100,
       };
     })
+    // One row per token: its reserves share one price and one level.
+    .reduce<AaveSpokeCardInfo["assetLiqPrices"]>((rows, a) => {
+      const same = rows.find((r) => sameToken(r, a) && (r.liqPrice == null) === (a.liqPrice == null));
+      if (same) same.usdShare += a.usdShare;
+      else rows.push(a);
+      return rows;
+    }, [])
     .sort((a, b) => b.usdShare - a.usdShare);
 
   // Recompute the collateral-only blended LT from the SAME chain LTs the liq
