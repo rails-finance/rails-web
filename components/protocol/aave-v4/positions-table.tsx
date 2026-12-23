@@ -1,0 +1,64 @@
+// What Aave V4 on Ethereum hands the shared positions table. A row is one
+// wallet on one spoke, its balances from the chain refresher and each reserve
+// valued at its last stored oracle price. "Supplied" is every supply, whether
+// or not it backs the borrowing. A side with a reserve that has no recent
+// stored price states no dollars.
+
+import type { AaveV4SpokePositionRow, AaveV4SpokeReserveSummary } from "@/lib/api/fetch-aave-v4-spoke-positions";
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { holdsNothingOnChain, scaleChainBalance } from "@/lib/api/fetch-aave-v4-spoke-position";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+
+const NO_PEAK = { none: "The index holds an ended position's peaks in dollars alone.", standard: "S3" } as const;
+
+const side = (raw: "supplyBalanceRaw" | "debtBalanceRaw") => {
+  const on = (r: AaveV4SpokePositionRow): (AaveV4SpokeReserveSummary & { amount: number })[] =>
+    r.reserves.map((x) => ({ ...x, amount: scaleChainBalance(x[raw], x.decimals) })).filter((x) => x.amount > 0);
+  return {
+    held: (r: AaveV4SpokePositionRow): HeldAsset[] =>
+      on(r).map(({ symbol, address, amount }) => ({ symbol, address, amount })),
+    value: {
+      of: (r: AaveV4SpokePositionRow): number | null =>
+        on(r).reduce<number | null>(
+          (sum, x) => (sum == null || x.usdPrice == null ? null : sum + x.amount * x.usdPrice),
+          0,
+        ),
+      title: (r: AaveV4SpokePositionRow): string => {
+        const blocks = on(r).flatMap((x) => x.priceBlock ?? []);
+        if (blocks.length === 0) return "At the oracle price last stored for each asset.";
+        const oldest = Math.min(...blocks).toLocaleString("en-US");
+        return new Set(blocks).size === 1
+          ? `At the oracle price stored at block ${oldest}.`
+          : `At the oracle price last stored for each asset, the oldest at block ${oldest}.`;
+      },
+      missing: "An asset here has no recent stored price.",
+    },
+  };
+};
+
+export const AAVE_V4_POSITIONS_TABLE: PositionsTableParts<AaveV4SpokePositionRow> = {
+  caption: "Aave V4 positions",
+  owner: (r) => r.wallet,
+  tags: (r) => [r.spokeName],
+  sides: [
+    {
+      label: "Supplied",
+      word: "supplied",
+      empty: "Nothing supplied",
+      ...side("supplyBalanceRaw"),
+      peak: NO_PEAK,
+    },
+    { label: CARD_VOCAB.debt, word: "debt", empty: "No debt", ...side("debtBalanceRaw"), peak: NO_PEAK },
+  ],
+  measure: NO_MEASURE,
+  // Where the chain's balances are on the row they decide, since the index's
+  // word can lag them both ways.
+  status: (r) => {
+    const open = r.chainHfStale ? r.status === "open" : !holdsNothingOnChain(r.reserves);
+    return POSITION_STATUS[open ? "open" : r.liquidationCount > 0 ? "liquidated" : "closed"];
+  },
+  pastLiquidations: (r) => r.liquidationCount,
+  lastActivity: (r) => r.lastActivityAt,
+  changedSince: NO_LATER_EVENT,
+};

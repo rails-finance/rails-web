@@ -54,12 +54,12 @@ export default function InfoPage() {
           body: (
             <ul className={UL}>
               <li>
-                Each card shows one position: its owner, its hub, whether it is an original or a clone, and a triangle
-                showing how many challenges the position has faced.
+                Each row shows one position: its owner, its hub and how many challenges it has faced. The
+                position&apos;s page says whether it is an original or a clone.
               </li>
               <li>
-                The card also shows the position&apos;s collateral in its own token and its debt in ZCHF. The debt is
-                the full amount minted. The wallet received less, because the reserve share and the interest for the
+                The row also shows the position&apos;s collateral in its own token and its debt in ZCHF. The debt is the
+                full amount minted. The wallet received less, because the reserve share and the interest for the
                 remaining term are taken when the ZCHF is minted.
               </li>
               <li>A position that has ended shows its peak collateral and debt, and how it ended.</li>

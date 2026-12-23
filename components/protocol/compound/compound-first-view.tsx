@@ -7,6 +7,8 @@
 // closed account's lifetime figures come from the page's Lifetime flows
 // (`compoundLife`).
 
+import { cvCollateralFactorProv } from "@/lib/compound/markets-provenance";
+import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { ReactNode } from "react";
 import { Fragment, useMemo } from "react";
 import {
@@ -81,9 +83,31 @@ function glanceOf(chain: CompoundMarketChainResponse | null): FirstViewGlance {
   if (unpriced || !(value > 0))
     return { label: W.glance, tip: W.glanceTip, ...glanceShare(unpriced ? null : value, owed), mark: null };
   const mark = Math.min(1, chain.liquidationCapacity / value);
+  const one = held.length === 1 ? held[0] : null;
   return {
     label: W.glance,
-    tip: held.length === 1 ? W.glanceTipOne(held[0].symbol, pct(mark)) : W.glanceTipMany(pct(mark)),
+    tip: one ? W.glanceTipOne(one.symbol, pct(mark)) : W.glanceTipMany(pct(mark)),
+    // One asset's factor is the Comet's getAssetInfo read; a weighted
+    // factor over several has no receipt, so that tip lists no figure.
+    ...(one
+      ? {
+          tipFigures: [
+            {
+              label: W.glanceLimit,
+              value: pct(one.liquidateCollateralFactor),
+              info: cvCollateralFactorProv("liquidate", {
+                comet: chain.comet,
+                blockNumber: chain.blockNumber,
+                baseSymbol: chain.baseSymbol,
+                quoteUnit: chain.quoteUnit,
+                collateralSymbol: one.symbol,
+                collateralAsset: one.address,
+                readBy: serverReadOf(chain),
+              }),
+            },
+          ],
+        }
+      : {}),
     ...glanceShare(value, owed),
     mark,
   };

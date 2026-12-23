@@ -8,13 +8,13 @@
 import { moonwellCountLine } from "@/lib/moonwell/listing-visibility";
 import type { MoonwellPositionSummary } from "@/lib/sources/api/moonwell-positions";
 import { fetchMoonwellPage, countMoonwell } from "@/lib/moonwell/list-fetch";
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { MoonwellPositionCard, viewFromSummary } from "@/components/protocol/moonwell/moonwell-position-card";
+import { MOONWELL_POSITIONS_TABLE } from "@/components/protocol/moonwell/positions-table";
 import {
   moonwellListDimensions,
   MOONWELL_LIST_DEFAULTS,
   MOONWELL_SORT_OPTIONS,
-  MOONWELL_ITEMS_PER_PAGE,
   type MoonwellListFilters,
 } from "@/lib/moonwell/list-filter-dimensions";
 
@@ -39,12 +39,12 @@ export function MoonwellListing({ initialItems, initialTotal, initialKey, initia
       defaults={MOONWELL_LIST_DEFAULTS}
       sortOptions={MOONWELL_SORT_OPTIONS}
       searchPlaceholder="Wallet address or ENS"
-      renderCard={(p) => <MoonwellPositionCard v={viewFromSummary(p)} surface="listing" />}
+      table={MOONWELL_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/moonwell/${p.wallet}`}
       keyFor={(p) => p.wallet}
       strategy={serverStrategy<MoonwellPositionSummary, MoonwellListFilters>({
         dimensions: moonwellListDimensions(),
-        itemsPerPage: MOONWELL_ITEMS_PER_PAGE,
+        itemsPerPage: POSITIONS_TABLE_ROWS,
         fetchPage: (filters, page) => fetchMoonwellPage(filters, page),
         countDraft: countMoonwell,
       })}

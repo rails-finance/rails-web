@@ -227,6 +227,23 @@ export const controllerStateProv = (
   scaling: raw ? scaling(raw) : undefined,
 });
 
+/** The market's LLTV: one of its MarketParams, fixed at creation because the
+ *  market id is their hash, as on Morpho Blue, which the core forks. */
+export const marketLltvProv = (m: LidoLendMarket): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  verify: recompute(
+    `To check: call idToMarketParams(${m.id.slice(0, 10)}…) on the core, or hash the market's params and compare the id.`,
+  ),
+  summary: `LLTV, ${Math.round(m.lltv * 100)}%. The LTV past which the position can be liquidated. One of the market's params, set when the market was created; the market id is their hash, so it cannot change.`,
+  contract: CORE,
+  via: "idToMarketParams(id).lltv",
+  inputs: [
+    { label: "market", value: m.id, kind: "chain", note: "Lido Lend market id" },
+    { label: "lltv", value: m.lltvRaw, kind: "chain", pclass: "state", note: "as the core stores it, 1e18 scale" },
+  ],
+});
+
 /** Settlement on: fixed at the market's creation (the core's EnableSettlement). */
 export const settlementProv = (m: LidoLendMarket): Provenance => ({
   kind: "chain",

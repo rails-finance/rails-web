@@ -1,0 +1,40 @@
+// What SparkLend hands the shared positions table. "Supplied" is every supply,
+// whether or not it backs the borrowing: which of them do is a chain read, made
+// on the position page.
+
+import type { SparkPositionSummary, SparkReserveAmount } from "@/lib/sources/api/spark-positions";
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS, storedValue } from "@/lib/shared/positions-table-words";
+
+const held = (reserves: SparkReserveAmount[]): HeldAsset[] =>
+  reserves.map((r) => ({ symbol: r.symbol, address: r.address, amount: r.decimalsUnread ? null : r.amount }));
+
+export const SPARK_POSITIONS_TABLE: PositionsTableParts<SparkPositionSummary> = {
+  caption: "SparkLend positions",
+  owner: (r) => r.wallet,
+  tags: { none: "SparkLend is one pool, so a wallet has one position.", standard: "S23" },
+  sides: [
+    {
+      label: "Supplied",
+      word: "supplied",
+      empty: "Nothing supplied",
+      held: (r) => held(r.supplies),
+      value: storedValue("supplyUsd"),
+      peak: { label: CARD_VOCAB.peakSupplied, held: (r) => held(r.peakSupplies) },
+    },
+    {
+      label: CARD_VOCAB.debt,
+      word: "debt",
+      empty: "No debt",
+      held: (r) => held(r.borrows),
+      value: storedValue("debtUsd"),
+      peak: { label: CARD_VOCAB.peakDebt, held: (r) => held(r.peakBorrows) },
+    },
+  ],
+  measure: NO_MEASURE,
+  status: (r) => POSITION_STATUS[r.status],
+  pastLiquidations: (r) => r.liquidationCount,
+  lastActivity: (r) => r.lastActivityAt,
+  changedSince: NO_LATER_EVENT,
+};

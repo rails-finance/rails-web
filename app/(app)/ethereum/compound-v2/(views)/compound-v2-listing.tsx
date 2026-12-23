@@ -9,7 +9,7 @@ import { compoundV2CountLine } from "@/lib/compound-v2/listing-visibility";
 import type { CompoundV2PositionSummary } from "@/lib/sources/api/compound-v2-positions";
 import { fetchCompoundV2Page, countCompoundV2 } from "@/lib/compound-v2/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { CompoundV2PositionCard, viewFromSummary } from "@/components/protocol/compound-v2/compound-v2-position-card";
+import { COMPOUND_V2_POSITIONS_TABLE } from "@/components/protocol/compound-v2/positions-table";
 import {
   compoundV2ListDimensions,
   COMPOUND_V2_LIST_DEFAULTS,
@@ -39,7 +39,7 @@ export function CompoundV2Listing({ initialItems, initialTotal, initialKey, init
       defaults={COMPOUND_V2_LIST_DEFAULTS}
       sortOptions={COMPOUND_V2_SORT_OPTIONS}
       searchPlaceholder="Wallet address or ENS"
-      renderCard={(p) => <CompoundV2PositionCard v={viewFromSummary(p)} surface="listing" />}
+      table={COMPOUND_V2_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/compound-v2/${p.wallet}`}
       keyFor={(p) => p.wallet}
       strategy={serverStrategy<CompoundV2PositionSummary, CompoundV2ListFilters>({

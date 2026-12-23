@@ -65,7 +65,7 @@ export function fluidShareCardModel(position: FluidPositionSummary | null, nftId
   return {
     session: "fluid",
     subject: `#${nftId}`,
-    status: position.status === "closed" ? (position.wasLiquidated ? "Liquidated" : "Closed") : "Open",
+    status: position.status === "closed" ? (position.lastLifeLiquidated ? "Liquidated" : "Closed") : "Open",
     stats,
     asOf: new Date(),
   };

@@ -7,6 +7,7 @@
 // has the live market read's overview (`MorphoSupplyFirstView`);
 // lib/morpho/overview-state.ts says which is drawn.
 
+import { morphoLltvProv } from "@/lib/morpho/markets-provenance";
 import type { ComponentProps, ReactNode } from "react";
 import { ExternalLink, Hash } from "lucide-react";
 import { Icon } from "@/components/icons/icon";
@@ -272,6 +273,25 @@ export function MorphoFirstView({
             chain.currentDebt === 0 ? 0 : chain.ltv,
           )),
       mark: lltv,
+      // The LLTV is the market's immutable parameter: its receipt needs the
+      // market id, and the live read's block where it landed.
+      ...(lltv != null
+        ? {
+            tipFigures: [
+              {
+                label: MORPHO_TERMS.lltv,
+                value: pct(lltv),
+                info: morphoLltvProv({
+                  marketId: v.marketId,
+                  blockNumber: chain?.blockNumber,
+                  loanSymbol: v.loanSymbol,
+                  collateralSymbol: v.collateralSymbol,
+                  chainId: MAINNET_CHAIN_ID,
+                }),
+              },
+            ],
+          }
+        : {}),
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,

@@ -3,6 +3,7 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
+import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildMoonwellPositionRows, type RawMoonwellWalletRow } from "@/lib/sources/api/moonwell-positions";
 import { MOONWELL_KEY_BY_SYMBOL, MOONWELL_MARKET_BY_KEY } from "@/lib/moonwell/asset-catalog";
@@ -26,7 +27,7 @@ function symbolsToMarketKeys(csvValue: string): string {
     .join(",");
 }
 
-interface PositionsRawResponse {
+interface PositionsRawResponse extends StoredAge {
   rows: RawMoonwellWalletRow[];
   total: number;
   limit: number;
@@ -75,6 +76,7 @@ export async function readMoonwellPositions(
   qs.set("sortOrder", sp.get("sortOrder") === "asc" ? "asc" : "desc");
   if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
+  const stored = forwardStored(sp, qs);
 
   const url = `${hop.baseUrl}/api/moonwell/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
@@ -83,7 +85,8 @@ export async function readMoonwellPositions(
     return proxyFail(response.status, { success: false, error: `Backend error: ${response.statusText}` });
   }
   const raw = (await response.json()) as PositionsRawResponse;
-  const data = await buildMoonwellPositionRows(raw.rows);
+  const rows = await buildMoonwellPositionRows(raw.rows, stored ? "stored" : undefined);
+  const data = stored ? withStoredValues(rows, raw.rows, raw) : rows;
   return proxyOk(
     {
       success: true,

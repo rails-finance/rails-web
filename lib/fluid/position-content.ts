@@ -12,7 +12,8 @@ const LINKS: LearnMoreContent["links"] = [{ label: "Fluid docs", url: FLUID_DOC_
 
 export function fluidPositionContent(opts: {
   status: "open" | "closed";
-  wasLiquidated?: boolean;
+  /** Its latest life took a liquidation. */
+  liquidated?: boolean;
   hasDebt?: boolean;
   /** Where the closed card's peaks come from (FluidPositionSummary.peakBasis). */
   peakBasis?: "chain" | "events";
@@ -20,7 +21,7 @@ export function fluidPositionContent(opts: {
   if (opts.status === "closed") {
     return {
       title: "About this position",
-      intro: opts.wasLiquidated
+      intro: opts.liquidated
         ? "A Fluid position is an NFT holding collateral and debt in one vault; this one was liquidated and then closed out. The panel above shows the most collateral and debt it ever held."
         : "A Fluid position is an NFT holding collateral and debt in one vault; this one is closed, its debt repaid and its collateral withdrawn. The panel above shows the most collateral and debt it ever held.",
       detailsHeading: "Key concepts:",

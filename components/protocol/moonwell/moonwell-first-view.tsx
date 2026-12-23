@@ -7,6 +7,9 @@
 // page's live Comptroller read; a closed account's figures from the last life
 // in the page's Lifetime flows, as Compound V2's do.
 
+import { useMoonwellDeployment } from "@/lib/moonwell/deployment-context";
+import { moonwellCollateralFactorProv } from "@/lib/moonwell/position-provenance";
+import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import {
@@ -126,6 +129,19 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
     r.told,
     W,
   );
+  // One entered market with a supply: the weighted factor is that market's
+  // own, so the tip lists it with the Comptroller read. Over several it is a
+  // weighting with no receipt.
+  const dep = useMoonwellDeployment();
+  const backing = chain?.markets.filter((m) => m.entered && m.supplyUnderlying > 0) ?? [];
+  const one = backing.length === 1 && backing[0].collateralFactor > 0 ? backing[0] : null;
+  const limitInfo = one
+    ? moonwellCollateralFactorProv(
+        one.symbol,
+        { comptroller: dep.comptroller, positionRoute: dep.positionRoute },
+        serverReadOf(chain),
+      )
+    : undefined;
   const noun = POSITION_NOUN.moonwell;
   const slots =
     card.surface === "detail"
@@ -147,6 +163,7 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
               }
             : null,
           unpriced,
+          limitInfo,
           figures: FIGURES,
           said: saidSides(v, card),
           closedHeadlines: PEAKS,

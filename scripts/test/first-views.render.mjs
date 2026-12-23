@@ -1418,6 +1418,28 @@ process.stdout.write(
       liquidated: dolomiteLifeOf(dlFlowsOf(dlRows("open-liquidated"))).liquidations.length,
     }),
     mwLive: mw(mwView(), mwChain),
+    // One entered market backs the account: the tip lists its factor.
+    mwOneMarket: mw(mwView(), {
+      ...mwChain,
+      markets: [
+        {
+          market: "weth",
+          symbol: "WETH",
+          underlying: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          decimals: 18,
+          mtokenBalanceRaw: "10750000000",
+          exchangeRate: 0.02,
+          supplyUnderlying: MW_COLL / 2693.39,
+          borrowBalanceRaw: "0",
+          borrowUnderlying: 0,
+          priceUsd: 2693.39,
+          collateralFactor: 0.8,
+          entered: true,
+          supplyApr: 0.01,
+          borrowApr: null,
+        },
+      ],
+    }),
     mwReading: mw(mwView(), null),
     mwFailed: mw(mwView(), "failed"),
     mwClosedUnread: mw(mwView({ status: "closed", supplies: [], borrows: [], peakBorrows: [] }), null, {

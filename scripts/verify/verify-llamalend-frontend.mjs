@@ -440,18 +440,18 @@ try {
   body = await page.textContent("body");
   // The lifecycle pill is a status dot since ui-jobs 856.
   const openDots = await page.locator('[data-card-status-dot="open"]').count();
-  check("listing: Open cards render from the live index", openDots > 0, `${openDots} open dots`);
+  check("listing: Open rows render from the live index", openDots > 0, `${openDots} open dots`);
   check("listing: market pair identity on rows", /\/ crvUSD/.test(body));
   check("listing: no page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
   // Closed with the "Closed by liquidation" switch (ui-jobs 805).
   await page.goto(`${BASE}${EXPLORER}?status=closed&ended=liquidated`, { waitUntil: "networkidle", timeout: 180000 });
   body = await page.textContent("body");
-  // The closed-card outcome pill renders "Liquidated" (mixed case — asserted
+  // The status renders "Liquidated" (mixed case — asserted
   // against the actual render, not an assumed all-caps).
   const openOnClosed = await page.locator('[data-card-status-dot="open"]').count();
   check(
-    "listing: Closed by liquidation renders Liquidated cards",
+    "listing: Closed by liquidation renders Liquidated rows",
     /Liquidated/.test(body) && openOnClosed === 0,
     `${openOnClosed} open dots`,
   );
@@ -477,22 +477,8 @@ try {
       `${sl.converted} ${sl.borrowedSymbol} converted across ${sl.bands} bands`,
   );
 
-  // The subject's row must say it is soft-liquidating (the O(page) user_state
-  // overlay on an open row) and name the converted amount beside its collateral;
-  // the detail section below checks it against the single-position multicall.
-  await page.goto(`${BASE}${EXPLORER}?q=${SOFTLIQ.user}`, { waitUntil: "networkidle", timeout: 180000 });
-  body = await page.textContent("body");
-  check(
-    `listing: soft-liq overlay lands on the searched row (${converted} converted)`,
-    /In soft-liquidation/i.test(body) && !/Liquidatable/.test(body),
-    /In soft-liquidation/i.test(body) ? "the row states it" : "no soft-liquidation state on the row",
-  );
-  const rowConverted = await page.locator("[data-llamalend-converted]").allTextContents();
-  check(
-    `listing: the row's collateral names the converted amount (${converted})`,
-    rowConverted.some((t) => t.includes(converted) || /all converted from/.test(t)),
-    rowConverted.join("; ") || "no converted amount on the row",
-  );
+  // The listing is a table of stored figures (rails-ops decisions/0041), so
+  // the soft-liquidation state is read on the position page alone.
 
   // ── 3. detail — index + chain, the full soft-liq surface ────────────────────
   pageErrors.length = 0;
@@ -544,9 +530,8 @@ try {
   check("detail: no page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
   // ── 3b. liquidatable — health(user, true) below 0 ──────────────────────────
-  // Found at run time like the soft-liq subject. The listing row's pill says
-  // "Liquidatable", never "In soft-liquidation"; the page's notice says it first
-  // and the overview states the chain read's health.
+  // Found at run time like the soft-liq subject. The page's notice says it
+  // first and the overview states the chain read's health.
   const LIQNOW = await findSoftLiq("liquidatable");
   if (!LIQNOW) {
     console.log("NO EVIDENCE  liquidatable: no open position reads health below 0 right now");
@@ -559,16 +544,6 @@ try {
         : a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     }%`;
     console.log(`INFO  liquidatable subject ${LIQNOW.controller}/${LIQNOW.user} at health ${healthText}`);
-    await page.goto(`${BASE}${EXPLORER}?q=${LIQNOW.user}`, { waitUntil: "networkidle", timeout: 180000 });
-    await page.waitForSelector("text=/Liquidatable/", { timeout: 60000 }).catch(() => {});
-    body = await page.textContent("body");
-    // The listing row's pill says Liquidatable (llamalend-position-card.tsx:
-    // a listing row has no panel, so its pill says it); the row states no
-    // health since the card of ui-jobs 324, so the health is the detail's.
-    check(
-      `listing: liquidatable row reads "Liquidatable"`,
-      /Liquidatable/i.test(body) && !/In soft-liquidation/i.test(body),
-    );
     pageErrors.length = 0;
     await page.goto(`${BASE}${EXPLORER}/${LIQNOW.controller}/${LIQNOW.user}`, {
       waitUntil: "networkidle",

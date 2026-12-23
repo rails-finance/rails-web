@@ -47,6 +47,7 @@ import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixt
 import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
+import { FLUID_PAGE_FIXTURE_NAMES } from "../../lib/fluid/position-page-fixture";
 import { FX_FIXTURE_NAMES } from "../../lib/fx/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
 import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
@@ -194,6 +195,9 @@ const pages: FixturePage[] = [
   ),
   ...[...MAKER_FIXTURE_NAMES].flatMap((n) =>
     positionPages("makerdao", "makerdao-position-page", n, "/ethereum/makerdao", "vault"),
+  ),
+  ...[...FLUID_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("fluid", "fluid-position-page", n, "/ethereum/fluid", "nft"),
   ),
   ...[...FX_FIXTURE_NAMES].flatMap((n) => positionPages("fx", "fx-position-page", n, "/ethereum/fx", "slug")),
   ...[...SPARK_PAGE_FIXTURE_NAMES].flatMap((n) =>

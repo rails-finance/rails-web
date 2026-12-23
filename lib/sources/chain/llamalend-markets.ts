@@ -689,7 +689,8 @@ export async function loadLlamalendMarket(controller: string): Promise<Llamalend
 // ── Market-state map for the position surfaces ────────────────────────────────
 // The listing proxy needs, per controller: identity (tokens, decimals, A) and
 // the AMM's live price_oracle (for the crvUSD-borrowed markets' USD figures).
-// Identity comes from the cached discovery; the price is one light multicall.
+// Identity rides on the listing's rows, so the price is one light multicall
+// over their own AMMs; a row with no AMM takes the cached discovery.
 
 export interface LlamalendMarketState extends LlamalendMarketIdentity {
   /** AMM.price_oracle() at head — collateral in the borrowed token (scaled).
@@ -699,6 +700,38 @@ export interface LlamalendMarketState extends LlamalendMarketIdentity {
 }
 
 export type LlamalendMarketStateMap = Map<string, LlamalendMarketState>;
+
+/** A market's AMM and its price, by lowercase controller. */
+export type LlamalendAmmPriceMap = Map<string, Pick<LlamalendMarketState, "amm" | "priceOracle">>;
+
+/** price_oracle() of the markets named, each once, in one multicall at one head. */
+export async function readLlamalendAmmPrices(
+  markets: readonly { controller: string; amm: string }[],
+): Promise<{ state: LlamalendAmmPriceMap; blockNumber: number }> {
+  const state: LlamalendAmmPriceMap = new Map();
+  try {
+    const amms = [...new Map(markets.map((m) => [m.controller.toLowerCase(), m.amm.toLowerCase()]))];
+    const client = headReadsClient();
+    const [blockNumber, prices] = await Promise.all([
+      client.getBlockNumber().then(Number),
+      client.multicall({
+        allowFailure: true,
+        contracts: amms.map(
+          ([, amm]) => ({ address: amm as `0x${string}`, abi: AMM_ABI, functionName: "price_oracle" }) as const,
+        ),
+      }) as Promise<Res[]>,
+    ]);
+    amms.forEach(([controller, amm], i) => {
+      const p = ok<bigint>(prices[i]);
+      state.set(controller, { amm, priceOracle: p != null ? scale1e18(p) : null });
+    });
+    return { state, blockNumber };
+  } catch (error) {
+    rethrowAtBuild(error);
+    console.error("LlamaLend AMM price read failed:", error);
+    return { state, blockNumber: 0 };
+  }
+}
 
 export async function resolveLlamalendMarketState(): Promise<{
   state: LlamalendMarketStateMap;

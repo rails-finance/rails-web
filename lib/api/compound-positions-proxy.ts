@@ -8,6 +8,7 @@
 // pagination } envelope. A Base route's response also carries `coverage` —
 // how complete the lane is — which its page states.
 
+import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
@@ -34,7 +35,7 @@ export interface CompoundProxyTarget {
   supportsSort?: boolean;
 }
 
-interface PositionsRawResponse {
+interface PositionsRawResponse extends StoredAge {
   rows: RawCompoundPositionRow[];
   total: number;
   limit: number;
@@ -68,6 +69,7 @@ export async function readCompoundPositions(
   qs.set("sortOrder", sp.get("sortOrder") === "asc" ? "asc" : "desc");
   if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
+  const stored = forwardStored(sp, qs);
 
   const url = `${hop.baseUrl}${t.apiPrefix}/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
@@ -76,7 +78,8 @@ export async function readCompoundPositions(
     return proxyFail(response.status, { success: false, error: `Backend error: ${response.statusText}` });
   }
   const raw = (await response.json()) as PositionsRawResponse;
-  const data = await buildCompoundPositionRows(raw.rows, t.deployment);
+  const rows = await buildCompoundPositionRows(raw.rows, t.deployment, stored);
+  const data = stored ? withStoredValues(rows, raw.rows, raw) : rows;
   return proxyOk(
     {
       success: true,

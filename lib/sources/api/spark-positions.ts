@@ -14,6 +14,7 @@
 // spark_position_chain sweep hasn't covered the wallet); risk is read live on
 // the position page.
 
+import type { StoredValues } from "@/lib/shared/stored-listing";
 import { resolveErc20Meta, scaleRaw, decimalsUnreadFlag, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import {
   resolveAaveOraclePrices,
@@ -87,6 +88,8 @@ export interface SparkPositionSummary {
    *  read live from the Pool by the position page's rule
    *  (lib/aave-v3/collateral-split.ts). Absent where the read failed. */
   notCollateral?: string[];
+  /** The dollars the index stored, where the listing asked for stored values. */
+  stored?: StoredValues;
 }
 
 /** One open (wallet, reserve) balance pair as returned by the rails route, or
@@ -142,8 +145,12 @@ function statusOf(row: Pick<RawSparkWalletRow, "status" | "liquidationCount">, h
 
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side, so this only resolves
- *  metadata and shapes the rows — order is preserved. */
-export async function buildSparkPositionRows(raw: RawSparkWalletRow[]): Promise<SparkPositionSummary[]> {
+ *  metadata and shapes the rows — order is preserved. `storedOnly`: no price or
+ *  collateral-switch read, for the listing's stored values. */
+export async function buildSparkPositionRows(
+  raw: RawSparkWalletRow[],
+  storedOnly = false,
+): Promise<SparkPositionSummary[]> {
   // One cached multicall over every referenced reserve address — including the
   // peak reserves (a closed wallet's only reserves live there), so their symbols
   // resolve too.
@@ -165,9 +172,9 @@ export async function buildSparkPositionRows(raw: RawSparkWalletRow[]): Promise<
   // Each open account's collateral split, read live from the Pool by the
   // position page's rule, so the row's Collateral is the card's.
   const [oraclePrices, notCollateral] = await Promise.all([
-    resolveAaveOraclePrices([{ oracle: SPARK_ADDRESSES.ORACLE, assets: [...allAddrs] }]),
+    resolveAaveOraclePrices([{ oracle: SPARK_ADDRESSES.ORACLE, assets: storedOnly ? [] : [...allAddrs] }]),
     readSparkNotCollateral(
-      raw.map((w) => ({
+      (storedOnly ? [] : raw).map((w) => ({
         wallet: w.wallet,
         supplied: w.reserves.filter((r) => r.supplyUnread || bigintOf(r.supplyBalanceRaw) > ZERO).map((r) => r.reserve),
       })),
@@ -180,7 +187,7 @@ export async function buildSparkPositionRows(raw: RawSparkWalletRow[]): Promise<
   // role). Fire-and-forget, never on the production request path.
   sanityCheckAaveBalances(
     "spark-positions",
-    raw.flatMap((w) =>
+    (storedOnly ? [] : raw).flatMap((w) =>
       w.reserves
         .filter((r) => !r.supplyUnread && !r.debtUnread)
         .map((r) => ({
