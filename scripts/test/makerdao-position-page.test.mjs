@@ -168,6 +168,38 @@ test("fixtures: two liquidations of one life both count, one returning and one f
   assert.ok(sold.returned > 0 && sold.shortfall > 0);
 });
 
+test("a vault emptied by its owner and filled again has its last life's peaks, with no liquidation before it", () => {
+  const row = (i, dink, debtChange, inkAfter, debtAfter) => ({
+    id: `r-${i}`,
+    ts: 1_700_000_000 + i * DAY,
+    block: i + 1,
+    kind: "frob",
+    dink,
+    debtChange,
+    inkAfter,
+    debtAfter,
+    rate: 1,
+  });
+  const first = [row(0, 100, 90_000, 100, 90_000), row(1, -100, -90_000, 0, 0)];
+  const second = [row(5, 40, 20_000, 40, 20_000), row(8, -40, -20_000, 0, 0)];
+  const lifeOf = (events) =>
+    makerLife(
+      replayMaker(events, { collSymbol: "ETH", debtSymbol: "DAI", now: 1_790_892_000, live: null, daily: null }),
+    );
+  const v = { status: "closed", peakInk: 100, peakDebtDai: 90_000 };
+  const life = lifeOf([...first, ...second]);
+  assert.equal(life.reopened, true);
+  assert.deepEqual(life.earlier, []);
+  const seen = makerLifeView(v, life);
+  assert.equal(seen.status, "closed");
+  assert.equal(seen.peakInk, 40);
+  assert.equal(seen.peakDebtDai, 20_000);
+  assert.equal(seen.peaksOfLastLife, true);
+  // One life keeps the index's peaks.
+  assert.equal(lifeOf(first).reopened, false);
+  assert.equal(makerLifeView(v, lifeOf(first)), v);
+});
+
 test("collateral LockStake's engine puts back as the auction settles is that auction's", () => {
   const tx = "0xaa";
   const row = (i, ts, dink, debtChange, inkAfter, debtAfter, kind = "frob") => ({
