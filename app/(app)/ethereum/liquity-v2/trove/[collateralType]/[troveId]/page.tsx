@@ -80,9 +80,8 @@ export default async function TrovePage({ params, searchParams }: Props) {
   if (fixtureFile && !fixture) notFound();
   // Under a fixture the stamp states the fixture's newest block and its time.
   const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
-  // The address opens on the position page, and `?view=first` on the earlier
-  // first view, kept until Miles rules (23 Dec 2026). `true` here swaps them
-  // back.
+  // The address opens on the position page and `?view=first` on the first
+  // view. Passing `true` swaps them.
   const view = positionView(query?.view, false, { at: query?.at, box: query?.box });
   const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([

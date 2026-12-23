@@ -49,7 +49,7 @@ export async function openAdvanced(page) {
  *  page to arm. The menu is closed from its control: Escape would also be the
  *  inspector's. */
 export async function armInspector(page) {
-  if (await page.$(ARMED)) return true;
+  if ((await page.locator(`${ARMED}:visible`).count()) > 0) return true;
   // A press inside the hydration window is lost rather than answered late,
   // so open the menu again until the switch shows.
   for (let i = 0; i < 4; i++) {
@@ -59,10 +59,17 @@ export async function armInspector(page) {
     if (!sw) continue;
     if ((await sw.getAttribute("data-profile-menu-prov")) === "off") await pressInPlace(page.locator(SWITCH).first());
     if (await page.$("[data-profile-menu]")) await pressInPlace(page.locator(H20).first());
-    // Attached: the rail and the bar each hold the indicator, one of them hidden.
-    if (await page.waitForSelector(ARMED, { state: "attached", timeout: 6_000 }).catch(() => null)) return true;
+    // The rail and the bar each hold the indicator, one of them hidden.
+    const shown = page.locator(`${ARMED}:visible`).first();
+    if (
+      await shown.waitFor({ timeout: 6_000 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      return true;
   }
-  return Boolean(await page.$(ARMED));
+  return (await page.locator(`${ARMED}:visible`).count()) > 0;
 }
 
 /** The receipt behind a traced value in `scope` (a locator): the first

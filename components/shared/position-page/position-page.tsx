@@ -6,7 +6,7 @@
 // beside a tabbed pane, or over a sheet of the same tabs below 768px. This
 // file owns their order, the docking, the selection, the tabs and the
 // Display menu's place. A protocol hands it one `PositionParts`, built in its
-// own components/protocol/<family>/, and draws nothing around it.
+// components/protocol/<family>/, and draws nothing around it.
 //
 // A part a protocol may lack is a `Feature`: the part, or the reason it has
 // none. It is required, so a part added here stops every protocol's page
@@ -36,7 +36,7 @@ export interface PositionFlows
   /** The same history over these events alone, by event id: the strip marks
    *  what the timeline's filters leave. Memoised by the page. */
   over: (events: ReadonlySet<string>) => FlowTimeline | null;
-  /** The route a day's own legs are read from, where the history holds sums. */
+  /** The route a day's legs are read from, where the history holds sums. */
   series?: FlowSeriesSource;
   /** The liquidation prices, where the page reads them once asked. */
   levels?: FlowsLevelsAsk;
@@ -59,7 +59,7 @@ export interface PositionParts {
   notice: ReactNode;
   /** Undefined while the page has no event to replay. */
   flows: Feature<PositionFlows | undefined>;
-  /** The Map tab: the position's own map, lit where the selected events
+  /** The Map tab: the position's map, lit where the selected events
    *  moved (`useEventPaneState`). Undefined while it is held back. */
   map: Feature<ReactNode | undefined>;
   /** The tab for something the whole market does, on the strip's axis

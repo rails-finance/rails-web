@@ -29,7 +29,8 @@ export function fxCollateralUsd(o: {
   amountNote: string;
   /** The block the collateral stands at, where it differs from the price's. */
   collsBlock?: number | null;
-  leg: FxLeg;
+  /** Absent where the price is no one leg; `priceNote` then says what it is. */
+  leg?: FxLeg;
   price: number | null | undefined;
   priceBlock: number | null | undefined;
   /** The price's note where the leg alone does not say it (a block that
@@ -51,12 +52,12 @@ export function fxCollateralUsd(o: {
         amountNote: o.amountNote,
         amountKind: { kind: "chain", pclass: "state" },
         price: o.price,
-        priceNote: o.priceNote ?? fxPriceNote(o.leg, o.priceBlock),
+        priceNote: o.priceNote ?? (o.leg ? fxPriceNote(o.leg, o.priceBlock) : "the pool oracle's price"),
         priceContract: oracleOf(o.pool),
       },
     ],
     block: o.priceBlock ?? null,
-    via: `${sym} × the pool oracle's ${o.leg} leg`,
+    via: `${sym} × the pool oracle's ${o.leg ? `${o.leg} leg` : "price"}`,
     caveat: both,
   });
 }

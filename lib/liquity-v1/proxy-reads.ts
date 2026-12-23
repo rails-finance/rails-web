@@ -18,6 +18,8 @@ interface PositionsRawResponse {
   total: number;
   limit: number;
   offset: number;
+  /** Present under `withUsd=1`: the latest stored ETH price row. */
+  usd?: { price_usd: string; block_number: string } | null;
 }
 
 interface TimelineRowsResponse {
@@ -54,6 +56,7 @@ export async function readLiquityV1Positions(
     const v = sp.get(k);
     if (v != null && /^\d+$/.test(v)) qs.set(k, v);
   }
+  if (sp.get("withUsd") === "1") qs.set("withUsd", "1");
   if (sp.get("sortBy")) qs.set("sortBy", sp.get("sortBy")!);
   qs.set("sortOrder", sp.get("sortOrder") === "asc" ? "asc" : "desc");
   if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
@@ -66,7 +69,13 @@ export async function readLiquityV1Positions(
     return proxyFail(response.status, { success: false, error: `Backend error: ${response.statusText}` });
   }
   const raw = (await response.json()) as PositionsRawResponse;
-  const data = buildLiquityV1PositionRows(raw.rows);
+  const price = raw.usd ? Number(raw.usd.price_usd) : null;
+  const priceBlock = raw.usd ? Number(raw.usd.block_number) : null;
+  const rows = buildLiquityV1PositionRows(raw.rows);
+  const data =
+    raw.usd === undefined
+      ? rows
+      : rows.map((r) => ({ ...r, collateralUsd: price == null ? null : r.collateral * price, priceBlock }));
   return proxyOk(
     {
       success: true,

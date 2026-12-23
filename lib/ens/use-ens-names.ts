@@ -6,8 +6,9 @@
 // module-level queue coalesces every address requested within a tick into ONE
 // `/api/ens/reverse` call (so a listing page of ~20 owner pills is a single
 // round trip, not 20). Results are cached in-module for the session, so
-// paging back and forth never re-resolves. Best-effort: a failure leaves the
-// name null and the pill shows the short address.
+// paging back and forth never re-resolves. A failed call is asked again twice
+// while a pill still waits on it; until a name lands the pill shows the short
+// address.
 
 import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
@@ -24,15 +25,44 @@ const queue = new Set<string>();
 const sent = new Set<string>();
 // address → listeners waiting on it.
 const subscribers = new Map<string, Set<(name: string | null) => void>>();
+// Failed calls in a row per address.
+const misses = new Map<string, number>();
 let flushScheduled = false;
 
 const MAX_PER_CALL = 100;
+const ATTEMPTS = 3;
+const RETRY_MS = 3_000;
 
 function scheduleFlush() {
   if (flushScheduled) return;
   flushScheduled = true;
   // A macrotask tick lets a full render pass of pills enqueue before we fire.
   setTimeout(flush, 16);
+}
+
+/** After a failed call: ask again for the addresses a pill still waits on,
+ *  and after the last attempt let them go, so a later mount asks afresh. */
+function retry(chunk: readonly string[]) {
+  const again: string[] = [];
+  for (const addr of chunk) {
+    const n = (misses.get(addr) ?? 0) + 1;
+    if (n < ATTEMPTS && subscribers.get(addr)?.size) {
+      misses.set(addr, n);
+      again.push(addr);
+    } else {
+      misses.delete(addr);
+      subscribers.delete(addr);
+    }
+  }
+  if (again.length === 0) return;
+  setTimeout(() => {
+    for (const addr of again) {
+      if (cache.has(addr) || sent.has(addr)) continue;
+      if (subscribers.get(addr)?.size) queue.add(addr);
+      else misses.delete(addr);
+    }
+    if (queue.size > 0) scheduleFlush();
+  }, RETRY_MS);
 }
 
 async function flush() {
@@ -48,16 +78,17 @@ async function flush() {
     const chunk = batch.slice(i, i + MAX_PER_CALL);
     try {
       const res = await fetch(`/api/ens/reverse?addresses=${chunk.join(",")}`);
-      const names: Record<string, string | null> = res.ok ? ((await res.json()).names ?? {}) : {};
+      if (!res.ok) throw new Error(`names: ${res.status}`);
+      const names: Record<string, string | null> = (await res.json()).names ?? {};
       for (const addr of chunk) {
         const name = names[addr] ?? null;
         cache.set(addr, name);
+        misses.delete(addr);
         subscribers.get(addr)?.forEach((cb) => cb(name));
         subscribers.delete(addr);
       }
     } catch {
-      // Leave these unresolved but don't pin them — a later mount can retry.
-      for (const addr of chunk) subscribers.delete(addr);
+      retry(chunk);
     } finally {
       for (const addr of chunk) sent.delete(addr);
     }
