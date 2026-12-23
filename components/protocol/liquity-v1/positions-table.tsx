@@ -11,7 +11,7 @@ const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ s
 export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSummary> = {
   caption: "Liquity V1 Troves",
   owner: (r) => r.wallet,
-  tags: { none: "A wallet holds one Trove at a time, in one market.", standard: "S23" },
+  tags: { none: "A wallet holds one Trove at a time.", standard: "S23" },
   sides: [
     {
       label: CARD_VOCAB.collateral,
@@ -20,7 +20,7 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
       held: (r) => held("ETH", r.collateral),
       value: {
         of: (r) => r.collateralUsd ?? null,
-        title: "At the ETH price last stored.",
+        title: (r) => `At the ETH price at block ${r.priceBlock?.toLocaleString("en-US")}, as last stored.`,
         missing: "No stored ETH price.",
       },
       peak: { label: CARD_VOCAB.peakCollateral, held: (r) => held("ETH", r.peakCollateral) },
@@ -40,7 +40,7 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
   ],
   measure: {
     label: "Redemptions",
-    of: (r) => (r.redemptionCount > 0 ? { text: r.redemptionCount.toLocaleString("en-US") } : null),
+    of: (r) => ({ text: r.redemptionCount.toLocaleString("en-US") }),
   },
   status: (r) => POSITION_STATUS[r.closedByRedemption && r.status === "closed" ? "redeemed" : r.status],
   pastLiquidations: (r) => r.liquidationCount,

@@ -26,7 +26,7 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
       empty: "No collateral",
       held: (r) => supply(r, r.settled?.supply ?? r.colNet),
       value: {
-        none: "The index stores no price for a Fluid position, and a listing reads none live.",
+        none: "The index stores no price for a Fluid position.",
         standard: "S41",
       },
       peak: { label: CARD_VOCAB.peakCollateral, held: (r) => supply(r, r.peakCol) },
@@ -37,7 +37,7 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
       empty: "No debt",
       held: (r) => borrow(r, r.settled?.borrow ?? r.debtNet),
       value: {
-        none: "The index stores no price for a Fluid position, and a listing reads none live.",
+        none: "The index stores no price for a Fluid position.",
         standard: "S42",
       },
       peak: { label: CARD_VOCAB.peakDebt, held: (r) => borrow(r, r.peakDebt) },

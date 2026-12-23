@@ -413,10 +413,10 @@ check(
 // ── the listing: a table of stored values ───────────────────────────────────
 const pList = await openAndRead("/ethereum/fx");
 {
-  // The pool header names its min price and block; a row's stored dollars are
+  // The pool header names its stored price and block; a row's stored dollars are
   // its collateral at that price, to the figures the cell prints.
-  const mins = Object.fromEntries(
-    [...pList.text.matchAll(/(stETH|WBTC) \$([\d,]+(?:\.\d{2,6})?) min @ [\d,]+/g)].map((m) => [
+  const prices = Object.fromEntries(
+    [...pList.text.matchAll(/(stETH|WBTC) \$([\d,]+(?:\.\d{2,6})?) @ [\d,]+/g)].map((m) => [
       m[1],
       Number(m[2].replace(/,/g, "")),
     ]),
@@ -426,7 +426,7 @@ const pList = await openAndRead("/ethereum/fx");
   await probe.waitForSelector("tr[data-position-row]");
   const rows = await probe.$$eval("tr[data-position-row]", (trs) =>
     trs.slice(0, 6).map((tr) => ({
-      held: tr.querySelector('[data-col="collateral"] [title*=" "]')?.getAttribute("title") ?? "",
+      held: tr.querySelector('[data-col="supplied"] [title*=" "]')?.getAttribute("title") ?? "",
       usd: Number(tr.querySelector("[data-stored-usd]")?.getAttribute("data-stored-usd")),
     })),
   );
@@ -435,13 +435,13 @@ const pList = await openAndRead("/ethereum/fx");
   const off = rows.filter((r) => {
     const m = r.held.match(/^([\d.,]+)([KMB]?) (WBTC|stETH)$/);
     if (!m) return true;
-    const usd = Number(m[1].replace(/,/g, "")) * (scale[m[2]] ?? 1) * mins[m[3]];
+    const usd = Number(m[1].replace(/,/g, "")) * (scale[m[2]] ?? 1) * prices[m[3]];
     return !(usd > 0) || Math.abs(usd - r.usd) > usd * 0.005;
   });
   check(
-    "listing: rows value collateral at the pool's stored min price, block named",
-    mins.stETH > 0 && mins.WBTC > 0 && rows.length > 0 && off.length === 0,
-    `mins ${JSON.stringify(mins)}; ${rows.length} rows, off: ${off.map((r) => `${r.held} $${r.usd}`).join("; ")}`,
+    "listing: rows value collateral at the pool's stored price, block named",
+    prices.stETH > 0 && prices.WBTC > 0 && rows.length > 0 && off.length === 0,
+    `prices ${JSON.stringify(prices)}; ${rows.length} rows, off: ${off.map((r) => `${r.held} $${r.usd}`).join("; ")}`,
   );
 }
 {

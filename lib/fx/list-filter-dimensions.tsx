@@ -55,7 +55,7 @@ import {
 import { sizeBounds, sizeDimensions } from "@/lib/shared/size-dimensions";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 
-/** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
+/** The server caps `limit` at 100. */
 export const FX_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Size sliders' top: the round number above the larger of the biggest

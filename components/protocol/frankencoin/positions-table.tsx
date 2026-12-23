@@ -14,7 +14,7 @@ const zchf = (amount: number): HeldAsset[] => (amount > 0 ? [{ symbol: "ZCHF", a
 export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositionSummary> = {
   caption: "Frankencoin positions",
   owner: (r) => r.owner,
-  tags: (r) => [listingTagId(r.position), r.hub.toUpperCase()],
+  tags: (r) => [listingTagId(r.position), `Hub ${r.hub.toUpperCase()}`],
   sides: [
     {
       label: CARD_VOCAB.collateral,
@@ -38,7 +38,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
   ],
   measure: {
     label: "Challenges",
-    of: (r) => (r.challengeCount > 0 ? { text: r.challengeCount.toLocaleString("en-US") } : null),
+    of: (r) => ({ text: r.challengeCount.toLocaleString("en-US") }),
   },
   status: (r) => POSITION_STATUS[r.status],
   pastLiquidations: { none: "Frankencoin challenges a position; it has no liquidation.", standard: "S23" },
