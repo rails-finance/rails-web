@@ -26,6 +26,7 @@ import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/l
 import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
 import {
   CLEARED_PROV,
+  compoundEndedInAbsorb,
   compoundLifeOf,
   EARNED_PROV,
   PAID_PROV,
@@ -147,7 +148,9 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   const note = liquidationNote(
     {
       open: v.status === "open",
-      owes: v.side === "borrow",
+      // Until the history says a liquidation ended the borrowing, the note
+      // dates the last one.
+      owes: v.side === "borrow" || !compoundEndedInAbsorb(flows),
       everLiquidated: v.everLiquidated,
       liquidationCount: v.liquidationCount,
       ...(v.lastLiquidationAt != null ? { liquidations: [{ at: v.lastLiquidationAt }] } : {}),
