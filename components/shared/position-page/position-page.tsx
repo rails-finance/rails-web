@@ -71,6 +71,9 @@ export interface PositionParts {
   around: ((timeline: ReactNode) => ReactNode) | null;
   /** The day and the events the strip, the charts and the cards share. */
   focus: FlowFocusValue | null;
+  /** A picture of the page (the home page's example): nothing docks, scrolls
+   *  or presses, and the newest row is the place. */
+  still?: boolean;
 }
 
 export function PositionPage({
@@ -83,6 +86,7 @@ export function PositionPage({
   timeline,
   around,
   focus,
+  still = false,
 }: PositionParts) {
   const flows = featureOn(flowsPart);
   const { isFiltered, displayedEvents } = timeline.tl;
@@ -95,10 +99,10 @@ export function PositionPage({
     return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
   }, [isFiltered, drawn, over, displayedEvents]);
 
-  const list = <ChainTruthTimeline {...timeline} />;
+  const list = <ChainTruthTimeline {...timeline} still={still} />;
   return (
     <FlowFocusContext.Provider value={focus}>
-      <EventPaneRoot>
+      <EventPaneRoot still={still}>
         {/* On a touch screen the heading's ⋯ carries the address's copy and save. */}
         <WalletToolsInShare.Provider value={true}>
           <div className="space-y-6 py-8" data-position-page="" data-anatomy="Z1">
@@ -128,7 +132,7 @@ export function PositionPage({
               {around ? around(list) : list}
             </PaneSplit>
           </div>
-          <ProvInspectorLayer />
+          {!still && <ProvInspectorLayer />}
         </WalletToolsInShare.Provider>
       </EventPaneRoot>
     </FlowFocusContext.Provider>

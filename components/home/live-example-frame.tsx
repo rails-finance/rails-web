@@ -6,36 +6,32 @@ import { useEffect, useMemo, useState } from "react";
 import type { OraclePricesData } from "@/types/api/oracle";
 import { boldPriceReason, boldStripAsset, useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
+import { useTroveFlows } from "@/components/trove/use-trove-flows";
+import { TroveFirstView } from "@/components/trove/TroveFirstView";
+import { LiquityV2PositionPage } from "@/components/protocol/liquity/position-page";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { PILL_CTA } from "@/lib/shared/ui-grammar";
-import { LIVE_EXAMPLE_TROVE_ID, LIVE_EXAMPLE_TROVE_PATH, type LiveExampleData } from "@/lib/home/live-example";
+import { LIVE_EXAMPLE_TROVE_ID, LIVE_EXAMPLE_TROVE_PATH } from "@/lib/home/live-example";
 import { unpackLiveExample, type WireLiveExample } from "@/lib/home/live-example-wire";
-import { PositionCardEdgeContext, type PositionCardEdge } from "@/components/shared/position-card-edge";
-import { PositionCardStripProvider, usePublishPositionCardStrip } from "@/components/shared/position-card-strip";
-import { LatestPrices, type LatestPriceAsset } from "@/components/shared/latest-prices";
-import { RecencyStamp } from "@/components/shared/recency-stamp";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { collateralPriceInfo } from "@/lib/liquity/trove-page-words";
-import { chainMeta } from "@/lib/shared/chains";
-import { protocolForPathname } from "@/lib/shared/protocols";
 
 /**
- * Live example frame — the hero's proof-by-showing: the Trove page's body
- * (components/trove/TroveBody.tsx — position card, Lifetime flows, the
- * timeline's newest rows) embedded in browser chrome at a zoomed-out scale.
- * The Trove page renders the same component, so the example draws what the
- * page draws; the data is a server-side fetch of the live position (ISR,
- * refreshed hourly). The whole frame is one link to the live position:
+ * Live example frame — the hero's proof-by-showing: a Trove's position page
+ * (components/protocol/liquity/position-page.tsx, `still`) embedded in browser
+ * chrome at a zoomed-out scale: the overview, the strip, the newest rows and
+ * the chart beside them. The Trove page draws the same component; the data is
+ * a server-side fetch of the live position (ISR, refreshed hourly). The whole
+ * frame is one link to the live position:
  * hovering draws an edge in the glow's colour round its top and sides that dissolves
  * toward the bottom fade, brightens the URL in step with it, and reveals the
  * pill affordance;
  * touch viewports get a caption link under the frame instead. Below sm there is
  * no frame: the link to the position stands alone (PhoneButton). The render stays inert
  * (pointer-events off, `inert`, aria-hidden) — it's a picture of the app, not a
- * second app — so the body draws without the page's top row, without export
- * shapes, and with a still timeline toolbar (its words and count, no
- * controls).
+ * second app — so it draws no heading, no ⋯ menu, no pane foot and a still
+ * timeline toolbar (its count, no controls).
  *
  * The composition paints after mount behind the skeleton crossfade: the trove
  * components format times in the visitor's locale/timezone and tick against
@@ -49,21 +45,11 @@ import { protocolForPathname } from "@/lib/shared/protocols";
 /** The "zoomed out" factor: the composition renders at a ~1530px internal
  *  viewport — the full desktop layout, read at a glance. */
 const SCALE = 0.65;
-/** Visible height of the render zone — deep enough that the position card,
- *  the Lifetime flows panel, the toolbar and the first timeline rows show,
+/** Visible height of the render zone — deep enough that the overview,
+ *  the strip, the first timeline rows and the chart beside them show,
  *  with the fade swallowing the rest. A phone's stacked layout reaches the
  *  rows only past a screen's height, so it stops at the flows panel. */
 const VISIBLE_H = "h-[600px] sm:h-[720px]";
-
-/** The example's explorer, for the card's sidebar and the sections' bars: off
- *  the explorers the roster entry is not found from the page's path. */
-const EXAMPLE_ENTRY = protocolForPathname(LIVE_EXAMPLE_TROVE_PATH);
-const EXAMPLE_EDGE: PositionCardEdge | null = EXAMPLE_ENTRY
-  ? {
-      protocol: { id: EXAMPLE_ENTRY.id, name: EXAMPLE_ENTRY.label },
-      chain: { id: EXAMPLE_ENTRY.chainId, name: chainMeta(EXAMPLE_ENTRY.chainId).name },
-    }
-  : null;
 
 /** The address bar's path: the example's href with the Trove id shortened. */
 const EXAMPLE_URL = `rails.finance${LIVE_EXAMPLE_TROVE_PATH.replace(
@@ -71,41 +57,10 @@ const EXAMPLE_URL = `rails.finance${LIVE_EXAMPLE_TROVE_PATH.replace(
   `${LIVE_EXAMPLE_TROVE_ID.slice(0, 4)}…${LIVE_EXAMPLE_TROVE_ID.slice(-4)}`,
 )}`;
 
-/** The strip the Trove page's top row hands the card's heading row: the
- *  recency stamp, then the collateral's price and BOLD's. */
-function HeroStrip({ data }: { data: LiveExampleData }) {
-  const collSymbol = data.trove.collateralType;
-  const price = data.prices?.[collSymbol.toLowerCase() as keyof OraclePricesData];
-  const boldPrice = useBoldPrice();
-  const assets: LatestPriceAsset[] = [
-    ...(price ? [{ symbol: collSymbol, price, info: collateralPriceInfo(collSymbol) }] : []),
-    boldStripAsset(boldPrice),
-  ];
-  const open = data.trove.status === "open";
-  usePublishPositionCardStrip(
-    <>
-      {open && <RecencyStamp />}
-      <LatestPrices assets={assets} reason={boldPriceReason(boldPrice)} bare />
-    </>,
-  );
-  return null;
-}
-
-/** The Trove page's body, fed from the home page's data. */
+/** The Trove's position page, fed from the home page's data. */
 function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
   const data = useMemo(() => unpackLiveExample(wire), [wire]);
-  const {
-    trove,
-    liveState,
-    prices,
-    debtInFront,
-    trovesAhead,
-    rowEvents,
-    towerEvents,
-    flowEvents,
-    dailyObs,
-    totalEvents,
-  } = data;
+  const { trove, liveState, prices, rowEvents, towerEvents, flowEvents, dailyObs, totalEvents } = data;
   // The composition paints after mount (above), so the browser's clock is the
   // only one this render meets.
   const [now] = useState(() => Date.now() / 1000);
@@ -129,44 +84,61 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
     protocolKey: "liquity-v2-troves",
     olderCount: totalEvents - rowEvents.length,
   });
-  // A card's previous event comes from the whole history; the projection
-  // carries every field those reads take (see HeroTowerEvent).
-  const chronoEvents = towerEvents as unknown as BaseActivityEvent[];
+  // The explanation and a card's previous event read the whole history; the
+  // projection carries every field those reads take (see HeroTowerEvent).
+  const history = towerEvents as unknown as BaseActivityEvent[];
   const troveMeta = useMemo(() => ({ owner: trove.owner ?? null, total: totalEvents }), [trove.owner, totalEvents]);
+  const price = prices?.[collSymbol.toLowerCase() as keyof OraclePricesData];
+  const boldPrice = useBoldPrice();
+  const priceAssets: LatestPriceAsset[] = [
+    ...(price ? [{ symbol: collSymbol, price, info: collateralPriceInfo(collSymbol) }] : []),
+    boldStripAsset(boldPrice),
+  ];
 
   return (
-    <PositionCardStripProvider>
-      <PositionCardEdgeContext.Provider value={EXAMPLE_EDGE}>
-        <div className="mx-auto max-w-7xl px-4 md:px-6">
-          <HeroStrip data={data} />
-          <TroveBody
-            still
+    <div className="mx-auto max-w-7xl px-4 md:px-6">
+      <LiquityV2PositionPage
+        still
+        trove={trove}
+        currentPrice={price}
+        shutdown={null}
+        surplusClaimed={false}
+        surplusState={null}
+        troveMeta={troveMeta}
+        heading={null}
+        overview={
+          <TroveFirstView
             trove={trove}
             liveState={liveState}
             prices={prices}
-            priceFailed={prices == null}
-            debtInFront={debtInFront}
-            trovesAhead={trovesAhead}
-            debtInFrontLoading={false}
-            exports={null}
-            loadingMessage={null}
-            liquityEvents={rowEvents}
-            tl={tl}
-            boundary={null}
-            economicsEvents={towerEvents}
-            chronoEvents={chronoEvents}
-            flowEvents={flowEvents}
+            priceAssets={priceAssets}
+            priceReason={boldPriceReason(boldPrice)}
+            menu={null}
             flowTimeline={flowTimeline}
-            flowFocus={flowFocus}
-            flowsRead="done"
-            now={now}
-            daily={dailyObs != null}
-            surplusState={null}
-            troveMeta={troveMeta}
+            readBlock={null}
+            events={history}
+            whole
+            map={<></>}
+            mapHref={null}
           />
-        </div>
-      </PositionCardEdgeContext.Provider>
-    </PositionCardStripProvider>
+        }
+        branchNotice={null}
+        map={undefined}
+        redemptions={undefined}
+        liquityEvents={rowEvents}
+        tl={tl}
+        history={history}
+        boundary={null}
+        loadOlder={undefined}
+        flowEvents={flowEvents}
+        flowTimeline={flowTimeline}
+        flowFocus={flowFocus}
+        flowsRead="done"
+        againstHolding={null}
+        now={now}
+        daily={dailyObs != null}
+      />
+    </div>
   );
 }
 
@@ -328,7 +300,7 @@ export function LiveExampleFrame({ data }: { data: WireLiveExample | null }) {
               out of the tab order. */}
             <div className={`relative overflow-hidden bg-background ${VISIBLE_H}`} aria-hidden="true" inert>
               {/* Skeleton stand-in until the client paints — the trove layout's
-                silhouette (position card, the Lifetime flows panel, the rows) in
+                silhouette (overview, strip, rows) in
                 the loading grammar (skeleton-card.tsx), fading out once the real components
                 are ready, then unmounting. */}
               {!skeletonGone && (

@@ -45,17 +45,19 @@ const ROW = 'a[class~="group/listing-row"], [data-positions-table] a[data-row-li
 // (A second alternative, `Filter troves by owner`, was carried here long after
 // the last component emitting it was retired; a dead selector alternative
 // cannot fail, so it was only ever noise.)
-// A Liquity V2 family pill opens the wallet page and reads "Open wallet …"
-// (ui-jobs 738).
+// A Liquity V2 family card's pill opens the wallet page and reads "Open
+// wallet …" (ui-jobs 738).
 const FILTER_BTN = 'button[aria-label^="Filter positions by wallet"], button[aria-label^="Open wallet"]';
 // On a position page the owner's wallet is its address menu (ui-jobs 271,
 // `components/shared/wallet-menu.tsx`), whose "Wallet dashboard" row opens the
 // wallet view, `/wallet/<address>` (rails-ops decision 0051). For those
 // explorers the run asserts that landing, then loads `<route>?q=<address>`
-// itself to prove the listing filters. The listings that draw a pill of their
-// own (Liquity V2, Aave V4) keep the filter button: Aave V4's links `?q=`,
-// Liquity V2's the wallet page with Liquity V2 chosen (ui-jobs 738).
+// itself to prove the listing filters. Aave V4's listing draws a pill of its
+// own, which links `?q=`; a listing on the shared table draws none.
 const OWNER_MENU = '[data-wallet-menu] button[aria-haspopup="menu"]';
+// Where the wallet is the page's heading, its name is the link and the menu
+// button shows on a touch screen only.
+const OWNER_LINK = "[data-wallet-menu] a[data-wallet-dashboard-link]";
 const OWNER_MENU_WALLET = '[data-wallet-menu] [role="menuitem"]:has-text("Wallet dashboard")';
 // Since fb80809a the menu carries the page it opened from as `?from=`, so
 // the wallet view can link back to its explorer.
@@ -74,13 +76,14 @@ const check = (name, cond, detail = "") => {
 // static gate that the roster, the route tree and the redirect table agree;
 // this is the runtime half.
 // `onListing: true` means the listing itself renders a clickable wallet pill
-// (Aave V4 listing card, Liquity V2 trove-identity row) so we click there; the
+// (the Aave V4 listing card) so we click there; the
 // rest render the pill only on the detail page (the receipts branch), reached
 // via the first row's href.
+// `walletPage: true` means a wallet search on the listing redirects to the
+// wallet page (proxy.ts), so the run asserts that landing in place of a
+// filtered listing.
 const PROTOCOLS = [
-  // A Liquity V2 wallet pill opens the wallet page with Liquity V2 chosen
-  // (ui-jobs 738): the listing no longer filters by wallet.
-  { slug: "liquity-v2", route: "/ethereum/liquity-v2", onListing: true, walletPage: true },
+  { slug: "liquity-v2", route: "/ethereum/liquity-v2", walletPage: true },
   { slug: "aave-v4", route: "/ethereum/aave-v4", onListing: true },
   { slug: "morpho", route: "/ethereum/morpho" },
   { slug: "compound", route: "/ethereum/compound-v3" },
@@ -181,21 +184,25 @@ async function clickPillUntilNavigated(deadlineMs = 180000) {
         .first()
         .click({ timeout: 5000 })
         .catch(() => {});
-    } else if ((await page.locator(OWNER_MENU).count()) > 0) {
-      // The address menu: open it, then take its wallet row.
+    } else if ((await page.locator(`${OWNER_LINK}, ${OWNER_MENU}`).count()) > 0) {
+      // The heading's link, or the address menu: open it, then take its wallet row.
       clicks++;
-      await page
-        .locator(OWNER_MENU)
-        .first()
-        .click({ timeout: 5000 })
-        .catch(() => {});
+      let target = OWNER_LINK;
+      if ((await page.locator(OWNER_LINK).count()) === 0) {
+        target = OWNER_MENU_WALLET;
+        await page
+          .locator(OWNER_MENU)
+          .first()
+          .click({ timeout: 5000 })
+          .catch(() => {});
+      }
       const took = await page
-        .locator(OWNER_MENU_WALLET)
+        .locator(target)
         .first()
         .click({ timeout: 3000 })
         .then(() => true)
         .catch(() => false);
-      // A row that took the click has pushed the route; a second push before
+      // A link or row that took the click has pushed the route; a second push before
       // the first lands restarts it, so wait for this one until the deadline.
       // The wallet view reads the wallet on every chain before the URL moves:
       // measured 67s for a morpho owner on a warm dev server (23 Oct 2026).
@@ -283,7 +290,7 @@ for (const { slug, route, onListing, walletPage } of subjects) {
       for (const href of hrefs) {
         await page.goto(`${BASE}${href}`, { waitUntil: "domcontentloaded", timeout: 120000 });
         const found = await page
-          .waitForSelector(`${OWNER_MENU}, ${FILTER_BTN}`, { timeout: 4000 })
+          .waitForSelector(`${OWNER_LINK}, ${OWNER_MENU}, ${FILTER_BTN}`, { timeout: 4000 })
           .then(() => true)
           .catch(() => false);
         if (found) {
@@ -304,16 +311,6 @@ for (const { slug, route, onListing, walletPage } of subjects) {
     if (!navigated) continue;
     withPill++;
 
-    if (walletPage) {
-      const path = navigated.url.replace(BASE, "");
-      check(
-        `${slug}: pill → /wallet/0x…?protocol=${slug} lowercased`,
-        new RegExp(`^/wallet/0x[0-9a-f]{40}\\?protocol=${slug}$`).test(path),
-        path,
-      );
-      continue;
-    }
-
     let url = navigated.url;
     // The address menu lands on the wallet view; the listing's `?q=` form for
     // that address is then built from `route` and loaded below.
@@ -327,6 +324,23 @@ for (const { slug, route, onListing, walletPage } of subjects) {
       );
       url = `${BASE}${route}?q=${walletView[1]}`;
     }
+
+    // A listing whose wallet search opens the wallet page: the `?q=` link has
+    // to land there, on this explorer's positions.
+    if (walletPage) {
+      const wallet = walletView?.[1] ?? "";
+      check(`${slug}: the page's wallet opens the wallet page`, wallet !== "", navigated.url.replace(BASE, ""));
+      if (!wallet) continue;
+      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
+      const at = new URL(page.url());
+      check(
+        `${slug}: ${route}?q=0x… redirects to /wallet/0x…?protocol=${slug}`,
+        at.pathname === `/wallet/${wallet}` && at.searchParams.get("protocol") === slug,
+        `${at.pathname}${at.search}`,
+      );
+      continue;
+    }
+
     const m = url.match(/\?q=([^&]+)/);
     const q = m ? decodeURIComponent(m[1]) : "";
 

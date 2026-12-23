@@ -254,8 +254,7 @@ export function liveRateProv(
  * rises then; the figure is a projection at today's rate, and the rate is
  * algorithmic and moves.
  *
- * Liquity V2's own cost line (components/trove/TroveDetailsBand.tsx) is the
- * model, on the same base: the trove's recorded debt times its rate.
+ * The base is Liquity V2's: the recorded debt times its rate.
  */
 export function polarisAnnualCostProv(market: PolarisMarket): Provenance {
   const stable = stableOf(market);

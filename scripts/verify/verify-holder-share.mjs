@@ -524,7 +524,7 @@ async function openListing(ctx, url) {
   const page = await ctx.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page
-    .locator('[data-skel-section="listing-row"]')
+    .locator("tr[data-position-row]")
     .first()
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});

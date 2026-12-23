@@ -61,6 +61,13 @@ export function usePaneScroll<R>({
 
   useEffect(() => {
     if (!pane || !on) return;
+    if (pane.still) {
+      const a = live.current.rowAnchor(live.current.rows[0]);
+      const card = a.find()?.querySelector<HTMLElement>("[data-pane-card]");
+      card?.setAttribute("data-pane-at", "");
+      pane.set({ at: a.place, card: card?.dataset.paneCard ?? null, events: a.ids });
+      return;
+    }
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let map: PaneMap | null = null;
     let cards: HTMLElement[] = [];

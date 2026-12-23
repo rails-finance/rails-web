@@ -148,14 +148,11 @@ function newestRows(newestFirst: BaseActivityEvent[]): BaseActivityEvent[] {
 
 export async function getLiveExampleData(): Promise<LiveExampleData | null> {
   const base = `/api/trove/${LIVE_EXAMPLE_COLLATERAL}/${LIVE_EXAMPLE_TROVE_ID}`;
-  const [summaryRes, timelineRes, stateRes, pricesRes, difRes, dailyRes] = await Promise.all([
+  const [summaryRes, timelineRes, stateRes, pricesRes, dailyRes] = await Promise.all([
     getJson<TrovesResponse>(`/api/troves?troveId=${LIVE_EXAMPLE_TROVE_ID}&collateralType=${LIVE_EXAMPLE_COLLATERAL}`),
     getJson<FetchTroveTimelineResult>(`${base}/timeline?limit=500`),
     getJson<TroveStateResponse>(`/api/trove/state/${LIVE_EXAMPLE_COLLATERAL}/${LIVE_EXAMPLE_TROVE_ID}`),
     getJson<OraclePricesResponse>(`/api/oracle/liquity-v2`),
-    getJson<{ data?: { debtInFront?: number; trovesAhead?: number } }>(
-      `/api/liquity-v2/debt-in-front?collateralType=${LIVE_EXAMPLE_COLLATERAL}&troveId=${LIVE_EXAMPLE_TROVE_ID}`,
-    ),
     getJson<unknown>(`/api/liquity-v2/prices/daily?collateralType=${LIVE_EXAMPLE_COLLATERAL}`),
   ]);
 
@@ -173,8 +170,6 @@ export async function getLiveExampleData(): Promise<LiveExampleData | null> {
     trove,
     liveState: stateRes?.success && stateRes.data ? stateRes.data : undefined,
     prices: pricesRes?.success && pricesRes.data ? pricesRes.data : undefined,
-    debtInFront: typeof difRes?.data?.debtInFront === "number" ? difRes.data.debtInFront : null,
-    trovesAhead: typeof difRes?.data?.trovesAhead === "number" ? difRes.data.trovesAhead : null,
     rowEvents: newestRows([...liquity].reverse()).reverse(),
     towerEvents: liquity.map(toTowerEvent),
     flowEvents: liquityV2FlowEvents(liquity),
