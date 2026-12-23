@@ -17,13 +17,32 @@ export const ARMED = "[data-prov-inspect-on]";
 const H20 = '[data-anatomy="H20"]:visible';
 const SWITCH = "[data-profile-menu-prov]";
 
+/** Press a control where it stands. A locator's click may scroll the page
+ *  first, and a page with a pane reads its event off the scroll. A control out
+ *  of view takes the locator's click. */
+async function pressInPlace(target) {
+  const page = target.page();
+  await target.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  const box = await target.boundingBox({ timeout: 1_000 }).catch(() => null);
+  const view = page.viewportSize();
+  const x = box ? box.x + box.width / 2 : -1;
+  const y = box ? box.y + box.height / 2 : -1;
+  const inView = view && x > 0 && x < view.width && y > 0 && y < view.height;
+  const onTop =
+    inView &&
+    (await target.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [x, y]).catch(() => false));
+  if (onTop) await page.mouse.click(x, y);
+  else await target.click({ timeout: 10_000 }).catch(() => {});
+}
+
 /** With the profile menu open, open its Advanced group where it is closed (it
  *  starts closed; Miles 13 Nov 2026), so the switch is drawn. */
 export async function openAdvanced(page) {
   const head = await page
     .waitForSelector('[data-profile-menu-group-toggle="advanced"]', { timeout: 4_000 })
     .catch(() => null);
-  if (head && (await head.getAttribute("aria-expanded")) === "false") await head.click().catch(() => {});
+  if (head && (await head.getAttribute("aria-expanded")) === "false")
+    await pressInPlace(page.locator('[data-profile-menu-group-toggle="advanced"]').first());
 }
 
 /** Turn the profile menu's switch on (where it reads off) and wait for the
@@ -34,22 +53,14 @@ export async function armInspector(page) {
   // A press inside the hydration window is lost rather than answered late,
   // so open the menu again until the switch shows.
   for (let i = 0; i < 4; i++) {
-    await page
-      .locator(H20)
-      .first()
-      .click({ timeout: 10_000 })
-      .catch(() => {});
+    await pressInPlace(page.locator(H20).first());
     await openAdvanced(page);
     const sw = await page.waitForSelector(SWITCH, { timeout: 4_000 }).catch(() => null);
     if (!sw) continue;
-    if ((await sw.getAttribute("data-profile-menu-prov")) === "off") await sw.click().catch(() => {});
-    if (await page.$("[data-profile-menu]"))
-      await page
-        .locator(H20)
-        .first()
-        .click()
-        .catch(() => {});
-    if (await page.waitForSelector(ARMED, { timeout: 6_000 }).catch(() => null)) return true;
+    if ((await sw.getAttribute("data-profile-menu-prov")) === "off") await pressInPlace(page.locator(SWITCH).first());
+    if (await page.$("[data-profile-menu]")) await pressInPlace(page.locator(H20).first());
+    // Attached: the rail and the bar each hold the indicator, one of them hidden.
+    if (await page.waitForSelector(ARMED, { state: "attached", timeout: 6_000 }).catch(() => null)) return true;
   }
   return Boolean(await page.$(ARMED));
 }
@@ -70,8 +81,7 @@ export async function receiptIn(scope, valueText) {
         ? scope.locator("span.prov-locate-box").filter({ hasText: valueText }).first()
         : valueText;
     if ((await target.count()) === 0) return null;
-    await target.scrollIntoViewIfNeeded();
-    await target.click();
+    await pressInPlace(target);
     const pop = page.locator(".prov-inspect-pop");
     await pop.waitFor({ state: "visible", timeout: 10000 });
     return await pop.innerText();

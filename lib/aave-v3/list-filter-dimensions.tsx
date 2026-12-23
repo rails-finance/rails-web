@@ -33,6 +33,7 @@
 // A Borrowing facet is honored server-side too (borrowAssets) and can graduate later.
 
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { sizeDimensions, usdBounds } from "@/lib/shared/size-dimensions";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
@@ -57,8 +58,6 @@ const AAVE_V3_TX_TOP = 100000;
 
 /** A page of cards, on the Base and Seamless listings. Backend caps `limit` at 100. */
 export const AAVE_V3_ITEMS_PER_PAGE = 20;
-/** A page of the Ethereum listing's table: about the height of 20 cards. */
-export const AAVE_V3_TABLE_ROWS = 50;
 
 export interface AaveV3ListFilters extends BaseListFilters {
   /** One of open / closed / all, or [] for the resting choice (ui-jobs 805). */
@@ -246,7 +245,7 @@ export function aaveV3TableParams(filters: AaveV3ListFilters, page: number): Fet
   return {
     ...aaveV3FiltersToFetchParams(filters, page),
     amountsOnly: true,
-    limit: AAVE_V3_TABLE_ROWS,
-    offset: (page - 1) * AAVE_V3_TABLE_ROWS,
+    limit: POSITIONS_TABLE_ROWS,
+    offset: (page - 1) * POSITIONS_TABLE_ROWS,
   };
 }

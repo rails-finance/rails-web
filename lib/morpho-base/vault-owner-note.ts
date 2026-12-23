@@ -12,9 +12,9 @@
 // Called from server components (the wallet and position pages resolve it
 // once per request and pass the result down) so the 505-row catalog is read
 // on the server and only this small object crosses into the client bundle.
-// The Base LISTING is the one client-side exception — its rows are paged
-// through a client fetch, so it imports the catalog directly (see
-// morpho-base-listing.tsx) rather than through this helper.
+// The Base listing's table is the one client-side caller
+// (components/protocol/morpho-base/positions-table.tsx): its rows are paged
+// through a client fetch, so the catalog is in that page's bundle.
 
 import { morphoBaseVaultByAddress } from "@/lib/morpho-base/vault-catalog";
 import { baseVaultHref } from "@/lib/vaults/routes";

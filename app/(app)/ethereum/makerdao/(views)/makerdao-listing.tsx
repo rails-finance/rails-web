@@ -21,9 +21,8 @@ import { useEffect, useState } from "react";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
 import { fetchMakerIlkRoster } from "@/lib/api/fetch-makerdao-ilk-roster";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { MakerVaultCard, viewFromSummary } from "@/components/protocol/makerdao/makerdao-vault-card";
+import { MAKER_POSITIONS_TABLE } from "@/components/protocol/makerdao/positions-table";
 import { fetchMakerVaultPage, countMakerVaults } from "@/lib/makerdao/list-fetch";
-import { useMakerIlkTerms } from "@/lib/makerdao/use-chain-history";
 import {
   makerListDimensions,
   makerSelectionNeedsRoster,
@@ -78,17 +77,6 @@ function useMakerRoster(): MakerRosterState {
   return state;
 }
 
-/** One listing card. A LockStake row's index figures are at the ilk's capped
- *  price, and its auctions may be switched off; the card says both from one
- *  head read per ilk (`/api/chain/makerdao/ilk-terms`, TO-DO-ui-jobs 189). */
-function MakerListingCard({ s }: { s: MakerVaultSummary }) {
-  const terms = useMakerIlkTerms(s.lse ? s.ilk : null);
-  const v = viewFromSummary(s);
-  return (
-    <MakerVaultCard v={terms ? { ...v, priceCap: terms.priceCap, auction: terms.auction } : v} surface="listing" />
-  );
-}
-
 export function MakerDAOListing({ initialItems, initialTotal, initialKey, initialSearch }: MakerDAOListingProps) {
   // The live selection, mirrored out of the driver so the header can state what
   // this view could not carry.
@@ -125,7 +113,7 @@ export function MakerDAOListing({ initialItems, initialTotal, initialKey, initia
       defaults={MAKER_LIST_DEFAULTS}
       sortOptions={MAKER_SORT_OPTIONS}
       searchPlaceholder="Wallet address, ENS, vault # or collateral type"
-      renderCard={(v) => <MakerListingCard s={v} />}
+      table={MAKER_POSITIONS_TABLE}
       hrefFor={(v) => `/ethereum/makerdao/${v.cdpId ?? v.urn}`}
       keyFor={(v) => v.urn}
       strategy={serverStrategy<MakerVaultSummary, MakerListFilters, MakerRosterState>({
