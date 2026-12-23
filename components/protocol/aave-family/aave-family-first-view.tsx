@@ -12,6 +12,7 @@ import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
   firstToLastFigure,
+  liquidationNote,
   openForFigure,
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
@@ -19,9 +20,14 @@ import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
+import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
-import { AAVE_FAMILY_STATUS_WORD, type AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import {
+  AAVE_FAMILY_STATUS_WORD,
+  type AaveFamilyFirstViewWords,
+  type AaveFamilyLastLifeWords,
+} from "@/lib/aave-family/first-view-words";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -36,9 +42,8 @@ export interface AaveFamilyAccountRead {
   blockNumber: number;
 }
 
-export interface AaveFamilyFirstViewProps {
+interface AccountProps {
   card: PositionCardSlots;
-  words: AaveFamilyFirstViewWords;
   hook: string;
   noun: string;
   protocol: { icon: string; name: string };
@@ -46,14 +51,17 @@ export interface AaveFamilyFirstViewProps {
   chain: AaveFamilyAccountRead | null;
   /** The open account's figures, in order. */
   figures: CardFigure[];
-  /** The account's lives, oldest first (`to` null while open); null while
-   *  the whole history is not read. */
-  lives: readonly { from: number; to: number | null }[] | null;
-  /** The account's first event, where `lives` is null and the page still knows
+  /** The account's first event, where `life` is null and the page still knows
    *  its date (unix seconds). */
   openedAt?: number | null;
-  /** The account ended in a liquidation. */
+  /** Unix seconds of its newest event. */
+  lastEventAt?: number;
+  /** The status is Liquidated. */
   liquidated: boolean;
+  /** How many times it was liquidated, and when, oldest first, as far as the
+   *  page knows. */
+  liquidationCount?: number;
+  liquidations?: readonly { at: number }[];
   /** No supply of the open account backs borrowing: its first head is what it
    *  supplies, and the summary says so. */
   suppliedOnly?: boolean;
@@ -80,41 +88,60 @@ export interface AaveFamilyFirstViewProps {
   borrowedAtPeak?: boolean;
 }
 
+/** An overview told by the account's last life. */
+export interface AaveFamilyFirstViewProps extends AccountProps {
+  words: AaveFamilyFirstViewWords & AaveFamilyLastLifeWords;
+  /** A closed account's last life; null while the whole history is not read. */
+  life: AaveFamilyLife | null;
+}
+
+/** An overview whose family words its last life after the slots are built
+ *  (`ctokenOverviewSlots`): the card's date and the plain ended words stand. */
+export interface AaveFamilySlotsProps extends AccountProps {
+  words: AaveFamilyFirstViewWords;
+  life?: undefined;
+}
+
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 
-const livesProv: Provenance = {
-  kind: "derived",
-  via: "counted across the account's events",
-  summary: "Times opened. How many times the account started from nothing, counted across its events.",
-  formula: "count(lives)",
-};
-
-/** A closed account's figures: how long it was open and, where it emptied
- *  and started again, how many times. */
+/** A closed account's figure: how long it was open the last time. */
 function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
-  const w = p.words;
-  const closedAt = p.card.outcome?.dates?.[0]?.at;
+  const { words: w, life, openedAt, lastEventAt: last } = p;
   return [
-    !p.lives && p.openedAt != null && closedAt != null && closedAt >= p.openedAt
-      ? firstToLastFigure({ from: p.openedAt, to: closedAt }, { label: w.firstToLast, tip: w.firstToLastTip })
-      : openForFigure(p.lives, { label: w.openFor, tip: w.openForTip, unread: w.unread }),
-    ...(p.lives && p.lives.length > 1
-      ? [
-          {
-            label: w.lives,
-            value: (
-              <Prov info={livesProv} value={String(p.lives.length)}>
-                {p.lives.length}
-              </Prov>
-            ),
-            tip: w.livesTip,
-          },
-        ]
-      : []),
+    !life && openedAt != null && last != null && last >= openedAt
+      ? firstToLastFigure({ from: openedAt, to: last }, { label: w.firstToLast, tip: w.firstToLastTip })
+      : openForFigure(life ? [life] : null, {
+          label: w.openFor,
+          tip: life && life.opened > 1 ? w.openForLastTip(life.opened) : w.openForTip,
+          unread: w.unread,
+        }),
   ];
 }
 
-export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstViewSlots | null {
+/** How a closed account ended, in words: from its last life, else from the
+ *  liquidations and the last event the page knows. */
+function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number; liquidated?: number } {
+  const { words: w, life, lastEventAt } = p;
+  if (life) {
+    const text = life.endedByLiquidation
+      ? w.ended.liquidated
+      : life.liquidatedAt != null
+        ? w.liquidatedThenClosed
+        : w.ended.closed;
+    return {
+      text: life.opened < 2 ? text : w.sinceReopened(text),
+      ended: life.to,
+      liquidated: life.liquidatedAt ?? undefined,
+    };
+  }
+  if (!p.liquidated) return { text: w.ended.closed, ended: lastEventAt };
+  const liquidated = p.liquidations?.at(-1)?.at;
+  const text =
+    liquidated == null ? w.liquidatedUndated : liquidated === lastEventAt ? w.ended.liquidated : w.liquidatedThenClosed;
+  return { text, ended: lastEventAt, liquidated };
+}
+
+export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamilySlotsProps): FirstViewSlots | null {
   const { words, chain, said } = p;
   const [closedColl, closedDebt] = p.closedHeadlines ?? ["peak-supplied", "peak-debt"];
   const coll = chain?.totalCollateralUsd ?? null;
@@ -141,19 +168,30 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
     // The supplies that back no borrowing open under Collateral.
     besides: { collateral: ["not-collateral"], ...p.besides },
     figures: p.figures,
-    closedFigures: p.closedFigures ?? closedFigures(p),
+    closedFigures: p.closedFigures ?? (p.life === undefined ? [] : closedFigures(p)),
+    ...(p.life === undefined ? {} : { endedAt: p.liquidated ? p.liquidations?.at(-1)?.at : p.life?.to }),
     outcomeLabel: words.outcome,
     liquidated: p.liquidated,
-    endedSummary: ({ coll, debt, ended, liquidated }) =>
-      fillNodes(
-        liquidated
-          ? words.ended.liquidated
-          : p.borrowedAtPeak === false && words.ended.closedNoDebt
-            ? words.ended.closedNoDebt
-            : words.ended.closed,
-        { ended: ended ?? "—", supplied: said?.[closedColl] ?? coll, debt: said?.[closedDebt] ?? debt },
+    endedSummary: ({ coll, debt, ended, liquidated }) => {
+      const how = p.life === undefined ? null : endedWords(p);
+      const day = (at: number | undefined) => (at ? formatDate(at) : "—");
+      return fillNodes(
+        how?.text ??
+          (liquidated
+            ? words.ended.liquidated
+            : p.borrowedAtPeak === false && words.ended.closedNoDebt
+              ? words.ended.closedNoDebt
+              : words.ended.closed),
+        {
+          ended: how ? day(how.ended) : (ended ?? "—"),
+          liquidated: day(how?.liquidated),
+          opened: day(p.life?.from),
+          supplied: said?.[closedColl] ?? coll,
+          debt: said?.[closedDebt] ?? debt,
+        },
         "the Aave family overview's summary",
-      ),
+      );
+    },
     foot: { readBlock: chain?.blockNumber ?? null, prices: { assets: p.priceAssets, subject: p.noun } },
   });
   return slots && said
@@ -164,7 +202,33 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
 export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
   const slots = aaveFamilyFirstViewSlots(props);
   if (!slots) return null;
-  const { words, suppliedOnly, note, map } = props;
+  const { words, suppliedOnly, map, liquidations, life } = props;
+  const open = props.card.outcome == null;
+  const count = props.liquidationCount ?? 0;
+  const liquidated = liquidationNote(
+    // The page does not read whether a liquidation left the account owing.
+    {
+      open,
+      owes: true,
+      everLiquidated: count > 0,
+      liquidationCount: count,
+      liquidations,
+      outcomeLiquidated: props.liquidated ?? false,
+    },
+    life,
+    words,
+  );
+  const note =
+    props.note || liquidated ? (
+      <>
+        {props.note}
+        {liquidated && (
+          <p className="text-sm text-rb-500" data-aave-liquidation-note="">
+            {liquidated}
+          </p>
+        )}
+      </>
+    ) : undefined;
   const summary = suppliedOnly
     ? fillNodes(
         words.suppliedOnly,

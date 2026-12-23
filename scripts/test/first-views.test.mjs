@@ -82,10 +82,30 @@ test("SparkLend: no debt drops the debt side, the glance and the debt's figures"
 test("SparkLend: a closed account's outcome, peaks, summary and time open", () => {
   has("sparkClosed", "Outcome Closed 21 Jan 2026");
   has("sparkClosed", "This account on SparkLend was closed on 21 Jan 2026. At its peak it supplied");
-  // Two lives: 100 days and 100 days.
   has("sparkClosed", "Open for");
-  has("sparkClosed", "7 months");
-  has("sparkClosed", "Times opened");
+  has("sparkClosed", "3 months");
+  lacks("sparkClosed", "last opened");
+});
+
+test("SparkLend: an account opened again tells its last life, an earlier liquidation in the note", () => {
+  has("sparkReopened", "Outcome Closed 21 Jan 2026");
+  has(
+    "sparkReopened",
+    "This account on SparkLend was closed on 21 Jan 2026. Since it was last opened, on 13 Oct 2025,",
+  );
+  has("sparkReopened", "3 months");
+  has("sparkReopened", "It has been opened 2 times.");
+  assert.match(got.sparkReopened.html, /data-aave-liquidation-note=""/);
+  has("sparkReopened", "It was liquidated on 27 Mar 2025, before it last started from nothing.");
+  has("sparkLiquidatedThenClosed", "Outcome Liquidated 16 Jan 2026");
+  has("sparkLiquidatedThenClosed", "was liquidated on 16 Jan 2026 and closed on 21 Jan 2026.");
+  assert.doesNotMatch(got.sparkLiquidatedThenClosed.html, /data-aave-liquidation-note/);
+  has("sparkReopenedOpen", "It was last liquidated on 27 Mar 2025.");
+});
+
+test("SparkLend: with its lives not read, a closed account's liquidations are told once", () => {
+  has("sparkUnreadLives_closed", "It has been liquidated 2 times.");
+  assert.doesNotMatch(got.sparkUnreadLives_liquidated.html, /data-aave-liquidation-note/);
 });
 
 test("Morpho: the market's LTV against its LLTV on the glance, the card's figures beside it", () => {
@@ -229,7 +249,6 @@ test("Aave V3: a closed account with grouped events counts from its first event'
   lacks("aaveClosed", "Open for");
   has("aaveClosed", "7 months");
   has("aaveClosed", "Any time it stood empty in between is included.");
-  lacks("aaveClosed", "Times opened");
   has("aaveClosedUnread", "The page has not read the account's whole history");
   lacks("aaveClosedUnread", "7 months");
 });
@@ -524,11 +543,18 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
   has("compoundFailed", "more supplied lowers it. — Room to borrow");
   lacks("compoundReading", "Liquidation CF, 88%");
+  // The debt's tip says which balance it is: the live read's, or the last event's.
+  has("compoundLive", "including the interest accrued at its Borrow APR");
+  for (const waiting of ["compoundReading", "compoundFailed"]) {
+    has(waiting, "at the account's last event, with the interest accrued up to it");
+    lacks(waiting, "including the interest accrued at its Borrow APR");
+  }
   // A lender: one headline, no glance, no borrowing figures, a sentence of its kind.
   has("compoundLender", "This account on Compound V3 (USDC) supplies 50.0K USDC , which earns interest");
   lacks("compoundLender", "of supplied");
   lacks("compoundLender", "Borrowing capacity used");
   has("compoundLender", "Supply APR");
+  has("compoundLender", "With nothing borrowed, the account cannot be liquidated.");
   has("compoundLender", "4.00%");
   lacks("compoundLender", "At a glance");
 });
@@ -537,6 +563,7 @@ test("Compound V3: a closed account's lifetime figures replay its recorded histo
   // usdc-repaid: borrowed, repaid, emptied 1 Oct 2026.
   has("compoundClosed", "Outcome Closed 1 Oct 2026");
   has("compoundClosed", "At its peak it held 10.00 WETH against 12.0K USDC of debt.");
+  has("compoundClosed", "just before or after any event, interest included, as the chain read it");
   has("compoundClosed", "8 months");
   has("compoundClosed", "457.80 USDC");
   lacks("compoundClosed", "Interest earned");
@@ -613,7 +640,7 @@ test("Compound V3 and V2: a live read's wait ends on a stale answer and on a thr
   // The overview after a throw: dashes where the bars stood.
   assert.doesNotMatch(got.compoundThrown.html, /data-first-view-pending/);
   has("compoundThrown", "Borrow CFs. — Liquidates on a drop of");
-  has("compoundThrown", "reaches the liquidation point. —");
+  has("compoundThrown", "as supplied base. —");
 });
 
 test("Compound V2: the supplies and the debt lead, the glance marks the collateral factors, the risk figures follow", () => {
@@ -690,6 +717,20 @@ test("Compound V3: an account an absorb left lending reads open, its note says h
     /data-first-view-note=""[^>]*><p[^>]*>Its borrowing ended in a liquidation on 22 Dec 2025\.<\/p>/,
   );
   assert.doesNotMatch(got.compoundLender.html, /data-first-view-note/);
+  for (const k of ["compoundSurvivorRepaid", "compoundSurvivorUnread"]) {
+    has(k, "It was last liquidated on 22 Dec 2025.");
+    lacks(k, "Its borrowing ended");
+  }
+});
+
+test("a borrowing ended in a liquidation only where the last row that moved the debt was one", () => {
+  assert.deepEqual(JSON.parse(got.endedBorrowing.text), {
+    v2: true,
+    moonwell: true,
+    moonwellThenRepaid: false,
+    partThenRepaid: false,
+    reading: false,
+  });
 });
 
 test("Moonwell: the credit figures follow the sides; a liquidated account states its last life", () => {

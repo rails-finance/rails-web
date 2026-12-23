@@ -32,6 +32,7 @@ import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/l
 import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
 import {
   CLEARED_PROV,
+  compoundEndedInAbsorb,
   compoundLifeOf,
   EARNED_PROV,
   PAID_PROV,
@@ -201,7 +202,9 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   const note = liquidationNote(
     {
       open: v.status === "open",
-      owes: v.side === "borrow",
+      // Until the history says a liquidation ended the borrowing, the note
+      // dates the last one.
+      owes: v.side === "borrow" || !compoundEndedInAbsorb(flows),
       everLiquidated: v.everLiquidated,
       liquidationCount: v.liquidationCount,
       ...(v.lastLiquidationAt != null ? { liquidations: [{ at: v.lastLiquidationAt }] } : {}),
@@ -210,7 +213,26 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     W,
   );
   const said = saidSides(v);
-  const worded = (h: FirstViewHeadline) => (said[h.hook] ? { ...h, said: said[h.hook] } : h);
+  // The live read's side where it landed: a borrow may follow the index's last row.
+  const side = v.current?.side ?? v.side;
+  const tips: Record<string, string> = {
+    debt: W.debtTip(v.base.symbol, chain != null),
+    "peak-collateral": W.peakTip,
+    "peak-debt": W.peakTip,
+    ...(side === "lend"
+      ? {
+          collateral:
+            v.collateral.length > 0
+              ? W.suppliedBesideTip(v.base.symbol, chain != null, cardSideUsd(v).supplyUsd != null)
+              : W.suppliedTip(v.base.symbol, chain != null),
+        }
+      : {}),
+  };
+  const worded = (h: FirstViewHeadline) => ({
+    ...h,
+    ...(said[h.hook] ? { said: said[h.hook] } : {}),
+    ...(tips[h.hook] ? { tip: tips[h.hook] } : {}),
+  });
   const slots = cardFirstViewSlots({
     card,
     hook: "compound-first-view",
@@ -258,7 +280,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   // A lender's one headline is what it supplies; the shared sentence would
   // read "of supplied".
   const lending =
-    slots && !slots.outcome && v.side === "lend" && v.collateral.length === 0 ? worded(slots.headlines[0]) : null;
+    slots && !slots.outcome && side === "lend" && v.collateral.length === 0 ? worded(slots.headlines[0]) : null;
   // An account the index calls liquidated whose last life ended without an
   // absorb reads closed.
   const outcome =

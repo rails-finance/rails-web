@@ -23,7 +23,7 @@ const { positionSegments } = await import("@/lib/shared/position-name");
 const { MorphoFirstView, MorphoSupplyFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
 const { positionText } = await import("@/lib/spark/event-templates");
-const { sparkClosedLives } = await import("@/lib/spark/lives");
+const { sparkLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { makerVaultNotice } = await import("@/components/protocol/makerdao/makerdao-vault-lines");
 const { MakerLedgerProvider } = await import("@/components/protocol/makerdao/makerdao-ledger");
@@ -51,7 +51,7 @@ const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctok
 const { MoonwellFirstView } = await import("@/components/protocol/moonwell/moonwell-first-view");
 const { moonwellFlowRows } = await import("@/lib/moonwell/flows");
 const { MOONWELL_MARKET_BY_KEY } = await import("@/lib/moonwell/asset-catalog");
-const { ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
+const { ctokenEndedInLiquidation, ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
 const h = React.createElement;
 
@@ -128,12 +128,21 @@ const sparkChain = {
 
 // The page's captions (lib/spark/economics.ts) carry the borrow APY.
 const RATE = { borrowRate: { pct: 5.2, avg: false, symbol: "DAI" } };
-const spark = (v, chain, lives = null, more = {}) =>
+const life = (from, to, o = {}) => ({
+  from,
+  to,
+  opened: 1,
+  liquidatedAt: null,
+  endedByLiquidation: false,
+  peaks: new Map(),
+  ...o,
+});
+const spark = (v, chain, last = null, more = {}) =>
   draw(
     h(SparkFirstView, {
       v,
       chain,
-      lives,
+      life: last,
       captions: RATE,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
@@ -152,7 +161,7 @@ const aaveClosed = (openedAt) =>
       },
       market: "core",
       chain: null,
-      lives: null,
+      life: null,
       openedAt,
       priceAssets: [],
       menu: null,
@@ -567,6 +576,18 @@ function cv3Replay(name) {
     live: null,
   });
 }
+/** The replay with a row more per base balance given, a day apart. */
+const cv3Later = (replay, bases) => {
+  const { replayed } = replay;
+  const last = replayed.at(-1);
+  const more = bases.map((base, i) => ({
+    ...last,
+    base,
+    legs: [],
+    ev: { ...last.ev, id: `later-${i}`, ts: last.ev.ts + 86400 * (i + 1), kind: base < 0 ? "withdraw" : "supply" },
+  }));
+  return { ...replay, replayed: [...replayed, ...more] };
+};
 const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
 const compound = (v, live, replay = null, read = replay ? "done" : "failed") =>
   draw(
@@ -600,7 +621,7 @@ function sparkHeading() {
   renderToStaticMarkup(h(Read));
   return said;
 }
-const sparkTrailing = sparkClosedLives([
+const sparkTrailing = sparkLives([
   sparkRow(0, true, T0 - 86400 * 30),
   sparkRow(1, false, T0),
   sparkRow(2, false, T0 + 86400 * 2),
@@ -884,10 +905,10 @@ const mwChain = {
   chainStale: false,
 };
 const MW_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/moonwell-flows.json", "utf8")).fixtures;
-function mwFlows(name) {
+function mwFlows(name, to = Infinity) {
   const f = MW_FLOWS.find((x) => x.name === name);
   const rows = moonwellFlowRows(
-    f.events,
+    f.events.filter((e) => e.blockNumber <= to),
     (m) => MOONWELL_MARKET_BY_KEY[m]?.mtoken ?? m,
     () => null,
   );
@@ -922,7 +943,7 @@ function familyParts(useCard, props) {
       protocol: { icon: "spark", name: "SparkLend" },
       chain: null,
       figures: [],
-      lives: null,
+      life: null,
       liquidated: false,
       priceAssets: [],
       menu: null,
@@ -1095,18 +1116,47 @@ process.stdout.write(
       compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
     ),
     // An absorb left the account lending: open, no debt, the note says how
-    // its borrowing ended.
-    compoundSurvivor: compound(
-      compoundView({
-        baseAmount: 50000,
-        collateral: [],
-        everLiquidated: true,
-        liquidationCount: 1,
-        lastLiquidationAt: T0 - 86400 * 30,
-        peak: { collateral: [cv3Weth(20)], lentBase: 50000, borrowedBase: 40000 },
-      }),
-      compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+    // its borrowing ended; borrowed again and repaid, or on a history not
+    // read, the note dates the absorb.
+    ...Object.fromEntries(
+      [
+        ["compoundSurvivor", cv3Replay("usdt-unlogged")],
+        ["compoundSurvivorRepaid", cv3Later(cv3Replay("usdt-unlogged"), [-100, 9])],
+        ["compoundSurvivorUnread", null],
+      ].map(([k, replay]) => [
+        k,
+        compound(
+          compoundView({
+            baseAmount: 50000,
+            collateral: [],
+            everLiquidated: true,
+            liquidationCount: 1,
+            lastLiquidationAt: T0 - 86400 * 30,
+            peak: { collateral: [cv3Weth(20)], lentBase: 50000, borrowedBase: 40000 },
+          }),
+          compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+          replay,
+        ),
+      ]),
     ),
+    endedBorrowing: {
+      text: JSON.stringify({
+        v2: ctokenEndedInLiquidation(v2Flows("liquidated-protocol-share")),
+        // Its liquidation at block 25602701 left debt, which its owner repaid.
+        moonwell: ctokenEndedInLiquidation(mwFlows("eth-liquidated-closed", 25_602_701)),
+        moonwellThenRepaid: ctokenEndedInLiquidation(mwFlows("eth-liquidated-closed")),
+        partThenRepaid: ctokenEndedInLiquidation({
+          read: "done",
+          replay: ctRows([
+            [1, 1, "borrow", 9, 5],
+            [2, 2, "liquidation", 7, 3],
+            [3, 3, "repay", 7, 1],
+          ]),
+        }),
+        reading: ctokenEndedInLiquidation({ read: "reading", replay: null }),
+      }),
+      html: "",
+    },
     compoundPastPoint: compound(compoundView({ baseAmount: -27000 }), compoundLive({ borrow: 27000 })),
     compoundReading: compound(compoundView(), null),
     compoundFailed: compound(compoundView(), {
@@ -1264,7 +1314,7 @@ process.stdout.write(
         priceByAddress: { [WETH]: 3000, [WSTETH]: 3600, [DAI]: 1 },
       }),
       null,
-      [{ from: T0 - 86400 * 100, to: T0 }],
+      life(T0 - 86400 * 100, T0),
     ),
     // The Pool read is out: the health factor waits, the glance dims.
     sparkReading: spark(sparkView({ chainHfStale: true, hfRead: "reading", healthFactor: null }), null),
@@ -1425,10 +1475,57 @@ process.stdout.write(
     sparkClosed: spark(
       sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
       null,
-      [
-        { from: T0 - 86400 * 400, to: T0 - 86400 * 300 },
-        { from: T0 - 86400 * 100, to: T0 },
-      ],
+      life(T0 - 86400 * 100, T0),
     ),
+    // Opened twice and closed by its owner; liquidated the first time.
+    sparkReopened: spark(
+      sparkView({
+        status: "closed",
+        supplies: [],
+        borrows: [],
+        healthFactor: null,
+        chainHfStale: true,
+        liquidationCount: 1,
+      }),
+      null,
+      life(T0 - 86400 * 100, T0, { opened: 2 }),
+      { liquidations: [{ at: T0 - 86400 * 300 }] },
+    ),
+    // Its lives not read, liquidated at some point: the served word either way.
+    ...Object.fromEntries(
+      ["closed", "liquidated"].map((status) => [
+        `sparkUnreadLives_${status}`,
+        spark(
+          sparkView({
+            status,
+            supplies: [],
+            borrows: [],
+            healthFactor: null,
+            chainHfStale: true,
+            liquidationCount: 2,
+          }),
+          null,
+          null,
+        ),
+      ]),
+    ),
+    // Liquidated within its last life, then emptied by its owner.
+    sparkLiquidatedThenClosed: spark(
+      sparkView({
+        status: "liquidated",
+        supplies: [],
+        borrows: [],
+        healthFactor: null,
+        chainHfStale: true,
+        liquidationCount: 1,
+      }),
+      null,
+      life(T0 - 86400 * 100, T0, { liquidatedAt: T0 - 86400 * 5 }),
+      { liquidations: [{ at: T0 - 86400 * 5 }] },
+    ),
+    // Open again after a liquidation.
+    sparkReopenedOpen: spark(sparkView({ liquidationCount: 1 }), sparkChain, null, {
+      liquidations: [{ at: T0 - 86400 * 300 }],
+    }),
   }),
 );

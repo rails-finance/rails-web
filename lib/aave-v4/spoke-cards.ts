@@ -8,8 +8,18 @@
 // plus the chain-read liquidation thresholds (lib/aave-v4/liquidation-thresholds.ts). Interest
 // carry (computeAaveV4InterestPnl) additionally consumes chain-state balances.
 
+import { aaveV4OpenState } from "@/lib/aave-v4/holds";
+import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import type { OnchainUsdTotals } from "@/lib/aave-v4/onchain-usd";
 import type { OracleRead } from "@/lib/aave-v4/use-oracle-prices";
+import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
+import {
+  aaveV4Ending,
+  aaveV4LatestLife,
+  aaveV4LiquidationTimes,
+  type AaveV4Ending,
+  type AaveV4LatestLife,
+} from "@/lib/aave-v4/latest-life";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import type { Provenance } from "@/components/shared/provenance";
 import { aaveV4UsdReceipt, type AaveV4UsdRow } from "@/lib/aave-v4/usd-receipt";
@@ -164,7 +174,6 @@ export interface SpokeGroup {
    *  name these (RULE: Rails never invents a price — lib/aave-v4/unpriced.ts). */
   unpricedSymbols: string[];
   collRatio: number | null;
-  isClosed: boolean;
   eventCount: number;
   txCount: number;
 }
@@ -202,7 +211,14 @@ export interface AaveSpokeCardInfo {
   peakSupplyUnpriced?: string[];
   peakDebtUnpriced?: string[];
   collRatio: number | null;
+  /** By the chain read, else its shares, else the index (lib/aave-v4/holds.ts). */
   isClosed: boolean;
+  /** It owes something, by the same reads: a debt whose price is missing is
+   *  still a debt. */
+  owes: boolean;
+  /** Nothing the page holds says whether the position is open: every surface
+   *  says neither, and `isClosed` is false. */
+  openUnknown?: true;
   eventCount: number;
   /** Distinct non-liquidation transaction count — see AaveEconomicsResult.txCount.
    *  This is what the card's activity tally renders (the "transactions" metric),
@@ -262,18 +278,18 @@ export interface AaveSpokeCardInfo {
   }[];
   /** Remaining USD that can be borrowed before HF=1. */
   borrowingPowerUsd: number;
-  /** True when the wallet has ever been liquidated on this spoke. Drives the
-   *  closed card's Outcome ("Liquidated" vs "Closed") and the red liquidation
-   *  indicator alongside it — the position may still be active afterwards,
-   *  but a debt cleared by a seizure marks the outcome regardless of what
-   *  happened next (rails-ops TO-DO-ui-jobs.md item 97, Miles 2026-09-28;
-   *  matches Aave V3's `everLiquidated` rule). */
+  /** True when the wallet has ever been liquidated on this spoke: the red
+   *  liquidation indicator. */
   wasLiquidated: boolean;
+  /** What an ended position's outcome and words are told by. */
+  ending: AaveV4Ending;
+  /** Its latest life; null where the page holds a window of the history or an
+   *  event states no shares (lib/aave-v4/latest-life.ts). */
+  lastLife: AaveV4LatestLife | null;
   /** True when the life's FINAL event is a liquidation — the position's own
    *  transactions never resumed after the seizure. Distinguishes the closed
    *  explanation's two liquidated tellings ("ended in liquidation" vs "ran
-   *  its course and closed … with liquidation seizures in its record"); it no
-   *  longer decides the Outcome word itself (see `wasLiquidated`). */
+   *  its course and closed … with liquidation seizures in its record"). */
   endedByLiquidation: boolean;
   /** Lifetime count of liquidation events on this spoke (summed across
    *  reserves). Drives the red triangle + count indicator; >0 ⟺ wasLiquidated.
@@ -921,6 +937,8 @@ export function resolveFallbackCollateral(reserves: ReserveStats[]): ReserveStat
 
 // ---- Spoke grouping ----
 
+/** The wallet's position on each spoke, from the rows it owns: a row it sent
+ *  for another owner's position moves none of its balances. */
 export function groupBySpoke(
   events: BaseActivityEvent[],
   eventIndexMap?: Map<string, number>,
@@ -930,6 +948,7 @@ export function groupBySpoke(
   for (const e of events) {
     if (!isAaveV4Event(e)) continue;
     const spoke = e.context.data.spokeName ?? "Main";
+    if (!isAaveV4PositionEvent(e, e.wallet, spoke)) continue;
     const list = spokeMap.get(spoke) ?? [];
     list.push(e);
     spokeMap.set(spoke, list);
@@ -965,16 +984,12 @@ export function groupBySpoke(
       totalDebtUsd,
       unpricedSymbols,
       collRatio: totalDebtUsd > 0 && totalSupplyUsd > 0 ? (totalSupplyUsd / totalDebtUsd) * 100 : null,
-      isClosed: totalSupplyUsd < 1 && totalDebtUsd < 1,
       eventCount: result.eventCount,
       txCount: result.txCount,
     });
   }
 
-  return groups.sort((a, b) => {
-    if (a.isClosed !== b.isClosed) return a.isClosed ? 1 : -1;
-    return b.totalSupplyUsd - a.totalSupplyUsd;
-  });
+  return groups.sort((a, b) => b.totalSupplyUsd - a.totalSupplyUsd);
 }
 
 // USD threshold for asset-icon dust filtering — keeps the open-card icons
@@ -1024,6 +1039,10 @@ function unpricedHoldingsOf(
 export function buildSpokeCards(
   spokeGroups: SpokeGroup[],
   prices?: Record<string, PriceEntry | number>,
+  /** The groups hold the spokes' whole history. */
+  whole = true,
+  /** The index's status per spoke, where the api serves it. */
+  statusBySpoke?: Record<string, AaveV4ServedStatus>,
 ): AaveSpokeCardInfo[] {
   return spokeGroups.map((g) => {
     // Portfolio-wide single-instant high-water marks (computed in
@@ -1109,6 +1128,16 @@ export function buildSpokeCards(
 
     const liquidationCount = g.result.reserves.reduce((n, r) => n + r.liquidationCount, 0);
     const wasLiquidated = liquidationCount > 0;
+    const lastLife = whole ? aaveV4LatestLife(g.events, g.name) : null;
+    const debtReserveHistory = g.result.reserves
+      .filter((r) => r.borrowed > 0)
+      .map((r) => ({ symbol: r.symbol, borrowed: r.borrowed, repaid: r.repaid, liquidated: r.liquidatedDebt }));
+    const state = aaveV4OpenState(
+      { lastLife, totalDebtUsd: g.totalDebtUsd, debtReserveHistory },
+      null,
+      g.events,
+      statusBySpoke?.[g.name],
+    );
 
     // Collateral-only blended LT on the chain-state basis:
     // Σ(collateralUsd × lt) / Σ(collateralUsd) over collateral-enabled reserves,
@@ -1147,7 +1176,9 @@ export function buildSpokeCards(
       peakSupplyUnpriced: g.result.peakSupplyUnpriced,
       peakDebtUnpriced: g.result.peakDebtUnpriced,
       collRatio: g.collRatio,
-      isClosed: g.isClosed,
+      isClosed: state?.holds === false,
+      owes: state?.owes ?? g.totalDebtUsd > 0,
+      ...(state ? {} : { openUnknown: true as const }),
       eventCount: g.eventCount,
       txCount: g.txCount,
       lastActivityAt: g.result.lastTimestamp,
@@ -1156,9 +1187,7 @@ export function buildSpokeCards(
       latestBorrowRate: spokeBorrowRate,
       latestBorrowRateSymbol: spokeBorrowRateSymbol,
       suppliedSymbolsEver: g.result.reserves.filter((r) => r.supplied > 0).map((r) => r.symbol),
-      debtReserveHistory: g.result.reserves
-        .filter((r) => r.borrowed > 0)
-        .map((r) => ({ symbol: r.symbol, borrowed: r.borrowed, repaid: r.repaid, liquidated: r.liquidatedDebt })),
+      debtReserveHistory,
       healthFactor: calcResult.healthFactor,
       liqPrice,
       assetLiqPrices,
@@ -1166,6 +1195,8 @@ export function buildSpokeCards(
       supplyLegs: calcSupplies,
       borrowingPowerUsd: calcResult.borrowCapacityUsd,
       wasLiquidated,
+      ending: aaveV4Ending(lastLife, statusBySpoke?.[g.name], aaveV4LiquidationTimes(g.events)),
+      lastLife,
       endedByLiquidation: g.result.lastAction === "liquidation",
       liquidationCount,
       supplyBreakdown: computeSupplyBreakdown(calcSupplies),
@@ -1177,9 +1208,12 @@ export function buildAaveV4SpokeCards(
   events: BaseActivityEvent[],
   eventIndexMap: Map<string, number> | undefined,
   prices: Record<string, PriceEntry | number> | undefined,
+  /** `events` hold every spoke's whole history. */
+  whole = true,
+  statusBySpoke?: Record<string, AaveV4ServedStatus>,
 ): AaveSpokeCardInfo[] {
   const groups = groupBySpoke(events, eventIndexMap, prices);
-  return buildSpokeCards(groups, prices);
+  return buildSpokeCards(groups, prices, whole, statusBySpoke);
 }
 
 export interface LiquidationBuffer {

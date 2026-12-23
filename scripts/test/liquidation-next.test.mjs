@@ -589,6 +589,7 @@ const v4Spoke = (hf, heldReserves) => ({
   hub: "Equities",
   totalSupplyUsd: 900,
   totalDebtUsd: 1000,
+  owes: true,
   supplyingSymbols: ["AAPLc"],
   borrowingSymbols: ["USDC"],
   supplyBreakdown: { collateralSymbols: ["AAPLc"], collateralUsd: 900 },

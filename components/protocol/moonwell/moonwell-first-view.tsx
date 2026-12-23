@@ -22,7 +22,7 @@ import {
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { MoonwellCardCaptions } from "@/lib/moonwell/economics";
 import { MOONWELL_FIRST_VIEW as W } from "@/lib/moonwell/first-view-words";
-import { ctokenLife, type CTokenFlows } from "@/lib/shared/ctoken-life";
+import { ctokenEndedInLiquidation, ctokenLife, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -67,7 +67,9 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
   const note = liquidationNote(
     {
       open: v.status === "open",
-      owes: v.borrows.length > 0,
+      // Until the history says a liquidation ended the borrowing, the note
+      // dates the last one.
+      owes: v.borrows.length > 0 || !ctokenEndedInLiquidation(flows),
       everLiquidated: v.liquidationCount > 0,
       liquidationCount: v.liquidationCount,
       liquidations: v.liquidations,
@@ -94,7 +96,6 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
                 }
               : null,
           figures: FIGURES,
-          lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, "Moonwell"),
           borrowedAtPeak: v.peakBorrows.length > 0,

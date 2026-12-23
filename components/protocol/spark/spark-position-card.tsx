@@ -32,6 +32,7 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
 import { TokenAmountNotLoaded, loadedMarks } from "@/components/shared/not-loaded";
+import { peakSince } from "@/lib/aave-family/last-life";
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset, splitSupplied } from "@/lib/shared/main-asset";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -77,6 +78,9 @@ export interface SparkPositionView {
   /** Highest recorded per-reserve supply / debt (closed/liquidated cards). */
   peakSupplies: SparkReserveAmount[];
   peakBorrows: SparkReserveAmount[];
+  /** The peaks count from here (unix seconds), the account's last opening;
+   *  absent, over its whole record. */
+  peaksFrom?: number;
   liquidationCount: number;
   /** Non-liquidation transaction count (activity-meta). */
   txCount: number;
@@ -281,23 +285,16 @@ function TokenStack({
  *  pricing them at one block would assert a portfolio that never existed. */
 function PeakLines({
   reserves,
-  side,
   receiptFor,
 }: {
   reserves: SparkReserveAmount[];
-  side: "supply" | "debt";
-  /** A line whose receipt differs (the face's main asset, with its ranking). */
-  receiptFor?: (r: SparkReserveAmount) => Provenance | undefined;
+  receiptFor: (r: SparkReserveAmount) => Provenance;
 }) {
   return (
     <span className="flex flex-col gap-1">
       {reserves.map((r) => (
         <span key={r.address}>
-          <Prov
-            info={
-              receiptFor?.(r) ?? (side === "supply" ? sparkPeakSupplyProv(r.symbol) : sparkPeakBorrowProv(r.symbol))
-            }
-          >
+          <Prov info={receiptFor(r)}>
             {r.decimalsUnread ? (
               <TokenAmountNotLoaded address={r.address} label={r.symbol} />
             ) : (
@@ -455,6 +452,8 @@ export function useSparkCardSlots({
     const { first, others } = splitSupplied(v.peakSupplies, notCollateral != null ? isOther : undefined);
     const held = (reserves: SparkReserveAmount[], side: "supply" | "debt") => {
       if (reserves.length === 0) return {};
+      const receiptOf = (symbol: string) =>
+        peakSince(side === "supply" ? sparkPeakSupplyProv(symbol) : sparkPeakBorrowProv(symbol), v.peaksFrom);
       const pick = pickMainAsset(
         reserves.map((r) => ({ ...r, key: r.address })),
         v.priceByAddress,
@@ -462,7 +461,7 @@ export function useSparkCardSlots({
       const figure = pick
         ? mainAssetFigure({
             main: { ...pick.main, exact: formatUnitsExact(pick.main.amountRaw, pick.main.decimals) },
-            receipt: side === "supply" ? sparkPeakSupplyProv(pick.main.symbol) : sparkPeakBorrowProv(pick.main.symbol),
+            receipt: receiptOf(pick.main.symbol),
             block: v.priceBlock,
             skipped: pick.skipped,
             side,
@@ -470,27 +469,27 @@ export function useSparkCardSlots({
         : undefined;
       // The main asset's line carries the ranking row its figure carries.
       const receiptFor = (r: SparkReserveAmount) =>
-        figure && pick && r.address === pick.main.address ? figure.info : undefined;
+        figure && pick && r.address === pick.main.address ? figure.info : receiptOf(r.symbol);
       const panel =
         side === "debt" ? (
           <span className="text-sm font-semibold tabular-nums text-foreground">
-            <PeakLines reserves={v.peakBorrows} side="debt" receiptFor={receiptFor} />
+            <PeakLines reserves={v.peakBorrows} receiptFor={receiptFor} />
           </span>
         ) : (
           <span className="flex flex-col gap-3 text-sm font-semibold tabular-nums text-foreground">
-            {first.length > 0 && <PeakLines reserves={first} side="supply" receiptFor={receiptFor} />}
+            {first.length > 0 && <PeakLines reserves={first} receiptFor={receiptFor} />}
             {others.length > 0 && (
               <span className="flex flex-col gap-1" data-spark-peak-breakdown="">
                 <span className="text-xs font-medium text-rb-500">
                   <HeadingTip text="Supplied, not collateral" tip={PEAK_NOT_COLLATERAL_TIP} />
                 </span>
-                <PeakLines reserves={others} side="supply" receiptFor={receiptFor} />
+                <PeakLines reserves={others} receiptFor={receiptFor} />
               </span>
             )}
           </span>
         );
       return {
-        labelTip: detail ? sparkPeakTip(reserves.length) : undefined,
+        labelTip: detail ? sparkPeakTip(reserves.length, v.peaksFrom != null) : undefined,
         ...assetsHead(
           side === "debt" ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied,
           reserves.map((r) => ({ symbol: r.symbol, address: r.address })),

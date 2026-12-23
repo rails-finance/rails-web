@@ -36,6 +36,7 @@ import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import { useAaveV4BaseReserves, type AaveV4BaseReserves } from "@/lib/aave-v4/use-base-reserves";
 import { aaveV4LiquidationTerms, aaveV4PastLinePlan } from "@/lib/aave-v4/liquidation-terms";
+import { earlierTimes } from "@/lib/shared/latest-life";
 import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
 import {
   healthFactorProv,
@@ -199,18 +200,27 @@ function openBullets(
   const add = (group: Group, key: string, node: ReactNode | null) => {
     if (node) bullets.push({ group, node: <span key={key}>{node}</span> });
   };
-  // Any live debt counts, so "no debt" is said only at a debt of 0.
-  const supplyOnly = spoke.totalDebtUsd <= 0;
+  // Any live debt counts, priced or not, so "no debt" is said only at none.
+  const supplyOnly = !spoke.owes;
   const supplyStr = joinSymbols(spoke.supplyingSymbols);
   const borrowStr = joinSymbols(spoke.borrowingSymbols);
   const supply_usd = <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "supply"), spoke.totalSupplyUsd, SUPPLY_USD_PROV)}</H>;
   const debt_usd = <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "debt"), spoke.totalDebtUsd, DEBT_USD_PROV)}</H>;
   const name = (s: string) => <span className="text-foreground/90 font-medium">{s}</span>;
 
+  // Where a side has no figure its headline says why, and the lead names the
+  // assets alone.
+  const noPrices = (["supply", "debt"] as const).some((side) => {
+    const r = aaveV4SpokeSideUsd(spoke, side);
+    return r != null && r.prov == null;
+  });
+
   let lead: ReactNode;
   if (supplyOnly) {
     lead = supplyStr
-      ? positionNodes("lead_supply", { supply_usd, supply_assets: name(supplyStr) })
+      ? noPrices
+        ? positionNodes("lead_supply_unpriced", { supply_assets: name(supplyStr) })
+        : positionNodes("lead_supply", { supply_usd, supply_assets: name(supplyStr) })
       : positionNodes("lead_supply_bare", { supply_usd });
     add("holdings", "interest", interestBullet(spoke.interestPnl));
     add("risk", "no-risk", positionNodes("no_debt"));
@@ -227,14 +237,16 @@ function openBullets(
     <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "collateral"), spoke.supplyBreakdown.collateralUsd, COLL_USD_PROV)}</H>
   );
   lead =
-    collStr && borrowStr
-      ? positionNodes("lead", {
-          coll_usd,
-          coll_assets: name(collStr),
-          debt_usd,
-          debt_assets: name(borrowStr),
-        })
-      : positionNodes("lead_bare", { coll_usd, debt_usd });
+    noPrices && supplyStr && borrowStr
+      ? positionNodes("lead_unpriced", { supply_assets: name(supplyStr), debt_assets: name(borrowStr) })
+      : collStr && borrowStr
+        ? positionNodes("lead", {
+            coll_usd,
+            coll_assets: name(collStr),
+            debt_usd,
+            debt_assets: name(borrowStr),
+          })
+        : positionNodes("lead_bare", { coll_usd, debt_usd });
 
   // ── Holdings ──
   add("holdings", "interest", interestBullet(spoke.interestPnl));
@@ -306,7 +318,9 @@ function openBullets(
       );
     else add("risk", "liq", positionNodes("liq_basket", { drop }));
   }
-  if (spoke.borrowingPowerUsd > 1)
+  // Room to borrow counts every debt, so none is stated while one has no
+  // price; the debt's headline names it.
+  if (spoke.borrowingPowerUsd > 1 && aaveV4SpokeSideUsd(spoke, "debt")?.prov !== null)
     add("risk", "power", positionNodes("capacity", { capacity: usd(spoke.borrowingPowerUsd) }));
 
   // ── Rate ──
@@ -513,11 +527,9 @@ export function AaveV4PositionExplanation({
   );
 }
 
-/** A closed spoke position, from its recorded history. Outcome is a history
- *  fact: any liquidation on the record marks it liquidated (rails-ops
- *  TO-DO-ui-jobs.md item 97), so this never credits the owner with repaying a
- *  debt a seizure cleared. The lead says how it ended: by the seizure, by
- *  the owner after seizures, or by the owner alone. */
+/** A closed spoke position, from its recorded history. The lead says how its
+ *  latest life ended: by the seizure, by the owner after seizures, or by the
+ *  owner alone; an earlier life's liquidations are a line of their own. */
 export function AaveV4ClosedExplanation({
   spoke,
   embedded = false,
@@ -539,26 +551,39 @@ export function AaveV4ClosedExplanation({
   // stand in for a moment as the factors of the past.
   const pending = factorsThen?.status === "loading";
   const perAsset = supplyOnly || pending ? null : cfList(spoke.suppliedSymbolsEver, then ?? cfsNow);
+  const { earlier, borrowed, liquidations: seizures } = spoke.ending;
   const lead = spoke.endedByLiquidation
     ? positionNodes("closed_lead_seized", { spoke: spoke.name })
-    : spoke.wasLiquidated
+    : spoke.ending.liquidated
       ? positionNodes("closed_lead_after_liq", { spoke: spoke.name })
       : supplyOnly
         ? positionNodes("closed_lead_owner_supply", { spoke: spoke.name })
-        : positionNodes("closed_lead_owner", { spoke: spoke.name });
+        : borrowed === false || (borrowed == null && earlier)
+          ? positionNodes("closed_lead_owner_last_supply", { spoke: spoke.name })
+          : positionNodes("closed_lead_owner", { spoke: spoke.name });
 
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode | null) => {
     if (node) bullets.push({ group, node: <span key={key}>{node}</span> });
   };
-  if (spoke.wasLiquidated && spoke.liquidationCount > 0)
+  if (seizures > 0)
     add(
       "history",
       "seizures",
-      spoke.liquidationCount === 1
-        ? positionNodes("seizure_one")
-        : positionNodes("seizures", { liq_count: <H>{spoke.liquidationCount}</H> }),
+      seizures === 1
+        ? positionNodes(earlier ? "seizure_one_last" : "seizure_one")
+        : positionNodes(earlier ? "seizures_last" : "seizures", { liq_count: <H>{seizures}</H> }),
     );
+  if (earlier) {
+    const { count, when } = earlierTimes(earlier);
+    const liq_times = (
+      <>
+        {count != null && <H>{count}</H>}
+        {when}
+      </>
+    );
+    add("history", "earlier", <span data-aave-v4-earlier="">{positionNodes("liquidated_before", { liq_times })}</span>);
+  }
   add("history", "peaks", peaksBullet(spoke, false));
   if (perAsset) {
     const coll_symbol = aaveV4DisplaySymbol(spoke.suppliedSymbolsEver[0]);
