@@ -18,7 +18,7 @@ import { v4Apy } from "@/lib/aave-v4/rates";
 import type { ReactNode } from "react";
 import { type AaveSpokeCardInfo, liquidationBuffer, yearlyDebtCost } from "@/lib/aave-v4/spoke-cards";
 import { fmtUsd, hfProseV4, fmtLiqPrice } from "@/lib/aave-v4/format";
-import { formatCompact } from "@/lib/shared/format-compact";
+import { formatCompact, factorText } from "@/lib/shared/format-compact";
 import { useSpokeCollateralFactors } from "@/lib/aave-v4/use-spoke-collateral-factors";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -68,7 +68,7 @@ function cfList(symbols: string[], cfs: Map<string, number>): { text: string; si
   const known = symbols.filter((sym) => cfs.has(sym));
   if (known.length === 0) return null;
   const parts = known.map((sym) =>
-    positionWords("cf_item", { symbol: aaveV4DisplaySymbol(sym), cf: `${Math.round(cfs.get(sym)! * 100)}%` }),
+    positionWords("cf_item", { symbol: aaveV4DisplaySymbol(sym), cf: factorText(cfs.get(sym)!) }),
   );
   const text =
     parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} ${V4_WORDS.and} ${parts[parts.length - 1]}`;
@@ -76,7 +76,6 @@ function cfList(symbols: string[], cfs: Map<string, number>): { text: string; si
 }
 
 const usd = (n: number) => fmtUsd(n).display;
-const pct = (f: number) => `${Math.round(f * 100)}%`;
 
 /** A read of the open position: a lead on what it holds and owes, then one
  *  bullet per fact under its heading. Every figure is read from the
@@ -462,7 +461,7 @@ export function AaveV4ClosedExplanation({ spoke, embedded = false }: { spoke: Aa
   add("history", "peaks", peaksBullet(spoke, false));
   if (perAsset) {
     const coll_symbol = aaveV4DisplaySymbol(spoke.suppliedSymbolsEver[0]);
-    const cf = perAsset.single != null ? pct(perAsset.single) : null;
+    const cf = perAsset.single != null ? factorText(perAsset.single) : null;
     add(
       "history",
       "collateral-factor",

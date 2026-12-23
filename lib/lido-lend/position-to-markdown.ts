@@ -5,6 +5,7 @@
 // lib/morpho/position-to-markdown.ts. Everything is in WETH: Lido Lend states
 // no USD. A pure function of what the page holds.
 
+import { factorText } from "@/lib/shared/format-compact";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
 import { amt, fmtUtc, num, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
@@ -74,7 +75,7 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
     if (h.debt.n > 0) lines.push(`- **Debt (${at}):** ${amt(h.debt.n)} ${L}, interest accrued to the block`);
     if (h.ltv != null)
       lines.push(
-        `- **LTV (${at}):** ${num(h.ltv * 100, 2)}% against all collateral, as the core's liquidation test counts it; liquidation at ${num(m.lltv * 100, 0)}%`,
+        `- **LTV (${at}):** ${num(h.ltv * 100, 2)}% against all collateral, as the core's liquidation test counts it; liquidation at ${factorText(m.lltv)}`,
       );
     if (h.liquidationPrice != null)
       lines.push(`- **Liquidation price (${at}):** 1 ${C} = ${amt(h.liquidationPrice)} ${L}`);

@@ -11,6 +11,7 @@
 // the live risk lines) followed by the unified timeline. A PURE function of
 // the data already in scope on the detail page — no fetching.
 
+import { factorText } from "@/lib/shared/format-compact";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
 import type { MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
@@ -156,7 +157,7 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
             ? `supply APY ${num(m.supplyApr * 100, 2)}%, borrow APY ${num(m.borrowApr * 100, 2)}% (compounded every second)`
             : "rates unavailable";
         lines.push(
-          `- **${m.symbol} market:** ${rates}, collateral factor ${num(m.collateralFactor * 100, 0)}%` +
+          `- **${m.symbol} market:** ${rates}, collateral factor ${factorText(m.collateralFactor)}` +
             (m.priceUsd != null ? `, oracle price ${usd(m.priceUsd)}` : ""),
         );
       }
