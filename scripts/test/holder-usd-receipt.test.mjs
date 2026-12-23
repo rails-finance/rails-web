@@ -18,6 +18,10 @@ export async function resolve(specifier, context, next) {
       if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
     }
   }
+  if (/^\\.{1,2}\\//.test(specifier) && !/\\.[a-z]+$/.test(specifier)) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
   return next(specifier, context);
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);

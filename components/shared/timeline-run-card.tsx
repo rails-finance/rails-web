@@ -112,7 +112,11 @@ export interface RunAggregate {
 }
 
 export interface TimelineRunCardProps {
+  /** How many members the group holds. */
   count: number;
+  /** How many rows it opens to, where a member is several (a liquidation and
+   *  its seizure). Unset, one each. */
+  rows?: number;
   /** Singular noun for one member — "liquidation". Pluralized (+s) in the Σ
    *  receipt and the aria label. */
   memberNoun: string;
@@ -226,6 +230,7 @@ const VERB_CLASSES: Record<Tone | "neutral", string> = {
 
 export function TimelineRunCard({
   count,
+  rows = count,
   memberNoun,
   aggregates,
   tone = "caution",
@@ -319,7 +324,7 @@ export function TimelineRunCard({
         ? "Opening the folder shows each event with its receipt."
         : "Expanding the run shows each event with its receipt."
     }`,
-    formula: `Σ ${what.toLowerCase()} over ${count} events`,
+    formula: `Σ ${what.toLowerCase()} over ${rows} events`,
     inputs: [
       {
         label: "member events",
@@ -365,7 +370,7 @@ export function TimelineRunCard({
   const numberRange = eventRange ?? contextRange;
   const rangeText = groupRangeText(numberRange);
   const onToggle = () => !forceOpen && toggle();
-  const words2 = groupMenuWords(count, rangeText);
+  const words2 = groupMenuWords(rows, rangeText);
   const showMenu = { ...words2.show, show: () => !open && onToggle() };
   const hide = { ...words2.hide, hide: () => open && onToggle() };
   /** The closed row's column: the node, then the summed legs; the list's
@@ -675,6 +680,7 @@ export function TimelineRunCard({
       open={open}
       canClose={!forceOpen}
       count={count}
+      rows={rows}
       show={showMenu.show}
       hide={hide}
       membersId={membersId}
@@ -716,7 +722,7 @@ export function TimelineRunCard({
             </span>
           }
           columnTxs={groupTxs}
-          columnEvents={count}
+          columnEvents={rows}
         />
       }
       members={body}

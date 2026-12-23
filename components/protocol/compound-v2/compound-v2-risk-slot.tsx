@@ -94,7 +94,7 @@ export function compoundV2LineRows(
   if (!chain) return !hasDebt ? none : live === null ? held({ value: null, pending: true }) : held({ value: "—" });
   if (chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return none;
   const hf = chain.healthReplica;
-  const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
+  const drop = hf == null ? null : hf > 1 ? `${Math.round((1 - 1 / hf) * 100)}%` : "Past the line";
   return {
     collateral: [
       {
@@ -125,7 +125,7 @@ export function compoundV2LineRows(
         ),
         tip: ROOM_TIP,
       },
-      ...(dropPct != null
+      ...(drop != null
         ? [
             {
               id: "liquidation-drop",
@@ -138,7 +138,7 @@ export function compoundV2LineRows(
                     serverReadOf(chain),
                   )}
                 >
-                  {dropPct}%
+                  {drop}
                 </Prov>
               ),
               tip: DROP_TIP,
