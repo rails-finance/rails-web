@@ -30,6 +30,7 @@ import type { LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
 import { liquityV1FlowEvents, liquityV1FlowTxs } from "@/lib/liquity-v1/flows";
 import { liquityV1OutcomeTxs, liquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import {
+  keepServedReads,
   seedLiquityV1Reads,
   useLiquityV1EventReads,
   useLiquityV1EventReadState,
@@ -80,7 +81,10 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
   const { wallet, epochParam } = seed;
   const fixture = usePageFixture() != null;
   // Before any card's own read: a child's effects run first.
-  useState(() => seed.initialReads && seedLiquityV1Reads(wallet, seed.initialReads));
+  useState(() => {
+    if (seed.initialReads) seedLiquityV1Reads(wallet, seed.initialReads);
+    if (seed.initialEvents) keepServedReads(wallet, seed.initialEvents);
+  });
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(seed.initialEvents, seed.initialPositionsFailed));
   const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
@@ -147,6 +151,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
       need.current = got.failed;
       setPositionsLeg(positionsLegAfter(got.failed));
       if (rows) {
+        keepServedReads(wallet, rows.events ?? []);
         setEvents(rows.events ?? []);
         setCutoffBlock(rows.cutoffBlock ?? null);
       } else if (cleared) {
