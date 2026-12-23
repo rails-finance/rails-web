@@ -7,6 +7,7 @@
 
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { formatDate } from "@/lib/date";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
@@ -53,6 +54,21 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
       peak: { label: CARD_VOCAB.peakDebt, held: (r) => loan(r, r.peak.borrowed) },
     },
   ],
+  // After ending its borrowing an account can still supply the market
+  // (rails-server mig 554). The words are the card's.
+  alone: ({ supply, loanSymbol, loanToken, loanDecimalsUnread }) => {
+    if (!supply) return null;
+    const { amount, index } = supply;
+    return {
+      held: { symbol: loanSymbol, address: loanToken, amount: loanDecimalsUnread ? null : amount },
+      words:
+        amount == null
+          ? "Supplied, market totals not read"
+          : index && !index.atHead
+            ? `Supplied, as of ${formatDate(index.readAt)}`
+            : "Supplied",
+    };
+  },
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
   pastLiquidations: (r) => r.everLiquidated,

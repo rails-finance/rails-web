@@ -1,6 +1,6 @@
 // Run by scripts/test/morpho-supply-open.test.mjs through tsx: Morpho Blue's
-// listing rows built as the listing builds them, drawn by the position card and
-// by the share image's model. The token route is stubbed. Prints one JSON line.
+// listing rows built as the listing builds them, drawn by the position card, by
+// the listing's table and by the share image's model. The token route is stubbed. Prints one JSON line.
 import * as React from "react";
 import { readFileSync } from "node:fs";
 import Module, { createRequire } from "node:module";
@@ -31,6 +31,8 @@ const { AppRouterContext } = await import("next/dist/shared/lib/app-router-conte
 const { buildMorphoPositionRows } = await import("@/lib/sources/api/morpho-positions");
 const { MorphoPositionCard, viewFromSummary } = await import("@/components/protocol/morpho/morpho-position-card");
 const { morphoShareCardModel } = await import("@/lib/morpho/share-card");
+const { PositionsTable } = await import("@/components/shared/positions-table");
+const { MORPHO_POSITIONS_TABLE } = await import("@/components/protocol/morpho/positions-table");
 const { morphoSupplyHeldProv } = await import("@/lib/morpho/event-provenance");
 
 const MARKET = "b323495f7e4148be5643a4ea4a8221eef163e4bccfdedc2a6f4696baacbc86cc";
@@ -74,6 +76,21 @@ const CASES = {
   oldPayload: {},
   borrowsToo: { ...held, coll_raw: "2000000000000000000", bsh_raw: "4000000000000", borr_raw: "3900000000" },
 };
+const { alone: _alone, ...WITHOUT_ALONE } = MORPHO_POSITIONS_TABLE;
+const table = (row, parts) =>
+  renderToStaticMarkup(
+    React.createElement(
+      AppRouterContext.Provider,
+      { value: {} },
+      React.createElement(PositionsTable, { rows: [row], parts, hrefFor: () => "/x", keyFor: (r) => r.positionId }),
+    ),
+  );
+const cell = (html, col) => html.match(new RegExp(`<td[^>]*data-col="${col}"[^>]*>.*?</td>`))[0];
+const words = (html) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 const out = {};
 for (const [name, over] of Object.entries(CASES)) {
   const [row] = await buildMorphoPositionRows([{ ...base, ...over }]);
@@ -88,11 +105,19 @@ for (const [name, over] of Object.entries(CASES)) {
   out[name] = {
     supply: row.supply ?? null,
     heads: [...html.matchAll(/data-card-head="([^"]+)"/g)].map((m) => m[1]),
-    text: html
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim(),
+    text: words(html),
     share: { status: share.status, stats: share.stats, asOf: share.asOf.toISOString() },
+    table: (() => {
+      const html = table(row, MORPHO_POSITIONS_TABLE);
+      return {
+        supplied: words(cell(html, "supplied")),
+        suppliedValue: words(cell(html, "supplied-value")),
+        debt: words(cell(html, "debt")),
+        status: words(cell(html, "status")),
+        debtOffPhone: cell(html, "debt").includes("data-dt-stack-hidden"),
+        sameWithoutAlone: html === table(row, WITHOUT_ALONE),
+      };
+    })(),
     receipt: row.supply ? morphoSupplyHeldProv("USDC", row.supply) : null,
   };
 }

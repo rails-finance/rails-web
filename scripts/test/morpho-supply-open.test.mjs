@@ -1,6 +1,6 @@
 // A Morpho Blue borrower who ended their borrowing and still supplies in the
-// same market is open (rails-server mig 554). The listing card and the share
-// image state the supply where it is all the position holds, dated by the
+// same market is open (rails-server mig 554). The listing card, the listing's
+// table and the share image state the supply where it is all the position holds, dated by the
 // market totals it is priced at; a payload without the supply fields draws as
 // before. Rows are built and drawn by morpho-supply-open.render.mjs.
 // Run: npm test
@@ -64,4 +64,25 @@ test("dust, an older payload and a position that also borrows draw as before", (
     out.borrowsToo.share.stats.map((s) => s.label),
     ["Collateral", "Debt"],
   );
+});
+
+test("the table: a supply alone takes the first side's place, named and dated", () => {
+  const { supplied, suppliedValue, debt, status, debtOffPhone } = out.supplies.table;
+  assert.match(supplied, /^2K USDC/);
+  assert.match(supplied, /Supplied, as of 20 Dec 2026$/);
+  assert.equal(suppliedValue, "Supplied, as of 20 Dec 2026");
+  assert.doesNotMatch(supplied, /No collateral|collateral/);
+  assert.match(debt, /No debt/);
+  assert.equal(debtOffPhone, true, "a phone draws the one holding");
+  assert.match(status, /^Status Open/);
+});
+
+test("the table: totals not read, so no amount", () => {
+  assert.match(out.unpriced.table.supplied, /^— USDC/);
+  assert.equal(out.unpriced.table.suppliedValue, "Supplied, market totals not read");
+});
+
+test("the table: every other row draws as it does without the part", () => {
+  for (const name of ["dust", "oldPayload", "borrowsToo"]) assert.equal(out[name].table.sameWithoutAlone, true, name);
+  assert.equal(out.supplies.table.sameWithoutAlone, false);
 });

@@ -70,6 +70,13 @@ export interface PositionsTableSide<T> {
   peak: Feature<{ label: string; held: (row: T) => HeldAsset[] }>;
 }
 
+/** The holding, and the words that name it, since the column's heading does not
+ *  ("Supplied, as of 20 Dec 2026"). */
+export interface PositionsTableAlone {
+  held: HeldAsset;
+  words: string;
+}
+
 export interface PositionsTableStatus {
   word: string;
   tone: DotTone;
@@ -92,6 +99,10 @@ export interface PositionsTableParts<T> {
   /** What tells the holder's positions apart: a market, a vault's number. */
   tags: Feature<(row: T) => (PositionsTableTag | null | undefined | false)[]>;
   sides: readonly [PositionsTableSide<T>, PositionsTableSide<T>];
+  /** What an open position holds where both its sides are empty (a Morpho
+   *  borrower's own supply), drawn in the first side's place; null where it
+   *  holds nothing else. A protocol that lists no such position leaves it out. */
+  alone?: (row: T) => PositionsTableAlone | null;
   /** One more figure a listing states in a column of its own, before the
    *  status (a vault's share of its type's debt); null draws "—". */
   measure: Feature<{ label: string; of: (row: T) => { text: string; title?: string } | null }>;
@@ -162,16 +173,21 @@ function SideCells<T>({
   side,
   col,
   status,
+  alone,
 }: {
   row: T;
   side: PositionsTableSide<T>;
   col: string;
   status: PositionsTableStatus;
+  /** Set on a row that holds this alone: the first side draws it, and a phone
+   *  leaves the second out. */
+  alone: PositionsTableAlone | null;
 }) {
   const { ended } = status;
   const peak = featureOn(side.peak);
   const valued = featureOn(side.value);
-  const held = heldOn(side, row, ended);
+  const lone = col === "supplied" ? alone : null;
+  const held = lone ? [lone.held] : heldOn(side, row, ended);
   const label = (ended && peak?.label) || side.label;
   const unstated = ended || status.unread;
   const usd = valued?.of(row);
@@ -179,7 +195,8 @@ function SideCells<T>({
   let value: ReactNode = null;
   const usdTitle = typeof valued?.title === "function" ? valued.title(row) : valued?.title;
   const missing = typeof valued?.missing === "function" ? valued.missing(row) : valued?.missing;
-  if (ended) value = <span title="The highest balance this position recorded in each asset.">{label}</span>;
+  if (lone) value = <span data-alone="">{lone.words}</span>;
+  else if (ended) value = <span title="The highest balance this position recorded in each asset.">{label}</span>;
   else if (valued)
     value = (
       <span
@@ -193,10 +210,11 @@ function SideCells<T>({
   return (
     <>
       <DataTableCell
-        label={side.label}
+        label={lone ? undefined : side.label}
         valign="middle"
         data-col={col}
-        className="max-lg:basis-[calc(50%-6px)] xl:w-px xl:pr-0!"
+        data-dt-stack-hidden={alone && !lone ? "" : undefined}
+        className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} xl:w-px xl:pr-0!`}
       >
         {held.length === 0 ? (
           <span className="text-rb-500">
@@ -229,7 +247,7 @@ function SideCells<T>({
             </span>
             <span className="block text-xs text-rb-500 xl:hidden">
               {value}
-              {!ended && (
+              {!ended && !lone && (
                 <span aria-hidden className={value ? undefined : "lg:hidden"}>
                   {value ? ` ${side.word}` : side.label}
                 </span>
@@ -368,6 +386,8 @@ export function PositionsTable<T>({
           const past = status.ended ? 0 : (pastOf?.(row) ?? 0);
           const at = activityOf?.(row) ?? null;
           const movedAt = changed?.block(row) ?? null;
+          const alone =
+            !status.ended && parts.sides.every((s) => s.held(row).length === 0) ? (parts.alone?.(row) ?? null) : null;
           return (
             <DataTableRow
               key={keyFor(row)}
@@ -392,7 +412,14 @@ export function PositionsTable<T>({
                 />
               </DataTableCell>
               {parts.sides.map((side, i) => (
-                <SideCells key={side.label} row={row} side={side} col={i === 0 ? "supplied" : "debt"} status={status} />
+                <SideCells
+                  key={side.label}
+                  row={row}
+                  side={side}
+                  col={i === 0 ? "supplied" : "debt"}
+                  status={status}
+                  alone={alone}
+                />
               ))}
               {measure && <MeasureCell label={measure.label} figure={measure.of(row)} />}
               <DataTableCell label="Status" valign="middle" data-col="status" data-dt-stack-hidden="">
