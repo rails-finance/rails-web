@@ -39,8 +39,8 @@ export const FX_FIRST_VIEW = {
     closedUndated: "This position on f(x) ({market}) is closed.",
   },
   /** An ended summary where the NFT carried an earlier loan. */
-  sinceReopened: (text: string) =>
-    text.replace("The most it held", "On its last loan, opened on {opened}, the most it held"),
+  sinceReopened: (text: string, dated: boolean) =>
+    text.replace("The most it held", `On its last loan,${dated ? " opened on {opened}," : ""} the most it held`),
   openFor: "Open for",
   openForTip: "From the event that opened the position to the event that emptied it.",
   openForLastTip: "From the event that opened the position's last loan to the event that emptied it.",

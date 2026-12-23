@@ -209,39 +209,62 @@ export const snapOraclePriceProv = (normalizedSym: string, coords: FxCoords, raw
 
 // ── the settled lane (state: the pool's own views, swept server-side) ────────
 
+/** Whose read the settled figures are: the sweep's, or a later event's. */
+type SettledBasis = "event" | undefined;
+const readFor = (basis: SettledBasis) =>
+  basis === "event" ? "read at the position's newest event" : "read server-side in the settled sweep";
+
 /** Settled collateral — getPosition.rawColls at the sweep's named block. */
 export const settledCollateralProv = (
   pool: FxPoolKey | undefined,
   normalizedSym: string,
   atBlockNum?: number | null,
+  basis?: SettledBasis,
 ): Provenance => ({
   kind: "chain",
   pclass: "state",
   verify: stateVerify("getPosition", atBlockNum ?? null),
-  summary: `Collateral the position holds${atBlockNum != null ? ` at block ${atBlockNum}` : ""} — the pool's own \`getPosition\` view (rawColls), read server-side in the settled sweep. NORMALIZED units (${normalizedSym}, 1e18). This is the ONLY valid current figure: funding, socialized rebalances and tick migrations all mutate collateral with no per-position event, so no event replay can state it.`,
+  summary: `Collateral the position holds${atBlockNum != null ? ` at block ${atBlockNum}` : ""} — the pool's own \`getPosition\` view (rawColls), ${readFor(basis)}. NORMALIZED units (${normalizedSym}, 1e18). This is the ONLY valid current figure: funding, socialized rebalances and tick migrations all mutate collateral with no per-position event, so no event replay can state it.`,
   contract: fundingPool(pool),
   via: "pool getPosition (eth_call) · rawColls",
 });
 
 /** Settled fxUSD debt — getPosition.rawDebts at the sweep's named block. */
-export const settledDebtProv = (pool: FxPoolKey | undefined, atBlockNum?: number | null): Provenance => ({
+export const settledDebtProv = (
+  pool: FxPoolKey | undefined,
+  atBlockNum?: number | null,
+  basis?: SettledBasis,
+): Provenance => ({
   kind: "chain",
   pclass: "state",
   verify: stateVerify("getPosition", atBlockNum ?? null),
-  summary: `fxUSD debt the position owes${atBlockNum != null ? ` at block ${atBlockNum}` : ""} — the pool's own \`getPosition\` view (rawDebts), read server-side in the settled sweep. This is the contract's own reckoning: socialized rebalances and bad-debt write-offs are all applied. The event-implied running debt beside it is history only — the gap between the two IS the socialized lane, shown explicitly. An fxUSD token amount, not a USD figure.`,
+  summary: `fxUSD debt the position owes${atBlockNum != null ? ` at block ${atBlockNum}` : ""} — the pool's own \`getPosition\` view (rawDebts), ${readFor(basis)}. This is the contract's own reckoning: socialized rebalances and bad-debt write-offs are all applied. The event-implied running debt beside it is history only — the gap between the two IS the socialized lane, shown explicitly. An fxUSD token amount, not a USD figure.`,
   contract: fundingPool(pool),
   via: "pool getPosition (eth_call) · rawDebts",
 });
 
 /** Settled debt ratio — the pool's own getPositionDebtRatio view. */
-export const settledDebtRatioProv = (pool: FxPoolKey | undefined, atBlockNum?: number | null): Provenance => ({
-  kind: "chain",
-  pclass: "state",
-  verify: stateVerify("getPositionDebtRatio", atBlockNum ?? null),
-  summary: `The position's LTV${atBlockNum != null ? ` at block ${atBlockNum}` : ""} — the pool's own \`getPositionDebtRatio\` view, read server-side in the settled sweep and scaled from 1e18 to 0–1. The contract's own risk figure — the same math its liquidation path runs — not a Rails recomputation. The pool oracle quotes three prices and this ratio is judged at the ANCHOR leg: chain-verified as debts × 1e36 ÷ (colls × anchor price), BigInt-exact on both pools (scripts/verify-fx-chain.mjs). The collateral's USD figure beside it uses the oracle's conservative min (liquidate) leg instead — a deliberately different price, named where it renders.`,
-  contract: fundingPool(pool),
-  via: "pool getPositionDebtRatio (eth_call)",
-});
+export const settledDebtRatioProv = (
+  pool: FxPoolKey | undefined,
+  atBlockNum?: number | null,
+  basis?: SettledBasis,
+): Provenance =>
+  basis === "event"
+    ? {
+        kind: "derived",
+        summary: `The position's LTV${atBlockNum != null ? ` at block ${atBlockNum}` : ""}: the debt divided by the collateral's value at the oracle's ANCHOR price, both amounts from the pool's \`getPosition\` at the position's newest event and the price read at its block. The pool's own ratio is the same division.`,
+        formula: "rawDebts ÷ (rawColls × anchor price)",
+        contract: fundingPool(pool),
+        via: "pool getPosition and the oracle's anchor price (eth_call)",
+      }
+    : {
+        kind: "chain",
+        pclass: "state",
+        verify: stateVerify("getPositionDebtRatio", atBlockNum ?? null),
+        summary: `The position's LTV${atBlockNum != null ? ` at block ${atBlockNum}` : ""} — the pool's own \`getPositionDebtRatio\` view, read server-side in the settled sweep and scaled from 1e18 to 0–1. The contract's own risk figure — the same math its liquidation path runs — not a Rails recomputation. The pool oracle quotes three prices and this ratio is judged at the ANCHOR leg: chain-verified as debts × 1e36 ÷ (colls × anchor price), BigInt-exact on both pools (scripts/verify-fx-chain.mjs). The collateral's USD figure beside it uses the oracle's conservative min (liquidate) leg instead — a deliberately different price, named where it renders.`,
+        contract: fundingPool(pool),
+        via: "pool getPositionDebtRatio (eth_call)",
+      };
 
 // ── the ownership lane (pool ERC721 Transfer logs; fx_v2_transfer) ───────────
 

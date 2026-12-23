@@ -23,6 +23,7 @@
 // hidden: wsteth-285 shows implied 25,178 fxUSD against settled 0. They are
 // panel rows on an open card and on a closed one.
 
+import { fxAtAnchor } from "@/lib/fx/latest-view";
 import { FX_NO_ANCHOR } from "@/lib/fx/price-notes";
 import { fxAnchorOf, fxPositionCollUsd } from "@/lib/fx/usd-receipt";
 import { positionName } from "@/lib/shared/position-name";
@@ -698,13 +699,14 @@ export function useFxCardSlots(props: FxPositionCardProps): PositionCardSlots {
 }
 
 export function fxCardSlots(
-  { v, surface, explanation, drift, rebalanceRows, inTxFunding, bodyExtra, exports }: FxPositionCardProps,
+  { v: given, surface, explanation, drift, rebalanceRows, inTxFunding, bodyExtra, exports }: FxPositionCardProps,
   { terms: { value: terms }, prices: pxState }: FxCardReads,
 ): PositionCardSlots {
   const detail = surface === "detail";
-  const poolMeta = FX_POOLS[v.pool];
+  const poolMeta = FX_POOLS[given.pool];
   const pxRead = pxState.value;
-  const px = fxCardPrices(v, pxRead);
+  const px = fxCardPrices(given, pxRead);
+  const v = fxAtAnchor(given, px?.anchor);
 
   const closed = v.status === "closed";
   // Pre-sweep rows: the settled read has not landed, so the lifecycle is not
@@ -745,7 +747,7 @@ export function fxCardSlots(
   // symbol (stETH-equivalent on the wstETH pool), never the deposit token's.
   const collateralValue =
     v.settled.colls != null ? (
-      <Prov info={settledCollateralProv(v.pool, v.normalizedSymbol, v.settled.block)}>
+      <Prov info={settledCollateralProv(v.pool, v.normalizedSymbol, v.settled.block, v.settled.basis)}>
         <AssetAmount
           value={v.settled.colls}
           symbol={v.normalizedSymbol}
@@ -755,7 +757,7 @@ export function fxCardSlots(
     ) : null;
   const debtValue =
     v.settled.debts != null ? (
-      <Prov info={settledDebtProv(v.pool, v.settled.block)}>
+      <Prov info={settledDebtProv(v.pool, v.settled.block, v.settled.basis)}>
         <AssetAmount value={v.settled.debts} symbol="fxUSD" exact={formatUnitsExact(v.settled.debtsRaw, 18)} />
       </Prov>
     ) : null;
@@ -807,8 +809,10 @@ export function fxCardSlots(
         label: "LTV",
         labelTip: (
           <>
-            The position&apos;s debt divided by its collateral&apos;s value at the oracle&apos;s anchor price, read from
-            the pool in the same settled sweep.
+            The position&apos;s debt divided by its collateral&apos;s value at the oracle&apos;s anchor price,{" "}
+            {v.settled.basis === "event"
+              ? "both at the position's newest event."
+              : "read from the pool in the same settled sweep."}
             {px && minRatio != null && (
               <>
                 {" "}
@@ -825,7 +829,9 @@ export function fxCardSlots(
         // risk figure.
         value:
           v.settled.debtRatio != null ? (
-            <Prov info={settledDebtRatioProv(v.pool, v.settled.block)}>{(v.settled.debtRatio * 100).toFixed(1)}%</Prov>
+            <Prov info={settledDebtRatioProv(v.pool, v.settled.block, v.settled.basis)}>
+              {(v.settled.debtRatio * 100).toFixed(1)}%
+            </Prov>
           ) : null,
       },
     ];
