@@ -64,6 +64,7 @@ import {
   aaveV3FocusEvents,
   lifetimeFromSeries,
 } from "@/lib/aave-v3/flows-timeline";
+import { accountOpenedAt } from "@/lib/aave-family/account-lives";
 import { AAVE_V3_HEALTH_SOURCE } from "@/lib/aave-v3/flows-health";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -110,7 +111,8 @@ import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fe
 import type { MarketNote } from "@/lib/shared/market-note";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
-import { AaveV3FirstView, AaveV3HeadingMenuRows } from "@/components/protocol/aave-v3/aave-v3-first-view";
+import { AaveV3FirstView } from "@/components/protocol/aave-v3/aave-v3-first-view";
+import { AaveFamilyHeadingMenuRows } from "@/components/protocol/aave-family/aave-family-first-view";
 import { AaveV3FirstViewMap } from "@/components/protocol/aave-v3/aave-v3-first-view-map";
 import { DetailMenu } from "@/components/shared/position-card";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
@@ -834,13 +836,10 @@ export default function AaveV3PositionDetail({
       historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 ? aaveV3ClosedLives(aaveEvents) : null,
     [historyWindow.state, servedFolders, aaveEvents],
   );
-  const openedAt = useMemo(() => {
-    if (historyWindow.state === "ready") return historyWindow.opening.firstTimestamp || null;
-    // Whole: the oldest row or folder is the first event.
-    if (historyWindow.state !== "whole") return null;
-    const firsts = [...aaveEvents.map((e) => e.timestamp), ...(servedFolders ?? []).map((f) => f.firstAt)];
-    return firsts.length ? firsts.reduce((a, b) => Math.min(a, b)) : null;
-  }, [historyWindow, aaveEvents, servedFolders]);
+  const openedAt = useMemo(
+    () => accountOpenedAt(historyWindow, aaveEvents, servedFolders),
+    [historyWindow, aaveEvents, servedFolders],
+  );
   // The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
     () => (pricedView && flowSeries ? { ...pricedView, eventTotal: flowSeries.totalEvents } : pricedView),
@@ -950,7 +949,8 @@ export default function AaveV3PositionDetail({
           pill={{ noun }}
           menu={{
             leading: () => (
-              <AaveV3HeadingMenuRows
+              <AaveFamilyHeadingMenuRows
+                noun={noun}
                 wallet={wallet}
                 status={cardView.status}
                 pagePath={`/ethereum/aave-v3/${wallet}?market=${market}`}

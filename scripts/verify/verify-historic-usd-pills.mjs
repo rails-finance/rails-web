@@ -5,7 +5,7 @@
 // wallet's timeline API payload and checks the rendered DOM agrees, on both
 // protocols: the event sheet's Collateral total, the price row's chip,
 // liquidation forensics (both legs + premium), and the total's receipt
-// formula, read on the event's page (no "Untraced input" caution anywhere on
+// formula, read in the pane beside the timeline (no "Untraced input" caution anywhere on
 // the card).
 //
 // NO ROW NUMBER IS PINNED HERE. Event numbers renumber whenever a backfill
@@ -18,7 +18,6 @@
 
 import { chromium } from "playwright";
 import { receiptIn } from "./lib/prov-inspector.mjs";
-import { showCardTab } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
@@ -179,47 +178,10 @@ async function showAll(page) {
   }
 }
 
-/** Locator for the card containing event number N's badge — scoped to the
- *  card's own `data-event-id` element so assertions never leak into a
- *  neighboring card. It used to climb
- *  to the nearest `items-start relative` ancestor, which since 7778cf09 is the
- *  header row (`.evt-has-chev`), not the card: every chip and forensics check
- *  below then read an open card as empty. */
-function cardFor(page, n) {
-  const badge = page.locator(`[data-event-number="${n}"]`);
-  return badge.locator("xpath=ancestor::*[@data-event-id][1]");
-}
-
-/** Expand event N's card by clicking its header's click-to-toggle area. The
- *  number stands in the row's number column since ui-jobs 250, outside the
- *  header's `role=button`, so the header is found from the card. */
-async function expandCard(page, n) {
-  const badge = page.locator(`[data-event-number="${n}"]`);
-  await badge.waitFor({ state: "visible", timeout: 20000 });
-  const card = cardFor(page, n);
-  const clickable = card.locator('[data-anatomy="T1"] [role="button"]').first();
-  // A click that lands before React has attached the handler is swallowed, so
-  // click again until the header reads open; a click is only sent while it
-  // reads closed, so a late first open is never closed again.
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    if ((await clickable.getAttribute("aria-expanded")) === "true") return;
-    await clickable.click();
-    await page
-      .waitForFunction((el) => el.getAttribute("aria-expanded") === "true", await clickable.elementHandle(), {
-        timeout: 3000,
-      })
-      .catch(() => {});
-  }
-}
-
-/** The event's open figures: its card, or beside a pane its body in the pane's
- *  Figures tab once its row is selected, the pane stating its number. Null
+/** The event's figures: its body in the pane's Figures tab once its row is
+ *  selected, the pane stating its number. Null
  *  where the pane never drew it. */
 async function openEvent(proto, page, { num, id }) {
-  if (proto !== "aave-v3") {
-    await expandCard(page, num);
-    return cardFor(page, num);
-  }
   const drawn = !!id && (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
   const body = drawn ? paneBody(page, "figures", id) : null;
   const there =
@@ -268,13 +230,11 @@ async function eventRowUsd(card, side) {
 
 /** An Aave V3 Ethereum event reads its balances when its figures are drawn
  *  (rails-ops TO-DO-ui-jobs §19), and its USD chips arrive with that answer:
- *  wait for it before reading them. Spark's sheet and position state are drawn
- *  on the card's Figures tab (ui-jobs 370), so that tab is shown first. */
+ *  wait for it before reading them. */
 async function positionStateSettled(proto, card) {
-  if (proto !== "aave-v3") await showCardTab(card, "figures");
   if (proto === "spark") {
-    // Spark reads the account when the card first opens (ui-jobs 309 step 6,
-    // `onOpen`); its sheet stands as a skeleton until the read lands.
+    // Spark reads the account when the event is selected; its sheet stands as
+    // a skeleton until the read lands.
     await card
       .locator('[data-sheet] [data-sheet-row="total"]', { hasText: "$" })
       .first()
@@ -282,7 +242,6 @@ async function positionStateSettled(proto, card) {
       .catch(() => {});
     return;
   }
-  if (proto !== "aave-v3") return;
   await card
     .locator('[data-position-state="ready"], [data-position-state="unavailable"]')
     .first()
@@ -446,6 +405,7 @@ check(`spark: fixture timeline is non-empty`, sparkEvents.length > 0, `${sparkEv
 const AAVE_SUPPLY = { block: 24655255, eventType: "supply", symbol: "AAVE" };
 const AAVE_LIQUIDATION = { block: 21919039, eventType: "liquidation" };
 const SPARK_SUPPLY = { block: 21319438, eventType: "supply", symbol: "WETH" };
+const SPARK_LIQUIDATION = { block: 21615423, eventType: "liquidation" };
 const aaveTotal = await collateralAfterUsd(
   AAVE_V3_WALLET,
   "core",
@@ -495,15 +455,17 @@ await runProtocol("aave-v3", AAVE_V3_WALLET, {
 console.log(`\n=== Spark — ${SPARK_WALLET} ===`);
 await runProtocol("spark", SPARK_WALLET, {
   pricedOrdinary: {
-    num: resolveEventNumber(sparkEvents, { block: 21319438, eventType: "supply", symbol: "WETH" }, "spark"),
-    block: 21319438,
+    num: resolveEventNumber(sparkEvents, SPARK_SUPPLY, "spark"),
+    id: findEvent(sparkEvents, SPARK_SUPPLY)?.id,
+    block: SPARK_SUPPLY.block,
     symbol: "WETH",
     priceText: "3,651.25",
     expectedUsd: sparkTotal,
   },
   liquidation: {
-    num: resolveEventNumber(sparkEvents, { block: 21615423, eventType: "liquidation" }, "spark"),
-    block: 21615423,
+    num: resolveEventNumber(sparkEvents, SPARK_LIQUIDATION, "spark"),
+    id: findEvent(sparkEvents, SPARK_LIQUIDATION)?.id,
+    block: SPARK_LIQUIDATION.block,
     premiumPct: "6.30%",
     seizedUsd: "$3,767.35",
     clearedUsd: "$3,544.07",
