@@ -101,6 +101,9 @@ export interface LiquityFlowEvent {
   /** A rate change, and who set it: the owner (adjustTroveInterestRate) or
    *  the Trove's batch manager (setBatchManagerAnnualInterestRate). */
   rateBy?: "owner" | "delegate";
+  /** The Trove joined a delegate's batch (a fork's setInterestBatchManager
+   *  or openTroveAndJoinBatch), where the lane names it. */
+  joinsBatch?: true;
 }
 
 /** Who set a rate change, by the operation's name. */
@@ -343,7 +346,6 @@ function liquityLeg(
       face: true,
       ...(l.bucket === LQ.interest || l.bucket === LQ.batchFee ? { accrual: true } : {}),
     });
-  const n = (b: number) => b.toLocaleString("en-US");
   const at = r.ev.block;
   const note = liquityPriceNote(r, family, priceNote);
   return flowLeg({
@@ -1249,6 +1251,9 @@ export function liquityForkFlowEvents(
       rate: num(c.interestRate),
       fee,
       rateBy: rateByOf(c.eventType),
+      ...(c.eventType === "setInterestBatchManager" || c.eventType === "openTroveAndJoinBatch"
+        ? { joinsBatch: true as const }
+        : {}),
     });
   }
   return out;

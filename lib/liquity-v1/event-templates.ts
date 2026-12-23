@@ -8,7 +8,7 @@
 import type { LearnMoreContent, LearnMoreLink } from "@/components/shared/learn-more-modal";
 import type { InfoTerm } from "@/components/shared/protocol-info-page";
 import { eventProseEngine } from "@/lib/shared/event-prose/engine";
-import type { ModalData, ModalLink, ProseFile, Words } from "@/lib/shared/event-prose/types";
+import type { ModalLink, ProseFile, Words } from "@/lib/shared/event-prose/types";
 import type { LiquityV1EchoKey } from "@/lib/liquity-v1/event-prose";
 import raw from "@/content/liquity-v1/event-prose.yaml";
 

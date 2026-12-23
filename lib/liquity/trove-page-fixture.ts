@@ -41,6 +41,28 @@ export function troveFixturePath(name: string | null | undefined, env: RailFixtu
   return path.join(cwd, "scripts/fixtures/liquity-v2-trove-page", `${name}.json`);
 }
 
+interface TroveFixtureFile {
+  /** The fixture this one adds its newest events to, by name: the base gives
+   *  the older events and what this file leaves out. */
+  base?: string;
+  collateralType?: string;
+  troveId?: string;
+  troves?: { data?: TroveTail["trove"][] };
+  timeline?: { events?: TroveTail["events"]; totalEvents?: number; pagination?: { hasMore?: boolean } };
+  prices?: { success?: boolean; data?: TroveTail["prices"] };
+}
+
+async function readFixtureFile(file: string): Promise<TroveFixtureFile> {
+  const { readFile } = await import("node:fs/promises");
+  const json = JSON.parse(await readFile(file, "utf8")) as TroveFixtureFile;
+  if (!json.base) return json;
+  const base = await readFixtureFile(path.join(path.dirname(file), `${json.base}.json`));
+  const newest = json.timeline?.events ?? [];
+  const has = new Set(newest.map((e) => e.id));
+  const older = (base.timeline?.events ?? []).filter((e) => !has.has(e.id));
+  return { ...base, ...json, timeline: { ...base.timeline, ...json.timeline, events: [...newest, ...older] } };
+}
+
 /** The fixture's tail where it was read for this Trove; null otherwise, or
  *  where the file cannot be read. */
 export async function readTroveFixture(
@@ -49,14 +71,7 @@ export async function readTroveFixture(
   troveId: string,
 ): Promise<TroveTail | null> {
   try {
-    const { readFile } = await import("node:fs/promises");
-    const json = JSON.parse(await readFile(file, "utf8")) as {
-      collateralType?: string;
-      troveId?: string;
-      troves?: { data?: TroveTail["trove"][] };
-      timeline?: { events?: TroveTail["events"]; totalEvents?: number; pagination?: { hasMore?: boolean } };
-      prices?: { success?: boolean; data?: TroveTail["prices"] };
-    };
+    const json = await readFixtureFile(file);
     if (json.collateralType !== collateralType || json.troveId !== troveId) return null;
     const trove = json.troves?.data?.[0] ?? null;
     if (!trove || !json.timeline) return null;

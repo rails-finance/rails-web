@@ -23,16 +23,7 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { BaseActivityEvent, GasCost } from "@/lib/shared/types/activity";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import {
-  CONTEXT_WORDS,
-  FOOTER_WORDS,
-  L1_WORDS,
-  L2_WORDS,
-  L5,
-  PROSE,
-  type EventTemplate,
-  type L5Key,
-} from "@/lib/liquity/event-templates";
+import { CONTEXT_WORDS, FOOTER_WORDS, L1_WORDS, L2_WORDS, L5, PROSE, type L5Key } from "@/lib/liquity/event-templates";
 import type { EventProseCore, ProseSentence as SharedSentence } from "@/lib/shared/event-prose/types";
 import { short, num } from "@/lib/shared/event-prose/roundings";
 import { fmtColl, fmtDebt, fmtRateChange, fmtRateNum, fmtUsdWhole } from "@/lib/liquity/figure-format";

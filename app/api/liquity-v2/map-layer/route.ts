@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { loadLiquityTroveLayer } from "@/lib/liquity-v2/trove-map-strip-load";
+import { positionMapsShown } from "@/lib/shared/position-maps";
 
 // A Trove's map layer (ui-jobs 987): the holder's rail model and the Trove's
 // parts, read when the Trove page's strip opens the layer, so the page's
@@ -17,6 +18,7 @@ const TROVE = /^(?:[0-9]{1,80}|0x[0-9a-fA-F]{1,64})$/;
 const FIXTURE = /^[a-z0-9-]{1,40}$/;
 
 export async function GET(request: NextRequest) {
+  if (!positionMapsShown()) return NextResponse.json({ error: "Not found", code: "not_found" }, { status: 404 });
   const params = request.nextUrl.searchParams;
   const owner = params.get("owner");
   const branch = params.get("branch");

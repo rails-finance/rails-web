@@ -15,6 +15,7 @@
     "check:receipts": "node scripts/check-receipt-summaries.mjs",
     "check:dead": "node scripts/check-dead-exports.mjs",
     "check:parties": "node scripts/check-party-explanations.mjs",
+    "check:shared-pages": "node --experimental-strip-types --no-warnings scripts/check-shared-pages.mjs",
     "check:routes": "node scripts/check-explorer-routes.mjs",
     "check:focus": "node scripts/check-focus.mjs",
     "check:errors": "node scripts/check-error-bodies.mjs",
@@ -33,7 +34,7 @@
     "verify:ts": "tsx --import ./scripts/verify/lib/server-only-hook.mjs --test",
     "og": "tsx scripts/generate-og.mjs",
     "exports:liquity-v2": "node scripts/exports-liquity-v2.mjs",
-    "check": "npm run check:prov && npm run check:register && npm run check:prose-limits -- --summary && npm run check:receipts && npm run check:parties && npm run check:routes && npm run check:focus && npm run check:errors && npm run check:locale && npm run check:learn-more && npm run check:exponent && npm run check:og && npm run check:prose && npm run check:dead && npm run check:anatomy && npm run check:card-caps && npm run check:router-names && npm run check:standard && npm run format:check && npm run typecheck"
+    "check": "npm run check:prov && npm run check:register && npm run check:prose-limits -- --summary && npm run check:receipts && npm run check:parties && npm run check:routes && npm run check:shared-pages && npm run check:focus && npm run check:errors && npm run check:locale && npm run check:learn-more && npm run check:exponent && npm run check:og && npm run check:prose && npm run check:dead && npm run check:anatomy && npm run check:card-caps && npm run check:router-names && npm run check:standard && npm run format:check && npm run typecheck"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

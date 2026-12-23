@@ -336,7 +336,6 @@ export function readoutExplainer(s: LidoStake): ExplainGroupWords[] {
 /** The withdrawal requests' (i): what this wallet's requests mean for it. */
 export function requestsExplainer(s: LidoStake): ExplainGroupWords[] {
   const waiting = s.requests.filter((q) => q.state === "waiting");
-  const ready = s.requests.filter((q) => q.state === "claimable");
   return [
     {
       title: "These requests",

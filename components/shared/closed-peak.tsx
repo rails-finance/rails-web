@@ -28,8 +28,7 @@
 //
 // Where a side has no peak, the line says why, by cause:
 //   - the read is running: a placeholder bar;
-//   - the read failed: "Unavailable" (the Trove card's word for a read that
-//     did not answer, components/trove/TroveDetailsBand.tsx);
+//   - the read failed: "Unavailable";
 //   - every held day had an unpriced asset: "price unavailable"
 //     (`unavailableWords`), its receipt naming the assets;
 //   - the timeline's events stated a balance for one of the side's assets

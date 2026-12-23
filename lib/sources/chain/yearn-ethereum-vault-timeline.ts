@@ -114,7 +114,6 @@ import { YEARN_CHAIN_ID } from "./yearn-ethereum-vault-directory";
 import {
   VAULT_TIMELINE_HORIZON,
   vaultDrawWindow,
-  tailMaxRows,
   type VaultHolderEvent,
   type VaultHolderTimeline,
 } from "@/lib/shared/vault-holder-timeline";

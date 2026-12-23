@@ -6,9 +6,8 @@
 // than leaving an LLM to guess them.
 //
 // This is a PURE function of the data already in scope on the trove detail
-// page — it does no fetching. The headline math is a faithful mirror of
-// `buildOpenItems` in components/trove/use-trove-explanation-items.tsx; keep
-// the two in sync when the headline calculations change.
+// page — it does no fetching. Its headline figures are the overview's
+// (components/trove/TroveFirstView.tsx).
 //
 // Numbers are emitted at full precision (no compact "60K" notation) because an
 // LLM reasons better over exact values than over rounded display strings.

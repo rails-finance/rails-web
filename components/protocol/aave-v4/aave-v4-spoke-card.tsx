@@ -423,7 +423,6 @@ export function useAaveV4SpokeCardSlots({
   // The spoke's rows name their reserves by symbol alone.
   const cluster = (symbols: string[]) =>
     symbols.length > 0 ? <InlineAssetCluster assets={symbols.map(symbolOnly)} /> : undefined;
-  const onc = spoke.onchainUsd;
 
   // A side of one asset states its amount, the dollars beneath; a side of
   // several, compact dollars with the icons.

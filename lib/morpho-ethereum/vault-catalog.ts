@@ -684,11 +684,3 @@ export const MORPHO_ETHEREUM_VAULTS: readonly MorphoEthereumVaultCatalogEntry[] 
   symbol: r[4],
   asset: A[r[5]],
 }));
-
-const BY_ADDRESS = new Map(MORPHO_ETHEREUM_VAULTS.map((v) => [v.address, v]));
-
-/** The catalogued vault at `addr`, or undefined. Case-insensitive; a miss means "not in this
- *  census", which is NOT the same as "not a MetaMorpho vault" — the roster is a floor. */
-function morphoEthereumVaultByAddress(addr: string): MorphoEthereumVaultCatalogEntry | undefined {
-  return BY_ADDRESS.get(addr.toLowerCase());
-}

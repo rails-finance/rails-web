@@ -48,7 +48,7 @@ import { usePositionCardIdentity } from "@/components/shared/position-card-edge"
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
-import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { paneShowsBody, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import {
@@ -655,9 +655,17 @@ function EventCardView(props: EventCardProps) {
   const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
   const paneTab = useEventPaneState((s) => (selected ? s.tab : null));
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
+  const bodyShown = useEventPaneState((s) => pane != null && s.card === cardId && paneShowsBody(s));
+  // A sheet put down keeps the body it was showing until the row changes.
+  const [bodyKept, setBodyKept] = useState(false);
   useEffect(() => {
-    if (showDetail || selected) onOpen?.();
-  }, [showDetail, selected, onOpen]);
+    if (bodyShown) setBodyKept(true);
+    else if (!selected) setBodyKept(false);
+  }, [bodyShown, selected]);
+  useEffect(() => {
+    if (showDetail || bodyShown) onOpen?.();
+  }, [showDetail, bodyShown, onOpen]);
+  const intent = onIntent && (() => (!pane || paneShowsBody(pane.get())) && onIntent());
   const paneTx = props.groupPill ? null : (txHash ?? null);
   useEffect(() => {
     if (selected) pane?.set({ tx: paneTx });
@@ -1009,8 +1017,8 @@ function EventCardView(props: EventCardProps) {
   const ownerIsAccount = useOwnerIsAccount(sent);
   const actedByOwner = byOwner ?? !(by || custody?.dir === "from" || sentByOther(sent && { ...sent, ownerIsAccount }));
   const rowSlot = useMemo(
-    () => ({ legsId: inTimeline ? legsId : undefined, target: rowTarget, byOwner: actedByOwner }),
-    [inTimeline, legsId, rowTarget, actedByOwner],
+    () => ({ legsId: inTimeline ? legsId : undefined, target: rowTarget, byOwner: actedByOwner, titled: pane != null }),
+    [inTimeline, legsId, rowTarget, actedByOwner, pane],
   );
   // A row whose column states no legs (an icon-only node) draws no legs
   // element, and a name pointing at it ends in an empty slot: it names
@@ -1167,7 +1175,7 @@ function EventCardView(props: EventCardProps) {
           {headMenu}
           {/* A timeline row's chevron, after the ⋮; the row is
               the click target, so a press on it opens the row. */}
-          {inTimeline && showChevron && group !== "summary" && (
+          {inTimeline && !pane && showChevron && group !== "summary" && (
             <span className="inline-flex items-center" data-anatomy="T5" data-evt-head-chev="">
               <DiscChevron isOpen={showDetail} />
             </span>
@@ -1266,8 +1274,8 @@ function EventCardView(props: EventCardProps) {
         <div className="spine-body max-sm:mt-2">{panel}</div>
       ));
 
-  // The selected row's explanation and figures, drawn in the pane. The
-  // figures mount with their tab, so a card read on open asks once wanted.
+  // The selected row's explanation and figures, drawn in the pane. Each
+  // mounts with its tab, so a card's reads are made once it is wanted.
   const inPane = (slot: HTMLElement | null | undefined, node: ReactNode, none: string) =>
     slot &&
     createPortal(
@@ -1276,9 +1284,9 @@ function EventCardView(props: EventCardProps) {
       </div>,
       slot,
     );
-  const paneBody = selected && paneSlots && (
+  const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
-      {inPane(paneSlots.explanation, explanationRegion, "This row has no explanation.")}
+      {paneTab === "explanation" && inPane(paneSlots.explanation, explanationRegion, "This row has no explanation.")}
       {paneTab === "figures" &&
         inPane(
           paneSlots.figures,
@@ -1309,15 +1317,15 @@ function EventCardView(props: EventCardProps) {
             className={`${
               pageMode
                 ? "flex w-full flex-col gap-4 md:flex-row md:items-stretch"
-                : `spine-row evt-row${showChevron ? " evt-row-target" : ""}${inTimeline ? " spine-seg" : ""}${showAvatar ? " spine-row-avatar" : ""}`
+                : `spine-row evt-row${showChevron ? " evt-row-target" : ""}${inTimeline ? " spine-seg" : ""}${showAvatar ? " spine-row-avatar" : ""}${pane ? " pane-row" : ""}`
             } relative ${scale.cardRounded} ${
               muted && !showDetail ? " opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""
             }`}
             style={stamp === "number" ? undefined : ({ "--col-stamp-w": stampW } as CSSProperties)}
             {...(pane ? { "data-pane-card": cardId, ...(selected ? { "data-pane-selected": "" } : {}) } : {})}
             {...(rowTarget ? rowClick : {})}
-            onPointerEnter={onIntent}
-            onFocus={onIntent}
+            onPointerEnter={intent}
+            onFocus={intent}
           >
             {showAvatar && avatar}
             {page ? (
@@ -1369,7 +1377,12 @@ function EventCardView(props: EventCardProps) {
             {pane && (
               // Beside a pane the row states its word next to its drawing; a
               // group's and a run's is the one its caption opens on.
-              <div data-pane-title="" {...(whole ? {} : { "data-prov-exempt": "" })}>
+              <div
+                className="pane-row-title"
+                data-anatomy="Z4"
+                data-pane-title=""
+                {...(whole ? {} : { "data-prov-exempt": "" })}
+              >
                 {whole ? wholeTitle(whole.words, props.slots.spine) : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}

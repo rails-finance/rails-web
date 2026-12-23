@@ -62,12 +62,7 @@ import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import type { StoredHeadRead } from "@/lib/shared/server-head-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { resolveErc20Meta, scaleRaw, assertDecimalsRead } from "./erc20-meta";
-import {
-  COMPOUND_V2_ADDRESSES,
-  CTOKEN_DECIMALS,
-  handResolvedUnderlying,
-  isCEth,
-} from "@/lib/compound-v2/asset-catalog";
+import { COMPOUND_V2_ADDRESSES, handResolvedUnderlying, isCEth } from "@/lib/compound-v2/asset-catalog";
 import { jumpRateModel, whitePaperModel, type ComptrollerRateModel } from "@/lib/comptroller/rate-model";
 import { COMPOUND_V2_BLOCKS_PER_YEAR } from "@/lib/compound-v2/rate-year";
 import { compoundV2Apy } from "@/lib/comptroller/apy";

@@ -13,7 +13,7 @@
 // Rows run in chain order, then roster order.
 
 import type { SortOption } from "@/components/shared/filter-bar/sort-control";
-import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
+import type { SerializableDimension } from "@/lib/shared/list-filter";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
 import { LAUNCHED_PROTOCOLS, type ProtocolEntry } from "@/lib/shared/protocols";
 import { TREE, inGroup, type GroupKey, type ResultsKey, type WrittenCollateral } from "@/lib/start/tree";

@@ -139,15 +139,17 @@ export const troveEndedProv = (block: number | undefined, txHash: string | undef
 });
 
 /** The count is the index's redemption count for the trove; the debt is
- *  added up across its redemption events. */
-export const troveRedemptionsProv: Provenance = {
+ *  added up across its redemption events. `debtSymbol` is the deployment's
+ *  stablecoin. */
+export const troveRedemptionsProvFor = (debtSymbol: string): Provenance => ({
   ...flow({
-    summary:
-      "Redemptions — how many redemptions reached the trove, and the BOLD debt they cleared from it, added up across its redemption events.",
+    summary: `Redemptions — how many redemptions reached the trove, and the ${debtSymbol} debt they cleared from it, added up across its redemption events.`,
     formula: "count(redemption events) · Σ redemption debt changes",
   }),
   via: "the trove's redemption count from the index · its redemption events, added up",
-};
+});
+
+export const troveRedemptionsProv: Provenance = troveRedemptionsProvFor("BOLD");
 
 /** The count alone, where the page holds the index's count and not the
  *  redemption events behind it. */
@@ -161,13 +163,21 @@ export const troveRedemptionCountProv: Provenance = {
 
 /** The cleared debt alone, where the count stands beside it with its own
  *  receipt. */
-export const troveRedemptionDebtProv: Provenance = {
+export const troveRedemptionDebtProvFor = (debtSymbol: string): Provenance => ({
   ...flow({
-    summary: "Debt redeemed — the BOLD debt redemptions cleared from the trove, added up across its redemption events.",
+    summary: `Debt redeemed — the ${debtSymbol} debt redemptions cleared from the trove, added up across its redemption events.`,
     formula: "Σ redemption debt changes",
   }),
   via: "the trove's redemption events, added up",
-};
+});
+
+export const troveRedemptionDebtProv: Provenance = troveRedemptionDebtProvFor("BOLD");
+
+/** Liquity V1's borrowing fees: it charges no interest. */
+export const troveBorrowingFeesProv: Provenance = flow({
+  summary: "Fees paid — the borrowing fees added to the trove's debt when it borrowed, added up across its events.",
+  formula: "Σ borrowing fees",
+});
 
 export const troveCollSeizedProv: Provenance = flow({
   summary:
@@ -201,6 +211,23 @@ export const troveInterestToDateProv: Provenance = flow({
     "Interest charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove has been charged.",
   formula: "(repaid + redeemed + liquidated + debt now) − borrowed",
 });
+
+/** The overview's interest on the Liquity V2 forks: the Lifetime flows
+ *  replay's interest and delegate fees, event by event. */
+export const troveInterestReplayedProv = (open: boolean): Provenance =>
+  flow({
+    summary: open
+      ? "Interest to the last event — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and delegate fees up to the trove's last recorded event."
+      : "Interest paid — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and delegate fees over the trove's life.",
+    formula: "Σ (debt after − debt before − operation − upfront fee − redistributed debt)",
+  });
+
+/** A liquidation's cleared debt, from its operation row. */
+export const troveLiquidatedDebtProvFor = (debtSymbol: string): Provenance =>
+  flow({
+    summary: `Debt cleared — the ${debtSymbol} debt the liquidation cancelled, from its operation row.`,
+    formula: "−(liquidation debt change from operation)",
+  });
 
 export const troveRateChangesProv: Provenance = flow({
   summary: "Rate changes — how many times the owner set a new interest rate, counted across the trove's events.",

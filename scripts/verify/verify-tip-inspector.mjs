@@ -14,7 +14,7 @@ const PAGES = [
   {
     tag: "liquity-v2 trove",
     // The full page: the first view draws no pickable figure.
-    path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154?view=detail",
+    path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
   },
   { tag: "aave-v3 position", path: "/ethereum/aave-v3/0x8008316e61985599dc62d69716bab3ebe643c0a8?market=core" },
   { tag: "morpho vault", path: "/ethereum/morpho/vaults/0xbeef01735c132ada46aa9aa4c54623caa92a64cb" },
@@ -39,7 +39,11 @@ const stamp = (page) =>
       return r.width > 0 && r.height > 0;
     };
     const tips = [...document.querySelectorAll("[data-reveal-tip]")].filter(seen);
-    const free = tips.filter((t) => !t.closest("[data-prov-pickable]") && !t.querySelector("[data-prov-pickable]"));
+    const free = tips
+      .filter((t) => !t.closest("[data-prov-pickable]") && !t.querySelector("[data-prov-pickable]"))
+      // A tip whose child is a named button names that control: a click there
+      // is the button's act.
+      .filter((t) => !t.querySelector(":scope > button[aria-label]"));
     const out = { tips: tips.length, free: free.length };
     const a = free.find((t) => t.getAttribute("role") !== "button") ?? free[0];
     const k = free.find((t) => t.getAttribute("role") === "button");

@@ -38,7 +38,7 @@ import { APY_FORMULA, COMPOUNDED, rateFraction } from "@/lib/aave-v4/rates";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { AaveV4PriceSource } from "@/lib/shared/types/protocols/aave-v4";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
-import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { explorerUrl } from "@/lib/shared/chains";
 import { chainIdForSpokeAddress } from "@/lib/aave-v4/spoke-meta";
 
 // Both vias lead with the custody segment the embedded receipt drops

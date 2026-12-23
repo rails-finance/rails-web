@@ -9,7 +9,7 @@
 
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
-import { makeLiquityForkVocabulary, type LiquityForkCoords, type DeltaOps } from "@/lib/shared/liquity-fork-provenance";
+import { makeLiquityForkVocabulary, type LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { resolveBranch, EBISU_BRANCHES } from "./asset-catalog";
 import { EBISU_PRICE_GRADES } from "./price-feeds";
 

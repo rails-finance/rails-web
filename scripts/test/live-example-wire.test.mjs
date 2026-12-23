@@ -62,7 +62,7 @@ test("packed rows unpack to the same events", () => {
     flow("0xaa_1", { collBefore: 2, debtBefore: 3, redemptionPrice: 4468.72 }),
     flow("other-id", { kind: "other", tx: "0xbb", collOp: null, debtOp: null, price: null, rateBy: "delegate" }),
   ];
-  const data = { trove: {}, debtInFront: null, trovesAhead: null, rowEvents: [], dailyObs: null, totalEvents: 2 };
+  const data = { trove: {}, rowEvents: [], dailyObs: null, totalEvents: 2 };
   const wire = JSON.parse(JSON.stringify(packLiveExample({ ...data, towerEvents, flowEvents })));
   const back = unpackLiveExample(wire);
   const plain = (x) => JSON.parse(JSON.stringify(x));

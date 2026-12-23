@@ -26,7 +26,6 @@ import { AssetPopover } from "@/components/shared/asset-popover";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { RevealTip } from "@/components/shared/reveal-tip";
-import { formatNumber } from "@/lib/utils/format";
 import {
   amountText,
   apyText,
@@ -37,7 +36,6 @@ import {
   maturityDate,
   maturityWords,
   symbolOf,
-  units,
 } from "@/lib/pendle/format";
 import {
   balanceProv,

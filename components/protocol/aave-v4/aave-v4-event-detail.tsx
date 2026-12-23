@@ -336,9 +336,6 @@ export function useAaveV4Cells({
   const hasSupplies = supplies.length > 0;
   const hasDebts = debts.length > 0;
 
-  const supplyBefore = ctx.supplyBefore;
-  const debtBefore = ctx.debtBefore;
-
   // The event's primary price (`ctx.price`, or liquidation's `collateralPrice`
   // / `debtPrice`) for the changed asset — the fallback the rows and the
   // footer pills use when a row's own historic price is absent.
@@ -374,7 +371,6 @@ export function useAaveV4Cells({
   };
   const supplySum = sumLegs(supplies);
   const debtSum = sumLegs(debts);
-  const ratioExcluded = [...supplySum.excluded, ...debtSum.excluded];
   const collRatio = debtSum.usd > 0 ? supplySum.usd / debtSum.usd : 0;
   // A side with any holding that has no price has no dollar figure (no
   // partial totals, ui-jobs 743), so the ratio is absent and the card says so.

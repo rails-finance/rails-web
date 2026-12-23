@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
-import { proxyCacheControl } from "@/lib/api/proxy-cache";
+import { HEAD_READ_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // GET pass-through to rails-server's Aave V4 reserve-page reads (ui-jobs 548):
@@ -11,7 +11,8 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 //   config-log → /api/aave-v4/reserve-config-log?spoke=&asset=[&hub=]
 // The upstream validates the parameters; this route passes them on, and the
 // answer, its status (400 `hub_required` names the hubs) and its
-// Cache-Control back unchanged. The client is lib/api/fetch-aave-v4-reserve.ts.
+// Cache-Control back unchanged, but for a head read: the api marks it
+// `no-store` and keeps it 30 s itself, and it is kept as long at the edge. The client is lib/api/fetch-aave-v4-reserve.ts.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +49,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const text = await response.text();
     return new NextResponse(text, {
       status: response.status,
-      headers: { "content-type": "application/json", ...(response.ok ? proxyCacheControl(response) : {}) },
+      headers: {
+        "content-type": "application/json",
+        ...(response.ok ? proxyCacheControl(response, read === "head" ? HEAD_READ_CACHE_CONTROL : undefined) : {}),
+      },
     });
   } catch (error) {
     console.error(`Error fetching aave-v4 reserve ${read} from backend:`, error);
