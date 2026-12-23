@@ -120,7 +120,7 @@ function fe(protocol, i, eventType, o) {
         debtAfter: String(o.da ?? 0),
         collDelta: String((o.ca ?? 0) - (o.cb ?? 0)),
         debtDelta: String((o.da ?? 0) - (o.db ?? 0)),
-        interestRate: o.rate ?? "0.05",
+        interestRate: o.rate ?? "5",
         isBatched: false,
         ...(o.op
           ? {
@@ -148,7 +148,7 @@ const ASYM_LIFE = [
     ca: 0.08,
     db: 3010,
     da: 3290,
-    rate: "0.06",
+    rate: "6",
     op: { debt: 0 },
   }),
   fe("asymmetry", 2, "redeemCollateral", { cb: 0.08, ca: 0.05988588, db: 3300, da: 3200, op: { debt: -100 } }),
