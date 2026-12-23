@@ -99,9 +99,10 @@ export interface PositionsTableParts<T> {
   /** What tells the holder's positions apart: a market, a vault's number. */
   tags: Feature<(row: T) => (PositionsTableTag | null | undefined | false)[]>;
   sides: readonly [PositionsTableSide<T>, PositionsTableSide<T>];
-  /** What an open position holds where both its sides are empty (a Morpho
-   *  borrower's own supply), drawn in the first side's place; null where it
-   *  holds nothing else. A protocol that lists no such position leaves it out. */
+  /** What an open position whose figures loaded holds where both its sides are
+   *  empty (what a Morpho borrower supplies), drawn in the first side's place;
+   *  null where it holds nothing else. A protocol that lists no such position
+   *  leaves it out. */
   alone?: (row: T) => PositionsTableAlone | null;
   /** One more figure a listing states in a column of its own, before the
    *  status (a vault's share of its type's debt); null draws "—". */
@@ -387,7 +388,9 @@ export function PositionsTable<T>({
           const at = activityOf?.(row) ?? null;
           const movedAt = changed?.block(row) ?? null;
           const alone =
-            !status.ended && parts.sides.every((s) => s.held(row).length === 0) ? (parts.alone?.(row) ?? null) : null;
+            parts.alone && !status.ended && !status.unread && parts.sides.every((s) => s.held(row).length === 0)
+              ? parts.alone(row)
+              : null;
           return (
             <DataTableRow
               key={keyFor(row)}

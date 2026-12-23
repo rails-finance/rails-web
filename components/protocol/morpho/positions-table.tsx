@@ -56,8 +56,9 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
   ],
   // After ending its borrowing an account can still supply the market
   // (rails-server mig 554). The words are the card's.
-  alone: ({ supply, loanSymbol, loanToken, loanDecimalsUnread }) => {
-    if (!supply) return null;
+  alone: ({ supply, collateral, loanSymbol, loanToken, loanDecimalsUnread }) => {
+    // A collateral with no symbol leaves its side empty and is still held.
+    if (!supply || collateral.amount > 0) return null;
     const { amount, index } = supply;
     return {
       held: { symbol: loanSymbol, address: loanToken, amount: loanDecimalsUnread ? null : amount },

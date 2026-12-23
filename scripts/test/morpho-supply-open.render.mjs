@@ -74,6 +74,10 @@ const CASES = {
   unpriced: { ...held, total_supply_assets: null, total_supply_shares: null, supply_state_stale: null },
   dust: { ...held, supply_shares_raw: "1000000", status: "closed", liquidated: false },
   oldPayload: {},
+  unread: { ...held, status: null },
+  collateralOnly: { ...held, coll_raw: "2000000000000000000" },
+  debtOnly: { ...held, bsh_raw: "4000000000000", borr_raw: "3900000000" },
+  noSymbol: { ...held, coll_raw: "2000000000000000000" },
   borrowsToo: { ...held, coll_raw: "2000000000000000000", bsh_raw: "4000000000000", borr_raw: "3900000000" },
 };
 const { alone: _alone, ...WITHOUT_ALONE } = MORPHO_POSITIONS_TABLE;
@@ -94,6 +98,7 @@ const words = (html) =>
 const out = {};
 for (const [name, over] of Object.entries(CASES)) {
   const [row] = await buildMorphoPositionRows([{ ...base, ...over }]);
+  if (name === "noSymbol") row.collateralSymbol = null;
   const html = renderToStaticMarkup(
     React.createElement(
       AppRouterContext.Provider,

@@ -83,6 +83,9 @@ test("the table: totals not read, so no amount", () => {
 });
 
 test("the table: every other row draws as it does without the part", () => {
-  for (const name of ["dust", "oldPayload", "borrowsToo"]) assert.equal(out[name].table.sameWithoutAlone, true, name);
+  for (const name of ["dust", "oldPayload", "unread", "collateralOnly", "debtOnly", "noSymbol", "borrowsToo"])
+    assert.equal(out[name].table.sameWithoutAlone, true, name);
   assert.equal(out.supplies.table.sameWithoutAlone, false);
+  assert.ok(out.unread.supply, "the unread row carries a supply");
+  assert.match(out.unread.table.status, /Not loaded/);
 });
