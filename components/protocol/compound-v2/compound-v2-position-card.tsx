@@ -474,6 +474,11 @@ export function useCompoundV2CardSlots({
         id,
         label,
         value: null,
+        ...(detail
+          ? {
+              labelTip: `The most the account ${side === "supply" ? "supplied to" : "owed"} each market, replayed from the account's events.`,
+            }
+          : {}),
         ...(lines.length > 0
           ? assetsHead(
               peakLabel,
@@ -630,8 +635,9 @@ export function useCompoundV2CardSlots({
     };
   // The headlines' read-mores on a detail card.
   const HEAD_TIP = {
-    collateral:
-      "What the account supplies to Compound's markets, entered or not, in dollars at Compound's oracle prices, the interest earned included. Only the markets entered as collateral back its borrowing.",
+    collateral: `What the account supplies to Compound's markets, entered or not, in dollars at Compound's oracle prices, ${
+      v.supplies.every((r) => r.current != null) ? "the interest earned included" : "as deposited, without interest"
+    }. Only the markets entered as collateral back its borrowing.`,
     debt: debtUnread
       ? "What the account owes Compound's markets, as each stated it at the account's last borrow, repay or liquidation event. The interest since then is not included."
       : "What the account owes Compound's markets, in dollars at Compound's oracle prices, including the interest accrued at each market's borrow rate.",
