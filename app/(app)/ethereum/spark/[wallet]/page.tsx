@@ -1,10 +1,13 @@
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { loadSparkPositionTail } from "@/lib/spark/position-page-data";
+import { readSparkPageFixture, sparkPageFixturePath } from "@/lib/spark/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadSparkRail } from "@/lib/spark/rail-map-load";
 import { sparkBoxFilter } from "@/lib/spark/rail-map-page";
@@ -60,36 +63,54 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
 
   // The index head beside the tail: the block the card states (ui-jobs 512);
   // the map's answer for a line's filter beside both.
+  //
+  // `?fixture=<name>`: on a preview or in local dev, the tail and the live
+  // Pool read from scripts/fixtures/spark-position-page. A fixture made for
+  // another account is a 404: a fixture page never falls through to live reads.
+  const fixtureName = one(sp.fixture);
+  const fixtureFile = sparkPageFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readSparkPageFixture(fixtureFile, wallet) : null;
+  if (fixtureFile && !fixture) notFound();
   const [tail, read, boxFilter] = await Promise.all([
-    loadSparkPositionTail(wallet, grouped),
-    indexReadAt(MAINNET_CHAIN_ID),
-    sparkLineFilter(sp),
+    fixture
+      ? { ...fixture, opening: null, grouped: null, laneInterest: null, positionsFailed: false }
+      : loadSparkPositionTail(wallet, grouped),
+    // A fixture page states its newest event's block in place of the index head.
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
+    fixture ? null : sparkLineFilter(sp),
   ]);
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
 
   return (
-    <PositionReadProvider
-      focus={{ source: tail.position }}
-      key={`${wallet}:${grouped ? "rows" : "events"}`}
-      read={tail.position ? read : null}
-    >
-      <SparkPositionDetail
-        // Keyed on the wallet AND the shape of its history, so a client-side
-        // navigation to either remounts with the new server tail as its initial
-        // state, rather than holding the previous account's numbers — or the
-        // previous partition — in state under new props.
+    // Under a fixture the client reads nothing keyed on the page's address
+    // (components/shared/page-fixture.tsx).
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.position }}
         key={`${wallet}:${grouped ? "rows" : "events"}`}
-        wallet={wallet}
-        initialPosition={tail.position}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialGrouped={tail.grouped}
-        initialPositionsFailed={tail.positionsFailed}
-        initialLaneInterest={tail.laneInterest}
-        boxFilter={boxFilter}
-        boxAsked={boxAsked(sp)}
-      />
-    </PositionReadProvider>
+        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+      >
+        <SparkPositionDetail
+          // Keyed on the wallet AND the shape of its history, so a client-side
+          // navigation to either remounts with the new server tail as its initial
+          // state, rather than holding the previous account's numbers — or the
+          // previous partition — in state under new props.
+          key={`${wallet}:${grouped ? "rows" : "events"}`}
+          wallet={wallet}
+          initialPosition={tail.position}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+          initialGrouped={tail.grouped}
+          initialPositionsFailed={tail.positionsFailed}
+          initialLaneInterest={tail.laneInterest}
+          boxFilter={boxFilter}
+          boxAsked={boxAsked(sp)}
+          fixtureChain={fixture ? fixture.chain : undefined}
+          fixtureFlows={fixture?.flows ?? undefined}
+        />
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }
 

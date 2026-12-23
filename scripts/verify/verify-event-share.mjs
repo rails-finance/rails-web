@@ -8,9 +8,9 @@
 //
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V2, Ebisu, Asymmetry and
-//      Aave V3, whose rows have no menu, the pane's foot, "Open event page" for
-//      the row selected); the
+//      menu's "Copy link to event page"; on Liquity V2, Ebisu, Asymmetry,
+//      Aave V3 and SparkLend, whose rows have no menu, the pane's foot, "Open
+//      event page" for the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
@@ -23,8 +23,8 @@
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
 //      its detail open, and `at` gone from `location.search`. On Liquity V2,
-//      Ebisu, Asymmetry and Aave V3 the row is the one selected and its
-//      explanation stands in the pane.
+//      Ebisu, Asymmetry, Aave V3 and SparkLend the row is the one selected
+//      and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
 //   6. Check 2 still holds at 390px width.
@@ -544,6 +544,7 @@ const SHEET_SUBJECTS = {
       // 13 Oct 2026, a Withdraw with a Market move; Spark draws through aaveFamilySheet.
       event: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
       second: "supply:0x448f90f08cdb9b214c4db8774342f71f80eb76f0dee831405ebce2e57c666a3f:31",
+      pane: true,
     },
   ],
   moonwell: [
@@ -1972,6 +1973,8 @@ await verifySheet("aave-v3");
 await verifyFamily("spark", {
   listingPath: "/ethereum/spark",
   rowHrefRe: /^\/ethereum\/spark\/0x[0-9a-fA-F]{40}/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("spark");
 const liquityV2Subject = await verifyFamily("liquity-v2", {

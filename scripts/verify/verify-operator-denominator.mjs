@@ -55,8 +55,8 @@
 // NO EVIDENCE and exits non-zero rather than reading as a pass.
 //
 // FIXTURES ARE SEEDS, NOT PINS. A position only renders the bullet while a
-// third party has acted on it, and that moves: the spark subject pinned in
-// July has since closed (a closed account renders the terminal explainer, which
+// third party has acted on it, and that moves: a subject pinned in
+// July 2026 has since closed (a closed account renders the terminal explainer, which
 // carries no operator bullet by design). So a seed that comes up empty is not
 // the verdict — the protocol's listing is walked for a subject that does carry
 // one, and the run reports which subject actually answered.
@@ -73,20 +73,13 @@ const BASE = process.env.BASE || "http://localhost:3000";
 // Seeded 2026-07-27, re-measured 2026-09-01. `listing` is the explorer's
 // chain-scoped roster, walked only when the seed renders no operator bullet.
 const FIXTURES = [
-  // Aave V3's Ethereum page draws no position explanation and so no operator
-  // bullet; its Base page draws the family's.
+  // Aave V3's Ethereum page and SparkLend's draw no position explanation and
+  // so no operator bullet; Aave V3's Base page draws the family's.
   {
     proto: "aave-v3-base",
     listing: "/base/aave-v3",
     path: "/base/aave-v3/0x7ac2887e026e4239416aac6483c15df05a04a92e",
   },
-  // Re-seeded 2026-09-12. The previous seed, `0xf20b…0704`, still has 466
-  // third-party-acted events but has CLOSED, and a terminal position carries no
-  // operator bullet by design — so the run walked the listing, and the first 20
-  // open positions it reached had no third-party action. This one is open and
-  // renders "Of the 42 events … 16 were executed not by the owner", measured
-  // with folders on AND off (the bullet is identical — grouping is not a factor).
-  { proto: "spark", listing: "/ethereum/spark", path: "/ethereum/spark/0xf84c9f6d59be057f60b484ceda185449848044e1" },
   {
     proto: "aave-v4",
     listing: "/ethereum/aave-v4",

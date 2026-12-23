@@ -240,14 +240,14 @@ const FAMILIES = {
       "lib/spark/event-prose.ts",
       "lib/spark/event-templates.ts",
       "components/protocol/spark/spark-event-explainer.tsx",
-      "components/protocol/spark/spark-position-explanation.tsx",
+      "components/protocol/spark/spark-account-notice.tsx",
       "lib/spark/explorer.ts",
       "components/protocol/spark/spark-event-header.tsx",
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/spark/spark-position-explanation.tsx"],
+      calls: ["positionWords", "positionNodes", "positionText"],
+      readers: ["components/protocol/spark/spark-account-notice.tsx", "lib/spark/ending.ts"],
     },
     faq: null,
     noProse: [
