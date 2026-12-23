@@ -14,13 +14,13 @@
 // bare ".eth") names no holder either, and answers the same empty page.
 
 import { fetchPolarisPositions } from "@/lib/api/fetch-polaris-positions";
-import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
+import type { PolarisPositionSummary, PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
 import { ownerSearchParams, type ListingHop } from "@/lib/shared/ens-owner-search";
 import { parseListingSearch } from "@/lib/shared/listing-search";
 import { parsePolarisSearch } from "@/lib/polaris/search";
 import { polarisFiltersToFetchParams, type PolarisListFilters } from "@/lib/polaris/list-filter-dimensions";
 
-type PolarisPage = { data: PolarisPositionSummary[]; total: number; passedOn: number };
+type PolarisPage = { data: PolarisPositionSummary[]; total: number; passedOn: number; usd?: PolarisUsdValuation };
 
 const EMPTY: PolarisPage = { data: [], total: 0, passedOn: 0 };
 
@@ -39,7 +39,12 @@ export async function fetchPolarisListingPage(
 ): Promise<PolarisPage> {
   if (namesNoHolder(filters.q)) return EMPTY;
   const hop = { baseUrl, signal, headers };
-  const params = await ownerSearchParams(filters, "wallet", (f) => polarisFiltersToFetchParams(f, page), hop);
+  const params = await ownerSearchParams(
+    filters,
+    "wallet",
+    (f) => ({ ...polarisFiltersToFetchParams(f, page), withUsd: true }),
+    hop,
+  );
   return params ? askPolaris(params, hop) : EMPTY;
 }
 
@@ -60,5 +65,5 @@ async function askPolaris(
 ): Promise<PolarisPage> {
   // A wallet search also lists the CDPs the wallet held and sent on (ui-jobs 715).
   const r = await fetchPolarisPositions({ ...params, former: Boolean(params.wallet), ...hop });
-  return { data: r.data, total: r.pagination.total, passedOn: r.pagination.passedOn ?? 0 };
+  return { data: r.data, total: r.pagination.total, passedOn: r.pagination.passedOn ?? 0, usd: r.usd };
 }

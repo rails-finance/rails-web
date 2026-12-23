@@ -8,6 +8,7 @@ export const POSITION_STATUS = {
   open: { word: "Open", tone: "open", ended: false },
   closed: { word: "Closed", tone: "muted", ended: true },
   liquidated: { word: "Liquidated", tone: "danger", ended: true },
+  dormant: { word: "Dormant", tone: "muted", ended: false },
   redeemed: { word: "Redeemed", tone: "caution", ended: true },
   denied: { word: "Denied", tone: "muted", ended: true },
   unsettled: { word: "Unsettled", tone: "caution", ended: false },

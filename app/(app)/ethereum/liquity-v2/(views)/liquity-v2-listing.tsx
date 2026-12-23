@@ -20,8 +20,8 @@ import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { fetchLiquityV2Page, countLiquityV2 } from "@/lib/liquity-v2/list-fetch";
 import type { TroveSummary } from "@/types/api/trove";
-import { liquityV2TroveCard, liquityV2TroveHref, liquityV2TroveKey } from "@/lib/liquity-v2/listing-cards";
-import { useLiquityV2Prices } from "@/hooks/useLiquityV2Prices";
+import { liquityV2TroveHref, liquityV2TroveKey } from "@/lib/liquity-v2/listing-cards";
+import { LIQUITY_V2_POSITIONS_TABLE } from "@/components/protocol/liquity/positions-table";
 import { useLiquityV2BranchCcr } from "@/hooks/useLiquityV2BranchCcr";
 import { BranchCcrNotice } from "@/components/protocol/liquity/branch-ccr-notice";
 import { normalizeCcrBranch } from "@/lib/liquity-v2/branch-ccr";
@@ -43,10 +43,6 @@ export interface LiquityV2ListingProps {
 }
 
 export function LiquityV2Listing({ initialItems, initialTotal, initialKey, initialSearch }: LiquityV2ListingProps) {
-  // The branch prices: USD on the open cards. Outside the driver's fetch
-  // lifecycle, so its landing never refetches the listing.
-  const prices = useLiquityV2Prices();
-
   // The branches against their CCR (ui-jobs 747): a branch the listing is
   // narrowed to draws its Safety Mode notice above the rows. The read runs
   // once a Collateral facet is selected (set from onFilters below).
@@ -73,7 +69,7 @@ export function LiquityV2Listing({ initialItems, initialTotal, initialKey, initi
       defaults={LIQUITY_V2_LIST_DEFAULTS}
       sortOptions={LIQUITY_V2_SORT_OPTIONS}
       searchPlaceholder={troveWords("listing_search")}
-      renderCard={(t) => liquityV2TroveCard(t, prices)}
+      table={LIQUITY_V2_POSITIONS_TABLE}
       hrefFor={liquityV2TroveHref}
       keyFor={liquityV2TroveKey}
       strategy={serverStrategy<TroveSummary, LiquityV2ListFilters>({

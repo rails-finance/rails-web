@@ -398,10 +398,8 @@ const context = await browser.newContext({ viewport: { width: 1400, height: 1600
 // minimum debt — still on chain, still the holder's — so it belongs with the
 // open troves, and `?status=active,zombie` is the API's own name for that set.
 if (wants("Liquity V2")) {
-  // :not([data-holder-strip] a) — the holder strip a wallet search draws above
-  // the cards links to the trove nearest its floor, and that link is not a row.
-  const ROWS = 'a[href^="/ethereum/liquity-v2/trove/"]:not([data-holder-strip] a)';
-  const PER_PAGE = 20;
+  const ROWS = "tr[data-position-row]";
+  const PER_PAGE = 50;
   const label = (s) => `V2 ${s}`;
 
   // ── fixtures, read from the API ───────────────────────────────────────────

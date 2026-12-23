@@ -60,6 +60,10 @@ export interface PolarisPositionSummary {
   collRaw: string;
   debt: number;
   debtRaw: string;
+  /** `coll` and `debt` at the market's last indexed oracle price; null with no
+   *  price indexed, absent unless `withUsd` or a USD bound or sort was asked. */
+  collUsd?: number | null;
+  debtUsd?: number | null;
   /** Lifetime maxima over the ledger — a terminal card's headline. */
   peakColl: number;
   peakDebt: number;
@@ -132,6 +136,8 @@ export interface RawPolarisPositionRow {
   liq_count: number | string;
   last_primary_rate: string | null;
   tx_count?: number | string;
+  coll_usd?: string | null;
+  debt_usd?: string | null;
   /** ?former=1 on a wallet filter: the wallet's latest transfer out. */
   former_moved_to?: string | null;
   former_moved_at?: string | null;
@@ -209,6 +215,8 @@ export function buildPolarisPositionRows(raw: RawPolarisPositionRow[]): PolarisP
       collRaw: collRaw.toString(),
       debt: scale18(r.debt_raw),
       debtRaw: debtRaw.toString(),
+      ...(r.coll_usd !== undefined ? { collUsd: r.coll_usd == null ? null : Number(r.coll_usd) } : {}),
+      ...(r.debt_usd !== undefined ? { debtUsd: r.debt_usd == null ? null : Number(r.debt_usd) } : {}),
       peakColl: scale18(r.peak_coll_raw),
       peakDebt: scale18(r.peak_debt_raw),
       sumAccruedInterest: scale18(r.sum_accrued_interest_raw),
