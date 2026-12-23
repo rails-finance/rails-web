@@ -55,55 +55,6 @@ export function ilkDrawableProv(c: {
   };
 }
 
-/** One vault's share of the ilk's debt: its art from the index, Art from the head. */
-export function ilkVaultShareProv(c: {
-  ilk: string;
-  block: number;
-  /** The vault's normalized debt, wad decimal string, as the index holds it. */
-  artRaw: string;
-  /** The ilk's normalized debt `Art`, wad decimal string, at `block`. */
-  ilkArt: string;
-  /** The ilk's rate accumulator at `block`, ray decimal string. */
-  rate: string;
-}): Provenance {
-  return {
-    kind: "chain-derived",
-    pclass: "state",
-    summary: `The vault's debt over the collateral type's debt. Both grow by the same fee accumulator, so the share needs no accrual step: the vault's as of its last indexed event, the collateral type's at block ${n(c.block)}.`,
-    contract: VAT,
-    source: { block: c.block },
-    via: `Vat.ilks(ilk) @ block ${n(c.block)} · art ÷ Art`,
-    formula: "art × rate ÷ (Art × rate)",
-    inputs: [
-      {
-        label: "art",
-        value: c.artRaw,
-        kind: "chain",
-        pclass: "indexed",
-        note: "the vault's normalized debt, wad, from the index",
-      },
-      {
-        label: "Art",
-        value: c.ilkArt,
-        kind: "chain",
-        pclass: "state",
-        note: "the collateral type's normalized debt, wad",
-      },
-      {
-        label: "rate",
-        value: c.rate,
-        kind: "chain",
-        pclass: "state",
-        note: "the collateral type's fee accumulator, ray",
-      },
-    ],
-    verify: {
-      kind: "recompute",
-      text: `To check: ask any archive node for Vat.ilks("${c.ilk}") at block ${n(c.block)} and Vat.urns for the vault, and divide art by Art.`,
-    },
-  };
-}
-
 // ── The stUSDS strip (ui-jobs 902) ──────────────────────────────────────────
 
 const STUSDS_SOURCE = "https://github.com/sky-ecosystem/stusds/blob/master/src/StUsds.sol";

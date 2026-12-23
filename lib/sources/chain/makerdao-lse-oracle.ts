@@ -73,27 +73,6 @@ export interface MakerAuctionTerms {
   chop: number;
 }
 
-/** The ilk's auction terms: its Clipper's breaker and the Dog's penalty. Null
- *  when the read failed. */
-export async function readAuctionStop(
-  client: PublicClient,
-  ilkB: `0x${string}`,
-  blockNumber: bigint,
-): Promise<MakerAuctionTerms | null> {
-  try {
-    const [clip, chop] = await client.readContract({
-      address: getAddress(MAKER_ADDRESSES.DOG),
-      abi: DOG_ABI,
-      functionName: "ilks",
-      args: [ilkB],
-      blockNumber,
-    });
-    return await readClipperStop(client, clip, chop, blockNumber);
-  } catch {
-    return null;
-  }
-}
-
 /** The breaker of the Clipper `Dog.ilks` named, with the ilk's chop; null for
  *  no Clipper or a failed read. For a caller that read Dog.ilks in its own round. */
 export async function readClipperStop(

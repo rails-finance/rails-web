@@ -1,0 +1,27 @@
+// The words every positions table shares (components/shared/positions-table.tsx):
+// the lifecycle statuses, and the tips on a dollar value the server stores.
+
+import type { DotTone } from "@/components/shared/status-dot";
+
+/** `ended`: the position holds nothing now, so its row shows its peaks. */
+export const POSITION_STATUS = {
+  open: { word: "Open", tone: "open", ended: false },
+  closed: { word: "Closed", tone: "muted", ended: true },
+  liquidated: { word: "Liquidated", tone: "danger", ended: true },
+  unread: { word: "Not loaded", tone: "muted", ended: false },
+} as const satisfies Record<string, { word: string; tone: DotTone; ended: boolean }>;
+
+/** A page of the table: about the height of 20 cards. */
+export const POSITIONS_TABLE_ROWS = 50;
+
+/** The opt-outs most families share, each read by `check:standard`. */
+export const NO_MEASURE = { none: "The two sides and the status say what this listing states.", standard: "S23" } as const;
+export const NO_LATER_EVENT = {
+  none: "The listing's route returns no event later than the rows it serves.",
+  standard: "S3",
+} as const;
+
+export const STORED_VALUE_WORDS = {
+  title: "Valued when this listing last refreshed.",
+  missing: "No price when this listing last refreshed.",
+} as const;

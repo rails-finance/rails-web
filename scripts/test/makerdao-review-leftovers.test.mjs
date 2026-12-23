@@ -159,7 +159,6 @@ test("900.7: the ilk page's receipt summaries are in words; field names stay on 
   const summaries = [
     ilkProv.ilkLineProv("ETH-A", "DAI", via),
     ilkProv.ilkDrawableProv({ ilk: "ETH-A", via, lineDai: "1", debtDai: "1", globalRoomDai: "1" }),
-    ilkProv.ilkVaultShareProv({ ilk: "ETH-A", block: 1, artRaw: "1", ilkArt: "1", rate: "1" }),
     ilkProv.stusdsTotalAssetsProv({ address: "0x1", via, raw: "1" }),
     ilkProv.stusdsWithdrawableProv({
       address: "0x1",

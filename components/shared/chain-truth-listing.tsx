@@ -15,6 +15,7 @@ import Link from "next/link";
 import { ListToolbar } from "@/components/shared/filter-bar/list-toolbar";
 import { PaginationControls, ResultCountLine } from "@/components/shared/pagination-controls";
 import { ChainTruthListLoadingSkeleton } from "@/components/shared/chain-truth-list-loading-skeleton";
+import { PositionsTable, type PositionsTableParts } from "@/components/shared/positions-table";
 import { markNavStart } from "@/lib/perf/settle-marks";
 import type { SortOption } from "@/components/shared/filter-bar/sort-control";
 import type { FilterDimension } from "@/components/shared/filter-bar/types";
@@ -81,11 +82,11 @@ export type ListingRowsAs<T> =
   | {
       /** One row's card body (wrapped in the row Link by the scaffold). */
       renderCard: (item: T) => ReactNode;
-      renderRows?: never;
+      table?: never;
     }
   | {
-      /** The page's rows as one table. */
-      renderRows: (items: T[]) => ReactNode;
+      /** What the protocol hands the shared positions table. */
+      table: PositionsTableParts<T>;
       renderCard?: never;
     };
 
@@ -181,7 +182,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
   viewKey,
   pagination,
   renderCard,
-  renderRows,
+  table,
   hrefFor,
   keyFor,
   noun,
@@ -280,7 +281,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           panel sets this back, dimmed and inert (FilterSheet). */}
       <div data-filters-results="">
         {loading ? (
-          <ChainTruthListLoadingSkeleton table={renderRows != null} />
+          <ChainTruthListLoadingSkeleton table={table != null} />
         ) : error ? (
           // A real fetch failure, surfaced by the driver only when the config
           // supplies a renderer. Owns its own styling; replaces the row column
@@ -297,9 +298,9 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
               {/* The band about the rows — inside the dimmed column with them,
                 outside the keyed div below so it does not replay the fade. */}
               {items.length > 0 && above}
-              {items.length > 0 && renderRows ? (
+              {items.length > 0 && table ? (
                 <div key={viewKey ?? "list"} className={animateEntrance ? "ct-row" : undefined}>
-                  {renderRows(items)}
+                  <PositionsTable rows={items} parts={table} hrefFor={hrefFor} keyFor={keyFor} />
                 </div>
               ) : items.length > 0 ? (
                 // Keyed by `viewKey`: a facet/sort/page change swaps the key, React
