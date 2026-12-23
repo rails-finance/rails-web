@@ -13,6 +13,11 @@
  *   moves; none joins it. A position route on no list fails.
  * - A route on a paused chain (PAUSED_CHAINS) is not moved while it is paused.
  *
+ * And every position listing (a file drawing `ChainTruthListingPage`) hands
+ * its rows to the shared table (components/shared/positions-table.tsx), or is
+ * on ON_CARDS with a reason, or on a paused chain. A listing on the table
+ * imports no position card and no `DataTable`.
+ *
  * `DRAW=1 BASE=http://localhost:3000 node scripts/check-shared-pages.mjs` also
  * draws each moved page's fixture at three widths with its live reads blocked.
  *
@@ -92,6 +97,28 @@ const OUTSIDE = {
   "ethereum/cow/[wallet]": "An account's swaps: no balance to chart.",
 };
 
+const NO_PAIR = "Deposits: no borrowed side.";
+/** The listings whose rows draw as cards. */
+const ON_CARDS = {
+  "app/(app)/ethereum/aave-v3/vaults/(views)/positions/vault-positions-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/lido-lend/(views)/lido-lend-listing.tsx":
+    "An account's borrow and its lend in one market, on one row.",
+  "app/(app)/ethereum/liquity-v1/(views)/stability-pool/sp-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/liquity-v1/(views)/staking/staking-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/maple/(views)/maple-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/pwn/(views)/pwn-listing.tsx": "A loan between a lender and a borrower.",
+  "app/(app)/ethereum/sky-savings/(views)/sky-savings-listing.tsx": NO_PAIR,
+  "app/(app)/sepolia/polaris/(views)/reserve-loans/loan-listing.tsx":
+    "The route does not return what the table states.",
+  "app/(app)/sepolia/polaris/(views)/stability-pool/sp-listing.tsx": NO_PAIR,
+  "components/protocol/alchemix/alchemix-listing.tsx": "The route does not return what the table states.",
+  "components/protocol/alchemix/transmuter-listing.tsx": NO_PAIR,
+  "components/protocol/alchemix/v2-listing.tsx": "A frozen debt whose collateral was swept.",
+  "components/protocol/liquity/sp-deposit-listing.tsx": NO_PAIR,
+};
+/** Drawn by the Arbitrum listings alone. */
+const PAUSED_PARTS = ["components/shared/arbitrum-positions-listing.tsx"];
+
 const failures = [];
 const fail = (route, why) => failures.push(`${route}: ${why}`);
 
@@ -153,17 +180,40 @@ for (const route of NOT_YET)
   if (routes.includes(route) && /PositionPage\b/.test(routeSource(route)) && /position-page"/.test(routeSource(route)))
     fail(route, "draws the shared page: move it from NOT_YET to MOVED.");
 
+const listings = ["app/(app)", "components"].flatMap((root) =>
+  fs
+    .readdirSync(path.join(ROOT, root), { recursive: true })
+    .map((f) => `${root}/${f}`)
+    .filter((f) => f.endsWith(".tsx") && /import[^;]*\bChainTruthListingPage\b/.test(read(f))),
+);
+const pausedListing = (f) => PAUSED_PARTS.includes(f) || isPaused(f.replace("app/(app)/", ""));
+const onTable = listings.filter((f) => /^\s+table=\{/m.test(read(f)));
+for (const f of listings) {
+  if (!onTable.includes(f)) {
+    if (!(f in ON_CARDS) && !pausedListing(f)) fail(f, "a position listing off the shared table: hand it `table`.");
+    continue;
+  }
+  if (f in ON_CARDS) fail(f, "draws the shared table: take it off ON_CARDS.");
+  const own = read(f).match(/from "@\/components\/[^"]*(position-card|PositionCard|data-table\/data-table)[^"]*"/);
+  if (own) fail(f, `imports ${own[1]}; the shared table draws the rows.`);
+}
+for (const f of Object.keys(ON_CARDS)) if (!listings.includes(f)) fail(f, "listed, and no such listing. Take it off.");
+
 if (process.env.DRAW && failures.length === 0) await draw();
 
 if (failures.length) {
   console.error(failures.map((f) => `  ${f}`).join("\n"));
-  console.error(`\nFAIL: ${failures.length} position page(s) off the shared layout's lists.`);
+  console.error(`\nFAIL: ${failures.length} page(s) or listing(s) off the shared lists.`);
   process.exit(1);
 }
 const paused = routes.filter(isPaused).length;
 console.log(
   `position pages: ${Object.keys(MOVED).length} on the shared layout, ${NOT_YET.length} not yet, ` +
     `${paused} on a paused chain, ${Object.keys(OUTSIDE).length} outside.`,
+);
+console.log(
+  `position listings: ${onTable.length} on the shared table, ${Object.keys(ON_CARDS).length} on cards, ` +
+    `${listings.filter((f) => pausedListing(f) && !onTable.includes(f)).length} on a paused chain.`,
 );
 
 async function draw() {

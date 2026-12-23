@@ -87,7 +87,7 @@ await page.goto(`${BASE}/dolomite`, { waitUntil: "networkidle", timeout: 120000 
 const listBody = await page.textContent("body");
 check("listing: shell renders with title", /Dolomite Accounts/.test(listBody));
 check("listing: real rows render (Dolomite Balance vocabulary)", /Dolomite Balance/.test(listBody));
-check("listing: account-grain rows (Borrow Position vocabulary)", /Borrow Position/.test(listBody));
+check("listing: account-grain rows (a numbered account's tag)", /#(\d+|0x[0-9a-f]+…)/i.test(listBody));
 const rowLinks = await page.locator('a[href^="/ethereum/dolomite/0x"]').count();
 check("listing: card rows link to the two-segment grain", rowLinks > 0, `${rowLinks} row links`);
 const firstHref = await page.locator('a[href^="/ethereum/dolomite/0x"]').first().getAttribute("href");
