@@ -130,11 +130,11 @@ export function AssetDoorCards({
       </div>
       {drawn.length > 0 && (
         <p className={`mb-4 text-sm ${MUTED}`} data-asset-intro="">
-          {ASSET_DOOR.intro(o, Math.min(SHOWN, drawn.length), Math.min(pool, shown.length))}
+          {ASSET_DOOR.intro(o, Math.min(SHOWN, drawn.length), Math.min(pool, shown.length), partial)}
         </p>
       )}
       {gapLines.map((line) => (
-        <p key={line} className={`mb-4 text-sm ${MUTED}`} data-start-index-partial="">
+        <p key={line} className={`mb-4 text-sm ${MUTED}`} data-index-gap="">
           {line}
         </p>
       ))}

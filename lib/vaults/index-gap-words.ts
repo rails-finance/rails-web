@@ -1,5 +1,5 @@
-// What /start's coin list and asset step say when part of the vault index did
-// not answer (lib/vaults/index-held.ts, `gaps`). Client-safe.
+// What /start's coin list and asset step, /vaults and /vaults/products say when
+// a roster of the vault index did not answer (lib/vaults/index-held.ts, `gaps`). Client-safe.
 
 import type { VaultIndexGaps } from "@/lib/vaults/index-held";
 import { VAULT_INDEX_LISTED, VAULT_INDEX_PROTOCOL_LABEL, chainName } from "@/lib/vaults/index-rosters";
@@ -11,21 +11,26 @@ const and = (names: string[]) =>
 const rosterName = (r: VaultIndexGaps["rosters"][number]) =>
   r.protocol === "sbold" ? "sBOLD" : `${VAULT_INDEX_PROTOCOL_LABEL[r.protocol]} on ${chainName(r.chainId)}`;
 
+const WITHOUT = {
+  counts: "the counts are left out",
+  vaults: "vaults are missing here",
+  rosters: "their counts are left out",
+};
+
 /** The lines above the coin list (`counts`: vault counts, which also need the
- *  holders census) or the asset step (`vaults`: the cards). None when nothing
- *  the page draws is missing. */
+ *  holders census), the asset step (`vaults`: the cards), or /vaults and its
+ *  products (`rosters`: a count per roster). None when nothing the page draws
+ *  is missing. */
 export function indexGapLines(
   gaps: VaultIndexGaps,
-  page: "counts" | "vaults",
+  page: keyof typeof WITHOUT,
   listed: number = VAULT_INDEX_LISTED().length,
 ): string[] {
   const out: string[] = [];
   if (gaps.rosters.length > 0) {
-    const what =
-      gaps.rosters.length >= listed ? "The vault index" : `The vaults of ${and(gaps.rosters.map(rosterName))}`;
-    out.push(
-      `${what} could not be read just now, so ${page === "counts" ? "the counts are left out" : "vaults are missing here"}.`,
-    );
+    const all = gaps.rosters.length >= listed;
+    const what = all ? "The vault index" : `The vaults of ${and(gaps.rosters.map(rosterName))}`;
+    out.push(`${what} could not be read just now, so ${WITHOUT[all && page === "rosters" ? "counts" : page]}.`);
   } else if (page === "counts" && gaps.holders) {
     out.push("The holder counts could not be read just now, so the vault counts are left out.");
   }

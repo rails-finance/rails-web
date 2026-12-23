@@ -191,11 +191,44 @@ test("an instance that never read the roster has it from the cached index", asyn
 });
 
 test("a listed roster missing from the read, or read with no totals, is a gap", () => {
-  const none = H.withHeld(index(T0, { yearn: 5 }), new Map(), LISTED);
+  const none = H.withHeld(index(T0, { yearn: 5 }), new Map(), T0, LISTED);
   assert.deepEqual(none.gaps.rosters, [{ protocol: "maple", chainId: 1 }]);
   const noTotals = index(T0, { yearn: 5, maple: null });
   noTotals.rosters[1].chainStale = false;
-  assert.deepEqual(H.withHeld(noTotals, new Map(), LISTED).gaps.rosters, [{ protocol: "maple", chainId: 1 }]);
+  assert.deepEqual(H.withHeld(noTotals, new Map(), T0, LISTED).gaps.rosters, [{ protocol: "maple", chainId: 1 }]);
+});
+
+test("a good read stands in up to HELD_MAX_HOURS from when it was taken, and no longer", async () => {
+  const LIMIT = H.HELD_MAX_HOURS * 3_600_000;
+  assert.equal(LIMIT, 24 * 3_600_000);
+  const held = new Map();
+  H.holdRosters(index(T0, { yearn: 5, maple: 7 }), held);
+  const failed = (at) => H.withHeld(index(at, { yearn: 6, maple: "none" }), held, at, LISTED);
+  assert.equal(totalOf(failed(T0 + LIMIT), "maple"), 7);
+  assert.deepEqual(failed(T0 + LIMIT).gaps.rosters, []);
+  const past = failed(T0 + LIMIT + 1);
+  assert.equal(totalOf(past, "maple"), undefined);
+  assert.deepEqual(past.gaps.held, []);
+  assert.deepEqual(past.gaps.rosters, [{ protocol: "maple", chainId: 1 }]);
+  // The same for an index stored with the roster already held, on an instance holding nothing.
+  const stored = failed(T0 + LIMIT - 1_000);
+  assert.deepEqual(H.withHeld(stored, new Map(), T0 + LIMIT, LISTED).gaps, stored.gaps);
+  const later = H.withHeld(stored, new Map(), T0 + LIMIT + 1, LISTED);
+  assert.deepEqual(later.gaps.rosters, [{ protocol: "maple", chainId: 1 }]);
+  assert.equal(totalOf(later, "maple"), undefined);
+  const entry = later.rosters.find((r) => r.protocol === "maple");
+  assert.deepEqual([entry.chainStale, entry.blockNumber, entry.count], [true, 0, 0]);
+});
+
+test("a stored index that holds a roster takes this process's newer good read of it", () => {
+  const older = new Map();
+  H.holdRosters(index(T0, { yearn: 5, maple: 7 }), older);
+  const stored = H.withHeld(index(T0 + 300_000, { yearn: 6, maple: "none" }), older, T0 + 300_000, LISTED);
+  const newer = new Map();
+  H.holdRosters(index(T0 + 120_000, { yearn: 5, maple: 8 }), newer);
+  const i = H.withHeld(stored, newer, T0 + 310_000, LISTED);
+  assert.equal(totalOf(i, "maple"), 8);
+  assert.deepEqual(i.gaps.held, [{ protocol: "maple", chainId: 1, readAt: iso(T0 + 120_000) }]);
 });
 
 test("an unread census is a gap that is retried", async () => {
@@ -216,6 +249,9 @@ test("the lines name what is missing and the time of what is held", () => {
   ]);
   assert.deepEqual(indexGapLines(gaps({ rosters: LISTED }), "counts", 2), [
     "The vault index could not be read just now, so the counts are left out.",
+  ]);
+  assert.deepEqual(indexGapLines(gaps({ rosters: LISTED.slice(1) }), "rosters", 9), [
+    "The vaults of Maple on Ethereum could not be read just now, so their counts are left out.",
   ]);
   assert.deepEqual(indexGapLines(gaps({ holders: true }), "vaults", 9), []);
   assert.equal(indexGapLines(gaps({ holders: true }), "counts", 9).length, 1);

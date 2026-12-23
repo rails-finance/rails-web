@@ -248,7 +248,7 @@ async function Coins({ group, base }: { group: GroupKey; base: string }) {
         />
       </Link>
       {gapLines.map((line) => (
-        <p key={line} className="mt-4 text-sm text-rb-500" data-start-index-partial="">
+        <p key={line} className="mt-4 text-sm text-rb-500" data-index-gap="">
           {line}
         </p>
       ))}

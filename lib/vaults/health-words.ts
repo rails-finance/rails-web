@@ -352,12 +352,13 @@ export const ASSET_DOOR = {
     yield: "Highest 30-day yield",
     range: "Narrowest 90-day yield range",
   } as Record<AssetOrder, string>,
-  intro: (order: AssetOrder, shown: number, pool: number): string =>
+  /** `partial`: a roster is unread, so the largest are the largest of those read. */
+  intro: (order: AssetOrder, shown: number, pool: number, partial = false): string =>
     order === "size"
-      ? `The ${shown} largest, by what each held at the last read.`
+      ? `The ${shown} largest${partial ? " of the vaults read" : ""}, by what each held at the last read.`
       : order === "yield"
-        ? `The ${shown} with the highest 30-day yield among the ${pool} largest.`
-        : `The ${shown} with the narrowest range of 30-day yields over 90 days among the ${pool} largest, counting vaults whose share price grew.`,
+        ? `The ${shown} with the highest 30-day yield among the ${pool} largest${partial ? " read" : ""}.`
+        : `The ${shown} with the narrowest range of 30-day yields over 90 days among the ${pool} largest${partial ? " read" : ""}, counting vaults whose share price grew.`,
   hidden: (n: number) =>
     `Hiding ${n.toLocaleString("en-US")} ${n === 1 ? "vault" : "vaults"} the chain shows as illiquid or with lost assets.`,
   showing: (n: number) =>

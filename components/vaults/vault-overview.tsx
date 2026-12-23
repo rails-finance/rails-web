@@ -22,6 +22,7 @@ import { assetKey } from "@/lib/shared/asset-family";
 import { vaultFamilyLead } from "@/lib/vaults/family-leads";
 import { loadVaultIndex } from "@/lib/vaults/index-read";
 import { indexDown } from "@/lib/vaults/index-held";
+import { indexGapLines } from "@/lib/vaults/index-gap-words";
 import {
   chainName,
   VAULT_INDEX_LISTED,
@@ -210,6 +211,11 @@ export async function VaultOverviewCards({ asset }: { asset?: string }) {
   });
   return (
     <>
+      {indexGapLines(index.gaps, "rosters").map((line) => (
+        <p key={line} className="mt-4 text-sm text-rb-500" data-index-gap="">
+          {line}
+        </p>
+      ))}
       {indexDown(index) && (
         <IndexNotice chainFilled={shown.some((r) => r.blockNumber > 0)} className="mt-4 text-sm text-rb-500" />
       )}

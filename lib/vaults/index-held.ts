@@ -5,7 +5,8 @@
 // A roster's loader answers a failed read with no rows, or with its catalogue
 // and no totals, and throws nothing. `withHeld` puts the last good read of that
 // roster in its place, under its own block and time, and names it in
-// `gaps.held`; with no good read to use it is named in `gaps.rosters`.
+// `gaps.held`; with no good read under HELD_MAX_HOURS old it is named in
+// `gaps.rosters`.
 //
 // The good reads are kept per process (`IndexKeeper.held`), and the merged
 // index is what goes into the data cache, so a held roster reaches the other
@@ -37,6 +38,10 @@ const INDEX_RETRY_MS = INDEX_RETRY_SECONDS * 1000;
 export const INDEX_WINDOW_SECONDS = 300;
 const INDEX_WINDOW_MS = INDEX_WINDOW_SECONDS * 1000;
 
+/** The oldest a roster's last good read may be and still stand in for it. */
+export const HELD_MAX_HOURS = 24;
+const HELD_MAX_MS = HELD_MAX_HOURS * 3_600_000;
+
 type RosterRef = Pick<VaultIndexRoster, "protocol" | "chainId">;
 
 /** What the index is missing. */
@@ -51,12 +56,12 @@ export interface VaultIndexGaps {
   yields: boolean;
 }
 
-/** Something is missing from the index: a held roster is whole, so it does not count. */
-export const indexDown = ({ gaps: g }: Pick<VaultIndexRead, "gaps">): boolean =>
-  g.rosters.length > 0 || g.holders || g.yields;
+/** rails-server's part of the index did not answer: the index notice says so. */
+export const indexDown = ({ gaps: g }: Pick<VaultIndexRead, "gaps">): boolean => g.holders || g.yields;
 
 /** The latest read did not answer whole. */
-export const hasGaps = (r: Pick<VaultIndexRead, "gaps">): boolean => indexDown(r) || r.gaps.held.length > 0;
+export const hasGaps = (r: Pick<VaultIndexRead, "gaps">): boolean =>
+  indexDown(r) || r.gaps.rosters.length > 0 || r.gaps.held.length > 0;
 
 /** One roster's part of an index: its entry, its vaults and their yields. */
 interface HeldRoster {
@@ -102,10 +107,13 @@ export function holdRosters(index: VaultIndexRead, held: HeldRosters): void {
   }
 }
 
-/** `index` with each listed roster that did not answer taken from `held`, and its gaps named. */
+/** `index` with each listed roster that did not answer taken from `held`, and
+ *  its gaps named. A roster `index` already holds takes the newer good read of
+ *  the two, and is unread once that is past HELD_MAX_HOURS at `at`. */
 export function withHeld(
   index: VaultIndexRead,
   held: HeldRosters,
+  at: number,
   listed: readonly RosterRef[] = VAULT_INDEX_LISTED(),
 ): VaultIndexRead {
   const vaults = byRoster(index.vaults);
@@ -114,15 +122,22 @@ export function withHeld(
   let yields = index.yields;
   for (const { protocol, chainId } of listed) {
     const k = vaultIndexRosterKey({ protocol, chainId });
-    if (answered(entries.get(k), vaults.get(k) ?? [])) {
-      // Held already when this index was stored: still the last good read.
-      const before = index.gaps.held.find((h) => vaultIndexRosterKey(h) === k);
-      if (before) gaps.held.push(before);
-      continue;
-    }
-    const good = held.get(k);
-    if (!good) {
+    const entry = entries.get(k);
+    const mine = vaults.get(k) ?? [];
+    const stands = answered(entry, mine);
+    const heldBefore = index.gaps.held.some((h) => vaultIndexRosterKey(h) === k);
+    if (stands && !heldBefore) continue;
+    const kept = held.get(k);
+    const good =
+      stands && !(kept && Date.parse(kept.roster.readAt) > Date.parse(entry.readAt))
+        ? { roster: entry, vaults: mine, yields: {} }
+        : kept;
+    if (!good || at - Date.parse(good.roster.readAt) > HELD_MAX_MS) {
       gaps.rosters.push({ protocol, chainId });
+      if (stands) {
+        entries.set(k, { ...entry, chainStale: true, blockNumber: 0, readBy: undefined, count: 0 });
+        vaults.set(k, []);
+      }
       continue;
     }
     entries.set(k, good.roster);
@@ -165,7 +180,7 @@ export function keptIndex(
     keeper.triedAt = now();
     const index = await read();
     holdRosters(index, keeper.held);
-    const merged = withHeld(index, keeper.held, listed());
+    const merged = withHeld(index, keeper.held, now(), listed());
     keeper.last = merged;
     return merged;
   };
@@ -179,13 +194,13 @@ export function keptIndex(
     // answering with the partial one until its window ends.
     if (!hasGaps(newest) && now() - taken(newest) < INDEX_WINDOW_MS) return newest;
     if (now() - Math.max(taken(newest), keeper.triedAt) < INDEX_RETRY_MS)
-      return withHeld(newest, keeper.held, listed());
+      return withHeld(newest, keeper.held, now(), listed());
     try {
       return await refresh();
     } catch (error) {
       rethrowAtBuild(error);
       console.error("The vault index did not answer its retry:", error);
-      return withHeld(newest, keeper.held, listed());
+      return withHeld(newest, keeper.held, now(), listed());
     }
   };
   return { refresh, load };
