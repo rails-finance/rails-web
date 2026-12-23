@@ -55,7 +55,7 @@ export const loadLidoLendPosition = cache(async (positionId: string): Promise<Li
   return {
     market,
     account,
-    ...lidoLendPageParts(account, rows.rows, raw),
+    ...lidoLendPageParts(account, rows.rows, raw, rows.selfTransfersOnce),
     fixtures: lidoLendFixtures(),
   };
 });

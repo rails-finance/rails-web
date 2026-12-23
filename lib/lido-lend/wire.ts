@@ -18,6 +18,9 @@ export interface RawLidoLendPositionsResponse {
   limit: number;
   offset: number;
   tokens?: RawTokenScales;
+  /** The counts by action hold a transfer to oneself once. Absent from an api
+   *  that counts its two legs. */
+  selfTransfersOnce?: boolean;
   marketState?: { refreshSet: string; horizonMinutes: number };
 }
 
@@ -49,6 +52,9 @@ export interface RawLidoLendTimelineResponse {
    *  that ride a core action (rails-server services/lido-lend-count.ts, the
    *  rule of ./same-tx.ts). Absent from an api that predates it. */
   totalActions?: number;
+  /** The counts by action hold a transfer to oneself once. Absent from an api
+   *  that counts its two legs. */
+  selfTransfersOnce?: boolean;
   truncated: boolean;
   cutoffBlock: number | null;
   span: { from: number; to: number } | null;
