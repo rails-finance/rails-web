@@ -98,8 +98,11 @@ function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number
       : life.liquidatedAt != null
         ? w.liquidatedThenClosed
         : w.ended.closed;
-    const since = life.opened < 2 ? null : life.peaks ? w.sinceReopened : w.overEveryLife;
-    return { text: since ? since(text) : text, ended: life.to, liquidated: life.liquidatedAt ?? undefined };
+    return {
+      text: life.opened < 2 ? text : w.sinceReopened(text),
+      ended: life.to,
+      liquidated: life.liquidatedAt ?? undefined,
+    };
   }
   if (!p.liquidated) return { text: w.ended.closed, ended: lastEventAt };
   const liquidated = p.liquidations?.at(-1)?.at;

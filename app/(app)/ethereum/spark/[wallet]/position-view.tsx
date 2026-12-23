@@ -63,7 +63,13 @@ import {
 import { sparkLives } from "@/lib/spark/lives";
 import { sparkEndedByTransfer } from "@/lib/spark/ending";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
-import { aaveFamilyLastLife, lastLifeLiquidated, lastLifeView, liquidationDates } from "@/lib/aave-family/last-life";
+import {
+  aaveFamilyLastLife,
+  lastLifeLiquidated,
+  lastLifeView,
+  liquidationDates,
+  statesChainBalances,
+} from "@/lib/aave-family/last-life";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { readChainHead } from "@/hooks/useChainHead";
 import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
@@ -674,7 +680,10 @@ export default function SparkPositionDetail({
   const wholeHistory = historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0;
   // How a closed account's last life went, where the page holds its every
   // event, else its first event's date where the page knows it.
-  const lives = useMemo(() => (wholeHistory ? sparkLives(sparkEvents) : null), [wholeHistory, sparkEvents]);
+  const lives = useMemo(
+    () => (wholeHistory && statesChainBalances(sparkEvents) ? sparkLives(sparkEvents) : null),
+    [wholeHistory, sparkEvents],
+  );
   const life = useMemo(() => aaveFamilyLastLife(lives, sparkEvents), [lives, sparkEvents]);
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, sparkEvents, servedFolders),

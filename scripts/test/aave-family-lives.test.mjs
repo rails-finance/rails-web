@@ -137,9 +137,16 @@ test("the SparkLend page fixture's day rows are its events replayed", () => {
 });
 
 // Each family's reads of one fixture, as its page makes them.
-const { aaveFamilyLastLife, lastLifeLiquidated, lastLifeView, liquidationDates } = await import(
+const { aaveFamilyLastLife, lastLifeLiquidated, lastLifeView, liquidationDates, statesChainBalances } = await import(
   ROOT + "lib/aave-family/last-life.ts"
 );
+test("lives are known from chain balances alone", () => {
+  assert.ok(statesChainBalances(spark.timeline.events));
+  const summed = structuredClone(spark.timeline.events);
+  delete summed[3].context.data.balanceBasis;
+  assert.equal(statesChainBalances(summed), false);
+});
+
 for (const [family, livesOf] of [
   ["aave-v3", aaveV3Lives],
   ["spark", sparkLives],

@@ -30,8 +30,6 @@ export interface AaveFamilyFirstViewWords {
   /** An ended summary where the account had been emptied before: its peaks
    *  are of the last time it was open. */
   sinceReopened: (text: string) => string;
-  /** The same where the last life's own peaks are not known. */
-  overEveryLife: (text: string) => string;
   openFor: string;
   openForTip: string;
   /** Where only the first and last events' dates are known. */
@@ -77,8 +75,6 @@ export function aaveFamilyFirstViewWords(protocol: string, market: string | null
         peaks,
         "Since it was last opened, on {opened}, it supplied at most {supplied} and owed at most {debt}.",
       ),
-    overEveryLife: (text) =>
-      text.replace(peaks, "Over every time it was open, it supplied at most {supplied} and owed at most {debt}."),
     openFor: "Open for",
     openForTip: "From the account's first event to the event that left it holding nothing.",
     openForLastTip: (n) =>

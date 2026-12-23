@@ -27,8 +27,8 @@ export interface AaveFamilyLife {
   /** The transaction that emptied it was a liquidation's. */
   endedByLiquidation: boolean;
   /** The highest stated balance of each reserve within the life, as an exact
-   *  decimal, by `peakKey`; null where an event states no chain balance. */
-  peaks: ReadonlyMap<string, string> | null;
+   *  decimal, by `peakKey`. */
+  peaks: ReadonlyMap<string, string>;
 }
 
 const peakKey = (side: Side, address: string) => `${side}:${address.toLowerCase()}`;
@@ -61,6 +61,12 @@ function statedAfter(e: BaseActivityEvent): [string, string][] {
   return out;
 }
 
+/** Whether every balance the events state is the chain's. The lives are known
+ *  from those alone: a running sum of event amounts leaves the interest out,
+ *  so it reaches zero with some still held. */
+export const statesChainBalances = (events: readonly BaseActivityEvent[]): boolean =>
+  events.every((e) => contextOf(e).balanceBasis === "chain" || statedAfter(e).length === 0);
+
 /** Whether the account's latest life holds a liquidation; null where its lives
  *  are not known. `events` is the whole history. */
 export function lastLifeLiquidated(
@@ -86,12 +92,9 @@ export function aaveFamilyLastLife(
   const within = events.filter((e) => e.timestamp >= life.from && e.timestamp <= to);
   const seized = within.filter(isLiquidation);
   const peaks = new Map<string, string>();
-  let chain = true;
   for (const e of within)
-    for (const [key, amount] of statedAfter(e)) {
-      if (contextOf(e).balanceBasis !== "chain") chain = false;
+    for (const [key, amount] of statedAfter(e))
       if (Number(amount) > Number(peaks.get(key) ?? 0)) peaks.set(key, amount);
-    }
   return {
     from: life.from,
     to,
@@ -99,7 +102,7 @@ export function aaveFamilyLastLife(
     liquidatedAt: seized.length > 0 ? seized.reduce((at, e) => Math.max(at, e.timestamp), 0) : null,
     // The liquidation's fee is a row of its own, after it in one transaction.
     endedByLiquidation: within.some((e) => e.timestamp === to && seized.some((s) => s.txHash === e.txHash)),
-    peaks: chain ? peaks : null,
+    peaks,
   };
 }
 
@@ -154,7 +157,7 @@ export function lastLifeView<
 >(view: V, life: AaveFamilyLife | null, liquidated: boolean | null): V {
   if (view.status !== "closed" && view.status !== "liquidated") return view;
   const v = liquidated == null ? view : { ...view, status: liquidated ? "liquidated" : "closed" };
-  if (!life || life.opened < 2 || !life.peaks) return v;
+  if (!life || life.opened < 2) return v;
   return {
     ...v,
     peakSupplies: peaksWithin(v.peakSupplies, "supply", life.peaks),

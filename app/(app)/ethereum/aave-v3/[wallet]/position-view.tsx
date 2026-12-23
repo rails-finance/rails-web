@@ -65,7 +65,13 @@ import {
   lifetimeFromSeries,
 } from "@/lib/aave-v3/flows-timeline";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
-import { aaveFamilyLastLife, lastLifeLiquidated, lastLifeView, liquidationDates } from "@/lib/aave-family/last-life";
+import {
+  aaveFamilyLastLife,
+  lastLifeLiquidated,
+  lastLifeView,
+  liquidationDates,
+  statesChainBalances,
+} from "@/lib/aave-family/last-life";
 import { AAVE_V3_HEALTH_SOURCE } from "@/lib/aave-v3/flows-health";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -833,7 +839,10 @@ export default function AaveV3PositionDetail({
   // How a closed account's last life went, where the page holds its every
   // event, else its first event's date where the page knows it.
   const lives = useMemo(
-    () => (historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 ? aaveV3Lives(aaveEvents) : null),
+    () =>
+      historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 && statesChainBalances(aaveEvents)
+        ? aaveV3Lives(aaveEvents)
+        : null,
     [historyWindow.state, servedFolders, aaveEvents],
   );
   const life = useMemo(() => aaveFamilyLastLife(lives, aaveEvents), [lives, aaveEvents]);
