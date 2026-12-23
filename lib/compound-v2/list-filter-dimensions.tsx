@@ -49,7 +49,7 @@ const COMPOUND_V2_TX_TOP = 30000;
 /** The Size panel's price line. */
 const COMPOUND_V2_SIZE_NOTE = "At the latest indexed price per asset, as of the listing's last refresh.";
 
-/** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
+/** Backend caps `limit` at 100. */
 export const COMPOUND_V2_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 export interface CompoundV2ListFilters extends BaseListFilters {

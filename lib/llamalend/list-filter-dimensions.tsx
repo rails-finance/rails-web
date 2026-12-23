@@ -45,8 +45,6 @@ import {
 } from "@/lib/llamalend/listing-visibility";
 import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
-/** 20 keeps the page light — and the per-page soft-liq overlay is ONE
- *  multicall of 20 user_state reads. */
 export const LLAMALEND_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest position

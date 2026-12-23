@@ -53,7 +53,7 @@ import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/
  *  wallet (27,023 transactions, 16 Oct 2026). */
 const SPARK_TX_TOP = 30000;
 
-/** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
+/** Backend caps `limit` at 100. */
 export const SPARK_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 export interface SparkListFilters extends BaseListFilters {

@@ -61,7 +61,7 @@ const DOLOMITE_TX_TOP = 400;
 /** The Size panel's price line. */
 const DOLOMITE_SIZE_NOTE = "At the latest Dolomite oracle price per market, as of the listing's last refresh.";
 
-/** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
+/** Backend caps `limit` at 100. */
 export const DOLOMITE_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 export interface DolomiteListFilters extends BaseListFilters {

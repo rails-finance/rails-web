@@ -293,7 +293,7 @@ export default function InfoPage() {
         </>,
       ]}
       views={views}
-      search="You can search by wallet address, ENS name or Trove ID. The listing filters by Status, Collateral, Redemptions (Redeemed or Never redeemed) and Delegation (Delegated or Individual), and sorts by Recent activity, Debt, Collateral, LTV or Interest Rate."
+      search="You can search by wallet address, ENS name or Trove ID. The listing filters by Status, Collateral, Redemptions (Redeemed or Never redeemed) and Delegation (Delegated or Individual), and sorts by Recent activity, Debt, Collateral or Interest Rate."
       docs={{ label: "Liquity V2 documentation", href: DOCS }}
     />
   );
