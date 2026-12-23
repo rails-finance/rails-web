@@ -17,6 +17,7 @@
 // no row where they do not tell it.
 
 import type { ReactNode } from "react";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { changeText } from "@/components/shared/change-swap-value";
 import {
@@ -163,546 +164,548 @@ export function llamalendSheet({
   collateralAddress?: string;
   borrowedAddress?: string;
 }): EventSheet {
-  const c = ctx.collateralSymbol;
-  const b = ctx.borrowedSymbol;
-  // The event's block and the one before; an event that names no block
-  // names none on its rows (ui-jobs 743).
-  const block = coords.blockNumber ?? null;
-  const before = block != null ? block - 1 : null;
-  const blockText = (b: number | null) =>
-    b != null ? `block ${b.toLocaleString("en-US")}` : "a block this read does not name";
-  const usdMarket = ctx.borrowedIsCrvusd;
-  const p = f.priceAfter;
-  const isLiq = ctx.eventType === "liquidation";
-  const isSelf = ctx.role === "self" || ctx.selfLiquidation === true;
+  return sheetOnRead(() => {
+    const c = ctx.collateralSymbol;
+    const b = ctx.borrowedSymbol;
+    // The event's block and the one before; an event that names no block
+    // names none on its rows (ui-jobs 743).
+    const block = coords.blockNumber ?? null;
+    const before = block != null ? block - 1 : null;
+    const blockText = (b: number | null) =>
+      b != null ? `block ${b.toLocaleString("en-US")}` : "a block this read does not name";
+    const usdMarket = ctx.borrowedIsCrvusd;
+    const p = f.priceAfter;
+    const isLiq = ctx.eventType === "liquidation";
+    const isSelf = ctx.role === "self" || ctx.selfLiquidation === true;
 
-  const collAfter = f.collAfter ?? 0;
-  const convAfter = f.convAfter ?? 0;
-  const collBefore = f.collBefore ?? 0;
-  const convBefore = f.convBefore ?? 0;
-  const debtAfter = f.debtAfter ?? 0;
-  const debtBefore = f.debtBefore ?? 0;
-  // The same amounts as decimal strings, which the receipts key: the row's
-  // after-image where it states one, else the read's raw scaled (0 with no loan).
-  const scaledRaw = (side: LlamalendEventState["after"], raw: string | null, decimals: number) =>
-    side.hasLoan && raw != null ? formatUnitsExact(raw, decimals) : "0";
-  const collAfterExact =
-    ctx.collateralAfter ?? scaledRaw(state.after, state.after.collateralRaw, ctx.collateralDecimals);
-  const collBeforeExact = scaledRaw(state.before, state.before.collateralRaw, ctx.collateralDecimals);
-  const debtAfterExact = ctx.debtAfter ?? scaledRaw(state.after, state.after.debtRaw, ctx.borrowedDecimals);
-  const debtBeforeExact = scaledRaw(state.before, state.before.debtRaw, ctx.borrowedDecimals);
+    const collAfter = f.collAfter ?? 0;
+    const convAfter = f.convAfter ?? 0;
+    const collBefore = f.collBefore ?? 0;
+    const convBefore = f.convBefore ?? 0;
+    const debtAfter = f.debtAfter ?? 0;
+    const debtBefore = f.debtBefore ?? 0;
+    // The same amounts as decimal strings, which the receipts key: the row's
+    // after-image where it states one, else the read's raw scaled (0 with no loan).
+    const scaledRaw = (side: LlamalendEventState["after"], raw: string | null, decimals: number) =>
+      side.hasLoan && raw != null ? formatUnitsExact(raw, decimals) : "0";
+    const collAfterExact =
+      ctx.collateralAfter ?? scaledRaw(state.after, state.after.collateralRaw, ctx.collateralDecimals);
+    const collBeforeExact = scaledRaw(state.before, state.before.collateralRaw, ctx.collateralDecimals);
+    const debtAfterExact = ctx.debtAfter ?? scaledRaw(state.after, state.after.debtRaw, ctx.borrowedDecimals);
+    const debtBeforeExact = scaledRaw(state.before, state.before.debtRaw, ctx.borrowedDecimals);
 
-  const collAmt = (text: string, info: Provenance, value?: string) => ({
-    text,
-    symbol: c,
-    address: collateralAddress,
-    info,
-    value,
-  });
-  const borAmt = (text: string, info: Provenance, value?: string) => ({
-    text,
-    symbol: b,
-    address: borrowedAddress,
-    info,
-    value,
-  });
-  // The collateral's price, as the receipts show it.
-  const priceNote = usdMarket && p != null ? priceText(p) : undefined;
-  // Each dollar cell is its rows' cents, shown to the dollar (ui-jobs 743):
-  // the collateral at the AMM's price_oracle at this block, crvUSD at its $1
-  // face.
-  const VIA = "the Controller and AMM reads around the event · the collateral × price_oracle, crvUSD at $1";
-  const oracleAt = (at: number | null) => `the market's AMM price_oracle (crvUSD per ${c}) at ${blockText(at)}`;
-  const collAt = (amount: number): PricedAmount => ({
-    symbol: c,
-    amount,
-    price: p ?? null,
-    block,
-    priceNote: oracleAt(block),
-  });
-  // The Before row is the read at block − 1, priced there where that read
-  // answered; else at this block's price, both blocks named, not complete.
-  const pBefore = f.priceBefore ?? p;
-  const collBeforeAt = (amount: number): PricedAmount =>
-    f.priceBefore != null
-      ? { symbol: c, amount, price: f.priceBefore, block: before, priceNote: oracleAt(before) }
-      : {
-          ...collAt(amount),
-          priceNote: `Not complete: ${oracleAt(block)}, this event's block; the collateral is read at ${before != null ? blockText(before) : "the block before"}, whose price was not read`,
-        };
-  const crv = (amount: number): PricedAmount => ({
-    symbol: b,
-    amount,
-    price: 1,
-    face: true,
-    priceNote: `1 ${b} is counted as $1`,
-  });
-  const usdOf = (what: string, xs: PricedAmount[]) =>
-    amountsUsd(`${what}, in USD`, xs, { amountNote: "as the Controller states it", via: VIA });
-
-  // ── Collateral ──
-  const collRows: SheetRow[] = [];
-  const emittedColl = ctx.collateralDelta != null ? Number(ctx.collateralDelta) : null;
-  const collMove =
-    emittedColl != null && emittedColl !== 0
-      ? isLiq
-        ? -Math.abs(emittedColl)
-        : emittedColl
-      : Math.abs(collAfter - collBefore) > Math.max(collBefore, collAfter, 1) * DUST && !isLiq
-        ? collAfter - collBefore
-        : 0;
-  if (collMove !== 0) {
-    const emitted = emittedColl != null && emittedColl !== 0;
-    collRows.push({
-      key: "event-collateral",
-      label: isLiq ? (isSelf ? WORDS.selfLiq : WORDS.seized) : collMove > 0 ? WORDS.deposit : WORDS.withdraw,
-      note: priceNote,
-      amount: collAmt(
-        `${collMove < 0 ? "−" : ""}${fmtColl(Math.abs(collMove))}`,
-        emitted
-          ? collateralDeltaProv(c, ctx.eventType, coords, ctx.raw?.collateralDelta)
-          : stateChangeProv(`${c} collateral`, coords),
-        `${collMove < 0 ? "−" : "+"}${exactAbs(emitted ? ctx.collateralDelta : decimalSub(collAfterExact, collBeforeExact), collMove)}`,
-      ),
-      usd: usdMarket && p != null ? cellOf(usdOf(`The ${c} this transaction moved`, [collAt(collMove)])) : undefined,
-      tip: TIPS.collEvent(c),
+    const collAmt = (text: string, info: Provenance, value?: string) => ({
+      text,
+      symbol: c,
+      address: collateralAddress,
+      info,
+      value,
     });
-  }
-  // The borrowed token the AMM held, where the transaction moved it.
-  const convTaken = isLiq ? convertedTakenOf(ctx) : 0;
-  const convMove = convTaken > 0 ? -convTaken : convAfter - convBefore;
-  if (Math.abs(convMove) > Math.max(convBefore, convAfter, 1) * DUST) {
-    collRows.push({
-      key: "event-converted",
-      label: WORDS.converted(b),
-      amount: borAmt(
-        signedText(convMove, formatNumber(Math.abs(convMove))).replace(/^\+/, ""),
-        convTaken > 0
-          ? liquidationConvertedProv(b, coords, ctx.raw?.convertedTaken)
-          : stateChangeProv(`${b} converted`, coords),
-        `${convMove < 0 ? "−" : "+"}${exactOf(Math.abs(convMove))}`,
-      ),
-      usd: usdMarket ? cellOf(usdOf(`The converted ${b} this transaction moved`, [crv(convMove)])) : undefined,
-      tip: TIPS.convEvent(b),
+    const borAmt = (text: string, info: Provenance, value?: string) => ({
+      text,
+      symbol: b,
+      address: borrowedAddress,
+      info,
+      value,
     });
-  }
+    // The collateral's price, as the receipts show it.
+    const priceNote = usdMarket && p != null ? priceText(p) : undefined;
+    // Each dollar cell is its rows' cents, shown to the dollar (ui-jobs 743):
+    // the collateral at the AMM's price_oracle at this block, crvUSD at its $1
+    // face.
+    const VIA = "the Controller and AMM reads around the event · the collateral × price_oracle, crvUSD at $1";
+    const oracleAt = (at: number | null) => `the market's AMM price_oracle (crvUSD per ${c}) at ${blockText(at)}`;
+    const collAt = (amount: number): PricedAmount => ({
+      symbol: c,
+      amount,
+      price: p ?? null,
+      block,
+      priceNote: oracleAt(block),
+    });
+    // The Before row is the read at block − 1, priced there where that read
+    // answered; else at this block's price, both blocks named, not complete.
+    const pBefore = f.priceBefore ?? p;
+    const collBeforeAt = (amount: number): PricedAmount =>
+      f.priceBefore != null
+        ? { symbol: c, amount, price: f.priceBefore, block: before, priceNote: oracleAt(before) }
+        : {
+            ...collAt(amount),
+            priceNote: `Not complete: ${oracleAt(block)}, this event's block; the collateral is read at ${before != null ? blockText(before) : "the block before"}, whose price was not read`,
+          };
+    const crv = (amount: number): PricedAmount => ({
+      symbol: b,
+      amount,
+      price: 1,
+      face: true,
+      priceNote: `1 ${b} is counted as $1`,
+    });
+    const usdOf = (what: string, xs: PricedAmount[]) =>
+      amountsUsd(`${what}, in USD`, xs, { amountNote: "as the Controller states it", via: VIA });
 
-  const collCarry: SheetSide["carry"] = [];
-  const sold = soldSincePrevious(previousStated, f);
-  if (previousStated && f.hadLoan) {
-    collCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: collAmt(fmtColl(previousStated.collateral), {
-        kind: "chain",
-        pclass: "state",
-        summary: `${c} collateral at the last event. The previous row's UserState after-image on ${formatDayMonth(previousStated.timestamp)}, the position's absolute collateral once that transaction had run.`,
-        via: "the previous row's UserState after-image",
-      }),
-      tip: TIPS.collLast(c),
-    });
-    if (sold != null)
-      collCarry.push({
-        key: "sold",
-        label: WORDS.sold,
-        amount: collAmt(`−${fmtColl(sold)}`, {
-          kind: "chain-derived",
-          pclass: "state",
-          summary: `${c} the AMM sold from the position's bands since the ${formatDayMonth(previousStated.timestamp)} event. The collateral that row's UserState stated, less Controller.user_state(user)[0] at ${before != null ? `block ${before}` : "the block before"}.`,
-          formula: "last stated − collateral at block − 1",
-        }),
-        tip: TIPS.sold(c),
+    // ── Collateral ──
+    const collRows: SheetRow[] = [];
+    const emittedColl = ctx.collateralDelta != null ? Number(ctx.collateralDelta) : null;
+    const collMove =
+      emittedColl != null && emittedColl !== 0
+        ? isLiq
+          ? -Math.abs(emittedColl)
+          : emittedColl
+        : Math.abs(collAfter - collBefore) > Math.max(collBefore, collAfter, 1) * DUST && !isLiq
+          ? collAfter - collBefore
+          : 0;
+    if (collMove !== 0) {
+      const emitted = emittedColl != null && emittedColl !== 0;
+      collRows.push({
+        key: "event-collateral",
+        label: isLiq ? (isSelf ? WORDS.selfLiq : WORDS.seized) : collMove > 0 ? WORDS.deposit : WORDS.withdraw,
+        note: priceNote,
+        amount: collAmt(
+          `${collMove < 0 ? "−" : ""}${fmtColl(Math.abs(collMove))}`,
+          emitted
+            ? collateralDeltaProv(c, ctx.eventType, coords, ctx.raw?.collateralDelta)
+            : stateChangeProv(`${c} collateral`, coords),
+          `${collMove < 0 ? "−" : "+"}${exactAbs(emitted ? ctx.collateralDelta : decimalSub(collAfterExact, collBeforeExact), collMove)}`,
+        ),
+        usd: usdMarket && p != null ? cellOf(usdOf(`The ${c} this transaction moved`, [collAt(collMove)])) : undefined,
+        tip: TIPS.collEvent(c),
       });
-  }
-  const collBeforeValue = pBefore != null ? collBefore * pBefore + convBefore : null;
-  const beforeParts = [
-    { label: "collateral", value: `${exactOf(collBefore)} ${c}` },
-    { label: "converted", value: `${exactOf(convBefore)} ${b}` },
-    ...(pBefore != null
-      ? [
-          {
-            label: `${c} price at ${blockText(f.priceBefore != null ? before : block)}`,
-            value: `${pBefore} ${b}`,
-          },
-        ]
-      : []),
-  ];
-  const collBeforeRow: SheetRow | undefined = f.hadLoan
-    ? {
-        key: "before",
-        label: SHEET_WORDS.before,
-        ...(convBefore > 0
-          ? {}
-          : {
-              amount: collAmt(
-                fmtColl(collBefore),
-                stateAtBlockProv(
-                  `${c} collateral`,
-                  "Controller.user_state(user)[0]",
-                  before,
-                  coords,
-                  state.before.collateralRaw,
-                ),
-                exactAbs(collBeforeExact, collBefore),
-              ),
-            }),
-        usd:
-          collBeforeValue == null
-            ? undefined
-            : usdMarket
-              ? cellOf(
-                  usdOf("The collateral just before this transaction", [collBeforeAt(collBefore), crv(convBefore)]),
-                )
-              : convBefore > 0
-                ? {
-                    text: `${fmtPrice(collBeforeValue)} ${b}`,
-                    info: inBorrowedProv("The collateral just before this transaction", b, beforeParts),
-                  }
-                : undefined,
-        tip: TIPS.collBefore(c),
-      }
-    : undefined;
+    }
+    // The borrowed token the AMM held, where the transaction moved it.
+    const convTaken = isLiq ? convertedTakenOf(ctx) : 0;
+    const convMove = convTaken > 0 ? -convTaken : convAfter - convBefore;
+    if (Math.abs(convMove) > Math.max(convBefore, convAfter, 1) * DUST) {
+      collRows.push({
+        key: "event-converted",
+        label: WORDS.converted(b),
+        amount: borAmt(
+          signedText(convMove, formatNumber(Math.abs(convMove))).replace(/^\+/, ""),
+          convTaken > 0
+            ? liquidationConvertedProv(b, coords, ctx.raw?.convertedTaken)
+            : stateChangeProv(`${b} converted`, coords),
+          `${convMove < 0 ? "−" : "+"}${exactOf(Math.abs(convMove))}`,
+        ),
+        usd: usdMarket ? cellOf(usdOf(`The converted ${b} this transaction moved`, [crv(convMove)])) : undefined,
+        tip: TIPS.convEvent(b),
+      });
+    }
 
-  const afterParts = [
-    { label: "collateral", value: `${exactOf(collAfter)} ${c}` },
-    { label: "converted", value: `${exactOf(convAfter)} ${b}` },
-    ...(p != null ? [{ label: `${c} price`, value: `${p} ${b}` }] : []),
-  ];
-  const collValue = p != null ? collAfter * p + convAfter : null;
-  const collSide: SheetSide = {
-    side: "collateral",
-    icons: [c, ...(convAfter > 0 || convBefore > 0 ? [b] : [])],
-    carry: collCarry,
-    before: collBeforeRow,
-    rows: collRows,
-    total:
-      collValue == null
-        ? { none: WORDS.noPrice }
-        : usdMarket
-          ? cellOf(usdOf("The collateral after this transaction", [collAt(collAfter), crv(convAfter)]))
-          : {
-              text: `${fmtPrice(collValue)} ${b}`,
-              info: inBorrowedProv("The collateral after this transaction", b, afterParts),
-            },
-    // One asset where the AMM holds none of the borrowed token (decision 0042, point 9).
-    totalAmount:
-      convAfter > 0
-        ? undefined
-        : collAmt(
-            fmtColl(collAfter),
-            ctx.collateralAfter != null
-              ? afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter)
-              : stateAtBlockProv(
-                  `${c} collateral`,
-                  "Controller.user_state(user)[0]",
-                  block,
-                  coords,
-                  state.after.collateralRaw,
-                ),
-            exactAbs(collAfterExact, collAfter),
-          ),
-    totalTip: TIPS.collTotal(c, b),
-  };
-
-  // ── Debt ──
-  const debtRows: SheetRow[] = [];
-  const emittedDebt = ctx.debtDelta != null ? Number(ctx.debtDelta) : null;
-  const debtMove = emittedDebt != null && emittedDebt !== 0 ? (isLiq ? -Math.abs(emittedDebt) : emittedDebt) : 0;
-  if (debtMove !== 0)
-    debtRows.push({
-      key: "event-debt",
-      label: isLiq ? (isSelf ? WORDS.selfLiq : WORDS.cleared) : debtMove > 0 ? WORDS.borrow : WORDS.repay,
-      amount: borAmt(
-        `${debtMove < 0 ? "−" : ""}${formatNumber(Math.abs(debtMove))}`,
-        debtDeltaProv(b, ctx.eventType, coords, ctx.raw?.debtDelta),
-        `${debtMove < 0 ? "−" : "+"}${exactAbs(ctx.debtDelta, debtMove)}`,
-      ),
-      usd: usdMarket ? cellOf(usdOf(`The ${b} this transaction moved`, [crv(debtMove)])) : undefined,
-      tip: TIPS.debtEvent(b),
-    });
-  const debtBeforeProv = stateAtBlockProv(
-    `${b} debt`,
-    "Controller.user_state(user)[2]",
-    before,
-    coords,
-    state.before.debtRaw,
-  );
-  const debtAfterProv =
-    ctx.debtAfter != null
-      ? afterImageProv(b, "debt", coords, ctx.raw?.debtAfter)
-      : stateAtBlockProv(`${b} debt`, "Controller.user_state(user)[2]", block, coords, state.after.debtRaw);
-  // The debt carry: what the previous row stated, and the interest since.
-  const debtCarry: SheetSide["carry"] = [];
-  const lastDebt = previousStated?.debt;
-  if (lastDebt && lastDebt.amount > 0 && f.hadLoan) {
-    debtCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: borAmt(
-        formatNumber(lastDebt.amount),
-        {
+    const collCarry: SheetSide["carry"] = [];
+    const sold = soldSincePrevious(previousStated, f);
+    if (previousStated && f.hadLoan) {
+      collCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: collAmt(fmtColl(previousStated.collateral), {
           kind: "chain",
           pclass: "state",
-          summary: `${b} owed at the last event. The previous row's UserState after-image on ${formatDayMonth(lastDebt.timestamp)}, the position's debt once that transaction had run.`,
+          summary: `${c} collateral at the last event. The previous row's UserState after-image on ${formatDayMonth(previousStated.timestamp)}, the position's absolute collateral once that transaction had run.`,
           via: "the previous row's UserState after-image",
-        },
-        exactOf(lastDebt.amount),
-      ),
-      usd: usdMarket ? cellOf(usdOf("The debt at the last event", [crv(lastDebt.amount)])) : undefined,
-      tip: TIPS.debtLast(b),
-    });
-    const interest = debtBefore - lastDebt.amount;
-    if (interest > 1e-9)
-      debtCarry.push({
-        key: "interest",
-        label: SHEET_WORDS.interest,
-        amount: borAmt(
-          formatNumber(interest),
-          {
+        }),
+        tip: TIPS.collLast(c),
+      });
+      if (sold != null)
+        collCarry.push({
+          key: "sold",
+          label: WORDS.sold,
+          amount: collAmt(`−${fmtColl(sold)}`, {
             kind: "chain-derived",
             pclass: "state",
-            summary: `Interest on the ${b} debt since the ${formatDayMonth(lastDebt.timestamp)} event. Controller.user_state(user)[2] at ${before != null ? `block ${before}` : "the block before"}, less the debt that row stated.`,
-            formula: "debt at block − 1 − debt at the last event",
-          },
-          exactOf(interest),
-        ),
-        usd: usdMarket ? cellOf(usdOf("The interest since the last event", [crv(interest)])) : undefined,
-        tip: TIPS.debtInterest(b),
-      });
-  }
-  const debtSide: SheetSide = {
-    side: "debt",
-    icons: debtAfter > 0 || debtBefore > 0 ? [b] : [],
-    carry: debtCarry,
-    before: f.hadLoan
+            summary: `${c} the AMM sold from the position's bands since the ${formatDayMonth(previousStated.timestamp)} event. The collateral that row's UserState stated, less Controller.user_state(user)[0] at ${before != null ? `block ${before}` : "the block before"}.`,
+            formula: "last stated − collateral at block − 1",
+          }),
+          tip: TIPS.sold(c),
+        });
+    }
+    const collBeforeValue = pBefore != null ? collBefore * pBefore + convBefore : null;
+    const beforeParts = [
+      { label: "collateral", value: `${exactOf(collBefore)} ${c}` },
+      { label: "converted", value: `${exactOf(convBefore)} ${b}` },
+      ...(pBefore != null
+        ? [
+            {
+              label: `${c} price at ${blockText(f.priceBefore != null ? before : block)}`,
+              value: `${pBefore} ${b}`,
+            },
+          ]
+        : []),
+    ];
+    const collBeforeRow: SheetRow | undefined = f.hadLoan
       ? {
           key: "before",
           label: SHEET_WORDS.before,
-          amount: borAmt(formatNumber(debtBefore), debtBeforeProv, exactAbs(debtBeforeExact, debtBefore)),
-          usd: usdMarket ? cellOf(usdOf("The debt just before this transaction", [crv(debtBefore)])) : undefined,
-          tip: TIPS.debtBefore(b),
+          ...(convBefore > 0
+            ? {}
+            : {
+                amount: collAmt(
+                  fmtColl(collBefore),
+                  stateAtBlockProv(
+                    `${c} collateral`,
+                    "Controller.user_state(user)[0]",
+                    before,
+                    coords,
+                    state.before.collateralRaw,
+                  ),
+                  exactAbs(collBeforeExact, collBefore),
+                ),
+              }),
+          usd:
+            collBeforeValue == null
+              ? undefined
+              : usdMarket
+                ? cellOf(
+                    usdOf("The collateral just before this transaction", [collBeforeAt(collBefore), crv(convBefore)]),
+                  )
+                : convBefore > 0
+                  ? {
+                      text: `${fmtPrice(collBeforeValue)} ${b}`,
+                      info: inBorrowedProv("The collateral just before this transaction", b, beforeParts),
+                    }
+                  : undefined,
+          tip: TIPS.collBefore(c),
         }
-      : undefined,
-    rows: debtRows,
-    total: usdMarket ? cellOf(usdOf("The debt after this transaction", [crv(debtAfter)])) : SHEET_NO_USD,
-    totalAmount: borAmt(formatNumber(debtAfter), debtAfterProv, exactAbs(debtAfterExact, debtAfter)),
-    totalTip: TIPS.debtTotal(b),
-  };
+      : undefined;
 
-  // ── Risk ──
-  const closed = !f.hasLoan;
-  const hA = f.healthAfter;
-  const hB = f.healthBefore;
-  const pUpBefore = f.hadLoan ? n(state.before.pUpRaw, 18) : null;
-  const pUp = f.pUpAfter;
-  const risk: SheetStat[] = [
-    {
-      key: "health",
-      label: WORDS.health,
-      tip: TIPS.health,
-      value:
-        hA != null
-          ? {
-              text: fmtHealth(hA),
-              info: stateAtBlockProv("Health", "Controller.health(user, true)", block, coords, state.after.healthRaw),
-              value: `${hA * 100}%`,
-            }
-          : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
-      tone: hA != null && hA < 0 ? "text-red-600 dark:text-red-400" : undefined,
-      change:
-        hA != null && hB != null
-          ? { text: changeText(hA - hB, healthPts), info: stateChangeProv("health", coords) }
-          : null,
-    },
-    {
-      key: "first-band",
-      label: WORDS.firstBand,
-      tip: TIPS.firstBand(c, b),
-      value:
-        pUp != null
-          ? {
-              text: `${fmtBandPrice(pUp)} ${b}`,
-              info: stateAtBlockProv(
-                `${c} price at the top of the first band`,
-                "Controller.user_prices(user)[0]",
-                block,
-                coords,
-                state.after.pUpRaw,
-              ),
-              value: String(pUp),
-            }
-          : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
-      change:
-        pUp != null && pUpBefore != null
-          ? {
-              text: changeText(pUp - pUpBefore, (x) => `${fmtBandPrice(x)} ${b}`),
-              info: stateChangeProv("the price at the top of the first band", coords),
-            }
-          : null,
-    },
-  ];
-  // Health where the stat cannot state it: a closed loan's before, and a
-  // liquidation's start of block where it crossed 0.
-  const captions: ReactNode[] = [];
-  if (closed && hB != null)
-    captions.push(
-      <span key="before">
-        Health was{" "}
-        <Prov
-          info={stateAtBlockProv("Health", "Controller.health(user, true)", before, coords, state.before.healthRaw)}
-          value={`${hB * 100}%`}
-        >
-          {fmtHealth(hB)}
-        </Prov>{" "}
-        at the block before.{" "}
-      </span>,
-    );
-  if (f.healthStart != null && hB != null && f.healthStart < 0 !== hB < 0)
-    captions.push(
-      <span key="start">
-        Health was{" "}
-        <Prov
-          info={stateAtBlockProv("Health", "Controller.health(user, true)", block, coords)}
-          value={`${f.healthStart * 100}%`}
-        >
-          {fmtHealth(f.healthStart)}
-        </Prov>{" "}
-        at the start of this block.
-      </span>,
-    );
+    const afterParts = [
+      { label: "collateral", value: `${exactOf(collAfter)} ${c}` },
+      { label: "converted", value: `${exactOf(convAfter)} ${b}` },
+      ...(p != null ? [{ label: `${c} price`, value: `${p} ${b}` }] : []),
+    ];
+    const collValue = p != null ? collAfter * p + convAfter : null;
+    const collSide: SheetSide = {
+      side: "collateral",
+      icons: [c, ...(convAfter > 0 || convBefore > 0 ? [b] : [])],
+      carry: collCarry,
+      before: collBeforeRow,
+      rows: collRows,
+      total:
+        collValue == null
+          ? { none: WORDS.noPrice }
+          : usdMarket
+            ? cellOf(usdOf("The collateral after this transaction", [collAt(collAfter), crv(convAfter)]))
+            : {
+                text: `${fmtPrice(collValue)} ${b}`,
+                info: inBorrowedProv("The collateral after this transaction", b, afterParts),
+              },
+      // One asset where the AMM holds none of the borrowed token (decision 0042, point 9).
+      totalAmount:
+        convAfter > 0
+          ? undefined
+          : collAmt(
+              fmtColl(collAfter),
+              ctx.collateralAfter != null
+                ? afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter)
+                : stateAtBlockProv(
+                    `${c} collateral`,
+                    "Controller.user_state(user)[0]",
+                    block,
+                    coords,
+                    state.after.collateralRaw,
+                  ),
+              exactAbs(collAfterExact, collAfter),
+            ),
+      totalTip: TIPS.collTotal(c, b),
+    };
 
-  // ── Limits ──
-  const holdings: SheetStat = {
-    key: "amm-holdings",
-    label: WORDS.holdings,
-    tip: TIPS.holdings(c, b),
-    value: f.hasLoan
-      ? {
-          text: (
-            <>
-              <Prov
-                info={
-                  ctx.collateralAfter != null
-                    ? afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter)
-                    : stateAtBlockProv(
-                        `${c} collateral`,
-                        "Controller.user_state(user)[0]",
-                        block,
-                        coords,
-                        state.after.collateralRaw,
-                      )
-                }
-                value={exactAbs(collAfterExact, collAfter)}
-              >
-                {fmtColl(collAfter)}
-              </Prov>{" "}
-              {c} /{" "}
-              <Prov
-                info={stateAtBlockProv(
-                  `${b} converted`,
-                  "Controller.user_state(user)[1]",
+    // ── Debt ──
+    const debtRows: SheetRow[] = [];
+    const emittedDebt = ctx.debtDelta != null ? Number(ctx.debtDelta) : null;
+    const debtMove = emittedDebt != null && emittedDebt !== 0 ? (isLiq ? -Math.abs(emittedDebt) : emittedDebt) : 0;
+    if (debtMove !== 0)
+      debtRows.push({
+        key: "event-debt",
+        label: isLiq ? (isSelf ? WORDS.selfLiq : WORDS.cleared) : debtMove > 0 ? WORDS.borrow : WORDS.repay,
+        amount: borAmt(
+          `${debtMove < 0 ? "−" : ""}${formatNumber(Math.abs(debtMove))}`,
+          debtDeltaProv(b, ctx.eventType, coords, ctx.raw?.debtDelta),
+          `${debtMove < 0 ? "−" : "+"}${exactAbs(ctx.debtDelta, debtMove)}`,
+        ),
+        usd: usdMarket ? cellOf(usdOf(`The ${b} this transaction moved`, [crv(debtMove)])) : undefined,
+        tip: TIPS.debtEvent(b),
+      });
+    const debtBeforeProv = stateAtBlockProv(
+      `${b} debt`,
+      "Controller.user_state(user)[2]",
+      before,
+      coords,
+      state.before.debtRaw,
+    );
+    const debtAfterProv =
+      ctx.debtAfter != null
+        ? afterImageProv(b, "debt", coords, ctx.raw?.debtAfter)
+        : stateAtBlockProv(`${b} debt`, "Controller.user_state(user)[2]", block, coords, state.after.debtRaw);
+    // The debt carry: what the previous row stated, and the interest since.
+    const debtCarry: SheetSide["carry"] = [];
+    const lastDebt = previousStated?.debt;
+    if (lastDebt && lastDebt.amount > 0 && f.hadLoan) {
+      debtCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: borAmt(
+          formatNumber(lastDebt.amount),
+          {
+            kind: "chain",
+            pclass: "state",
+            summary: `${b} owed at the last event. The previous row's UserState after-image on ${formatDayMonth(lastDebt.timestamp)}, the position's debt once that transaction had run.`,
+            via: "the previous row's UserState after-image",
+          },
+          exactOf(lastDebt.amount),
+        ),
+        usd: usdMarket ? cellOf(usdOf("The debt at the last event", [crv(lastDebt.amount)])) : undefined,
+        tip: TIPS.debtLast(b),
+      });
+      const interest = debtBefore - lastDebt.amount;
+      if (interest > 1e-9)
+        debtCarry.push({
+          key: "interest",
+          label: SHEET_WORDS.interest,
+          amount: borAmt(
+            formatNumber(interest),
+            {
+              kind: "chain-derived",
+              pclass: "state",
+              summary: `Interest on the ${b} debt since the ${formatDayMonth(lastDebt.timestamp)} event. Controller.user_state(user)[2] at ${before != null ? `block ${before}` : "the block before"}, less the debt that row stated.`,
+              formula: "debt at block − 1 − debt at the last event",
+            },
+            exactOf(interest),
+          ),
+          usd: usdMarket ? cellOf(usdOf("The interest since the last event", [crv(interest)])) : undefined,
+          tip: TIPS.debtInterest(b),
+        });
+    }
+    const debtSide: SheetSide = {
+      side: "debt",
+      icons: debtAfter > 0 || debtBefore > 0 ? [b] : [],
+      carry: debtCarry,
+      before: f.hadLoan
+        ? {
+            key: "before",
+            label: SHEET_WORDS.before,
+            amount: borAmt(formatNumber(debtBefore), debtBeforeProv, exactAbs(debtBeforeExact, debtBefore)),
+            usd: usdMarket ? cellOf(usdOf("The debt just before this transaction", [crv(debtBefore)])) : undefined,
+            tip: TIPS.debtBefore(b),
+          }
+        : undefined,
+      rows: debtRows,
+      total: usdMarket ? cellOf(usdOf("The debt after this transaction", [crv(debtAfter)])) : SHEET_NO_USD,
+      totalAmount: borAmt(formatNumber(debtAfter), debtAfterProv, exactAbs(debtAfterExact, debtAfter)),
+      totalTip: TIPS.debtTotal(b),
+    };
+
+    // ── Risk ──
+    const closed = !f.hasLoan;
+    const hA = f.healthAfter;
+    const hB = f.healthBefore;
+    const pUpBefore = f.hadLoan ? n(state.before.pUpRaw, 18) : null;
+    const pUp = f.pUpAfter;
+    const risk: SheetStat[] = [
+      {
+        key: "health",
+        label: WORDS.health,
+        tip: TIPS.health,
+        value:
+          hA != null
+            ? {
+                text: fmtHealth(hA),
+                info: stateAtBlockProv("Health", "Controller.health(user, true)", block, coords, state.after.healthRaw),
+                value: `${hA * 100}%`,
+              }
+            : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
+        tone: hA != null && hA < 0 ? "text-red-600 dark:text-red-400" : undefined,
+        change:
+          hA != null && hB != null
+            ? { text: changeText(hA - hB, healthPts), info: stateChangeProv("health", coords) }
+            : null,
+      },
+      {
+        key: "first-band",
+        label: WORDS.firstBand,
+        tip: TIPS.firstBand(c, b),
+        value:
+          pUp != null
+            ? {
+                text: `${fmtBandPrice(pUp)} ${b}`,
+                info: stateAtBlockProv(
+                  `${c} price at the top of the first band`,
+                  "Controller.user_prices(user)[0]",
                   block,
                   coords,
-                  state.after.convertedRaw,
-                )}
-                value={exactOf(convAfter)}
-              >
-                {formatNumber(convAfter)}
-              </Prov>{" "}
-              {b}
-            </>
-          ),
-        }
-      : { none: WORDS.noLoan },
-  };
-  const limits: SheetStat[] = [holdings];
+                  state.after.pUpRaw,
+                ),
+                value: String(pUp),
+              }
+            : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
+        change:
+          pUp != null && pUpBefore != null
+            ? {
+                text: changeText(pUp - pUpBefore, (x) => `${fmtBandPrice(x)} ${b}`),
+                info: stateChangeProv("the price at the top of the first band", coords),
+              }
+            : null,
+      },
+    ];
+    // Health where the stat cannot state it: a closed loan's before, and a
+    // liquidation's start of block where it crossed 0.
+    const captions: ReactNode[] = [];
+    if (closed && hB != null)
+      captions.push(
+        <span key="before">
+          Health was{" "}
+          <Prov
+            info={stateAtBlockProv("Health", "Controller.health(user, true)", before, coords, state.before.healthRaw)}
+            value={`${hB * 100}%`}
+          >
+            {fmtHealth(hB)}
+          </Prov>{" "}
+          at the block before.{" "}
+        </span>,
+      );
+    if (f.healthStart != null && hB != null && f.healthStart < 0 !== hB < 0)
+      captions.push(
+        <span key="start">
+          Health was{" "}
+          <Prov
+            info={stateAtBlockProv("Health", "Controller.health(user, true)", block, coords)}
+            value={`${f.healthStart * 100}%`}
+          >
+            {fmtHealth(f.healthStart)}
+          </Prov>{" "}
+          at the start of this block.
+        </span>,
+      );
 
-  // ── Parameters ──
-  const n1 = f.n1After ?? (ctx.n1 != null ? Number(ctx.n1) : null);
-  const n2 = f.n2After ?? (ctx.n2 != null ? Number(ctx.n2) : null);
-  const bandsMoved = n1 != null && f.n1Before != null && f.n1Before !== n1;
-  const dB = f.hadLoan ? f.discountBefore : null;
-  const dA = f.hasLoan ? n(state.after.liquidationDiscountRaw, 18) : null;
-  const params: SheetStat[] = [
-    {
-      key: "bands",
-      label: WORDS.bands,
-      tip: TIPS.bands,
-      value:
-        n1 != null && n2 != null && f.hasLoan
-          ? {
-              text: `${n1} … ${n2} · ${Math.abs(n2 - n1) + 1} bands`,
-              info:
-                ctx.n1 != null && ctx.n2 != null
-                  ? tickPairProv(coords, ctx.n1, ctx.n2)
-                  : stateAtBlockProv("Band ticks", "AMM.read_user_tick_numbers(user)", block, coords),
-              value: `${n1} … ${n2}`,
-            }
-          : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
-      change:
-        bandsMoved && n1 != null
-          ? {
-              text: changeText(n1 - (f.n1Before ?? 0), (x) => `${x} ${x === 1 ? "tick" : "ticks"}`),
-              info: stateChangeProv("the band ticks", coords),
-            }
-          : null,
-    },
-    {
-      key: "band-prices",
-      label: WORDS.bandPrices,
-      tip: TIPS.bandPrices(c, b),
-      value:
-        f.pUpAfter != null && f.pDownAfter != null
-          ? {
-              text: `${fmtBandPrice(f.pUpAfter)} → ${fmtBandPrice(f.pDownAfter)} ${b}`,
-              info: stateAtBlockProv("Band prices", "Controller.user_prices(user)", block, coords),
-              value: `${f.pUpAfter} → ${f.pDownAfter}`,
-            }
-          : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
-    },
-    {
-      key: "liquidation-discount",
-      label: WORDS.liqDiscount,
-      tip: TIPS.liqDiscount,
-      value:
-        dA != null
-          ? {
-              text: pct(dA),
-              info: stateAtBlockProv(
-                "Liquidation discount",
-                "Controller.liquidation_discounts(user)",
-                block,
-                coords,
-                state.after.liquidationDiscountRaw,
-              ),
-              value: String(dA),
-            }
-          : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
-      change:
-        dA != null && dB != null && Math.abs(dA - dB) > DUST
-          ? {
-              text: changeText(dA - dB, (x) => `${(x * 100).toFixed(2)} pts`),
-              info: stateChangeProv("the liquidation discount", coords),
-            }
-          : null,
-    },
-    ...(loanDiscount
-      ? [
-          {
-            key: "loan-discount",
-            label: WORDS.loanDiscount,
-            tip: TIPS.loanDiscount,
-            value: typeof loanDiscount === "string" ? { none: WORDS[loanDiscount] } : loanDiscount,
-          },
-        ]
-      : []),
-  ];
+    // ── Limits ──
+    const holdings: SheetStat = {
+      key: "amm-holdings",
+      label: WORDS.holdings,
+      tip: TIPS.holdings(c, b),
+      value: f.hasLoan
+        ? {
+            text: (
+              <>
+                <Prov
+                  info={
+                    ctx.collateralAfter != null
+                      ? afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter)
+                      : stateAtBlockProv(
+                          `${c} collateral`,
+                          "Controller.user_state(user)[0]",
+                          block,
+                          coords,
+                          state.after.collateralRaw,
+                        )
+                  }
+                  value={exactAbs(collAfterExact, collAfter)}
+                >
+                  {fmtColl(collAfter)}
+                </Prov>{" "}
+                {c} /{" "}
+                <Prov
+                  info={stateAtBlockProv(
+                    `${b} converted`,
+                    "Controller.user_state(user)[1]",
+                    block,
+                    coords,
+                    state.after.convertedRaw,
+                  )}
+                  value={exactOf(convAfter)}
+                >
+                  {formatNumber(convAfter)}
+                </Prov>{" "}
+                {b}
+              </>
+            ),
+          }
+        : { none: WORDS.noLoan },
+    };
+    const limits: SheetStat[] = [holdings];
 
-  return {
-    sides: [collSide, debtSide],
-    panels: [
-      { panel: "risk", rows: risk, caption: captions.length > 0 ? <>{captions}</> : undefined },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+    // ── Parameters ──
+    const n1 = f.n1After ?? (ctx.n1 != null ? Number(ctx.n1) : null);
+    const n2 = f.n2After ?? (ctx.n2 != null ? Number(ctx.n2) : null);
+    const bandsMoved = n1 != null && f.n1Before != null && f.n1Before !== n1;
+    const dB = f.hadLoan ? f.discountBefore : null;
+    const dA = f.hasLoan ? n(state.after.liquidationDiscountRaw, 18) : null;
+    const params: SheetStat[] = [
+      {
+        key: "bands",
+        label: WORDS.bands,
+        tip: TIPS.bands,
+        value:
+          n1 != null && n2 != null && f.hasLoan
+            ? {
+                text: `${n1} … ${n2} · ${Math.abs(n2 - n1) + 1} bands`,
+                info:
+                  ctx.n1 != null && ctx.n2 != null
+                    ? tickPairProv(coords, ctx.n1, ctx.n2)
+                    : stateAtBlockProv("Band ticks", "AMM.read_user_tick_numbers(user)", block, coords),
+                value: `${n1} … ${n2}`,
+              }
+            : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
+        change:
+          bandsMoved && n1 != null
+            ? {
+                text: changeText(n1 - (f.n1Before ?? 0), (x) => `${x} ${x === 1 ? "tick" : "ticks"}`),
+                info: stateChangeProv("the band ticks", coords),
+              }
+            : null,
+      },
+      {
+        key: "band-prices",
+        label: WORDS.bandPrices,
+        tip: TIPS.bandPrices(c, b),
+        value:
+          f.pUpAfter != null && f.pDownAfter != null
+            ? {
+                text: `${fmtBandPrice(f.pUpAfter)} → ${fmtBandPrice(f.pDownAfter)} ${b}`,
+                info: stateAtBlockProv("Band prices", "Controller.user_prices(user)", block, coords),
+                value: `${f.pUpAfter} → ${f.pDownAfter}`,
+              }
+            : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
+      },
+      {
+        key: "liquidation-discount",
+        label: WORDS.liqDiscount,
+        tip: TIPS.liqDiscount,
+        value:
+          dA != null
+            ? {
+                text: pct(dA),
+                info: stateAtBlockProv(
+                  "Liquidation discount",
+                  "Controller.liquidation_discounts(user)",
+                  block,
+                  coords,
+                  state.after.liquidationDiscountRaw,
+                ),
+                value: String(dA),
+              }
+            : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
+        change:
+          dA != null && dB != null && Math.abs(dA - dB) > DUST
+            ? {
+                text: changeText(dA - dB, (x) => `${(x * 100).toFixed(2)} pts`),
+                info: stateChangeProv("the liquidation discount", coords),
+              }
+            : null,
+      },
+      ...(loanDiscount
+        ? [
+            {
+              key: "loan-discount",
+              label: WORDS.loanDiscount,
+              tip: TIPS.loanDiscount,
+              value: typeof loanDiscount === "string" ? { none: WORDS[loanDiscount] } : loanDiscount,
+            },
+          ]
+        : []),
+    ];
+
+    return {
+      sides: [collSide, debtSide],
+      panels: [
+        { panel: "risk", rows: risk, caption: captions.length > 0 ? <>{captions}</> : undefined },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    };
+  });
 }

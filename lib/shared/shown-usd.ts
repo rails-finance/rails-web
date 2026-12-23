@@ -1,9 +1,9 @@
 // The shown-values arithmetic every dollar receipt rebuilds its figure with
 // (ui-jobs 740, 743): an amount to six decimal places, a price to six
 // decimals from $1 up and six significant figures below, each product of the
-// two as shown, to the cent. Dependency-free, so a module node's type
-// stripping loads can import it, and lib/shared/holder-usd-receipt.ts
-// re-exports it.
+// two as shown, to the cent. Its one import is the number
+// formatter, and lib/shared/holder-usd-receipt.ts re-exports it.
+import { numberText } from "../utils/format";
 
 /** Rounded half away from zero: −$1,150.50 and +$1,150.50 both come to
  *  $1,151, so a signed face and its receipt agree. */
@@ -58,15 +58,15 @@ export const faceAmount = (recorded: number, factor: number): number => {
 };
 /** A factor as a receipt row prints it. */
 export const factorText = (v: number) =>
-  shownFactor(v).toLocaleString("en-US", { minimumFractionDigits: 9, maximumFractionDigits: 9 });
+  numberText(shownFactor(v), { minimumFractionDigits: 9, maximumFractionDigits: 9 });
 
 /** An amount as a receipt row prints it. */
-export const amountText = (v: number) => shownAmount(v).toLocaleString("en-US", { maximumFractionDigits: 6 });
+export const amountText = (v: number) => numberText(shownAmount(v), { maximumFractionDigits: 6 });
 /** A price as a receipt row (or the asset popover beside it) prints it: up
  *  to six decimals, trailing zeros trimmed, at least the cents; below $1, six
  *  significant figures. */
 export const priceText = (v: number) => {
   const p = shownPrice(v);
-  if (p < 1) return "$" + p.toLocaleString("en-US", { maximumSignificantDigits: 6 });
-  return "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  if (p < 1) return "$" + numberText(p, { maximumSignificantDigits: 6 });
+  return "$" + numberText(p, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 };

@@ -11,7 +11,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
-import { formatUsdValue } from "@/lib/utils/format";
+import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 /** Dollars as the sheet prints them: cents under $10, whole dollars above;
  *  `signed` puts "+" on a gain (a loss always reads "−"). */
@@ -19,8 +19,8 @@ export function sheetUsd(v: number, signed = false): string {
   const a = Math.abs(v);
   const body =
     a < 10
-      ? a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : a.toLocaleString("en-US", { maximumFractionDigits: 0 });
+      ? numberText(a, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : numberText(a, { maximumFractionDigits: 0 });
   const zero = !/[1-9]/.test(body);
   return `${zero ? "" : v < 0 ? "−" : signed ? "+" : ""}$${body}`;
 }
@@ -114,8 +114,7 @@ export function amountsUsd(
       amount: mixed ? x.amount : Math.abs(x.amount),
       amountNote: o.amountNote,
       price: x.price as number,
-      priceNote:
-        x.priceNote ?? (x.block != null ? `the price at block ${x.block.toLocaleString("en-US")}` : "the price"),
+      priceNote: x.priceNote ?? (x.block != null ? `the price at block ${numberText(x.block)}` : "the price"),
       ...(x.face ? { face: true } : {}),
     })),
     blocksPerRow: true,

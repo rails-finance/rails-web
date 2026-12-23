@@ -22,6 +22,7 @@
 // Trove: they return no sheet and the shell draws their cells.
 
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { soleFlowAddress } from "@/lib/shared/format-event";
@@ -172,517 +173,521 @@ export function liquityForkSheet({
 }: LiquityForkSheetArgs): EventSheet | undefined {
   if (isForkBatchRow(ctx)) return undefined;
 
-  const collSym = ctx.collateralSymbol;
-  const debtSym = debtSymbol;
-  const f = liquityForkStateFigures(ctx);
-  const price = f.price;
-  // The collateral's dollars: the amount × the branch's price as shown, named
-  // at the event's block (ui-jobs 743).
-  const forkBlock = coords.blockNumber ?? null;
-  const collAt = (amount: number): PricedAmount => ({
-    symbol: collSym,
-    amount,
-    price: price ?? null,
-    block: forkBlock,
-    priceNote: `the branch's price feed for ${collSym}${forkBlock != null ? ` at block ${forkBlock.toLocaleString("en-US")}` : " at this event's block"}`,
-  });
-  const FORK_O = { amountNote: "as the event's row states it", via: "the branch price feed at the event's block" };
-  const op = ctx.operation;
-  const isClose = ctx.eventType === "closeTrove";
-  const collAddr = soleFlowAddress(flows, collSym) ?? branch?.collateralAddr;
-  const debtAddr = soleFlowAddress(flows, debtSym);
-
-  const collAfter = num(ctx.collAfter);
-  const collBefore = num(ctx.collBefore);
-  const debtAfter = num(ctx.debtAfter);
-  const debtBefore = num(ctx.debtBefore);
-  const accrued = op?.accruedInterest != null ? num(op.accruedInterest) : 0;
-  const upfrontFee = num(op?.debtUpfrontFee);
-  const redist = forkRedistArrival(ctx);
-  const redistColl = redist?.coll ?? 0;
-  const redistDebt = redist?.debt ?? 0;
-  const opColl = forkCollMove(ctx);
-  const opDebt = forkDebtMove(ctx).value;
-  const hasPrev = !ctx.isOpen && ctx.eventType !== "openTrove" && ctx.eventType !== "openTroveAndJoinBatch";
-  const noun = op?.accruedIncludesBatchFees ? "interest and batch fees" : "interest";
-  const TIP = tips(collSym, debtSym, noun, terms);
-  const DUST_COLL = 1e-9;
-
-  // The event's word on a side: an adjust names its act per side.
-  const sideWord = (side: "coll" | "debt"): string => {
-    switch (ctx.eventType) {
-      case "openTrove":
-      case "openTroveAndJoinBatch":
-        return WORDS.open;
-      case "closeTrove":
-        return WORDS.close;
-      case "liquidate":
-        return WORDS.liquidation;
-      case "redeemCollateral":
-        return WORDS.redemption;
-      case "adjustTrove":
-        return side === "coll" ? (opColl > 0 ? WORDS.add : WORDS.withdraw) : opDebt > 0 ? WORDS.borrow : WORDS.repay;
-      default:
-        return actionLabel;
-    }
-  };
-
-  const collBeforeProv = provs.collBeforeProv(coords, ctx.originBefore?.coll);
-  const debtBeforeProv = provs.debtBeforeProv(coords, ctx.originBefore?.debt, ctx.originBefore != null);
-  // The collateral move's receipt, as the header and the explanation build it: the act's own field where a
-  // redistribution shares the touch, else the after and the before the chain logged.
-  const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
-  const debtMoveProv: Provenance = {
-    kind: "derived",
-    summary: `Debt (${debtSym}) this event moved, in US dollars. The debt at its $1 face.`,
-    formula: `${debtSym} × $1`,
-  };
-
-  // ── Collateral ──
-  const collRows: SheetRow[] = [];
-  if (Math.abs(opColl) >= DUST_COLL)
-    collRows.push({
-      key: "event",
-      label: sideWord("coll"),
-      amount: {
-        text: signed(opColl, forkCollAmount(Math.abs(opColl))),
-        symbol: collSym,
-        address: collAddr,
-        info: collDeltaProv,
-        value: exactAbs(forkCollMoveExact(ctx), opColl),
-      },
-      usd: price != null ? priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O) : undefined,
-      tip: TIP.collEvent,
-    });
-  if (redistColl > 0)
-    collRows.push({
-      key: "redistribution",
-      label: WORDS.redistribution,
-      amount: {
-        text: forkCollAmount(redistColl),
-        symbol: collSym,
-        address: collAddr,
-        info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv,
-        value: exactAbs(redist!.collText),
-      },
-      usd: price != null ? priceCell(`${collSym} redistributed, in USD`, collAt(redistColl), FORK_O) : undefined,
-      tip: TIP.collRedist,
-    });
-
-  const collCarry: SheetSide["carry"] = [];
-  // Without a price at this block the layer would repeat the amount twice and
-  // state no dollar figure, so it is left out.
-  if (hasPrev && collBefore > 0 && price != null)
-    collCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: {
-        text: forkCollAmount(collBefore),
-        symbol: collSym,
-        address: collAddr,
-        info: collBeforeProv,
-        value: exactAbs(ctx.collBefore),
-      },
-      tip: TIP.collLast,
-    });
-  const collAfterUsd = price != null ? collAfter * price : null;
-  const collSide: SheetSide = {
-    side: "collateral",
-    icons: [collSym],
-    carry: collCarry,
-    before:
-      collCarry.length > 0
-        ? {
-            key: "before",
-            label: SHEET_WORDS.before,
-            amount: {
-              text: forkCollAmount(collBefore),
-              symbol: collSym,
-              address: collAddr,
-              info: collBeforeProv,
-              value: exactAbs(ctx.collBefore),
-            },
-            usd:
-              price != null ? priceCell("Collateral before this event, in USD", collAt(collBefore), FORK_O) : undefined,
-            tip: TIP.collBefore,
-          }
-        : undefined,
-    rows: collRows,
-    total:
-      collAfter === 0
-        ? {
-            text: "$0",
-            cents: 0,
-            info: {
-              kind: "derived",
-              summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
-              inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
-            },
-          }
-        : collAfterUsd != null && price != null
-          ? priceCell("Collateral after this event, in USD", collAt(collAfter), FORK_O)
-          : { none: WORDS.unread },
-    totalAmount: {
-      text: forkCollAmount(collAfter),
+  return sheetOnRead(() => {
+    const collSym = ctx.collateralSymbol;
+    const debtSym = debtSymbol;
+    const f = liquityForkStateFigures(ctx);
+    const price = f.price;
+    // The collateral's dollars: the amount × the branch's price as shown, named
+    // at the event's block (ui-jobs 743).
+    const forkBlock = coords.blockNumber ?? null;
+    const collAt = (amount: number): PricedAmount => ({
       symbol: collSym,
-      address: collAddr,
-      info: provs.collAfterProv(coords, ctx.origin?.coll),
-      value: exactAbs(ctx.collAfter),
-    },
-    totalTip: collAfter > 0 && price == null ? TIP.collTotalUnpriced : TIP.collTotal,
-  };
-
-  // ── Debt ──
-  const debtRows: SheetRow[] = [];
-  const debtFig = (n: number) => signed(n, forkAmount(Math.abs(n)));
-  if (Math.abs(opDebt) >= FORK_DEBT_DUST_FLOAT)
-    debtRows.push({
-      key: "event",
-      label: sideWord("debt"),
-      amount: {
-        text: debtFig(opDebt),
-        symbol: debtSym,
-        address: debtAddr,
-        info: provs.debtDeltaProv(coords, forkDebtMoveOps(ctx), ctx.origin?.debt),
-        value: exactAbs(forkDebtMoveExact(ctx), opDebt),
-      },
-      usd: { ...faceParts(opDebt), info: debtMoveProv },
-      tip: TIP.debtEvent,
+      amount,
+      price: price ?? null,
+      block: forkBlock,
+      priceNote: `the branch's price feed for ${collSym}${forkBlock != null ? ` at block ${forkBlock.toLocaleString("en-US")}` : " at this event's block"}`,
     });
-  if (upfrontFee >= FORK_DEBT_DUST_FLOAT)
-    debtRows.push({
-      key: "upfront-fee",
-      label: terms.upfrontFee,
-      amount: {
-        text: forkAmount(upfrontFee),
-        symbol: debtSym,
-        address: debtAddr,
-        info: provs.upfrontFeeProv(coords, { fee: op!.debtUpfrontFee }),
-        value: exactAbs(op!.debtUpfrontFee),
-      },
-      usd: {
-        ...faceParts(upfrontFee),
-        info: {
-          kind: "derived",
-          summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The debt at its $1 face.`,
-          formula: "upfront fee × $1",
-          inputs: faceRows(debtSym, upfrontFee, { label: "upfront fee" }),
+    const FORK_O = { amountNote: "as the event's row states it", via: "the branch price feed at the event's block" };
+    const op = ctx.operation;
+    const isClose = ctx.eventType === "closeTrove";
+    const collAddr = soleFlowAddress(flows, collSym) ?? branch?.collateralAddr;
+    const debtAddr = soleFlowAddress(flows, debtSym);
+
+    const collAfter = num(ctx.collAfter);
+    const collBefore = num(ctx.collBefore);
+    const debtAfter = num(ctx.debtAfter);
+    const debtBefore = num(ctx.debtBefore);
+    const accrued = op?.accruedInterest != null ? num(op.accruedInterest) : 0;
+    const upfrontFee = num(op?.debtUpfrontFee);
+    const redist = forkRedistArrival(ctx);
+    const redistColl = redist?.coll ?? 0;
+    const redistDebt = redist?.debt ?? 0;
+    const opColl = forkCollMove(ctx);
+    const opDebt = forkDebtMove(ctx).value;
+    const hasPrev = !ctx.isOpen && ctx.eventType !== "openTrove" && ctx.eventType !== "openTroveAndJoinBatch";
+    const noun = op?.accruedIncludesBatchFees ? "interest and batch fees" : "interest";
+    const TIP = tips(collSym, debtSym, noun, terms);
+    const DUST_COLL = 1e-9;
+
+    // The event's word on a side: an adjust names its act per side.
+    const sideWord = (side: "coll" | "debt"): string => {
+      switch (ctx.eventType) {
+        case "openTrove":
+        case "openTroveAndJoinBatch":
+          return WORDS.open;
+        case "closeTrove":
+          return WORDS.close;
+        case "liquidate":
+          return WORDS.liquidation;
+        case "redeemCollateral":
+          return WORDS.redemption;
+        case "adjustTrove":
+          return side === "coll" ? (opColl > 0 ? WORDS.add : WORDS.withdraw) : opDebt > 0 ? WORDS.borrow : WORDS.repay;
+        default:
+          return actionLabel;
+      }
+    };
+
+    const collBeforeProv = provs.collBeforeProv(coords, ctx.originBefore?.coll);
+    const debtBeforeProv = provs.debtBeforeProv(coords, ctx.originBefore?.debt, ctx.originBefore != null);
+    // The collateral move's receipt, as the header and the explanation build it: the act's own field where a
+    // redistribution shares the touch, else the after and the before the chain logged.
+    const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
+    const debtMoveProv: Provenance = {
+      kind: "derived",
+      summary: `Debt (${debtSym}) this event moved, in US dollars. The debt at its $1 face.`,
+      formula: `${debtSym} × $1`,
+    };
+
+    // ── Collateral ──
+    const collRows: SheetRow[] = [];
+    if (Math.abs(opColl) >= DUST_COLL)
+      collRows.push({
+        key: "event",
+        label: sideWord("coll"),
+        amount: {
+          text: signed(opColl, forkCollAmount(Math.abs(opColl))),
+          symbol: collSym,
+          address: collAddr,
+          info: collDeltaProv,
+          value: exactAbs(forkCollMoveExact(ctx), opColl),
         },
-      },
-      tip: TIP.debtUpfront,
-    });
-  if (redistDebt >= FORK_DEBT_DUST_FLOAT)
-    debtRows.push({
-      key: "redistribution",
-      label: WORDS.redistribution,
-      amount: {
-        text: forkAmount(redistDebt),
-        symbol: debtSym,
-        address: debtAddr,
-        info: provs.redistProv?.(coords, { leg: "debt", amount: redist!.debtText }) ?? debtMoveProv,
-        value: exactAbs(redist!.debtText),
-      },
-      usd: { ...faceParts(redistDebt), info: debtMoveProv },
-      tip: TIP.debtRedist,
-    });
-
-  const accrualProv =
-    accrued >= FORK_DEBT_DUST_FLOAT && op
-      ? provs.accruedInterestProv(coords, {
-          interest: op.accruedInterest!,
-          debtDelta: ctx.debtDelta,
-          fromOperation: op.debtFromOperation,
-          fee: op.debtUpfrontFee,
-          redist: op.debtFromRedist,
-          batched: op.accruedIncludesBatchFees,
-        })
-      : undefined;
-  const debtBeforeEvent = debtBefore + (accrualProv ? accrued : 0);
-  const debtBeforeEventProv: Provenance = {
-    kind: "derived",
-    summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${noun} accrued since.`,
-    formula: "debt at the previous event + accrual since",
-    inputs: [
-      { label: "debt at the previous event", value: `${forkAmount(debtBefore)} ${debtSym}`, kind: "chain" },
-      ...(accrualProv
-        ? [{ label: "accrual", value: `${forkAmount(accrued)} ${debtSym}`, kind: "chain-derived" as const }]
-        : []),
-    ],
-  };
-  // The interest's and the debt before's dollars at the $1 face, each under its own receipt.
-  const accrualUsdProv: Provenance = {
-    kind: "derived",
-    summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The debt at its $1 face.`,
-    formula: `${debtSym} × $1`,
-    inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
-  };
-  const debtBeforeEventUsdProv: Provenance = {
-    kind: "derived",
-    summary: `Debt (${debtSym}) immediately before this event, in US dollars. The debt at its $1 face.`,
-    formula: "debt × $1",
-    inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event", kind: "derived" }),
-  };
-  const debtCarry: SheetSide["carry"] = [];
-  if (hasPrev && debtBefore > 0) {
-    debtCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: {
-        text: forkAmount(debtBefore),
-        symbol: debtSym,
-        address: debtAddr,
-        info: debtBeforeProv,
-        value: exactAbs(ctx.debtBefore),
-      },
-      usd: { ...faceParts(debtBefore), info: faceUsdProv(debtSym, debtBefore, "before") },
-      tip: TIP.debtLast,
-    });
-    if (accrualProv)
-      debtCarry.push({
-        key: "interest",
-        label: SHEET_WORDS.interest,
-        usd: { ...faceParts(accrued), info: accrualUsdProv },
-        tip: TIP.debtInterest,
-        sub: [
-          {
-            key: `interest-${debtSym}`,
-            label: debtSym,
-            note: WORDS.face,
-            amount: {
-              text: forkAmount(accrued),
-              symbol: debtSym,
-              address: debtAddr,
-              info: accrualProv,
-              value: exactAbs(op!.accruedInterest),
-            },
-            usd: { ...faceParts(accrued), info: accrualUsdProv },
-            tip: TIP.debtInterestAsset,
-          },
-        ],
+        usd: price != null ? priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O) : undefined,
+        tip: TIP.collEvent,
       });
-  }
-  const debtSide: SheetSide = {
-    side: "debt",
-    icons: [debtSym],
-    carry: debtCarry,
-    before:
-      debtCarry.length > 0
-        ? {
-            key: "before",
-            label: SHEET_WORDS.before,
-            amount: {
-              text: forkAmount(debtBeforeEvent),
-              symbol: debtSym,
-              address: debtAddr,
-              info: debtBeforeEventProv,
-            },
-            usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventUsdProv },
-            tip: TIP.debtBefore,
-          }
-        : undefined,
-    rows: debtRows,
-    total: {
-      text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
-      cents: faceParts(debtAfter).cents,
-      info: faceUsdProv(debtSym, debtAfter, "after"),
-    },
-    totalAmount: {
-      text: forkAmount(debtAfter),
-      symbol: debtSym,
-      address: debtAddr,
-      info: provs.debtAfterProv(coords, ctx.origin?.debt),
-      value: exactAbs(ctx.debtAfter),
-    },
-    totalTip: TIP.debtTotal,
-  };
+    if (redistColl > 0)
+      collRows.push({
+        key: "redistribution",
+        label: WORDS.redistribution,
+        amount: {
+          text: forkCollAmount(redistColl),
+          symbol: collSym,
+          address: collAddr,
+          info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv,
+          value: exactAbs(redist!.collText),
+        },
+        usd: price != null ? priceCell(`${collSym} redistributed, in USD`, collAt(redistColl), FORK_O) : undefined,
+        tip: TIP.collRedist,
+      });
 
-  // ── The gas compensation escrow ──
-  // A footnote under Risk and Limits on every event from the open to the
-  // close or the liquidation (rails-ops TO-DO-ui-jobs 388). Priced on a WETH
-  // branch alone: the fork timeline carries the branch's collateral price.
-  const escrowMove = gasEscrowMove({
-    open: ctx.eventType === "openTrove" || ctx.eventType === "openTroveAndJoinBatch",
-    close: isClose,
-    liquidation: ctx.eventType === "liquidate",
-  });
-  const escrowNote = escrow
-    ? gasEscrowNote({
-        escrow: escrow.constant,
-        move: escrowMove,
-        tip: forkEscrowTip(escrow.constant, terms),
-        price: collSym === escrow.constant.symbol ? (price ?? null) : null,
-        info: escrow.prov(escrowMove, coords),
-        fmt: forkCollAmount,
-      })
-    : null;
+    const collCarry: SheetSide["carry"] = [];
+    // Without a price at this block the layer would repeat the amount twice and
+    // state no dollar figure, so it is left out.
+    if (hasPrev && collBefore > 0 && price != null)
+      collCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: {
+          text: forkCollAmount(collBefore),
+          symbol: collSym,
+          address: collAddr,
+          info: collBeforeProv,
+          value: exactAbs(ctx.collBefore),
+        },
+        tip: TIP.collLast,
+      });
+    const collAfterUsd = price != null ? collAfter * price : null;
+    const collSide: SheetSide = {
+      side: "collateral",
+      icons: [collSym],
+      carry: collCarry,
+      before:
+        collCarry.length > 0
+          ? {
+              key: "before",
+              label: SHEET_WORDS.before,
+              amount: {
+                text: forkCollAmount(collBefore),
+                symbol: collSym,
+                address: collAddr,
+                info: collBeforeProv,
+                value: exactAbs(ctx.collBefore),
+              },
+              usd:
+                price != null
+                  ? priceCell("Collateral before this event, in USD", collAt(collBefore), FORK_O)
+                  : undefined,
+              tip: TIP.collBefore,
+            }
+          : undefined,
+      rows: collRows,
+      total:
+        collAfter === 0
+          ? {
+              text: "$0",
+              cents: 0,
+              info: {
+                kind: "derived",
+                summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
+                inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
+              },
+            }
+          : collAfterUsd != null && price != null
+            ? priceCell("Collateral after this event, in USD", collAt(collAfter), FORK_O)
+            : { none: WORDS.unread },
+      totalAmount: {
+        text: forkCollAmount(collAfter),
+        symbol: collSym,
+        address: collAddr,
+        info: provs.collAfterProv(coords, ctx.origin?.coll),
+        value: exactAbs(ctx.collAfter),
+      },
+      totalTip: collAfter > 0 && price == null ? TIP.collTotalUnpriced : TIP.collTotal,
+    };
 
-  // ── Risk ──
-  const open = !isClose && debtAfter > 0 && collAfter > 0;
-  const noneFor = (): { none: string } => ({ none: isClose ? WORDS.closed : WORDS.notApplicable });
-  // The ratio in the deployment's terms: LTV is 10000 ÷ the collateral
-  // ratio, each side converted before the change is taken.
-  const ratioAfter = familyRatioPct(terms, f.crAfter);
-  const ratioBefore = familyRatioPct(terms, f.crBefore);
-  const crChange =
-    open && ratioAfter != null && ratioBefore != null
-      ? {
-          text: changeText(ratioAfter - ratioBefore, pts),
-          info: sinceProv(
-            terms.ltv
-              ? "LTV change in percentage points, both LTVs at this block's price"
-              : `${terms.ratio} change in percentage points, both ratios at this block's price`,
-            "after − before",
-          ),
-        }
-      : null;
-  const crRow: SheetStat = {
-    key: "ratio",
-    label: terms.ratio,
-    tip: TIP.cr,
-    value: !open
-      ? noneFor()
-      : ratioAfter != null && price != null
-        ? {
-            text: forkCrText(ratioAfter),
-            info: provs.collRatioProv(coords, {
-              coll: ctx.collAfter,
-              debt: ctx.debtAfter,
-              priceUsd: price,
-              which: "after",
-            }),
-          }
-        : { none: WORDS.unread },
-    change: crChange,
-  };
+    // ── Debt ──
+    const debtRows: SheetRow[] = [];
+    const debtFig = (n: number) => signed(n, forkAmount(Math.abs(n)));
+    if (Math.abs(opDebt) >= FORK_DEBT_DUST_FLOAT)
+      debtRows.push({
+        key: "event",
+        label: sideWord("debt"),
+        amount: {
+          text: debtFig(opDebt),
+          symbol: debtSym,
+          address: debtAddr,
+          info: provs.debtDeltaProv(coords, forkDebtMoveOps(ctx), ctx.origin?.debt),
+          value: exactAbs(forkDebtMoveExact(ctx), opDebt),
+        },
+        usd: { ...faceParts(opDebt), info: debtMoveProv },
+        tip: TIP.debtEvent,
+      });
+    if (upfrontFee >= FORK_DEBT_DUST_FLOAT)
+      debtRows.push({
+        key: "upfront-fee",
+        label: terms.upfrontFee,
+        amount: {
+          text: forkAmount(upfrontFee),
+          symbol: debtSym,
+          address: debtAddr,
+          info: provs.upfrontFeeProv(coords, { fee: op!.debtUpfrontFee }),
+          value: exactAbs(op!.debtUpfrontFee),
+        },
+        usd: {
+          ...faceParts(upfrontFee),
+          info: {
+            kind: "derived",
+            summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The debt at its $1 face.`,
+            formula: "upfront fee × $1",
+            inputs: faceRows(debtSym, upfrontFee, { label: "upfront fee" }),
+          },
+        },
+        tip: TIP.debtUpfront,
+      });
+    if (redistDebt >= FORK_DEBT_DUST_FLOAT)
+      debtRows.push({
+        key: "redistribution",
+        label: WORDS.redistribution,
+        amount: {
+          text: forkAmount(redistDebt),
+          symbol: debtSym,
+          address: debtAddr,
+          info: provs.redistProv?.(coords, { leg: "debt", amount: redist!.debtText }) ?? debtMoveProv,
+          value: exactAbs(redist!.debtText),
+        },
+        usd: { ...faceParts(redistDebt), info: debtMoveProv },
+        tip: TIP.debtRedist,
+      });
 
-  const mcr = ctx.mcrAtEvent ?? (branch ? forkMcrAt(branch, { block: coords.blockNumber }) : undefined);
-  const liqAfter = open && mcr != null ? (debtAfter * mcr) / collAfter : null;
-  const liqPrev = open && mcr != null && collBefore > 0 && debtBefore > 0 ? (debtBefore * mcr) / collBefore : null;
-  const liqProv: Provenance | undefined =
-    mcr != null && terms.ltv
-      ? {
-          kind: "chain-derived",
-          summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV, ${fmtLtv(100 / mcr, 2)}. The debt divided by the collateral times the Max LTV, after this event.`,
-          formula: LTV_LIQUIDATION_PRICE_FORMULA,
-          inputs: [
-            { label: "debt", value: `${forkAmount(debtAfter)} ${debtSym}`, kind: "chain", note: "after" },
-            { label: "collateral", value: `${forkCollAmount(collAfter)} ${collSym}`, kind: "chain", note: "after" },
-            { label: "Max LTV", value: fmtLtv(100 / mcr, 2), kind: "derived", note: "1 ÷ MCR" },
-            { label: "MCR", value: pct(mcr), kind: "chain", pclass: "state" },
-          ],
-        }
-      : mcr != null
-        ? {
-            kind: "chain-derived",
-            summary: `The ${collSym} price at which this Trove's ${terms.ratioText} meets the branch's ${terms.limitText}, ${pct(mcr)}. The debt times the ${terms.limitShort}, divided by the collateral, after this event.`,
-            formula: "debt × minimum ratio ÷ collateral",
-            inputs: [
-              { label: "debt", value: `${forkAmount(debtAfter)} ${debtSym}`, kind: "chain", note: "after" },
-              { label: "collateral", value: `${forkCollAmount(collAfter)} ${collSym}`, kind: "chain", note: "after" },
-              { label: "minimum ratio", value: pct(mcr), kind: "chain", pclass: "state" },
-            ],
-          }
+    const accrualProv =
+      accrued >= FORK_DEBT_DUST_FLOAT && op
+        ? provs.accruedInterestProv(coords, {
+            interest: op.accruedInterest!,
+            debtDelta: ctx.debtDelta,
+            fromOperation: op.debtFromOperation,
+            fee: op.debtUpfrontFee,
+            redist: op.debtFromRedist,
+            batched: op.accruedIncludesBatchFees,
+          })
         : undefined;
-  const liqRow: SheetStat = {
-    key: "liquidates-at",
-    label: terms.liquidationPrice,
-    tip: TIP.liquidatesAt,
-    value:
-      liqAfter != null && liqProv
-        ? { text: usd2(liqAfter), info: liqProv }
-        : !open
-          ? noneFor()
-          : { none: WORDS.unread },
-    change:
-      liqAfter != null && liqPrev != null
+    const debtBeforeEvent = debtBefore + (accrualProv ? accrued : 0);
+    const debtBeforeEventProv: Provenance = {
+      kind: "derived",
+      summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${noun} accrued since.`,
+      formula: "debt at the previous event + accrual since",
+      inputs: [
+        { label: "debt at the previous event", value: `${forkAmount(debtBefore)} ${debtSym}`, kind: "chain" },
+        ...(accrualProv
+          ? [{ label: "accrual", value: `${forkAmount(accrued)} ${debtSym}`, kind: "chain-derived" as const }]
+          : []),
+      ],
+    };
+    // The interest's and the debt before's dollars at the $1 face, each under its own receipt.
+    const accrualUsdProv: Provenance = {
+      kind: "derived",
+      summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The debt at its $1 face.`,
+      formula: `${debtSym} × $1`,
+      inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
+    };
+    const debtBeforeEventUsdProv: Provenance = {
+      kind: "derived",
+      summary: `Debt (${debtSym}) immediately before this event, in US dollars. The debt at its $1 face.`,
+      formula: "debt × $1",
+      inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event", kind: "derived" }),
+    };
+    const debtCarry: SheetSide["carry"] = [];
+    if (hasPrev && debtBefore > 0) {
+      debtCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: {
+          text: forkAmount(debtBefore),
+          symbol: debtSym,
+          address: debtAddr,
+          info: debtBeforeProv,
+          value: exactAbs(ctx.debtBefore),
+        },
+        usd: { ...faceParts(debtBefore), info: faceUsdProv(debtSym, debtBefore, "before") },
+        tip: TIP.debtLast,
+      });
+      if (accrualProv)
+        debtCarry.push({
+          key: "interest",
+          label: SHEET_WORDS.interest,
+          usd: { ...faceParts(accrued), info: accrualUsdProv },
+          tip: TIP.debtInterest,
+          sub: [
+            {
+              key: `interest-${debtSym}`,
+              label: debtSym,
+              note: WORDS.face,
+              amount: {
+                text: forkAmount(accrued),
+                symbol: debtSym,
+                address: debtAddr,
+                info: accrualProv,
+                value: exactAbs(op!.accruedInterest),
+              },
+              usd: { ...faceParts(accrued), info: accrualUsdProv },
+              tip: TIP.debtInterestAsset,
+            },
+          ],
+        });
+    }
+    const debtSide: SheetSide = {
+      side: "debt",
+      icons: [debtSym],
+      carry: debtCarry,
+      before:
+        debtCarry.length > 0
+          ? {
+              key: "before",
+              label: SHEET_WORDS.before,
+              amount: {
+                text: forkAmount(debtBeforeEvent),
+                symbol: debtSym,
+                address: debtAddr,
+                info: debtBeforeEventProv,
+              },
+              usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventUsdProv },
+              tip: TIP.debtBefore,
+            }
+          : undefined,
+      rows: debtRows,
+      total: {
+        text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
+        cents: faceParts(debtAfter).cents,
+        info: faceUsdProv(debtSym, debtAfter, "after"),
+      },
+      totalAmount: {
+        text: forkAmount(debtAfter),
+        symbol: debtSym,
+        address: debtAddr,
+        info: provs.debtAfterProv(coords, ctx.origin?.debt),
+        value: exactAbs(ctx.debtAfter),
+      },
+      totalTip: TIP.debtTotal,
+    };
+
+    // ── The gas compensation escrow ──
+    // A footnote under Risk and Limits on every event from the open to the
+    // close or the liquidation (rails-ops TO-DO-ui-jobs 388). Priced on a WETH
+    // branch alone: the fork timeline carries the branch's collateral price.
+    const escrowMove = gasEscrowMove({
+      open: ctx.eventType === "openTrove" || ctx.eventType === "openTroveAndJoinBatch",
+      close: isClose,
+      liquidation: ctx.eventType === "liquidate",
+    });
+    const escrowNote = escrow
+      ? gasEscrowNote({
+          escrow: escrow.constant,
+          move: escrowMove,
+          tip: forkEscrowTip(escrow.constant, terms),
+          price: collSym === escrow.constant.symbol ? (price ?? null) : null,
+          info: escrow.prov(escrowMove, coords),
+          fmt: forkCollAmount,
+        })
+      : null;
+
+    // ── Risk ──
+    const open = !isClose && debtAfter > 0 && collAfter > 0;
+    const noneFor = (): { none: string } => ({ none: isClose ? WORDS.closed : WORDS.notApplicable });
+    // The ratio in the deployment's terms: LTV is 10000 ÷ the collateral
+    // ratio, each side converted before the change is taken.
+    const ratioAfter = familyRatioPct(terms, f.crAfter);
+    const ratioBefore = familyRatioPct(terms, f.crBefore);
+    const crChange =
+      open && ratioAfter != null && ratioBefore != null
         ? {
-            text: changeText(liqAfter - liqPrev, usd2),
+            text: changeText(ratioAfter - ratioBefore, pts),
             info: sinceProv(
               terms.ltv
-                ? "Liquidation price change, at this event's Max LTV"
-                : "Liquidation price change, at this event's minimum ratio",
+                ? "LTV change in percentage points, both LTVs at this block's price"
+                : `${terms.ratio} change in percentage points, both ratios at this block's price`,
               "after − before",
             ),
           }
-        : null,
-  };
+        : null;
+    const crRow: SheetStat = {
+      key: "ratio",
+      label: terms.ratio,
+      tip: TIP.cr,
+      value: !open
+        ? noneFor()
+        : ratioAfter != null && price != null
+          ? {
+              text: forkCrText(ratioAfter),
+              info: provs.collRatioProv(coords, {
+                coll: ctx.collAfter,
+                debt: ctx.debtAfter,
+                priceUsd: price,
+                which: "after",
+              }),
+            }
+          : { none: WORDS.unread },
+      change: crChange,
+    };
 
-  // ── Limits ──
-  const rateRow: SheetStat = {
-    key: "rate",
-    label: WORDS.rate,
-    tip: TIP.rate,
-    value: isClose
-      ? { none: WORDS.closed }
-      : f.rate != null
+    const mcr = ctx.mcrAtEvent ?? (branch ? forkMcrAt(branch, { block: coords.blockNumber }) : undefined);
+    const liqAfter = open && mcr != null ? (debtAfter * mcr) / collAfter : null;
+    const liqPrev = open && mcr != null && collBefore > 0 && debtBefore > 0 ? (debtBefore * mcr) / collBefore : null;
+    const liqProv: Provenance | undefined =
+      mcr != null && terms.ltv
         ? {
-            text: forkRateText(f.rate),
-            info: provs.rateAtEventProv(coords, ctx.origin?.annualInterestRate),
+            kind: "chain-derived",
+            summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV, ${fmtLtv(100 / mcr, 2)}. The debt divided by the collateral times the Max LTV, after this event.`,
+            formula: LTV_LIQUIDATION_PRICE_FORMULA,
+            inputs: [
+              { label: "debt", value: `${forkAmount(debtAfter)} ${debtSym}`, kind: "chain", note: "after" },
+              { label: "collateral", value: `${forkCollAmount(collAfter)} ${collSym}`, kind: "chain", note: "after" },
+              { label: "Max LTV", value: fmtLtv(100 / mcr, 2), kind: "derived", note: "1 ÷ MCR" },
+              { label: "MCR", value: pct(mcr), kind: "chain", pclass: "state" },
+            ],
           }
-        : { none: WORDS.notApplicable },
-    change:
-      !isClose && f.rate != null && f.rateBefore != null && Math.abs(f.rate - f.rateBefore) > 1e-9
-        ? {
-            text: changeText(f.rate - f.rateBefore, pts),
-            info: provs.rateBeforeProv(coords, { rate: String(f.rateBefore) }),
-          }
-        : null,
-  };
-  const limits: SheetStat[] = [rateRow];
+        : mcr != null
+          ? {
+              kind: "chain-derived",
+              summary: `The ${collSym} price at which this Trove's ${terms.ratioText} meets the branch's ${terms.limitText}, ${pct(mcr)}. The debt times the ${terms.limitShort}, divided by the collateral, after this event.`,
+              formula: "debt × minimum ratio ÷ collateral",
+              inputs: [
+                { label: "debt", value: `${forkAmount(debtAfter)} ${debtSym}`, kind: "chain", note: "after" },
+                { label: "collateral", value: `${forkCollAmount(collAfter)} ${collSym}`, kind: "chain", note: "after" },
+                { label: "minimum ratio", value: pct(mcr), kind: "chain", pclass: "state" },
+              ],
+            }
+          : undefined;
+    const liqRow: SheetStat = {
+      key: "liquidates-at",
+      label: terms.liquidationPrice,
+      tip: TIP.liquidatesAt,
+      value:
+        liqAfter != null && liqProv
+          ? { text: usd2(liqAfter), info: liqProv }
+          : !open
+            ? noneFor()
+            : { none: WORDS.unread },
+      change:
+        liqAfter != null && liqPrev != null
+          ? {
+              text: changeText(liqAfter - liqPrev, usd2),
+              info: sinceProv(
+                terms.ltv
+                  ? "Liquidation price change, at this event's Max LTV"
+                  : "Liquidation price change, at this event's minimum ratio",
+                "after − before",
+              ),
+            }
+          : null,
+    };
 
-  const paramProv = (what: string, ratio: number): Provenance => ({
-    kind: "chain",
-    pclass: "state",
-    summary: `The ${collSym} branch's ${what}: ${pct(ratio)}. A constant the branch's contracts were deployed with.`,
-    contract: branch?.constants,
-  });
-  const params: SheetStat[] =
-    branch && mcr != null
-      ? [
-          terms.ltv
-            ? {
-                key: "max-ltv",
-                label: terms.limit,
-                tip: TIP.minimumRatio,
-                value: {
-                  text: fmtLtv(100 / mcr, 2),
-                  info: {
-                    kind: "derived",
-                    summary: `The ${collSym} branch's Max LTV: ${fmtLtv(100 / mcr, 2)}. 1 ÷ the branch's minimum collateral ratio (MCR), a constant its contracts were deployed with.`,
-                    formula: "1 ÷ MCR",
-                    inputs: [
-                      {
-                        label: "MCR",
-                        value: pct(mcr),
-                        kind: "chain",
-                        pclass: "state",
-                        note: branch.constants.name,
-                      },
-                    ],
+    // ── Limits ──
+    const rateRow: SheetStat = {
+      key: "rate",
+      label: WORDS.rate,
+      tip: TIP.rate,
+      value: isClose
+        ? { none: WORDS.closed }
+        : f.rate != null
+          ? {
+              text: forkRateText(f.rate),
+              info: provs.rateAtEventProv(coords, ctx.origin?.annualInterestRate),
+            }
+          : { none: WORDS.notApplicable },
+      change:
+        !isClose && f.rate != null && f.rateBefore != null && Math.abs(f.rate - f.rateBefore) > 1e-9
+          ? {
+              text: changeText(f.rate - f.rateBefore, pts),
+              info: provs.rateBeforeProv(coords, { rate: String(f.rateBefore) }),
+            }
+          : null,
+    };
+    const limits: SheetStat[] = [rateRow];
+
+    const paramProv = (what: string, ratio: number): Provenance => ({
+      kind: "chain",
+      pclass: "state",
+      summary: `The ${collSym} branch's ${what}: ${pct(ratio)}. A constant the branch's contracts were deployed with.`,
+      contract: branch?.constants,
+    });
+    const params: SheetStat[] =
+      branch && mcr != null
+        ? [
+            terms.ltv
+              ? {
+                  key: "max-ltv",
+                  label: terms.limit,
+                  tip: TIP.minimumRatio,
+                  value: {
+                    text: fmtLtv(100 / mcr, 2),
+                    info: {
+                      kind: "derived",
+                      summary: `The ${collSym} branch's Max LTV: ${fmtLtv(100 / mcr, 2)}. 1 ÷ the branch's minimum collateral ratio (MCR), a constant its contracts were deployed with.`,
+                      formula: "1 ÷ MCR",
+                      inputs: [
+                        {
+                          label: "MCR",
+                          value: pct(mcr),
+                          kind: "chain",
+                          pclass: "state",
+                          note: branch.constants.name,
+                        },
+                      ],
+                    },
                   },
+                }
+              : {
+                  key: "minimum-ratio",
+                  label: terms.limit,
+                  tip: TIP.minimumRatio,
+                  value: { text: pct(mcr), info: paramProv("minimum collateral ratio (MCR)", mcr) },
                 },
-              }
-            : {
-                key: "minimum-ratio",
-                label: terms.limit,
-                tip: TIP.minimumRatio,
-                value: { text: pct(mcr), info: paramProv("minimum collateral ratio (MCR)", mcr) },
-              },
-          {
-            key: "critical-ratio",
-            label: terms.ccr,
-            tip: TIP.criticalRatio,
-            value: { text: pct(branch.ccr), info: paramProv("critical collateral ratio (CCR)", branch.ccr) },
-          },
-        ]
-      : [];
+            {
+              key: "critical-ratio",
+              label: terms.ccr,
+              tip: TIP.criticalRatio,
+              value: { text: pct(branch.ccr), info: paramProv("critical collateral ratio (CCR)", branch.ccr) },
+            },
+          ]
+        : [];
 
-  return {
-    sides: [collSide, debtSide],
-    footnotes: escrowNote ? [escrowNote] : undefined,
-    panels: [
-      { panel: "risk", rows: [crRow, liqRow] },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+    return {
+      sides: [collSide, debtSide],
+      footnotes: escrowNote ? [escrowNote] : undefined,
+      panels: [
+        { panel: "risk", rows: [crRow, liqRow] },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    };
+  });
 }
