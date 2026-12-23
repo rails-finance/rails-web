@@ -52,6 +52,18 @@ test("SparkLend: the health factor says it was not read only once the Pool read 
   has("sparkUnread", "Room to borrow — Liquidates at —");
 });
 
+test("SparkLend: several supplies that back no borrowing open to their assets", () => {
+  const note = got.sparkApartSeveral.html.split("Supplied, not collateral").slice(1).join("");
+  assert.match(note, /USDC/);
+  assert.match(note, /DAI/);
+  assert.match(note, /<button[^>]*aria-expanded="false"/);
+});
+
+test("SparkLend: a closed account whose balances moved away says so", () => {
+  has("sparkTransferred", "Its last supplied balance moved to another account as an spToken transfer.");
+  lacks("sparkClosed", "spToken transfer");
+});
+
 test("SparkLend: a closed account's peak labels say what a peak is", () => {
   const several = /Peaks of different reserves need not coincide/g;
   assert.equal(got.sparkPeaks.html.match(several)?.length, 1, "the side with two assets alone");
@@ -63,7 +75,8 @@ test("SparkLend: no debt drops the debt side, the glance and the debt's figures"
   assert.doesNotMatch(got.sparkNoDebt.html, /data-first-view-eyeball/);
   lacks("sparkNoDebt", "Health factor");
   lacks("sparkNoDebt", "Liquidates at");
-  has("sparkNoDebt", "Room to borrow");
+  lacks("sparkNoDebt", "Room to borrow");
+  lacks("sparkSuppliedOnly", "Room to borrow");
 });
 
 test("SparkLend: a closed account's outcome, peaks, summary and time open", () => {

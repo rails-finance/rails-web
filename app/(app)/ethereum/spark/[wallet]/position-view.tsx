@@ -61,6 +61,7 @@ import {
   type AaveFamilyAccountSwitches,
 } from "@/lib/aave-v3/account-switches";
 import { sparkClosedLives } from "@/lib/spark/lives";
+import { sparkEndedByTransfer } from "@/lib/spark/ending";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { readChainHead } from "@/hooks/useChainHead";
@@ -684,6 +685,11 @@ export default function SparkPositionDetail({
     [historyWindow, sparkEvents, servedFolders],
   );
 
+  const ended = useMemo(
+    () => sparkEndedByTransfer(sparkEvents, servedFolders, historyWindow.state === "whole"),
+    [sparkEvents, servedFolders, historyWindow.state],
+  );
+
   // Once the live Pool read lands, the card renders ITS health factor — the
   // HF headline, the liquidation footnote (both pure functions of HF), the
   // risk slot, and the explanation then all read the same figure. Without
@@ -873,6 +879,7 @@ export default function SparkPositionDetail({
             flows={peakFlows}
             lives={lives}
             openedAt={openedAt}
+            ended={ended}
             priceAssets={stripAssets}
             menu={
               <DetailMenu

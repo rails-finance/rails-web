@@ -1,0 +1,42 @@
+// How a closed SparkLend account's balances left, where no withdrawal or
+// liquidation took them.
+//
+// Client-safe.
+
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { isSparkEvent } from "@/lib/shared/types/event-shape";
+import type { ServedFolder } from "@/lib/shared/timeline-folder";
+import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
+import { SPARK_WORDS } from "@/lib/spark/event-templates";
+import { isGatewayWithdrawal, sparkFeeLiquidation } from "@/lib/spark/liquidation-fee";
+
+/** A closed account whose balances no withdrawal took: its last row sent
+ *  spTokens to another account, or no Pool transaction stands in its whole
+ *  history. A transfer to the WETH gateway is the owner's withdrawal as ETH,
+ *  and a liquidation's fee transfer is the liquidation's. */
+export function sparkEndedByTransfer(
+  events: readonly BaseActivityEvent[],
+  /** Every folder the index served. */
+  folders: readonly ServedFolder[] | null,
+  /** `events` and `folders` are the whole history. */
+  whole: boolean,
+): "ended_transfers" | "ended_transfer_out" | null {
+  const rows = events.filter(isSparkEvent);
+  const sent = (e: (typeof rows)[number]) =>
+    e.context.data.eventType === "transfer_out" &&
+    !isGatewayWithdrawal(e.context.data) &&
+    !sparkFeeLiquidation(
+      e.context.data,
+      rows.filter((r) => r.txHash === e.txHash),
+    );
+  const moved = (e: (typeof rows)[number]) => e.context.data.eventType === "transfer_in" || sent(e);
+  const last = rows[rows.length - 1];
+  const folder = newestActivityFolder(rows, folders);
+  const out = folder
+    ? folder.kind === "transfer" && folder.legs.length > 0 && folder.legs.every((l) => l.verb === SPARK_WORDS.verb_sent)
+    : last != null && sent(last);
+  if (!out) return null;
+  return whole && rows.every(moved) && (folders ?? []).every((f) => f.kind === "transfer")
+    ? "ended_transfers"
+    : "ended_transfer_out";
+}

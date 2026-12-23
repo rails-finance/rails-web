@@ -38,6 +38,9 @@ try {
       contents: [
         'export { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";',
         'export { viewFromSummary } from "@/components/protocol/spark/spark-position-card";',
+        'export { sparkEndedByTransfer } from "@/lib/spark/ending";',
+        'export { SPARK_WORDS } from "@/lib/spark/event-templates";',
+        'export { SPARK_TREASURY, SPARK_WETH_GATEWAY } from "@/lib/spark/flows-timeline";',
         'export { nameSparkAnswer } from "@/lib/sources/api/aave-v3-position-head";',
         'export { sparkViewWithLiveRead } from "@/lib/spark/chain-position-view";',
       ].join("\n"),
@@ -232,4 +235,34 @@ test("the Pool read is out, failed, or finds no debt where the index still has s
 test("a closed account states nothing here", async () => {
   const { view } = await pageProps(SPARK);
   assert.equal(notice({ chain: null, view: { ...view, status: "closed" } }), "");
+});
+
+test("a closed account says its balances left as spToken transfers, and only then", () => {
+  let t = 0;
+  const row = (eventType, over = {}, txHash = `0x${++t}`) => ({
+    id: `${txHash}-${eventType}`,
+    txHash,
+    timestamp: t,
+    context: { protocol: "spark", data: { eventType, reserveSymbol: "WETH", ...over } },
+  });
+  const supply = row("supply");
+  const sent = row("transfer_out", { counterparty: "0x0000000000000000000000000000000000000009" });
+  const ended = (events, folders = null, whole = true) => P.sparkEndedByTransfer(events, folders, whole);
+  assert.equal(ended([supply, sent]), "ended_transfer_out");
+  assert.equal(ended([row("transfer_in"), row("transfer_out")]), "ended_transfers");
+  // The page holds part of the history: it cannot say no Pool transaction stands in it.
+  assert.equal(ended([row("transfer_in"), row("transfer_out")], null, false), "ended_transfer_out");
+  assert.equal(ended([sent, row("withdraw")]), null);
+  assert.equal(ended([supply, row("liquidation")]), null);
+  assert.equal(ended([]), null);
+  // The owner's withdrawal as ETH.
+  assert.equal(ended([supply, row("transfer_out", { counterparty: P.SPARK_WETH_GATEWAY })]), null);
+  // A liquidation's fee, the last row of its transaction.
+  const liq = row("liquidation", { collateralSymbol: "WETH" });
+  assert.equal(ended([supply, liq, row("transfer_out", { counterparty: P.SPARK_TREASURY }, liq.txHash)]), null);
+  // The newest activity sits in a folder.
+  const folder = (kind, verbs) => [{ kind, lastAt: 1e6, legs: verbs.map((verb) => ({ verb })) }];
+  assert.equal(ended([supply], folder("transfer", [P.SPARK_WORDS.verb_sent])), "ended_transfer_out");
+  assert.equal(ended([supply], folder("transfer", [P.SPARK_WORDS.verb_sent, "Received"])), null);
+  assert.equal(ended([supply], folder("liquidation", ["Seized"])), null);
 });

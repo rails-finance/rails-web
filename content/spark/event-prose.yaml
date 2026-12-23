@@ -357,6 +357,11 @@ position_words:
     The Pool reads no debt at block {block}; the balances shown predate the account's latest events.
   no_debt: |-
     This account owes nothing, so it has no health factor and cannot be liquidated.
+  # How a closed account's balances left, where no withdrawal took them.
+  ended_transfer_out: |-
+    Its last supplied balance moved to another account as an spToken transfer.
+  ended_transfers: |-
+    Its balances arrived and left as spToken transfers, with no Pool transaction.
   # The tip on a closed account's "Peak supplied" and "Peak debt".
   peak_one: |-
     The largest balance it reached at any event, interest to then included.

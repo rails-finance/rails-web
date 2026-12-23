@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { loadSparkPositionTail } from "@/lib/spark/position-page-data";
+import { sparkPageFixturePath } from "@/lib/spark/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { sparkEventHeading, sparkEventPageDescription } from "@/lib/spark/explorer";
 import type { SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
@@ -35,7 +36,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const sp = await searchParams;
   const grouped = servedFoldersFromParam(sp.folders);
   // A fixture page reads nothing live, for its title either.
-  const tail = sp.fixture ? null : await loadSparkPositionTail(wallet, grouped);
+  const fixtureName = Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture;
+  const fixture = sparkPageFixturePath(fixtureName, process.env, process.cwd());
+  const tail = fixture ? null : await loadSparkPositionTail(wallet, grouped);
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   const siblings = event
     ? (tail?.events?.filter((e) => e.txHash === event.txHash && isSparkEvent(e)) as SparkTimelineEvent[])

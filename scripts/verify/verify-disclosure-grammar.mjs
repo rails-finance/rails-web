@@ -503,11 +503,18 @@ for (const [name, path, ready] of [
     .waitFor({ timeout: 45000 })
     .catch(() => {});
   const rowIds = await panelRows.evaluateAll((els) => els.map((e) => e.getAttribute("data-panel-row"))).catch(() => []);
-  const line = await page.locator('[data-anatomy~="P1"] [data-card-head="liquidation-line-used"]').count();
+  // Below the line only: at or past it no fall is left to state.
+  const used = await page
+    .locator('[data-anatomy~="P1"] [data-card-head="liquidation-line-used"]')
+    .first()
+    .innerText({ timeout: 2000 })
+    .catch(() => "");
+  const share = Number(used.replaceAll(",", "").match(/([\d.]+)%/)?.[1] ?? NaN);
+  const line = share < 100;
   check(
     "4i. a card with its liquidation line used carries the drop to liquidation",
-    rowIds.length > 0 && (line === 0 || rowIds.includes("liquidation-drop")),
-    `${line ? "line read" : "no liquidation line read"}, ${JSON.stringify(rowIds)}`,
+    rowIds.length > 0 && (!line || rowIds.includes("liquidation-drop")),
+    `line used ${Number.isNaN(share) ? "not read" : `${share}%`}, ${JSON.stringify(rowIds)}`,
   );
   check("4g. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();

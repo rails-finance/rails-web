@@ -11,12 +11,14 @@ import {
   useSparkCardSlots,
   type SparkPositionCardProps,
 } from "@/components/protocol/spark/spark-position-card";
+import { StatBreakdown } from "@/components/shared/stat-breakdown";
 import { HeadingTip } from "@/components/shared/tip-label";
 import type { AccountLife } from "@/lib/aave-family/account-lives";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
+import { positionText } from "@/lib/spark/event-templates";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -28,7 +30,7 @@ const WORDS = aaveFamilyFirstViewWords("SparkLend", null);
 const FIGURES = [
   { id: "health-factor", label: ratioLabel("pooled"), debt: true },
   { id: "borrow-rate", label: AAVE_FAMILY_TERMS.spark.borrowRate, debt: true },
-  { id: "room-to-borrow", label: "Room to borrow" },
+  { id: "room-to-borrow", label: "Room to borrow", debt: true },
   { id: ["liquidates-at", "liquidates-on-drop", "liquidation"], label: "Liquidates at", debt: true },
 ];
 
@@ -39,11 +41,13 @@ export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surfa
   lives: readonly AccountLife[] | null;
   /** The account's first event, where the page knows it (unix seconds). */
   openedAt?: number | null;
+  /** The words for a closed account whose balances left as spToken transfers. */
+  ended?: "ended_transfers" | "ended_transfer_out" | null;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
 
-export function SparkFirstView({ chain, lives, openedAt, priceAssets, menu, ...card }: SparkFirstViewProps) {
+export function SparkFirstView({ chain, lives, openedAt, ended, priceAssets, menu, ...card }: SparkFirstViewProps) {
   const slots = useSparkCardSlots({ ...card, chain, surface: "detail" });
   const read = chain && !chain.chainStale ? chain : null;
   // Supplies that back no borrowing stand in neither head.
@@ -62,13 +66,21 @@ export function SparkFirstView({ chain, lives, openedAt, priceAssets, menu, ...c
       liquidated={card.v.status === "liquidated"}
       suppliedOnly={sparkSuppliedOnly(card.v, card.notCollateral)}
       note={
-        apart && (
-          <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-            <span className="text-rb-500">
-              <HeadingTip text={apart.label} tip={apart.tip} />
-            </span>
-            {apart.value}
-          </div>
+        ended && card.v.status !== "open" ? (
+          <p className="text-sm text-rb-500">{positionText(ended)}</p>
+        ) : (
+          apart && (
+            <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <span className="text-rb-500">
+                <HeadingTip text={apart.label} tip={apart.tip} />
+              </span>
+              {apart.breakdown ? (
+                <StatBreakdown id={apart.id} label={apart.label} figure={apart.value} breakdown={apart.breakdown} />
+              ) : (
+                apart.value
+              )}
+            </div>
+          )
         )
       }
       priceAssets={priceAssets}

@@ -321,6 +321,12 @@ process.stdout.write(
       }),
       null,
     ),
+    sparkTransferred: spark(
+      sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
+      null,
+      null,
+      { ended: "ended_transfer_out" },
+    ),
     // No debt: the debt side and the debt's figures drop out.
     sparkNoDebt: spark(sparkView({ borrows: [], healthFactor: null }), {
       ...sparkChain,
@@ -336,6 +342,14 @@ process.stdout.write(
       {
         notCollateral: new Set([USDC]),
       },
+    ),
+    sparkApartSeveral: spark(
+      sparkView({
+        supplies: [reserve("WETH", WETH, 18, 10), reserve("USDC", USDC, 6, 2500), reserve("DAI", DAI, 18, 2700)],
+      }),
+      sparkChain,
+      null,
+      { notCollateral: new Set([USDC, DAI]) },
     ),
     sparkSuppliedOnly: spark(
       sparkView({ supplies: [reserve("USDC", USDC, 6, 2500)], borrows: [], healthFactor: null }),
