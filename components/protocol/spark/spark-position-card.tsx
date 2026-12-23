@@ -763,7 +763,7 @@ export function useSparkCardSlots({
   // carrying ≥99.5% of the priced collateral anchors a liquidation price
   // (oracle price ÷ HF); otherwise the 1 − 1/HF drop of the whole collateral.
   if (!v.chainHfStale) {
-    const read = sparkLiquidationRead(v);
+    const read = sparkLiquidationRead(v, notCollateral);
     if (read.single) {
       right.push({
         id: "liquidates-at",

@@ -83,6 +83,9 @@ test("Morpho: a closed position's outcome, peaks, summary and time open", () => 
 test("SparkLend: what backs no borrowing stands under the summary, or leads alone", () => {
   assert.match(got.sparkApart.html, /data-first-view-note=""[\s\S]*data-spark-not-collateral=""/);
   has("sparkApart", "Supplied, not collateral");
+  // One reserve backs the debt: its price is what falls to the line.
+  has("sparkApart", "Liquidates at");
+  has("sparkApart", "$1.46K");
   assert.doesNotMatch(got.sparkSuppliedOnly.html, /data-first-view-note/);
   has("sparkSuppliedOnly", "which backs no borrowing.");
   lacks("sparkSuppliedOnly", "Supplied, not collateral");
