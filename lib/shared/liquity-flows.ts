@@ -770,14 +770,16 @@ export function liquityFlowTimeline(events: LiquityFlowEvent[], o: LiquityFlowOp
       [debt]: debtObs,
     },
     ...(daily.length > 0
-      ? { priceSource: "Liquity V2 branch PriceFeed, the last Trove operation's price each day" }
+      ? {
+          priceSource: `Liquity V2 ${family === "v1" ? "WETH " : ""}branch PriceFeed, the last Trove operation's price each day`,
+        }
       : {}),
     ...(priceMarks ? { priceMarks: { [coll]: priceMarks } } : {}),
     seriesCarry: true,
     carriedWhy: {
       [coll]:
         daily.length > 0
-          ? `${family === "v1" ? "the PriceFeed's" : "the branch's"} daily price has none for this day, so it keeps the last price before it.`
+          ? `${family === "v1" ? "Liquity V2's WETH branch" : "the branch's daily price"} has none for this day, so it keeps the last price before it.`
           : `no daily price is recorded${family === "v1" ? "" : " for this branch"}, so a day between events keeps the last event's price.`,
     },
     // A closed Liquity V1 life is the page's whole position: its line ends
