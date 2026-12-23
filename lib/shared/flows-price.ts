@@ -104,9 +104,14 @@ export function flowPriceSeries(t: FlowTimeline): FlowPriceSeries[] {
   if (share) out.push(shareSeries(share));
   const rank = (s: FlowPriceSeries) => (s.side === "collateral" ? 0 : 1e6) + (meta.get(s.key)?.order ?? 0);
   out.sort((a, b) => rank(a) - rank(b));
+  // A token held on both sides under two keys (a Comet's base) has one price:
+  // its place is the debt's, so the collateral's prices lead.
+  const token = (s: FlowPriceSeries) => (s.name ? null : s.asset.address?.toLowerCase());
+  const owed = new Set(out.filter((s) => s.side === "debt").map(token));
+  const once = out.filter((s) => s.side === "debt" || !token(s) || !owed.has(token(s)));
   return t.health
-    ? [{ ...t.health, side: "collateral", unitLabel: t.health.unit === "ratio" ? "%" : "", health: true }, ...out]
-    : out;
+    ? [{ ...t.health, side: "collateral", unitLabel: t.health.unit === "ratio" ? "%" : "", health: true }, ...once]
+    : once;
 }
 
 /** "$2,451.37" · "1.0002 USDC" · "$0.0001234": a price in its unit; a

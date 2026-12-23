@@ -39,6 +39,7 @@ const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { COMPOUND_PAGE_FIXTURE_NAMES, compoundPageFixturePath, readCompoundPageFixture } = await import(
   ROOT + "lib/compound/position-page-fixture.ts"
 );
+const { flowPriceSeries } = await import(ROOT + "lib/shared/flows-price.ts");
 const { startLiveRead } = await import(ROOT + "lib/shared/live-read.ts");
 
 const DAY = 86_400;
@@ -143,6 +144,13 @@ test("the Comet read's wait ends on a stale answer, on none and on a failure, an
     });
     assert.deepEqual(got, ["settled"], name);
   }
+});
+
+test("the price list names the base once, after the collateral, though both sides held it", () => {
+  const symbols = flowPriceSeries(compoundFlowTimeline(replay, opts)).map((s) => s.asset.symbol);
+  assert.equal(symbols.filter((s) => s === base.symbol).length, 1);
+  assert.equal(symbols.at(-1), base.symbol);
+  assert.equal(symbols.length, 4);
 });
 
 let rendered = null;
