@@ -1,6 +1,6 @@
 // A run card's effective price line (lib/shared/run-price.ts, ui-jobs 1013):
-// drawn where an adverse run took one collateral asset against one dollar
-// debt, and never on a Compound V2 or V3 liquidation.
+// drawn where an adverse run took one collateral asset against one debt,
+// in dollars or in the debt's token, and never on a Compound V2 or V3 liquidation.
 // Run: node --experimental-strip-types --no-warnings --test scripts/test/run-price.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -43,15 +43,12 @@ test("one collateral asset against a dollar debt: the line reads the debt over t
 });
 
 test("the price keeps its cents under $1,000, and four figures under $1", () => {
-  assert.deepEqual([3120.4, 999.997, 999.5, 1.2345, 1, 0.99996, 0.000421345].map(P.runPriceFigure), [
-    "$3,120",
-    "$1,000",
-    "$999.50",
-    "$1.23",
-    "$1.00",
-    "$1.00",
-    "$0.0004213",
-  ]);
+  assert.deepEqual(
+    [3120.4, 999.997, 999.5, 1.2345, 1, 0.99996, 0.000421345].map((price) =>
+      P.runPriceFigure({ price, debt: { symbol: "USDC" } }),
+    ),
+    ["$3,120", "$1,000", "$999.50", "$1.23", "$1.00", "$1.00", "$0.0004213"],
+  );
 });
 
 test("several collateral assets: no line", () => {
@@ -65,7 +62,7 @@ test("several collateral assets: no line", () => {
   );
 });
 
-test("several debts, a debt not in dollars, or no collateral: no line", () => {
+test("several debts, or no collateral: no line", () => {
   assert.equal(
     words([
       { verb: "Repaid", value: 400, symbol: "GHO" },
@@ -74,26 +71,33 @@ test("several debts, a debt not in dollars, or no collateral: no line", () => {
     ]),
     null,
   );
-  assert.equal(
-    words([
-      { verb: "Repaid", value: 1, symbol: "WETH" },
-      { verb: "Seized", value: 3000, symbol: "USDC" },
-    ]),
-    null,
-  );
   assert.equal(words([{ verb: "Repaid", value: 1, symbol: "USDC" }]), null);
 });
 
-test("only a debt whose face is one dollar prices the collateral", () => {
-  const at = (symbol) =>
+test("a debt whose face is one dollar prices the collateral in dollars, any other in its token", () => {
+  const at = (symbol, value = 1500, coll = "WETH") =>
     words([
-      { verb: "Repaid", value: 1500, symbol },
-      { verb: "Seized", value: 0.5, symbol: "WETH" },
+      { verb: "Repaid", value, symbol },
+      { verb: "Seized", value: 0.5, symbol: coll },
     ]);
   for (const s of ["USDC", "GHO", "crvUSD", "BOLD", "DAI", "USDT"])
     assert.equal(at(s), "The debt cleared at an effective $3,000 per WETH.", s);
-  // Shares and wrappers worth more or less than a dollar, and a euro.
-  for (const s of ["sUSDe", "sDAI", "sUSDS", "wstUSR", "scrvUSD", "syrupUSDC", "EURC"]) assert.equal(at(s), null, s);
+  // Protocol dollars off the list, shares and wrappers, and a euro.
+  for (const s of ["fxUSD", "alUSD", "sUSDe", "sDAI", "sUSDS", "wstUSR", "scrvUSD", "syrupUSDC", "EURC"])
+    assert.equal(at(s), `The debt cleared at an effective 3,000 ${s} per WETH.`, s);
+  assert.equal(at("WETH", 0.6, "weETH"), "The debt cleared at an effective 1.20 WETH per weETH.");
+  assert.equal(at("alETH", 0.45), "The debt cleared at an effective 0.9 alETH per WETH.");
+});
+
+test("a tiny price prints its figures: never 0, never an exponent", () => {
+  for (const [value, figure] of [
+    [2.1e-9, "0.0000000021"],
+    [4.21345e-7, "0.0000004213"],
+    [1.5e-15, "0.0000000000000015"],
+  ]) {
+    assert.equal(P.runPriceFigure({ price: value, debt: { symbol: "WETH" } }), `${figure} WETH`);
+    assert.equal(P.runPriceFigure({ price: value, debt: { symbol: "USDC" } }), `$${figure}`);
+  }
 });
 
 test("a debt-side leg that is not the debt cleared is not taken for collateral", () => {

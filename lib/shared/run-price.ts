@@ -1,9 +1,10 @@
 // A run card's effective price (components/shared/timeline-run-card.tsx,
-// ui-jobs 1013): the dollar debt an adverse run cleared divided by the
-// collateral it took. Drawn only where the run took one collateral asset
-// against one debt, and never where the family turns it off (Compound V2's
-// and V3's liquidations). A debt is in dollars where the app's off-par rule
-// takes its face for $1 (`isDollarStable`). Pure, so the tests read the words the card prints.
+// ui-jobs 1013): the debt an adverse run cleared divided by the collateral it
+// took. Drawn only where the run took one collateral asset against one debt,
+// and never where the family turns it off (Compound V2's and V3's
+// liquidations). It is in dollars where the app's off-par rule takes the
+// debt's face for $1 (`isDollarStable`), and in the debt's token on every
+// other. Pure, so the tests read the words the card prints.
 
 import { isDollarStable } from "@/lib/shared/usd-display";
 
@@ -33,15 +34,17 @@ export function runEffectivePrice<L extends RunPriceLeg>(
   if (debts.length !== 1 || colls.length !== 1) return null;
   const [debt] = debts;
   const [coll] = colls;
-  if (!(coll.value > 0) || !isDollarStable(debt.symbol)) return null;
+  if (!(coll.value > 0)) return null;
   return { debt, coll, price: debt.value / coll.value };
 }
 
-/** The figure as the line prints it: "$3,120", "$1.23", "$0.0004213". Whole
- *  dollars from $1,000, cents from $1, four figures below. */
-export function runPriceFigure(price: number): string {
+/** The figure as the card and `runPriceWords` print it: "$3,120", "$1.23" or
+ *  "$0.0004213" on a dollar debt, "3,000 fxUSD" on any other. Whole units from
+ *  1,000, two decimals from 1, four figures below. */
+export function runPriceFigure(p: { price: number; debt: Pick<RunPriceLeg, "symbol"> }): string {
+  const { price } = p;
   // The band is the rounded figure's, so none prints as the next one's: four
-  // figures round to a dollar from 0.99995.
+  // figures round to 1 from 0.99995.
   const cents = Math.round(price * 100) / 100;
   const digits =
     cents >= 1000
@@ -49,10 +52,11 @@ export function runPriceFigure(price: number): string {
       : price >= 0.99995
         ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
         : { maximumSignificantDigits: 4 };
-  return `$${price.toLocaleString("en-US", digits)}`;
+  const figure = price.toLocaleString("en-US", digits);
+  return isDollarStable(p.debt.symbol) ? `$${figure}` : `${figure} ${p.debt.symbol}`;
 }
 
 /** The whole line: "The debt cleared at an effective $3,120 per WETH." */
-export function runPriceWords(p: { price: number; coll: RunPriceLeg }): string {
-  return `${RUN_PRICE_WORDS.price} ${runPriceFigure(p.price)} ${RUN_PRICE_WORDS.per} ${p.coll.symbol}.`;
+export function runPriceWords(p: { price: number; debt: RunPriceLeg; coll: RunPriceLeg }): string {
+  return `${RUN_PRICE_WORDS.price} ${runPriceFigure(p)} ${RUN_PRICE_WORDS.per} ${p.coll.symbol}.`;
 }

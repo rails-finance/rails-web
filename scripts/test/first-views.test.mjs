@@ -214,6 +214,17 @@ test("Aave V3 and SparkLend: a debt with no collateral left says so, by the live
     has(`${state}BareUnread`, "not read");
     assert.match(got[`${state}BareUnread`].text, / holds [\d. ]*6\.86 DAI of debt\./);
     has(`${state}AheadPast`, "liquidatable now");
+    // Under None the dropdown keeps the supply that is not collateral, and
+    // none of the index's collateral or its total.
+    const [coll] = got[`${state}BareParts`];
+    assert.equal(coll.count, 1);
+    assert.equal(coll.breakdown, false);
+    assert.equal(coll.lead, "None");
+    assert.deepEqual(
+      coll.besides.map(([id]) => id),
+      ["not-collateral"],
+    );
+    assert.doesNotMatch(coll.besides[0][1], /WETH|wstETH|37,200/);
   }
 });
 

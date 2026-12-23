@@ -714,6 +714,9 @@ export function useAaveV3CardSlots({
   // An account none of whose supplies back borrowing heads them "Supplied",
   // with the not-collateral tip, and draws no stat row for them (ui-jobs 806).
   const othersHead = collSupplies.length === 0 && otherSupplies.length > 0;
+  // The live read finds a debt and no collateral: its head says None, since
+  // the index's balances can trail the read.
+  const bare = hfRead && noCollateralLeft(chain);
   const heads = [
     othersHead
       ? {
@@ -729,16 +732,24 @@ export function useAaveV3CardSlots({
           ),
           labelTip: detail ? NOT_COLLATERAL_TIP : undefined,
         }
-      : sideHead(
-          "collateral",
-          CARD_VOCAB.collateral,
-          collSupplies,
-          suppliesSplit.shown,
-          collUsd,
-          collPending,
-          "Collateral",
-          "supply",
-        ),
+      : bare
+        ? {
+            id: "collateral",
+            label: CARD_VOCAB.collateral,
+            labelTip: detail ? sideTip("supply") : undefined,
+            tier: "amount" as const,
+            value: "None",
+          }
+        : sideHead(
+            "collateral",
+            CARD_VOCAB.collateral,
+            collSupplies,
+            suppliesSplit.shown,
+            collUsd,
+            collPending,
+            "Collateral",
+            "supply",
+          ),
     sideHead("debt", CARD_VOCAB.debt, v.borrows, borrowsSplit.shown, debtUsd, debtPending, "Borrowed", "debt"),
     ...(hfHead ? [hfHead] : []),
   ];
@@ -746,7 +757,6 @@ export function useAaveV3CardSlots({
   // No Borrowing or Supply only tag (270): the figures say which it is. A
   // health factor below 1, with collateral to take, is the one live state the
   // tag names.
-  const bare = hfRead && noCollateralLeft(chain);
   const status: PositionCardStatus | null =
     v.status === "unread"
       ? { word: "Not loaded", tone: "muted" }
@@ -1087,7 +1097,7 @@ export function useAaveV3CardSlots({
   // Each side's reserves open under its headline (the chevron by the icons);
   // the panel keeps the additive values.
   const withRows = heads.map((h) =>
-    h.id === "collateral" && collSupplies.length > 1
+    h.id === "collateral" && !bare && collSupplies.length > 1
       ? { ...h, breakdown: reserveBreakdown("supply", suppliesSplit) }
       : h.id === "debt" && v.borrows.length > 1
         ? { ...h, breakdown: reserveBreakdown("debt", borrowsSplit) }

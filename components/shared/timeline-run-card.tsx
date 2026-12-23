@@ -545,7 +545,7 @@ export function TimelineRunCard({
       <>
         {W.price}{" "}
         <Prov value={String(priced.price)} info={priceProv(priced.debt, priced.coll, count, memberPlural, fullNum)}>
-          {bold(runPriceFigure(priced.price))}
+          {bold(runPriceFigure(priced))}
         </Prov>{" "}
         {W.per} {priced.coll.symbol}.
       </>,

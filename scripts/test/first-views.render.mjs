@@ -1273,6 +1273,9 @@ const severalProps = {
   surface: "detail",
   exports: null,
 };
+// The index still lists the supplies a full seizure took.
+const BEHIND = { healthFactor: 0 };
+const bareChain = { ...sparkChain, ...POOL_NO_COLLATERAL };
 // One collateral and a supply that backs no borrowing.
 const oneCollProps = (extra) => ({
   v: sparkView({
@@ -1675,6 +1678,17 @@ process.stdout.write(
     }),
     v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
+    sparkBareParts: familyParts(useSparkCardSlots, {
+      ...severalProps,
+      v: { ...severalProps.v, ...BEHIND },
+      chain: bareChain,
+    }),
+    aaveBareParts: familyParts(useAaveV3CardSlots, {
+      ...severalProps,
+      v: { ...severalProps.v, ...BEHIND, market: "core" },
+      receipts: true,
+      chain: bareChain,
+    }),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
     sparkTrailing,

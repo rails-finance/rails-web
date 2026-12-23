@@ -434,6 +434,10 @@ export function useSparkCardSlots({
         ? { word: "Closed", tone: "muted" }
         : null;
 
+  // The live read finds a debt and no collateral: its head says None, since
+  // the index's balances can trail the read.
+  const bare = !ended && !v.chainHfStale && noCollateralLeft(chain);
+
   let heads: PositionCardHead[];
   let outcome: PositionCardOutcome | undefined;
   if (ended) {
@@ -590,10 +594,18 @@ export function useSparkCardSlots({
     heads = [
       suppliedOnly
         ? side("collateral", otherSupplies, othersRanked, otherUsd, { label: "Supplied", tip: NOT_COLLATERAL_TIP })
-        : side("collateral", collSupplies, suppliesRanked, collUsd, {
-            label: CARD_VOCAB.collateral,
-            tip: COLLATERAL_TIP,
-          }),
+        : bare
+          ? {
+              id: "collateral",
+              label: CARD_VOCAB.collateral,
+              labelTip: detail ? COLLATERAL_TIP : undefined,
+              tier: "amount" as const,
+              value: "None",
+            }
+          : side("collateral", collSupplies, suppliesRanked, collUsd, {
+              label: CARD_VOCAB.collateral,
+              tip: COLLATERAL_TIP,
+            }),
       side("debt", v.borrows, borrowsRanked, debtUsd, { label: CARD_VOCAB.debt, tip: DEBT_TIP }),
     ];
     // The live health factor: the position page's chain read. Absent on every
@@ -667,7 +679,7 @@ export function useSparkCardSlots({
     dust: lines.control ?? undefined,
   });
   const headsWithRows = heads.map((h) =>
-    h.id === "collateral" && collUsd != null && v.supplies.length > 1
+    h.id === "collateral" && !bare && collUsd != null && v.supplies.length > 1
       ? { ...h, breakdown: breakdownOf(supplyLines, "supply") }
       : h.id === "debt" && debtUsd != null && v.borrows.length > 1
         ? { ...h, breakdown: breakdownOf(debtLines, "debt") }
@@ -753,7 +765,6 @@ export function useSparkCardSlots({
   }
   const borrowInterest = interestRow("debt", captions?.debtInterestUsd, captions?.debtInterestSince);
   if (borrowInterest) right.push(borrowInterest);
-  const bare = !v.chainHfStale && noCollateralLeft(chain);
   if (chain && chain.totalDebtUsd > 0 && (chain.totalCollateralUsd > 0 || bare)) {
     right.push({
       id: "room-to-borrow",
