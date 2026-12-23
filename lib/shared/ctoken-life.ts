@@ -79,7 +79,7 @@ export function lifeTotals(
   return { paid: total(keys.paid), earned: total(keys.earned), seized: total(keys.seized) };
 }
 
-/** Whether the account's borrowing ended in a liquidation; false until the
+/** Whether the account's borrowing ended in a liquidation; false while the
  *  whole history is read. */
 export const ctokenEndedInLiquidation = ({ read, replay }: CTokenFlows): boolean =>
   read === "done" &&
