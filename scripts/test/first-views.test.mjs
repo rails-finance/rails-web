@@ -118,6 +118,7 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\b4\.08%/);
   has("morphoLive", "a liquidator takes a 1.68% bonus in collateral");
   has("morphoLive", "Liquidates on a drop of");
+  has("morphoNearLine", "can be liquidated. 4.8%");
 });
 
 const LTV_LINE = "Borrowing stands at";
@@ -260,6 +261,7 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerLive", "Collateral ratio");
   has("makerLive", "Stability fee");
   has("makerLive", "Liquidates at");
+  has("makerLive", "before liquidation. $1,485.00");
   // The debt is art × the Vat's rate, which holds the fee up to the ilk's last drip.
   has("makerLive", "plus the stability fee up to the last update of ETH-A's rate");
 });

@@ -28,7 +28,7 @@ import {
   makerVaultCollateralUsd,
 } from "@/lib/makerdao/usd-receipt";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
+import { usdPrice } from "@/lib/makerdao/price-format";
 import type { MakerVaultView } from "./makerdao-vault-card";
 import { stampServerRead } from "@/lib/shared/server-head-read";
 
@@ -146,7 +146,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
             v.readBy,
           )}
         >
-          {formatLiquidationPrice(liq.price)}
+          {usdPrice(liq.price)}
         </Prov>
       ),
       tip: `The ${v.collateralSymbol} price at which the vault crosses the Vat's safety line: its debt times the minimum ratio, divided by its collateral. Below it the vault can be liquidated.${fall ? ` ${capped ? "Maker's capped price" : "The price"} can fall ${fall} before liquidation.` : ""}`,

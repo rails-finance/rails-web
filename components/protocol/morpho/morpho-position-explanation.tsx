@@ -35,6 +35,7 @@ import type { MorphoPositionView } from "./morpho-position-card";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
 import { liquidationNext, pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
+import { fallText } from "./morpho-sheet";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -145,7 +146,8 @@ export function MorphoPositionExplanation({
   const hasDebt = chain.currentDebt > 0;
   const hasColl = chain.collateral > 0;
   const hf = chain.healthFactor;
-  const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
+  // Under 0.05% the fall would print as 0.0%.
+  const drop = hf != null && 1 - 1 / hf >= 0.0005 ? fallText(1 - 1 / hf) : null;
   const loan = chain.loanSymbol;
   const coll = chain.collateralSymbol;
 
@@ -194,8 +196,8 @@ export function MorphoPositionExplanation({
     const health =
       hf < 1
         ? positionNodes("health_below", { hf: hf.toFixed(2) })
-        : dropPct != null && dropPct > 0
-          ? positionNodes("health_drop", { hf: hf.toFixed(2), coll_symbol: coll, drop: <H>{dropPct}%</H> })
+        : drop != null
+          ? positionNodes("health_drop", { hf: hf.toFixed(2), coll_symbol: coll, drop: <H>{drop}</H> })
           : null;
     if (health) bullets.push(bulletOf("risk", "health", health));
   }

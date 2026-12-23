@@ -1904,6 +1904,8 @@ process.stdout.write(
       { openedAt: T0 - 86400 * 214 },
     ),
     morphoLive: morpho(morphoView(), morphoLive),
+    // A 4.76% fall to the line: one place under 10%, as the event card states it.
+    morphoNearLine: morpho(morphoView(), { ...morphoLive, healthFactor: 1.05 }),
     morphoNoDebt: morpho(morphoView({ borrowed: 0, borrowSharesRaw: "0", currentDebt: null }), {
       ...morphoLive,
       borrowSharesRaw: "0",

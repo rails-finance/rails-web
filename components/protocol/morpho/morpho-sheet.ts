@@ -79,7 +79,7 @@ const exact = (s: string) => (s.startsWith("-") ? `−${s.slice(1)}` : `+${s}`);
 const headExact = (s: string) => chainTruthDeltaValue(Number(s) || 0, false, s);
 const pctText = (f: number) => `${(f * 100).toFixed(1)}%`;
 /** A fall as a percent: one place under 10%, whole above, ">99%" short of all. */
-const fallText = (f: number) => {
+export const fallText = (f: number) => {
   const p = f * 100;
   if (p >= 99.5) return ">99%";
   return `${p < 10 ? p.toFixed(1) : Math.round(p).toString()}%`;
