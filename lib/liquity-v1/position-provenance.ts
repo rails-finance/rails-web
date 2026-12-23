@@ -132,10 +132,66 @@ export function ratioConstantProv(what: string, getter: string): Provenance {
   };
 }
 
+/** The figure a sentence on a liquidated Trove's owner prints: the LUSD
+ *  received, repaid, kept, or repaid beyond what was received. */
+export type OwnerFigure = "received" | "repaid" | "kept" | "extra";
+
+const OWNER_FIGURE: Record<OwnerFigure, { summary: string; formula: string }> = {
+  received: {
+    summary: "LUSD received. The LUSD the Trove's opening and borrows minted to its owner.",
+    formula: "Σ LUSD minted to the owner",
+  },
+  repaid: { summary: "LUSD repaid. The LUSD repaid to the Trove over its life.", formula: "Σ LUSD repaid" },
+  kept: {
+    summary: "LUSD kept. The LUSD the Trove's opening and borrows minted to its owner, less the LUSD repaid to it.",
+    formula: "LUSD received − LUSD repaid",
+  },
+  extra: {
+    summary:
+      "LUSD repaid beyond what was received. The LUSD repaid to the Trove, less the LUSD its opening and borrows minted to its owner.",
+    formula: "LUSD repaid − LUSD received",
+  },
+};
+
+export const ownerKeptProv = (what: OwnerFigure, received: string, repaid: string): Provenance => ({
+  kind: "derived",
+  via: "added up across the Trove's events",
+  ...OWNER_FIGURE[what],
+  inputs: [
+    ...(what === "repaid"
+      ? []
+      : [
+          {
+            label: "LUSD received",
+            value: received,
+            kind: "chain" as const,
+            pclass: "indexed" as const,
+            note: "LUSD Transfer logs",
+          },
+        ]),
+    ...(what === "received"
+      ? []
+      : [
+          {
+            label: "LUSD repaid",
+            value: repaid,
+            kind: "chain" as const,
+            pclass: "indexed" as const,
+            note: "TroveUpdated",
+          },
+        ]),
+  ],
+});
+
 /** The ETH price at which this Trove's ratio hits the 110% minimum — the
  *  liquidation equation rearranged for price: debt × MCR ÷ collateral, every
  *  input a chain read at the same block. */
-export function liquidationPriceProv(ops?: { debt?: number; coll?: number }): Provenance {
+export function liquidationPriceProv(ops?: {
+  debt?: number;
+  coll?: number;
+  /** How far the price can fall to it, as the figure's tip states it. */
+  fall?: { price: string; drop: string; stale: boolean };
+}): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -161,6 +217,25 @@ export function liquidationPriceProv(ops?: { debt?: number; coll?: number }): Pr
         note: "getEntireDebtAndColl @ head",
       },
       { label: "MCR", value: "1.10", kind: "chain", pclass: "state", note: "TroveManager.MCR constant" },
+      ...(ops?.fall
+        ? [
+            {
+              label: "ETH price",
+              value: ops.fall.price,
+              kind: "chain" as const,
+              pclass: "oracle" as const,
+              note: ops.fall.stale
+                ? "PriceFeed.lastGoodPrice, the last fetchPrice result @ head"
+                : "PriceFeed.fetchPrice @ head",
+            },
+            {
+              label: "1 − liquidation price ÷ ETH price",
+              value: ops.fall.drop,
+              kind: "derived" as const,
+              step: true as const,
+            },
+          ]
+        : []),
     ],
   };
 }
@@ -185,16 +260,16 @@ export function borrowHeadroomProv(threshold: string): Provenance {
   };
 }
 
-/** A system-wide state read — the total collateral ratio, the recovery-mode
- *  flag, or the open-trove count. */
-export function systemStateProv(what: string, call: string): Provenance {
+/** The system's total collateral ratio at the live read's block. */
+export function totalRatioProv(): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
-    summary: `${what} — read from the TroveManager at the latest block (${call}). System-wide protocol state, not this Trove's own.`,
+    summary:
+      "Total collateral ratio — read from the TroveManager at the latest block (getTCR(price)). System-wide protocol state, not this Trove's own.",
     contract: TROVE_MANAGER,
-    via: `${CHAIN_VIA} · TroveManager.${call} @ head`,
+    via: `${CHAIN_VIA} · TroveManager.getTCR(price) @ head`,
   };
 }
 

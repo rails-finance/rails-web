@@ -59,12 +59,14 @@ import type { PositionRead } from "@/lib/shared/position-read";
 import { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { useDebtInFront } from "@/hooks/useDebtInFront";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
+import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
 import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bullet";
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";
 import { useLiquityV2BranchCcr } from "@/hooks/useLiquityV2BranchCcr";
 import { BranchCcrNotice } from "@/components/protocol/liquity/branch-ccr-notice";
 import { normalizeCcrBranch } from "@/lib/liquity-v2/branch-ccr";
+import { liquityV2Redistribution } from "@/lib/liquity-v2/redistribution";
 import { useWalletContext } from "@/components/nav/wallet-context";
 
 import { fetchTroveTimeline } from "@/lib/api/fetch-timeline";
@@ -379,23 +381,32 @@ export default function TroveView({
   // The branch below its CCR (ui-jobs 747), on an open Trove of a branch not shut down.
   const branchCcr = useLiquityV2BranchCcr(troveData?.status === "open");
   const ccrBranch = normalizeCcrBranch(collateralType);
-  const branchNotice =
-    troveData?.status === "open" && shutdown == null && ccrBranch ? (
-      <BranchCcrNotice
-        state={branchCcr[ccrBranch]}
-        anatomy="C23·liquity"
-        trove={{
-          id: troveId,
-          delegated: troveData.batch.isMember,
-          // The page's "open" takes in dormant (zombie) Troves; the notice gives them their own line.
-          isZombie: troveData.isZombie,
-          // getLatestTroveData's entire collateral and debt, what closeTrove takes out (ui-jobs 858).
-          figures: liveState ? { collRaw: liveState.collateral.entireRaw, debtRaw: liveState.debt.entireRaw } : null,
-        }}
+  const noticeSymbol = troveData?.collateralType ?? collateralType;
+  const branchNotice = (
+    <>
+      {troveData?.status === "open" && shutdown == null && ccrBranch && (
+        <BranchCcrNotice
+          state={branchCcr[ccrBranch]}
+          anatomy="C23·liquity"
+          trove={{
+            id: troveId,
+            delegated: troveData.batch.isMember,
+            // The page's "open" takes in dormant (zombie) Troves; the notice gives them their own line.
+            isZombie: troveData.isZombie,
+            // getLatestTroveData's entire collateral and debt, what closeTrove takes out.
+            figures: liveState ? { collRaw: liveState.collateral.entireRaw, debtRaw: liveState.debt.entireRaw } : null,
+          }}
+        />
+      )}
+      <PositionNoticeBox
+        said={
+          troveData?.status === "open" && liveState
+            ? redistributionWaiting(...liquityV2Redistribution(liveState, noticeSymbol))
+            : surplusWaiting(surplus, noticeSymbol)
+        }
       />
-    ) : (
-      <PositionNoticeBox said={surplusWaiting(surplus, troveData?.collateralType ?? collateralType)} />
-    );
+    </>
+  );
 
   // The claim that paid the surplus out, as its own row (the index has none).
   const claimEvent = useMemo(
@@ -531,6 +542,7 @@ export default function TroveView({
     surplusClaimed: flowSurplusClaimed,
     now: flowsNow,
     daily: flowDaily,
+    history: flowsRead,
     open: flowOpen,
     price: flowPrice,
     liveState,

@@ -29,7 +29,7 @@ import {
   type SheetStat,
 } from "@/components/shared/event-sheet";
 import { useContext } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
@@ -328,11 +328,14 @@ export function useCompoundV2Sheet({
 }): EventSheet | null | undefined {
   const focus = useFlowFocus();
   const data = useContext(CTokenLedgerContext);
+  const pending = useFlowModelPending();
   if (!focus || !data) return undefined;
   const model = focus.model;
   const state = model ? data.states?.get(eventId) : undefined;
-  if (!model || !data.states) return null;
-  if (!state) return undefined;
+  // The skeleton while the model is on its way; the cells once the read has
+  // ended without it.
+  if (pending) return null;
+  if (!model || !data.states || !state) return undefined;
 
   const market = COMPOUND_V2_MARKET_BY_KEY[ctx.market];
   const coords: CompoundV2Coords = {

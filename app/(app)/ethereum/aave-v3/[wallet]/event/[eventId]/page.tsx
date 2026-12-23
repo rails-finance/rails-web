@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { asV3Market } from "@/lib/aave-v3/asset-catalog";
+import { aaveV3PageFixturePath, readAaveV3PageFixture } from "@/lib/aave-v3/position-page-fixture";
 import { loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
@@ -36,11 +37,19 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // back to the generic metadata rather than being read out of a member list
   // this segment would have to fetch to see.
   const grouped = servedFoldersFromParam(sp.folders);
-  const tail = await loadAaveV3PositionTail(wallet, market, grouped);
-  const event = tail.events?.find((e) => e.id === decoded) ?? null;
+  // A fixture page reads nothing live, for its title either.
+  const file = aaveV3PageFixturePath(
+    Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture,
+    process.env,
+    process.cwd(),
+  );
+  const tail = file
+    ? await readAaveV3PageFixture(file, wallet, market)
+    : await loadAaveV3PositionTail(wallet, market, grouped);
+  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   // The rows of the event's transaction: a liquidation's fee transfer names
   // itself from them, as the card's h1 does.
-  const siblings = event ? tail.events?.filter((e) => e.txHash === event.txHash && isAaveV3Event(e)) : undefined;
+  const siblings = event ? tail?.events?.filter((e) => e.txHash === event.txHash && isAaveV3Event(e)) : undefined;
   return eventMetadata({
     session: "aave-v3",
     subject: wallet,

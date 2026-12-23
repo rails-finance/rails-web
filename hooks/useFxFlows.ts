@@ -246,7 +246,6 @@ export function useFxFlows(p: FxFlowsInput): {
     () => withChanges(healthTimeline, changes, ratioLogUnavailable),
     [healthTimeline, changes, ratioLogUnavailable],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed);
   const facts = useMemo<FxFlowsNoteFacts | null>(() => {
     if (!replay) return null;
     const r = replay.replayed;
@@ -274,5 +273,6 @@ export function useFxFlows(p: FxFlowsInput): {
           : !result.ok || timeline == null
             ? "failed"
             : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed, read);
   return { timeline: changed, read, focus, facts };
 }

@@ -12,7 +12,7 @@
 // collateral, so the pETH the wallet sent and got back adds up beside it.
 
 import { useMemo, type ReactNode } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
 import {
   DayCloseNote,
@@ -163,8 +163,9 @@ export function PolarisLedgerProvider({
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const has = flowRow && !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
-  // The flows model has not landed: the cells stand as placeholder rows.
-  const pending = flowRow && !!focus && !focus.model;
+  // The flows model is on its way: the cells stand as placeholder rows. Once
+  // the read ends without one, they draw without ledgers.
+  const pending = useFlowModelPending() && flowRow;
   const src: EventLedgerSource | null = useMemo(
     () =>
       pending

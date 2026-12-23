@@ -380,7 +380,6 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     [healthTimeline, changes, changesUnavailable],
   );
   const focusEvents = useMemo(() => (replay ? compoundFocusEvents(replay) : []), [replay]);
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo(
     () => (replay ? compoundFlowFacts(replay, dailyPrices ? "store" : "carried") : null),
     [replay, dailyPrices],
@@ -391,5 +390,6 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
       : now == null || (source != null && priced == null) || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return { timeline, read, focus, facts, replay };
 }

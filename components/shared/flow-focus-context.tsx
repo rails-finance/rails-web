@@ -16,6 +16,7 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { buildFlowModel, type FlowModel, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { AssetMark } from "@/lib/shared/asset-mark";
 import { flowsPatch } from "@/lib/shared/timeline-dates";
+import { flowModelStanding, type FlowsRead } from "@/lib/shared/flows-read";
 import {
   createFlowFocusStore,
   type FlowFocusState,
@@ -29,12 +30,24 @@ export interface FlowFocusValue {
   model: FlowModel | null;
   /** The page's events as the flow lines read them, ascending. */
   events: FocusEvent[];
+  /** Where the read behind `model` stands, which ends the cards' wait when it
+   *  ends without a model (`flowModelStanding`). Unset, the cards wait until
+   *  the model lands. */
+  read?: FlowsRead;
 }
 
 export const FlowFocusContext = createContext<FlowFocusValue | null>(null);
 
 export function useFlowFocus(): FlowFocusValue | null {
   return useContext(FlowFocusContext);
+}
+
+/** The page's flow model is on its way: a card's ledger cells stand as
+ *  placeholder rows. False without a provider, and once the read has ended,
+ *  with a model or without. */
+export function useFlowModelPending(): boolean {
+  const focus = useFlowFocus();
+  return focus != null && flowModelStanding(focus) === "waiting";
 }
 
 /** An asset's mark on the flows and timeline surfaces (AssetMark): its
@@ -61,7 +74,7 @@ export function useFlowFocusState<T>(select: (s: FlowFocusState) => T): T {
 /** A page's side of it, in two steps because the timeline's hook comes
  *  before the flow model on a page: `useFlowFocusRoot` (the store and the
  *  page's events), then `useFlowFocusValue` (the context value, once the day
- *  rows are in hand). */
+ *  rows are in hand, with where their read stands). */
 export interface FlowFocusRoot {
   store: FlowFocusStore;
   events: FocusEvent[];
@@ -72,10 +85,14 @@ export function useFlowFocusRoot(events: FocusEvent[]): FlowFocusRoot {
   return useMemo(() => ({ store, events }), [store, events]);
 }
 
-export function useFlowFocusValue(root: FlowFocusRoot, timeline: FlowTimeline | null): FlowFocusValue {
+export function useFlowFocusValue(
+  root: FlowFocusRoot,
+  timeline: FlowTimeline | null,
+  read?: FlowsRead,
+): FlowFocusValue {
   const model = useMemo(() => (timeline ? buildFlowModel(timeline) : null), [timeline]);
   const { store, events } = root;
-  return useMemo<FlowFocusValue>(() => ({ store, model, events }), [store, model, events]);
+  return useMemo<FlowFocusValue>(() => ({ store, model, events, read }), [store, model, events, read]);
 }
 
 /** The page's flow-focus store, for a page whose focus value stands only once
