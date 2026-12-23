@@ -86,6 +86,8 @@ export interface RawV3WalletRow {
    *  account changed after the hourly refresh. */
   latestEventBlock?: number | null;
   lastTxHash: string | null;
+  supplyUsd?: number | null;
+  debtUsd?: number | null;
   txCount: number;
   liquidationCount: number;
   lastLiquidationAt: number | null;
@@ -133,6 +135,8 @@ function dominant(cs: Candidate[]): Candidate | null {
 export async function buildAaveV3PositionRows(
   raw: RawV3WalletRow[],
   deployment: AaveV3ListingDeployment = ETHEREUM_DEPLOYMENT,
+  /** No oracle price or collateral split is read (the listing's table). */
+  amountsOnly = false,
 ): Promise<AaveV3PositionRow[]> {
   // One cached multicall over every referenced reserve address — including the
   // peak reserves (a closed account's only reserves live there), so their symbols
@@ -162,11 +166,11 @@ export async function buildAaveV3PositionRows(
   }
   const [oraclePrices, notCollateral] = await Promise.all([
     resolveAaveOraclePrices(
-      [...assetsByOracle].map(([oracle, assets]) => ({ oracle, assets: [...assets] })),
+      (amountsOnly ? [] : [...assetsByOracle]).map(([oracle, assets]) => ({ oracle, assets: [...assets] })),
       deployment.chainId,
     ),
     readAaveV3NotCollateral(
-      raw.map((w) => ({
+      (amountsOnly ? [] : raw).map((w) => ({
         wallet: w.wallet,
         pool: poolOf(w.market ?? "core"),
         supplied: w.reserves.filter((r) => bigintOf(r.supplyBalanceRaw) > ZERO).map((r) => r.reserve),
@@ -181,7 +185,7 @@ export async function buildAaveV3PositionRows(
   // its own market pool. Fire-and-forget, never on the production request path.
   sanityCheckAaveBalances(
     "aave-v3-positions",
-    raw.flatMap((w) =>
+    (amountsOnly ? [] : raw).flatMap((w) =>
       w.reserves.map((r) => ({
         pool: poolOf(w.market ?? "core"),
         wallet: w.wallet,
@@ -315,6 +319,8 @@ export async function buildAaveV3PositionRows(
       lastLiquidationAt: w.lastLiquidationAt,
       txCount: w.txCount,
       ensName: null,
+      supplyUsd: w.supplyUsd ?? null,
+      debtUsd: w.debtUsd ?? null,
       chainBlock: w.chainBlock ?? null,
       chainReadAt: w.chainReadAt ?? null,
       reserves: cleanReserves,

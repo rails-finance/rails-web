@@ -346,7 +346,7 @@ const SHOTS = [
     },
   },
   { name: "trove-timeline", path: TROVE, widths: [1280, 390], codes: ["L", "T"], crop: ["L1"], cropBelow: 640 },
-  { name: "listing", path: "/ethereum/aave-v3", widths: [1280, 390], codes: ["H", "N", "C"], cropTop: 900 },
+  { name: "listing", path: "/ethereum/aave-v3", widths: [1280, 390], codes: ["H", "N", "D"], cropTop: 900 },
   { name: "listing-foot", path: "/ethereum/aave-v3", widths: [1280], codes: ["N3", "H8"], crop: ["N3", "H8"] },
   { name: "info", path: "/ethereum/liquity-v2/info", widths: [1280, 390], codes: ["H", "I"], cropTop: 760 },
   { name: "home", path: "/", widths: [1280, 390], codes: ["S", "H"], full: true },
@@ -531,7 +531,11 @@ async function shoot() {
       await page.goto(BASE + path, { waitUntil: "networkidle", timeout: 180000 }).catch(() => {});
       await page.addStyleTag({ content: "nextjs-portal{display:none!important} *{caret-color:transparent!important}" });
       // The page's three sections, or the listing's rows, are what "loaded" means.
-      await seen(page, [sel("P3"), sel("N2"), sel("I1"), sel("S1"), sel("F15")].join(", "), 120000);
+      await seen(
+        page,
+        [sel("P3"), sel("N2"), sel("I1"), sel("S1"), sel("F15"), "[data-position-row]"].join(", "),
+        120000,
+      );
       if (path.includes("/aave-v3/0x") || path.includes("/trove/")) await seen(page, sel("F4"), 60000);
       await page.waitForTimeout(1500);
       try {

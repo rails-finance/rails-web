@@ -58,3 +58,6 @@ export function aaveV3StatusBuckets(f: AaveV3VisibilityInput): string[] | undefi
 export function aaveV3CountLine(f: AaveV3VisibilityInput): { noun: string } {
   return { noun: statusNoun(statusChoice(f), "positions") };
 }
+
+/** Said on a row whose position moved after the refresh its amounts are from. */
+export const AAVE_V3_CHANGED_SINCE_REFRESH = "changed since the refresh";
