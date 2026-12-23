@@ -1,6 +1,6 @@
 // Compound V2 prose: the typed loader for content/compound-v2/event-prose.yaml,
 // the one file that holds every string a Compound V2 event's explanation, the
-// position card's explanation and the "?" modals print. The logic that picks a
+// account notice and the "?" modals print. The logic that picks a
 // template and variant and fills the figures is lib/compound-v2/event-prose.ts;
 // the engine is lib/shared/event-prose/engine.ts. A string written here is a
 // string the prose writer cannot see (`pnpm check:prose` fails on one).
@@ -23,11 +23,7 @@ export type CompoundV2L5Key =
   | "seize_out"
   | "seize_in"
   | "seize_burn"
-  | "fallback"
-  | "position_borrowing"
-  | "position_supply"
-  | "position_closed"
-  | "position_liquidated";
+  | "fallback";
 
 /** The file's sections beyond the ones every family has. */
 interface CompoundV2ProseFile extends ProseFile<CompoundV2L5Key> {
@@ -73,22 +69,7 @@ export function positionText(id: string): string {
   return POSITION.text(id);
 }
 
-/** A position_words string with each {name} printed as given. */
-export function positionWords(id: string, values: Record<string, string | number> = {}): string {
-  return POSITION.fill(id, values);
-}
-
 /** A "?" modal from the file. */
 export function compoundV2Modal(key: CompoundV2L5Key, form: string[] = []): LearnMoreContent {
   return PROSE.modal(FILE.L5[key], form);
-}
-
-/** The position card's "?": by how the account stands. */
-export function compoundV2PositionModal(opts: {
-  status: "open" | "closed" | "liquidated";
-  hasDebt?: boolean;
-}): LearnMoreContent {
-  if (opts.status === "liquidated") return compoundV2Modal("position_liquidated");
-  if (opts.status === "closed") return compoundV2Modal("position_closed");
-  return compoundV2Modal(opts.hasDebt ? "position_borrowing" : "position_supply");
 }

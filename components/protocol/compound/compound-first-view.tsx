@@ -14,7 +14,7 @@ import {
   useCompoundCardSlots,
   type CompoundPositionView,
 } from "@/components/protocol/compound/compound-position-card";
-import { joinCompoundSymbols } from "@/components/protocol/compound/compound-account-notice";
+import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import {
   cardFirstViewSlots,
@@ -88,11 +88,7 @@ const amount = (n: number, sym: string, info: Provenance) => (
  *  headline carries the receipt. Null where its dollars are said. */
 function saidSides(v: CompoundPositionView): Record<string, ReactNode> {
   const say = (legs: { amount: number; symbol: string; decimalsUnread?: true }[], priced: boolean) =>
-    legs.length === 0 || legs.some((l) => l.decimalsUnread) || (legs.length > 1 && priced) ? null : (
-      <span data-prov-exempt="">
-        {joinCompoundSymbols(legs.map((l) => `${formatHeadlineAmount(l.amount, l.symbol)} ${l.symbol}`))}
-      </span>
-    );
+    legs.some((l) => l.decimalsUnread) || (legs.length > 1 && priced) ? null : saidAmounts(legs);
   const base = v.current?.amount ?? v.base.amount;
   const of = (amount: number) => (amount > 0 ? [{ amount, symbol: v.base.symbol }] : []);
   // The peak its headline leads with.

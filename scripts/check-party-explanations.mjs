@@ -328,14 +328,21 @@ for (const proto of protocols) {
   // position pane on it would invent a gap that cannot exist.
   if (hasExternalActor) {
     checks.push(["externalActor", "event", AGENCY_PROSE, "who acted, and on what authority", true, /liquidat/i]);
-    checks.push([
-      "externalActor",
-      "position",
-      AGENCY_PROSE,
-      "whether this position is operated by someone else",
-      true,
-      /liquidat/i,
-    ]);
+    // A family on the shared position page (its position-page.tsx) draws no
+    // position pane: each event says who acted.
+    if (positionPanes.length === 0 && compFiles.includes("position-page.tsx"))
+      console.log(
+        `N/A   ${proto.padEnd(12)} ${"externalActor/position".padEnd(24)} the shared position page draws no pane`,
+      );
+    else
+      checks.push([
+        "externalActor",
+        "position",
+        AGENCY_PROSE,
+        "whether this position is operated by someone else",
+        true,
+        /liquidat/i,
+      ]);
   }
   if (hasParty) {
     const unknown = [...partyPrefixes].filter((p) => !PARTY_ROLES.some((r) => r.prefixes.includes(p)));

@@ -524,20 +524,19 @@ function nowBalances(rp: CTokenFlowReplay, o: CTokenFlowOptions) {
   return out;
 }
 
-/** The account's rows as the Lifetime flows panel's timeline, in USD. Null
- *  with no rows. */
-export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions): FlowTimeline | null {
-  if (rows.length === 0) return null;
-  const rp = ctokenFlowReplay(rows, o);
-  const { replayed } = rp;
-  const used = new Set(replayed.flatMap((r) => r.legs.map((l) => l.bucket)));
+/** The lines the account's chart draws. */
+function bucketsOf(rp: CTokenFlowReplay, vocab: CTokenVocab): FlowBucket[] {
+  const used = new Set(rp.replayed.flatMap((r) => r.legs.map((l) => l.bucket)));
   // The supply and withdraw lines always; the debt's four where the account
   // borrowed; every other line where a row filled it.
   const base = new Set<string>([CT.supplied, CT.withdrawn, CT.earned]);
   if (rp.borrower) for (const k of [CT.borrowed, CT.accrued, CT.repaid]) base.add(k);
-  const buckets = ctokenFlowBuckets(o.vocab).filter((b) => base.has(b.key) || used.has(b.key));
+  return ctokenFlowBuckets(vocab).filter((b) => base.has(b.key) || used.has(b.key));
+}
 
-  const flowEvents: FlowEvent[] = replayed.map((r) => {
+/** Each replayed row as a chart event. */
+function flowRows(rp: CTokenFlowReplay): FlowEvent[] {
+  return rp.replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (ACCRUAL_KEYS.has(l.bucket)) continue;
@@ -573,7 +572,7 @@ export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions):
       block: r.ev.block,
       tick: liq ? "liquidation" : moved.coll && moved.debt ? "both" : moved.debt ? "debt" : "collateral",
       // Each leg the amount × the price as shown, to the cent.
-      legs: r.legs.map((l) => ctokenLeg(o.vocab.brand, r, l)),
+      legs: r.legs.map((l) => ctokenLeg(rp.brand, r, l)),
       tx: r.ev.tx,
       countsTx: !liq && r.ev.byOwner !== false,
       ...(!liq && r.ev.byOwner === false ? { byOther: true } : {}),
@@ -581,6 +580,38 @@ export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions):
       prices: r.ownPrice && r.price > 0 ? [{ asset: m, usd: r.price }] : [],
     };
   });
+}
+
+/** The strip's marks for the rows a filter leaves: the whole history's lines,
+ *  with the days, their legs and the count from those rows alone. Null when
+ *  none is left. */
+export function ctokenFlowMarks(
+  rp: CTokenFlowReplay,
+  o: Pick<CTokenFlowOptions, "vocab">,
+  only: ReadonlySet<string>,
+): FlowTimeline | null {
+  const left = flowRows(rp).filter((r) => only.has(r.id));
+  if (left.length === 0) return null;
+  const buckets = bucketsOf(rp, o.vocab);
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: left.length,
+  };
+}
+
+/** The account's rows as the Lifetime flows panel's timeline, in USD. Null
+ *  with no rows. */
+export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions): FlowTimeline | null {
+  if (rows.length === 0) return null;
+  const rp = ctokenFlowReplay(rows, o);
+  const { replayed } = rp;
+  const buckets = bucketsOf(rp, o.vocab);
+  const flowEvents = flowRows(rp);
   const days = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,
