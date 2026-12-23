@@ -85,7 +85,8 @@ test("SparkLend's lives: a row that leaves an empty account empty starts none an
 });
 
 test("Aave V3: a closed account with grouped events counts from its first event's date", () => {
-  has("aaveClosed", "Open for");
+  has("aaveClosed", "First to last event");
+  lacks("aaveClosed", "Open for");
   has("aaveClosed", "7 months");
   has("aaveClosed", "Any time it stood empty in between is included.");
   lacks("aaveClosed", "Times opened");

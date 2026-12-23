@@ -16,7 +16,8 @@ export interface AaveFamilyFirstViewWords {
   openFor: string;
   openForTip: string;
   /** Where only the first and last events' dates are known. */
-  openForDatesTip: string;
+  firstToLast: string;
+  firstToLastTip: string;
   lives: string;
   livesTip: string;
   /** How a closed account's figures stand until its history is read. */
@@ -45,7 +46,8 @@ export function aaveFamilyFirstViewWords(protocol: string, market: string | null
     },
     openFor: "Open for",
     openForTip: "From the account's first event to the event that left it holding nothing, over each time it was open.",
-    openForDatesTip: "From the account's first event to its last. Any time it stood empty in between is included.",
+    firstToLast: "First to last event",
+    firstToLastTip: "From the account's first event to its last. Any time it stood empty in between is included.",
     lives: "Times opened",
     livesTip: "How many times the account was emptied and started again.",
     unread: "The page has not read the account's whole history, so this figure is not shown.",

@@ -1,5 +1,6 @@
-// The open Aave V3 Ethereum card reads the position state around its event's
-// transaction (rails-ops TO-DO-ui-jobs §19, §213) and draws it as the event
+// The selected Aave V3 Ethereum event reads the position state around its
+// transaction (rails-ops TO-DO-ui-jobs §19, §213) and the pane's Figures tab
+// draws it as the event
 // sheet (decision 0042, the `data-sheet-*` hooks): each reserve the
 // transaction moved as an event row on its side, each side's total, the
 // health factor, the LTV and what can still be borrowed; with the breakdown
@@ -40,6 +41,7 @@ import { chromium } from "playwright";
 import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
+import { isSelected, openPaneTab, PANE, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROUTE = "/api/aave-v3/position-state";
@@ -251,8 +253,9 @@ async function readState(fx) {
 // grouped rows. The debt-swap fixture is the second shape.
 const COUNT_LINE = /^(Showing [\d,]+ (rows )?of (at least )?)?[\d,]+ events?$/;
 
-/** Open the wallet's page and the fixture's card; returns the card locator. */
-async function openCard(page, fx) {
+/** Open the wallet's page and page the list to the fixture's row; returns its
+ *  event's id, or null where no row is it. */
+async function findRow(page, fx) {
   await page.goto(`${BASE}/ethereum/aave-v3/${fx.wallet}?market=${fx.market}`, {
     waitUntil: "domcontentloaded",
     timeout: 240000,
@@ -264,38 +267,38 @@ async function openCard(page, fx) {
     .waitFor({ state: "visible", timeout: 240000 });
   // USD shows beside every priced amount, a pegged stablecoin's included
   // (the rule is verify-usd-display.ts).
-  let card = null;
-  for (let i = 0; i < 25 && !card; i++) {
+  let found = null;
+  for (let i = 0; i < 25 && !found; i++) {
     const hits = page.locator(`[data-event-id*="${fx.tx}"]`);
     const n = await hits.count();
-    for (let j = 0; j < n && !card; j++) {
+    for (let j = 0; j < n && !found; j++) {
       const h = hits.nth(j);
       const id = (await h.getAttribute("data-event-id")) ?? "";
       if (fx.idPrefix && !id.startsWith(fx.idPrefix)) continue;
       // The swap kinds read as participles on the head (rails-ops decision
-      // 0045, "Ruled since"): a head that regresses to the old noun finds no card.
+      // 0045, "Ruled since"): a row whose word regresses to the old noun is not found.
       if (
         fx.headText &&
         !(
           (await h
-            .locator('[data-anatomy="T1"]')
+            .locator("[data-pane-title]")
             .first()
             .innerText()
             .catch(() => "")) || ""
         ).includes(fx.headText)
       )
         continue;
-      // By its id: an nth() locator is re-read on each use, and the list
-      // reorders as the page fills.
-      card = page.locator(`[data-event-id="${id}"]`).first();
+      // Its id: an nth() locator is re-read on each use, and the list reorders
+      // as the page fills.
+      found = id;
     }
-    if (card) break;
+    if (found) break;
     const more = page.getByRole("button", { name: /^Show \d+ more$/ });
     if ((await more.count()) === 0) break;
     await more.click();
     await page.waitForTimeout(300);
   }
-  return card;
+  return found;
 }
 
 // The row's own control (the header from 640px): a token chip or the e-mode
@@ -326,12 +329,15 @@ async function openDetail(card) {
   }
 }
 
-async function waitForAnswer(card) {
-  // The answer and the sheet stand under the opened card's Figures tab
-  // (rails-ops TO-DO-ui-jobs 370).
-  await waitOnFigures(card, '[data-position-state="ready"], [data-position-state="unavailable"]', 90000);
-  if (await card.locator('[data-position-state="ready"]').count()) return "ready";
-  if (await card.locator('[data-position-state="unavailable"]').count()) return "unavailable";
+/** The read's outcome in the event's Figures body, once it has one. */
+async function answerIn(body) {
+  await body
+    .locator('[data-position-state="ready"], [data-position-state="unavailable"]')
+    .first()
+    .waitFor({ state: "attached", timeout: 90000 })
+    .catch(() => {});
+  if (await body.locator('[data-position-state="ready"]').count()) return "ready";
+  if (await body.locator('[data-position-state="unavailable"]').count()) return "unavailable";
   return "none";
 }
 
@@ -339,7 +345,7 @@ async function waitForAnswer(card) {
  *  profile menu's switch (ui-jobs 625). A string finds the figure by its text
  *  in `scope`; a locator is the figure (an asset's icon, which carries its
  *  balance's receipt). */
-async function receiptText(page, scope, valueText, card) {
+async function receiptText(page, scope, valueText) {
   return receiptIn(scope, valueText);
 }
 
@@ -403,16 +409,19 @@ for (const fx of FIXTURES) {
     if (r.url().includes(ROUTE)) retried.add(r.url());
   });
   try {
-    const card = await openCard(page, fx);
-    check(`${fx.label}: the card is on the page`, !!card);
-    if (!card) continue;
-    await openDetail(card);
-    const answer = await waitForAnswer(card);
-    check(`${fx.label}: the open card shows its position state`, answer === "ready", answer);
+    const id = await findRow(page, fx);
+    check(`${fx.label}: the event's row is on the page`, !!id);
+    if (!id) continue;
+    const shown = (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
+    check(`${fx.label}: its row is selected and the pane shows Figures`, shown);
+    if (!shown) continue;
+    const body = paneBody(page, "figures", id);
+    const answer = await answerIn(body);
+    check(`${fx.label}: the pane shows the event's position state`, answer === "ready", answer);
     if (answer !== "ready") continue;
-    const sheet = card.locator('[data-anatomy~="T2"] [data-sheet]').first();
+    const sheet = body.locator("[data-sheet]").first();
     const text = (s) => s.innerText().then((t) => t.replace(/\s+/g, " ").trim());
-    check(`${fx.label}: the open card's T2 is the event sheet`, (await sheet.count()) === 1);
+    check(`${fx.label}: the pane's Figures tab draws the event sheet`, (await sheet.count()) === 1);
     if ((await sheet.count()) === 0) continue;
     const sideEl = (side) => sheet.locator(`[data-sheet-side="${side === "supply" ? "collateral" : "debt"}"]`);
     /** A row's figure in one column (`amount` or `usd`), as drawn at 1440. */
@@ -437,10 +446,10 @@ for (const fx of FIXTURES) {
 
     // The breakdown: the Debt side lists every reserve owed after the
     // transaction (a sub-cent one only where the transaction touched it, §52),
-    // and the Limits panel its parameters. The switch stands on the card's tab
-    // strip while Figures is open (decision 0044), so it is found on the card.
-    await card
-      .locator("[data-sheet-switch]")
+    // and the Limits panel its parameters. The switch stands on the pane's
+    // strip while Figures is shown.
+    await page
+      .locator(`${PANE} [data-sheet-switch]`)
       .first()
       .evaluate((el) => el.click())
       .catch(() => {});
@@ -531,14 +540,22 @@ for (const fx of FIXTURES) {
       );
     }
 
-    // No second read: close and reopen, and the answer is drawn from memory.
-    // The page also reads the previous transaction's state and prefetches on
-    // hover, so the rule is per key: this card's transaction asked once, and
-    // no key twice.
-    await toggleCard(card);
-    await page.waitForTimeout(300);
-    await toggleCard(card);
-    const again = await waitForAnswer(card);
+    // No second read: leave the event and come back, and the answer is drawn
+    // from memory. The tab is left first, then the row where the list has
+    // another, so the sheet unmounts either way. The page also reads the
+    // previous transaction's state and prefetches on hover, so the rule is per
+    // key: this event's transaction asked once, and no key twice.
+    const left = await openPaneTab(page, "explanation");
+    const gone = left && (await body.count()) === 0;
+    check(`${fx.label}: with the Explanation tab chosen the Figures body is unmounted`, gone);
+    const others = await page
+      .locator("[data-event-id]:has([data-pane-card])")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-event-id")));
+    const at = others.indexOf(id);
+    const other = others[at + 1] ?? others[at - 1];
+    if (other) await selectRow(page, other);
+    const back = (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
+    const again = back && (await isSelected(page, id)) ? await answerIn(body) : "not reopened";
     const own = asks.filter((u) => u.toLowerCase().includes(`tx=${fx.tx.toLowerCase()}`)).length;
     check(
       `${fx.label}: reopening draws the kept answer without a second request`,
@@ -548,26 +565,24 @@ for (const fx of FIXTURES) {
       `${own} request(s) for this transaction, ${asks.length} in all, ${new Set(asks).size} distinct, ${retried.size} retried after a refusal that can change`,
     );
 
-    // The receipts behind the sheet's figures, on the timeline's opened card:
+    // The receipts behind the sheet's figures, in the pane:
     // the inspector is armed from the profile menu's switch (ui-jobs 625),
     // which does not arm event pages.
     if (fx.deep) {
-      const evCard = card;
-      const sheet = evCard.locator("[data-sheet]").first();
+      const sheet = body.locator("[data-sheet]").first();
       await sheet.waitFor({ timeout: 120000 }).catch(() => {});
-      check(`${fx.label}: the opened card draws the sheet`, (await sheet.count()) === 1);
-      // The event page drew the breakdown with no switch; on the timeline the
-      // card's switch turns it on, so the Debt side lists every asset.
+      check(`${fx.label}: the event reopened draws the sheet`, (await sheet.count()) === 1);
+      // With the breakdown on the Debt side lists every asset.
       if ((await sheet.getAttribute("data-sheet-breakdown").catch(() => null)) === "off")
-        await evCard
-          .locator("[data-sheet-switch]")
+        await page
+          .locator(`${PANE} [data-sheet-switch]`)
           .first()
           .click()
           .catch(() => {});
       const a = state.account;
       const hfRow = sheet.locator('[data-sheet-panel] [data-sheet-row="health-factor"]');
       if (a) {
-        const hfReceipt = await receiptText(page, hfRow, hfLabel(a.after.healthFactor), evCard);
+        const hfReceipt = await receiptText(page, hfRow, hfLabel(a.after.healthFactor));
         check(
           `${fx.label}: the health factor's receipt states collateral × threshold ÷ debt`,
           !!hfReceipt && hfReceipt.includes("collateral × threshold ÷ debt"),
@@ -580,7 +595,6 @@ for (const fx of FIXTURES) {
           page,
           sheet.locator(`[data-sheet-row="asset-${r0.symbol}"] [data-sheet-col="amount"]`),
           amount,
-          evCard,
         );
         check(
           `${fx.label}: an owed balance's receipt states scaled × index accrued to block time`,
@@ -589,8 +603,8 @@ for (const fx of FIXTURES) {
         );
       }
       check(
-        `${fx.label}: the card has no "Untraced input" caution`,
-        !(await evCard.innerText()).includes("Untraced input"),
+        `${fx.label}: the event's figures have no "Untraced input" caution`,
+        !(await body.innerText()).includes("Untraced input"),
       );
     }
   } catch (err) {

@@ -8,8 +8,8 @@
 //
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V2, whose rows have no
-//      menu, the pane's foot, "Open event page" for the row selected); the
+//      menu's "Copy link to event page"; on Liquity V2 and Aave V3, whose rows
+//      have no menu, the pane's foot, "Open event page" for the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
@@ -21,8 +21,8 @@
 //      `cache-control` containing `immutable`. The same route with a
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
-//      its detail open, and `at` gone from `location.search`. On Liquity V2
-//      the row is the one selected and its explanation stands in the pane.
+//      its detail open, and `at` gone from `location.search`. On Liquity V2 and
+//      Aave V3 the row is the one selected and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
 //   6. Check 2 still holds at 390px width.
@@ -518,6 +518,7 @@ const SHEET_SUBJECTS = {
         "transfer_out:0x4d5f47fa6a74757f35c14fd3a6ef8e3c9bc514e8:0x7e796baa18541a2018cb7c06f7079bcea2b9591f0ffd00232bad7cc847c4da2e:28",
       second:
         "withdraw:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x790a10a9b287a9ad6ee5ed4582bcd1dde5a129e7784bd6b412c540683de7ed04:4",
+      pane: true,
     },
     {
       label: "0x9ff6…0de5",
@@ -528,6 +529,7 @@ const SHEET_SUBJECTS = {
       // The account's first event.
       first:
         "supply:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x1e69dafd5a2ca3310edf6fa7f9e39cf48edd998396fdb40063b16935c21ac222:6",
+      pane: true,
     },
   ],
   // ── The families that followed (330's overnight sprint). A flag set false
@@ -1960,6 +1962,8 @@ await verifyServedFolders("aave-v3-folders", {
 await verifyFamily("aave-v3", {
   listingPath: "/ethereum/aave-v3",
   rowHrefRe: /^\/ethereum\/aave-v3\/0x[0-9a-fA-F]{40}/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("aave-v3");
 await verifyFamily("spark", {

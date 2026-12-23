@@ -14,10 +14,11 @@
 // header's chevron after its heading, no ⋮; the first card's chevron in the
 // row's tools, the number in the number column; the opened card's
 // Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
-// row's right end on the Figures tab. Aave V3: the event ⋮ in the header, a
+// row's right end on the Figures tab. SparkLend: the event ⋮ in the header, a
 // press on it opening the menu and leaving the card closed, T6 holding the "?"
 // alone, and the position card's price strip, no card chevron and its
-// liquidation stat.
+// liquidation stat. Aave V3 on Ethereum, whose page has the pane too: a row's
+// word alone, as the Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
 // cluster, after the verb, the amounts and icons that show and any rate pill;
@@ -33,12 +34,12 @@
 // family's sheet builder names (components/protocol/liquity/liquity-cells.tsx
 // and content/liquity-v2/event-prose.yaml; components/protocol/aave-v3/
 // aave-family-sheet.tsx). The sheet stands under the opened card's Figures
-// tab; the tabs' own checks are verify-card-tabs.mjs.
+// tab, or the pane's; the tabs' own checks are verify-card-tabs.mjs.
 //
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
 // 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
 // and 1g and 4f read the menu and the strip alone. Repointed again:
-// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i, 5j reads that no
+// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now SparkLend's), 5j reads that no
 // phone row draws a chevron.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
@@ -60,6 +61,7 @@ const EBISU = "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724
 const ASYMMETRY =
   "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
+const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
 const STORE = "rails-open-cards-v1";
 
 let checked = 0;
@@ -398,9 +400,9 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// ── 4. Aave V3: the event ⋮ in the header ────────────────────────────────
+// ── 4. SparkLend: the event ⋮ in the header ────────────────────────────────
 {
-  const { ctx, page, errors } = await open(1280, AAVE);
+  const { ctx, page, errors } = await open(1280, SPARK);
   const pill = page.locator("[data-event-id] [data-event-number]").first();
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -493,7 +495,7 @@ for (const [name, path, ready] of [
   check("4h. no card chevron", oldChevron === 0, `${oldChevron} found`);
   // 1h moved here from Liquity V2: a card that reads a health
   // factor carries a liquidation row, under the name the card gives it
-  // (aave-v3-position-card.tsx: liquidates-at, liquidation-drop, or
+  // (spark-position-card.tsx: liquidates-at, liquidation-drop, or
   // liquidation when one token is supplied and borrowed).
   await page
     .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]')
@@ -629,13 +631,17 @@ const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"
   await ctx.close();
 }
 
-// 5s. Liquity V2 at 1280: beside a pane a row states its word alone. A press
-// selects it, so it has no chevron and expands nothing.
-{
-  const { ctx, page, errors } = await open(1280, TROVE);
+// 5s. Liquity V2 and Aave V3 at 1280: beside a pane a row states its word
+// alone. A press selects it, so it has no chevron and expands nothing. `last`
+// is the word of the row the timeline ends on, `also` one it reads besides.
+for (const { of, path, last, also } of [
+  { of: "Trove", path: TROVE, last: /^Opened trove/, also: "Repaid" },
+  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: "Borrowed" },
+]) {
+  const { ctx, page, errors } = await open(1280, path);
   await page
     .locator("[data-event-id] [data-pane-title]")
-    .filter({ hasText: /^Opened trove/ })
+    .filter({ hasText: last })
     .first()
     .waitFor({ state: "attached", timeout: 180000 })
     .catch(() => {});
@@ -651,14 +657,12 @@ const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"
   );
   const words = new Set(rows.map((r) => r.word));
   check(
-    "5s. 1280: the Trove's rows read their words, Repaid and Opened trove among them, none blank and no icon",
-    words.has("Repaid") &&
-      [...words].some((w) => /^Opened trove/.test(w)) &&
-      rows.every((r) => r.word !== "" && r.icons === 0),
+    `5s. 1280: the ${of}'s rows read their words, ${also} and ${last.source.slice(1)} among them, none blank and no icon`,
+    words.has(also) && [...words].some((w) => last.test(w)) && rows.every((r) => r.word !== "" && r.icons === 0),
     `${rows.length} rows: ${[...words].join(", ")}`,
   );
   const chevs = rows.filter((r) => r.chev > 0);
-  check("5t. 1280: no Trove row draws a chevron or expands", rows.length > 0 && chevs.length === 0, `${chevs.length}`);
+  check(`5t. 1280: no ${of} row draws a chevron or expands`, rows.length > 0 && chevs.length === 0, `${chevs.length}`);
   // Its one tool, the eye that hides its type, shows while the row is hovered.
   const row = page.locator("[data-event-id] [data-pane-card]").first();
   const op = () =>
@@ -680,11 +684,11 @@ const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"
   const left = await op();
   const eye = await row.locator("[data-row-tools] [data-hide-type]").count();
   check(
-    "5u. 1280: a Trove row's eye is hidden at rest, shown while the row is hovered, hidden on leaving",
+    `5u. 1280: the ${of}'s row eye is hidden at rest, shown while the row is hovered, hidden on leaving`,
     eye === 1 && rest === 0 && shown === 1 && left === 0,
     `${eye} eye: ${rest} · ${shown} · ${left}`,
   );
-  check("5v. no page error", errors.length === 0, errors.join("; "));
+  check(`5v. ${of}: no page error`, errors.length === 0, errors.join("; "));
   await ctx.close();
 }
 
@@ -728,7 +732,7 @@ const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"
 // amount on the spine's flank), so it holds no icon either.
 const FLUID = "/ethereum/fluid/19428";
 for (const [name, path, strict] of [
-  ["Aave V3", AAVE, true],
+  ["SparkLend", SPARK, true],
   ["Maple", MAPLE, true],
   ["Fluid", FLUID, true],
 ]) {
@@ -841,6 +845,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Aave V3 0x9ff6…0de5 Borrow",
     path: "/ethereum/aave-v3/0x9ff679ef5e663a223c5ef07fd191e9e7eda90de5",
+    pane: true,
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x2b82089ec595c4609440e634572811db526179653f67dea0bb4c324b0511f417:4",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
@@ -850,6 +855,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Aave V3 0xc593…5948 Repay with collateral",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
+    pane: true,
     id: "transfer_out:0x4d5f47fa6a74757f35c14fd3a6ef8e3c9bc514e8:0x7e796baa18541a2018cb7c06f7079bcea2b9591f0ffd00232bad7cc847c4da2e:28",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],

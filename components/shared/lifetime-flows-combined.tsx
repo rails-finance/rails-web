@@ -1769,15 +1769,18 @@ function PriceLinesHeading({
   onLevel: () => void;
 }) {
   const s = selected;
-  const word = s.level?.label ?? "Liquidation price";
+  // The line at a health factor of 1 is no price.
+  const word = s.level?.label ?? (s.health ? "Liquidation line" : "Liquidation price");
   const levels = useContext(FlowsLevelsAskContext);
   const levelless = levels != null && !s.level && s.side === "collateral";
   const unasked = levelless && !levels.settled;
   const none = priceReadout(s, day, gapDays)
     ? null
-    : s.unread && day <= s.unread.through
-      ? s.unread.text
-      : "No price recorded";
+    : s.health
+      ? `No ${viewWord(s.asset.symbol)}`
+      : s.unread && day <= s.unread.through
+        ? s.unread.text
+        : "No price recorded";
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-xs text-rb-500 [&>*]:bg-raised"
@@ -1787,7 +1790,7 @@ function PriceLinesHeading({
       <span className="inline-flex min-h-6 items-center gap-1.5 pr-1" data-price-asset={s.asset.symbol}>
         <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />
         {series.length > 1 && <AssetPicker series={series} selected={s} onPick={onPick} />}
-        {s.name ?? `${s.asset.symbol} price`}
+        {s.name ?? (s.health ? s.asset.symbol : `${s.asset.symbol} price`)}
       </span>
       {s.level && (
         <button

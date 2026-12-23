@@ -33,6 +33,7 @@ import { chromium } from "@playwright/test";
 import { countLineText, parseCountLine, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { enGb } from "./lib/date.mjs";
 import { closeAxis, openAxis } from "./lib/timeline-pills.mjs";
+import { drawsPane, paneEndNumbers } from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
 const WALLET = (process.env.WALLET ?? "0xee7ca610d896c53ffe716b801c05748efd902954").toLowerCase();
@@ -256,7 +257,10 @@ async function main() {
     // (`data-group-lo` and `data-group-hi`, group-frame.tsx). The newest event
     // is often a group's high end, so those ends are read with the rows'
     // numbers.
-    await page.waitForSelector("[data-event-number]", { timeout: 30_000 }).catch(() => {});
+    // Beside a pane a row draws no number: the pane states the selected row's,
+    // so the first and the last row drawn are selected and read.
+    const pane = drawsPane(PAGE_PATH);
+    await page.waitForSelector(pane ? "[data-pane-card]" : "[data-event-number]", { timeout: 30_000 }).catch(() => {});
     const badges = await page.evaluate(() => [
       ...[...document.querySelectorAll("[data-event-number]")].map((el) =>
         Number(el.getAttribute("data-event-number")),
@@ -266,6 +270,15 @@ async function main() {
         Number(el.getAttribute("data-group-hi")),
       ]),
     ]);
+    if (pane) {
+      const ends = await paneEndNumbers(page);
+      assert(
+        ends.first != null && ends.last != null,
+        "the pane states the number of the list's first row and of its last",
+        JSON.stringify(ends),
+      );
+      for (const e of [ends.first, ends.last]) if (e) badges.push(e.lo, e.hi);
+    }
     assert(badges.length > 0, "the chronological badges render", `${badges.length} found`);
     if (badges.length > 0) {
       const lowest = Math.min(...badges);
@@ -289,7 +302,15 @@ async function main() {
       // Scoped to the eyebrow's own element, not the page body: a year string
       // appears in a dozen places on a three-year position, and a body-wide
       // `includes` would pass on any of them while the tenure said 2026.
-      const eyebrow = (await page.locator("text=/^(Active since|Opened) /").first().textContent()) ?? "";
+      // Beside a pane no eyebrow is drawn: the strip's first button names the
+      // opening's day ("Jump to opening, 4 Aug '26").
+      const eyebrow = pane
+        ? ((await page
+            .locator('[data-flow-jump="start"]')
+            .first()
+            .getAttribute("aria-label", { timeout: 30_000 })
+            .catch(() => null)) ?? "")
+        : ((await page.locator("text=/^(Active since|Opened) /").first().textContent()) ?? "");
       assert(eyebrow.length > 0, "the tenure eyebrow renders", JSON.stringify(eyebrow));
       assert(
         eyebrow.includes(year),
