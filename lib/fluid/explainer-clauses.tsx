@@ -336,7 +336,7 @@ export function fluidEventSlots(
   opts: FluidSlotOptions = {},
 ): EventProseSlots {
   const slots = opts.openedBy
-    ? openSlots(ctx, coords, opts.openedBy)
+    ? openSlots(ctx, coords, opts.openedBy, siblings)
     : fluidEventSlotsBase(ctx, coords, siblings, self);
   const extra = [permissionlessActorMechanic(ctx, coords.owner), roundTripBeside(ctx, coords, siblings, self)].filter(
     (c) => c != null,
@@ -353,7 +353,7 @@ const addrFig = (coords: FluidCoords, addr: string) => (
 );
 
 /** On an operate whose transaction also carries an NFT round trip: one
- *  sentence tying the ownership row beside it to this one. */
+ *  sentence on the hops, which have no row beside it (lib/fluid/rows.ts). */
 function roundTripBeside(
   ctx: FluidContext,
   coords: FluidCoords,
@@ -370,16 +370,21 @@ function roundTripBeside(
   const ranIt = holder && holder !== home && ctx.initiator?.toLowerCase() === holder;
   return clause(
     <>
-      The ownership round trip beside this row is the position going out
+      In this transaction the position&rsquo;s NFT went out
       {holder && holder !== home ? <> to {addrFig(coords, holder)}</> : null}
-      {ranIt ? <>, which ran this operation,</> : null} and back to {addrFig(coords, home)} in the same transaction
+      {ranIt ? <>, which ran this operation,</> : null} and back to {addrFig(coords, home)}
       {legs ? <>, so {legs} could run</> : null}.
     </>,
   );
 }
 
 /** The Open row: the mint and the position's first operate, one card. */
-function openSlots(ctx: FluidContext, coords: FluidCoords, mint: FluidEvent): EventProseSlots {
+function openSlots(ctx: FluidContext, coords: FluidCoords, mint: FluidEvent, siblings: FluidEvent[]): EventProseSlots {
+  // Where the NFT ended the transaction, if it moved after the mint.
+  const moves = siblings
+    .filter((s) => s.context.data.eventType === "transfer" && s.context.data.nftId === ctx.nftId)
+    .sort((a, b) => logIndexOf(a) - logIndexOf(b));
+  const handedTo = moves.at(-1)?.context.data.transferTo?.toLowerCase();
   const supplySym = ctx.supplySymbol ?? "DEX shares";
   const borrowSym = ctx.borrowSymbol ?? "DEX shares";
   const holder = mint.context.data.transferTo;
@@ -435,6 +440,10 @@ function openSlots(ctx: FluidContext, coords: FluidCoords, mint: FluidEvent): Ev
         </>,
       ),
     ],
+    meansNow:
+      handedTo && handedTo !== holder?.toLowerCase()
+        ? [clause(<>In the same transaction the NFT went to {addrFig(coords, handedTo)}.</>)]
+        : undefined,
   };
 }
 

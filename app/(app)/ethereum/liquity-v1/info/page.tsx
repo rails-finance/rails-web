@@ -73,7 +73,7 @@ export default function InfoPage() {
           section: "positions",
           body: (
             <ul className={UL}>
-              <li>The listing has one card per Trove, showing its ETH collateral, its LUSD debt and its status.</li>
+              <li>The listing has one row per Trove, showing its ETH collateral, its LUSD debt and its status.</li>
               <li>Open Troves show by default, and searching a wallet shows its Troves in every status.</li>
             </ul>
           ),

@@ -32,6 +32,7 @@
 //     universe (the full Pool.getReservesList set); chips carry symbols, the
 //     proxy maps them to addresses, the backend matches within the position.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeDimensions, usdBounds } from "@/lib/shared/size-dimensions";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
@@ -52,8 +53,8 @@ import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/
  *  wallet (27,023 transactions, 16 Oct 2026). */
 const SPARK_TX_TOP = 30000;
 
-/** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const SPARK_ITEMS_PER_PAGE = 20;
+/** Backend caps `limit` at 100. */
+export const SPARK_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 export interface SparkListFilters extends BaseListFilters {
   /** One of open / closed / all, or [] for the resting choice (ui-jobs 805). */

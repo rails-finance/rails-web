@@ -93,6 +93,22 @@ const fluidLiqPriceProv_ = (colSym: string, debtSym: string, vault: string, pair
   ],
 });
 
+const fluidRoomProv_ = (colSym: string, debtSym: string, vault: string, pair?: string): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  verify: recompute("Recompute supply × oracle price × collateralFactor − borrow from the same positionByNftId call"),
+  summary: `Room to borrow, in ${debtSym}. The ${colSym} collateral at the price the vault's oracle gives liquidations, times the vault's collateral factor, less the debt, and 0 where the debt is past that. Every input comes from one resolver read at the same block.`,
+  contract: vaultContract(vault, pair),
+  via: `${LANE_VIA} · derived amount`,
+  formula: "supply × oracle price × collateral factor − borrow",
+  inputs: [
+    { label: "supply", kind: "chain", pclass: "state", note: "settled collateral @ head" },
+    { label: "oracle price", kind: "chain", pclass: "state", note: "configs.oraclePriceLiquidate" },
+    { label: "collateral factor", kind: "chain", pclass: "state", note: "configs.collateralFactor" },
+    { label: "borrow", kind: "chain", pclass: "state", note: "settled debt @ head" },
+  ],
+});
+
 /** The vault's current borrow rate, from the same live read as the position:
  *  the resolver's rates block (exchangePricesAndRates.borrowRateVault, a
  *  1e2-precision percent). Null on a smart debt leg, where the figure is only
@@ -136,5 +152,12 @@ export const fluidLiqPriceProv = (
   pair?: string,
   readBy?: ServerRead | null,
 ): Provenance => stampServerRead(fluidLiqPriceProv_(colSym, debtSym, vault, pair), readBy);
+export const fluidRoomProv = (
+  colSym: string,
+  debtSym: string,
+  vault: string,
+  pair?: string,
+  readBy?: ServerRead | null,
+): Provenance => stampServerRead(fluidRoomProv_(colSym, debtSym, vault, pair), readBy);
 export const liveBorrowRateProv = (vault: string, pair?: string, readBy?: ServerRead | null): Provenance =>
   stampServerRead(liveBorrowRateProv_(vault, pair), readBy);

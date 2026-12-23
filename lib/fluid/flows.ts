@@ -432,19 +432,15 @@ const grow = (rate: number, dt: number) => 1 + rate * (Math.max(0, dt) / ONE_YEA
 const COLL = "coll";
 const DEBT = "debt";
 
-/** The position's rows as the Lifetime flows panel's timeline, in the debt
- *  token (a borrower) or the collateral token. Null with no rows, or where a
- *  borrower's collateral has no price at all. */
-export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions): FlowTimeline | null {
-  if (events.length === 0) return null;
-  const rp = fluidFlowReplay(events, o);
-  const { replayed, borrower, grain: G, scale } = rp;
-  if (borrower && !replayed.some((r) => r.price > 0)) return null;
-  // The collateral's price in the unit, per row: the oracle's for a borrower,
-  // one grain a token for a position drawn in its collateral.
-  const cp = (r: FluidReplayed) => (borrower ? r.price * G : G);
-  const buckets = fluidFlowBuckets(borrower);
-  const flowEvents: FlowEvent[] = replayed.map((r, i) => {
+/** The collateral's price in the unit, per row: the oracle's for a borrower,
+ *  one grain a token for a position drawn in its collateral. */
+const priceOf = (rp: FluidFlowReplay) => (r: FluidReplayed) => (rp.borrower ? r.price * rp.grain : rp.grain);
+
+/** Each replayed row as the timeline's event, in the replay's order. */
+function fluidDayEvents(rp: FluidFlowReplay, o: FluidFlowOptions): FlowEvent[] {
+  const { replayed, borrower, grain: G } = rp;
+  const cp = priceOf(rp);
+  return replayed.map((r, i) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (ACCRUAL_KEYS.has(l.bucket)) continue;
@@ -510,6 +506,42 @@ export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions)
         : {}),
     };
   });
+}
+
+/** The days the events in `only` fall on and the side each moved: the strip's
+ *  marks under a filter. A row's legs are its difference from the row before,
+ *  so the whole history is replayed and then cut. Its values are not read. */
+export function fluidFlowMarks(
+  rp: FluidFlowReplay,
+  o: FluidFlowOptions,
+  only: ReadonlySet<string>,
+): FlowTimeline | null {
+  const left = fluidDayEvents(rp, o).filter((e) => only.has(e.id));
+  if (left.length === 0) return null;
+  const buckets = fluidFlowBuckets(rp.borrower);
+  return {
+    unit: { symbol: rp.unitSymbol, scale: rp.scale },
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: left.length,
+  };
+}
+
+/** The position's rows as the Lifetime flows panel's timeline, in the debt
+ *  token (a borrower) or the collateral token. Null with no rows, or where a
+ *  borrower's collateral has no price at all. */
+export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions): FlowTimeline | null {
+  if (events.length === 0) return null;
+  const rp = fluidFlowReplay(events, o);
+  const { replayed, borrower, grain: G, scale } = rp;
+  if (borrower && !replayed.some((r) => r.price > 0)) return null;
+  const cp = priceOf(rp);
+  const buckets = fluidFlowBuckets(borrower);
+  const flowEvents = fluidDayEvents(rp, o);
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,

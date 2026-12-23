@@ -3,6 +3,7 @@
 // proxy's own query and a hop to the box, and answers what the route answers.
 // SERVER-ONLY.
 
+import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { COMPOUND_V2_KEYS_BY_SYMBOL, COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { buildCompoundV2PositionRows, type RawCompoundV2WalletRow } from "@/lib/sources/api/compound-v2-positions";
 import { buildCompoundV2Timeline, type CompoundV2MvRow } from "@/lib/sources/api/compound-v2-timeline";
@@ -31,7 +32,7 @@ function symbolsToMarketKeys(csvValue: string): string {
     .join(",");
 }
 
-interface PositionsRawResponse {
+interface PositionsRawResponse extends StoredAge {
   rows: RawCompoundV2WalletRow[];
   total: number;
   limit: number;
@@ -65,6 +66,7 @@ export async function readCompoundV2Positions(
   qs.set("sortOrder", sp.get("sortOrder") === "asc" ? "asc" : "desc");
   if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
+  const stored = forwardStored(sp, qs);
 
   const url = `${hop.baseUrl}/api/compound-v2/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
@@ -73,7 +75,8 @@ export async function readCompoundV2Positions(
     return proxyFail(response.status, { success: false, error: `Backend error: ${response.statusText}` });
   }
   const raw = (await response.json()) as PositionsRawResponse;
-  const data = await buildCompoundV2PositionRows(raw.rows);
+  const rows = await buildCompoundV2PositionRows(raw.rows, stored ? "stored" : undefined);
+  const data = stored ? withStoredValues(rows, raw.rows, raw) : rows;
   return proxyOk(
     { success: true, data, pagination: { total: raw.total, limit: raw.limit, offset: raw.offset } },
     proxyCacheControl(response, LISTING_CACHE_CONTROL),

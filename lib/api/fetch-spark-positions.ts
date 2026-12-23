@@ -8,9 +8,10 @@
 // paginate over mv_spark_positions, symbols resolved in the proxy). Returns the
 // { success, data, pagination } envelope.
 
+import { askStored, type StoredListingParams } from "@/lib/shared/stored-listing";
 import type { SparkPositionSummary, SparkPositionStatus, SparkPositionSort } from "@/lib/sources/api/spark-positions";
 
-export interface FetchSparkPositionsParams {
+export interface FetchSparkPositionsParams extends StoredListingParams {
   /** wallet address — restrict to one account. */
   wallet?: string;
   hasDebt?: boolean;
@@ -63,6 +64,7 @@ export async function fetchSparkPositions(p: FetchSparkPositionsParams): Promise
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
+  askStored(qs, p);
 
   const url = `${p.baseUrl ?? ""}/api/spark/positions?${qs.toString()}`;
   const res = await fetch(url, { cache: "no-store", signal: p.signal, headers: p.headers });

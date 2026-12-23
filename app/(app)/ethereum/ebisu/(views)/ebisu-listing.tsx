@@ -15,7 +15,7 @@ import { fetchEbisuTroves } from "@/lib/api/fetch-ebisu-troves";
 import { ChainTruthListingPage, memoryStrategy } from "@/components/shared/chain-truth-listing-page";
 import { decodeListFilters } from "@/lib/shared/list-filter";
 import { troveCountLine } from "@/lib/liquity-v2/listing-visibility";
-import { EbisuPositionCard, viewFromSummary } from "@/components/protocol/ebisu/ebisu-position-card";
+import { EBISU_POSITIONS_TABLE } from "@/components/protocol/ebisu/positions-table";
 import {
   ebisuListDimensions,
   EBISU_LIST_DEFAULTS,
@@ -56,13 +56,15 @@ export function EbisuListing({
       defaults={EBISU_LIST_DEFAULTS}
       sortOptions={EBISU_SORT_OPTIONS}
       searchPlaceholder="Trove id, collateral, address or ENS"
-      renderCard={(t) => <EbisuPositionCard v={viewFromSummary(t)} compact />}
+      table={EBISU_POSITIONS_TABLE}
       walletSearch="ebisu"
       hrefFor={(t) => `/ethereum/ebisu/${t.collateralType}/${t.id}`}
       keyFor={(t) => `${t.collateralType}-${t.id}`}
       strategy={memoryStrategy<EbisuTroveSummary, EbisuListFilters>({
         fetchAll: () =>
-          fetchEbisuTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true }).then((r) => r.data),
+          fetchEbisuTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true, stored: true }).then(
+            (r) => r.data,
+          ),
         dimensions: ebisuListDimensions,
         apply: EBISU_APPLY,
         // A searched ENS name narrows to its owner (ui-jobs 906).

@@ -1110,3 +1110,12 @@ test("Aave V4: a debt with no supply in the events states no collateral until th
   assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 5);
   assert.ok(got.v4UnsuppliedFailed.text.startsWith("Collateral — Debt"), got.v4UnsuppliedFailed.text);
 });
+
+test("The glance's tip lists the figure it names on Morpho, Compound V3, Compound V2 and Moonwell", () => {
+  has("morphoLive", "the position can be liquidated. LLTV 94.5%.");
+  has("compoundLive", "the account can be absorbed. Liquidation CF 88%.");
+  has("v2Live", "where the account can be liquidated. Collateral factor 82.5%.");
+  has("mwOneMarket", "at it the account can be liquidated. Collateral factor 80%.");
+  // With no single entered market the factor is a weighting, with no figure.
+  lacks("mwLive", "Collateral factor 80%.");
+});

@@ -39,6 +39,7 @@ async function EbisuListingPage({ searchParams }: { searchParams: Promise<RawSea
           sortOrder: "desc",
           limit: 500,
           former: true,
+          stored: true,
           baseUrl,
           signal,
           headers,

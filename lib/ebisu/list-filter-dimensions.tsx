@@ -7,8 +7,8 @@
 //
 // Size is the Debt range in ebUSD and the Collateral range in USD
 // (lib/shared/size-dimensions.ts): debt is the row's ebUSD amount, since the
-// listing reads no USD price for ebUSD, and collateral is the row's collateralUsd at the branch's last indexed price, so an unpriced
-// branch falls out of any Collateral bound (an emptied trove reads $0).
+// listing reads no USD price for ebUSD, and collateral is the row's collateralUsd at the branch's stored price, so a
+// branch with none from the last two days falls out of any Collateral bound (an emptied trove reads $0).
 // Transactions is a range over the row's txCount
 // (lib/shared/transactions-dimension.ts).
 
@@ -59,7 +59,7 @@ export const EBISU_LIST_DEFAULTS: EbisuListFilters = {
 const EBISU_TX_TOP = 250;
 
 /** The Size panel's price line. */
-const EBISU_SIZE_NOTE = `Debt in ${DEBT_SYMBOL}; collateral at the branch's last indexed price.`;
+const EBISU_SIZE_NOTE = `Debt in ${DEBT_SYMBOL}; collateral at the branch's stored price, where that is under two days old.`;
 
 export const EBISU_SORT_OPTIONS: SortOption[] = [
   { value: "recent", label: RECENT_ACTIVITY_LABEL },

@@ -43,11 +43,14 @@ export async function GET(request: NextRequest) {
     if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
     if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
     if (sp.get("former") === "1") qs.set("former", "1");
+    // The listing asks for the stored price, so no feed is read for it.
+    const stored = sp.get("stored") === "1";
+    if (stored) qs.set("stored", "1");
 
     const url = `${RAILS_API_URL}/api/asymmetry/troves?${qs.toString()}`;
     const [response, prices] = await Promise.all([
       fetch(url, createAuthFetchOptions({ signal: request.signal }, readerIp)),
-      resolveLiquityForkPrices(Object.values(ASYMMETRY_BRANCHES)),
+      stored ? undefined : resolveLiquityForkPrices(Object.values(ASYMMETRY_BRANCHES)),
     ]);
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);

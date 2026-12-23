@@ -12,12 +12,17 @@ import {
   type FetchAaveV4SpokePositionsParams,
 } from "@/lib/api/fetch-aave-v4-spoke-positions";
 import { namesNoHolder } from "@/lib/aave-v4/search";
+import { tablePage } from "@/lib/shared/positions-table-words";
 import { ownerSearchFetch, ownerSearchParams, type ListingHop } from "@/lib/shared/ens-owner-search";
 import { aaveV4FiltersToFetchParams, type AaveV4ListFilters } from "./list-filter-dimensions";
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "wallet",
-  toParams: (filters: AaveV4ListFilters, page: number) => aaveV4FiltersToFetchParams(filters, page),
+  stored: true,
+  toParams: (filters: AaveV4ListFilters, page: number) => ({
+    ...aaveV4FiltersToFetchParams(filters, page),
+    ...tablePage(page),
+  }),
   fetch: fetchAaveV4SpokePositions,
   read: (r): { data: AaveV4SpokePositionRow[]; total: number } => ({ data: r.rows, total: r.total }),
 });
@@ -38,5 +43,10 @@ export function aaveV4SearchParams(
   hop: ListingHop,
 ): Promise<FetchAaveV4SpokePositionsParams | null> {
   if (namesNoHolder(filters.q)) return Promise.resolve(null);
-  return ownerSearchParams(filters, "wallet", (f) => aaveV4FiltersToFetchParams(f, page), hop);
+  return ownerSearchParams(
+    filters,
+    "wallet",
+    (f) => ({ ...aaveV4FiltersToFetchParams(f, page), ...tablePage(page), stored: true }),
+    hop,
+  );
 }

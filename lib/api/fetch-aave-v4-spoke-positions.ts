@@ -16,6 +16,7 @@
 // file in sync with the SpokePositionRow / SpokePositionsResponse types
 // there — both halves change together when filters or columns shift.
 
+import { askStored, type StoredListingParams } from "@/lib/shared/stored-listing";
 import type { AaveV4PriceSource } from "@/lib/shared/types/protocols/aave-v4";
 
 /** Lifecycle status of a (wallet, spoke) position (server migration 057, rewritten
@@ -53,6 +54,8 @@ export interface AaveV4SpokeReserveSummary {
    *  `pendle-twap`) vs off-chain (`defillama` / `stablecoin`); null when the
    *  reserve is unpriced. Lets the card tag the USD figure's provenance. */
   priceSource: AaveV4PriceSource | null;
+  /** The block of a price read from the store (`stored`). */
+  priceBlock?: number;
   /** The hub this reserve draws from ("core", "prime", …); null when the
    *  server has not resolved it. */
   hub?: string | null;
@@ -138,7 +141,7 @@ export interface AaveV4SpokePositionsResponse {
 
 export type AaveV4SpokePositionSort = "lastActivity" | "supplyUsd" | "debtUsd" | "healthFactor";
 
-export interface FetchAaveV4SpokePositionsParams {
+export interface FetchAaveV4SpokePositionsParams extends StoredListingParams {
   /** Multi-spoke filter. Empty/undefined = no spoke restriction. */
   spokes?: string[];
   /** Multi-hub filter (Core/Plus/Prime). The server resolves to the union
@@ -216,6 +219,7 @@ export function buildAaveV4SpokePositionsQuery(p: FetchAaveV4SpokePositionsParam
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
+  askStored(qs, p);
   return qs.toString();
 }
 

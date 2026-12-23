@@ -13,7 +13,7 @@
 // the page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -22,6 +22,7 @@ import { dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-p
 import {
   FL,
   fluidFlowEvents,
+  fluidFlowMarks,
   fluidFlowReplay,
   fluidFlowTimeline,
   fluidFocusEvents,
@@ -64,6 +65,16 @@ export interface FluidFlowsInput {
   /** The card's risk figures from the live read, for the health view; null
    *  where the read has not landed. */
   risk: FluidRisk | null;
+  /** A page fixture's answers, in place of the two reads. */
+  fixture?: FluidFixtureReads;
+}
+
+/** What a page fixture answers in place of the routes. */
+export interface FluidFixtureReads {
+  /** The daily store's prices for the vault; null where it has none. */
+  daily: [number, number][] | null;
+  /** The vault's threshold history; null where the file has none. */
+  thresholds: FluidThresholdHistory | null;
 }
 
 /** The card's risk figures now. */
@@ -103,7 +114,10 @@ export function useFluidFlows(p: FluidFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: FluidFlowsNoteFacts | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
+  const { fixture } = p;
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
@@ -144,6 +158,10 @@ export function useFluidFlows(p: FluidFlowsInput): {
   const [daily, setDaily] = useState<{ key: string; prices: [number, number][] | null } | null>(null);
   useEffect(() => {
     if (!want || !wantKey) return;
+    if (fixture) {
+      setDaily({ key: wantKey, prices: fixture.daily });
+      return;
+    }
     const ac = new AbortController();
     const key = fluidSeriesKey(want.vault);
     fetchDailyAnswer(1, [key], { from: want.from, signal: ac.signal })
@@ -157,7 +175,7 @@ export function useFluidFlows(p: FluidFlowsInput): {
     return () => ac.abort();
     // `wantKey` stands for `want`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantKey]);
+  }, [wantKey, fixture]);
   // No rows: nothing to wait for.
   const dailySettled = want == null || daily?.key === wantKey;
   const dailyPrices = want != null && daily?.key === wantKey ? daily.prices : null;
@@ -169,6 +187,10 @@ export function useFluidFlows(p: FluidFlowsInput): {
   const [thresholds, setThresholds] = useState<{ key: string; history: FluidThresholdHistory | null } | null>(null);
   useEffect(() => {
     if (!vaultKey) return;
+    if (fixture) {
+      setThresholds({ key: vaultKey, history: fixture.thresholds });
+      return;
+    }
     const ac = new AbortController();
     fetch(`/api/fluid/threshold-history?vault=${vaultKey}`, { signal: ac.signal })
       .then((r) => (r.ok ? (r.json() as Promise<FluidThresholdHistory>) : null))
@@ -177,7 +199,7 @@ export function useFluidFlows(p: FluidFlowsInput): {
         if ((err as { name?: string })?.name !== "AbortError") setThresholds({ key: vaultKey, history: null });
       });
     return () => ac.abort();
-  }, [vaultKey]);
+  }, [vaultKey, fixture]);
   const thresholdsSettled = vaultKey == null || thresholds?.key === vaultKey;
   const history = vaultKey != null && thresholds?.key === vaultKey ? thresholds.history : null;
 
@@ -192,6 +214,10 @@ export function useFluidFlows(p: FluidFlowsInput): {
     [now, p.collSymbol, p.debtSymbol, p.open, p.live, p.liveSettled, dailySettled, dailyPrices],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? fluidFlowReplay(rows, opts) : null), [rows, opts]);
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? fluidFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
   const replayedTimeline = useMemo(() => (rows && opts ? fluidFlowTimeline(rows, opts) : null), [rows, opts]);
   // The health view in the card's terms (ui-jobs 328 steps 5 and 8;
   // lib/fluid/flows-health.ts): the threshold in force each day from the
@@ -266,5 +292,5 @@ export function useFluidFlows(p: FluidFlowsInput): {
           ? "failed"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, focus, facts };
+  return { timeline, read, focus, facts, over };
 }
