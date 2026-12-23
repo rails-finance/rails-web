@@ -237,6 +237,9 @@ test("the glance draws both bars at a price, and without one says whether the re
     const { page } = summaryOf("sample", true, { prices });
     assert.doesNotMatch(page, /bg-blue-500" data-glance-track/);
     assert.match(page, new RegExp(`data-first-view-eyeball-unavailable="">${says}<`));
+    // The collateral's dollars, the LTV and the drop to liquidation say the same.
+    assert.match(page, new RegExp(`<span class="text-rb-500">${says}</span>`));
+    assert.equal(page.split(`tabular-nums text-foreground">${says}<`).length - 1, 2);
   }
 });
 

@@ -17,6 +17,7 @@ import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
+import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import {
   GLANCE_NOT_READ,
@@ -170,6 +171,9 @@ export function TroveFirstView({
   const rate = liveState?.rates.annualInterestRate ?? trove.metrics.interestRate;
   const open = trove.status === "open";
   const collUsd = price != null ? coll * price : null;
+  // Why an open Trove's figures that need the price have none: the read gave
+  // no answer, or answered without the branch's price.
+  const priceless = open && price == null ? unavailableWords(prices ? true : "not read") : null;
   // The debt at BOLD's $1 face, as the full page's card states it.
   const debtUsd = debt > 0 ? debt : null;
   const ltv = collUsd && collUsd > 0 && debt > 0 ? (debt / collUsd) * 100 : null;
@@ -268,7 +272,12 @@ export function TroveFirstView({
           </Prov>
         ),
         assets: <TokenChipIcon symbol={collSymbol} size={28} filterable={false} />,
-        usd: collUsd != null ? <Prov info={fp.collUsd}>{usdCents(collUsd)}</Prov> : null,
+        usd:
+          collUsd != null ? (
+            <Prov info={fp.collUsd}>{usdCents(collUsd)}</Prov>
+          ) : priceless && coll > 0 ? (
+            <span className="text-rb-500">{priceless}</span>
+          ) : null,
       },
       {
         hook: "debt",
@@ -294,15 +303,19 @@ export function TroveFirstView({
     figures: [
       {
         label: troveWords("first_view_ltv"),
-        value: ltv != null ? <Prov info={fp.cr}>{ltvText}</Prov> : ltvText,
-        said:
-          ltv != null ? (
-            <Prov info={fp.cr} echo>
-              {ltvText}
-            </Prov>
-          ) : (
-            ltvText
-          ),
+        ...(priceless && liqPrice != null
+          ? { value: priceless, unavailable: true as const }
+          : {
+              value: ltv != null ? <Prov info={fp.cr}>{ltvText}</Prov> : ltvText,
+              said:
+                ltv != null ? (
+                  <Prov info={fp.cr} echo>
+                    {ltvText}
+                  </Prov>
+                ) : (
+                  ltvText
+                ),
+            }),
         tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
       },
       {
@@ -330,9 +343,12 @@ export function TroveFirstView({
             <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price)}>
               {pct(Math.max(0, drop), 0)}
             </Prov>
+          ) : liqPrice != null && priceless ? (
+            priceless
           ) : (
             "—"
           ),
+        ...(liqPrice != null && priceless ? { unavailable: true as const } : {}),
         tip:
           liqPrice != null && price != null
             ? troveWords("first_view_tip_drop_priced", {
