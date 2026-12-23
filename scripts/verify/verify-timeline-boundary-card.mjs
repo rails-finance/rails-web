@@ -1169,7 +1169,7 @@ const paused = selected.filter((f) => !onShownChain(f));
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.id).join(", ")})`));
 /** An open position on a page with "Sync to chart", which no page with a pane draws. */
-const REWIND_PATH = "/ethereum/compound-v3/usdc/0x8279b19fbd91a651d811d233c2de8562d6ed30a7";
+const REWIND_PATH = "/ethereum/compound-v2/0x6217c008da6ea46b6db500695287d77d03f79a42";
 const runsRewind = !ONLY || ONLY.has("rewind");
 if (selected.length === paused.length && !runsRewind) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");

@@ -16,11 +16,12 @@
 export const PANE = "[data-event-pane]";
 /** Whether an address opens on the shared page with a pane: a Liquity V2,
  *  Ebisu or Asymmetry Trove, a Liquity V1, Aave V3 or SparkLend account, a
- *  Sky Savings holder, a Morpho market position or a Maker vault on Ethereum.
+ *  Compound V3 account in one market, a Sky Savings holder, a Morpho market
+ *  position or a Maker vault on Ethereum.
  *  An event's address (one card, no pane) and the Aave and Morpho vaults do not. */
 export const drawsPane = (path) => {
   const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
-  return /^\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(liquity-v1|aave-v3|spark|sky-savings)\/0x[0-9a-f]{40}|morpho\/(0x)?[0-9a-f]{64}-0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40}))$/i.test(
+  return /^\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(liquity-v1|aave-v3|spark|sky-savings)\/0x[0-9a-f]{40}|compound-v3\/[^/]+\/0x[0-9a-f]{40}|morpho\/(0x)?[0-9a-f]{64}-0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40}))$/i.test(
     at,
   );
 };
