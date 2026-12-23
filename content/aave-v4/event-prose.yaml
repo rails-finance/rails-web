@@ -503,6 +503,13 @@ position_words:
     Of the {total} events here, {external} came from an address other than the owner's, all through position managers.
   operators_one: |-
     Of the {total} events here, {external} came from an address other than the owner's, position manager {actor}.
+  # ── The Ethereum page's notice ──
+  unread: |-
+    The position was not read from the spoke. Reload to try again.
+  unread_debt: |-
+    The spoke was not read, so Rails cannot say whether this position can be liquidated. Reload to try again.
+  no_position: |-
+    This wallet holds no position on the {spoke} spoke. It sent the transactions below for other accounts.
   # ── A closed position ──
   closed_lead_seized: |-
     Liquidation ended this position on the {spoke} spoke, and no balances remain.
@@ -524,10 +531,6 @@ position_words:
     Liquidators seized its collateral once since it last started from nothing.
   liquidated_before: |-
     It was liquidated {liq_times}, before it last started from nothing.
-  cf_then: |-
-    While it was open, {coll_symbol} counted at {cf} of its value here.
-  cf_then_many: |-
-    While it was open, its collateral counted at these shares of its value: {cf_list}.
   cf_now: |-
     Today {coll_symbol} counts at {cf} of its value here; the share while it was open could not be read.
   cf_item: |-

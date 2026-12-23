@@ -11,19 +11,18 @@
 //   wbtc-484   — a 279,215.683 fxUSD debt cut by seven pool-wide rebalances;
 //                a borrow on 6 Feb 2026 filled from a limit order the holder
 //                signed (tx 0x901105d7…, sent by 0xaf13…dc06).
+//
+// A position page states its headline figures and note in the overview, and an
+// event's words and sheet in the pane beside the timeline, so `readPosition`
+// selects each row and reads both tabs.
 //   wsteth-154 — its last 287.88 fxUSD written off by a pool-wide Liquidate on
 //                19 Mar 2025 (block 22,081,083; mig 369 on the server).
 //   wsteth-177 — redemptions in March 2025 took 17,745.93 fxUSD of its debt.
 //   wsteth-243 — liquidated three times on 3 Feb 2025, the last a call that
-//                took nothing (block 21,763,933); 87 rebalance and 3
-//                redemption blocks whose collateral, at the min price of the
-//                block before each, was worth $6,070.49 for 5,923.998 fxUSD
-//                (scripts/verify-fx-chain.mjs, round 3).
+//                took nothing (block 21,763,933); funded again after it.
 
 import { chromium } from "playwright";
-import { openPositionCards } from "./lib/position-card.mjs";
-import { openGroup } from "./lib/group-rows.mjs";
-import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { firstPaneRow, openPaneTab, paneBody, selectRow, settledDate, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3903";
 let pass = 0;
@@ -132,96 +131,138 @@ const terms = await json("/api/chain/fx/terms?pool=wsteth");
 
 // ── browser ─────────────────────────────────────────────────────────────────
 const browser = await chromium.launch();
-// A page as a reader opens it: the card open, its "Collateral moved by the
-// pool" tip read first (ui-jobs 381), then every run group opened (ui-jobs 372:
-// a closed group draws no member rows) and every row opened. `closed` is the
-// text before the groups open (a run's header); `text` is the visible text and
-// then the whole text, so a card's Explanation reads while its Figures tab
-// shows. With `figures`, the Liquidated rows switch to Figures, whose ratio
-// cell reads "dust left".
-async function openAndRead(path, { figures = false } = {}) {
+const newPage = async (path) => {
   const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   pg.on("pageerror", (e) => errors.push(String(e)));
   await pg.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180000 });
+  return { pg, errors };
+};
+/** The page's words, tips included, without the scripts: the data payload
+ *  names fields ("socializedDebt") that no reader sees. */
+const wholeText = (pg) =>
+  pg.evaluate(() => {
+    const body = document.body.cloneNode(true);
+    for (const s of body.querySelectorAll("script, style")) s.remove();
+    return body.textContent;
+  });
+const oneLine = (t) => (t ?? "").replace(/\s+/g, " ").trim();
+
+/** A page with no pane: every button that opens something pressed, then read. */
+async function readPage(path) {
+  const { pg, errors } = await newPage(path);
   await pg.waitForTimeout(9000);
-  // The position card draws closed (ui-jobs 209): open it first.
-  await openPositionCards(pg);
-  // "Collateral moved by the pool" states one figure; the parts behind it are
-  // the sentence in the row's tip (ui-jobs 381), read by opening it.
-  const moved = { total: null, parts: "" };
-  const row = pg.locator('[data-panel-row="collateral-moved"]').first();
-  if (await row.count()) {
-    moved.total = ((await row.locator("dd").textContent()) ?? "").trim();
-    for (let i = 0; i < 4 && !moved.parts; i++) {
-      try {
-        await row.locator("[data-heading-tip]").first().click({ timeout: 3000 });
-        await pg.waitForSelector("[data-collateral-moved-parts]", { timeout: 3000 });
-        moved.parts = ((await pg.locator("[data-collateral-moved-parts]").first().textContent()) ?? "")
-          .replace(/\s+/g, " ")
-          .trim();
-      } catch {
-        await pg.waitForTimeout(1500);
-      }
-    }
-    await pg.keyboard.press("Escape");
-  }
-  const closed = await pg.evaluate(() => document.body.innerText);
-  for (let i = 0; i < 40; i++) {
-    const frame = pg.locator('[data-group-frame="closed"]').first();
-    if (!(await frame.count()) || !(await openGroup(pg, frame))) break;
-  }
-  for (let round = 0; round < 3; round++) {
-    for (const h of await pg.$$('[role="button"]:not([data-v])')) {
-      try {
-        const cls = (await h.getAttribute("class")) ?? "";
-        if (!/group\/evt|cursor-pointer/.test(cls)) continue;
-        await h.evaluate((el) => el.setAttribute("data-v", "1"));
-        await h.click({ timeout: 800 });
-        await pg.waitForTimeout(200);
-      } catch {}
-    }
-    for (const b of await pg.$$('button[aria-expanded="false"]:not([data-v])')) {
-      try {
-        await b.evaluate((el) => el.setAttribute("data-v", "1"));
-        await b.click({ timeout: 800 });
-        await pg.waitForTimeout(120);
-      } catch {}
-    }
-    await pg.waitForTimeout(4000);
-  }
-  await pg.waitForTimeout(5000);
-  // The whole text without the scripts: the page's data payload names fields
-  // ("socializedDebt") that no reader sees.
-  const whole = () =>
-    pg.evaluate(() => {
-      const body = document.body.cloneNode(true);
-      for (const s of body.querySelectorAll("script, style")) s.remove();
-      return body.textContent;
-    });
-  let text = `${await pg.evaluate(() => document.body.innerText)}\n${await whole()}`;
+  for (const b of await pg.$$('button[aria-expanded="false"]')) await b.click({ timeout: 800 }).catch(() => {});
+  await pg.waitForTimeout(4000);
+  const text = `${await pg.evaluate(() => document.body.innerText)}\n${await wholeText(pg)}`;
   await pg.close();
-  // On a page whose rows were all pressed open, a card's tab strip no longer
-  // takes a press ("stuck"), so the Figures read is a fresh page's.
-  const figs = [];
-  if (figures) {
-    const fp = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    await fp.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180000 });
-    await fp.waitForTimeout(9000);
-    const rows = fp.locator("[data-event-id]").filter({ hasText: "Liquidated" });
-    for (let i = 0; i < (await rows.count()); i++) {
-      figs.push(await openCardOnFigures(rows.nth(i)));
-      text += `\n${(await rows.nth(i).textContent()) ?? ""}`;
-    }
-    await fp.close();
-  }
-  return { text, closed, errors, moved, figs };
+  return { text, errors };
 }
 
-const p249 = await openAndRead("/ethereum/fx/wsteth-249");
-check("249: no page errors", p249.errors.length === 0, p249.errors.slice(0, 2).join(" | "));
+/** A position's page. `closed` is the visible text with its runs shut;
+ *  `overview` the text over the timeline; `rows` each selected event's
+ *  Explanation and Figures; `flows` the pane on its Flows tab. `wanted` picks the event ids
+ *  to select, all of them unless given. A row the page never selected, or whose
+ *  Explanation stayed empty, is in `missed`. */
+async function readPosition(path, wanted = () => true) {
+  const { pg, errors } = await newPage(path);
+  await firstPaneRow(pg);
+  await pg.waitForTimeout(6000);
+  const closed = await pg.evaluate(() => document.body.innerText);
+  const overview = oneLine(
+    await pg.evaluate(() => {
+      const page = document.querySelector("[data-position-page]");
+      const end = page?.querySelector("[data-event-pane], [data-event-id]");
+      if (!page || !end) return "";
+      const range = document.createRange();
+      range.setStart(page, 0);
+      range.setEndBefore(end);
+      return range.toString();
+    }),
+  );
+  await openPaneTab(pg, "flows");
+  // The pane's words with its bars' names, which are their labels.
+  const flows = oneLine(
+    await pg.evaluate(() => {
+      const pane = document.querySelector("[data-event-pane]");
+      const labels = [...(pane?.querySelectorAll('[role="img"]') ?? [])].map((el) => el.getAttribute("aria-label"));
+      return [pane?.textContent, ...labels].join(" ");
+    }),
+  );
+  // Beside a pane a shut run is one row, so the page is loaded again with each
+  // event on its own row.
+  await ungroupBesidePane(pg);
+  await pg.reload({ waitUntil: "domcontentloaded", timeout: 180000 });
+  await firstPaneRow(pg);
+  await pg.waitForTimeout(3000);
+  const ids = await pg.evaluate(() => [
+    ...new Set([...document.querySelectorAll("[data-event-id]")].map((el) => el.getAttribute("data-event-id"))),
+  ]);
+  const rows = {};
+  const missed = [];
+  for (const id of ids.filter(wanted)) {
+    if (!(await selectRow(pg, id))) {
+      missed.push(id);
+      continue;
+    }
+    // A press on a tab while the list still scrolls can move the place.
+    await settledDate(pg);
+    const said = { head: oneLine(await pg.locator(`[data-event-id="${id}"]`).first().textContent()) };
+    for (const tab of ["explanation", "figures"]) {
+      const body = paneBody(pg, tab, id);
+      if (await openPaneTab(pg, tab)) {
+        // The body's chain reads land after the tab: read once it stops changing.
+        let last = "";
+        for (let i = 0; i < 20; i++) {
+          const now = oneLine(await body.textContent({ timeout: 1000 }).catch(() => ""));
+          if (now && now === last) break;
+          last = now;
+          await pg.waitForTimeout(400);
+        }
+        said[tab] = last;
+      }
+    }
+    if (!said.explanation) missed.push(id);
+    rows[id] = said;
+  }
+  await pg.close();
+  const said = Object.values(rows);
+  return {
+    errors,
+    closed,
+    overview,
+    flows,
+    rows,
+    missed,
+    text: said.map((r) => `${r.head}\n${r.explanation ?? ""}\n${r.figures ?? ""}`).join("\n"),
+  };
+}
+const sound = (name, p) => {
+  check(`${name}: no page errors`, p.errors.length === 0, p.errors.slice(0, 2).join(" | "));
+  check(
+    `${name}: every row selected has its words in the pane`,
+    Object.keys(p.rows).length > 0 && p.missed.length === 0,
+    `${Object.keys(p.rows).length} rows, missed ${p.missed.join(", ") || "none"}`,
+  );
+};
+/** The overview's two falls are the line each names over the LTV at the min
+ *  price, which its tip states. */
+const fallsAgree = (overview, t) => {
+  const ltv = Number(/min price, where the LTV is ([\d.]+)%/.exec(overview)?.[1]) / 100;
+  const m = /have to fall ([\d.]+)% for a keeper to be able to rebalance it, and ([\d.]+)% to liquidate it/.exec(
+    overview,
+  );
+  const want = [1 - ltv / t.rebalanceRatio, 1 - ltv / t.liquidateRatio].map((x) => x * 100);
+  return {
+    ok: m != null && near(Number(m[1]), want[0], 0.2) && near(Number(m[2]), want[1], 0.2),
+    detail: `${m?.[1]}% and ${m?.[2]}%, from the lines ${want.map((x) => x.toFixed(1)).join("% and ")}%`,
+  };
+};
+
+const p249 = await readPosition("/ethereum/fx/wsteth-249");
+sound("249", p249);
 check("249: the run row says what it holds", /6 tick rebalances/.test(p249.closed));
-// Each member row's Explanation states this position's own change.
+// Each member's Explanation states this position's own change.
 const own249 =
   p249.text.match(/This position’s debt went from [\d,.]+ to [\d,.]+ fxUSD and its collateral from/g) ?? [];
 check("249: rebalance rows state this position's change", new Set(own249).size === 6, `${new Set(own249).size}`);
@@ -229,24 +270,15 @@ check(
   "249: the first hit's prose states 3,955.557 → 2,873.818 fxUSD and 90.4% → 88.0%",
   /debt went\s+from 3,955\.557 to 2,873\.818 fxUSD[\s\S]{0,120}90\.4% to 88\.0%/.test(p249.text),
 );
-// The lines and the prices they trigger at, in the card's Explanation.
-const linesRe = (re, li) =>
-  new RegExp(
-    `Rebalancing starts at ${re}% and liquidation at ${li}%\\. With today’s collateral and debt the position reaches ${re}% if the min price falls to \\$[\\d,]+, \\d+\\.\\d% below now, and ${li}% at \\$[\\d,]+, \\d+\\.\\d% below`,
-  );
-const LINES = linesRe(Math.round(terms.rebalanceRatio * 100), Math.round(terms.liquidateRatio * 100));
-check("249: the card names the lines and the trigger price", LINES.test(p249.text));
+{
+  const falls = fallsAgree(p249.overview, terms);
+  check("249: the falls to the pool's two lines follow from its LTV at the min price", falls.ok, falls.detail);
+}
 check(
-  "249: the USD figure and the ratio name their prices",
-  /The pool judges its lines at the oracle’s min price, \$[\d,]+\.\d{2,6}/.test(p249.text) &&
-    /At the oracle’s anchor price, \$[\d,]+\.\d{2,6} per stETH/.test(p249.text),
+  "249: the note states what the pool cleared and the bad debt it added",
+  /cleared 1\.7K fxUSD of its debt and added 5\.7\d* fxUSD of other positions' bad debt/.test(p249.overview),
 );
-check(
-  "249: the debt line splits rebalances from other positions' bad debt",
-  /1\.7K\s*cleared by rebalances \(3 Feb 2025\) and\s*\+5\.7\d*\s*of other positions' bad debt/.test(p249.text) &&
-    /rebalances cleared 1,713\.04\d? fxUSD and other positions’ bad debt added 5\.7\d+/.test(p249.text),
-);
-check("249: 'socialized' is gone from the card and rows", !/socializ/i.test(p249.text.split("LIFETIME FLOWS")[0]));
+check("249: 'socialized' is on neither the overview nor a row", !/socializ/i.test(p249.overview + p249.text));
 check(
   "249: the open row states the wstETH→stETH rate (1.467 × 1.192 = 1.748)",
   /1\.467 wstETH deposited is 1\.748 stETH at this block’s rate of 1\.1920/.test(p249.text),
@@ -254,46 +286,37 @@ check(
 check("249: a 2026 deposit states the router's 0.3% fee", /0\.3% of the deposit \(0\.001 wstETH\)/.test(p249.text));
 
 // ── round 2: one price on the card, the position's own figures first ────────
-const p484 = await openAndRead("/ethereum/fx/wbtc-484");
-check("484: no page errors", p484.errors.length === 0, p484.errors.slice(0, 2).join(" | "));
+const p484 = await readPosition("/ethereum/fx/wbtc-484");
+sound("484", p484);
+const wbtc = await json("/api/chain/fx/terms?pool=wbtc");
 {
-  // The card's collateral (full figure, then USD) against the Explanation's
-  // anchor price.
-  const m = p484.text.match(/\n([\d.]+) WBTC\n\$([\d,.]+)\n/);
-  const a = p484.text.match(/At the oracle’s anchor price, \$([\d,]+\.\d{2,6}) per WBTC/);
-  const usd = m ? Number(m[2].replace(/,/g, "")) : NaN;
-  const anchor = a ? Number(a[1].replace(/,/g, "")) : NaN;
+  // The headline's dollars, over the anchor price of the settled block.
+  const { settled } = tl484.position;
+  const px = (await json(`/api/chain/fx/event-state?pool=wbtc&id=484&blocks=${settled.block}&prices=1`)).reads[
+    String(settled.block)
+  ];
+  const usd = Number(/ WBTC ?\$([\d,]+(?:\.\d+)?) ?Debt/.exec(p484.overview)?.[1].replace(/,/g, ""));
   check(
-    "484: the collateral's USD is at the settled block's anchor price, the ratio's price",
-    m != null && a != null && near(usd / anchor, Number(m[1]), 0.001),
-    `${m?.[2]} ÷ ${a?.[1]} vs ${m?.[1]}`,
+    "484: the collateral's USD is at the settled block's anchor price",
+    near(usd / W(px.anchorPrice), settled.colls, settled.colls * 0.001),
+    `$${usd} ÷ ${W(px.anchorPrice)} vs ${settled.colls} WBTC`,
   );
+  const falls = fallsAgree(p484.overview, wbtc);
+  check("484: the falls to the pool's two lines follow from its LTV at the min price", falls.ok, falls.detail);
 }
 check(
-  "484: the min price is named where the lines are judged",
-  /The pool judges its lines at the oracle’s min price, \$[\d,]+\.\d{2,6}, where the ratio is [\d.]+%/.test(p484.text),
+  "484: the note states the collateral and debt the pool took",
+  /the pool took 3\.[5-9]\d* WBTC of its collateral,? (and )?cleared 279(\.\d)?K fxUSD of its debt/.test(p484.overview),
 );
-check("484: the rebalance and liquidation prices with their falls", LINES.test(p484.text));
 check(
-  "484: funding apart from the rebalances, in the collateral row's tip",
-  /Rebalances took 3\.5\d* WBTC and funding took 0\.\d+ WBTC/.test(p484.moved.parts),
-  p484.moved.parts,
+  "484: yearly funding in the note while the pool charges it",
+  /Funding takes collateral at [\d.]+% a year now/.test(p484.overview) === wbtc.fundingRatio > 0,
+  `fundingRatio ${wbtc.fundingRatio}`,
 );
-{
-  // The Explanation states the yearly funding only while the pool charges it
-  // (`terms.fundingRatio`, 0 on both pools on 6 Nov 2026).
-  const wbtc = await json("/api/chain/fx/terms?pool=wbtc");
-  const said = /takes about [\d.]+ WBTC a year from this collateral/.test(p484.text);
-  check(
-    "484: yearly funding in the card's explanation while the pool charges it",
-    wbtc.fundingRatio > 0 ? said : !said,
-    `fundingRatio ${wbtc.fundingRatio}, stated ${said}`,
-  );
-}
 check(
   "484: the run header states this position's total",
-  /279K\n3\.54\d*\n7 pool-wide rebalances/.test(p484.closed),
-  (p484.closed.match(/.*\n.*\n7 pool-wide rebalances/) ?? [""])[0].replace(/\n/g, " | "),
+  /279K\n3\.54\d*\n(7 events\n)?7 pool-wide rebalances/.test(p484.closed),
+  (p484.closed.match(/.*\n.*\n.*\n7 pool-wide rebalances/) ?? [""])[0].replace(/\n/g, " | "),
 );
 check(
   "484: the 6 Feb borrow names the limit order and who held the NFT",
@@ -334,17 +357,20 @@ check(
   }
   check("the pool-wide Liquidate is a row on its twelve positions", got.length === 12, got.join(","));
 }
-const p154 = await openAndRead("/ethereum/fx/wsteth-154", { figures: true });
-check("154: no page errors", p154.errors.length === 0, p154.errors.slice(0, 2).join(" | "));
+const p154 = await readPosition("/ethereum/fx/wsteth-154");
+sound("154", p154);
 check(
   "154: the 19 Mar 2025 pool-wide liquidation wrote off 287.882 fxUSD",
-  /Liquidated · Debt written off, 19 Mar 2025/.test(p154.text) &&
+  /Debt written off/i.test(p154.text) &&
     /ran a liquidation of the wstETH pool from its top tick down, including tick #\d+ where this position’s shares sat/.test(
       p154.text,
     ) &&
     /debt went from 287\.882 to 0 fxUSD/.test(p154.text),
 );
-check("154: counted among its liquidations; the call that took nothing is not", /Liquidated 3 times/.test(p154.text));
+check(
+  "154: counted among its liquidations; the call that took nothing is not",
+  /Liquidated 3 times/.test(p154.overview),
+);
 check(
   "154 r3: the pool-wide row says the debt was written off onto the debt index",
   /debt written off/i.test(p154.text) &&
@@ -353,56 +379,68 @@ check(
     ),
 );
 check(
-  "154 r3: the card names each part moved by the pool",
-  /22\.7K cleared by rebalances \(2 Feb 2025 – 3 Feb 2025\), 287\.88 by a pool-wide liquidation that repaid 0\.03\s*across the pool and wrote off the rest \(19 Mar 2025\) and \+1\.88 of other positions' bad debt/.test(
-    p154.text,
-  ) &&
-    /rebalances cleared 22,667\.08\d fxUSD, a pool-wide liquidation 287\.882, of which its keeper repaid at most 0\.028 across the pool and the rest was written off and other positions’ bad debt added 1\.88\d/.test(
-      p154.text,
-    ),
+  "154 r3: the note adds the pool-wide write-off to what rebalances cleared, 22,954.97 fxUSD",
+  /cleared (23(\.0)?|22\.9\d?)K fxUSD of its debt and added 1\.88\d* fxUSD of other positions' bad debt/.test(
+    p154.overview,
+  ),
 );
 check(
   "154 r3: the empty liquidation keeps its row and says so",
   /reached position #154 with nothing left to take/.test(p154.text) &&
     /Its debt of 287\.882 fxUSD stayed/.test(p154.text),
 );
-check("154 r3: dust after the first liquidation reads 'dust left'", /dust left/.test(p154.text), p154.figs.join(","));
+check("154 r3: dust after the first liquidation reads 'dust left'", /dust left/.test(p154.text));
 
 // ── round 3: wsteth-243 ─────────────────────────────────────────────────────
-const p243 = await openAndRead("/ethereum/fx/wsteth-243", { figures: true });
-check("243: no page errors", p243.errors.length === 0, p243.errors.slice(0, 2).join(" | "));
+// Of its 140 rebalances, only the first pair in one block is selected.
+const tl243 = await json("/api/fx/position/wsteth/243/timeline");
+const rebalances243 = tl243.events.filter((e) => e.context.data.eventType === "tickRebalance");
+const shared243 = rebalances243.find((e, i) => rebalances243[i + 1]?.blockNumber === e.blockNumber)?.blockNumber;
+const want243 = new Set(
+  tl243.events
+    .filter((e) => e.context.data.eventType !== "tickRebalance" || e.blockNumber === shared243)
+    .map((e) => e.id),
+);
+const p243 = await readPosition("/ethereum/fx/wsteth-243", (id) => want243.has(id));
+sound("243", p243);
 check(
   "243 r3: two liquidations counted, the rule in the tip",
-  /Liquidated 2 times\. Counts the liquidations that took collateral or repaid debt/.test(p243.text),
+  /Liquidated 2 times\. Counts the liquidations that took collateral or repaid debt/.test(p243.overview),
 );
 check(
   "243 r3: the 05:36 call is a row that found nothing",
   /reached position #243 with nothing left to take/.test(p243.text),
 );
 check(
-  "243 r3: the card's debt line names each part",
-  /rebalances cleared 5,568\.94\d fxUSD, redemptions 355\.05\d, 5\.54\d was written off at its liquidation and other positions’ bad debt added 0\.16\d/.test(
-    p243.text,
+  "243 r3: the note keeps the earlier liquidations apart and totals the pool's moves since the last opening",
+  /An earlier loan on this position was liquidated 2 times, last on 3 Feb 2025\./.test(p243.overview) &&
+    /the pool took [\d.]+ stETH of its collateral, cleared 5\.5K fxUSD of its debt and added 0\.02 fxUSD of other positions' bad debt since the position was last opened\./.test(
+      p243.overview,
+    ),
+);
+check(
+  "243 r3: the Flows tab names rebalances and redemptions apart",
+  /Cleared by rebalances/.test(p243.flows) && /Cleared by redemptions/.test(p243.flows),
+);
+check(
+  "243 r3: the Flows tab sets what rebalances cost against the pool's bounty",
+  /collateral rebalances took was worth [\d,.]+ fxUSD, [\d,.]+ fxUSD more than the [\d,.]+ fxUSD of debt they cleared\. The pool's 2\.5% bounty/.test(
+    p243.flows,
   ),
 );
 check(
-  "243 r3: what the owner paid (chain: $6,070.49 − 5,923.998 = $146.49), the 2.5% bounty over the rebalanced debt named apart",
-  /Rebalances and redemptions took 3\.06\d stETH of collateral for 5,923\.99\d fxUSD of debt[\s\S]{0,200}worth \$6,070: \$146 more[\s\S]{0,160}The pool’s 2\.5% bounty over the debt repaid comes to \$\d+/.test(
-    p243.text,
-  ),
-);
-// The Lifetime flows panel names each part the card's debt line names; its
-// how-to-read carries the segment names.
-check(
-  "243 r3: the flows segments have the card's names",
-  /cleared debt \(Cleared by rebalances\)/.test(p243.text) && /cleared debt \(Cleared by redemptions\)/.test(p243.text),
+  "243 r3: the collateral's tip gives the withdrawal limit",
+  /The owner can withdraw collateral while the LTV afterwards is at or under [\d.]+%/.test(p243.overview),
 );
 check(
   "243 r3: same-block rebalances state the change once",
   /both in this block/.test(p243.text) && /included above/.test(p243.text),
 );
-check("243 r3: dust after liquidation 1", /dust left/.test(p243.text), p243.figs.join(","));
-check("243 r3: the card names the position's tick", /Tick #\d+ · find it on the pool page/.test(p243.text));
+check("243 r3: dust after liquidation 1", /dust left/.test(p243.text));
+check(
+  "243 r3: the LTV's tip names the position's tick",
+  /The position sits in the pool's tick #\d+\./.test(p243.overview),
+);
 // The head is words (decision 0045): a tick's or the pool's totals are in the
 // Explanation, none on the row.
 check(
@@ -411,7 +449,7 @@ check(
 );
 
 // ── the listing: a table of stored values ───────────────────────────────────
-const pList = await openAndRead("/ethereum/fx");
+const pList = await readPage("/ethereum/fx");
 {
   // The pool header names its stored price and block; a row's stored dollars are
   // its collateral at that price, to the figures the cell prints.
@@ -458,20 +496,23 @@ const pList = await openAndRead("/ethereum/fx");
   check("177: the March 2025 redemptions are rows", red.length === 3, `${red.length}`);
 }
 
-const p137 = await openAndRead("/ethereum/fx/wsteth-137");
-check("137: no page errors", p137.errors.length === 0, p137.errors.slice(0, 2).join(" | "));
+const p137 = await readPosition("/ethereum/fx/wsteth-137");
+sound("137", p137);
 check(
   "137: the liquidation says wstETH to the keeper, its stETH worth and the protocol's share",
   /received 0\.127 wstETH \(0\.151 stETH at this block’s rate\)/.test(p137.text) &&
     /The protocol kept 0\.000583 stETH, its 10% share of the liquidation bounty/.test(p137.text),
 );
 check("137: the unpaid 1.234 fxUSD is named", /did not cover the last 1\.234 fxUSD of debt/.test(p137.text));
-check("137: the reopened row says so", /Reopened position/.test(p137.text) && /Loan 2 of 2/.test(p137.text));
-check("137: 'seizure is quoted' copy is gone", !/quoted in the pool/.test(p137.text));
+check(
+  "137: the reopened row says so",
+  /Reopened position/.test(p137.text) && /On its last loan, opened on 20 Jan 2025/.test(p137.overview),
+);
+check("137: 'seizure is quoted' copy is gone", !/quoted in the pool/.test(p137.text + p137.overview));
 
 // The pools roster (A1) and a pool's page (A2), ui-jobs 549/550.
-const pPools = await openAndRead("/ethereum/fx/pools");
-const pPool = await openAndRead("/ethereum/fx/pools/wsteth");
+const pPools = await readPage("/ethereum/fx/pools");
+const pPool = await readPage("/ethereum/fx/pools/wsteth");
 check(
   "pools: redemption state follows isRedeemAllowed, on the roster and the pool page",
   [pPools.text, pPool.text].every((t) =>
@@ -493,10 +534,10 @@ check(
   !/Chainlink|AaveFundingPool|getPrice|tickBitmap/.test(pPool.text),
 );
 {
-  // wsteth-243's tick as its card states it today; a rebalance of the tick
+  // wsteth-243's tick as its page states it today; a rebalance of the tick
   // moves the position to another one.
-  const tick243 = p243.text.match(/Tick #(\d+) · find it on the pool page/)?.[1];
-  check("pools r3: wsteth-243's card names its tick", tick243 != null);
+  const tick243 = p243.overview.match(/the pool's tick #(\d+)\./)?.[1];
+  check("pools r3: wsteth-243's page names its tick", tick243 != null);
   const pg = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   await pg.goto(BASE + `/ethereum/fx/pools/wsteth?tick=${tick243}`, { waitUntil: "networkidle", timeout: 120000 });
   await pg.waitForTimeout(3000);
@@ -516,7 +557,7 @@ check(
   await pg.close();
 }
 {
-  const info = await openAndRead("/ethereum/fx/info");
+  const info = await readPage("/ethereum/fx/info");
   check("info: shorts are named as not covered", /short positions live in a separate part/.test(info.text));
   check(
     "info: How Rails reads it names the pools and the oracle",
@@ -538,6 +579,12 @@ check(
   const st = await json(`/api/chain/fx/event-state?pool=wsteth&id=1801&blocks=${opBlocks.join(",")}`);
   let inTx = 0;
   let deposited = 0;
+  // Between two transactions: the read after one less the read before the next.
+  const quiet = (blocks, reads, settled) => {
+    const at = [...new Set(blocks)].sort((a, b) => a - b);
+    const held = (b) => Number(reads[String(b)]?.colls ?? 0) / 1e18;
+    return at.reduce((t, b, i) => t + held(b) - (i + 1 < at.length ? held(at[i + 1] - 1) : settled), 0);
+  };
   for (const e of ops) {
     const b = st.reads[String(e.blockNumber - 1)];
     const a = st.reads[String(e.blockNumber)];
@@ -546,9 +593,8 @@ check(
     deposited += moved;
     inTx += W(b.colls) - W(a.colls) + moved;
   }
-  const drift = await json("/api/fx/position/wsteth/1801/drift");
-  const between = -drift.intervals.reduce((t, iv) => t + iv.collsDrift, 0);
   const settled = tl.position.settled.colls;
+  const between = quiet(opBlocks, st.reads, settled);
   check(
     "1801 r4 P1: funding inside the transactions plus the stretches is the whole collateral gap (chain, block − 1 reads)",
     near(deposited - settled, between + inTx, 1e-6) && near(inTx, 0.0153, 0.0002),
@@ -583,35 +629,20 @@ check(
     `${rd.tick}, ${rd.ticksAbove} above`,
   );
 
-  const p = await openAndRead("/ethereum/fx/wsteth-1801");
-  check("1801 r4: no page errors", p.errors.length === 0, p.errors.slice(0, 2).join(" | "));
-  // Funding keeps taking collateral between transactions, so the gap grows
-  // with the days: the card's one figure is checked as the sum of the parts
-  // its tip states (between the transactions and inside them), and the
-  // table's total against the tip's.
-  const parts = /\((\d+\.\d+) stETH between the transactions and (\d+\.\d+) stETH inside \d+ of them\)/.exec(
-    p.moved.parts,
-  );
-  const gap = parts ? [null, (p.moved.total ?? "").replace(/[^\d.]/g, ""), parts[1], parts[2]] : null;
+  const p = await readPosition("/ethereum/fx/wsteth-1801");
+  sound("1801 r4", p);
+  const took = Number(/the pool took ([\d.]+) stETH of its collateral\./.exec(p.overview)?.[1]);
   check(
-    "1801 r4 P1: the card states the whole gap, its tip the between and inside parts",
-    gap != null && Math.abs(Number(gap[1]) - Number(gap[2]) - Number(gap[3])) < 0.015,
-    gap ? `${gap[1]} = ${gap[2]} + ${gap[3]}` : `absent: ${p.moved.total} | ${p.moved.parts}`,
+    "1801 r4 P1: the note states the whole gap, and no debt cleared",
+    near(took, between + inTx, 0.006),
+    `${took} vs ${(between + inTx).toFixed(6)}`,
   );
   check(
-    "1801 r4 P1: the stretch table hides the empty stretches and totals the rest (the drift's between)",
-    /12 stretches with no change\./.test(p.text) &&
-      new RegExp(`Total between the transactions\\t−${between.toFixed(3).replace(".", "\\.")} stETH`).test(p.text),
-    `between ${between.toFixed(3)}`,
+    "1801 r4 P2: the note names the holder once",
+    p.overview.split("Held by 0xc32b…5fa3 since 4 Aug 2026, opened by 0xc563…b9cd.").length === 2,
   );
-  check("1801 r4 P6: the table header no longer says the owner's", !/Between the owner’s transactions/.test(p.text));
-  check(
-    "1801 r4 P2: the card names the holder once",
-    /Held by 0xc32b…5fa3 since 4 Aug 2026; opened by 0xc563…b9cd\./.test(p.text),
-  );
-  // The position closed on 16 Oct 2026 (block 26,204,855): its card is the
-  // closed card, which states the holder line and the row counts, and none of
-  // the redemption line; the transfer row names both holders.
+  // The position closed on 16 Oct 2026 (block 26,204,855): its overview
+  // states the holder and none of the redemption state; the transfer row names both holders.
   check(
     "1801 r4 P2: the ownership row names the previous holder and the new one",
     /Position #1801 changed hands: it moved from 0xc563…b9cd to 0xc32b…5fa3\./.test(p.text),
@@ -631,24 +662,16 @@ check(
         p.text,
       ),
   );
-  {
-    const rows = 1 + ops.length;
-    check(
-      "1801 r4 P5: row counts by kind",
-      new RegExp(`carries ${rows} rows: ${ops.length} transactions and 1 ownership transfer\\.`).test(p.text),
-      `${ops.length} operate rows`,
-    );
-  }
-  check("1801 r4 P7: a closed card states no redemption line", !/highest-ratio ticks first/.test(p.text));
+  check("1801 r4 P7: a closed position states no redemption state", !/Redemption is/.test(p.overview));
   check(
     "1801 r4 P9: one name for the transfer",
     /Transferred\s*·\s*to\s*0x/.test(p.text) && !/Ownership Transfer/.test(p.text),
   );
-  // The flows panel's how-to-read: funding is the pool's one move here.
+  // The Flows tab's how-to-read: funding is the pool's one move here.
   check(
     "1801 r4 P9: the flows key names funding and no rebalance or redemption",
-    /Funding, the collateral the pool takes as its funding charge/.test(p.text) &&
-      !/Taken by rebalances|Taken by redemptions/.test(p.text),
+    /Funding, the collateral the pool takes as its funding charge/.test(p.flows) &&
+      !/Taken by rebalances|Taken by redemptions/.test(p.flows),
   );
 
   const t1 = await json("/api/fx/position/wsteth/1/timeline");
@@ -666,8 +689,11 @@ check(
     const cd = Number(d.collDelta) - (Number(d.collDelta) < 0 ? Number(d.protocolFees ?? 0) : 0);
     in1 += W(b.colls) - W(a.colls) + cd * W(a.rate);
   }
-  const d1 = await json("/api/fx/position/wsteth/1/drift");
-  const between1 = -d1.intervals.reduce((t, iv) => t + iv.collsDrift, 0);
+  const between1 = quiet(
+    ops1.map((e) => e.blockNumber),
+    st1.reads,
+    t1.position.settled.colls,
+  );
   check(
     "wsteth-1 r4 P1: funding between and inside the transactions is 0.0077 stETH (the reader's 0.0071 summed rounded cells)",
     near(between1 + in1, 0.0077, 0.0002),

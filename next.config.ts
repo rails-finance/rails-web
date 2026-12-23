@@ -246,10 +246,12 @@ const nextConfig: NextConfig = {
           ],
           "/ethereum/lido-lend/[positionId]": ["./scripts/fixtures/lido-lend-position-page/**"],
           "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
+          "/ethereum/fx/[position]": ["./scripts/fixtures/fx-position-page/**"],
           "/ethereum/llamalend/[controller]/[user]": ["./scripts/fixtures/llamalend-position-page/**"],
           "/ethereum/makerdao/[vault]": ["./scripts/fixtures/makerdao-position-page/**"],
           "/ethereum/compound-v2/[wallet]": ["./scripts/fixtures/compound-v2-position-page/**"],
           "/ethereum/dolomite/[owner]/[accountNumber]": ["./scripts/fixtures/dolomite-position-page/**"],
+          "/ethereum/aave-v4/spoke/[spoke]/[wallet]": ["./scripts/fixtures/aave-v4-position-page/**"],
           "/ethereum/compound-v3/[market]/[wallet]": [
             "./scripts/fixtures/compound-v3-rail-map/**",
             "./scripts/fixtures/compound-v3-position-page/**",

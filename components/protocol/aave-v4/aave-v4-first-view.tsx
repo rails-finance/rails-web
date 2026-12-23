@@ -8,7 +8,12 @@
 // where nothing answers, the overview gives the peaks and says so.
 
 import type { ReactNode } from "react";
-import { aaveFamilyFirstViewSlots, headUnpriced } from "@/components/protocol/aave-family/aave-family-first-view";
+import {
+  AaveFamilyHeadingMenuRows,
+  aaveFamilyFirstViewSlots,
+  headUnpriced,
+} from "@/components/protocol/aave-family/aave-family-first-view";
+import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { useAaveV4SpokeCardSlots } from "@/components/protocol/aave-v4/aave-v4-spoke-card";
 import {
   FirstViewWithReceipts,
@@ -28,7 +33,7 @@ import type { PositionCardSlots } from "@/components/shared/position-card";
 import { aaveV4FirstViewWords } from "@/lib/aave-v4/first-view-words";
 import { AAVE_V4_LIFE_PROV, aaveV4LifeOf, aaveV4Liquidations } from "@/lib/aave-v4/life";
 import { AAVE_V4_PEAK_WHAT } from "@/lib/aave-v4/price-notes";
-import type { AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
+import { rateSymbolLabel, type AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
 import { aaveV4PeakState } from "@/lib/aave-v4/usd-receipt";
 import type { AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
@@ -51,6 +56,21 @@ const FIGURES: CardFigure[] = [
   { id: "liquidation-threshold", label: "Collateral factor", debt: true },
   { id: LIQUIDATION, label: "Liquidates at", debt: true },
 ];
+
+const HF_TIP =
+  "The spoke's health factor for the position: the collateral, each asset counted at its collateral factor, divided by the debt. Below 1 the position can be liquidated.";
+/** What opens under a headline: the interest since that balance last started
+ *  from zero, and what the debt costs a year. */
+const BESIDES = {
+  supplied: ["supply-interest"],
+  collateral: ["not-collateral", "supply-interest"],
+  debt: ["borrow-interest", "yearly-cost"],
+};
+
+/** The figures, the rate naming its asset where the position has borrowed
+ *  several. */
+const figuresOf = (spoke: AaveSpokeCardInfo): CardFigure[] =>
+  FIGURES.map((f) => (f.id === "borrow-rate" ? { ...f, label: `${rateSymbolLabel(spoke)}Borrow APY` } : f));
 
 /** The spoke's position read: null while it is out, "failed" where it ended
  *  with no answer. */
@@ -78,6 +98,7 @@ function onLiveRead(
     ...card,
     heads: card.heads.map((h) => ({
       ...h,
+      ...(h.id === "health-factor" ? { labelTip: HF_TIP } : {}),
       // The supplies that are not collateral, under the collateral.
       ...(h.sub != null ? { below: h.sub } : {}),
       // The card's bar stands for a price: it ends when the price read does.
@@ -102,6 +123,21 @@ function onLiveRead(
   };
 }
 
+/** The rows of the page's ⋯ menu, the status the overview's. */
+export function AaveV4HeadingMenuRows({
+  spoke,
+  ...rest
+}: { spoke: AaveSpokeCardInfo } & Omit<Parameters<typeof AaveFamilyHeadingMenuRows>[0], "status" | "id">) {
+  if (spoke.openUnknown)
+    return <FirstViewMenuRows {...rest} id={null} status={{ key: "unread", word: "Status not read", tone: "muted" }} />;
+  return (
+    <AaveFamilyHeadingMenuRows
+      {...rest}
+      status={!spoke.isClosed ? "open" : spoke.ending.liquidated ? "liquidated" : "closed"}
+    />
+  );
+}
+
 export interface AaveV4FirstViewProps {
   /** The page's spoke card, its figures the spoke's read's where it landed. */
   spoke: AaveSpokeCardInfo;
@@ -110,6 +146,8 @@ export interface AaveV4FirstViewProps {
   events: readonly BaseActivityEvent[];
   /** `events` are the position's whole history. */
   historyComplete: boolean;
+  /** The whole life's transactions where `events` are a window of it. */
+  txCount?: number | null;
   /** The risk premium the spoke charges, as a fraction. */
   riskPremium?: number | null;
   /** The wallet, for the position's name. */
@@ -123,6 +161,7 @@ export function AaveV4FirstView({
   live,
   events,
   historyComplete,
+  txCount,
   riskPremium,
   owner,
   priceAssets,
@@ -132,7 +171,7 @@ export function AaveV4FirstView({
   const { owes } = spoke;
   const known = !spoke.openUnknown;
   const holds = !spoke.isClosed;
-  const card = useAaveV4SpokeCardSlots({ spoke, showInfo: false, owner, riskPremium, exports: null });
+  const card = useAaveV4SpokeCardSlots({ spoke, showInfo: false, owner, txCount, riskPremium, exports: null });
   const words = aaveV4FirstViewWords(spoke.name);
   const W = { ...words, unread: historyComplete ? words.unstated : words.unread };
   if (card.surface !== "detail") return null;
@@ -181,7 +220,8 @@ export function AaveV4FirstView({
       owed: debt != null && debt.prov == null,
     },
     unread: debt != null && prices === "failed",
-    figures: known ? FIGURES : [],
+    figures: known ? figuresOf(spoke) : [],
+    besides: BESIDES,
     openHeadlines: !known ? ["peak-collateral", "peak-debt"] : [owes ? "collateral" : "supplied", "debt"],
     closedHeadlines: PEAKS,
     peakUnpriced:

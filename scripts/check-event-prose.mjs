@@ -401,11 +401,17 @@ const FAMILIES = {
       "lib/aave-v4/event-templates.ts",
       "components/protocol/aave-v4/aave-v4-event-explainer.tsx",
       "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+      "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+      "components/protocol/aave-v4/aave-v4-position-notice.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/aave-v4/aave-v4-position-explanation.tsx"],
+      readers: [
+        "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+        "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+        "components/protocol/aave-v4/aave-v4-position-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [
