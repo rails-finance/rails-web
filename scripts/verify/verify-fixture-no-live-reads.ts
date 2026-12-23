@@ -39,6 +39,7 @@ import {
   COMPOUND_V3_RAIL_FIXTURE_ADDRESSES,
 } from "../../lib/compound-v3/rail-map-fixture";
 import { MORPHO_RAIL_FIXTURE_ADDRESSES } from "../../lib/morpho/rail-map-fixture";
+import { MORPHO_PAGE_FIXTURE_NAMES } from "../../lib/morpho/position-page-fixture";
 import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
 import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
@@ -156,6 +157,9 @@ const pages: FixturePage[] = [
   ),
   ...[...AAVE_V3_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("aave-v3", "aave-v3-position-page", n, "/ethereum/aave-v3", "wallet", (j) => `&market=${j.market}`),
+  ),
+  ...[...MORPHO_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("morpho", "morpho-position-page", n, "/ethereum/morpho", "positionId"),
   ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The rail map shape page: every shape, then each opened.

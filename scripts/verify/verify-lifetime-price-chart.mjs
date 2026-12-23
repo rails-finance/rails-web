@@ -1600,7 +1600,10 @@ async function waitForHealth(page, label = HEALTH) {
   await page
     .waitForFunction(
       (h) =>
-        document.querySelector("[data-price-heading] [data-price-picker]")?.getAttribute("aria-label")?.includes(h),
+        document
+          .querySelector(":is([data-price-heading], [data-event-pane]) [data-price-picker]")
+          ?.getAttribute("aria-label")
+          ?.includes(h),
       label,
       { timeout: 120000 },
     )
@@ -1618,6 +1621,12 @@ async function waitForHealth(page, label = HEALTH) {
  *  how-to-read names the source. */
 async function checkRatio(page, tag, pg) {
   const r = pg.ratio;
+  // Beside a pane the line over the chart names the view and its line, their
+  // figures are labels on the scale, and the overview states the card's.
+  const pane = await inPane(page);
+  const box = pane ? `${PANE} [data-pane-charts]` : "[data-price-heading]";
+  const lines = pane ? `${PANE} [data-price-lines]` : "[data-price-heading]";
+  const figure = (label) => `[data-first-view-figure="${label}"] > :last-child`;
   const name = /^[A-Z]{2,}$/.test(r.label) ? r.label : r.label.toLowerCase();
   const pct = (t) => Number((t ?? "").match(/(\d+(?:\.\d+)?)%/)?.[1] ?? NaN);
   const picker = page.locator("button[data-price-picker]");
@@ -1626,14 +1635,14 @@ async function checkRatio(page, tag, pg) {
   const listed = await page.$$eval("[data-price-asset]", (bs) => bs.map((b) => b.dataset.priceAsset));
   await page.keyboard.press("Escape");
   check(`${tag}: the picker lists the ${name} first`, listed[0] === r.label, listed.join(","));
-  const heading = await page.$eval("[data-price-heading]", headingText).catch(() => "");
+  const heading = await page.$eval(lines, headingText).catch(() => "");
   check(`${tag}: the chart opens on the ${name}`, heading.includes(r.label), heading);
   const toggle = page.locator("[data-flow-level-toggle]");
   if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   await page.waitForTimeout(150);
   const sl = page.locator(PRICE_STRIP).first();
   const tipNow = () =>
-    page.$eval("[data-price-heading]", (h) => {
+    page.$eval(box, (h) => {
       const ro = h.querySelector("[data-price-readout]");
       const lv = h.querySelector("[data-liq-readout]");
       const wv = h.querySelector("[data-warn-readout]");
@@ -1647,18 +1656,45 @@ async function checkRatio(page, tag, pg) {
       };
     });
   const readAt = async (key) => {
-    await sl.focus();
-    await page.keyboard.press(key);
-    await page.waitForTimeout(250);
+    if (pane && key === "Home") check(`${tag}: Home takes the cursor to the first day`, await keysTo(page, sl, 0));
+    else {
+      await sl.focus();
+      await page.keyboard.press(key);
+      await page.waitForTimeout(pane ? 700 : 250);
+    }
     return tipNow();
   };
   const end = await readAt("End");
-  const head = r.headRow
-    ? await page.$eval(`[data-panel-row="${r.headRow}"] dd`, (d) => d.textContent ?? "").catch(() => null)
-    : await page.$eval(`[data-card-head="${r.head}"]`, (h) => h.textContent ?? "").catch(() => null);
+  const ended = pane && (await page.locator("[data-first-view-outcome]").count()) > 0;
+  const head = pane
+    ? ended
+      ? null
+      : await page.$eval(figure("Health factor"), (d) => d.textContent ?? "").catch(() => "")
+    : r.headRow
+      ? await page.$eval(`[data-panel-row="${r.headRow}"] dd`, (d) => d.textContent ?? "").catch(() => null)
+      : await page.$eval(`[data-card-head="${r.head}"]`, (h) => h.textContent ?? "").catch(() => null);
   // A closed Alchemist position's LTV row reads "—".
   const open = head != null && (!r.headRow || /%/.test(head));
-  if (open) {
+  if (open && pane) {
+    // The overview states the health factor, the line over the ratio, and
+    // names the line in its glance's tip.
+    const hf = Number(head.match(/\d+(?:\.\d+)?/)?.[0] ?? NaN);
+    check(
+      `${tag}: today's ${name} is the line over the overview's health factor`,
+      end.block === "" && !end.none && end.line != null && Math.abs((end.line * 100) / pct(end.text) - hf) <= 0.02 * hf,
+      `chart ${end.text}, line ${end.line}, overview ${head}`,
+    );
+    const glance = await page
+      .locator("[data-reveal-tip] > .sr-only", { hasText: "At a glance." })
+      .first()
+      .textContent({ timeout: 3000 })
+      .catch(() => "");
+    check(
+      `${tag}: today's line is the overview's LLTV`,
+      end.line != null && Math.abs(end.line * 100 - pct(glance)) < 0.05,
+      `chart ${end.line}, overview ${glance}`,
+    );
+  } else if (open) {
     check(
       `${tag}: today's ${name} is the card's`,
       end.block === "" && !end.none && pct(end.text) === pct(head),
@@ -1721,12 +1757,20 @@ async function checkRatio(page, tag, pg) {
   let first = await readAt("Home");
   for (let i = 0; first.none && i < (r.firstWithin ?? 40); i++) {
     await page.keyboard.press("ArrowRight");
+    if (pane)
+      await page
+        .waitForFunction(
+          ([sel, n]) => document.querySelector(sel)?.getAttribute("aria-valuenow") === String(n),
+          [PRICE_STRIP, i + 1],
+          { timeout: 3000 },
+        )
+        .catch(() => {});
     await page.waitForTimeout(120);
     first = await tipNow();
   }
   check(`${tag}: the ${name} draws from its first days`, !first.none, JSON.stringify(first));
-  const words = `Liquidates ${r.liquidates}`;
-  const tip = await page.$eval("[data-price-heading]", headingText).catch(() => "");
+  const words = pane ? "Liquidation line" : `Liquidates ${r.liquidates}`;
+  const tip = await page.$eval(lines, headingText).catch(() => "");
   check(`${tag}: the line is named "${words}"`, tip.includes(words), tip);
   if (r.warnVerb) {
     const warnWords = `${r.warnVerb} ${r.liquidates}`;
@@ -1873,7 +1917,12 @@ async function checkRatio(page, tag, pg) {
       );
     }
     if (open && r.dropRow) {
-      const drop = await page.$eval(`[data-panel-row="${r.dropRow}"] dd`, (d) => d.textContent ?? "").catch(() => "");
+      const drop = await page
+        .$eval(
+          pane ? figure("Liquidates on a drop of") : `[data-panel-row="${r.dropRow}"] dd`,
+          (d) => d.textContent ?? "",
+        )
+        .catch(() => "");
       const share = pct(drop) / 100;
       check(
         `${tag}: ${coll}'s level today is the price the card's "Liquidates on a drop of" names`,
