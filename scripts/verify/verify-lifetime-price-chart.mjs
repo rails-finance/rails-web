@@ -4787,6 +4787,18 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         helpLowersSheet === 0,
         `lowered it ${helpLowersSheet} times`,
       );
+      if ((await page.locator(PANE).count()) > 0) {
+        await openPaneTab(page, "chart");
+        const up = await page.locator(`${PANE}[data-pane-sheet="open"]`).count();
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+        const down = await page.locator(`${PANE}[data-pane-sheet="shut"]`).count();
+        check(
+          `${tag}: 390, Escape with no dialog open lowers the pane's sheet`,
+          up === 1 && down === 1,
+          `raised ${up}, lowered ${down}`,
+        );
+      }
     }
     check(`${tag}: console clean`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
