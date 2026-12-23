@@ -143,7 +143,14 @@ const Card = ({ spoke }) => h(P.PositionCard, { slots: P.useAaveV4SpokeCardSlots
 const card = (spoke) => text(inV4(h(Card, { spoke })));
 const pane = (spoke) => text(inV4(h(P.AaveV4PositionExplanation, { spoke })));
 const markdown = (spoke) =>
-  P.spokeToMarkdown({ spokeName: "Main", wallet: "0x1", card: spoke, reserves: [], events: [], generatedAt: new Date(0) });
+  P.spokeToMarkdown({
+    spokeName: "Main",
+    wallet: "0x1",
+    card: spoke,
+    reserves: [],
+    events: [],
+    generatedAt: new Date(0),
+  });
 
 test("one collateral, another asset owed: the price and the drop stand", () => {
   const c = cardOf({ coll: { WETH: 10 }, debt: { USDC: 8000 } });
