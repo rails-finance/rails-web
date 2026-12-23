@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { numberText } from "@/lib/utils/format";
 
 interface FadeNumberProps {
   value: number;
@@ -28,7 +29,7 @@ interface Layer {
 export function FadeNumber({ value, formatFn, decimals = 2, animateOnMount = false }: FadeNumberProps) {
   const formattedValue = formatFn
     ? String(formatFn(value))
-    : value.toLocaleString("en-US", {
+    : numberText(value, {
         minimumFractionDigits: 0,
         maximumFractionDigits: decimals,
       });

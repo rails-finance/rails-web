@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import type { AlchemixFlowFacts } from "@/lib/alchemix/flows";
+import { numberText } from "@/lib/utils/format";
 
 export interface AlchemixFlowsNoteProps {
   facts: AlchemixFlowFacts | null;
@@ -25,7 +26,7 @@ export function AlchemixFlowsNote({
   v2Joined,
 }: AlchemixFlowsNoteProps): ReactNode {
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
-  const shares = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: v < 1 ? 6 : 4 });
+  const shares = (v: number) => numberText(v, { maximumFractionDigits: v < 1 ? 6 : 4 });
   return (
     <div className="space-y-2" data-alchemix-flows-note="" data-anatomy="F14">
       <p>

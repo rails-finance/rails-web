@@ -24,7 +24,7 @@ import { HeadingTip } from "@/components/shared/tip-label";
 import { BlockRef } from "@/components/shared/block-ref";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
-import { formatNumber, formatPrice } from "@/lib/utils/format";
+import { formatNumber, formatPrice, numberText } from "@/lib/utils/format";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { RATE_NOTE_T1, type SpLiquidationsNote } from "@/lib/shared/market-note";
 import { big, exactUnits, units } from "@/lib/liquity-v2/sp-math";
@@ -76,7 +76,7 @@ const signedAmt = (v: bigint) => `${sign(v)}${amt(v)}`;
 /** The collateral at four significant digits below one: 0.0001129 rETH. */
 const collAmt = (v: bigint) => {
   const n = units(abs(v));
-  return n >= 1 || n === 0 ? formatNumber(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  return n >= 1 || n === 0 ? formatNumber(n) : numberText(n, { maximumSignificantDigits: 4 });
 };
 
 const depOf = (note: SpLiquidationsNote): SpDeployment => SP_DEPLOYMENTS[note.deployment ?? "liquity-v2"];

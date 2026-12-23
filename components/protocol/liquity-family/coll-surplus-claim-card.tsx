@@ -23,7 +23,7 @@ import { LearnMore } from "@/components/shared/learn-more-modal";
 import { Prov } from "@/components/shared/provenance";
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { formatDate } from "@/lib/date";
-import { exactAbs, formatUnitsExact } from "@/lib/utils/format";
+import { exactAbs, formatUnitsExact, numberText } from "@/lib/utils/format";
 import { formatNum } from "@/lib/shared/format-event";
 import type { BaseActivityEvent, CollSurplusClaimContext } from "@/lib/shared/types/event-shape";
 import type { LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
@@ -48,7 +48,7 @@ export type CollSurplusClaimEvent = BaseActivityEvent & {
 /** Four decimals, as the liquidation header's "claimable" pill states it;
  *  below 0.01 (a BTC branch's surplus), five significant digits. */
 const fig = (n: number) =>
-  Math.abs(n) > 0 && Math.abs(n) < 0.01 ? n.toLocaleString("en-US", { maximumSignificantDigits: 5 }) : formatNum(n, 4);
+  Math.abs(n) > 0 && Math.abs(n) < 0.01 ? numberText(n, { maximumSignificantDigits: 5 }) : formatNum(n, 4);
 
 /** A raw integer in the token's units as the receipt keys it: every digit, grouped. */
 const exactOf = (raw: string, decimals: number): string => exactAbs(formatUnitsExact(raw, decimals));

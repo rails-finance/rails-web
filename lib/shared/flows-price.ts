@@ -46,6 +46,7 @@ import {
   type PricePoint,
   type PriceSeries,
 } from "@/lib/shared/price-series";
+import { numberText } from "@/lib/utils/format";
 
 /** A held asset's price series as the panel draws it. */
 export interface FlowPriceSeries extends PriceSeries {
@@ -166,16 +167,16 @@ export function formatPrice(v: number, unitLabel: string, digits?: number): stri
   const a = Math.abs(v);
   const body =
     a >= 100
-      ? a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      ? numberText(a, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : a >= 1
-        ? a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+        ? numberText(a, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
         : a === 0
           ? "0"
-          : a.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+          : numberText(a, { maximumSignificantDigits: 4 });
   return unitLabel === "USD" ? `$${body}` : `${body} ${unitLabel}`;
 }
 
-const sig3 = (x: number) => x.toLocaleString("en-US", { maximumSignificantDigits: 3, useGrouping: false });
+const sig3 = (x: number) => numberText(x, { maximumSignificantDigits: 3, useGrouping: false });
 
 /** The price axis's labels, in the heading's unit with no sign: thousands
  *  and up compact ("2.45K", "1.2M"), below at the fewest places that keep
@@ -187,7 +188,7 @@ export function priceAxisLabels(ticks: number[]): string[] {
     ticks.map((v) => {
       const c = compact(Math.abs(v));
       if (c) return `${v < 0 ? "−" : ""}${c}`;
-      return Number(v.toFixed(d)).toLocaleString("en-US", { maximumFractionDigits: d });
+      return numberText(Number(v.toFixed(d)), { maximumFractionDigits: d });
     });
   for (let d = 0; d <= 8; d++) {
     const labels = at(d);

@@ -54,6 +54,7 @@ import {
   formatExactFromString,
   formatNumber,
   formatUsdValue,
+  numberText,
 } from "@/lib/utils/format";
 import { ExactTip } from "@/components/shared/amount-text";
 import { HeadingTip, TipLabel } from "@/components/shared/tip-label";
@@ -104,7 +105,7 @@ export function transitionFigure(shown: string, exact: string, signed = true): s
 function fmtUsdChip(value: number): string {
   if (!Number.isFinite(value) || value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
-  return "$" + value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return "$" + numberText(value, { maximumFractionDigits: 0 });
 }
 
 /** One signed amount the event moved — neutral value + token glyph, wrapped in

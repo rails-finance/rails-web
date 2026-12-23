@@ -75,16 +75,16 @@ import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { liquityV1EventPrice } from "./liquity-v1-event-detail";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
-import { exactAbs } from "@/lib/utils/format";
+import { exactAbs, numberText } from "@/lib/utils/format";
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
 const EPS = 1e-9;
 
 const signed = (n: number, text: string) => (n < 0 ? `−${text}` : text);
-const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pts = (a: number) =>
-  `${a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${V1_WORDS.sheet_pts}`;
+  `${numberText(a, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${V1_WORDS.sheet_pts}`;
 
 export interface LiquityV1SheetArgs {
   ctx: LiquityV1Context;

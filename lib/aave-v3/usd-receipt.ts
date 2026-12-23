@@ -8,6 +8,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { holderUsdReceipt, shownPrice, priceText } from "@/lib/shared/holder-usd-receipt";
 import { aaveV3PriceNote, aaveV3BlocksNote, AAVE_V3_FACE_NOTE, type AaveV3Face } from "./price-notes";
+import { numberText } from "@/lib/utils/format";
 
 export interface AaveV3UsdReserve {
   symbol: string;
@@ -119,7 +120,7 @@ export function aaveV3LiqPriceReceipt(o: {
         },
         {
           label: "health factor",
-          value: shownHf(o.hf).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 }),
+          value: numberText(shownHf(o.hf), { minimumFractionDigits: 2, maximumFractionDigits: 6 }),
           kind: "chain",
           pclass: "state",
           note: `Pool getUserAccountData${hfAt}, healthFactor ÷ 10^18`,

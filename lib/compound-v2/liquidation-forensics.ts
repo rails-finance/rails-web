@@ -14,7 +14,7 @@ import {
 } from "@/lib/compound-v2/event-provenance";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { compoundV2LiquidationValues } from "@/lib/compound-v2/liquidation-values";
-import { formatNumber, formatUsdValue, formatPrice } from "@/lib/utils/format";
+import { formatNumber, formatUsdValue, formatPrice, numberText } from "@/lib/utils/format";
 
 /** "oracle at block 47,020,084": the price pill names the block it was read at. */
 export const oracleNote = (block?: number) =>
@@ -46,9 +46,7 @@ export function buildCompoundV2LiqForensics(
   const debtSym = ctx.marketSymbol;
   // An ETH-era leg's product runs to six decimals, as its receipt rows show it.
   const fmtValue =
-    numeraire === "ETH"
-      ? (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 6 })} ETH`
-      : formatUsdValue;
+    numeraire === "ETH" ? (n: number) => `${numberText(n, { maximumFractionDigits: 6 })} ETH` : formatUsdValue;
   const fmtPrice = numeraire === "ETH" ? (n: number) => `${formatNumber(n)} ETH` : formatPrice;
 
   return {

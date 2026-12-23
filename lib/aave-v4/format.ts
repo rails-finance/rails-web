@@ -5,6 +5,7 @@
 // The dollar figures take the shared compact form (lib/shared/format-compact.ts).
 
 import { formatCompactTitled } from "@/lib/shared/format-compact";
+import { numberText } from "@/lib/utils/format";
 
 // A compact dollar figure ("$575.4K", "$0.40") with its cents for the
 // tooltip. Only dust collapses to "< $0.01", where the cents-rounding would
@@ -33,10 +34,10 @@ export function fmtSignedUsd(n: number): { display: string; title: string } {
 export function fmtTokenAmount(n: number): string {
   const abs = Math.abs(n);
   if (abs === 0) return "0";
-  if (abs >= 1_000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  if (abs >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  if (abs >= 1_000) return numberText(n, { maximumFractionDigits: 0 });
+  if (abs >= 1) return numberText(n, { maximumFractionDigits: 4 });
   const decimals = Math.min(8, Math.ceil(-Math.log10(abs)) + 2);
-  return n.toLocaleString("en-US", { maximumFractionDigits: decimals });
+  return numberText(n, { maximumFractionDigits: decimals });
 }
 
 /** A health factor at or above this reads as a capped figure (">100"). */
@@ -73,9 +74,9 @@ export function fmtV4Amount(v: string | number | undefined): string {
   if (!isFinite(n) || n === 0) return "0";
   const abs = Math.abs(n);
   if (abs < 0.000001) return n < 0 ? "−<0.000001" : "<0.000001";
-  if (abs >= 1_000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  if (abs >= 1_000) return numberText(n, { maximumFractionDigits: 0 });
   const decimals = abs >= 0.0001 ? 4 : Math.min(6, Math.ceil(-Math.log10(abs)) + 1);
-  return n.toLocaleString("en-US", { maximumFractionDigits: decimals });
+  return numberText(n, { maximumFractionDigits: decimals });
 }
 
 // Liq prices vary wildly: BTC at $100k vs USDC at $1. Scale formatting to the

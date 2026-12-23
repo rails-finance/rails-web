@@ -50,6 +50,7 @@ import {
   type Grid,
 } from "@/lib/shared/asset-chart-grid";
 import { opensOnRounds, type PriceSeries, type RoundPricePoint } from "@/lib/shared/price-series";
+import { numberText } from "@/lib/utils/format";
 
 const RANGES = [
   ["1D", DAY_S],
@@ -85,9 +86,7 @@ function usdTicks(prices: number[]): string[] {
   let gap = Infinity;
   for (let i = 1; i < sorted.length; i++) if (sorted[i] > sorted[i - 1]) gap = Math.min(gap, sorted[i] - sorted[i - 1]);
   const digits = Number.isFinite(gap) ? Math.max(0, Math.min(8, Math.ceil(-Math.log10(gap) - 1e-9))) : 2;
-  return prices.map(
-    (v) => `$${v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`,
-  );
+  return prices.map((v) => `$${numberText(v, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`);
 }
 
 /** One cell's time in words: its day on a grid of a day or more or before

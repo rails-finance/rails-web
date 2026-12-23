@@ -18,9 +18,10 @@ import {
   morphoArbitrumUsd,
   type MorphoArbitrumSide,
 } from "@/lib/morpho-arbitrum/usd";
+import { numberText } from "@/lib/utils/format";
 
 function usd(n: number): string {
-  return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return "$" + numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 const SIDES: { side: MorphoArbitrumSide; label: string }[] = [

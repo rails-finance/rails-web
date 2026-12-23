@@ -7,6 +7,7 @@ import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-pos
 import { blockTimeText } from "@/lib/morpho/oracle-age";
 import { fmtMorphoAmount } from "@/lib/morpho/figure-format";
 import { morphoLiqPrice } from "@/lib/morpho/flows-health";
+import { numberText } from "@/lib/utils/format";
 
 export { fmtMorphoAmount };
 
@@ -24,7 +25,7 @@ export function fmtMorphoPart(n: number | string, total: number | string): strin
   const t = Math.abs(Number(total));
   const v = Number(n);
   if (Number.isFinite(t) && t >= 1 && Number.isFinite(v))
-    return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return numberText(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return fmtMorphoAmount(n);
 }
 
@@ -53,8 +54,8 @@ export function atBlockText(block: number, time?: number): string {
 
 /** An oracle price in the loan token: two decimals, grouped. */
 export function fmtMorphoPrice(p: number): string {
-  if (p >= 1) return p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return p.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  if (p >= 1) return numberText(p, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return numberText(p, { maximumSignificantDigits: 4 });
 }
 
 export interface MorphoHealthMove {

@@ -23,6 +23,7 @@ import {
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { PHONE_QUERY } from "@/hooks/useMediaQuery";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
+import { numberText } from "@/lib/utils/format";
 
 /** True when the viewport is a phone's, read at the moment of a click. */
 export function isPhoneViewport(): boolean {
@@ -204,5 +205,5 @@ export function useSpineRow(): SpineRowSlot | null {
 export function spokenAmount(v: number): string {
   const a = Math.abs(v);
   const digits = a >= 1000 ? 0 : a >= 1 ? 2 : 4;
-  return a.toLocaleString("en-US", { maximumFractionDigits: digits });
+  return numberText(a, { maximumFractionDigits: digits });
 }

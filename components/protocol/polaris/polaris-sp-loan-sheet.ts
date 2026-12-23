@@ -23,7 +23,7 @@ import {
   type SheetStat,
 } from "@/components/shared/event-sheet";
 import type { Provenance } from "@/components/shared/provenance";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, numberText } from "@/lib/utils/format";
 import { FPETH, PETH, POLARIS_MARKET_CONFIG, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
 import { atFloor, big, exactUnits, feeAtTouch, units } from "@/lib/polaris/sp-loan-math";
 import { loanIndexProv, touchProv } from "@/lib/polaris/sp-loan-provenance";
@@ -119,8 +119,7 @@ const said = (key: keyof typeof TIPS): string => {
 
 const fmt = (raw: bigint) => formatNumber(units(raw < ZERO ? -raw : raw));
 /** The floor at four places; a change that rounds to nothing there is not drawn. */
-const floorText = (raw: bigint) =>
-  units(raw).toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const floorText = (raw: bigint) => numberText(units(raw), { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const signedText = (raw: bigint) => `${raw < ZERO ? "−" : "+"}${fmt(raw)}`;
 const derived = (summary: string, formula: string): Provenance => ({
   kind: "derived",

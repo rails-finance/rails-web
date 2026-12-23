@@ -9,7 +9,7 @@ import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
-import { formatExact, formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatUsdValue, numberText } from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
@@ -1153,7 +1153,7 @@ export function useLiquityCells({
     const liqOf = (coll: number, d: number) => (safety.mcr > 0 && coll > 0 && d > 0 ? (d * safety.mcr) / coll : null);
     const liqAfter = open ? safety.liqPriceAfter : null;
     const liqPrev = prevAfter ? liqOf(prevAfter.coll, prevAfter.debt) : null;
-    const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const liqProv: Provenance = {
       kind: "chain-derived",
       summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV${safety.mcr > 0 ? `, ${fmtLtv(100 / safety.mcr, 2)}` : ""}. The debt divided by the collateral times the Max LTV, after this event.`,

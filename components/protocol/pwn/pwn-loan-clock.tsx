@@ -24,7 +24,7 @@ import { MountedAge } from "@/components/shared/mounted-age";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { SpineTipContext } from "@/components/shared/spine-column";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, numberText } from "@/lib/utils/format";
 import { PILL_META } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDuration } from "@/lib/date";
 import { bookDueProv, bookPastDueProv, extendedDeadlineProv } from "@/lib/pwn/event-provenance";
@@ -41,7 +41,7 @@ export function daysText(seconds: number): string {
   const d = seconds / 86400;
   return Math.abs(d - Math.round(d)) < 0.05
     ? Math.round(d).toLocaleString("en-US")
-    : d.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    : numberText(d, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 export function PwnLoanTenure({

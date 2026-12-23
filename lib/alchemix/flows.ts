@@ -692,11 +692,12 @@ export function alchemixFocusEvents(rp: AlchemixFlowReplay, o: AlchemixFlowOptio
     if (list) list.push(r);
     else byTx.set(r.ev.tx, [r]);
   }
+  const rowAt = new Map(replayed.map((r, i) => [r, i]));
   return replayed.map((r) => {
     const tx = byTx.get(r.ev.tx) ?? [r];
     const lastOf = tx[tx.length - 1];
     // The transaction's moves, from the reading before it to the one after.
-    const firstIdx = replayed.indexOf(tx[0]);
+    const firstIdx = rowAt.get(tx[0]) ?? -1;
     const prev = firstIdx > 0 ? replayed[firstIdx - 1] : null;
     const sharesBefore = prev ? prev.shares : 0;
     const debtBefore = prev ? prev.debt : 0;

@@ -18,7 +18,7 @@ import {
   type CTokenLiquidityAt,
   type CTokenProtocol,
 } from "@/lib/api/fetch-ctoken-liquidity-at";
-import { formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
 
 export interface CTokenLiquidationBreakdownProps {
   protocol: CTokenProtocol;
@@ -61,9 +61,9 @@ const factorPct = (f: number) => {
 /** Small amounts keep four significant figures: a 0.0058 ETH repayment is
  *  the figure the story turns on. */
 const amt = (n: number) =>
-  Math.abs(n) > 0 && Math.abs(n) < 1 ? n.toLocaleString("en-US", { maximumSignificantDigits: 4 }) : formatNumber(n);
+  Math.abs(n) > 0 && Math.abs(n) < 1 ? numberText(n, { maximumSignificantDigits: 4 }) : formatNumber(n);
 const usdSmall = (n: number) =>
-  n > 0 && n < 1 ? `$${n.toLocaleString("en-US", { maximumSignificantDigits: 3 })}` : formatUsdValue(n);
+  n > 0 && n < 1 ? `$${numberText(n, { maximumSignificantDigits: 3 })}` : formatUsdValue(n);
 
 export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
   const [at, setAt] = useState<CTokenLiquidityAt | null | undefined>(undefined);

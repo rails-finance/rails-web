@@ -4,7 +4,7 @@
 // the event page's title, its first sentence (rails-ops decision 0045).
 
 import type { AlchemixV3Context, BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
 import { TRANSMUTER_POKE_SENTENCE } from "@/lib/alchemix/transmuter-words";
 
@@ -19,8 +19,8 @@ export function claimShareSymbol(claim: TransmuterEvent, mytSymbol: string): str
   return claim.flows.find((f) => f.tokenSymbol !== syn)?.tokenSymbol ?? mytSymbol;
 }
 
-const plain = (raw: string) => (Number(raw) / 1e18).toLocaleString("en-US", { maximumFractionDigits: 2 });
-const pct = (share: number) => `${(share * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+const plain = (raw: string) => numberText(Number(raw) / 1e18, { maximumFractionDigits: 2 });
+const pct = (share: number) => `${numberText(share * 100, { maximumFractionDigits: 1 })}%`;
 
 /** The sentence a claim before maturity owes its reader: what vested, what
  *  was returned, what the fee took, and why only part vested (TR "Each deposit

@@ -19,7 +19,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { EventSheetView, SHEET_NO_USD, type EventSheet, type SheetStat } from "@/components/shared/event-sheet";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, numberText } from "@/lib/utils/format";
 import { formatDuration } from "@/lib/date";
 import {
   FPETH,
@@ -429,8 +429,7 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
       { label: "floor at the last touch", value: exactUnits(floorThen), kind: "chain", pclass: "emitted" },
     ],
   };
-  const floorText = (raw: bigint) =>
-    units(raw).toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  const floorText = (raw: bigint) => numberText(units(raw), { minimumFractionDigits: 4, maximumFractionDigits: 4 });
   const floorMoved = floorText(floorNow) !== floorText(floorThen);
   const limits: SheetStat[] = [
     {

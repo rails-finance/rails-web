@@ -17,6 +17,7 @@ import { shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { AAVE_V3_ARBITRUM_ORACLE } from "@/lib/aave-v3-arbitrum/asset-catalog";
 import { morphoCollateralPrice, morphoUsdReceipt } from "@/lib/morpho/usd-receipt";
 import { morphoAaveOraclePriceNote } from "@/lib/morpho/price-notes";
+import { numberText } from "@/lib/utils/format";
 
 type Position = MorphoWalletChainResponse["positions"][number];
 
@@ -51,7 +52,7 @@ const pairOf = (p: Position) => `${p.loanSymbol} / ${p.collateralSymbol}`;
 export const morphoArbitrumMarketName = (p: Position, all: readonly Position[]): string => {
   const pair = all.filter((q) => pairOf(q) === pairOf(p));
   if (pair.length < 2) return pairOf(p);
-  const lltv = `${pairOf(p)} ${(p.lltv * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  const lltv = `${pairOf(p)} ${numberText(p.lltv * 100, { maximumFractionDigits: 2 })}%`;
   // Pair and LLTV both shared (another oracle): the market's id, short.
   return pair.filter((q) => q.lltv === p.lltv).length > 1 ? `${lltv} ${p.marketId.slice(0, 6)}…` : lltv;
 };

@@ -35,7 +35,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { AlchemixStateAtBlockFromReading } from "@/lib/shared/types/event-shape";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
 import {
@@ -281,8 +281,7 @@ export function alchemixSheet({
     const isRedemption = legs.some((l) => l.context.data.eventType === "redemption");
     const reading = (label: string, symbol: string, raw: string) =>
       stateAtBlockFromReadingProv(label, symbol, raw, atBlock, state.positionEventsInBlock, coords, DECIMALS);
-    const spNote =
-      sp != null ? `1 ${mytSymbol} = ${sp.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${under}` : undefined;
+    const spNote = sp != null ? `1 ${mytSymbol} = ${numberText(sp, { maximumFractionDigits: 6 })} ${under}` : undefined;
     const faceUsd = (what: string, raw: bigint) => {
       if (!face) return undefined;
       const cents = shownUsd(units(raw), 1);

@@ -19,7 +19,7 @@ import { EventLedgerContext, ledgerFigure } from "@/components/shared/event-ledg
 import { offPar, usdShown } from "@/lib/shared/usd-display";
 import { todayUsdProv, useTodayBasisPrices } from "@/components/shared/price-basis";
 import { OFF_PAR_BAND, OffParFigure } from "@/components/shared/usd-figure";
-import { exactNumber, formatNumber, formatUsdValue, widenPair } from "@/lib/utils/format";
+import { exactNumber, formatNumber, formatUsdValue, widenPair, numberText } from "@/lib/utils/format";
 import type { ChainTruthStat } from "@/components/shared/chain-truth-event";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -49,7 +49,7 @@ function transitionFigure(shown: string, exact: string, signed = true): string {
 function fmtUsdChip(value: number): string {
   if (!Number.isFinite(value) || value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
-  return "$" + value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return "$" + numberText(value, { maximumFractionDigits: 0 });
 }
 
 function readableName(value: number, symbol: string): string {

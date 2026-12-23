@@ -20,11 +20,12 @@ import {
   type BlockRef,
 } from "@/lib/balancer/types";
 import type { BalLineKey } from "@/lib/balancer/words";
+import { numberText } from "@/lib/utils/format";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const date = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
 const at = (b: BlockRef) => `block ${n(b.block)} (${date(b.time)})`;
-const fig = (x: number) => x.toLocaleString("en-US", { maximumSignificantDigits: 8 });
+const fig = (x: number) => numberText(x, { maximumSignificantDigits: 8 });
 
 export interface BalReceiptContext {
   p: BalPosition;

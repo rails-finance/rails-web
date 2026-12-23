@@ -51,7 +51,7 @@ import type { AlchemixStateAtBlockFromReading } from "@/lib/shared/types/event-s
 import { type ChainTruthStat, type ChainTruthTransition } from "@/components/shared/chain-truth-event";
 import type { EventCellSpec, EventCells } from "@/components/shared/event-cells";
 import { useStatCells } from "@/components/shared/chain-truth-cells";
-import { formatTinyNonZero, formatUnitsExact } from "@/lib/utils/format";
+import { formatTinyNonZero, formatUnitsExact, numberText } from "@/lib/utils/format";
 import {
   carriedReadingProv,
   lineRatioProv,
@@ -86,9 +86,9 @@ const DECIMALS = 18;
 const gridFigure = (raw: string): string => {
   const n = Number(raw) / 10 ** DECIMALS;
   if (n === 0) return "0";
-  if (Math.abs(n) >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  if (Math.abs(n) >= 1000) return numberText(n, { maximumFractionDigits: 0 });
   if (Math.abs(n) < 0.01) return formatTinyNonZero(n);
-  return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return numberText(n, { maximumFractionDigits: 2 });
 };
 
 export interface AlchemixStateAtBlockProps {
@@ -260,7 +260,7 @@ export function useAlchemixReadingCells({
             ratioBefore !== ratioAfter
               ? (() => {
                   const pts = (ltvAfter - ltvBefore) * 100;
-                  const change = `${pts >= 0 ? "+" : "−"}${Math.abs(pts).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+                  const change = `${pts >= 0 ? "+" : "−"}${numberText(Math.abs(pts), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
                   return {
                     before: ltvPrint(ltvBefore),
                     beforeExact: String(ltvBefore * 100),

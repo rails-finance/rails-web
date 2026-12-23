@@ -37,6 +37,7 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import { polarisLifetime } from "@/lib/polaris/economics";
+import { numberText } from "@/lib/utils/format";
 
 /** The protocol's fixedGasComp, for a liquidation row that does not carry
  *  `_flatComp`. */
@@ -176,7 +177,7 @@ export function polarisAgainstHolding(
 
 /** "+2.1%" / "−0.4%", the real minus sign. */
 export const againstHoldingShareText = (share: number): string =>
-  `${share >= 0 ? "+" : "−"}${Math.abs(share * 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  `${share >= 0 ? "+" : "−"}${numberText(Math.abs(share * 100), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 /** The figure as one line, for the export: "+1.2345 pETH (+2.1% of pETH
  *  deposited)". `peth` formats the magnitude. */

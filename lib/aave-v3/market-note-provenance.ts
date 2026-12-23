@@ -36,11 +36,11 @@ import type { Provenance } from "@/components/shared/provenance";
 import { aaveFamilyEndLabel, aaveFamilyRateNoun, type RateStepNote } from "@/lib/shared/market-note";
 import { MARKET_NAME, POOL_BY_MARKET } from "./asset-catalog";
 import { APY_FORMULA } from "@/lib/aave-family/apy";
+import { numberText } from "@/lib/utils/format";
 
 const shortHex = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
-const pct = (n: number): string =>
-  `${(n * 100).toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}%`;
+const pct = (n: number): string => `${numberText(n * 100, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}%`;
 
 /** SparkLend's Pool. Restated here rather than imported from
  *  lib/spark/asset-catalog.ts so this module has one import per protocol

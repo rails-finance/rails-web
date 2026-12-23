@@ -3,22 +3,22 @@
 // declared price at up to two, collateral at up to eight (a WBTC amount to the
 // satoshi).
 
-import { decimalSub, formatTinyNonZero } from "@/lib/utils/format";
+import { decimalSub, formatTinyNonZero, numberText } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 
 export const fmtZchf = (n: number): string =>
-  Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  numberText(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const fmtFcPrice = (n: number): string =>
-  Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  numberText(Math.abs(n), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export const fmtFcColl = (n: number): string => {
-  const s = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 8 });
+  const s = numberText(Math.abs(n), { minimumFractionDigits: 0, maximumFractionDigits: 8 });
   return n !== 0 && Number(s.replace(/,/g, "")) === 0 ? formatTinyNonZero(Math.abs(n)) : s;
 };
 
 export const fmtFcPct = (ratio: number): string =>
-  `${(ratio * 100).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`;
+  `${numberText(ratio * 100, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`;
 
 /** "33.1 days", "358 days" — the term a mint's interest covered. */
 export const termText = (days: number): string =>
@@ -89,7 +89,7 @@ export const movedExact = (after: string | null | undefined, before: string | nu
 
 /** "1.13×". */
 export const fmtMultiple = (m: number): string =>
-  `${m.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}×`;
+  `${numberText(m, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}×`;
 
 /** "18 Nov 2025, 09:05 UTC". */
 export function dateTimeText(unix: number): string {

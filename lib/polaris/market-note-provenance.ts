@@ -20,11 +20,11 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { MarketNotePoint, PsmGapNote, RateSetLog, RateStepNote } from "@/lib/shared/market-note";
 import { ledgerFieldProv, psmShareNetProv } from "@/lib/polaris/event-provenance";
 import { polarisEndLabel } from "@/lib/shared/market-note";
+import { numberText } from "@/lib/utils/format";
 
 const shortHex = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
-const pct = (n: number): string =>
-  `${(n * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+const pct = (n: number): string => `${numberText(n * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 const contractOf = (note: RateStepNote) => ({
   contract: { name: `Polaris ${note.marketSymbol} CDPManager`, address: note.marketAddress },

@@ -32,11 +32,11 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { MarketNotePoint, RateSetLog, RateStepNote } from "@/lib/shared/market-note";
 import { makerRateEndLabel } from "@/lib/shared/market-note";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
+import { numberText } from "@/lib/utils/format";
 
 const shortHex = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
-const pct = (n: number): string =>
-  `${(n * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+const pct = (n: number): string => `${numberText(n * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 /** The ilk's own name where the note carries it, else the chip's symbol. */
 const ilkOf = (note: RateStepNote): string => note.marketName ?? note.marketSymbol;

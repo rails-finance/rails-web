@@ -22,9 +22,9 @@ import { usdPrice } from "@/lib/makerdao/price-format";
 import { makerVaultCollateralUsd } from "@/lib/makerdao/usd-receipt";
 import { formatDate } from "@/lib/date";
 import { formatUsd } from "@/lib/shared/format-event";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, numberText } from "@/lib/utils/format";
 
-const dai2 = (n: number): string => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dai2 = (n: number): string => numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const matPct = (m: number): string => `${Number((m * 100).toFixed(2))}%`;
 
 /** The vault as the chain read states it: the index row alone has none of the

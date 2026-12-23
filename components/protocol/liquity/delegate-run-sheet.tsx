@@ -18,6 +18,7 @@ import type { BatchRateDebtMove } from "@/lib/liquity/batch-rate-move";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
+import { numberText } from "@/lib/utils/format";
 
 /** The Trove's chronologically previous event, by event id: the first
  *  member's accrual runs from the event before the run (position-page.tsx). */
@@ -41,7 +42,7 @@ const PLACES = 2;
 const DUST = 0.01;
 
 const fmt = (n: number) =>
-  `${n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-US", {
+  `${n < 0 ? "−" : ""}${numberText(Math.abs(n), {
     minimumFractionDigits: PLACES,
     maximumFractionDigits: PLACES,
   })}`;

@@ -14,7 +14,7 @@
 // So the rules moved HERE, where both runtimes can read them, and the client
 // module re-exports them. Nothing about the rules changed in the move.
 
-import { TINY_AMOUNT_FLOOR, TINY_AMOUNT_FLOOR_TEXT, formatUnitsExact } from "@/lib/utils/format";
+import { TINY_AMOUNT_FLOOR, TINY_AMOUNT_FLOOR_TEXT, formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
 
 /** An amount of a vault's asset. Two decimal places for a six-decimal asset
@@ -23,7 +23,7 @@ import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
  *  printed exactly from its raw units instead — a leg holding 1 wei of WETH is
  *  a leg with a balance, and "0.00" would state that it has none. */
 export const assetText = (a: RawAmount, decimals: number) => {
-  const text = a.value.toLocaleString("en-US", {
+  const text = numberText(a.value, {
     minimumFractionDigits: 2,
     maximumFractionDigits: decimals <= 6 ? 2 : 6,
   });
@@ -44,7 +44,7 @@ export const assetText = (a: RawAmount, decimals: number) => {
  *  non-zero figure that would still round to nothing is printed exactly from
  *  its raw units. */
 export const sharePriceText = (a: RawAmount, decimals: number) => {
-  const text = a.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  const text = numberText(a.value, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
   return a.value !== 0 && parseFloat(text.replace(/,/g, "")) === 0 ? formatUnitsExact(a.raw, decimals) : text;
 };
 
@@ -53,7 +53,7 @@ export const sharePriceText = (a: RawAmount, decimals: number) => {
  *  the holder's fraction of the vault — the sole holder of a 1-wei vault holds
  *  100% of it and still holds 0.000000000000000001 shares. */
 export const shareText = (a: RawAmount, decimals: number) => {
-  const text = a.value.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const text = numberText(a.value, { maximumFractionDigits: 6 });
   return a.value !== 0 && parseFloat(text.replace(/,/g, "")) === 0 ? formatUnitsExact(a.raw, decimals) : text;
 };
 

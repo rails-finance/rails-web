@@ -44,7 +44,7 @@ import {
   ownerBeforeProv,
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
-import { formatExactDecimal, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { formatExactDecimal, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
@@ -64,11 +64,10 @@ const fmt = (human: string): string => formatNumber(Number(human));
 const fmtAfter = (human: string | undefined): string => (human == null ? "Not loaded" : fmt(human));
 
 /** DAI at the cent, the grain every DAI figure on a row is stated in. */
-export const fmtDai = (n: number): string =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const fmtDai = (n: number): string => numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** A collateral ratio at two decimals: 169.94%. */
 export const fmtRatio = (r: number): string =>
-  `${(r * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  `${numberText(r * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 /** A minimum ratio at its own grain: 145%, 170%, 175%. */
 export const fmtMat = (m: number): string => `${Number((m * 100).toFixed(2))}%`;
 

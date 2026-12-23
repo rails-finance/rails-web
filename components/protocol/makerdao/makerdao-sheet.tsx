@@ -58,6 +58,7 @@ import {
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
+import { numberText } from "@/lib/utils/format";
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
@@ -332,7 +333,7 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
     const liqAfterShown = liqOf(inkAfter, debtAfter);
     const liqAfter = liqAfterShown?.price ?? null;
     const liqBefore = liqOf(inkBefore, debtBefore)?.price ?? null;
-    const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const noDebt = isGrab && !owes ? "Liquidated" : "No debt";
 
     const risk: SheetStat[] = [

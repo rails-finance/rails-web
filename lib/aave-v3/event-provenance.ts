@@ -41,6 +41,7 @@ import {
   type ProtocolContract,
 } from "@/lib/shared/known-infrastructure";
 import type { RouterSale } from "@/lib/shared/tx-legs";
+import { numberText } from "@/lib/utils/format";
 
 // The DEFAULT Pool a receipt names. Event-level receipts override it from the
 // coords (see `poolOf`), because the same cards render Core, Prime, EtherFi,
@@ -1293,7 +1294,7 @@ export const currentLtvProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `Current loan to value ${when} this transaction — the total debt divided by the total collateral, both in US dollars at the block's oracle prices (${vals.debtUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })} ÷ ${vals.collateralUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}). The account can borrow until it reaches the weighted max LTV.`,
+  summary: `Current loan to value ${when} this transaction — the total debt divided by the total collateral, both in US dollars at the block's oracle prices (${numberText(vals.debtUsd, { maximumFractionDigits: 2 })} ÷ ${numberText(vals.collateralUsd, { maximumFractionDigits: 2 })}). The account can borrow until it reaches the weighted max LTV.`,
   contract: poolOf(coords),
   via: "total debt ÷ total collateral, the position's figures above",
   formula: "debt ÷ collateral",
@@ -1306,7 +1307,7 @@ export const borrowableProv = (
   coords: V3Coords,
   vals: { ltvBps: number; collateralUsd: number; debtUsd: number; resultUsd: number },
 ): Provenance => {
-  const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const usd = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return {
     kind: "chain-derived",
     pclass: "state",

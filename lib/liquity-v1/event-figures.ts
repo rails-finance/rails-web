@@ -16,7 +16,7 @@
 // redeemer, over the whole transaction.
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
-import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact, numberText } from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
 export const LIQUITY_V1_RESERVE = 200;
@@ -36,15 +36,13 @@ const num = (s?: string | null): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-export const fmtEth = (n: number): string =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
-export const fmtLusd = (n: number): string =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const fmtEth = (n: number): string => numberText(n, { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+export const fmtLusd = (n: number): string => numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const fmtUsd = (n: number): string =>
-  `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const fmtUsdSigned = (n: number): string => `${n >= 0 ? "+" : "−"}${fmtUsd(Math.abs(n))}`;
 export const fmtPct = (ratio: number, dp = 2): string =>
-  `${(ratio * 100).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}%`;
+  `${numberText(ratio * 100, { minimumFractionDigits: dp, maximumFractionDigits: dp })}%`;
 
 export interface LiquityV1Sides {
   collBefore: number;
