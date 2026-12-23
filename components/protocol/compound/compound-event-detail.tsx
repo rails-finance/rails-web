@@ -32,8 +32,9 @@ import { compoundAmount, compoundBaseBefore, impliedYearlyRate, isBaseDust } fro
 import { compoundSideBalances } from "@/lib/compound/flows";
 import { decimalSub } from "@/lib/utils/format";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { RevealTip } from "@/components/shared/reveal-tip";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
-import { unreadBalanceTip } from "@/lib/shared/flows-read";
+import { oneAssetTip, unreadBalanceTip } from "@/lib/shared/flows-read";
 import {
   baseAfterProv,
   baseInterestProv,
@@ -362,8 +363,28 @@ export function useCompoundCells({
   }
   const statCells = useStatCells(chainStats);
   const cells = (["collateral", "debt"] as const).flatMap((side) => {
-    const c = direct[side] ?? statCells.find((x) => x.key === side);
-    if (!c) return [];
+    const drawn = direct[side] ?? statCells.find((x) => x.key === side);
+    if (!drawn) return [];
+    // Without the replay the Collateral cell holds the event's asset alone.
+    const alone =
+      side === "collateral" && ledgerState === "absent" ? chainStats.find((st) => st.key === side)?.symbol : undefined;
+    const tip = alone && oneAssetTip(alone, flowsRead);
+    const c = tip
+      ? {
+          ...drawn,
+          sub: [
+            ...(drawn.sub ?? []),
+            {
+              content: (
+                <RevealTip tip={tip} label={tip} focusable wrap align="end">
+                  {alone} alone
+                </RevealTip>
+              ),
+              changed: false,
+            },
+          ],
+        }
+      : drawn;
     const line = lines[side];
     if (!line) return [c];
     return [

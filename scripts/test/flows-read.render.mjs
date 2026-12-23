@@ -165,7 +165,8 @@ const ctoken = (focus, states, eventId = "mint") =>
     (el) => h(CTokenLedgerContext.Provider, { value: { states, brand: "Compound" } }, el),
   );
 
-// ── Compound V3: a borrow, which states the base and no collateral ──
+// ── Compound V3: a borrow, which states the base and no collateral, and a
+// collateral supply, which states the asset it moved ──
 const { CompoundFlowReplayContext } = await import("@/components/protocol/compound/compound-ledger");
 const { useCompoundCells } = await import("@/components/protocol/compound/compound-event-detail");
 const { compoundFlowReplay, compoundFlowTimeline, compoundFocusEvents } = await import("@/lib/compound/flows");
@@ -215,24 +216,40 @@ const cometOpts = {
   quoteUnit: "USD",
 };
 const cometReplay = compoundFlowReplay(cometRows, cometOpts);
-const compound = (focus, replay) =>
+const cometAnswered = {
+  read: "done",
+  timeline: compoundFlowTimeline(cometRows, cometOpts),
+  events: compoundFocusEvents(cometReplay),
+};
+const BORROW = {
+  eventType: "withdraw",
+  market: "usdc",
+  marketLabel: "cUSDCv3",
+  assetSymbol: "USDC",
+  isBase: true,
+  assetsDelta: "-1000",
+  baseAfter: "-1000",
+};
+const SUPPLY = {
+  eventType: "supply_collateral",
+  market: "usdc",
+  marketLabel: "cUSDCv3",
+  assetSymbol: "wstETH",
+  isBase: false,
+  assetsDelta: "2",
+  baseAfter: "0",
+  collateralAfter: "2",
+};
+const compound = (focus, replay, ctx = BORROW, eventId = "borrow") =>
   drawCard(
     focus,
     function Card({ onSheet }) {
       const { cells, ledgers, sheet } = useCompoundCells({
-        ctx: {
-          eventType: "withdraw",
-          market: "usdc",
-          marketLabel: "cUSDCv3",
-          assetSymbol: "USDC",
-          isBase: true,
-          assetsDelta: "-1000",
-          baseAfter: "-1000",
-        },
+        ctx,
         blockNumber: 100,
         timestamp: T0,
-        eventId: "borrow",
-        label: "Borrow",
+        eventId,
+        label: "Event",
       });
       onSheet(sheet);
       return ledgers.provider(h(EventCellGrid, { cells }));
@@ -253,15 +270,10 @@ process.stdout.write(
     },
     compound: {
       reading: compound({ read: "reading" }, null),
-      answered: compound(
-        {
-          read: "done",
-          timeline: compoundFlowTimeline(cometRows, cometOpts),
-          events: compoundFocusEvents(cometReplay),
-        },
-        cometReplay,
-      ),
+      answered: compound(cometAnswered, cometReplay),
       failed: compound({ read: "failed" }, null),
+      supplyAnswered: compound(cometAnswered, cometReplay, SUPPLY, "supply"),
+      supplyFailed: compound({ read: "failed" }, null, SUPPLY, "supply"),
     },
   }),
 );

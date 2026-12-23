@@ -28,3 +28,13 @@ export function unreadBalanceTip(read: FlowsRead | undefined): string {
   if (read === "withheld") return "Part of the history is not loaded, so this balance is not known.";
   return "The flow history does not state this balance.";
 }
+
+/** The tip on a side's figure that is one asset's, the event's, where the read
+ *  ended without the account's others. */
+export function oneAssetTip(symbol: string, read: FlowsRead | undefined): string {
+  const only = `This is the account's ${symbol} alone.`;
+  if (read === "failed")
+    return `${only} The flow history was not read, so its other collateral is not known. Reload to try again.`;
+  if (read === "withheld") return `${only} Part of the history is not loaded, so its other collateral is not known.`;
+  return `${only} The flow history does not state its other collateral at this event.`;
+}

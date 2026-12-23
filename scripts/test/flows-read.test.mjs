@@ -97,3 +97,12 @@ test("Compound V3: a failed read leaves the event's own figures, and — for col
   assert.match(failed.html, /1,?000/);
   assert.doesNotMatch(failed.html, />None</);
 });
+
+test("Compound V3: after a failed read the Collateral cell says its figure is the moved asset alone", () => {
+  const { supplyAnswered, supplyFailed } = got.compound;
+  assert.match(supplyFailed.html, /wstETH alone\. The flow history was not read, so its other collateral is not known/);
+  assert.equal(count(supplyFailed.html, UNREAD) + count(supplyFailed.html, PENDING), 0);
+  // In sight without opening the tip.
+  assert.match(supplyFailed.html, />wstETH alone</);
+  assert.doesNotMatch(supplyAnswered.html, /wstETH alone/);
+});
