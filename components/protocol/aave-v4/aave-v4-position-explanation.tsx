@@ -237,16 +237,18 @@ function openBullets(
     <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "collateral"), spoke.supplyBreakdown.collateralUsd, COLL_USD_PROV)}</H>
   );
   lead =
-    noPrices && supplyStr && borrowStr
-      ? positionNodes("lead_unpriced", { supply_assets: name(supplyStr), debt_assets: name(borrowStr) })
-      : collStr && borrowStr
-        ? positionNodes("lead", {
-            coll_usd,
-            coll_assets: name(collStr),
-            debt_usd,
-            debt_assets: name(borrowStr),
-          })
-        : positionNodes("lead_bare", { coll_usd, debt_usd });
+    !supplyStr && borrowStr && spoke.totalSupplyUsd <= 0
+      ? positionNodes("lead_debt_only", { debt_assets: name(borrowStr) })
+      : noPrices && supplyStr && borrowStr
+        ? positionNodes("lead_unpriced", { supply_assets: name(supplyStr), debt_assets: name(borrowStr) })
+        : collStr && borrowStr
+          ? positionNodes("lead", {
+              coll_usd,
+              coll_assets: name(collStr),
+              debt_usd,
+              debt_assets: name(borrowStr),
+            })
+          : positionNodes("lead_bare", { coll_usd, debt_usd });
 
   // ── Holdings ──
   add("holdings", "interest", interestBullet(spoke.interestPnl));
