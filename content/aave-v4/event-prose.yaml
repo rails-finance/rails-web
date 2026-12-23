@@ -507,7 +507,7 @@ position_words:
   unread: |-
     The position was not read from the spoke. Reload to try again.
   unread_debt: |-
-    The position was not read from the spoke, so whether it can be liquidated is not stated here. Reload to try again.
+    The spoke was not read, so Rails cannot say whether this position can be liquidated. Reload to try again.
   no_position: |-
     This wallet holds no position on the {spoke} spoke. It sent the transactions below for other accounts.
   # ── A closed position ──
