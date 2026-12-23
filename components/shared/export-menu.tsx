@@ -54,6 +54,8 @@ export type ExportMenuProps = {
   /** Builds the Markdown snapshot. Called at click time so `new Date()` inside
    *  the serializer stamps the moment of export, not of render. */
   buildMarkdown: () => string;
+  /** A figure the Markdown states is still being read: its rows wait. */
+  reading?: boolean;
   /** Chronologically sorted events serialized to the CSV download, and the
    *  source the Markdown's bounded tail is taken from. */
   events: BaseActivityEvent[];
@@ -96,6 +98,7 @@ export type ExportMenuProps = {
 
 export function ExportMenu({
   buildMarkdown,
+  reading = false,
   events,
   fetchAllEvents,
   csvFilename,
@@ -216,13 +219,15 @@ export function ExportMenu({
             <ToolsMenuItem
               icon={<Copy size={16} />}
               title={`Copy ${noun}`}
-              subtitle="Copy as Markdown for LLMs"
+              subtitle={reading ? "Reading the live figures…" : "Copy as Markdown for LLMs"}
+              disabled={reading}
               onClick={() => void copyMarkdown(close)}
             />
             <ToolsMenuItem
               icon={<FileText size={16} />}
               title="View as Markdown"
-              subtitle={`View this ${noun} as plain text`}
+              subtitle={reading ? "Reading the live figures…" : `View this ${noun} as plain text`}
+              disabled={reading}
               onClick={() => viewMarkdown(close)}
             />
             <ToolsMenuItem

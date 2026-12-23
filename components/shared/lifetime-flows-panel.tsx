@@ -205,7 +205,9 @@ export function LifetimeFlowsPanel({
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
   const reportChartsShown = useContext(FlowsChartsShownContext);
-  useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
+  const paneCharts = useEventPaneState((s) => s.tab === "chart" && (s.place === "side" || s.open));
+  const chartsShown = pane ? paneCharts : !compact;
+  useEffect(() => reportChartsShown?.(chartsShown), [reportChartsShown, chartsShown]);
   // The line against holding goes with the figures; the Explanation's bullet
   // stands in both views.
   const figuresHidden = compact && sections && life === "full";

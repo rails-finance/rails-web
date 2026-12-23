@@ -13,7 +13,7 @@
 // empty (a backend blip) `initialTrove` is null and this component fetches the
 // tail itself, exactly as it did before the route had a server half.
 
-import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { boldPriceChip } from "@/lib/liquity-v2/bold-event-price";
 import { boldPriceReason, boldStripAsset, closedAtBlock, useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import {
@@ -25,7 +25,8 @@ import { troveWords } from "@/lib/liquity/event-templates";
 import { troveChangedHands } from "@/lib/liquity/event-page";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
-import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
+import { useTroveFlows } from "@/components/trove/TroveBody";
+import { LiquityV2PositionPage } from "@/components/protocol/liquity/position-page";
 import { LiquityPaneMap } from "@/components/protocol/liquity/liquity-pane-map";
 import { TroveFirstView } from "@/components/trove/TroveFirstView";
 import { useTroveAgainstHolding } from "@/components/trove/use-trove-against-holding";
@@ -76,19 +77,17 @@ import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state";
 import { troveExports } from "@/components/trove/TroveExportMenu";
-import { priceFor } from "@/lib/liquity/trove-card-view";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { Provenance } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { LiquityTroveMapStrip } from "@/components/protocol/liquity/liquity-trove-map-strip";
-import type { LiquityTroveOne, LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
+import type { LiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip";
 import { LiquityTroveOneMap } from "@/components/protocol/liquity/liquity-trove-one-map";
 import { liquityFirstViewRuns } from "@/lib/liquity/timeline-runs";
 import { chainTruthPill } from "@/components/shared/chain-truth-event";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
-import { useRedemptionPace } from "@/hooks/useRedemptionPace";
+import { useRedemptionPaceRead } from "@/hooks/useRedemptionPace";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
@@ -120,8 +119,6 @@ export interface TroveViewProps {
   /** The filter's words where it is not a route's (another address's
    *  redemptions of this Trove, ui-jobs 986). */
   routeOnWords?: string | null;
-  /** The map strip's read (ui-jobs 987), streamed from the server. */
-  mapStrip?: Promise<LiquityTroveStrip | null>;
   /** The first view's map: the Trove's own, its branch alone. */
   mapOne?: Promise<LiquityTroveOne | null>;
   /** The full page (`?view=detail`) in place of the first view. */
@@ -145,6 +142,12 @@ export interface TroveViewProps {
  *  longest Trove's 2,204 events (19 Nov 2026). */
 const FLOW_HISTORY_PAGES = 11;
 
+/** Runs `run` when the menu it stands in opens. */
+function OnMount({ run }: { run: () => void }) {
+  useEffect(run, [run]);
+  return null;
+}
+
 export default function TroveView({
   collateralType,
   troveId,
@@ -156,7 +159,6 @@ export default function TroveView({
   routeTxs = null,
   routeName = null,
   routeOnWords = null,
-  mapStrip,
   mapOne,
   detail = false,
   line = null,
@@ -214,26 +216,20 @@ export default function TroveView({
     setWallets([lower], { [lower]: ens });
   }, [effectiveOwner, troveData?.ownerEns, setWallets]);
 
-  // Debt in front calculation
+  // The debt in front, for the ⋯'s exports alone: read once the menu opens.
+  const [menuOpened, setMenuOpened] = useState(false);
+  const queueAsked = menuOpened && troveData?.status === "open";
+  const openMenu = useCallback(() => setMenuOpened(true), []);
   const debtInFrontRate = liveState?.rates.annualInterestRate ?? troveData?.metrics.interestRate;
   const {
     debtInFront,
     trovesAhead,
-    queueDebtTotal,
-    lastZombieTroveId,
-    loading: debtInFrontLoading,
+    loading: queueReading,
   } = useDebtInFront(
-    troveData?.status === "open" ? collateralType : undefined,
-    troveData?.status === "open" ? debtInFrontRate : undefined,
-    troveData?.status === "open" ? troveId : undefined,
+    queueAsked ? collateralType : undefined,
+    queueAsked ? debtInFrontRate : undefined,
+    queueAsked ? troveId : undefined,
   );
-  // The chain trove-state read is the page's one remaining second wave. The
-  // oracle price rides in with the server tail, so the economics tower, price
-  // runway, and price-derived headline stats all paint complete in the first
-  // document instead of popping in a frame later.
-  const [enhancementLoading, setEnhancementLoading] = useState({
-    blockchain: false,
-  });
 
   // Mount. A seeded view goes to the chain enhancements; an unseeded
   // one fetches the tail first. The ref keeps React's
@@ -317,8 +313,6 @@ export default function TroveView({
     // summary's replayed numbers lag to the last event, so this overlay
     // refreshes debt/coll/interest to the latest block and fills the USD/CR
     // the replay leaves at 0.
-    setEnhancementLoading({ blockchain: true });
-
     try {
       // Live accrued state is inherently an RPC read. This frontend route is a
       // pure proxy to RAILS_API_URL, but what it proxies is a real chain read:
@@ -343,11 +337,6 @@ export default function TroveView({
     } catch (err) {
       console.error("Error parsing blockchain state:", err);
     }
-    setEnhancementLoading({ blockchain: false });
-  };
-
-  const getEnhancementStatus = (): string | null => {
-    return enhancementLoading.blockchain ? troveWords("trove_loading_state") : null;
   };
 
   // Liquity-narrowed, in the order the events happened
@@ -545,11 +534,14 @@ export default function TroveView({
   });
   // The branch's redemptions per day over the life, the protocol activity
   // chart under the events (lib/liquity-v2/redemption-pace.ts): to today, or
-  // to the close.
+  // to the close. Read once its tab opens.
   const paceDays = flowReplayed?.days;
   const flowPaceBranch = paceBranch(flowCollSymbol);
-  const flowPace = useRedemptionPace(
-    flowPaceBranch ? v2PaceSource(flowPaceBranch) : null,
+  const paceSource = flowPaceBranch ? v2PaceSource(flowPaceBranch) : null;
+  const [paceAsked, setPaceAsked] = useState(false);
+  const askPace = useCallback(() => setPaceAsked(true), []);
+  const flowPace = useRedemptionPaceRead(
+    paceAsked ? paceSource : null,
     paceDays?.length ? paceDays[0].day : null,
     paceDays?.length && flowsNow != null
       ? flowOpen
@@ -558,12 +550,11 @@ export default function TroveView({
       : null,
   );
   const flowTimeline = useMemo(
-    () => (flowReplayed && flowPace ? { ...flowReplayed, activity: flowPace } : flowReplayed),
-    [flowReplayed, flowPace],
+    () => (flowReplayed && flowPace.pace ? { ...flowReplayed, activity: flowPace.pace } : flowReplayed),
+    [flowReplayed, flowPace.pace],
   );
 
-  // The first view's "Against holding" (the full page's panel reads the
-  // same figure through TroveBody). A fixture page has no live state read:
+  // "Against holding", for the first view and the position page. A fixture page has no live state read:
   // the fixture's state after its last event stands in.
   const fixtureState = useMemo(
     () => (fixture && troveData?.status === "open" ? fixtureTroveState(liquityEvents) : null),
@@ -661,11 +652,6 @@ export default function TroveView({
     [effectiveOwner, totalEvents, liquityEvents.length, branchShutdown?.at],
   );
 
-  // The map strip, drawn by TroveBody at its slot. It reads apart from the
-  // Trove, from the holder the server's Trove read names: where that read
-  // failed there is no holder and no strip.
-  const strip = mapStrip ? <LiquityTroveMapStrip data={mapStrip} /> : null;
-
   if (loading) {
     // Only an SSR miss reaches this now — a seeded view never renders the
     // skeleton. The shared detail skeleton — position card, economics panel,
@@ -681,7 +667,6 @@ export default function TroveView({
   if (readFailed) {
     return (
       <div className="py-8 space-y-6">
-        {strip}
         <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => void loadData()} />
       </div>
     );
@@ -776,15 +761,18 @@ export default function TroveView({
       pill={{ noun: POSITION_NOUN["liquity-v2"] }}
       menu={{
         leading: () => (
-          <TroveHeadingMenuRows
-            wallet={effectiveOwner ?? null}
-            troveId={troveId}
-            status={troveData.status}
-            nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
-            pagePath={trovePath}
-            identityText={identityText}
-            name={troveName}
-          />
+          <>
+            <OnMount run={openMenu} />
+            <TroveHeadingMenuRows
+              wallet={effectiveOwner ?? null}
+              troveId={troveId}
+              status={troveData.status}
+              nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
+              pagePath={trovePath}
+              identityText={identityText}
+              name={troveName}
+            />
+          </>
         ),
         exports: troveExports({
           trove: troveData,
@@ -794,6 +782,7 @@ export default function TroveView({
           trovesAhead,
           events: tl.sortedEvents,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
+          reading: troveData.status === "open" && (!menuOpened || queueReading),
         }),
       }}
       identityText={identityText}
@@ -838,82 +827,61 @@ export default function TroveView({
   }
 
   return (
-    <>
-      <TroveBody
-        // The overview draws no map row here: the pane has the map.
-        overview={overview(<></>)}
-        paneMap={
-          paneMaps && effectiveOwner ? (
-            <LiquityPaneMap
-              owner={effectiveOwner}
-              branch={collateralType.toLowerCase()}
-              troveId={troveId}
-              fixture={mapFixture}
-              events={lineEvents}
-            />
-          ) : undefined
-        }
-        historyNotice={tailFailed ? <IndexNotice className="" onRetry={() => void loadData()} /> : undefined}
-        timelineNotice={
-          route.clear ? (
-            <RailRouteFilterNotice
-              shown={route.shown}
-              total={route.total}
-              route={routeName}
-              onWords={
-                routeOnWords ?? (!routeTxs?.length && line ? (liquityLineOnWords(line) ?? undefined) : undefined)
-              }
-              mapName={LIQUITY_V2_MAP_TITLE}
-              anatomy="L13·liquity-v2"
-              onLoadOlder={loadOlder?.state === "idle" ? loadOlder.load : undefined}
-              onClear={route.clear}
-            />
-          ) : undefined
-        }
-        topRow={topRow}
-        trove={troveData}
-        liveState={liveState}
-        prices={prices}
-        debtInFront={debtInFront}
-        trovesAhead={trovesAhead}
-        queueDebtTotal={queueDebtTotal}
-        redeemedFirst={lastZombieTroveId == null ? null : lastZombieTroveId === BigInt(troveId).toString()}
-        debtInFrontLoading={debtInFrontLoading}
-        surplus={surplus}
-        shutdown={shutdown}
-        branchNotice={branchNotice}
-        exports={troveExports({
-          trove: troveData,
-          liveState,
-          prices,
-          debtInFront,
-          trovesAhead,
-          events: tl.sortedEvents,
-          csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
-        })}
-        loadingMessage={getEnhancementStatus()}
-        // The server's read (seeded) or the client's (loadData) has run.
-        priceFailed={!loading && priceFor(collateralType, prices) == null}
-        liquityEvents={liquityEvents}
-        tl={tl}
-        boundary={boundary}
-        loadOlder={loadOlder}
-        economicsEvents={tl.sortedEvents}
-        flowEvents={flowEvents}
-        flowTimeline={flowTimeline}
-        flowFocus={flowFocus}
-        flowsRead={flowsNow == null || !flowDaily.settled ? "reading" : flowsRead}
-        // One clock for the scrubber and the Explanation once mounted; the
-        // server's until then.
-        now={flowsNow ?? renderedAt}
-        daily={flowDaily.obs != null}
-        surplusState={surplusState}
-        troveMeta={troveMeta}
-        holding={holding}
-        mapStrip={strip}
-      />
-      <ProvInspectorLayer />
-    </>
+    <LiquityV2PositionPage
+      trove={troveData}
+      currentPrice={collateralPrice}
+      shutdown={shutdown}
+      surplusClaimed={flowSurplusClaimed}
+      surplusState={surplusState}
+      troveMeta={troveMeta}
+      heading={topRow}
+      overview={overview(<></>)}
+      branchNotice={branchNotice}
+      map={
+        paneMaps && effectiveOwner ? (
+          <LiquityPaneMap
+            owner={effectiveOwner}
+            branch={collateralType.toLowerCase()}
+            troveId={troveId}
+            fixture={mapFixture}
+            events={lineEvents}
+          />
+        ) : undefined
+      }
+      redemptions={
+        paceSource && !fixture && flowReplayed
+          ? { label: troveWords("tab_redemptions"), read: flowPace.read, onOpen: askPace }
+          : undefined
+      }
+      liquityEvents={liquityEvents}
+      tl={tl}
+      historyNotice={tailFailed ? <IndexNotice className="" onRetry={() => void loadData()} /> : undefined}
+      timelineNotice={
+        route.clear ? (
+          <RailRouteFilterNotice
+            shown={route.shown}
+            total={route.total}
+            route={routeName}
+            onWords={routeOnWords ?? (!routeTxs?.length && line ? (liquityLineOnWords(line) ?? undefined) : undefined)}
+            mapName={LIQUITY_V2_MAP_TITLE}
+            anatomy="L13·liquity-v2"
+            onLoadOlder={loadOlder?.state === "idle" ? loadOlder.load : undefined}
+            onClear={route.clear}
+          />
+        ) : undefined
+      }
+      boundary={boundary}
+      loadOlder={loadOlder}
+      flowEvents={flowEvents}
+      flowTimeline={flowTimeline}
+      flowFocus={flowFocus}
+      flowsRead={flowsNow == null || !flowDaily.settled ? "reading" : flowsRead}
+      againstHolding={againstHolding}
+      // One clock for the strip and the Explanation once mounted; the
+      // server's until then.
+      now={flowsNow ?? renderedAt}
+      daily={flowDaily.obs != null}
+    />
   );
 }
 

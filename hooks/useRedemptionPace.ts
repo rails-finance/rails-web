@@ -36,6 +36,15 @@ export function useRedemptionPace(
   firstDay: number | null,
   lastDay: number | null,
 ): ProtocolActivity | null {
+  return useRedemptionPaceRead(src, firstDay, lastDay).pace;
+}
+
+/** The same, saying where the read stands. */
+export function useRedemptionPaceRead(
+  src: PaceSource | null,
+  firstDay: number | null,
+  lastDay: number | null,
+): { pace: ProtocolActivity | null; read: "reading" | "failed" | "done" } {
   const range = firstDay != null && lastDay != null ? paceRange(firstDay, lastDay) : null;
   // A fixture page reads nothing live (components/shared/page-fixture.tsx):
   // no pace, no activity chart.
@@ -54,5 +63,6 @@ export function useRedemptionPace(
     // `key` stands for the source and the range.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return key != null && state?.key === key ? state.pace : null;
+  if (key == null || state?.key !== key) return { pace: null, read: "reading" };
+  return { pace: state.pace, read: state.pace ? "done" : "failed" };
 }
