@@ -23,7 +23,11 @@ export function aaveV4Holds(
   if (spoke.lastLife) return { holds: spoke.lastLife.holds, owes: spoke.lastLife.owes };
   const last = events.findLast((e) => isAaveV4Event(e) && e.context.data.allSupplies && e.context.data.allDebts);
   const after = last && isAaveV4Event(last) ? last.context.data : null;
-  const owes = after ? (after.allDebts ?? []).length > 0 : spoke.totalDebtUsd > 0;
+  // The liquidation that took the last collateral wrote the rest of the debt
+  // off (lib/aave-v4/latest-life.ts); its snapshot still lists it.
+  const writtenOff =
+    after?.eventType === "liquidation" && (after.allSupplies ?? []).length === 0 && Number(after.supplyAfter) === 0;
+  const owes = after ? !writtenOff && (after.allDebts ?? []).length > 0 : spoke.totalDebtUsd > 0;
   return { holds: after ? owes || (after.allSupplies ?? []).length > 0 : !spoke.isClosed, owes };
 }
 

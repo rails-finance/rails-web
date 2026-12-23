@@ -242,6 +242,9 @@ const eventRow = (e) => ({
 });
 const noShares = v4(1, "borrow", { reserveId: 1, reserveSymbol: "USDC", amount: "1000" });
 
+// The liquidation took the last collateral with 400 USDC still owed.
+const seizedAll = [...holding, liq(2, { supplyLeft: "0", debtLeft: "400" })];
+
 // ── Dolomite ──
 /** A row's id opens with its log's action, one for every leg. */
 const ACTION = { seize_out: "liquidation", trade_taker: "trade", trade_maker: "trade" };
@@ -399,6 +402,13 @@ console.log(
           moved(2, "supply", "0.5", "0.5"),
         ]),
         seizedTrace: v4Open(seizedTrace),
+        writtenOff: v4Open(seizedAll),
+        writtenOffChain: v4Open(seizedAll, { chain: chainOf("5000000000000000000") }),
+        writtenOffSnapshot: v4Open([
+          ...holding.map(bare),
+          snap(liq(2, { supplyAfter: "0", debtAfter: "400" }), [], [{ symbol: "USDC", amount: "400" }]),
+        ]),
+        collateralLeft: v4Open([...holding, liq(2, { supplyLeft: "4", debtLeft: "400" })]),
         servedOpen: v4Open(holding.map(bare), { served: "open" }),
         servedClosed: v4Open(repaid(0).map(bare), { served: "closed" }),
         snapshot: v4Open([bare(supply(0)), snap(debt(1, "borrow", "1000"), WETH10, USDC1000)]),
@@ -409,6 +419,7 @@ console.log(
       sentRepay: eventRow(sent[1]),
       ownRow: eventRow(supply(0)),
       seizedTrace: v4State(seizedTrace),
+      writtenOff: v4State(seizedAll),
       noShares: v4State([supply(0), noShares, liq(2), ...repaid(10)]),
     },
     dl: {
