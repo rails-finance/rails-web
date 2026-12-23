@@ -14,6 +14,10 @@
 // band's glass, and every element keeps its size (Miles, 22 Dec 2026);
 // coming back, the root lets it go `HEADER_SCROLL.slack` px before the
 // heading leaves the group.
+// On a page whose timeline has a strip that docks (event-pane.tsx), the heading
+// goes up out of the band as the strip comes to it, and the strip docks under
+// the group: the heading's line is the events' (Miles, 23 Dec 2026). The page
+// scrolled back to its strip brings it back.
 // The band's place and the flag are written to the DOM in one animation
 // frame per scroll, with no render. `?header=full|1|compact` holds one
 // static stage instead.
@@ -23,7 +27,8 @@
 // by a ResizeObserver into `--header-full-h`. The band's content takes the
 // spacer's left edge and width, so the facehash stays on the cards' sidebar
 // column whatever the page's padding. While it is fixed, the root's
-// `--header-compact-h` is the stuck band's height, anchors scroll clear of it
+// `--header-compact-h` (app/globals.css) is the stuck band's height, less the
+// heading where a strip docks; anchors scroll clear of it
 // and the profile control holds its place over it (`html[data-header-fixed]`
 // in app/globals.css). A phone has no band: the heading scrolls as before.
 
@@ -102,6 +107,8 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     const root = document.documentElement;
     const row = b.closest<HTMLElement>(ROOT);
     const heightOf = (selector: string) => n.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+    // The stuck band's height with the heading in it.
+    let stuck = 0;
     const measure = () => {
       const r = s.getBoundingClientRect();
       const left = r.left - b.getBoundingClientRect().left;
@@ -111,30 +118,43 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
         const group = heightOf(GROUP);
         const title = heightOf(TITLE);
         s.style.setProperty("--header-full-h", `${group + (title && HEADER_SCROLL.titleGap + title)}px`);
-        root.style.setProperty(
-          "--header-compact-h",
-          `${HEADER_SCROLL.stuckTop + group + title + HEADER_SCROLL.bottom}px`,
-        );
+        stuck = HEADER_SCROLL.stuckTop + group + title + HEADER_SCROLL.bottom;
+        root.style.setProperty("--header-stuck-h", `${stuck}px`);
+        root.style.setProperty("--header-title-h", `${title}px`);
       } else {
         const height = b.getBoundingClientRect().height;
         const top = r.top + window.scrollY;
         s.style.setProperty("--header-full-h", `${Math.max(0, height - top)}px`);
-        root.style.setProperty("--header-compact-h", `${height}px`);
+        root.style.setProperty("--header-stuck-h", `${height}px`);
       }
       setBox((was) => (was && was.left === left && was.width === r.width ? was : { left, width: r.width }));
       // A heading that has arrived moves the docking: judge the flag again.
       place();
     };
     let frame = 0;
+    /** How far the docked strip has pushed the heading up out of the band. */
+    const pushed = (title: HTMLElement | null) => {
+      const strip = title && document.querySelector("[data-pane-strip]");
+      if (!strip) return 0;
+      return Math.min(title.offsetHeight, Math.max(0, stuck - strip.getBoundingClientRect().top));
+    };
     const place = () => {
       frame = 0;
       if (!moving) return;
+      const title = n.querySelector<HTMLElement>(TITLE);
+      const up = pushed(title);
+      if (title) {
+        // Cut at the group's foot, so it never crosses the group.
+        title.style.marginBottom = up ? `${-up}px` : "";
+        title.style.transform = up ? `translateY(${-up}px)` : "";
+        title.style.clipPath = up ? `inset(${up}px 0 0)` : "";
+      }
       const past = window.scrollY - HEADER_SCROLL.travel;
       n.style.paddingTop = `${HEADER_SCROLL.stuckTop + Math.max(0, -past)}px`;
       // The ground under the heading opens once the page slides beneath it, so
       // at the top it covers nothing that follows the heading.
       n.style.paddingBottom = `${Math.min(HEADER_SCROLL.bottom, Math.max(0, past))}px`;
-      const gap = n.querySelector(TITLE) ? HEADER_SCROLL.titleGap : 0;
+      const gap = title ? HEADER_SCROLL.titleGap : 0;
       n.style.setProperty("--header-title-gap", `${Math.max(0, gap - Math.max(0, past))}px`);
       if (!row) return;
       const compact = row.dataset.headerCompact !== undefined;
@@ -147,6 +167,14 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(place);
     };
+    // A key that reaches the heading while it is up brings the page back to it.
+    const onFocus = (e: FocusEvent) => {
+      const title = n.querySelector<HTMLElement>(TITLE);
+      const dock = document.querySelector("[data-pane-dock]");
+      if (!dock || !(e.target instanceof Element) || !title?.contains(e.target)) return;
+      if (e.target.matches(":focus-visible") && pushed(title) > 0)
+        window.scrollTo({ top: dock.getBoundingClientRect().top + window.scrollY - stuck, behavior: "instant" });
+    };
     measure();
     const seen = new ResizeObserver(measure);
     seen.observe(b);
@@ -154,18 +182,22 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     if (row) seen.observe(row);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", onScroll, { passive: true });
+    n.addEventListener("focusin", onFocus);
     root.dataset.headerFixed = "";
     return () => {
       seen.disconnect();
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", onScroll);
+      n.removeEventListener("focusin", onFocus);
       delete root.dataset.headerFixed;
       if (row) delete row.dataset.headerCompact;
       n.style.removeProperty("padding-top");
       n.style.removeProperty("padding-bottom");
       n.style.removeProperty("--header-title-gap");
-      root.style.removeProperty("--header-compact-h");
+      root.style.removeProperty("--header-stuck-h");
+      root.style.removeProperty("--header-title-h");
+      n.querySelector(TITLE)?.removeAttribute("style");
     };
   }, [on, moving]);
 

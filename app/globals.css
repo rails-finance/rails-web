@@ -3344,7 +3344,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    the band stands, anchors scroll clear of it and the profile control (H20)
    sticks at its place over it. */
 html[data-header-fixed] {
+  --header-compact-h: var(--header-stuck-h);
   scroll-padding-top: var(--header-compact-h);
+}
+html[data-header-fixed][data-pane-page] {
+  --header-compact-h: calc(var(--header-stuck-h) - var(--header-title-h, 0px));
 }
 /* The profile control and its menu stand over the band, inside that padding:
    with it, each focus they take would scroll the page. */

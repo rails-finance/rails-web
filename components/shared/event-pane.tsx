@@ -221,8 +221,11 @@ export function PaneStrip({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const ro = new ResizeObserver(() => root.style.setProperty("--pane-strip-h", `${el.offsetHeight}px`));
     ro.observe(el);
+    // The header leaves the strip its heading's line (header-band.tsx).
+    root.dataset.panePage = "";
     return () => {
       ro.disconnect();
+      delete root.dataset.panePage;
       root.style.removeProperty("--pane-strip-h");
     };
   }, [docks]);
