@@ -2952,6 +2952,9 @@ export interface LlamalendContext {
   collateralDecimals: number;
   borrowedSymbol: string;
   borrowedDecimals: number;
+  /** The borrowed token's contract, on a liquidation row whose flows hold no
+   *  move of it. */
+  borrowedToken?: string;
   /** Whether the borrowed token IS crvUSD (~$1) — the ONLY case any surface
    *  reads this market's figures as USD; the others stay in their own token. */
   borrowedIsCrvusd: boolean;

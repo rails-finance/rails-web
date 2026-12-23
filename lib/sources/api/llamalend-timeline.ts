@@ -42,6 +42,7 @@ import type {
 import type { LlamalendMarketMap } from "@/lib/sources/chain/llamalend-markets";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { firstLogOfTx, gasOnFirstRow } from "@/lib/shared/index-gas";
+import { convertedAgainstDebt } from "@/lib/llamalend/event-figures";
 
 export interface LlamalendTimelineResult {
   controller: string;
@@ -308,18 +309,33 @@ export function buildLlamalendTimeline(
           direction: collateralDelta > ZERO ? "in" : "out",
         });
       }
-      if (debtDelta != null && debtDelta !== ZERO) {
-        const mag = debtDelta < ZERO ? -debtDelta : debtDelta;
+      // The borrowed token's sign is the wallet's: a borrow or converted token
+      // left above the debt comes in, a repay or what was paid beside the
+      // converted token goes out. A liquidation missing its debt or its
+      // converted amount has no such flow (convertedAgainstDebt, the spine's
+      // rule).
+      let borrowed = debtDelta;
+      if (isLiq) {
+        const paid = convertedAgainstDebt(ctx);
+        borrowed = null;
+        if (paid && debtDelta != null && convertedTaken != null) {
+          if (paid.short > 0) borrowed = paid.taken > 0 ? debtDelta + convertedTaken : debtDelta;
+          else if (paid.left > 0) borrowed = debtDelta + convertedTaken;
+        }
+      }
+      if (borrowed != null && borrowed !== ZERO) {
+        const mag = borrowed < ZERO ? -borrowed : borrowed;
         flows.push({
           token: m.borrowedToken,
           tokenSymbol: borrowedSymbol,
           tokenDecimals: borrowedDecimals,
           amount: mag.toString(),
-          // The debt delta's sign is the LOAN's: borrowing RECEIVES the
-          // borrowed token, repaying sends it.
           amountFormatted: Number(fmtUnits(mag, borrowedDecimals)),
-          direction: debtDelta > ZERO ? "in" : "out",
+          direction: borrowed > ZERO ? "in" : "out",
         });
+      } else if (isLiq) {
+        // No flow to read the token's contract from: the row names it.
+        ctx.borrowedToken = m.borrowedToken;
       }
     }
 
