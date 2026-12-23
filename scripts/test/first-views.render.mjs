@@ -19,7 +19,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
 const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
 const { positionSegments } = await import("@/lib/shared/position-name");
-const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
+const { MorphoFirstView, MorphoSupplyFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
 const { positionText } = await import("@/lib/spark/event-templates");
 const { sparkClosedLives } = await import("@/lib/spark/lives");
@@ -200,18 +200,45 @@ const morphoLive = {
   lif: 1.0168,
   chainStale: false,
 };
-const morpho = (v, live, lives = null, more = {}) =>
+const morphoLife = (o = {}) => ({
+  from: T0 - 86400 * 45,
+  to: T0,
+  peakCollateral: 25,
+  peakDebt: 21.4,
+  seizures: 0,
+  before: null,
+  reopened: false,
+  ...o,
+});
+const morphoSupplies = (ended, life = morphoLife(), events = []) =>
+  draw(
+    h(MorphoSupplyFirstView, {
+      chain: {
+        ...morphoLive,
+        collateral: 0,
+        currentDebt: 0,
+        maxBorrow: 0,
+        ltv: null,
+        healthFactor: null,
+        currentSupply: 5000,
+      },
+      ended: ended && { v: ended, past: { events, liquidationCount: life?.seizures, life } },
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+const morpho = (v, live, life = null, { events = [], liquidationCount, ...more } = {}) =>
   draw(
     h(MorphoFirstView, {
       v,
       live,
-      lives,
-      events: [],
+      past: { events, liquidationCount, life },
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
       ...more,
     }),
   );
+const { morphoLastLifeView } = await import("@/lib/morpho/overview-state");
 const { morphoBorrowRateAndCostProv } = await import("@/lib/morpho/event-provenance");
 const morphoRow = (eventType, i) => ({
   id: `mo-${i}`,
@@ -721,8 +748,38 @@ process.stdout.write(
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
       null,
-      [{ from: T0 - 86400 * 45, to: T0 }],
+      morphoLife(),
     ),
+    morphoClosedUnread: morpho(morphoView({ ...morphoEnded, status: "closed" }), undefined, morphoLife()),
+    morphoClosedRead: morpho(
+      morphoView({ ...morphoEnded, status: "closed" }),
+      { ...morphoLive, collateral: 0, currentDebt: 0, maxBorrow: 0, ltv: null, healthFactor: null, currentSupply: 0 },
+      morphoLife(),
+    ),
+    // Liquidated, emptied, opened again, then repaid.
+    morphoReopened: morpho(
+      morphoLastLifeView(
+        morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true, peakCollateral: 90 }),
+        morphoLife({ reopened: true, before: { seizures: 2, last: T0 - 86400 * 200 } }),
+      ),
+      { ...morphoLive, collateral: 0, currentDebt: 0, maxBorrow: 0, ltv: null, healthFactor: null, currentSupply: 0 },
+      morphoLife({ reopened: true, before: { seizures: 2, last: T0 - 86400 * 200 } }),
+      { liquidationCount: 2 },
+    ),
+    morphoReopenedOpen: morpho(
+      morphoView({ everLiquidated: true }),
+      morphoLive,
+      morphoLife({ to: null, reopened: true, before: { seizures: 1, last: T0 - 86400 * 200 } }),
+      { liquidationCount: 1 },
+    ),
+    morphoSupplyOnly: morphoSupplies(null),
+    morphoSupplyRepaid: morphoSupplies(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 })),
+    morphoSupplyLiquidated: morphoSupplies(
+      morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true, peakDebtOwed: 21.4, badDebt: 3 }),
+      morphoLife({ seizures: 1 }),
+      [morphoRow("liquidation", 0)],
+    ),
+    morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(

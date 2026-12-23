@@ -16,14 +16,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
-import type { AccountLife } from "@/lib/aave-family/account-lives";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
 import { MORPHO_COLL_KEY, morphoHealthSource, morphoLiqPrice, morphoLltvReads } from "@/lib/morpho/flows-health";
 import {
   MO,
-  morphoClosedLives,
+  morphoLastLife,
+  type MorphoLastLife,
   morphoFlowEvents,
   morphoFlowMarks,
   morphoFlowReplay,
@@ -120,9 +120,9 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   facts: MorphoFlowsNoteFacts | null;
   /** The flow history over these events alone, for the strip's marks. */
   over: (only: ReadonlySet<string>) => FlowTimeline | null;
-  /** A closed position's lives; null while its whole history is not in hand
-   *  or where it does not end empty. */
-  lives: AccountLife[] | null;
+  /** The time the position was last open; null while its whole history is not
+   *  in hand. */
+  life: MorphoLastLife | null;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -216,7 +216,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     (only: ReadonlySet<string>) => (replay && opts ? morphoFlowMarks(replay, opts, only) : null),
     [replay, opts],
   );
-  const lives = useMemo(() => (p.open ? null : morphoClosedLives(bare)), [p.open, bare]);
+  const life = useMemo(() => morphoLastLife(bare), [bare]);
   const replayedTimeline = useMemo(() => (rows && opts ? morphoFlowTimeline(rows, opts) : null), [rows, opts]);
   // The health view in the card's terms (ui-jobs 328 step 6;
   // lib/morpho/flows-health.ts): the LTV against the market's LLTV.
@@ -277,5 +277,5 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       : now == null || (source != null && priced == null)
         ? "reading"
         : "done";
-  return { timeline, read, focus, facts, over, lives };
+  return { timeline, read, focus, facts, over, life };
 }

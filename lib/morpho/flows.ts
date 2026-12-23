@@ -584,17 +584,51 @@ export function morphoFlowMarks(
  *  unit against the borrower. */
 const DEBT_DUST = 2e-6;
 
-/** A closed position's lives, from the balances its rows state; null where
- *  they do not end empty. `events` must be the whole history. */
-export function morphoClosedLives(events: MorphoFlowEvent[]): AccountLife[] | null {
-  // The incentive sizes bad debt alone, which no balance reads.
-  const lives = accountLives(
-    replayMorpho(events, 1).map((r) => ({
+/** The position's lives, from the balances its rows state. */
+const livesOf = (replayed: MorphoReplayed[]): AccountLife[] =>
+  accountLives(
+    replayed.map((r) => ({
       timestamp: r.ev.ts,
       holds: r.coll > DUST || r.debt > DEBT_DUST || r.supply > DUST,
     })),
   );
-  return lives.length > 0 && lives[lives.length - 1].to != null ? lives : null;
+
+/** What the overview says of the time the position was last open. */
+export interface MorphoLastLife extends AccountLife {
+  /** The most held and owed at its events; `peakDebt` is null where a row's
+   *  debt is not known. */
+  peakCollateral: number;
+  peakDebt: number | null;
+  seizures: number;
+  /** The seizures before it opened, the last one's time (unix seconds); null
+   *  with none. */
+  before: { seizures: number; last: number } | null;
+  /** The position was open before this life. */
+  reopened: boolean;
+}
+
+/** The position's last life; null with no rows. `events` must be the whole
+ *  history. */
+export function morphoLastLife(events: MorphoFlowEvent[]): MorphoLastLife | null {
+  const replayed = replayMorpho(events, 1);
+  const lives = livesOf(replayed);
+  const life = lives[lives.length - 1];
+  if (!life) return null;
+  // A row that leaves an empty position empty belongs to no life.
+  const rows = replayed.filter((r) => r.ev.ts >= life.from && (life.to == null || r.ev.ts <= life.to));
+  const seized = replayed.filter((r) => r.ev.kind === "liquidation");
+  const before = seized.filter((r) => r.ev.ts < life.from);
+  const top = (vs: number[]) => vs.reduce((a, b) => Math.max(a, b), 0);
+  return {
+    ...life,
+    peakCollateral: top(rows.map((r) => r.coll)),
+    peakDebt: rows.some((r) => r.ev.debtAfter == null)
+      ? null
+      : top(rows.flatMap((r) => [r.debt, r.ev.debtBefore ?? 0])),
+    seizures: seized.length - before.length,
+    before: before.length > 0 ? { seizures: before.length, last: before[before.length - 1].ev.ts } : null,
+    reopened: lives.length > 1,
+  };
 }
 
 /** The position's rows as the Lifetime flows panel's timeline, in the loan

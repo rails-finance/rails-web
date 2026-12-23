@@ -38,9 +38,17 @@ export const MORPHO_FIRST_VIEW = {
   /** Closed with nothing ever borrowed. */
   endedNoDebt:
     "This position on Morpho Blue ({market}) was closed on {ended}, its collateral withdrawn. The most it held was {coll}, and it never borrowed.",
+  /** An ended summary where the position had closed before: its peaks are of
+   *  the last time it was open. */
+  sinceReopened: (text: string) =>
+    text
+      .replace("The most it held", "Since it last opened on {opened}, the most it held")
+      .replace("it never borrowed", "it did not borrow"),
   openFor: "Open for",
   openForTip:
     "From the position's first event to the event that left it holding nothing, over each time it was open. A new deposit by the wallet in this market reopens it.",
+  openForLastTip:
+    "From the event that last opened the position to the event that left it holding nothing. A new deposit by the wallet in this market reopens it.",
   unread: "The page has not read the position's whole history, so this figure is not shown.",
   supplied: "Supplied",
   suppliedTip: (loan: string) => `The ${loan} this position has lent to the market, including the interest earned.`,

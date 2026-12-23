@@ -374,15 +374,21 @@ export const positionBorrowedProv = (sym: string, atBlockNum?: number, coords?: 
   via: `${captureVia(coords)} · Σ ±assets across Borrow/Repay/Liquidate logs`,
 });
 
+/** A peak's reach: the whole record, or the time since the position last
+ *  opened. */
+const peakReach = (openedAt?: number) =>
+  openedAt == null ? "ever recorded" : `recorded since it last opened on ${formatDate(openedAt)}`;
+const peakSpan = (openedAt?: number) => (openedAt == null ? "open → close" : "last open → close");
+
 /** Terminal-card peak collateral — the MAX of the running collateral balance
  *  after each captured event. Collateral only moves when an event touches it
  *  (it doesn't accrue), so the recorded maximum IS the true lifetime peak. */
-export const morphoPeakCollateralProv = (sym: string, coords?: MorphoCoords): Provenance => ({
+export const morphoPeakCollateralProv = (sym: string, coords?: MorphoCoords, openedAt?: number): Provenance => ({
   kind: "chain",
   pclass: "indexed",
-  summary: `The highest ${sym} collateral this position ever recorded — the maximum of the running balance after each captured event (deposits, withdrawals, liquidation seizures). Exact: collateral only moves when an event touches it, so the recorded maximum is the true peak.`,
+  summary: `The highest ${sym} collateral this position ${peakReach(openedAt)} — the maximum of the running balance after each captured event (deposits, withdrawals, liquidation seizures). Exact: collateral only moves when an event touches it, so the recorded maximum is the true peak.`,
   contract: blueOf(coords),
-  via: `${captureVia(coords)} · max(collateral after each event) · open → close${coords?.marketId ? ` · market ${coords.marketId.slice(0, 10)}…` : ""}`,
+  via: `${captureVia(coords)} · max(collateral after each event) · ${peakSpan(openedAt)}${coords?.marketId ? ` · market ${coords.marketId.slice(0, 10)}…` : ""}`,
 });
 
 /** Terminal-card peak borrowed principal — the MAX of the running net borrowed
@@ -400,12 +406,12 @@ export const morphoPeakBorrowedProv = (sym: string, coords?: MorphoCoords): Prov
 /** Terminal-card peak debt OWED — the MAX of the debt after each captured
  *  event, each one the borrow shares at the market's totals at that event, so
  *  interest accrued to then is included (the figure the events show). */
-export const morphoPeakOwedProv = (sym: string, coords?: MorphoCoords): Provenance => ({
+export const morphoPeakOwedProv = (sym: string, coords?: MorphoCoords, openedAt?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `The highest ${sym} debt this position owed at any of its events — the maximum of the debt after each captured event, each one the borrow shares at the market's totals at that event, so the interest accrued to then is included. Between events the debt kept growing with interest until the next one.`,
+  summary: `The highest ${sym} debt this position owed at any of its events${openedAt == null ? "" : ` since it last opened on ${formatDate(openedAt)}`} — the maximum of the debt after each captured event, each one the borrow shares at the market's totals at that event, so the interest accrued to then is included. Between events the debt kept growing with interest until the next one.`,
   contract: blueOf(coords),
-  via: `${captureVia(coords)} · max(debt after each event) · open → close${coords?.marketId ? ` · market ${coords.marketId.slice(0, 10)}…` : ""}`,
+  via: `${captureVia(coords)} · max(debt after each event) · ${peakSpan(openedAt)}${coords?.marketId ? ` · market ${coords.marketId.slice(0, 10)}…` : ""}`,
 });
 
 /** Current debt WITH accrued interest = borrow shares converted to assets via

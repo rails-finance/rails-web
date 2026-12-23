@@ -421,6 +421,43 @@ test("The cards' own rows reach the part: Spark's and Aave V3's supplies that ba
   }
 });
 
+const UNREAD_SUPPLY = "so a supply this account may hold is not shown";
+
+test("Morpho: a supply left after the borrowing ended is an open position, and its note says how it ended", () => {
+  for (const state of ["morphoSupplyRepaid", "morphoSupplyLiquidated", "morphoSupplyUnlisted"]) {
+    has(state, "This position supplies");
+    assert.doesNotMatch(got[state].html, /data-first-view-outcome/, state);
+    lacks(state, "was closed on");
+    has(state, "Supply and withdraw events are not listed on Ethereum yet.");
+  }
+  has("morphoSupplyRepaid", "ended on 21 Jan 2026, the debt repaid and the collateral withdrawn.");
+  has("morphoSupplyRepaid", "The most it held was 25 wstETH and the most it owed was 21.4 WETH");
+  has("morphoSupplyLiquidated", "was liquidated on 21 Jan 2026.");
+  has("morphoSupplyLiquidated", "Liquidators seized collateral once; the last seizure took all that was left.");
+  has("morphoSupplyLiquidated", "had no collateral left");
+  has("morphoSupplyUnlisted", "the events that ended it are not listed yet");
+  assert.doesNotMatch(got.morphoSupplyOnly.html, /data-morpho-overview-note/);
+});
+
+test("Morpho: a closed overview says a supply may be missing only where the live read failed", () => {
+  has("morphoClosedUnread", "was closed on 21 Jan 2026");
+  has("morphoClosedUnread", UNREAD_SUPPLY);
+  // `morphoClosed` is drawn while the read is out.
+  for (const state of ["morphoClosed", "morphoClosedRead", "morphoUnread"]) lacks(state, UNREAD_SUPPLY);
+});
+
+test("Morpho: a position opened again speaks of its last life, with the earlier liquidation in one dated line", () => {
+  has("morphoReopened", "Outcome Closed 21 Jan 2026");
+  has("morphoReopened", "its debt repaid and its collateral withdrawn. Since it last opened on");
+  has("morphoReopened", "the most it held was 25.00 wstETH and the most it owed was 21.40 WETH");
+  has("morphoReopened", "45 days");
+  has("morphoReopened", "Liquidators seized its collateral 2 times, last on 5 Jul 2025, before it was emptied");
+  lacks("morphoReopened", "Outcome Liquidated");
+  has("morphoReopenedOpen", "Liquidators seized its collateral on 5 Jul 2025, before it was emptied and opened again.");
+  lacks("morphoReopenedOpen", "Liquidators seized collateral");
+  lacks("morphoClosedRead", "Since it last opened");
+});
+
 test("Morpho: a card's ledger cells wait for the flows read and stop when it ends without a model", () => {
   assert.match(got.morphoLedgerReading.html, /data-ledger-pending/);
   assert.doesNotMatch(got.morphoLedgerFailed.html, /data-ledger-pending/);

@@ -28,6 +28,8 @@ import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { MORPHO_WORDS, positionWords } from "@/lib/morpho/event-templates";
 import { positionNodes } from "@/lib/morpho/position-nodes";
 import { isMorphoEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { formatDate } from "@/lib/date";
+import type { MorphoLastLife } from "@/lib/morpho/flows";
 import type { MorphoPositionView } from "./morpho-position-card";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
@@ -300,7 +302,15 @@ export function liquidationRecord(
   const after = lastLiqNewest ? morpho.slice(lastLiqIdx + 1).map((e) => e.context.data.eventType) : [];
   const repaidAfter = after.includes("repay");
   const withdrawnAfter = after.includes("withdraw_collateral");
-  if (!v.everLiquidated) return { endedBySeizure, seizures: null, badDebt: null };
+  // The split the timeline cannot show: the Liquidate log's cleared figure
+  // merges repaid + badDebt, so the written-off share rides a separate
+  // backend sum (morpho_liquidation.bad_debt_assets). Stated only when it exists:
+  // most liquidated records cleared fully against their collateral.
+  const badDebt =
+    v.badDebt > 0 && !v.loanDecimalsUnread
+      ? positionNodes("bad_debt", { bad_debt: <AmountText value={v.badDebt} />, loan_symbol: v.loanSymbol })
+      : null;
+  if (!v.everLiquidated) return { endedBySeizure, seizures: null, badDebt };
   const seizures = timesText(liqCount ?? null);
   return {
     endedBySeizure,
@@ -311,15 +321,38 @@ export function liquidationRecord(
           ? positionNodes("seizures_repaid", { seizures })
           : positionNodes("seizures_withdrew", { seizures })
         : positionNodes("seizures_closed", { seizures }),
-    // The split the timeline cannot show: the Liquidate log's cleared figure
-    // merges repaid + badDebt, so the written-off share rides a separate
-    // backend sum (morpho_liquidation.bad_debt_assets). Stated only when it exists:
-    // most liquidated records cleared fully against their collateral.
-    badDebt:
-      v.badDebt > 0 && !v.loanDecimalsUnread
-        ? positionNodes("bad_debt", { bad_debt: <AmountText value={v.badDebt} />, loan_symbol: v.loanSymbol })
-        : null,
+    badDebt,
   };
+}
+
+/** The most an ended position held and owed; null where neither is known.
+ *  `both` names the sentence for the two together. */
+function peaksLine(v: MorphoPositionView, both: "peaks_both" | "peaks_most" = "peaks_both"): ReactNode | null {
+  // A peak in a token whose decimals did not load is not stated.
+  const hasColl = v.peakCollateral > 0 && v.collateralSymbol != null && !v.collateralDecimalsUnread;
+  const hasDebt = v.peakBorrowed > 0 && !v.loanDecimalsUnread;
+  // The highest debt owed at an event (interest included), where the page
+  // loaded the whole history; the principal peak otherwise.
+  const owed = v.peakDebtOwed != null && v.peakDebtOwed > 0;
+  const peak_coll = (
+    <H>
+      <AmountText value={v.peakCollateral} />
+    </H>
+  );
+  const peak_debt = (
+    <H>
+      <AmountText value={owed ? v.peakDebtOwed! : v.peakBorrowed} />
+    </H>
+  );
+  const coll_symbol = v.collateralSymbol ?? v.loanSymbol;
+  const loan_symbol = v.loanSymbol;
+  if (hasColl && hasDebt)
+    return both === "peaks_both"
+      ? positionNodes(owed ? "peaks_both" : "peaks_both_principal", { peak_coll, coll_symbol, peak_debt, loan_symbol })
+      : positionNodes(owed ? "peaks_most" : "peaks_most_principal", { peak_coll, coll_symbol, peak_debt, loan_symbol });
+  // Peaks of the last life alone say nothing of a debt before it.
+  if (hasColl) return positionNodes(v.peaksFrom != null ? "peaks_coll_last" : "peaks_coll", { peak_coll, coll_symbol });
+  return hasDebt ? positionNodes(owed ? "peaks_debt" : "peaks_debt_principal", { peak_debt, loan_symbol }) : null;
 }
 
 export function MorphoClosedPositionExplanation({
@@ -349,15 +382,6 @@ export function MorphoClosedPositionExplanation({
   const liqCount = liquidationCount;
   const { endedBySeizure, seizures, badDebt } = liquidationRecord(v, events, folders, liqCount);
 
-  // A peak in a token whose decimals did not load is not stated.
-  const hasPeakColl = v.peakCollateral > 0 && v.collateralSymbol != null && !v.collateralDecimalsUnread;
-  const hasPeakBorr = v.peakBorrowed > 0 && !v.loanDecimalsUnread;
-  // The highest debt owed at an event (interest included), where the page
-  // loaded the whole history; the principal peak otherwise.
-  const owedPeak = v.peakDebtOwed != null && v.peakDebtOwed > 0;
-  const peakDebt = owedPeak ? v.peakDebtOwed! : v.peakBorrowed;
-  const coll = v.collateralSymbol ?? v.loanSymbol;
-
   const lead = positionNodes(
     endedBySeizure
       ? "closed_lead_emptied"
@@ -370,42 +394,8 @@ export function MorphoClosedPositionExplanation({
 
   const bullets: Bullet[] = [];
 
-  const peakColl = (
-    <H>
-      <AmountText value={v.peakCollateral} />
-    </H>
-  );
-  const peakDebtNode = (
-    <H>
-      <AmountText value={peakDebt} />
-    </H>
-  );
-  if (hasPeakColl && hasPeakBorr)
-    bullets.push(
-      bulletOf(
-        "history",
-        "peaks",
-        positionNodes(owedPeak ? "peaks_both" : "peaks_both_principal", {
-          peak_coll: peakColl,
-          coll_symbol: coll,
-          peak_debt: peakDebtNode,
-          loan_symbol: v.loanSymbol,
-        }),
-      ),
-    );
-  else if (hasPeakColl)
-    bullets.push(bulletOf("history", "peaks", positionNodes("peaks_coll", { peak_coll: peakColl, coll_symbol: coll })));
-  else if (hasPeakBorr)
-    bullets.push(
-      bulletOf(
-        "history",
-        "peaks",
-        positionNodes(owedPeak ? "peaks_debt" : "peaks_debt_principal", {
-          peak_debt: peakDebtNode,
-          loan_symbol: v.loanSymbol,
-        }),
-      ),
-    );
+  const peaks = peaksLine(v);
+  if (peaks) bullets.push(bulletOf("history", "peaks", peaks));
 
   if (seizures) bullets.push(bulletOf("history", "seizures", seizures));
   if (badDebt) bullets.push(bulletOf("history", "bad-debt", badDebt));
@@ -438,61 +428,59 @@ function ltvLine(chain: MorphoChainPositionResponse): ReactNode | null {
   });
 }
 
-/** What the overview's figures do not say: the loan-to-value, what a
- *  liquidation takes or took, what a debt figure counts, who else ran the position, and its supply. */
-export function MorphoOverviewNote({
-  v,
-  chain,
-  events,
-  folders,
-  liquidationCount,
-  externalActivity,
-  debtBasis,
-  supply,
-}: {
-  v: MorphoPositionView;
-  /** The live market read; null while it is out. */
-  chain: MorphoChainPositionResponse | null;
+type NoteLine = [string, ReactNode];
+
+export interface MorphoPast {
   events: BaseActivityEvent[];
   folders?: readonly ServedFolder[] | null;
   /** The liquidations in the whole history; omit where it is not in hand. */
   liquidationCount?: number;
-  externalActivity?: ExternalActorSummary;
-  /** The card's line on what the debt's interest is counted to. */
-  debtBasis?: ReactNode;
-  /** The live supply and its rate, where the account supplies too. */
-  supply: { amount: ReactNode; rate: ReactNode } | null;
-}) {
-  const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
-  const ended = v.status === "closed" || v.status === "liquidated";
-  const said: [string, ReactNode][] = [];
-  const ltv = chain && !ended ? ltvLine(chain) : null;
-  if (ended) {
-    const { seizures, badDebt } = liquidationRecord(v, events, folders, liquidationCount);
-    if (seizures) said.push(["seizures", seizures]);
-    if (badDebt) said.push(["bad-debt", badDebt]);
-    if (v.peakDebtOwed != null && v.peakDebtOwed > 0) said.push(["peak", positionNodes("peak_owed")]);
-    else if (v.peakBorrowed > 0 && !v.peaksPartial) said.push(["peak", positionNodes("peak_principal")]);
-  } else if (chain && chain.currentDebt > 0) {
-    if (pastLiquidationLine(chain.healthFactor)) {
-      const { next, pause } = pastLine(chain);
-      said.push(["health", positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })], ["next", next]);
-      if (pause) said.push(["pause", pause]);
-      if (ltv) said.push(["ltv", ltv]);
-    } else {
-      if (ltv) said.push(["ltv", ltv]);
-      said.push(["penalty", penaltyLine(chain)]);
-    }
-  } else if (chain && chain.collateral > 0) said.push(["no-debt", positionNodes("no_debt")]);
-  if (!ended && ((liquidationCount ?? 0) > 0 || v.everLiquidated))
-    said.push(["liquidated", positionNodes("liquidated_count", { seizures: timesText(liquidationCount ?? null) })]);
-  if (externalActivity && externalActivity.external > 0)
-    said.push(["operators", operatorsLine(externalActivity, leadName)]);
-  if (supply)
-    said.push(
-      ["supply", positionNodes("supplies_too", { supply: supply.amount, loan_symbol: v.loanSymbol, apr: supply.rate })],
-      ["supply-events", positionNodes("supply_events")],
-    );
+  /** The time the position was last open; null while the whole history is not
+   *  in hand. */
+  life: MorphoLastLife | null;
+}
+
+/** The position as its last life left it: the liquidations inside that life
+ *  alone, where the life is known. */
+const ofLastLife = (v: MorphoPositionView, past: MorphoPast) => ({
+  v: past.life ? { ...v, everLiquidated: past.life.seizures > 0 } : v,
+  count: past.life?.seizures ?? past.liquidationCount,
+});
+
+/** Whether a liquidation left the position empty. */
+export function morphoEmptied(v: MorphoPositionView, past: MorphoPast): boolean {
+  const last = ofLastLife(v, past);
+  return v.status === "liquidated" && liquidationRecord(last.v, past.events, past.folders, last.count).endedBySeizure;
+}
+
+/** The liquidations of an earlier life, where the position was opened again. */
+function earlierLines(past: MorphoPast): NoteLine[] {
+  const before = past.life?.before;
+  if (!before) return [];
+  const when = formatDate(before.last);
+  return [
+    [
+      "earlier",
+      before.seizures === 1
+        ? positionNodes("earlier_seized_once", { when })
+        : positionNodes("earlier_seized", { seizures: timesText(before.seizures), when }),
+    ],
+  ];
+}
+
+/** What an ended position's liquidations did, then an earlier life's. */
+function endedLines(v: MorphoPositionView, past: MorphoPast): NoteLine[] {
+  const last = ofLastLife(v, past);
+  const { seizures, badDebt } = liquidationRecord(last.v, past.events, past.folders, last.count);
+  return [
+    ...(seizures ? [["seizures", seizures] satisfies NoteLine] : []),
+    ...(badDebt ? [["bad-debt", badDebt] satisfies NoteLine] : []),
+    ...earlierLines(past),
+  ];
+}
+
+/** The note's lines as one paragraph, with the card's line on the debt. */
+function OverviewNote({ said, debtBasis }: { said: NoteLine[]; debtBasis?: ReactNode }) {
   if (said.length === 0 && !debtBasis) return null;
   return (
     <div className="text-sm leading-6 text-rb-500" data-morpho-overview-note="">
@@ -509,6 +497,103 @@ export function MorphoOverviewNote({
       {debtBasis}
     </div>
   );
+}
+
+/** The note where a supply is all that is left: how the borrowing ended, the
+ *  most it held and owed, and that the supply's own events are not listed. */
+export function MorphoEndedBorrowingNote({
+  v,
+  past,
+  externalActivity,
+}: {
+  v: MorphoPositionView;
+  past: MorphoPast;
+  externalActivity?: ExternalActorSummary;
+}) {
+  const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
+  // The index still files it open: the events that ended it are not listed yet.
+  const listed = v.status === "closed" || v.status === "liquidated";
+  const at = past.life?.to ?? v.lastTs;
+  const peaks = listed ? peaksLine(v, "peaks_most") : null;
+  const ended = at ? formatDate(at) : "—";
+  const how = !listed
+    ? positionNodes("borrowing_unlisted")
+    : morphoEmptied(v, past)
+      ? positionNodes("borrowing_liquidated", { ended })
+      : ofLastLife(v, past).v.everLiquidated
+        ? positionNodes("borrowing_closed", { ended })
+        : v.peakBorrowed > 0
+          ? positionNodes("borrowing_repaid", { ended })
+          : positionNodes("borrowing_none", { ended });
+  const said: NoteLine[] = [
+    ["ended", how],
+    ...(listed ? endedLines(v, past) : earlierLines(past)),
+    ...(peaks ? [["peak", peaks] satisfies NoteLine] : []),
+  ];
+  if (externalActivity && externalActivity.external > 0)
+    said.push(["operators", operatorsLine(externalActivity, leadName)]);
+  said.push(["supply-events", positionNodes("supply_events")]);
+  return <OverviewNote said={said} />;
+}
+
+/** What the overview's figures do not say: the loan-to-value, what a
+ *  liquidation takes or took, what a debt figure counts, who else ran the position, and its supply. */
+export function MorphoOverviewNote({
+  v,
+  chain,
+  liveFailed,
+  past,
+  externalActivity,
+  debtBasis,
+  supply,
+}: {
+  v: MorphoPositionView;
+  /** The live market read; null while it is out. */
+  chain: MorphoChainPositionResponse | null;
+  /** The live read ended with nothing. */
+  liveFailed: boolean;
+  past: MorphoPast;
+  externalActivity?: ExternalActorSummary;
+  /** The card's line on what the debt's interest is counted to. */
+  debtBasis?: ReactNode;
+  /** The live supply and its rate, where the account supplies too. */
+  supply: { amount: ReactNode; rate: ReactNode } | null;
+}) {
+  const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
+  const ended = v.status === "closed" || v.status === "liquidated";
+  const said: NoteLine[] = [];
+  const ltv = chain && !ended ? ltvLine(chain) : null;
+  if (ended) {
+    said.push(...endedLines(v, past));
+    if (v.peakDebtOwed != null && v.peakDebtOwed > 0) said.push(["peak", positionNodes("peak_owed")]);
+    else if (v.peakBorrowed > 0 && !v.peaksPartial) said.push(["peak", positionNodes("peak_principal")]);
+  } else if (chain && chain.currentDebt > 0) {
+    if (pastLiquidationLine(chain.healthFactor)) {
+      const { next, pause } = pastLine(chain);
+      said.push(["health", positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })], ["next", next]);
+      if (pause) said.push(["pause", pause]);
+      if (ltv) said.push(["ltv", ltv]);
+    } else {
+      if (ltv) said.push(["ltv", ltv]);
+      said.push(["penalty", penaltyLine(chain)]);
+    }
+  } else if (chain && chain.collateral > 0) said.push(["no-debt", positionNodes("no_debt")]);
+  if (!ended) {
+    const last = ofLastLife(v, past);
+    if ((last.count ?? 0) > 0 || last.v.everLiquidated)
+      said.push(["liquidated", positionNodes("liquidated_count", { seizures: timesText(last.count ?? null) })]);
+    said.push(...earlierLines(past));
+  }
+  if (externalActivity && externalActivity.external > 0)
+    said.push(["operators", operatorsLine(externalActivity, leadName)]);
+  if (supply)
+    said.push(
+      ["supply", positionNodes("supplies_too", { supply: supply.amount, loan_symbol: v.loanSymbol, apr: supply.rate })],
+      ["supply-events", positionNodes("supply_events")],
+    );
+  // A supply is on the live read alone.
+  if (ended && liveFailed) said.push(["live-unread", positionNodes("live_unread")]);
+  return <OverviewNote said={said} debtBasis={debtBasis} />;
 }
 
 /** The overview's summary where the position only supplies. */

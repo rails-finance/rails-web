@@ -14,9 +14,10 @@ import type { MorphoTimelineResult } from "../sources/api/morpho-timeline";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` borrows, closed once and opened again, and supplies
- *  too; `supply` only supplies; `closed` ended in a liquidation with bad
+ *  too; `supply` only supplies; `repaid` closed its borrowing and still
+ *  supplies; `closed` ended in a liquidation with bad
  *  debt. */
-export const MORPHO_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "supply", "closed"]);
+export const MORPHO_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "supply", "repaid", "closed"]);
 
 /** The fixture file `name` names, or null. */
 export function morphoPageFixturePath(

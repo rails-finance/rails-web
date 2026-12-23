@@ -3,8 +3,9 @@
 // Morpho's position overview: the shared overview built from Morpho's card
 // slots (`cardFirstViewSlots`), so each figure keeps the card's receipt. The
 // glance is the live market read's LTV against the market's LLTV, both in
-// the loan token. A position that only supplies has no row in the index, so
-// its overview is the live market read's (`MorphoSupplyFirstView`).
+// the loan token. The index holds no supply, so a position with a supply alone
+// has the live market read's overview (`MorphoSupplyFirstView`);
+// lib/morpho/overview-state.ts says which is drawn.
 
 import type { ComponentProps, ReactNode } from "react";
 import { ExternalLink, Hash } from "lucide-react";
@@ -13,11 +14,14 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { AmountText } from "@/components/shared/amount-text";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import { Prov } from "@/components/shared/provenance";
+import { pct } from "@/components/shared/ratio-bar";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { useMorphoCardSlots, type MorphoPositionView } from "@/components/protocol/morpho/morpho-position-card";
 import {
-  liquidationRecord,
+  morphoEmptied,
+  MorphoEndedBorrowingNote,
   MorphoOverviewNote,
+  type MorphoPast,
   morphoSupplyLine,
 } from "@/components/protocol/morpho/morpho-position-explanation";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
@@ -34,7 +38,7 @@ import { capacityProv, morphoSupplyNowProv, morphoSupplyRateNowProv } from "@/li
 import { morphoMarketHref } from "@/lib/morpho/market-routes";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { morphoApy, MORPHO_TERMS } from "@/lib/morpho/terms";
-import type { AccountLife } from "@/lib/aave-family/account-lives";
+import { formatDate } from "@/lib/date";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { positionName } from "@/lib/shared/position-name";
 import { serverReadOf } from "@/lib/shared/server-head-read";
@@ -52,8 +56,6 @@ const FIGURES = [
   { id: "room-to-borrow", label: ROOM },
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
-
-const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 
 /** The account's supply and its rate, each with its receipt. */
 function supplyNow(chain: MorphoChainPositionResponse): { amount: ReactNode; rate: ReactNode } {
@@ -202,40 +204,44 @@ const marketHeading = (label: string, menu: ReactNode) => ({
   menu,
 });
 
-export interface MorphoFirstViewProps
-  extends Pick<
-    ComponentProps<typeof MorphoOverviewNote>,
-    "events" | "folders" | "liquidationCount" | "externalActivity"
-  > {
+export interface MorphoFirstViewProps extends Pick<ComponentProps<typeof MorphoOverviewNote>, "externalActivity"> {
   v: MorphoPositionView;
   /** The live market read; null while it is out, undefined once it ended
    *  with nothing fresh. */
   live: MorphoChainPositionResponse | null | undefined;
-  /** A closed position's lives; null where they are not known. */
-  lives: AccountLife[] | null;
+  past: MorphoPast;
   priceAssets: LatestPriceAsset[];
   /** A closed position's prices are its closing block's. */
   pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
-export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, ...history }: MorphoFirstViewProps) {
+export function MorphoFirstView({
+  v,
+  live,
+  past,
+  priceAssets,
+  pricesAt,
+  menu,
+  externalActivity,
+}: MorphoFirstViewProps) {
   const card = useMorphoCardSlots({ v, surface: "detail", live, exports: null });
   const chain = live && !live.chainStale ? live : null;
   const noun = POSITION_NOUN.morpho;
   const lltv = chain?.lltv ?? (v.lltv > 0 ? v.lltv : null);
   // A position liquidated in part can be closed by its owner later.
-  const emptied =
-    v.status === "liquidated" &&
-    liquidationRecord(v, history.events, history.folders, history.liquidationCount).endedBySeizure;
+  const emptied = morphoEmptied(v, past);
+  const { life } = past;
+  const reopened = life?.reopened && life.to != null ? life : null;
   const collSym = v.collateralSymbol ?? "";
   // An amount whose token's decimals did not load is said as its headline is.
-  const told = (hook: string, h: ReactNode): ReactNode =>
-    v.collateralDecimalsUnread || v.loanDecimalsUnread
-      ? h
-      : hook === "collateral"
-        ? said(v.collateral, collSym)
-        : said(v.currentDebt?.amount ?? v.borrowed, v.loanSymbol);
+  const told = ({ hook, value, said: summary }: FirstViewHeadline): ReactNode => {
+    if (hook !== "collateral" && hook !== "debt") return summary;
+    if (v.collateralDecimalsUnread || v.loanDecimalsUnread) return value;
+    return hook === "collateral"
+      ? said(v.collateral, collSym)
+      : said(v.currentDebt?.amount ?? v.borrowed, v.loanSymbol);
+  };
   const peakColl = v.collateralDecimalsUnread ? "—" : said(v.peakCollateral, collSym);
   const peakDebt = v.loanDecimalsUnread ? "—" : said(v.peakDebtOwed ?? v.peakBorrowed, v.loanSymbol);
   const slots = cardFirstViewSlots({
@@ -251,20 +257,34 @@ export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, .
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
-    closedFigures: [openForFigure(lives, { label: W.openFor, tip: W.openForTip, unread: W.unread })],
+    closedFigures: [
+      openForFigure(life?.to != null ? [life] : null, {
+        label: W.openFor,
+        tip: reopened ? W.openForLastTip : W.openForTip,
+        unread: W.unread,
+      }),
+    ],
     outcomeLabel: W.outcome,
     liquidated: v.status === "liquidated",
-    endedAt: lives?.[lives.length - 1]?.to ?? undefined,
+    endedAt: life?.to ?? undefined,
     endedSummary: ({ ended }) =>
       fillNodes(
-        emptied
-          ? W.ended.liquidated
-          : v.everLiquidated
-            ? W.ended.closed
-            : v.peakBorrowed > 0
-              ? W.ended.repaid
-              : W.endedNoDebt,
-        { market: v.marketLabel, ended: ended ?? "—", coll: peakColl, debt: peakDebt },
+        (reopened ? W.sinceReopened : (text: string) => text)(
+          emptied
+            ? W.ended.liquidated
+            : (life ? life.seizures > 0 : v.everLiquidated)
+              ? W.ended.closed
+              : v.peakBorrowed > 0
+                ? W.ended.repaid
+                : W.endedNoDebt,
+        ),
+        {
+          market: v.marketLabel,
+          ended: ended ?? "—",
+          coll: peakColl,
+          debt: peakDebt,
+          opened: reopened ? formatDate(reopened.from) : "—",
+        },
         "Morpho's overview summary",
       ),
     foot: {
@@ -282,7 +302,7 @@ export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, .
       slots={
         slots && {
           ...slots,
-          headlines: slots.headlines.map((h) => ({ ...h, tip: headlineTip(v, h), said: told(h.hook, h.value) })),
+          headlines: slots.headlines.map((h) => ({ ...h, tip: headlineTip(v, h), said: told(h) })),
           outcome:
             slots.outcome && v.status === "liquidated" ? { ...slots.outcome, tip: W.liquidatedTip } : slots.outcome,
           figures: slots.figures.map((f) => {
@@ -307,7 +327,9 @@ export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, .
             <MorphoOverviewNote
               v={v}
               chain={chain}
-              {...history}
+              liveFailed={live !== null && chain == null}
+              past={past}
+              externalActivity={externalActivity}
               debtBasis={"foot" in card ? card.foot : undefined}
               supply={chain && chain.currentSupply > 0 ? supplyNow(chain) : null}
             />
@@ -318,13 +340,16 @@ export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, .
   );
 }
 
-/** The overview of a position that supplies and has no row in the index. */
+/** The overview of a position whose supply is all it holds: one with no row
+ *  in the index, or one whose borrowing ended (`ended`), which its note says. */
 export function MorphoSupplyFirstView({
   chain,
+  ended,
   priceAssets,
   menu,
 }: {
   chain: MorphoChainPositionResponse;
+  ended?: ComponentProps<typeof MorphoEndedBorrowingNote>;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }) {
@@ -358,6 +383,7 @@ export function MorphoSupplyFirstView({
         ],
         figures: [{ label: MORPHO_TERMS.supplyRate, tip: W.supplyRateTip, value: rate }],
         summary: morphoSupplyLine({ supply: amount, loanSymbol: chain.loanSymbol, market: label, rate }),
+        note: ended && <MorphoEndedBorrowingNote {...ended} />,
         foot: {
           readBlock: chain.blockNumber,
           prices: { assets: priceAssets, reason: ORACLE_USD_REASON.morpho, subject: noun },

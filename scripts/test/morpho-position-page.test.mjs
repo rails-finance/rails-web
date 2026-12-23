@@ -31,11 +31,13 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { morphoClosedLives, morphoFlowEvents, morphoFlowMarks, morphoFlowReplay, morphoFlowTimeline } = await import(
+const { morphoLastLife, morphoFlowEvents, morphoFlowMarks, morphoFlowReplay, morphoFlowTimeline } = await import(
   ROOT + "lib/morpho/flows.ts"
 );
 const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { morphoPageFixturePath, readMorphoPageFixture } = await import(ROOT + "lib/morpho/position-page-fixture.ts");
+const { morphoOverviewOf } = await import(ROOT + "lib/morpho/overview-state.ts");
+const { morphoPositionToMarkdown } = await import(ROOT + "lib/morpho/position-to-markdown.ts");
 const { startLiveRead } = await import(ROOT + "lib/shared/live-read.ts");
 const { morphoApy } = await import(ROOT + "lib/morpho/terms.ts");
 
@@ -87,12 +89,77 @@ test("over nothing there is no history", () => {
   assert.equal(morphoFlowMarks(replay, opts, new Set()), null);
 });
 
-test("lives are known only for a history that ends empty", () => {
-  assert.equal(morphoClosedLives(rows), null);
+test("the last life has its own dates, peaks and seizures", () => {
+  assert.equal(morphoLastLife([]), null);
   const closed = morphoFlowEvents(load("closed").timeline.events, 1);
-  assert.deepEqual(morphoClosedLives(closed), [{ from: closed[0].ts, to: closed.at(-1).ts }]);
+  const only = morphoLastLife(closed);
+  assert.deepEqual([only.from, only.to, only.reopened], [closed[0].ts, closed.at(-1).ts, false]);
+  assert.deepEqual([only.seizures, only.before], [2, null]);
   // Its first five rows open, borrow twice, then repay and withdraw all.
-  assert.deepEqual(morphoClosedLives(rows.slice(0, 5)), [{ from: rows[0].ts, to: rows[4].ts }]);
+  const first = morphoLastLife(rows.slice(0, 5));
+  assert.deepEqual([first.from, first.to], [rows[0].ts, rows[4].ts]);
+  // The whole of it opened again.
+  const again = morphoLastLife(rows);
+  assert.deepEqual([again.from, again.to, again.reopened], [rows[5].ts, null, true]);
+  assert.equal(again.seizures, 1);
+  // A position emptied by a liquidation and opened again: that one is before.
+  const DAYS = 40 * DAY;
+  const twice = [
+    ...closed,
+    ...rows.slice(0, 5).map((r) => ({ ...r, ts: r.ts - rows[0].ts + closed.at(-1).ts + DAYS })),
+  ];
+  const last = morphoLastLife(twice);
+  assert.deepEqual([last.seizures, last.before], [0, { seizures: 2, last: closed.at(-1).ts }]);
+  assert.equal(last.peakCollateral, first.peakCollateral);
+  assert.equal(last.peakDebt, first.peakDebt);
+});
+
+test("the export of a repaid borrower that still supplies says it is open and what it supplies", () => {
+  const { position: p, chain, timeline } = load("repaid");
+  const view = {
+    ...p,
+    collateral: 0,
+    borrowed: 0,
+    peakCollateral: p.peak.collateral,
+    peakBorrowed: p.peak.borrowed,
+    ...p.activity,
+  };
+  const md = (o) => morphoPositionToMarkdown({ view, chain, events: timeline.events, generatedAt: new Date(0), ...o });
+  const supplies = md({ suppliesOnly: true });
+  assert.match(supplies, /\*\*Status:\*\* Open\n- \*\*Borrowing:\*\* Closed/);
+  assert.match(supplies, /\*\*Supplied:\*\* [\d,.]+ USDC at a Supply APY of 4\.79% \(at block 26,?685,?460\)/);
+  assert.match(supplies, /\*\*Peak collateral:\*\* 10 wstETH/);
+  assert.match(md({}), /\*\*Status:\*\* Closed/);
+  assert.doesNotMatch(md({}), /Supplied/);
+});
+
+test("the overview follows what the live read holds", () => {
+  const live = { blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", currentSupply: 0, chainStale: false };
+  const of = (status, l, newestBlock = 90) => morphoOverviewOf({ status, live: l && { ...live, ...l }, newestBlock });
+  const supply = { currentSupply: 5 };
+  for (const status of ["closed", "liquidated"]) {
+    assert.equal(of(status, supply), "supply");
+    assert.equal(of(status, {}), "closed");
+    // A failed or stale read leaves the index's word.
+    assert.equal(of(status, null), "closed");
+    assert.equal(of(status, { ...supply, chainStale: true }), "closed");
+    assert.equal(of(status, { ...supply, collateralRaw: "1" }), "borrow");
+    assert.equal(of(status, { ...supply, borrowSharesRaw: "1000001" }), "borrow");
+    // Dust shares are no debt, as the index judges them.
+    assert.equal(of(status, { borrowSharesRaw: "1000000" }), "closed");
+    // A read from before the position's newest event does not reopen it.
+    assert.equal(of(status, { collateralRaw: "1" }, 101), "closed");
+  }
+  assert.equal(of("open", { ...supply, collateralRaw: "1" }), "borrow");
+  assert.equal(of("open", supply), "supply");
+  assert.equal(of("open", supply, 101), "borrow");
+  assert.equal(of("open", null), "borrow");
+  assert.equal(of(null, supply, null), "supply");
+  assert.equal(of(null, { collateralRaw: "1" }, null), "borrow");
+  assert.equal(of(null, {}, null), null);
+  assert.equal(of(null, null, null), null);
+  const { position, chain } = load("repaid");
+  assert.equal(morphoOverviewOf({ status: position.status, live: chain, newestBlock: 0 }), "supply");
 });
 
 test("a fixture answers for its own position alone, with the market id's 0x or without", async () => {
