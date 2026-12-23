@@ -227,6 +227,8 @@ const nextConfig: NextConfig = {
             "./scripts/fixtures/aave-v3-position-page/**",
           ],
           "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
+          "/ethereum/ebisu/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],
+          "/ethereum/asymmetry/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],
           // A first view's map layer, under its page's `?fixture=`.
           "/api/aave-v3/map-layer": [
             "./scripts/fixtures/aave-v3-rail-map/**",

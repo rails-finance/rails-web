@@ -30,16 +30,8 @@ function load(src: PaceSource, from: number, to: number): Promise<ProtocolActivi
   return p;
 }
 
-/** The pace from the life's first day to its last (UTC day numbers). */
-export function useRedemptionPace(
-  src: PaceSource | null,
-  firstDay: number | null,
-  lastDay: number | null,
-): ProtocolActivity | null {
-  return useRedemptionPaceRead(src, firstDay, lastDay).pace;
-}
-
-/** The same, saying where the read stands. */
+/** The pace from the life's first day to its last (UTC day numbers), and where
+ *  the read stands. */
 export function useRedemptionPaceRead(
   src: PaceSource | null,
   firstDay: number | null,

@@ -10,15 +10,15 @@
 // no position card, the card menu opened from the position heading's ⋯; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. Ebisu's Trove, whose cards open in place: the Lifetime flows
+// chevron. A Compound V3 account, whose cards open in place: the Lifetime flows
 // header's chevron after its heading, no ⋮; the first card's chevron in the
 // row's tools, the number in the number column; the opened card's
 // Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
 // row's right end on the Figures tab. SparkLend: the event ⋮ in the header, a
 // press on it opening the menu and leaving the card closed, T6 holding the "?"
 // alone, and the position card's price strip, no card chevron and its
-// liquidation stat. Aave V3 on Ethereum, whose page has the pane too: a row's
-// word alone, as the Trove's.
+// liquidation stat. Aave V3 on Ethereum, Ebisu and Asymmetry, whose pages have
+// the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
 // cluster, after the verb, the amounts and icons that show and any rate pill;
@@ -49,15 +49,19 @@ import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
-import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
 /** The older page, kept behind the parameter: no timeline and no pane. */
 const TROVE_FIRST = `${TROVE}?view=first`;
-/** Cards that open in place, on a fork of Liquity V2 with its words. */
+/** Cards that open in place. These sections are deleted with the last family that has them. */
+const COMPOUND = "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c";
+/** A Trove whose cards open in place, a run of redemptions among them. On a
+ *  paused chain (PAUSED_CHAINS) it serves the paused page. */
+const BASEDOLLAR =
+  "/base/basedollar/wstETH/35503968854505941585891917177059866138830265432583817156640567483056892500874";
 const EBISU = "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638";
-/** A Trove with folders of redemptions, on the same head. */
 const ASYMMETRY =
   "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
@@ -72,6 +76,9 @@ function check(name, ok, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   return ok;
 }
+
+if (!shownRoute(BASEDOLLAR))
+  notChecked("a fork's cards opened in place: the head's words (5a, 5c, 5d, 5e) and a redemption's (5b, 5b2)");
 
 const browser = await chromium.launch();
 
@@ -226,9 +233,9 @@ const headerLayout = (card) =>
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. Ebisu: Lifetime flows and the first card, 1280 ──────────
+// ── 2. Compound V3: Lifetime flows and the first card, 1280 ──────────
 {
-  const { ctx, page, errors } = await open(1280, EBISU);
+  const { ctx, page, errors } = await open(1280, COMPOUND);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -579,12 +586,12 @@ async function waitHeads(page) {
 /** An adjust of one leg, in the head's words. */
 const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"];
 
-// 5a. The Liquity V2 forks at 1280. Values is retired (0045): the head reads
+// 5a. Basedollar at 1280. Values is retired (0045): the head reads
 // words, a past participle and at most one clause, with the chevron after the
 // last. A timeline row's word is drawn twice in T1, as the
 // spine's node and first on T1's line.
-{
-  const { ctx, page, errors } = await open(1280, EBISU);
+if (shownRoute(BASEDOLLAR)) {
+  const { ctx, page, errors } = await open(1280, BASEDOLLAR);
   await waitHeads(page);
   const heads = await allHeads(page);
   const leg = heads.find((h) => ONE_LEG.includes(h.items[0]));
@@ -610,8 +617,8 @@ const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"
   check("5e. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
-{
-  const { ctx, page, errors } = await open(1280, ASYMMETRY);
+if (shownRoute(BASEDOLLAR)) {
+  const { ctx, page, errors } = await open(1280, BASEDOLLAR);
   await waitHeads(page);
   await openFolder(page);
   const heads = await allHeads(page);
@@ -631,12 +638,15 @@ const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"
   await ctx.close();
 }
 
-// 5s. Liquity V2 and Aave V3 at 1280: beside a pane a row states its word
-// alone. A press selects it, so it has no chevron and expands nothing. `last`
-// is the word of the row the timeline ends on, `also` one it reads besides.
+// 5s. Liquity V2, Ebisu, Asymmetry and Aave V3 at 1280: beside a pane a row
+// states its word alone. A press selects it, so it has no chevron and expands
+// nothing. `last` is the word of the row the timeline ends on, `also` one it
+// reads besides.
 for (const { of, path, last, also } of [
-  { of: "Trove", path: TROVE, last: /^Opened trove/, also: "Repaid" },
-  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: "Borrowed" },
+  { of: "Trove", path: TROVE, last: /^Opened trove/, also: /^Repaid$/ },
+  { of: "Ebisu Trove", path: EBISU, last: /^Opened trove/, also: /^Withdrew collateral$/ },
+  { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|[\d,]+ (events|redemptions))$/ },
+  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Borrowed$/ },
 ]) {
   const { ctx, page, errors } = await open(1280, path);
   await page
@@ -655,10 +665,15 @@ for (const { of, path, last, also } of [
       };
     }),
   );
-  const words = new Set(rows.map((r) => r.word));
+  // A group is one row with no event's id: its word counts among the page's.
+  const words = new Set(
+    (await page.locator("[data-pane-card] [data-pane-title]").allTextContents()).map((t) => t.trim()),
+  );
   check(
-    `5s. 1280: the ${of}'s rows read their words, ${also} and ${last.source.slice(1)} among them, none blank and no icon`,
-    words.has(also) && [...words].some((w) => last.test(w)) && rows.every((r) => r.word !== "" && r.icons === 0),
+    `5s. 1280: the ${of}'s rows read their words, ${also.source} and ${last.source} among them, none blank and no icon`,
+    [...words].some((w) => also.test(w)) &&
+      [...words].some((w) => last.test(w)) &&
+      rows.every((r) => r.word !== "" && r.icons === 0),
     `${rows.length} rows: ${[...words].join(", ")}`,
   );
   const chevs = rows.filter((r) => r.chev > 0);
@@ -762,7 +777,7 @@ for (const [name, path, strict] of [
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
 {
-  const { ctx, page, errors } = await open(1280, EBISU);
+  const { ctx, page, errors } = await open(1280, COMPOUND);
   await waitHeads(page);
   const { card } = await firstCard(page);
   await card.scrollIntoViewIfNeeded();
@@ -923,7 +938,8 @@ const SHEET_WORDS_SUBJECTS = [
   },
   {
     name: "Ebisu",
-    path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
+    path: EBISU,
+    pane: true,
     id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
     // Ebisu's docs' terms (decision 0065); "Critical ratio" is Rails's.
     risk: ["Collateralization ratio", "Liquidation price"],
@@ -1222,4 +1238,4 @@ console.log(
     ? `\n${failures} CHECK(S) FAILED of ${checked}`
     : `\nALL ${checked} CHECKS PASS — the disclosure grammar holds`,
 );
-process.exit(failures ? 1 : 0);
+process.exit(failures ? 1 : passExit(checked));

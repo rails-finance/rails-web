@@ -20,6 +20,7 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
 const { LiquityForkFirstView } = await import("@/components/protocol/liquity-fork/liquity-fork-first-view");
+const { LiquityForkPositionNotice } = await import("@/components/protocol/liquity-fork/liquity-fork-position-notice");
 const { LiquityV1FirstView } = await import("@/components/protocol/liquity-v1/liquity-v1-first-view");
 const { viewFromForkSummary, liveFromForkChain } = await import(
   "@/components/protocol/liquity-family/liquity-position-card"
@@ -237,6 +238,14 @@ function fork(protocol, s, live, history = null) {
   return { text: text(el), html: markup(el) };
 }
 
+// The position page's notice under the overview.
+function notice(protocol, s, live, over = {}, surplus = null) {
+  const v = viewFromForkSummary(protocol, summary(s));
+  const c = live ? { ...chain(protocol, v.collateralType, live), ...over } : null;
+  const el = h(LiquityForkPositionNotice, { protocol, v, chain: c, shutdown: null, surplus });
+  return { text: text(el), html: markup(el) };
+}
+
 // Each draw's receipt read, with its borrowing fee.
 const v1Flow = (rows) =>
   liquityV1FlowEvents({
@@ -314,6 +323,45 @@ process.stdout.write(
       { status: "closed", collateral: 0, debt: 0, liquidationCount: 0, redemptionCount: 0 },
       0,
       EBISU_NO_OP_OPEN,
+    ),
+    noticeNone: notice("asymmetry", { collateralType: "tBTC" }, 18),
+    noticeWarned: notice("asymmetry", { collateralType: "tBTC" }, 18, {
+      status: "zombie",
+      redeemedFirst: true,
+      branchTcr: 1.42,
+      priceStale: true,
+    }),
+    noticeSurplus: notice(
+      "ebisu",
+      { status: "liquidated", collateral: 0, debt: 0 },
+      0,
+      {},
+      {
+        surplus: 0.004,
+        surplusRaw: "400000",
+        claimable: 0.004,
+        claimableRaw: "400000",
+        decimals: 8,
+        pool: "0x0000000000000000000000000000000000000003",
+        blockNumber: 1,
+        claimed: null,
+      },
+    ),
+    noticeClaimed: notice(
+      "ebisu",
+      { status: "liquidated", collateral: 0, debt: 0 },
+      0,
+      {},
+      {
+        surplus: 0.004,
+        surplusRaw: "400000",
+        claimable: 0.004,
+        claimableRaw: "400000",
+        decimals: 8,
+        pool: "0x0000000000000000000000000000000000000003",
+        blockNumber: 1,
+        claimed: { timestamp: 1, blockNumber: 1, txHash: "0x1" },
+      },
     ),
     v1Open: v1({}),
     v1Reopened: v1({}, null, V1_REOPENED),
