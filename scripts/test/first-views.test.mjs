@@ -315,8 +315,24 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerLive", "Stability fee");
   has("makerLive", "Liquidates at");
   has("makerLive", "before liquidation. $1,485.00");
-  // The debt is art × the Vat's rate, which holds the fee up to the ilk's last drip.
-  has("makerLive", "plus the stability fee up to the last update of ETH-A's rate");
+  // Rho read: the debt is art × the rate Jug.drip would set at the read block.
+  has("makerLive", "plus the stability fee up to the block it was read at");
+  lacks("makerLive", "plus the stability fee up to the last update of ETH-A's rate");
+  // No rho: the Vat's rate holds the fee up to the ilk's last drip.
+  has("makerNoRho", "plus the stability fee up to the last update of ETH-A's rate");
+  lacks("makerNoRho", "plus the stability fee up to the block it was read at");
+  // The liquidation price's tip names the fee since the last drip where it was read.
+  has("makerLive", "The debt includes the stability fee since ETH-A's rate was last updated.");
+  lacks("makerNoRho", "The debt includes the stability fee since");
+  // The wallet card: the stored row until the head read, then the read debt,
+  // so its debt and ratio agree with the row's debtUsd and buffer.
+  has("makerWalletStored", "9,890.01");
+  has("makerWalletStored", "plus the stability fee up to the last update of ETH-A's rate");
+  has("makerWalletHead", "9,900");
+  lacks("makerWalletHead", "9,890.01");
+  has("makerWalletHead", "plus the stability fee up to the block it was read at");
+  has("makerWalletStored", "303.3 %");
+  has("makerWalletHead", " 303 %");
 });
 
 test("Maker: no debt drops the debt side, the glance and the debt's figures", () => {

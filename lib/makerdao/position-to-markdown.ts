@@ -110,7 +110,9 @@ export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
         (collUsd != null && collUsd > 0 ? ` (${usd(collUsd)} at the OSM)` : ""),
     );
     if (view.debtDai != null && view.debtDai > 0) {
-      lines.push(`- **Debt:** ${num(view.debtDai, 2)} ${dsym} (normalized art ${amt(view.art)} × the ilk's rate)`);
+      lines.push(
+        `- **Debt:** ${num(view.debtDai, 2)} ${dsym} (normalized art ${amt(view.art)} × the ilk's rate${view.drip ? ", carried to the read block as Jug.drip would set it" : ""})`,
+      );
       // The same split the card's Explanation states: fee = debt − principal,
       // where principal is what was drawn less repaid since the vault last
       // owed nothing (lib/makerdao/vault-history.tsx). Stated only where the
