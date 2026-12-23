@@ -2347,20 +2347,23 @@ function StripMonths({
   );
 }
 
-/** The line under the strip beside a pane (event-pane.tsx), which stands
- *  still while the cursor moves: the date and the time of the event at the
- *  reading line, a run's first and last date, and the steps at the right. The
- *  pane's foot states the rest; while the sheet is shut, its number stands
- *  here. */
+/** The place in words: the date and the time of the event at the reading
+ *  line, a run's first and last date, and the steps at the right. Beside the
+ *  timeline it is the pane's first row, over its tabs; with a sheet it stands
+ *  under the strip, and states the event's number while the sheet is shut.
+ *  The pane's foot states the rest. */
 function PlaceLine({ word, day, steps }: { word: string; day: number | null; steps: ReactNode }) {
   const at = useEventPaneState((s) => s.at);
+  const side = useEventPaneState((s) => s.place === "side");
+  const seat = useEventPaneState((s) => s.slots.place);
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   // Between two rows the date is no event's.
   const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
   const run = at != null && at.lo !== at.hi;
-  return (
+  const line = (
     <div
-      className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9"
+      className={`flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9 ${side ? "mt-4" : "mt-1"}`}
+      {...KEEP_PANEL}
       data-strip-place=""
       data-anatomy="Z2.2"
       data-prov-exempt=""
@@ -2379,6 +2382,7 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
       {steps}
     </div>
   );
+  return side ? seat && createPortal(line, seat) : line;
 }
 
 /** "12 Sep – 12 Oct '25": a run's first and last day. */

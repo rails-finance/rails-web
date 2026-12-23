@@ -214,6 +214,7 @@ export function LifetimeFlowsPanel({
   // Explanation stands under the pane's charts (event-pane.tsx).
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
+  const paneSide = useEventPaneState((s) => s.place === "side");
   // A tab with nothing to draw says why.
   const bare = scrubber == null ? (read === "withheld" ? "withheld" : read === "done" ? "empty" : null) : life;
   useLayoutEffect(() => {
@@ -289,7 +290,7 @@ export function LifetimeFlowsPanel({
           data-flows-life={scrubber != null ? life : undefined}
           hidden={none || undefined}
           aria-label={title}
-          className="min-h-[8.5rem]"
+          className={paneSide ? "min-h-[4.75rem]" : "min-h-[8.5rem]"}
         >
           {scrubber != null ? (
             drawn
