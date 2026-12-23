@@ -43,6 +43,7 @@ import { MORPHO_PAGE_FIXTURE_NAMES } from "../../lib/morpho/position-page-fixtur
 import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
 import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
+import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
@@ -95,6 +96,13 @@ function trovePages(name: string): FixturePage[] {
     { family: "liquity-v2", url: href, noted: false },
     { family: "liquity-v2", url: `${href}&view=first`, noted: false },
   ];
+}
+
+/** A fork Trove fixture's page, at the Trove the file was made for. */
+function forkTrovePage(fork: string, name: string): FixturePage {
+  const file = path.join(ROOT, "scripts/fixtures/liquity-fork-trove-page", `${fork}-${name}.json`);
+  const j = JSON.parse(readFileSync(file, "utf8"));
+  return { family: fork, url: `/ethereum/${fork}/${j.collateralType}/${j.troveId}?fixture=${name}`, noted: false };
 }
 
 /** A position page fixture's full page and first view, at the account the
@@ -152,6 +160,7 @@ const pages: FixturePage[] = [
     url: `/ethereum/liquity-v2/map/${fileAddress("liquity-v2-rail-map", n) ?? MADE_UP}?fixture=${n}`,
   })),
   ...[...TROVE_FIXTURE_NAMES].flatMap(trovePages),
+  ...Object.entries(FORK_TROVE_FIXTURE_NAMES).flatMap(([fork, names]) => names.map((n) => forkTrovePage(fork, n))),
   ...[...SKY_FIXTURE_NAMES].flatMap((n) =>
     positionPages("sky-savings", "sky-savings-position-page", n, "/ethereum/sky-savings", "holder"),
   ),

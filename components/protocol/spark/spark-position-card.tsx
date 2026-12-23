@@ -58,6 +58,8 @@ import {
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
+import { noFigureWords } from "@/lib/aave-family/liquidation-read";
+import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
 import { sparkPositionModal } from "@/lib/spark/event-templates";
 import { formatUsd } from "@/lib/shared/format-event";
@@ -815,12 +817,24 @@ export function useSparkCardSlots({
       tip: "How much more, in USD, the position can borrow before it reaches its Max LTV, from the Pool's account read.",
     });
   }
-  // The liquidation read, from the live health factor: one supplied reserve
+  // The liquidation read, from the live health factor: one collateral reserve
   // carrying ≥99.5% of the priced collateral anchors a liquidation price
   // (oracle price ÷ HF); otherwise the 1 − 1/HF drop of the whole collateral.
   if (!v.chainHfStale) {
-    const read = sparkLiquidationRead(v);
-    if (read.single) {
+    const read = sparkLiquidationRead(v, notCollateral ?? null);
+    if (read.sameAsset) {
+      right.push({
+        id: "liquidation",
+        label: "Liquidation",
+        value: (
+          <span className="inline-flex items-center gap-1">
+            <TokenChipIcon symbol={read.sameAsset.symbol} size={14} filterable={false} />
+            on both sides: only interest moves it
+          </span>
+        ),
+        tip: "One token is the collateral and the debt, so its price stands on both sides of the health factor and cancels; only the interest gap can bring the position to liquidation.",
+      });
+    } else if (read.single) {
       right.push({
         id: "liquidates-at",
         label: "Liquidates at",
@@ -838,6 +852,13 @@ export function useSparkCardSlots({
         label: "Liquidates on a drop of",
         value: <Prov info={sparkLiqDropProv()}>{read.dropPct.toFixed(0)}%</Prov>,
         tip: "How far the collateral's value at SparkLend's oracle prices can fall before the health factor reaches 1.",
+      });
+    } else if (v.healthFactor != null && v.borrows.length > 0) {
+      const words = noFigureWords(v.healthFactor, read, notCollateral ?? null);
+      right.push({
+        id: "liquidation",
+        label: "Liquidation",
+        ...(pastLiquidationLine(v.healthFactor) ? { value: words } : { value: null, unavailable: words }),
       });
     }
   }

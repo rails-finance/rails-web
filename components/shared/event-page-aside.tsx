@@ -60,11 +60,14 @@ export function EventPageTitle({ title }: { title: EventTitle }) {
       {title.amounts.map((a, i) => (
         <Fragment key={i}>
           {i > 0 && !labelled && <span className="text-rb-500">{W.title_and}</span>}
-          <span className="inline-flex items-center gap-2.5" data-event-title-amount="">
+          {/* Where the column is narrow the label takes a line of its own. */}
+          <span className="inline-flex flex-wrap items-center gap-x-2.5" data-event-title-amount="">
             {a.label && <span className="text-rb-500">{a.label}</span>}
-            <span>{titleFigure(a)}</span>
-            <TokenChipIcon symbol={a.symbol} address={a.address} size={40} filterable={false} />
-            <span className="sr-only">{a.symbol}</span>
+            <span className="inline-flex items-center gap-2.5">
+              <span>{titleFigure(a)}</span>
+              <TokenChipIcon symbol={a.symbol} address={a.address} size={40} filterable={false} />
+              <span className="sr-only">{a.symbol}</span>
+            </span>
           </span>
         </Fragment>
       ))}

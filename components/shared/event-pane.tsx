@@ -70,6 +70,10 @@ interface PaneState {
   at: PanePlace | null;
   /** How many events the timeline holds. */
   total: number;
+  /** Why the Chart and the Flows tab have nothing to draw, each null where it
+   *  draws (lifetime-flows-panel.tsx). */
+  noChart: string | null;
+  noFlows: string | null;
   /** Whether the pane's foot states the transaction (Display). */
   showTx: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -120,6 +124,8 @@ function createPane(still = false): EventPane {
     events: [],
     at: null,
     total: 0,
+    noChart: null,
+    noFlows: null,
     showTx: true,
     slots: {},
   };
@@ -283,6 +289,10 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const card = useEventPaneState((s) => s.card);
   const sheet = useEventPaneState((s) => s.place === "sheet");
   const open = useEventPaneState((s) => s.open);
+  // The activity series runs on the chart's axis, so it goes with the chart.
+  const none = useEventPaneState((s) =>
+    s.tab === "flows" ? s.noFlows : s.tab === "chart" || s.tab === "activity" ? s.noChart : null,
+  );
   const shut = sheet && !open;
   const hasMap = map != null;
   const activityWord = activity?.label;
@@ -355,7 +365,12 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         >
           <Slot name="chart" pane={pane} />
         </div>
-        {tab === "activity" && activity && activity.read !== "done" && (
+        {none && (
+          <p className="py-6 text-sm text-rb-500" data-pane-none="">
+            {none}
+          </p>
+        )}
+        {tab === "activity" && !none && activity && activity.read !== "done" && (
           <p className="py-6 text-sm text-rb-500" role="status">
             {activity.read === "failed"
               ? `The ${activity.label.toLowerCase()} could not be read. Reload to try again.`

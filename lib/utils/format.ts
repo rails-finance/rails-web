@@ -111,10 +111,11 @@ export const formatUnitsExact = (raw: string | null | undefined, decimals: numbe
 
 /** Thousands separators in every plain digit run of four or more in a figure's
  *  integer part: "1234567.123456789 USDC" reads "1,234,567.123456789 USDC".
- *  A fraction, an already grouped number and shorter runs are left as they are.
- *  The face for an exact decimal; the raw string stays on the data attribute. */
+ *  A fraction, an already grouped number, shorter runs and digits inside a
+ *  word (a symbol: "PT-sUSDE-27NOV2025") are left as they are. The face for
+ *  an exact decimal; the raw string stays on the data attribute. */
 export const groupDigits = (text: string): string =>
-  text.replace(/(?<![\d.,])\d{4,}(?![\d,])/g, (run) => run.replace(/\B(?=(\d{3})+(?!\d))/g, ","));
+  text.replace(/(?<![\d.,\p{L}])\d{4,}(?![\d,\p{L}])/gu, (run) => run.replace(/\B(?=(\d{3})+(?!\d))/g, ","));
 
 /** A before and an after figure that print alike although their exact values
  *  differ, widened to the fewest fixed decimals, two at least and ten at most,

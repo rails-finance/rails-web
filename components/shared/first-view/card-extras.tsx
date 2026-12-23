@@ -133,6 +133,10 @@ export interface CardFirstViewSpec {
   headlines: { open: readonly [string, string]; closed: readonly [string, string] };
   /** The open position's figures, in order. */
   figures: readonly CardFigure[];
+  /** The card's panel rows that belong to a headline's side, by the head's
+   *  id, drawn after its assets in the dropdown its press opens ("Supplied,
+   *  not collateral" under Collateral). */
+  besides?: FirstViewFromCard["besides"];
   /** The position owes nothing, where the card states a zero debt; unset,
    *  a debt head with no value says so. */
   noDebt?: boolean;
@@ -170,6 +174,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
     outcome: ended ? outcomeFromCard(card, spec.outcomeLabel, spec.endedAt) : null,
     headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
     figures: ended ? [] : cardFigureIds(figures),
+    ...(spec.besides && !ended ? { besides: spec.besides } : {}),
     map: null,
     foot: spec.foot,
   });

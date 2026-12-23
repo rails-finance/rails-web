@@ -491,7 +491,7 @@ const FORK_TROVE_NFT_URL: Record<ForkProtocol, (collateralType: string, troveId:
 
 /** The subset of a fork's TroveSummary row `viewFromForkSummary` reads —
  *  every fork's summary type is structurally this shape. */
-interface LiquityForkTroveSummaryLike {
+export interface LiquityForkTroveSummaryLike {
   id: string;
   status: "open" | "closed" | "liquidated";
   /** The served zombie flag, where the fork's route serves one (Ebisu). */

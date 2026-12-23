@@ -42,8 +42,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const sp = await searchParams;
   const grouped = servedFoldersFromParam(sp.folders);
   // A fixture page reads nothing live, for its title either.
+  const fixture = morphoPageFixturePath(
+    Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture,
+    process.env,
+    process.cwd(),
+  );
   const tail =
-    POSITION_ID.test(positionId) && !sp.fixture
+    POSITION_ID.test(positionId) && !fixture
       ? await loadMorphoPositionTail(positionId, grouped).catch(() => null)
       : null;
   return positionMetadata({
