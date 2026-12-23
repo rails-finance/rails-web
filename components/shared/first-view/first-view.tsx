@@ -503,7 +503,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                 className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
                 data-first-view-foot=""
               >
-                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   {foot.readBlock != null && (
                     <Tipped tip="The block this page is read at." label="Block">
                       <span className="flex items-center gap-1.5 tabular-nums">

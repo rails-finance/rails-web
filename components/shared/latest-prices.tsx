@@ -87,7 +87,8 @@ export function LatestPrices({
    *  (the Trove page's first view, Miles 15 Dec 2026). */
   iconOnly?: boolean;
   /** Each row is one text line high whatever it draws, so the bar around it
-   *  keeps its height when the prices land: the button overhangs its line. */
+   *  keeps its height when the prices land: the button overhangs its line,
+   *  by no more than the gap to the next where the row wraps. */
   oneLine?: boolean;
   /** The prices are still being read: with no asset to list, a bar stands in
    *  their place, and the button only once the read has ended without them. */
@@ -217,7 +218,7 @@ export function LatestPrices({
   return (
     <div
       ref={ref}
-      className={`relative flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-xs ${oneLine ? "min-h-4" : ""}`}
+      className={`relative flex flex-wrap items-center justify-end gap-x-2.5 ${oneLine ? "min-h-4 gap-y-1.5" : "gap-y-1"} text-xs`}
       data-latest-prices
       data-anatomy="H7.2"
     >
@@ -241,7 +242,7 @@ export function LatestPrices({
                 ? `${anyPriced ? (at ? "More prices at closing for" : "More prices for") : "More assets in"} this ${subject}: ${more} more`
                 : `${anyPriced ? (at ? "Prices at closing for" : "Prices for") : "Assets in"} this ${subject}`
           }
-          className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs ${oneLine ? "-my-1.5" : ""}`}
+          className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs${oneLine ? " -my-1.5" : ""}`}
         >
           {assets.length === 0 ? (
             <>
