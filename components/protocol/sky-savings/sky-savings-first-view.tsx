@@ -19,6 +19,9 @@ import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import { units } from "@/lib/sky-savings/math";
 import type { SkyAsOf, SkyGate, SkyPosition } from "@/lib/sky-savings/types";
 
+// check:prov reads this.
+const PROV_EXEMPT = "drawn through FirstViewWithReceipts, which holds the receipts scope its figures draw in";
+
 const RAY = BigInt(10) ** BigInt(27);
 
 /** The holder's share of the vault: its shares over the vault's, the total

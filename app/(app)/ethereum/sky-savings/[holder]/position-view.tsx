@@ -32,6 +32,10 @@ import { skyPositionHref } from "@/lib/sky-savings/constants";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import type { SkyAsOf, SkyFlowDay, SkyGate, SkyPosition, SkyRateChange, SkyRates } from "@/lib/sky-savings/types";
 
+// check:prov reads this.
+const PROV_EXEMPT =
+  "composition only: the overview, the timeline's cards and the flows panel each hold the receipts scope their figures draw in";
+
 export default function SkySavingsPositionView({
   position,
   asOf,
