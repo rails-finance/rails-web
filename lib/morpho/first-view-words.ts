@@ -1,7 +1,7 @@
 // The words of Morpho's position overview (the first view): one market,
 // a collateral and a loan token, liquidated at the market's LLTV.
 
-import { MORPHO_TERMS } from "@/lib/morpho/terms";
+import { HEALTH_FACTOR_TIP, MORPHO_TERMS } from "@/lib/morpho/terms";
 
 export const MORPHO_FIRST_VIEW = {
   protocolTip:
@@ -12,8 +12,24 @@ export const MORPHO_FIRST_VIEW = {
   glanceTip: "The collateral's value in blue and the debt in green, on one scale, both in the loan token.",
   glanceTipLltv: (lltv: string) =>
     `The collateral's value in blue and the debt in green, on one scale, both in the loan token. The orange mark is the market's ${MORPHO_TERMS.lltv}, ${lltv}: when the debt reaches it, the position can be liquidated.`,
+  /** After the card's own tip on each figure. */
+  collateralMore: "Anyone can add to it; another account can withdraw it only with the owner's on-chain authorization.",
+  collateralPt:
+    "A PT redeems for up to one unit of its accounting asset at maturity and trades below that until then, so its oracle price rises.",
+  debtMore:
+    "It is recorded as borrow shares, and interest raises what each share owes. Anyone can repay it; another account can borrow more only with the owner's on-chain authorization.",
+  healthTip: `${HEALTH_FACTOR_TIP} The oracle was chosen when the market was created.`,
+  borrowRateCost: (cost: string, loan: string) => `At this rate the debt costs about ${cost} ${loan} a year.`,
   outcome: "Outcome",
+  liquidatedTip:
+    "Liquidators seized collateral from this position once its debt passed the market's LLTV, so its outcome is Liquidated. A liquidator can repay any part of the debt, so one seizure need not empty the position.",
+  peakCollateralTip: "The highest collateral balance, replayed from the position's events.",
+  peaksApart: "The peak debt can be from another event.",
+  peakPrincipalTip: "The highest of what was borrowed less what was repaid, replayed from the position's events.",
   ended: {
+    repaid:
+      "This position on Morpho Blue ({market}) was closed on {ended}, its debt repaid and its collateral withdrawn. The most it held was {coll} and the most it owed was {debt}.",
+    /** Liquidated in part, then closed: the note says what followed. */
     closed:
       "This position on Morpho Blue ({market}) was closed on {ended}. The most it held was {coll} and the most it owed was {debt}.",
     liquidated:
@@ -21,9 +37,10 @@ export const MORPHO_FIRST_VIEW = {
   },
   /** Closed with nothing ever borrowed. */
   endedNoDebt:
-    "This position on Morpho Blue ({market}) was closed on {ended}. The most it held was {coll}, and it never borrowed.",
+    "This position on Morpho Blue ({market}) was closed on {ended}, its collateral withdrawn. The most it held was {coll}, and it never borrowed.",
   openFor: "Open for",
-  openForTip: "From the position's first event to the event that left it holding nothing, over each time it was open.",
+  openForTip:
+    "From the position's first event to the event that left it holding nothing, over each time it was open. A new deposit by the wallet in this market reopens it.",
   unread: "The page has not read the position's whole history, so this figure is not shown.",
   supplied: "Supplied",
   suppliedTip: (loan: string) => `The ${loan} this position has lent to the market, including the interest earned.`,

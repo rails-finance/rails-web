@@ -9,6 +9,7 @@
 //
 // Values replay the captured morpho_* events.
 
+import { formatExact } from "@/lib/utils/format";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -665,6 +666,32 @@ export const morphoBorrowRateNowProv = (apr: number): Provenance => ({
   via: `market IRM · borrowRateView at head · ${MORPHO_APY_FORMULA}`,
   formula: MORPHO_APY_FORMULA,
   inputs: apyInputs(apr, "live read"),
+});
+
+/** The Borrow APY where its tip states the yearly cost: the rate's receipt,
+ *  with the cost's arithmetic among its inputs. */
+export const morphoBorrowRateAndCostProv = (
+  apr: number,
+  p: { debt: number; cost: number; loanSymbol: string },
+): Provenance => ({
+  ...morphoBorrowRateNowProv(apr),
+  summary: `Borrow APY now. The market's interest rate model's per-second rate for the market's current state (borrowRateView, the rate Morpho Blue charges over the time since the market's last update), compounded over a year as Morpho's docs state it. It moves with the market's utilization. The yearly cost in the figure's tip is the debt now times this APY, which holds only while the rate does.`,
+  inputs: [
+    ...apyInputs(apr, "live read"),
+    {
+      label: "debt now",
+      value: `${formatExact(p.debt)} ${p.loanSymbol}`,
+      kind: "chain",
+      pclass: "state",
+      note: "the debt figure on this page",
+    },
+    {
+      label: "costs per year",
+      value: `${formatExact(p.cost)} ${p.loanSymbol}`,
+      kind: "chain-derived",
+      note: "debt now × Borrow APY",
+    },
+  ],
 });
 
 /** Costs per year — the debt the card states now times the Borrow APY beside

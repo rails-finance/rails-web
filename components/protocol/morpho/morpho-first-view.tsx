@@ -21,12 +21,15 @@ import {
   morphoSupplyLine,
 } from "@/components/protocol/morpho/morpho-position-explanation";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import type { FirstViewFigure, FirstViewHeadline } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
+import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
+import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { capacityProv, morphoSupplyNowProv, morphoSupplyRateNowProv } from "@/lib/morpho/position-provenance";
 import { morphoMarketHref } from "@/lib/morpho/market-routes";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -148,6 +151,49 @@ const said = (value: number, symbol: string): ReactNode => (
   </span>
 );
 
+/** A headline's tip: the card's, then what else changes the amount; a closed
+ *  position's peaks say how each is found. */
+function headlineTip(v: MorphoPositionView, h: FirstViewHeadline): string | undefined {
+  const joined = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ") || undefined;
+  switch (h.hook) {
+    case "collateral":
+      return joined(h.tip, W.collateralMore, isPendlePt(v.collateralSymbol) && W.collateralPt);
+    case "debt":
+      return joined(h.tip, W.debtMore);
+    case "peak-collateral":
+      return v.peakCollateral > 0 && !v.peaksPartial
+        ? joined(W.peakCollateralTip, v.peakBorrowed > 0 && W.peaksApart)
+        : h.tip;
+    case "peak-debt":
+      // The note says what the highest debt owed counts.
+      return v.peakBorrowed > 0 && !v.peaksPartial && !v.peakDebtOwed ? W.peakPrincipalTip : h.tip;
+    default:
+      return h.tip;
+  }
+}
+
+/** The Borrow APY with a year's cost of the debt in its tip, and the cost's
+ *  arithmetic in its receipt. */
+function withYearlyCost(
+  f: FirstViewFigure,
+  v: MorphoPositionView,
+  chain: MorphoChainPositionResponse | null,
+): FirstViewFigure {
+  const apr = v.borrowApr ?? chain?.borrowApr;
+  const debt = v.currentDebt?.amount;
+  if (!f.tip || !apr || !debt || v.loanDecimalsUnread) return f;
+  const cost = debt * morphoApy(apr);
+  return {
+    ...f,
+    tip: `${f.tip} ${W.borrowRateCost(formatCompact(cost), v.loanSymbol)}`,
+    value: (
+      <Prov info={morphoBorrowRateAndCostProv(apr, { debt, cost, loanSymbol: v.loanSymbol })}>
+        {(morphoApy(apr) * 100).toFixed(2)}%
+      </Prov>
+    ),
+  };
+}
+
 const marketHeading = (label: string, menu: ReactNode) => ({
   protocol: { icon: "morpho", text: "Morpho Blue", label: "Morpho Blue", tip: W.protocolTip },
   market: { text: label, label, tip: W.marketTip(label) },
@@ -162,8 +208,9 @@ export interface MorphoFirstViewProps
     "events" | "folders" | "liquidationCount" | "externalActivity"
   > {
   v: MorphoPositionView;
-  /** The live market read; null while it is out. */
-  live: MorphoChainPositionResponse | null;
+  /** The live market read; null while it is out, undefined once it ended
+   *  with nothing fresh. */
+  live: MorphoChainPositionResponse | null | undefined;
   /** A closed position's lives; null where they are not known. */
   lives: AccountLife[] | null;
   priceAssets: LatestPriceAsset[];
@@ -210,7 +257,13 @@ export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, .
     endedAt: lives?.[lives.length - 1]?.to ?? undefined,
     endedSummary: ({ ended }) =>
       fillNodes(
-        emptied ? W.ended.liquidated : v.peakBorrowed > 0 ? W.ended.closed : W.endedNoDebt,
+        emptied
+          ? W.ended.liquidated
+          : v.everLiquidated
+            ? W.ended.closed
+            : v.peakBorrowed > 0
+              ? W.ended.repaid
+              : W.endedNoDebt,
         { market: v.marketLabel, ended: ended ?? "—", coll: peakColl, debt: peakDebt },
         "Morpho's overview summary",
       ),
@@ -229,8 +282,13 @@ export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, .
       slots={
         slots && {
           ...slots,
-          headlines: slots.headlines.map((h) => ({ ...h, said: told(h.hook, h.value) })),
+          headlines: slots.headlines.map((h) => ({ ...h, tip: headlineTip(v, h), said: told(h.hook, h.value) })),
+          outcome:
+            slots.outcome && v.status === "liquidated" ? { ...slots.outcome, tip: W.liquidatedTip } : slots.outcome,
           figures: slots.figures.map((f) => {
+            // A figure not read has no tip.
+            if (f.label === MORPHO_TERMS.healthFactor) return f.tip ? { ...f, tip: W.healthTip } : f;
+            if (f.label === MORPHO_TERMS.borrowRate) return withYearlyCost(f, v, chain);
             if (f.label !== ROOM) return f;
             const idle = v.status === "open" && chain?.currentDebt === 0 && chain.maxBorrow > 0;
             const room = idle ? roomWithNoDebt(chain) : f.value;

@@ -405,6 +405,10 @@ position_words:
   bad_debt: |-
     {bad_debt} {loan_symbol} of the debt had no collateral left, a loss realized by the market's lenders.
   # ── The position page's overview ──
+  ltv: |-
+    Borrowing stands at {ltv} of the collateral's value, against the market's LLTV of {lltv}.
+  live_unread: |-
+    The live read of this market did not answer, so a supply this account may hold is not shown.
   peak_owed: |-
     The peak debt is the most owed at an event, interest included.
   peak_principal: |-

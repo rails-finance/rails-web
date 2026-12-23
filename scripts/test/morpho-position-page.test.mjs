@@ -36,6 +36,7 @@ const { morphoClosedLives, morphoFlowEvents, morphoFlowMarks, morphoFlowReplay, 
 );
 const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { morphoPageFixturePath, readMorphoPageFixture } = await import(ROOT + "lib/morpho/position-page-fixture.ts");
+const { startLiveRead } = await import(ROOT + "lib/shared/live-read.ts");
 const { morphoApy } = await import(ROOT + "lib/morpho/terms.ts");
 
 const DAY = 86_400;
@@ -119,4 +120,25 @@ test("the sample is in the producer's units, so its overview's figures are the r
   near(c.supplyApr, c.borrowApr * c.utilization * (1 - c.fee));
   near(morphoApy(c.borrowApr), Math.exp(c.borrowApr) - 1);
   assert.ok(c.lltv < 1 && c.borrowApr < 1);
+});
+
+test("the market read's wait ends on a stale answer, on none and on a failure, and takes none of them", async () => {
+  const reads = {
+    stale: async () => ({ ...sample.chain, chainStale: true }),
+    none: async () => null,
+    failed: () => Promise.reject(new Error("fetchMorphoPosition failed: 502")),
+  };
+  for (const [name, read] of Object.entries(reads)) {
+    const got = [];
+    await new Promise((done) => {
+      startLiveRead(read, {
+        answer: () => got.push("answer"),
+        settled: () => {
+          got.push("settled");
+          done();
+        },
+      });
+    });
+    assert.deepEqual(got, ["settled"], name);
+  }
 });

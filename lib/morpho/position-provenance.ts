@@ -59,6 +59,10 @@ export const capacityProv = (
     readBy,
   );
 
+/** The position's loan-to-value at the read. */
+export const morphoLtvProv = (c?: MorphoChainCoords, readBy?: ServerRead | null): Provenance =>
+  capacityProv("Loan-to-value", "live debt ÷ collateral value", c, readBy);
+
 /** The health factor as the docs define it (docs.morpho.org, "Collateral,
  *  LTV & Health"): the collateral's value at the market's oracle times the
  *  LLTV, over the debt. Below 1 the position can be liquidated. */

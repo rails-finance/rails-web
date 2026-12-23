@@ -19,6 +19,11 @@ import { operatorLead, type ExternalActorSummary } from "@/lib/shared/external-a
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { AmountText } from "@/components/shared/amount-text";
+import { Prov } from "@/components/shared/provenance";
+import { pct } from "@/components/shared/ratio-bar";
+import { marketLabel } from "@/lib/morpho/asset-catalog";
+import { morphoLtvProv } from "@/lib/morpho/position-provenance";
+import { serverReadOf } from "@/lib/shared/server-head-read";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { MORPHO_WORDS, positionWords } from "@/lib/morpho/event-templates";
 import { positionNodes } from "@/lib/morpho/position-nodes";
@@ -415,8 +420,26 @@ export function MorphoClosedPositionExplanation({
 
 // ── the overview's note: the lines the position page keeps under its summary ──
 
-/** What the overview's figures do not say: what a liquidation takes or took,
- *  what a debt figure counts, who else ran the position, and its supply. */
+/** The loan-to-value against the market's LLTV; null where the read gives
+ *  none. */
+function ltvLine(chain: MorphoChainPositionResponse): ReactNode | null {
+  if (!(chain.currentDebt > 0 && chain.maxBorrow > 0 && chain.ltv != null && chain.ltv > 0)) return null;
+  const coords = {
+    marketId: chain.marketId,
+    marketLabel: marketLabel(chain.loanSymbol, chain.collateralSymbol, chain.lltv === 0),
+  };
+  return positionNodes("ltv", {
+    ltv: (
+      <H>
+        <Prov info={morphoLtvProv(coords, serverReadOf(chain))}>{pct(chain.ltv)}</Prov>
+      </H>
+    ),
+    lltv: <H>{pct(chain.lltv)}</H>,
+  });
+}
+
+/** What the overview's figures do not say: the loan-to-value, what a
+ *  liquidation takes or took, what a debt figure counts, who else ran the position, and its supply. */
 export function MorphoOverviewNote({
   v,
   chain,
@@ -443,6 +466,7 @@ export function MorphoOverviewNote({
   const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
   const ended = v.status === "closed" || v.status === "liquidated";
   const said: [string, ReactNode][] = [];
+  const ltv = chain && !ended ? ltvLine(chain) : null;
   if (ended) {
     const { seizures, badDebt } = liquidationRecord(v, events, folders, liquidationCount);
     if (seizures) said.push(["seizures", seizures]);
@@ -454,8 +478,14 @@ export function MorphoOverviewNote({
       const { next, pause } = pastLine(chain);
       said.push(["health", positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })], ["next", next]);
       if (pause) said.push(["pause", pause]);
-    } else said.push(["penalty", penaltyLine(chain)]);
+      if (ltv) said.push(["ltv", ltv]);
+    } else {
+      if (ltv) said.push(["ltv", ltv]);
+      said.push(["penalty", penaltyLine(chain)]);
+    }
   } else if (chain && chain.collateral > 0) said.push(["no-debt", positionNodes("no_debt")]);
+  if (!ended && ((liquidationCount ?? 0) > 0 || v.everLiquidated))
+    said.push(["liquidated", positionNodes("liquidated_count", { seizures: timesText(liquidationCount ?? null) })]);
   if (externalActivity && externalActivity.external > 0)
     said.push(["operators", operatorsLine(externalActivity, leadName)]);
   if (supply)
@@ -487,3 +517,7 @@ export const morphoSupplyLine = (o: { supply: ReactNode; loanSymbol: string; mar
 
 /** The empty timeline's line where the live read finds a supply. */
 export const morphoSupplyEventsLine = (): ReactNode => positionNodes("supply_events");
+
+/** The empty timeline's line where the live read, the one source for a
+ *  supply, did not answer. */
+export const morphoLiveUnreadLine = (): ReactNode => positionNodes("live_unread");

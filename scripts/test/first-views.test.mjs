@@ -74,13 +74,85 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   has("morphoLive", "Liquidates on a drop of");
 });
 
+const LTV_LINE = "Borrowing stands at";
+const COST = "At this rate the debt costs about";
+
+test("Morpho: the loan-to-value is a number against the market's LLTV, only beside a debt that was read", () => {
+  // 18.2 of debt over 24 of collateral value.
+  assert.match(
+    got.morphoLive.text,
+    /Borrowing stands at 75\.8% of the collateral's value, against the market's LLTV of 94\.5%/,
+  );
+  assert.match(got.morphoPast.text, /Borrowing stands at 95\.8% of the collateral's value/);
+  assert.match(got.morphoPast.html, /data-morpho-note="pause"[\s\S]*data-morpho-note="ltv"/);
+  for (const state of ["morphoNoDebt", "morphoUnread", "morphoClosed"]) lacks(state, LTV_LINE);
+});
+
+test("Morpho: a year's cost of the debt is in the borrow rate's tip, its arithmetic in the receipt", () => {
+  // 18.2 × (e^0.04 − 1) = 0.7428.
+  has("morphoLive", `${COST} 0.74 WETH a year.`);
+  for (const state of ["morphoNoDebt", "morphoUnread", "morphoClosed"]) lacks(state, COST);
+  const inputs = Object.fromEntries(got.morphoCostReceipt.inputs.map((i) => [i.label, i.value]));
+  assert.equal(inputs["debt now"], "18.2 WETH");
+  assert.match(inputs["costs per year"], /^0\.7427\d* WETH$/);
+});
+
+test("Morpho: an open position liquidated before says how often", () => {
+  has("morphoPast", "Liquidators seized collateral from this position 2 times.");
+  has("morphoOnceLiquidated", "Liquidators seized collateral from this position at least once.");
+  for (const state of ["morphoLive", "morphoNoDebt", "morphoClosed"])
+    lacks(state, "Liquidators seized collateral from this position");
+});
+
+test("Morpho: the tips say what sets and what changes each figure", () => {
+  has("morphoLive", "Anyone can add to it;");
+  has("morphoLive", "It is recorded as borrow shares");
+  has("morphoLive", "The oracle was chosen when the market was created.");
+  has("morphoPt", "A PT redeems for up to one unit");
+  lacks("morphoLive", "A PT redeems");
+  has("morphoLiquidated", "one seizure need not empty the position");
+  lacks("morphoClosed", "one seizure need not empty");
+  has("morphoClosed", "The peak debt can be from another event.");
+  has("morphoClosed", "The highest of what was borrowed less what was repaid");
+  lacks("morphoClosedOwed", "The highest of what was borrowed less what was repaid");
+  has("morphoClosed", "A new deposit by the wallet in this market reopens it.");
+});
+
+test("Morpho: each way a position ended is told apart", () => {
+  const REPAID = "its debt repaid and its collateral withdrawn";
+  has("morphoClosed", REPAID);
+  has("morphoNeverBorrowed", "was closed on 21 Jan 2026, its collateral withdrawn.");
+  has("morphoNeverBorrowed", "and it never borrowed");
+  has("morphoEmptied", "was liquidated on 21 Jan 2026.");
+  has("morphoEmptied", "Liquidators seized collateral once; the last seizure took all that was left.");
+  const after = {
+    morphoLiqRepaid: "the owner then repaid the debt left and withdrew the collateral left.",
+    morphoLiqWithdrew: "the owner then withdrew the collateral left.",
+    morphoLiqClosed: "the owner then closed the position.",
+  };
+  for (const [state, words] of Object.entries(after)) {
+    has(state, "Outcome Outcome. Liquidators seized collateral");
+    has(state, "was closed on 21 Jan 2026.");
+    has(state, `Liquidators seized collateral once; ${words}`);
+  }
+  for (const state of ["morphoNeverBorrowed", "morphoEmptied", ...Object.keys(after)]) lacks(state, REPAID);
+});
+
+test("Morpho: a live read that failed leaves no figure waiting", () => {
+  has("morphoUnread", "Health factor — Borrow APY — Room to borrow — Liquidates on a drop of —");
+  assert.doesNotMatch(got.morphoUnread.html, /data-skel-bar|data-card-pending|data-panel-pending/);
+});
+
 test("Morpho: collateral with no debt says what it can borrow", () => {
   assert.match(got.morphoNoDebt.text, /Room to borrow[^—]* 22\.6?[78]? WETH/);
 });
 
 test("Morpho: a closed position's outcome, peaks, summary and time open", () => {
   has("morphoClosed", "Outcome Closed 21 Jan 2026");
-  has("morphoClosed", "This position on Morpho Blue (wstETH / WETH) was closed on 21 Jan 2026.");
+  has(
+    "morphoClosed",
+    "This position on Morpho Blue (wstETH / WETH) was closed on 21 Jan 2026, its debt repaid and its collateral withdrawn.",
+  );
   has("morphoClosed", "Open for");
   has("morphoClosed", "45 days");
   has("morphoClosed", "The most it held was 25.00 wstETH and the most it owed was 21.00 WETH");

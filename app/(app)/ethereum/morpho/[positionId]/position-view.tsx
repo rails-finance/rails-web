@@ -13,6 +13,7 @@
 // from the live chain lane alone.
 
 import { useReportPositionRead } from "@/components/shared/position-read";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
@@ -62,7 +63,7 @@ import {
   MorphoHeadingMenuRows,
   MorphoSupplyFirstView,
 } from "@/components/protocol/morpho/morpho-first-view";
-import { morphoSupplyEventsLine } from "@/components/protocol/morpho/morpho-position-explanation";
+import { morphoLiveUnreadLine, morphoSupplyEventsLine } from "@/components/protocol/morpho/morpho-position-explanation";
 import { MorphoPositionPage } from "@/components/protocol/morpho/position-page";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoRisk, useMorphoFlows } from "@/hooks/useMorphoFlows";
@@ -230,25 +231,18 @@ export default function MorphoPositionView({
   }, [cutoffBlock, opening, openingFailed]);
 
   // Live chain lane — off the critical render path. Reads the singleton's own
-  // slots at head (+ the market's oracle and IRM) for the risk surfaces; on
-  // failure the response is a chainStale stub and the surfaces simply stay off.
+  // slots at head (+ the market's oracle and IRM) for the risk surfaces. A
+  // failed read, or a chainStale stub, ends the wait: the figures read "—".
   const fixtured = fixture != null;
+  const [chainSettled, setChainSettled] = useState(fixtured);
   useEffect(() => {
     if (fixtured) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { market: mkt, user: usr } = splitMorphoPositionId(positionId);
-        if (!mkt || !usr) return;
-        const res = await fetchMorphoPosition({ market: mkt, user: usr });
-        if (!cancelled) setChain(res.chainStale ? null : res);
-      } catch {
-        if (!cancelled) setChain(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const { market: mkt, user: usr } = splitMorphoPositionId(positionId);
+    if (!mkt || !usr) return setChainSettled(true);
+    return startLiveRead(() => fetchMorphoPosition({ market: mkt, user: usr }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
   }, [positionId, fixtured]);
 
   const morphoEvents = useMemo(() => events.filter(isMorphoEvent), [events]);
@@ -578,7 +572,7 @@ export default function MorphoPositionView({
   const overview = liveView ? (
     <MorphoFirstView
       v={historyWindow.state === "whole" && liquidationCount > 0 ? { ...liveView, liquidationCount } : liveView}
-      live={chain}
+      live={chain ?? (chainSettled ? undefined : null)}
       lives={flows.lives}
       events={morphoEvents}
       folders={servedFolders}
@@ -618,6 +612,8 @@ export default function MorphoPositionView({
           <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} />
         ) : supplyOnly ? (
           morphoSupplyEventsLine()
+        ) : !view && positionsLeg === "ready" && chainSettled && !chain ? (
+          morphoLiveUnreadLine()
         ) : undefined
       }
     />

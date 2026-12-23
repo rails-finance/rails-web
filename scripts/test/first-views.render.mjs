@@ -184,8 +184,26 @@ const morphoLive = {
   lif: 1.0168,
   chainStale: false,
 };
-const morpho = (v, live, lives = null) =>
-  draw(h(MorphoFirstView, { v, live, lives, events: [], priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+const morpho = (v, live, lives = null, more = {}) =>
+  draw(
+    h(MorphoFirstView, {
+      v,
+      live,
+      lives,
+      events: [],
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+      ...more,
+    }),
+  );
+const { morphoBorrowRateAndCostProv } = await import("@/lib/morpho/event-provenance");
+const morphoRow = (eventType, i) => ({
+  id: `mo-${i}`,
+  timestamp: T0 + i,
+  blockNumber: 24_000_000 + i,
+  context: { protocol: "morpho", data: { eventType } },
+});
+const morphoEnded = { collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null };
 
 // A Maker ETH-A vault read live at a 150% minimum.
 function makerView(o = {}) {
@@ -305,6 +323,48 @@ process.stdout.write(
       currentDebt: 0,
       ltv: 0,
       healthFactor: null,
+    }),
+    // The live read ended with nothing fresh.
+    morphoUnread: morpho(morphoView(), undefined),
+    // Past the line, and liquidated twice before.
+    morphoPast: morpho(
+      morphoView({ everLiquidated: true }),
+      {
+        ...morphoLive,
+        oraclePrice: 0.95,
+        collateralValue: 19,
+        maxBorrow: 17.955,
+        ltv: 18.2 / 19,
+        healthFactor: 0.9865,
+      },
+      null,
+      { liquidationCount: 2 },
+    ),
+    // Liquidated before, on a page that does not hold the whole history.
+    morphoOnceLiquidated: morpho(morphoView({ everLiquidated: true }), undefined),
+    morphoPt: morpho(morphoView({ collateralSymbol: "PT-sUSDE-27MAR2025" }), morphoLive),
+    morphoLiquidated: morpho(morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }), undefined),
+    // Each way a position ends: the rows after the last seizure say which.
+    ...Object.fromEntries(
+      Object.entries({
+        morphoEmptied: ["liquidation"],
+        morphoLiqRepaid: ["liquidation", "repay", "withdraw_collateral"],
+        morphoLiqWithdrew: ["liquidation", "withdraw_collateral"],
+        morphoLiqClosed: ["liquidation", "repay"],
+      }).map(([state, kinds]) => [
+        state,
+        morpho(morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }), undefined, null, {
+          events: kinds.map(morphoRow),
+          liquidationCount: 1,
+        }),
+      ]),
+    ),
+    morphoNeverBorrowed: morpho(morphoView({ ...morphoEnded, status: "closed", peakBorrowed: 0 }), undefined),
+    morphoClosedOwed: morpho(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 }), undefined),
+    morphoCostReceipt: morphoBorrowRateAndCostProv(0.04, {
+      debt: 18.2,
+      cost: 18.2 * Math.expm1(0.04),
+      loanSymbol: "WETH",
     }),
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
