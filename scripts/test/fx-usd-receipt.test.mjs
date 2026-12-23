@@ -34,7 +34,7 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { fxCollateralUsd, fxPositionCollUsd, fxSeizedUsd } = await import(ROOT + "lib/fx/usd-receipt.ts");
+const { fxCollateralUsd, fxPositionCollUsd } = await import(ROOT + "lib/fx/usd-receipt.ts");
 const { shownUsd } = await import(ROOT + "lib/shared/shown-usd.ts");
 const { FX_MIN_ONLY_NOTE, FX_NO_ANCHOR } = await import(ROOT + "lib/fx/price-notes.ts");
 
@@ -64,7 +64,7 @@ test("rows multiply out to the cent, a 7-decimal colls at a high price among the
   assert.equal(row(r.prov, "WBTC price").contract.address, "0xb3c90e64eb6f456a5f5c17aa99b6aeca6f4a6390");
 });
 
-test("a position's collateral stands at the anchor leg, its receipt rebuilding the figure; the seizures keep the min leg", () => {
+test("a position's collateral stands at the anchor leg, its receipt rebuilding the figure", () => {
   const anchor = fxPositionCollUsd(view(2.5), { anchor: 97_000.123456, block: 23_499_990 });
   assert.match(row(anchor.prov, "WBTC price").note, /anchor leg \(getPrice\).*at block 23,499,990/);
   assert.equal(
@@ -73,8 +73,6 @@ test("a position's collateral stands at the anchor leg, its receipt rebuilding t
   );
   // The collateral and the price stand at different blocks: both named.
   assert.match(anchor.prov.summary, /collateral stands at block 23,500,000 and the price at block 23,499,990/);
-  const seized = fxSeizedUsd({ what: "x", pool: "wbtc", legs: [{ amount: 0.1, price: 96_500.5, block: 23_000_000 }] });
-  assert.match(row(seized.prov, "WBTC price").note, /min leg \(getLiquidatePrice\)/);
 });
 
 test("a sheet row whose block stores only the min leg names it as such", () => {
@@ -102,34 +100,6 @@ test("a missing price draws no figure", () => {
     fxCollateralUsd({ what: "x", pool: "wsteth", colls: 1, amountNote: "", leg: "anchor", price: null, priceBlock: 1 }),
     null,
   );
-  assert.equal(
-    fxSeizedUsd({
-      what: "x",
-      pool: "wsteth",
-      legs: [
-        { amount: 1, price: 2000, block: 1 },
-        { amount: 1, price: null, block: 2 },
-      ],
-    }),
-    null,
-  );
-});
-
-test("the bonus's collateral is the sum of shown legs, each at the min leg of its block", () => {
-  const legs = [
-    { kind: "rebalance", amount: 0.1234567, price: 2001.987654, block: 23_000_002, priceBlock: 23_000_001 },
-    { kind: "redemption", amount: 0.0500001, price: 1999.123456, block: 23_100_003, priceBlock: 23_100_002 },
-  ];
-  const r = fxSeizedUsd({ what: "x", pool: "wsteth", legs });
-  const sum = Math.round(legs.reduce((s, l) => s + shownUsd(l.amount, l.price), 0) * 100) / 100;
-  assert.equal(r.usd, sum);
-  const notes = r.prov.inputs.map((i) => i.note ?? "").join(" | ");
-  // Each row names its event and the event's block; the price stands at the
-  // block before it, where it was read.
-  assert.match(notes, /collateral the rebalance took at block 23,000,002/);
-  assert.match(notes, /collateral the redemption took at block 23,100,003/);
-  assert.match(notes, /min leg \(getLiquidatePrice\).*at block 23,000,001/);
-  assert.match(notes, /min leg \(getLiquidatePrice\).*at block 23,100,002/);
 });
 
 const { fxMarketMove, FX_LEGS_DIFFER } = await import(ROOT + "lib/fx/usd-receipt.ts");
@@ -157,10 +127,10 @@ const { FX_POOLS } = await import(ROOT + "lib/fx/asset-catalog.ts");
 test("every receipt naming the AaveFundingPool carries the pool's address", () => {
   const built = [
     fxProv.settledDebtProv("wsteth", 1),
-    fxProv.impliedDebtProv("wbtc"),
-    fxProv.leftUnpaidProv("wsteth"),
+    fxProv.settledDebtRatioProv("wbtc", 1),
     fxProv.oracleLegAtProv("wbtc", "anchor", "WBTC", 1),
-    fxProv.driftTotalProv("wsteth", "colls", "stETH", 2),
+    fxProv.fxFundingRateProv("wsteth", 1),
+    fxProv.fxFundingYearProv("wbtc", 1),
   ];
   for (const p of built) assert.match(p.contract.address, /^0x[0-9a-f]{40}$/, p.summary);
   assert.equal(built[1].contract.address, FX_POOLS.wbtc.address);

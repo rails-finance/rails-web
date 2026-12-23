@@ -508,6 +508,30 @@ export const BLENDED_LT_PROV: Provenance = {
   ],
 };
 
+/** What the position could still borrow before its health factor reaches 1. */
+export const BORROW_ROOM_PROV = calcProv("Room to borrow", {
+  formula: "Σ(collateral × price × collateral factor) − Σ(debt × price)",
+  inputs: [
+    {
+      label: "collateral factor",
+      kind: "chain",
+      pclass: "state",
+      note: "the collateral factor the spoke reports per asset",
+    },
+  ],
+});
+
+/** The most a liquidation of this position can pay over the debt it repays,
+ *  per collateral asset. */
+export const LIQ_BONUS_PROV: Provenance = {
+  kind: "chain",
+  pclass: "state",
+  summary:
+    "The maximum liquidation bonus. It is read from the spoke's reserve settings for each collateral asset, at the settings this position holds.",
+  contract: { name: "Aave V4 spoke" },
+  via: `${SPOKE_POSITION_VIA} · each reserve's maximum liquidation bonus − 1`,
+};
+
 export const LIQ_DROP_PROV = calcProv("The drop to liquidation", {
   formula: "price → liquidation price · 1 − 1 ÷ health factor",
   inputs: [

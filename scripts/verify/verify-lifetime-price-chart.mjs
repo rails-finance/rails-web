@@ -45,7 +45,7 @@
 //     on the close day, and the price line draws no day after it (ruling 14);
 //   - at 390 a tap on a row selects it, raises the pane's sheet and moves the
 //     cursor to the event's day; Escape on the how-to-read leaves the sheet up.
-// On a Moonwell account, whose rows keep a ⋮: at 390 it holds "View on chart",
+// On a Maple account, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
 // the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
 // on Liquity V2.
@@ -396,8 +396,7 @@ const PAGES = [
     id: "moonwell 0x33a7",
     noChanges: true,
     path: "/ethereum/moonwell/0x33a7ec1055edd4cc35ef289156c7a7a078043474",
-    // Its rows hold "View on chart" in their ⋮.
-    phoneMenu: true,
+    creditShare: true,
     lwOnly: true,
     health: true,
     timeline: "/api/moonwell/timeline?wallet=0x33a7ec1055edd4cc35ef289156c7a7a078043474&limit=1000",
@@ -1149,6 +1148,8 @@ const PAGES = [
   {
     id: "maple 0xc4ec",
     path: "/ethereum/maple/0xc4ec216635491a6d08cfe4537ed4dd767212d8c1",
+    // Its rows hold "View on chart" in their ⋮.
+    phoneMenu: true,
     lwOnly: true,
     family: { kind: "pool" },
     unit: "token",
@@ -1523,8 +1524,9 @@ async function checkHealth(page, tag, pg, listedAll) {
     )
     .catch(() => "");
   const card = cardText.match(/\d+\.\d+/g)?.pop() ?? null;
-  // An overview that states the line's share (`inverse`, `lineShare`) has no health factor.
-  if (pane && !pg.endsClosed && !hv.inverse && !pg.lineShare)
+  // An overview that states the line's share (`inverse`, `lineShare`) or the
+  // credit remaining (`creditShare`) has no health factor.
+  if (pane && !pg.endsClosed && !hv.inverse && !pg.lineShare && !pg.creditShare)
     check(`${tag}: the overview states the health factor`, card != null, cardText || "none");
   // The chart prints four places under 1.1; a card that prints two (Moonwell)
   // agrees at its places.
@@ -3080,6 +3082,10 @@ const fmtNative = (v, unit) =>
  *  moved it); today's is the card's; the how-to-read names the source. */
 async function checkFamilyLine(page, tag, pg) {
   const kind = pg.family.kind;
+  // Beside a pane the figures stand by the chart, the cursor follows the list
+  // and a step is a row, so a day can take several.
+  const pane = await inPane(page);
+  const settle = (ms) => (pane ? settledDate(page) : page.waitForTimeout(ms));
   const KEY = {
     vault: /^vault:0x[0-9a-f]+:share-price$/,
     pool: /^maple:.+:pool-rate$/,
@@ -3098,9 +3104,9 @@ async function checkFamilyLine(page, tag, pg) {
   const sl = page.locator(PRICE_STRIP).first();
   await sl.focus();
   await page.keyboard.press("End");
-  await page.waitForTimeout(300);
+  await settle(300);
   const readout = () =>
-    page.$eval("[data-price-heading]", (h) => {
+    page.$eval(pane ? PANE : "[data-price-heading]", (h) => {
       const r = h.querySelector("[data-price-readout]");
       return {
         text: r?.textContent ?? "",
@@ -3167,13 +3173,16 @@ async function checkFamilyLine(page, tag, pg) {
   // Back over the days with events: each figure rests on a block.
   const PREV = 'button[aria-label="Previous event"]';
   const steps = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < (pane ? 24 : 12); i++) {
     const prev = page.locator(PREV).first();
     if ((await prev.count()) === 0 || (await prev.isDisabled())) break;
     await prev.click();
-    await page.waitForTimeout(250);
+    await settle(250);
     const r = await readout();
-    if (steps.length && steps[steps.length - 1].day === r.day) break;
+    if (steps.length && steps[steps.length - 1].day === r.day) {
+      if (pane) continue;
+      break;
+    }
     steps.push(r);
   }
   const bad = steps.filter((r) => r.none || r.carried || !/^\d+$/.test(r.block));

@@ -1,0 +1,153 @@
+{
+  "_note": "A wallet with no position on the spoke that sent two transactions for another account. Composed: made-up addresses, hashes and figures.",
+  "wallet": "0x8888888888888888888888888888888888888888",
+  "spoke": "Main",
+  "positions": { "wallet": "0x8888888888888888888888888888888888888888", "positions": [] },
+  "timeline": {
+    "wallet": "0x8888888888888888888888888888888888888888",
+    "events": [
+      {
+        "id": "0x8fbc5fc9e6abded78122dd0f231e4fc5daa65bc38466bbab9c9c26339fdee6a3-41",
+        "txHash": "0x8fbc5fc9e6abded78122dd0f231e4fc5daa65bc38466bbab9c9c26339fdee6a3",
+        "blockNumber": 25673496,
+        "timestamp": 1785748860,
+        "wallet": "0x8888888888888888888888888888888888888888",
+        "etherscanUrl": "https://etherscan.io/tx/0x8fbc5fc9e6abded78122dd0f231e4fc5daa65bc38466bbab9c9c26339fdee6a3",
+        "gas": { "gasUsed": 210000, "gasCostEth": 0.000294, "gasCostUsd": 0 },
+        "actionType": "supply",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "2000000000000000000",
+            "amountFormatted": 2,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "supply",
+            "owner": "0x9999999999999999999999999999999999999999",
+            "txFrom": "0x8888888888888888888888888888888888888888",
+            "caller": "0x8888888888888888888888888888888888888888",
+            "amount": "2",
+            "reserveSymbol": "WETH",
+            "reserveId": 0,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "core",
+            "supplyBefore": "0",
+            "supplyAfter": "1.999999999999999999",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "1.999999999999999999",
+                "hub": "core",
+                "price": { "usd": 2961.8999, "source": "iaave-oracle", "block": 25673496 }
+              }
+            ],
+            "allDebts": [],
+            "supplyAPR": "0.0160",
+            "price": { "usd": 2961.8999, "source": "iaave-oracle", "block": 25673496 },
+            "raw": {
+              "amount": "2000000000000000000",
+              "shares": "1969564915915174917",
+              "supplyBefore": "0",
+              "supplyAfter": "1999999999999999999",
+              "supplySharesBefore": "0",
+              "supplySharesAfter": "1969564915915174917"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xb45722621ef6f844098dc6e39cea445b7ec9dbe81d34cdac948c0b7c61222e5f-42",
+        "txHash": "0xb45722621ef6f844098dc6e39cea445b7ec9dbe81d34cdac948c0b7c61222e5f",
+        "blockNumber": 25716711,
+        "timestamp": 1786269600,
+        "wallet": "0x8888888888888888888888888888888888888888",
+        "etherscanUrl": "https://etherscan.io/tx/0xb45722621ef6f844098dc6e39cea445b7ec9dbe81d34cdac948c0b7c61222e5f",
+        "gas": { "gasUsed": 210713, "gasCostEth": 0.000294998, "gasCostUsd": 0 },
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "1000000000",
+            "amountFormatted": 1000,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "borrow",
+            "owner": "0x9999999999999999999999999999999999999999",
+            "txFrom": "0x8888888888888888888888888888888888888888",
+            "caller": "0x8888888888888888888888888888888888888888",
+            "amount": "1000",
+            "reserveSymbol": "USDC",
+            "reserveId": 7,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "core",
+            "debtBefore": "0",
+            "debtAfter": "1000.000001",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "2.000520360848997557",
+                "hub": "core",
+                "price": { "usd": 3304.8869, "source": "iaave-oracle", "block": 25716711 }
+              }
+            ],
+            "allDebts": [
+              {
+                "symbol": "USDC",
+                "amount": "1000.000001",
+                "hub": "core",
+                "price": { "usd": 0.999635, "source": "iaave-oracle", "block": 25716711 },
+                "borrowAPR": "0.0470"
+              }
+            ],
+            "borrowAPR": "0.0470",
+            "price": { "usd": 0.999635, "source": "iaave-oracle", "block": 25716711 },
+            "raw": {
+              "amount": "1000000000",
+              "shares": "973905774",
+              "debtBefore": "0",
+              "debtAfter": "1000000001",
+              "drawnSharesBefore": "0",
+              "drawnSharesAfter": "973905774",
+              "hubDrawnIndex": "1026793378995000000000000000"
+            }
+          }
+        }
+      }
+    ],
+    "totalEvents": 2,
+    "eventsBySpoke": { "Main": 2 },
+    "cutoffBlock": null,
+    "swaps": { "paired": 0, "merged": 0 }
+  },
+  "chain": null,
+  "oracle": {
+    "prices": {
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": { "usd": 3183.6509, "source": "iaave-oracle", "symbol": "WETH" },
+      "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": { "usd": 3973.4191, "source": "iaave-oracle", "symbol": "wstETH" },
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": { "usd": 0.999678, "source": "iaave-oracle", "symbol": "USDC" },
+      "0xdac17f958d2ee523a2206206994597c13d831ec7": { "usd": 0.999678, "source": "iaave-oracle", "symbol": "USDT" },
+      "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": { "usd": 1, "source": "iaave-oracle", "symbol": "GHO" }
+    },
+    "blockNumber": 26670039,
+    "blockTimestamp": null
+  },
+  "flows": null
+}

@@ -13,7 +13,7 @@
 // the panel to the timeline (components/shared/flow-focus-context.tsx) and
 // each event's account for its card's ledgers.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -22,6 +22,7 @@ import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
 import {
   ctokenEventStates,
+  ctokenFlowMarks,
   ctokenFlowReplay,
   ctokenFlowTimeline,
   ctokenFocusEvents,
@@ -62,7 +63,18 @@ export interface MoonwellFlowsInput {
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
+  /** A page fixture's prices, in place of every read this hook makes. */
+  fixturePrices?: MoonwellFixturePrices;
 }
+
+/** A page fixture's oracle prices in USD: each market's by UTC day. A row
+ *  carries the price at its own block. */
+export interface MoonwellFixturePrices {
+  daily: Record<string, [day: number, usd: number][]>;
+}
+
+/** No market to ask the factor log about: under a page fixture. */
+const NO_MARKETS: ReadonlyMap<string, { asset: string; symbol: string }> = new Map();
 
 export interface MoonwellFlowsFacts {
   borrower: boolean;
@@ -88,13 +100,17 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   states: Map<string, CTokenEventState> | null;
   /** The replay behind the timeline: the overview's last life. */
   replay: CTokenFlowReplay | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** The health view makes no read: a page fixture stands in. */
+  noReader: boolean;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
   });
   const needRead = p.wholeEvents == null && !p.pending;
-  const { fetchAll } = p;
+  const { fetchAll, fixturePrices } = p;
   useEffect(() => {
     if (!needRead) return;
     if (!fetchAll) {
@@ -147,6 +163,10 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (!want) return;
+    if (fixturePrices) {
+      setDaily({ key: want.key, prices: fixturePrices.daily });
+      return;
+    }
     const ac = new AbortController();
     fetchDailyAnswer(
       chainId,
@@ -172,7 +192,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
     return () => ac.abort();
     // `want.key` stands for the markets.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [want?.key, want?.from, chainId, mtokenOf]);
+  }, [want?.key, want?.from, chainId, mtokenOf, fixturePrices]);
   const dailySettled = want != null && daily?.key === want.key;
 
   // Set on mount, so the server's render and the first client render agree.
@@ -209,6 +229,10 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
     [now, live, dailyPrices, dailyBlocks],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? ctokenFlowReplay(rows, opts) : null), [rows, opts]);
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? ctokenFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
   const replayed = useMemo(
     () => (rows && opts && (dailySettled || rows.length === 0) ? ctokenFlowTimeline(rows, opts) : null),
     [rows, opts, dailySettled],
@@ -219,12 +243,14 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   const marketsKey = want?.key ?? "";
   const reader = useMemo(
     () =>
-      ctokenHealthReader(
-        chainId === 1 ? "moonwell" : "moonwell-base",
-        p.wallet,
-        marketsKey ? marketsKey.split(",") : [],
-      ),
-    [chainId, p.wallet, marketsKey],
+      fixturePrices
+        ? null
+        : ctokenHealthReader(
+            chainId === 1 ? "moonwell" : "moonwell-base",
+            p.wallet,
+            marketsKey ? marketsKey.split(",") : [],
+          ),
+    [chainId, p.wallet, marketsKey, fixturePrices],
   );
   // The collateral factor changes in the life on the markets the account
   // used (ui-jobs 328 step 8): markers, and a factor read at each change's
@@ -239,7 +265,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   }, [rows, mtokenOf]);
   const { changes, unavailable: changesUnavailable } = useCTokenFactorChanges(
     chainId === 1 ? "moonwell" : "moonwell-base",
-    marketSymbols,
+    fixturePrices ? NO_MARKETS : marketSymbols,
     replayed,
   );
   const also = useMemo(() => factorChangePicks(changes, replayed), [changes, replayed]);
@@ -290,5 +316,5 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
         ? "reading"
         : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
-  return { timeline, read: state, focus, facts, states, replay };
+  return { timeline, read: state, focus, facts, states, replay, over, noReader: fixturePrices != null };
 }

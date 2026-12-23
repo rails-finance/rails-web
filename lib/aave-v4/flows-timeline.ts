@@ -248,6 +248,10 @@ export function aaveV4FlowTimeline(
   };
 }
 
+/** The strip's marks for these events alone. */
+export const aaveV4FlowMarks = (events: BaseActivityEvent[], wallet: string, spokeName: string): FlowTimeline | null =>
+  aaveV4FlowTimeline(events, wallet, spokeName, { collateralUsd: 0, debtUsd: 0, assets: [] }, undefined);
+
 /** A spoke position's events for the flow lines (lib/shared/flow-focus.ts).
  *  `todayPrices` is by symbol. */
 export function aaveV4FocusEvents(

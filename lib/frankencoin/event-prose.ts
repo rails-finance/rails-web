@@ -15,6 +15,7 @@
 import type { FrankencoinContext } from "@/lib/shared/types/event-shape";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import type { FrankencoinEventRead, FrankencoinZchfSplit } from "@/lib/frankencoin/use-event-read";
+import { frankencoinPhases } from "@/lib/frankencoin/challenges";
 import type { FrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import { challengeKey } from "@/lib/frankencoin/page-facts";
 import { hubAddress } from "@/lib/frankencoin/asset-catalog";
@@ -62,6 +63,7 @@ export interface FrankencoinProseInput {
   /** The event's unix time. */
   timestamp?: number;
   txHash?: string;
+  eventId?: string;
   blockNumber?: number;
 }
 
@@ -93,6 +95,12 @@ function afterOf(ctx: FrankencoinContext): After {
   const hasCol = colAfter > EPS;
   const hasDebt = debtAfter > EPS;
   return { colAfter, debtAfter, hasCol, hasDebt, closed: !hasCol && !hasDebt };
+}
+
+/** A started challenge's phases, where the page knows its terms. */
+function phasesOf({ ctx, facts, timestamp }: FrankencoinProseInput): { first: number; zero: number } | null {
+  if (facts?.challengePeriod == null || timestamp == null) return null;
+  return frankencoinPhases(ctx.hub, timestamp, facts.challengePeriod, facts.terms?.expiration);
 }
 
 /** The sale that wrote a settlement row, from the other rows of its transaction. */
@@ -149,9 +157,10 @@ function pick(input: FrankencoinProseInput, rs: After): { id: string; variant: s
       return { id: "frankencoin.denied", variant: ctx.deniedBy ? "by" : "anon" };
     case "challenge_started": {
       const phase = facts?.challengePeriod ?? null;
+      const ends = phasesOf(input);
       return {
         id: "frankencoin.challenge_started",
-        variant: phase === 0 ? "zero" : phase != null && input.timestamp != null ? "timed" : "untimed",
+        variant: phase === 0 ? "zero" : !ends ? "untimed" : ends.first > (input.timestamp ?? 0) ? "timed" : "expired",
       };
     }
     case "challenge_averted": {
@@ -447,9 +456,9 @@ export function frankencoinEventProse(input: FrankencoinProseInput): Frankencoin
       sp.say("challenge.stake");
       if (variant === "zero") sp.say("challenge.zero");
       else if (variant === "timed") {
-        v.phase_end = (ts as number) + (facts?.challengePeriod as number);
+        v.phase_end = phasesOf(input)!.first;
         sp.say("challenge.phase_one");
-      }
+      } else if (variant === "expired") sp.say("challenge.expired");
       break;
     }
     case "frankencoin.challenge_averted": {
@@ -478,8 +487,14 @@ export function frankencoinEventProse(input: FrankencoinProseInput): Frankencoin
       const acquired = num(ctx.acquiredCollateral);
       v.acquired = acquired;
       v.bid = bid;
-      sp.say("won.what", { acquired: "acquired", bid: "bid" });
       const phase = c?.phase ?? facts?.challengePeriod ?? null;
+      const slice = input.eventId ? facts?.slices[input.eventId] : undefined;
+      const start = c?.challengeStart ?? facts?.challenges[challengeKey(ctx)]?.start ?? null;
+      // A V1 challenge begun past the expiry had no first phase.
+      const ends =
+        start != null && phase != null ? frankencoinPhases(ctx.hub, start, phase, facts?.terms?.expiration) : null;
+      const offered = slice != null && start != null && ends != null && ends.first > start;
+      sp.say(!offered ? "won.what" : slice.bought ? "won.rest" : "won.unbought", { acquired: "acquired", bid: "bid" });
       const liq = c?.liqPriceRaw != null ? scaled(c.liqPriceRaw, 36 - dec) : null;
       if (bid > 0 && acquired > EPS) {
         v.unit = bid / acquired;
@@ -508,6 +523,12 @@ export function frankencoinEventProse(input: FrankencoinProseInput): Frankencoin
           v.cleared = cleared;
           sp.say("won.owner_keeps", { cleared: "debt_cleared" });
         }
+      }
+      // The position after the challenge's last sale. A V1 denial also reads
+      // as closed, so nothing is said of a denied one.
+      if (slice?.done && slice.at === slice.of && facts?.deniedAt == null) {
+        if (facts?.closedNow === false) sp.say("won.open");
+        else if (facts?.closedNow) sp.say(facts.latestLedgerTx === input.txHash ? "won.closed" : "won.closed_later");
       }
       break;
     }

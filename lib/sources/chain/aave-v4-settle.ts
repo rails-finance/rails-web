@@ -6,6 +6,7 @@
 //
 // SERVER-ONLY.
 
+import { healthFactorFromWad } from "@/lib/aave-family/health";
 import { formatUnits, getAddress } from "viem";
 import { TOKEN_ADDR } from "@/lib/aave/prices";
 import type { AaveV4SpokeChainReserve, AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
@@ -88,7 +89,7 @@ export function settleSpokePosition(
     spoke: spokeKey,
     spokeName,
     blockNumber,
-    healthFactor: borrowCount === BigInt(0) || healthFactor >= UINT_MAX ? null : Number(healthFactor) / 1e18,
+    healthFactor: borrowCount === BigInt(0) || healthFactor >= UINT_MAX ? null : healthFactorFromWad(healthFactor),
     avgCollateralFactor: Number(avgCollateralFactor) / 1e18,
     riskPremiumRaw: riskPremium.toString(),
     supplyAssetCount,

@@ -49,7 +49,6 @@ import { fetchFrankencoinChainPosition } from "@/lib/api/fetch-frankencoin-posit
 import { fetchFxPositions } from "@/lib/api/fetch-fx-positions";
 import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
 import { fetchFxPoolStats } from "@/lib/api/fetch-fx-stats";
-import { fetchFxDrift } from "@/lib/sources/api/fx-drift";
 import { parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { fetchPwnPositions, fetchAllPwnPositions } from "@/lib/api/fetch-pwn-positions";
 import { fetchPwnTimeline } from "@/lib/api/fetch-pwn-timeline";
@@ -306,14 +305,13 @@ const POSITIONS = [
       ]),
   },
   {
-    // app/(app)/ethereum/fx/[position]/position-view.tsx: the timeline window
-    // and the drift read.
+    // app/(app)/ethereum/fx/[position]/position-view.tsx: the timeline window.
     id: "fx",
     match: re(`/ethereum/fx/((?:wsteth|wbtc)-\\d+)`),
     routes: ([, slug]) =>
       captureUrls(() => {
         const { pool, positionId } = parseFxPositionSlug(slug);
-        return [fetchFxTimeline(pool, positionId, recent), fetchFxDrift(pool, positionId)];
+        return fetchFxTimeline(pool, positionId, recent);
       }),
   },
   {
@@ -376,7 +374,7 @@ const POSITIONS = [
       ]),
   },
   {
-    // components/protocol/aave-v4/aave-v4-spoke-view.tsx: the wallet's
+    // hooks/useAaveV4SpokePosition.ts: the wallet's
     // positions, the spoke's live read and the timeline window, under the
     // deployment's api root.
     id: "aave-v4",

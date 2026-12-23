@@ -760,6 +760,18 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
   assert.doesNotMatch(got.mwLiquidated.html, /data-first-view-note/);
 });
 
+test("Moonwell and Compound V2: a closed account whose peaks have no price names no peak", () => {
+  for (const [k, name] of [
+    ["mwPeaksUnpriced", "Moonwell"],
+    ["mwDebtUnpriced", "Moonwell"],
+    ["v2Unpriced", "Compound V2"],
+  ]) {
+    has(k, `This account on ${name} was closed on 21 Jan 2026.`);
+    lacks(k, "At its peak");
+  }
+  assert.match(got.mwPriced.text, /At its peak it supplied 1\.20 WETH and owed 3\.1K USDT/);
+});
+
 test("Compound V3: the history read tells whether a closed account reopened", () => {
   // Still being read: the peaks, the summary and the figures wait.
   assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
@@ -1015,6 +1027,10 @@ test("Aave V4: the open overview draws the spoke's read, a bar while a read is o
   has("v4Live", "This position on Aave V4 (Main spoke) holds 1.00 1 WETH of collateral");
   has("v4Live", "Its health factor is 1.60 and its borrow APY is 5.13%");
   has("v4Live", "$1.25K");
+  // The health factor and the liquidation price say in their tips how each is
+  // worked out, and the fall from today's price.
+  has("v4Live", "each asset counted at its collateral factor, divided by the debt");
+  has("v4Live", "From today's price that is a fall of about 38%.");
   // The spoke's read out: the health factor, the factor, the liquidation and the glance wait.
   assert.equal(bars("v4Reading"), 4);
   assert.equal((got.v4Failed.text.match(/ —/g) ?? []).length, 3);

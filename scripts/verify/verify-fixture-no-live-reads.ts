@@ -48,10 +48,14 @@ import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixtur
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { FLUID_PAGE_FIXTURE_NAMES } from "../../lib/fluid/position-page-fixture";
+import { FX_FIXTURE_NAMES } from "../../lib/fx/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
 import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
+import { FRANKENCOIN_PAGE_FIXTURE_NAMES } from "../../lib/frankencoin/position-page-fixture";
 import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
+import { AAVE_V4_PAGE_FIXTURE_NAMES } from "../../lib/aave-v4/position-page-fixture";
+import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fixture";
 import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
@@ -194,6 +198,7 @@ const pages: FixturePage[] = [
   ...[...FLUID_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("fluid", "fluid-position-page", n, "/ethereum/fluid", "nft"),
   ),
+  ...[...FX_FIXTURE_NAMES].flatMap((n) => positionPages("fx", "fx-position-page", n, "/ethereum/fx", "slug")),
   ...[...SPARK_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("spark", "spark-position-page", n, "/ethereum/spark", "wallet"),
   ),
@@ -202,6 +207,15 @@ const pages: FixturePage[] = [
   ),
   ...[...COMPOUND_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("compound-v2", "compound-v2-position-page", n, "/ethereum/compound-v2", "wallet"),
+  ),
+  ...[...AAVE_V4_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("aave-v4", "aave-v4-position-page", n, "/ethereum/aave-v4/spoke/main", "wallet"),
+  ),
+  ...[...MOONWELL_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("moonwell", "moonwell-position-page", n, "/ethereum/moonwell", "wallet"),
+  ),
+  ...[...FRANKENCOIN_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("frankencoin", "frankencoin-position-page", n, "/ethereum/frankencoin", "contract"),
   ),
   ...[...DOLOMITE_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("dolomite", "dolomite-position-page", n, "/ethereum/dolomite", ["owner", "accountNumber"]),

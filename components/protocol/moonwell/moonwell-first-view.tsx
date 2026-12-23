@@ -9,7 +9,12 @@
 
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { aaveFamilyFirstViewSlots } from "@/components/protocol/aave-family/aave-family-first-view";
+import {
+  AaveFamilyHeadingMenuRows,
+  aaveFamilyFirstViewSlots,
+  headUnpriced,
+} from "@/components/protocol/aave-family/aave-family-first-view";
+import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { useMoonwellCardSlots, type MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import { moonwellLiveAnswer, type MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
@@ -21,9 +26,11 @@ import {
   ctokenOverviewSlots,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { MoonwellCardCaptions } from "@/lib/moonwell/economics";
 import { MOONWELL_FIRST_VIEW as W } from "@/lib/moonwell/first-view-words";
 import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
+import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -51,6 +58,46 @@ export interface MoonwellFirstViewProps {
   flows: CTokenFlows & ClosedPeakFlows;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
+}
+
+const PEAKS = ["peak-collateral", "peak-debt"] as const;
+
+/** A side's amounts as the summary says them: one asset, or several with no
+ *  dollar total; a closed side's largest. A side with a total says its
+ *  dollars. */
+function saidSides(v: MoonwellPositionView, card: PositionCardSlots): Record<string, ReactNode> {
+  const totalled = (id: string) => card.heads.some((h) => h.id === id && h.total);
+  const say = (id: string, legs: { amount: number; symbol: string }[]) =>
+    legs.length > 1 && totalled(id) ? null : saidAmounts(legs);
+  const peak = (lines: MoonwellPositionView["peakSupplies"]) => {
+    const main = pickMainAsset(
+      lines.map((r) => ({ ...r, key: r.address })),
+      v.priceByAddress,
+    )?.main;
+    return main ? saidAmounts([main]) : null;
+  };
+  return {
+    collateral: say(
+      "collateral",
+      v.supplies.map((r) => ({ amount: r.current ?? r.principal, symbol: r.symbol })),
+    ),
+    debt: say("debt", v.borrows),
+    "peak-collateral": peak(v.peakSupplies),
+    "peak-debt": peak(v.peakBorrows),
+  };
+}
+
+/** The rows of the page's ⋯ menu, the status the overview's. */
+export function MoonwellHeadingMenuRows({
+  v,
+  flows,
+  ...rest
+}: Pick<MoonwellFirstViewProps, "v" | "flows"> & Omit<Parameters<typeof AaveFamilyHeadingMenuRows>[0], "status">) {
+  const life = useMemo(() => ctokenLife(flows), [flows]);
+  const { liquidated } = ctokenLifeRead(v.status, life, flows.read);
+  return (
+    <AaveFamilyHeadingMenuRows {...rest} status={v.status === "open" ? "open" : liquidated ? "liquidated" : "closed"} />
+  );
 }
 
 export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu }: MoonwellFirstViewProps) {
@@ -101,7 +148,9 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
             : null,
           unpriced,
           figures: FIGURES,
-          closedHeadlines: ["peak-collateral", "peak-debt"],
+          said: saidSides(v, card),
+          closedHeadlines: PEAKS,
+          peakUnpriced: headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Moonwell")),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,

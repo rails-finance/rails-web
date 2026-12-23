@@ -6,7 +6,7 @@
 // the reserve, who bought or bid in a challenge and where its ZCHF went, who
 // bought a forced sale and where its ZCHF went, and a new owner's kind. A
 // mined transaction never changes, so each answer is kept per page load and
-// shared by the card's grid, its explanation and the challenge panel. The
+// shared by the card's grid and its explanation. The
 // page starts the reads as soon as the timeline lands, so an opened card
 // rarely waits; while one is in flight the card says so.
 
@@ -41,7 +41,29 @@ async function fetchRead(url: string): Promise<FrankencoinEventRead | null> {
   return null;
 }
 
+/** A page fixture's receipt reads, by its position. A made-up position's
+ *  reads are answered here and never asked for: one the file does not hold is
+ *  a read that gave nothing. Set in the browser alone, where the reads are
+ *  made. */
+let fixture: { position: string; reads: Map<string, FrankencoinEventRead> } | null = null;
+
+/** `reads` by event id (`kind:txhash:logIndex`). */
+export function answerFrankencoinEventReads(position: string, reads: Record<string, FrankencoinEventRead>): void {
+  if (typeof window === "undefined") return;
+  const byLog = Object.entries(reads).map(([id, read]) => [id.split(":").slice(1, 3).join(":"), read] as const);
+  fixture = { position: position.toLowerCase(), reads: new Map(byLog) };
+}
+
+function fixtureRead(url: string): { read: FrankencoinEventRead | null } | null {
+  if (!fixture) return null;
+  const q = new URLSearchParams(url.slice(url.indexOf("?")));
+  if (q.get("position") !== fixture.position) return null;
+  return { read: fixture.reads.get(`${(q.get("tx") ?? "").replace(/^0x/, "")}:${q.get("log")}`) ?? null };
+}
+
 function load(url: string): Promise<FrankencoinEventRead | null> {
+  const made = fixtureRead(url);
+  if (made) return Promise.resolve(made.read);
   let p = cache.get(url);
   if (!p) {
     p = fetchRead(url);
@@ -121,7 +143,7 @@ export function useFrankencoinEventRead(
   return { read: v && !v.shared ? v : null, pending: false };
 }
 
-/** Start every read the timeline's cards and challenge panel will ask for, so
+/** Start every read the timeline's cards will ask for, so
  *  the figures are in place when a card opens. At most `cap` of them, newest
  *  first. */
 export function prefetchFrankencoinEventReads(events: BaseActivityEvent[], cap = 24): void {

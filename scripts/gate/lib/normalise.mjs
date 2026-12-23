@@ -200,7 +200,6 @@ export function normaliseMarkdownPair(a, b, { origins, dropLines = [[], []], hea
  *  rows and is compared exactly. */
 export const LIVE_ROUTES = [
   { re: /^\/api\/chain\//, why: "the chain overlays read the contracts at the head" },
-  { re: /^\/api\/fx\/position\/[^/]+\/[^/]+\/drift/, why: "fx's drift read: the position's debt ratio at the head" },
   {
     re: /^\/api\/fx\/(positions\?|stats$|position\/[^/]+\/[^/]+\/timeline)/,
     why: "the fx listing, pool stats and timeline carry rails-server's drift snapshot, refreshed every five minutes",

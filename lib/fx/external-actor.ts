@@ -8,12 +8,6 @@
 // only a position whose owner is a known EOA can be judged — an EOA cannot be
 // msg.sender without also being the transaction's signer, so a signer that
 // differs from an EOA owner is genuinely a third party.
-//
-// Lifted out of fx-event-card.tsx (where it was a file-local helper) so the
-// position page can reduce the SAME verdict the cards render over the whole
-// history — one definition, two surfaces.
-
-import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 
 /** The row facts the verdict reads — a structural subset of FxContext, so both
  *  the card's context and a reduced row satisfy it. */
@@ -36,24 +30,4 @@ export function fxExternalActor(ctx: FxActorRow): string | null {
   // (contract owner) both refuse to mark.
   if (ctx.ownerAtIsContract !== false) return null;
   return ctx.txFrom === ctx.ownerAt ? null : ctx.txFrom;
-}
-
-/** Reduce a position's events to who executed them, in the shared summary shape
- *  the position panes narrate. */
-export function summariseFxExternalActors(rows: FxActorRow[]): ExternalActorSummary {
-  const counts = new Map<string, number>();
-  let external = 0;
-  for (const row of rows) {
-    const actor = fxExternalActor(row);
-    if (!actor) continue;
-    external++;
-    counts.set(actor, (counts.get(actor) ?? 0) + 1);
-  }
-  return {
-    total: rows.length,
-    external,
-    actors: [...counts]
-      .map(([address, count]) => ({ address, count }))
-      .sort((a, b) => b.count - a.count || a.address.localeCompare(b.address)),
-  };
 }

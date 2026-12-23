@@ -15,9 +15,8 @@
 //      collateral reserve's `lt` equals getUserAccountData.avgCollateralFactor
 //      (a Kelp rsETH position reads 0.95 though the reserve's key now reads 0).
 //      With ?block=N the read is pinned to N and cached immutable.
-//   C. A closed position's card states the factor that applied while it was
-//      open ("While it was open, …"), the figure this script reads at the
-//      block before its collateral's last event.
+//   C. On a closed position the read at the block before its collateral's
+//      last event answers at that block, cached immutable.
 //
 //   BASE=http://localhost:3000 node scripts/verify/verify-aave-v4-collateral-factors.mjs
 //
@@ -28,8 +27,7 @@ import { mainnet } from "viem/chains";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const env = Object.fromEntries(
@@ -83,8 +81,7 @@ const HUB_KEY_BY_ADDR = {
   "0x943827dca022d0f354a8a8c332da1e5eb9f9f931": "prime",
   "0x62d63197660c080236193ca60b70e49a08e90368": "paxos",
 };
-// Single-collateral open positions (P), and closed positions (C) with the
-// spoke page slug the card renders on. The Kelp position is re-picked when it
+// Single-collateral open positions (P), and closed positions (C). The Kelp position is re-picked when it
 // closes: the largest open single-collateral rsETH position on the listing
 // (0xabfe… closed between blocks 26,253,664 and 26,254,931; 0xf746… held
 // 2.7M of rsETH at a 0.95 factor on 5 Nov 2026).
@@ -93,8 +90,8 @@ const OPEN = [
   { spoke: "main", wallet: "0x05453676e8525e4f206950b5e1c6fd380a068ee7" },
 ];
 const CLOSED = [
-  { spoke: "main", slug: "main", wallet: "0x13460df7915105277fa9bd598496f329b80ee44a" },
-  { spoke: "bluechip", slug: "bluechip", wallet: "0xff6614ee884bfdf3d03a5bf7bee85187b828e4b0" },
+  { spoke: "main", wallet: "0x13460df7915105277fa9bd598496f329b80ee44a" },
+  { spoke: "bluechip", wallet: "0xff6614ee884bfdf3d03a5bf7bee85187b828e4b0" },
 ];
 
 let failures = 0;
@@ -172,10 +169,8 @@ for (const f of OPEN) {
   );
 }
 
-// ── C. closed card ───────────────────────────────────────────────────────────
-console.log("\n## C. closed position card");
-const browser = await chromium.launch();
-const context = await browser.newContext({ extraHTTPHeaders: bypassHeaders() });
+// ── C. a read at a block ─────────────────────────────────────────────────────
+console.log("\n## C. the read at a block");
 for (const f of CLOSED) {
   // The block before the last collateral event, read here independently.
   const { body: tl } = await getJson(`/api/aave-v4/timeline?wallet=${f.wallet}&recent=200`);
@@ -191,32 +186,7 @@ for (const f of CLOSED) {
     then.blockNumber === last - 1 && /immutable/.test(headers.get("cache-control") ?? ""),
     `block ${then.blockNumber}`,
   );
-  const held = then.reserves.filter((r) => r.isCollateral && r.lt > 0);
-  const page = await context.newPage();
-  await page.goto(`${BASE}/ethereum/aave-v4/spoke/${f.slug}/${f.wallet}`, { waitUntil: "domcontentloaded" });
-  // The Explanation pane stays mounted while collapsed, so its text is in the
-  // DOM once the read lands.
-  const text = await page
-    .waitForFunction(
-      () => {
-        const t = document.body.textContent ?? "";
-        const m = t.match(/(While it was open|Today [^.]*collateral factor)[^•]*/);
-        return m ? m[0] : null;
-      },
-      null,
-      { timeout: 90_000 },
-    )
-    .then((h) => h.jsonValue())
-    .catch(() => "");
-  const pcts = held.map((r) => `${Math.round(r.lt * 100)}%`);
-  check(
-    `${f.spoke} ${f.wallet.slice(0, 6)}: card states the factors that applied while open`,
-    /While it was open/.test(text) && pcts.length > 0 && pcts.every((p) => text.includes(p)),
-    `${pcts.join(", ")} · "${text.slice(0, 90)}…"`,
-  );
-  await page.close();
 }
-await browser.close();
 
 console.log(failures === 0 ? "\nALL CHECKS PASS" : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);
