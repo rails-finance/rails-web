@@ -60,7 +60,7 @@ import { ExactSpan } from "@/components/shared/amount-text";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
 import { splitDust, useDustLines } from "@/components/shared/dust-reserves";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
-import { moonwellCreditHead, moonwellRiskRows } from "./moonwell-risk-slot";
+import { moonwellCreditHead, moonwellLiveAnswer, moonwellRiskRows, type MoonwellLiveRead } from "./moonwell-risk-slot";
 import { moonwellCollateralFactorProv, type MoonwellLane } from "@/lib/moonwell/position-provenance";
 import { MoonwellMenuRows } from "./moonwell-menu-rows";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
@@ -279,8 +279,9 @@ export interface MoonwellPositionCardProps {
   /** `detail` on the position page (receipts, panel, (i)); `listing` in a row. */
   surface: "detail" | "listing";
   /** The page's live Comptroller read: the Credit remaining headline and the
-   *  panel's risk rows. Null while it is out; the listing passes none. */
-  chain?: MoonwellChainResponse | null;
+   *  panel's risk rows. Null while it is out, "failed" where it ended with no
+   *  answer; the listing passes none. */
+  chain?: MoonwellLiveRead;
   /** Whether the row carries highest-recorded amounts (the index's replay,
    *  a whole sweep and the Base listing's peakMarkets do); `false` makes the
    *  closed cards say so instead of showing a dash as if nothing was ever
@@ -305,13 +306,14 @@ export interface MoonwellPositionCardProps {
 export function useMoonwellCardSlots({
   v,
   surface,
-  chain = null,
+  chain: live = null,
   peaks = true,
   explanation,
   captions,
   exports,
   flows,
 }: MoonwellPositionCardProps): PositionCardSlots {
+  const chain = moonwellLiveAnswer(live);
   const dep = useMoonwellDeployment();
   const session = dep.session;
   const marketBy = marketReadBy(v);
@@ -553,7 +555,7 @@ export function useMoonwellCardSlots({
     // Credit remaining rides the detail page's live Comptroller read; the
     // listing snapshot carries none, so a listing card asserts no risk
     // column (never dashed, never staled).
-    const credit = detail ? moonwellCreditHead(chain, v.borrows.length > 0) : null;
+    const credit = detail ? moonwellCreditHead(live, v.borrows.length > 0) : null;
     if (credit) heads.push(credit);
   }
 
@@ -730,7 +732,7 @@ export function useMoonwellCardSlots({
           },
         ]
       : []),
-    ...moonwellRiskRows(chain),
+    ...moonwellRiskRows(live, v.borrows.length > 0),
   ];
   // The headlines' read-mores on a detail card.
   const HEAD_TIP = {
