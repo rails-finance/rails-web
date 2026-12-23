@@ -1,8 +1,8 @@
 // The vault page's Room to borrow row on an autoline ilk, wired end to end
 // (components/protocol/makerdao/makerdao-risk-slot.tsx makerdaoPanelColumns,
 // rails-ops ui-jobs 900): the receipt's line row is the Vat's current line,
-// its maxLine row the DssAutoLine's maximum, and the ceiling line names the
-// lift. The panel is bundled with esbuild as makerdao-vault-gaps-render does.
+// its maxLine row the DssAutoLine's maximum, and the note's ceiling line names
+// the lift. The panel is bundled with esbuild as makerdao-vault-gaps-render does.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,8 @@ try {
   const out = join(dir, "panel.mjs");
   await esbuild.build({
     stdin: {
-      contents: 'export { makerdaoPanelColumns } from "@/components/protocol/makerdao/makerdao-risk-slot";',
+      contents:
+        'export { makerdaoPanelColumns, makerVaultCeiling } from "@/components/protocol/makerdao/makerdao-risk-slot";',
       resolveDir: ROOT,
       loader: "ts",
     },
@@ -70,9 +71,10 @@ const view = (autoline) => ({
 const roomRow = (v) => mod.makerdaoPanelColumns(v)[1].find((r) => r.id === "room-to-borrow");
 
 test("900: the Room to borrow receipt shows the current line beside maxLine, and the room one lift gives", () => {
-  const row = roomRow(view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 5000 }));
+  const v = view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 5000 });
+  const row = roomRow(v);
   assert.ok(row, "the row draws");
-  assert.match(row.tip, / Up to the WSTETH-B ceiling after one autoline lift\.$/);
+  assert.equal(mod.makerVaultCeiling(v), "up to the WSTETH-B ceiling after one autoline lift");
   const inputs = Object.fromEntries(row.value.props.info.inputs.map((i) => [i.label, i.value]));
   assert.equal(inputs.line, "950 DAI");
   assert.equal(inputs.maxLine, "2,000 DAI");
@@ -82,8 +84,9 @@ test("900: the Room to borrow receipt shows the current line beside maxLine, and
 });
 
 test("900: before ttl the row and its receipt name the line as it stands", () => {
-  const row = roomRow(view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 2000 }));
-  assert.match(row.tip, / Up to the WSTETH-B ceiling\.$/);
+  const v = view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 2000 });
+  const row = roomRow(v);
+  assert.equal(mod.makerVaultCeiling(v), "up to the WSTETH-B ceiling");
   assert.match(row.value.props.info.summary, /ceiling applies as it stands/);
   const inputs = Object.fromEntries(row.value.props.info.inputs.map((i) => [i.label, i.value]));
   assert.equal(inputs["reachable line − ilk debt"], "50 DAI");
@@ -92,6 +95,16 @@ test("900: before ttl the row and its receipt name the line as it stands", () =>
 test("900: a line above a lowered maxLine reads as the ceiling as it stands, in the row and its receipt", () => {
   const v = { ...view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 5000 }), lineDai: 2500, ilkDebtDai: 2400 };
   const row = roomRow(v);
-  assert.match(row.tip, / Up to the WSTETH-B ceiling\.$/);
+  assert.equal(mod.makerVaultCeiling(v), "up to the WSTETH-B ceiling");
   assert.match(row.value.props.info.summary, /ceiling applies as it stands/);
+});
+
+test("the stability fee's receipt works out the year's fee from the debt and the rate as shown", () => {
+  const fee = (o) =>
+    mod.makerdaoPanelColumns({ ...view(null), stabilityFeeApr: 0.0525, ...o })[0].find((r) => r.id === "stability-fee")
+      .value.props.info;
+  const inputs = Object.fromEntries(fee({ debtDai: 9900 }).inputs.map((i) => [i.label, i.value]));
+  assert.equal(inputs.debt, "9,900 DAI");
+  assert.equal(inputs["debt × fee"], "519.75 DAI");
+  assert.equal(fee({ debtDai: 0 }).inputs, undefined);
 });

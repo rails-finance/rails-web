@@ -20,7 +20,7 @@ import {
 } from "@/lib/makerdao/event-provenance";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
-import { amountText, priceText } from "@/lib/shared/shown-usd";
+import { amountText, priceText, shownAmount } from "@/lib/shared/shown-usd";
 import {
   makerBorrowRoom,
   makerCeilingSub,
@@ -41,6 +41,36 @@ const auctionsOffTip = (v: MakerVaultView): string =>
   `Governance has switched off liquidation auctions for ${v.ilk}: its auction contract refuses new auctions` +
   `${(v.auction?.stopped ?? 0) >= 3 ? " and bids" : ""}.`;
 
+/** The room the vault has left to draw and what bounds it, for an open vault
+ *  with debt that the chain read covers; null otherwise. */
+function vaultRoom(v: MakerVaultView) {
+  const coll = makerVaultCollateralUsd(v);
+  if (v.source !== "chain" || v.status !== "open" || v.debtDai == null || v.debtDai <= 0) return null;
+  if (coll == null || coll.usd <= 0 || v.matRatio == null) return null;
+  return makerBorrowRoom(coll.usd, v.matRatio, v.debtDai, {
+    line: v.lineDai ?? null,
+    maxLine: v.maxLineDai ?? null,
+    autoline: v.autoline ?? null,
+    ilkDebt: v.ilkDebtDai ?? null,
+    systemLine: v.systemLineDai ?? null,
+    systemDebt: v.systemDebtDai ?? null,
+  });
+}
+
+/** The debt ceiling that sets the room to borrow; undefined where the minimum
+ *  ratio does. The overview's note states it (makerdao-vault-lines.tsx). */
+export function makerVaultCeiling(v: MakerVaultView): string | undefined {
+  const room = vaultRoom(v);
+  return room ? makerCeilingSub(room, v.ilk, v.lineDai) : undefined;
+}
+
+/** The fee on today's debt over a year, from the debt and the rate as shown;
+ *  null where the vault owes nothing. */
+function yearlyFee(v: MakerVaultView): number | null {
+  if (v.debtDai == null || v.debtDai <= 0 || v.stabilityFeeApr == null) return null;
+  return shownAmount(v.debtDai) * (Number((v.stabilityFeeApr * 100).toFixed(2)) / 100);
+}
+
 /** The panel's rows for an open vault. The live overlay supplies every row;
  *  on the replay summary alone the panel is empty and draws nothing. */
 export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
@@ -49,16 +79,30 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
   const left: PositionPanelRow[] = [];
   const right: PositionPanelRow[] = [];
 
+  const yearly = yearlyFee(v);
   if (v.stabilityFeeApr != null)
     left.push({
       id: "stability-fee",
       label: "Stability fee",
       value: (
-        <Prov info={stampServerRead(stabilityFeeAprProv(v.ilk), v.readBy)}>
+        <Prov
+          info={stampServerRead(
+            stabilityFeeAprProv(
+              v.ilk,
+              yearly != null
+                ? {
+                    debt: `${amountText(v.debtDai as number)} ${dsym}`,
+                    yearly: `${amountText(Math.round(yearly * 100) / 100)} ${dsym}`,
+                  }
+                : undefined,
+            ),
+            v.readBy,
+          )}
+        >
           {(v.stabilityFeeApr * 100).toFixed(2)}%
         </Prov>
       ),
-      tip: `The yearly rate ${v.ilk} debt grows at: the Jug's per-second fee, read from the chain at the latest block and compounded over a year. Governance can change it.`,
+      tip: `The yearly rate ${v.ilk} debt grows at: the Jug's per-second fee, read from the chain at the latest block and compounded over a year. Governance can change it.${yearly != null ? ` On today's debt it comes to about ${formatCompact(yearly)} ${dsym} a year.` : ""}`,
     });
   if (v.matRatio != null)
     left.push({
@@ -95,31 +139,11 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
       tip: `The ${v.collateralSymbol} price at which the vault crosses the Vat's safety line: its debt times the minimum ratio, divided by its collateral. Below it the vault can be liquidated.`,
     });
 
-  // Meaningful only for an open vault with debt and the live overlay landed.
-  const collUsd = makerVaultCollateralUsd(v);
-  const room =
-    v.source === "chain" &&
-    v.status === "open" &&
-    v.debtDai != null &&
-    v.debtDai > 0 &&
-    collUsd != null &&
-    collUsd.usd > 0 &&
-    v.matRatio != null
-      ? makerBorrowRoom(collUsd.usd, v.matRatio, v.debtDai, {
-          line: v.lineDai ?? null,
-          maxLine: v.maxLineDai ?? null,
-          autoline: v.autoline ?? null,
-          ilkDebt: v.ilkDebtDai ?? null,
-          systemLine: v.systemLineDai ?? null,
-          systemDebt: v.systemDebtDai ?? null,
-        })
-      : null;
+  const room = vaultRoom(v);
   if (room && v.matRatio != null) {
     // How much more the vault could draw before crossing the ilk's minimum,
     // from the figures as the receipt shows them.
     const headroom = room.room;
-    // The ceiling the room is held to, where it is under the ratio's.
-    const bound = makerCeilingSub(room, v.ilk, v.lineDai);
     right.push({
       id: "room-to-borrow",
       label: "Room to borrow",
@@ -175,7 +199,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
         </Prov>
       ),
       asset: { symbol: dsym, figure: `${formatExact(headroom)} ${dsym}` },
-      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} ceiling (as high as one autoline lift raises it, where it has one) and the room under the global ceiling.${bound ? ` ${bound.charAt(0).toUpperCase()}${bound.slice(1)}.` : ""}`,
+      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} ceiling (as high as one autoline lift raises it, where it has one) and the room under the global ceiling.`,
     });
   }
 

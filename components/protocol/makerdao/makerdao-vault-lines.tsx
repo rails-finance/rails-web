@@ -11,6 +11,7 @@ import { AlertTriangle } from "lucide-react";
 import { LinkedAddress } from "@/components/shared/linked-address";
 import { Prov } from "@/components/shared/provenance";
 import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
+import { makerVaultCeiling } from "@/components/protocol/makerdao/makerdao-risk-slot";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { auctionsOffSteps, auctionsSwitchedOff } from "@/lib/makerdao/auctions-off";
 import { collateralRatioProv } from "@/lib/makerdao/event-provenance";
@@ -39,11 +40,13 @@ function sentences(parts: ReactNode[]): ReactNode {
   ));
 }
 
-/** The price cap, the fee in the debt, a LockStake urn's farm and delegate,
- *  and its exit fee; null where none applies. */
+/** No debt, the price cap, the debt ceiling where it sets the room to borrow,
+ *  the fee in the debt, a LockStake urn's farm and delegate, and its exit fee;
+ *  null where none applies. */
 export function makerVaultNote(v: MakerVaultView): ReactNode | null {
   if (!isLive(v)) return null;
   const lines: ReactNode[] = [];
+  if (v.debtDai != null && v.debtDai <= 0) lines.push(positionNodes("no_debt"));
   const cap = v.priceCap;
   if (cap?.oracleUsd != null)
     lines.push(
@@ -53,6 +56,8 @@ export function makerVaultNote(v: MakerVaultView): ReactNode | null {
         oracle_usd: usdPrice(cap.oracleUsd),
       }),
     );
+  const ceiling = makerVaultCeiling(v);
+  if (ceiling) lines.push(positionNodes("ceiling_bound", { ceiling }));
   // The debt less what was drawn since the vault last owed nothing
   // (lib/makerdao/vault-history.tsx).
   const fee = owes(v) && v.drawnDai != null ? (v.debtDai as number) - v.drawnDai : 0;
@@ -76,13 +81,14 @@ export function makerVaultNote(v: MakerVaultView): ReactNode | null {
 
 /** The vault under its minimum, the minimum moved since its newest event
  *  (`matThen`, the ratio then; null where unread) and its collateral type's
- *  auctions switched off; null where none holds or the vault owes nothing. */
+ *  auctions switched off; null where none holds. A vault that owes nothing has
+ *  the auctions alone. */
 export function makerVaultNotice(v: MakerVaultView, matThen: number | null): ReactNode | null {
-  if (!isLive(v) || !owes(v)) return null;
+  if (!isLive(v)) return null;
   const lines: ReactNode[] = [];
   const off = auctionsSwitchedOff(v.auction);
   const coll = makerVaultCollateralUsd(v);
-  const ratio = coll ? coll.usd / (v.debtDai as number) : null;
+  const ratio = coll && owes(v) ? coll.usd / (v.debtDai as number) : null;
   const mat = v.matRatio ?? null;
   const below = ratio != null && mat != null && ratio < mat;
   if (below) {
@@ -94,7 +100,7 @@ export function makerVaultNotice(v: MakerVaultView, matThen: number | null): Rea
         : positionNodes("ratio_below", { ratio: shown, mat: matPct(mat) }),
     );
   }
-  if (matThen != null && mat != null && v.atBlock != null && Math.abs(matThen - mat) > 1e-9)
+  if (owes(v) && matThen != null && mat != null && v.atBlock != null && Math.abs(matThen - mat) > 1e-9)
     lines.push(positionNodes("mat_moved", { mat_then: matPct(matThen), mat: matPct(mat) }));
   if (off && !below) lines.push(positionNodes("auctions_off", { ilk: v.ilk }));
   // Under the minimum with auctions off: what a sale would need.

@@ -58,7 +58,8 @@ import { useMakerFixtureReads } from "@/lib/makerdao/fixture-reads";
 import { makerdaoExports } from "@/components/protocol/makerdao/makerdao-export-menu";
 import { useMakerFlows, type MakerRisk } from "@/hooks/useMakerFlows";
 import type { MakerLive } from "@/lib/makerdao/flows";
-import { fetchMakerRateLog, type MakerRateLogResponse } from "@/lib/api/fetch-makerdao-rate-log";
+import { fetchMakerRateLog } from "@/lib/api/fetch-makerdao-rate-log";
+import { fetchMakerVaultState, makerLiveNotePending, type MakerRateLogRead } from "@/lib/makerdao/live-reads";
 import { liveMakerRateStepNote, makerRateStepNotesFor } from "@/lib/makerdao/market-notes";
 import type { MarketNote } from "@/lib/shared/market-note";
 import { makerTxHashOf } from "@/lib/makerdao/market-notes";
@@ -223,10 +224,10 @@ export default function MakerVaultDetailView({
   // the ilk. Nothing on this page depends on it: a null rate log simply means
   // no rate-step notes (fetchMakerRateLog fails open), never a page that
   // states a fee it could not confirm.
-  const [rateLogRead, setRateLog] = useState<MakerRateLogResponse | null>(null);
+  const [rateLogRead, setRateLog] = useState<MakerRateLogRead | null>(null);
   // A fixture page's is its file's.
   const fixture = useMakerFixtureReads();
-  const rateLog = fixture ? (fixture.rateLog ?? null) : rateLogRead;
+  const rateLog = fixture ? (fixture.rateLog ?? null) : (rateLogRead?.log ?? null);
   // The live chain read, kept beside `view` because the merged view drops the
   // fields the live note's later end needs (the head block's own timestamp)
   // and because a vault the index has never seen still has one.
@@ -259,18 +260,15 @@ export default function MakerVaultDetailView({
         // The row and the Vat together, as the server's positions leg reads
         // them. The Vat read is additive: its failure leaves `chain` null.
         positions: async () => {
-          const [chainRes, vData] = await Promise.all([
-            fetch(`/api/chain/makerdao/vault/${encodeURIComponent(vault)}`).catch(() => null),
+          const [read, vData] = await Promise.all([
+            fetchMakerVaultState(vault),
             fetchMakerVaults(isUrnAddr ? { urn: vault, limit: 1 } : { cdpId: vault, limit: 1 }),
           ]);
-          let chain: MakerVaultState | null = chainRes && chainRes.ok ? (await chainRes.json()).state : null;
+          let chain = read;
           const summary: MakerVaultSummary | null = vData.data[0] ?? null;
           // A direct-Vat urn: the Vat read needs the ilk the index row names.
           if (isUrnAddr && !chain && summary && summary.cdpId == null && !summary.lse) {
-            const directRes = await fetch(
-              `/api/chain/makerdao/vault/${encodeURIComponent(vault)}?ilk=${encodeURIComponent(summary.ilk)}`,
-            ).catch(() => null);
-            chain = directRes && directRes.ok ? (await directRes.json()).state : null;
+            chain = await fetchMakerVaultState(vault, summary.ilk);
           }
           return { summary, chain };
         },
@@ -357,7 +355,7 @@ export default function MakerVaultDetailView({
     if (!ilk || fixture) return;
     const ac = new AbortController();
     fetchMakerRateLog(ilk, ac.signal).then((log) => {
-      if (!ac.signal.aborted) setRateLog(log);
+      if (!ac.signal.aborted) setRateLog({ ilk, log });
     });
     return () => ac.abort();
   }, [vault, ilk, fixture]);
@@ -633,7 +631,12 @@ export default function MakerVaultDetailView({
   // in flight, the timeline holds the live slot rather than settling without
   // one — a live note that appears a beat late reads as a page still loading,
   // not as a fee that has only just started existing.
-  const liveNotesPending = vaultOpen && (!chainSettled || (ilk != null && rateLog == null && !fixture));
+  const liveNotesPending = makerLiveNotePending({
+    open: vaultOpen,
+    chainSettled,
+    ilk: fixture ? null : ilk,
+    rateLog: rateLogRead,
+  });
 
   // A closed vault's prices: the ilk's OSM price at the closing block, which
   // the index carries on grab rows only. A vault its owner closed has no read
@@ -720,6 +723,7 @@ export default function MakerVaultDetailView({
     <MakerdaoFirstView
       v={cardView}
       lifeRows={flows.lifeRows}
+      auctions={vaultHistory.auctions}
       priceAssets={closed ? (closing?.assets ?? []) : priceAssets}
       pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
       menu={

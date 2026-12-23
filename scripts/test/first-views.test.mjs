@@ -138,3 +138,104 @@ test("Maker: a closed vault's figures come from the flows replay and end at the 
   // Unread, each figure keeps its place with a dash and says why.
   assert.equal((got.makerClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 2);
 });
+
+test("Maker: an open vault with no debt says it cannot be liquidated", () => {
+  has("makerNoDebt", "With no debt, the vault cannot be liquidated.");
+  lacks("makerLive", "cannot be liquidated");
+  // Without the chain read the page does not say it.
+  lacks("makerNoDebtUnread", "cannot be liquidated");
+});
+
+test("Maker: the debt ceiling stands in the note where it sets the room to borrow", () => {
+  has("makerCeilingBinds", "A debt ceiling sets the room to borrow: up to the ETH-A ceiling.");
+  has("makerCeilingBinds", "5.0K");
+  has("makerCeilingFull", "A debt ceiling sets the room to borrow: the ETH-A ceiling is full.");
+  has("makerSystemBinds", "A debt ceiling sets the room to borrow: up to the global ceiling.");
+});
+
+test("Maker: where the minimum ratio sets the room, the ceiling is in the tip alone", () => {
+  lacks("makerCeilingClear", "A debt ceiling sets");
+  has("makerCeilingClear", "10.1K");
+  has("makerCeilingClear", "the room under the ETH-A ceiling");
+  // Ceilings not read bound nothing.
+  lacks("makerLive", "A debt ceiling sets");
+});
+
+test("Maker: the stability fee's tip says what it comes to a year on today's debt", () => {
+  has("makerLive", "On today's debt it comes to about 519.75 DAI a year.");
+  lacks("makerNoDebt", "comes to about");
+  lacks("makerUnread", "comes to about");
+});
+
+test("Maker: a closed vault's peak debt says in its tip what it is measured at", () => {
+  has("makerClosed", "The most the vault owed at any of its events, stability fee accrued to that event included.");
+});
+
+test("Maker: auctions switched off stand in the notice, with debt and without", () => {
+  const off = "Governance has switched off liquidation auctions for ETH-A";
+  has("makerAuctionsOff", off);
+  has("makerNoDebtAuctionsOff", off);
+  // The minimum moving says nothing about a vault that owes nothing.
+  lacks("makerNoDebtAuctionsOff", "minimum ratio");
+  assert.equal(got.makerNoDebtQuiet, null);
+});
+
+test("Maker: a liquidated vault's penalty, shortfall and returned collateral, each where it applies", () => {
+  has("makerReturned", "Liquidation penalty");
+  has("makerReturned", "1.2K DAI");
+  has("makerReturned", "Collateral returned");
+  has("makerReturned", "2.50 ETH");
+  lacks("makerReturned", "Auction shortfall");
+  has("makerShort", "Auction shortfall");
+  has("makerShort", "640.50 DAI");
+  lacks("makerShort", "Collateral returned");
+  // An auction still running has set its penalty and nothing else.
+  has("makerRunning", "1.2K DAI");
+  lacks("makerRunning", "Collateral returned");
+});
+
+test("Maker: an auction not read shows a dash and why, an older auction and a vault closed by its owner nothing", () => {
+  assert.match(
+    got.makerLiquidated.text,
+    /has not read the vault's liquidation auctions, so this figure is not shown\. —/,
+  );
+  for (const state of ["makerOldAuction", "makerClosed", "makerClosedUnread"]) lacks(state, "Liquidation penalty");
+  has("makerOldAuction", "Debt cleared");
+});
+
+// T0 is 21 Jan 2026; the liquidations here are 30 days before it, 22 Dec 2025.
+test("Maker: a closed vault says whether its owner closed it or it moved to another vault", () => {
+  has("makerClosed", "This ETH-A vault was closed on 21 Jan 2026. At its peak");
+  has("makerClosed", "This vault owes nothing and its collateral has been taken out.");
+  has("makerMovedOut", "was closed on 21 Jan 2026 by moving its collateral and debt to another vault.");
+  has("makerMovedOut", "This vault's collateral and debt were moved to another vault.");
+  lacks("makerMovedOut", "its collateral has been taken out");
+});
+
+test("Maker: a liquidated vault says what emptied it, dated by its liquidation", () => {
+  has("makerLiquidated", "A liquidation emptied this vault.");
+  has("makerReturnedTaken", "This ETH-A vault was liquidated on 22 Dec 2025. At its peak");
+  has("makerReturnedTaken", "Liquidated 22 Dec 2025");
+  has("makerEmptiedAfter", "was liquidated on 22 Dec 2025, and its owner emptied it on 21 Jan 2026.");
+  has("makerEmptiedAfter", "Liquidated 22 Dec 2025");
+  lacks("makerEmptiedAfter", "A liquidation emptied this vault.");
+  has("makerReopened", "was liquidated on 22 Dec 2025, and its owner emptied it on 21 Jan 2026.");
+  has("makerMovedAfter", "was liquidated on 22 Dec 2025, and what remained was moved to another vault on 21 Jan 2026.");
+  lacks("makerMovedAfter", "A liquidation emptied this vault.");
+});
+
+test("Maker: a liquidated vault whose history is not read is given no date", () => {
+  has("makerLiquidatedUnread", "This ETH-A vault was liquidated. At its peak");
+  lacks("makerLiquidatedUnread", "Jan 2026");
+});
+
+test("Maker: a vault left with a trace counts as emptied", () => {
+  has("makerTrace", "60 days");
+  has("makerTrace", "Closed 21 Jan 2026");
+});
+
+test("Maker: a card's ledger cells wait for the flows read and stop when it ends without a model", () => {
+  assert.match(got.makerLedgerReading.html, /data-ledger-pending/);
+  assert.doesNotMatch(got.makerLedgerFailed.html, /data-ledger-pending/);
+  has("makerLedgerFailed", "10 ETH");
+});

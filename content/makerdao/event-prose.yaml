@@ -357,6 +357,10 @@ words:
 # by positionWords / positionNodes (lib/makerdao/event-templates.ts). ──
 position_words:
   # ── Under the overview's summary ──
+  no_debt: |-
+    With no debt, the vault cannot be liquidated.
+  ceiling_bound: |-
+    A debt ceiling sets the room to borrow: {ceiling}.
   cap_binds: |-
     Governance caps Maker's {coll_symbol} price at {cap_usd}, below the oracle's {oracle_usd}.
   cap_under: |-
