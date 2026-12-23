@@ -1,6 +1,6 @@
-// A V3-family account whose every supplied and every borrowed reserve is one
+// A V3-family account whose every collateral and every borrowed reserve is one
 // token. Both sides of its health factor are priced by that token's one oracle
-// feed, so the price cancels: HF = supplied × LT ÷ owed, in tokens. Only the
+// feed, so the price cancels: HF = collateral × LT ÷ owed, in tokens. Only the
 // two interest rates move it, at about (supply APR − borrow APR) a year in
 // log terms. The card and its explanation state that in place of a
 // liquidation price (the view-side twin of this rule is
@@ -9,6 +9,7 @@
 // Client-safe.
 
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
+import { aaveV3NotCollateral } from "@/lib/aave-v3/collateral-split";
 
 export interface AaveV3SameAsset {
   symbol: string;
@@ -24,7 +25,8 @@ export interface AaveV3SameAsset {
 }
 
 export function aaveV3SameAsset(chain: AaveV3PositionChainResponse): AaveV3SameAsset | null {
-  const s = chain.reserves.filter((r) => r.supplyBalanceRaw !== "0");
+  const not = aaveV3NotCollateral(chain);
+  const s = chain.reserves.filter((r) => r.supplyBalanceRaw !== "0" && !not.has(r.address.toLowerCase()));
   const d = chain.reserves.filter((r) => r.debtBalanceRaw !== "0");
   if (s.length !== 1 || d.length !== 1 || s[0].address.toLowerCase() !== d[0].address.toLowerCase()) return null;
   const r = s[0];

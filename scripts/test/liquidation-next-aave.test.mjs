@@ -409,6 +409,21 @@ test("908b aave-v3 arbitrum (live, health factor derived): the USDC debt under $
   assert.doesNotMatch(text(v3Priced(named(ARB, ARB.healthFactor), ARB_RULES, ARB_PRICES)), /Anyone/);
 });
 
+test("aave-v3 pane: a supply that is not collateral does not hide the liquidation price", () => {
+  // Derived: the recorded USDT supply, which backs no borrowing, at $1,000,000.
+  const chain = named(ARB, ARB.healthFactor, (r) =>
+    r.symbol === "USDT" ? { ...r, supplyBalanceRaw: "1000000000000" } : r,
+  );
+  const supplies = chain.reserves
+    .filter((r) => r.supplyBalanceRaw !== "0")
+    .map((r) => ({ ...r, amountRaw: r.supplyBalanceRaw, amount: Number(r.supplyBalanceRaw) / 10 ** r.decimals }));
+  const view = { ...viewOf(chain.healthFactor, ARB_PRICES), supplies };
+  for (const el of [h(panes.AaveV3PositionExplanation, { chain, liquidationRules: ARB_RULES, view })]) {
+    assert.match(text(el), /WBTC\b[^.]*\$50\.6K/);
+    assert.doesNotMatch(text(el), /USDT falls|fall of about \d+% in USDT/);
+  }
+});
+
 test("908b aave-v3 arbitrum: the e-mode category's bonus for the collateral it counts (derived e-mode)", () => {
   assert.match(text(v3Priced(named(ARB_EMODE, 0.985), ARB_RULES, ARB_PRICES)), /plus 3%\./);
   // The category's bonus unread: the bonus is unread, not the reserve's 7%.

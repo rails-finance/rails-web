@@ -110,14 +110,16 @@ export interface SparkLiquidationRead {
 export function sparkLiquidationRead(
   view: SparkPositionView,
   /** Lowercased supplies that back no borrowing: the health factor counts none
-   *  of them, so none anchors the price. */
-  notCollateral?: ReadonlySet<string> | null,
+   *  of them, so none anchors the price. Null: the split was not read, so no
+   *  price is stated. */
+  notCollateral: ReadonlySet<string> | null,
 ): SparkLiquidationRead {
   const hf = view.healthFactor;
   if (hf == null || hf <= 1 || hf >= 100) return { dropPct: null, single: null };
+  if (!notCollateral) return { dropPct: (1 - 1 / hf) * 100, single: null };
   const prices = view.priceByAddress;
   const priced = view.supplies
-    .filter((r) => r.amount > 0 && !notCollateral?.has(r.address.toLowerCase()))
+    .filter((r) => r.amount > 0 && !notCollateral.has(r.address.toLowerCase()))
     .map((r) => {
       const p = prices?.[r.address.toLowerCase()];
       return { r, price: typeof p === "number" && p > 0 ? p : null };

@@ -170,7 +170,7 @@ test("the card's liquidation price is its receipt's", () => {
     healthFactor: 2.345678912345,
     chainHfStale: false,
   };
-  const read = aaveV3LiquidationRead(view);
+  const read = aaveV3LiquidationRead(view, new Set());
   assert.ok(read.single);
   const { liqPrice } = aaveV3LiqPriceReceipt({
     symbol: "WETH",

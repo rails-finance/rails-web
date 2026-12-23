@@ -598,8 +598,8 @@ export function unpricedAaveV3FlowAddresses(
 }
 
 /** The liquidation read beneath the HF stat — shared by the card's footnote
- *  and the LLM export so the two agree number-for-number. One supplied reserve
- *  carrying ≥99.5% of the oracle-priced collateral anchors a single-asset
+ *  and the LLM export so the two agree number-for-number. One collateral
+ *  reserve carrying ≥99.5% of the oracle-priced collateral anchors a single-asset
  *  liquidation price (oracle price ÷ HF — both legs on-chain; dust doesn't
  *  block the anchor); otherwise the 1 − 1/HF combined-collateral drop.
  *  All-null when there's no debt/HF, HF ≤ 1 (the HF value itself says
@@ -609,40 +609,48 @@ export interface AaveV3LiquidationRead {
   dropPct: number | null;
   /** The single-collateral anchor, when one reserve dominates. */
   single: { symbol: string; address: string; price: number; liqPrice: number } | null;
-  /** Every supplied and every borrowed reserve is this one token: one oracle
+  /** Every collateral and every borrowed reserve is this one token: one oracle
    *  price stands on both sides of the health factor and cancels, so no price
    *  can liquidate the account and the two figures above are null. */
   sameAsset: { symbol: string } | null;
 }
 
-/** The one token every supplied and every borrowed reserve is, or null. The
+/** The account's supplies that back its debt. `notCollateral`: the lowercased
+ *  supplies that back none (lib/aave-v3/collateral-split.ts); the health
+ *  factor counts none of them, so no liquidation figure may. */
+const collateralOf = (view: AaveV3PositionView, notCollateral: ReadonlySet<string>) =>
+  view.supplies.filter((r) => r.amount > 0 && !notCollateral.has(r.address.toLowerCase()));
+
+/** The one token every collateral and every borrowed reserve is, or null. The
  *  rule behind `AaveV3LiquidationRead.sameAsset`, over the view's amounts. */
-export function aaveV3SameAssetOfView(view: AaveV3PositionView): { symbol: string; address: string } | null {
-  const s = view.supplies.filter((r) => r.amount > 0);
+export function aaveV3SameAssetOfView(
+  view: AaveV3PositionView,
+  notCollateral: ReadonlySet<string>,
+): { symbol: string; address: string } | null {
+  const s = collateralOf(view, notCollateral);
   const d = view.borrows.filter((r) => r.amount > 0);
   if (s.length !== 1 || d.length !== 1) return null;
   if (s[0].address.toLowerCase() !== d[0].address.toLowerCase()) return null;
   return { symbol: s[0].symbol, address: s[0].address.toLowerCase() };
 }
 
-/** The share of the oracle-priced collateral one supplied reserve must carry
+/** The share of the oracle-priced collateral one reserve must carry
  *  to anchor a single-asset liquidation price. */
 export const AAVE_V3_SINGLE_COLLATERAL_SHARE = 0.995;
 
-/** The supplied reserve that anchors a single-asset liquidation price: the
+/** The collateral reserve that anchors a single-asset liquidation price: the
  *  one carrying at least AAVE_V3_SINGLE_COLLATERAL_SHARE of the priced
- *  collateral. `undefined` while a supplied reserve has no oracle price (the
+ *  collateral. `undefined` while a collateral reserve has no oracle price (the
  *  rule cannot run), null where no reserve carries that share. */
 export function aaveV3SingleCollateral(
   view: AaveV3PositionView,
+  notCollateral: ReadonlySet<string>,
 ): { reserve: AaveV3PositionView["supplies"][number]; price: number } | null | undefined {
   const prices = view.priceByAddress;
-  const priced = view.supplies
-    .filter((r) => r.amount > 0)
-    .map((r) => {
-      const p = prices?.[r.address.toLowerCase()];
-      return { r, price: typeof p === "number" && p > 0 ? p : null };
-    });
+  const priced = collateralOf(view, notCollateral).map((r) => {
+    const p = prices?.[r.address.toLowerCase()];
+    return { r, price: typeof p === "number" && p > 0 ? p : null };
+  });
   if (priced.length === 0 || priced.some((p) => p.price == null)) return undefined;
   const valued = priced.map((p) => ({ r: p.r, price: p.price as number, usd: (p.price as number) * p.r.amount }));
   const total = valued.reduce((s, p) => s + p.usd, 0);
@@ -650,12 +658,19 @@ export function aaveV3SingleCollateral(
   return total > 0 && top.usd / total >= AAVE_V3_SINGLE_COLLATERAL_SHARE ? { reserve: top.r, price: top.price } : null;
 }
 
-export function aaveV3LiquidationRead(view: AaveV3PositionView): AaveV3LiquidationRead {
+/** `notCollateral` null: the split was not read, so no price is stated. The
+ *  drop is the health factor's alone and needs no split. */
+export function aaveV3LiquidationRead(
+  view: AaveV3PositionView,
+  notCollateral: ReadonlySet<string> | null,
+): AaveV3LiquidationRead {
   const hf = view.healthFactor;
   if (hf == null || hf <= 1 || hf >= 100) return { dropPct: null, single: null, sameAsset: null };
-  const same = aaveV3SameAssetOfView(view);
+  const dropPct = (1 - 1 / hf) * 100;
+  if (!notCollateral) return { dropPct, single: null, sameAsset: null };
+  const same = aaveV3SameAssetOfView(view, notCollateral);
   if (same) return { dropPct: null, single: null, sameAsset: { symbol: same.symbol } };
-  const top = aaveV3SingleCollateral(view);
+  const top = aaveV3SingleCollateral(view, notCollateral);
   // The price and the factor as the receipt shows them, so its rows rebuild it.
   const single: AaveV3LiquidationRead["single"] = top
     ? {
@@ -665,7 +680,7 @@ export function aaveV3LiquidationRead(view: AaveV3PositionView): AaveV3Liquidati
         liqPrice: shownPrice(top.price) / shownHf(hf),
       }
     : null;
-  return { dropPct: (1 - 1 / hf) * 100, single, sameAsset: null };
+  return { dropPct, single, sameAsset: null };
 }
 
 /** Position-card stat captions (the V4 spoke-card grammar, computed with this
