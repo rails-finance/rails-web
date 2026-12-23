@@ -70,6 +70,7 @@ export function AaveV3FirstView({
       protocol={{ icon: "aave-v3", name: PROTOCOL }}
       chain={chain}
       figures={FIGURES}
+      liquidated={card.v.status === "liquidated"}
       {...rest}
     />
   );
