@@ -4,8 +4,8 @@
 // slot builder for the shared position card (rails-ops TO-DO-position-card
 // 322): `fluidCardSlots` turns the position's view and the page's live
 // resolver read into one `PositionCardSlots` object, and `PositionCard`
-// (components/shared/position-card.tsx) draws it on the position page and in
-// the listing row.
+// (components/shared/position-card.tsx) draws it in a wallet's listing row. The
+// position page's overview reads the same slots (fluid-first-view.tsx).
 //
 // A Fluid position is a factory-minted ERC721 living in ONE vault (one
 // collateral/debt pair), so the card carries two figures — and TWO
@@ -21,10 +21,8 @@
 import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import type { ReactNode } from "react";
 import {
   PositionCard,
-  type PositionCardExports,
   type PositionCardHead,
   type PositionCardSlots,
   type PositionCardStatus,
@@ -52,7 +50,6 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { AmountText } from "@/components/shared/amount-text";
 import { TokenFigure } from "@/components/shared/token-figure";
-import { FluidMenuRows } from "./fluid-menu-rows";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 
 export interface FluidPositionView {
@@ -202,7 +199,7 @@ function sigmaRow(
 
 export interface FluidPositionCardProps {
   v: FluidPositionView;
-  /** `detail` on the position page (receipts, panel, (i)); `listing` in a row. */
+  /** `detail` for the position page's overview (receipts, panel); `listing` in a row. */
   surface?: "detail" | "listing";
   /** The page's live resolver read — upgrades the leg figures from the
    *  worker's stamped overlay to the head-block settled state, and brings the
@@ -210,22 +207,16 @@ export interface FluidPositionCardProps {
   chain?: FluidPositionChainResponse | null;
   /** The live read is still out: the Position ratio head waits for it. */
   chainPending?: boolean;
-  /** The card's Explanation section (narration describing the position NOW). */
-  explanation?: ReactNode;
-  /** The ⋮'s export shapes (`fluidExports`). */
-  exports?: PositionCardExports | null;
 }
 
 /** Fluid's slots for the shared position card: the headlines, the panel, the
- *  tag, the ⋮ and the counters, from the position's view and the page's live
+ *  tag and the counters, from the position's view and the page's live
  *  resolver read. */
 export function fluidCardSlots({
   v,
   surface = "listing",
   chain = null,
   chainPending = false,
-  explanation,
-  exports,
 }: FluidPositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
   const pairText = fluidPairText(v, chain);
@@ -309,13 +300,13 @@ export function fluidCardSlots({
       surface: "detail",
       heads,
       outcome,
-      explainer: { body: explanation ?? null },
+      explainer: { body: null },
       learnMore: fluidPositionContent({
         status: "closed",
         wasLiquidated: v.wasLiquidated,
         peakBasis: v.peakBasis,
       }),
-      menu: fluidMenu(v, exports),
+      menu: null,
     };
   }
 
@@ -447,17 +438,9 @@ export function fluidCardSlots({
     surface: "detail",
     heads,
     panel: [left, right],
-    explainer: { body: explanation ?? null },
+    explainer: { body: null },
     learnMore: fluidPositionContent({ status: "open", hasDebt }),
-    menu: fluidMenu(v, exports),
-  };
-}
-
-/** The ⋮: the NFT with a copy, the link to this page, then the export shapes. */
-function fluidMenu(v: FluidPositionView, exports?: PositionCardExports | null) {
-  return {
-    leading: () => <FluidMenuRows nftId={v.nftId} pagePath={`/ethereum/fluid/${v.nftId}`} />,
-    exports: exports ?? undefined,
+    menu: null,
   };
 }
 
