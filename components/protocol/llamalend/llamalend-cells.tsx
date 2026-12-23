@@ -121,7 +121,9 @@ function buildLlamalendLiqForensics(
   const cleared = ctx.debtDelta != null ? Math.abs(Number(ctx.debtDelta)) : NaN;
   if (!Number.isFinite(cleared) || cleared <= 0) return undefined;
 
-  const collSeized = ctx.collateralDelta != null ? Math.abs(Number(ctx.collateralDelta)) : 0;
+  // The premium weighs both legs: a row missing one states none.
+  if (ctx.collateralDelta == null || ctx.convertedTaken == null) return undefined;
+  const collSeized = Math.abs(Number(ctx.collateralDelta));
   const converted = convertedTakenOf(ctx);
   if (collSeized <= 0 && converted <= 0) return undefined;
   // The collateral leg can only be valued with the block's own price.

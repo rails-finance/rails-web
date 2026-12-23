@@ -279,9 +279,7 @@ export function llamalendSheet({
         label: WORDS.converted(b),
         amount: borAmt(
           signedText(convMove, formatNumber(Math.abs(convMove))).replace(/^\+/, ""),
-          convTaken > 0
-            ? liquidationConvertedProv(b, coords, ctx.raw?.convertedTaken)
-            : stateChangeProv(`${b} converted`, coords),
+          convTaken > 0 ? liquidationConvertedProv(b, coords, ctx) : stateChangeProv(`${b} converted`, coords),
           `${convMove < 0 ? "−" : "+"}${exactOf(Math.abs(convMove))}`,
         ),
         usd: usdMarket ? cellOf(usdOf(`The converted ${b} this transaction moved`, [crv(convMove)])) : undefined,

@@ -9,15 +9,15 @@
 // A third-party hard liquidation is critical-toned on the spine and never
 // renders a token-flow chip that reads like a send — a taking is not
 // something the borrower did. A SELF-liquidation (liquidator == borrower) is
-// the user's own close from soft-liquidation and flows normally.
+// the user's own close from soft-liquidation: its legs are what the wallet
+// received and what was paid in beside the converted token.
 
-import type { RailStrandSide } from "@/lib/shared/rail-map/types";
 import type { BaseActivityEvent, LlamalendContext } from "@/lib/shared/types/event-shape";
 import { useMemo } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { ownerPaidGas } from "@/components/shared/event-price-row";
 import { LlamalendLedgerProvider } from "./llamalend-ledger";
-import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
+import type { SpineColumnProps, SpineTokenRow, SpineWarningLeg } from "@/components/shared/spine-column";
 import { LLAMALEND_HEAD_WORDS, llamalendT1Caption, llamalendT1Words } from "@/lib/llamalend/head-words";
 
 import { type LlamalendCoords } from "@/lib/llamalend/event-provenance";
@@ -29,6 +29,7 @@ import { LlamalendEventExplainer, llamalendLearnMoreContent } from "./llamalend-
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import {
   convertedTakenOf,
+  llamalendSpineLegs,
   type LlamalendLoanMark,
   type LlamalendNextRow,
   type LlamalendPreviousStated,
@@ -77,8 +78,9 @@ export function LlamalendEventCard({
     user: event.wallet,
   };
 
-  // Spine tokens: the event's own moved amounts. direction "right" = toward
-  // the protocol (collateral in / repay), "left" = toward the wallet (collateral out / borrow).
+  // Spine tokens: what moved between the wallet and the position
+  // (llamalendSpineLegs). direction "right" = into the position, "left" = out
+  // to the wallet.
   //
   // Each row also carries the token's contract, taken from the event's flows,
   // which is what the icon chip actually needs — with only a symbol it falls
@@ -86,31 +88,21 @@ export function LlamalendEventCard({
   // LlamaLend's markets are created per collateral and its long tail runs well
   // past anything that table names, so this is where the letters were. The
   // helper stays silent unless exactly one flow claims the symbol.
-  const tokens: {
-    symbol: string;
-    address?: string;
-    direction: "left" | "right";
-    value: number;
-    side: RailStrandSide;
-  }[] = [];
+  const tokens: SpineTokenRow[] = llamalendSpineLegs(ctx).map((leg) => {
+    const symbol = leg.token === "collateral" ? ctx.collateralSymbol : ctx.borrowedSymbol;
+    // Converted token came out of the bands, the collateral's side.
+    const fromBands = ctx.eventType === "liquidation" && leg.to === "wallet";
+    return {
+      symbol,
+      address: soleFlowAddress(event.flows, symbol),
+      direction: leg.to === "position" ? "right" : "left",
+      value: leg.value,
+      side: leg.token === "collateral" || fromBands ? "collateral" : "debt",
+      ...(leg.verb ? { verb: leg.verb } : {}),
+    };
+  });
   const coll = Number(ctx.collateralDelta ?? "0") || 0;
   const debt = Number(ctx.debtDelta ?? "0") || 0;
-  if (coll !== 0)
-    tokens.push({
-      symbol: ctx.collateralSymbol,
-      address: soleFlowAddress(event.flows, ctx.collateralSymbol),
-      direction: coll > 0 ? "right" : "left",
-      value: Math.abs(coll),
-      side: "collateral",
-    });
-  if (debt !== 0)
-    tokens.push({
-      symbol: ctx.borrowedSymbol,
-      address: soleFlowAddress(event.flows, ctx.borrowedSymbol),
-      direction: debt > 0 ? "left" : "right",
-      value: Math.abs(debt),
-      side: "debt",
-    });
 
   // A third party's liquidation: the warning node's flank carries the legs,
   // the collateral taken below the converted borrowed token and the debt
@@ -150,7 +142,13 @@ export function LlamalendEventCard({
         warningLegs: warningLegs.length > 0 ? warningLegs : undefined,
         isLast: !!isLast,
       }
-    : { tokens: tokens.length > 0 ? tokens : undefined, isLast: !!isLast };
+    : {
+        tokens: tokens.length > 0 ? tokens : undefined,
+        // Debt cleared with nothing to draw to or from the wallet: "no
+        // change" would deny it.
+        icon: tokens.length === 0 && ctx.eventType === "liquidation" ? "dead-end" : undefined,
+        isLast: !!isLast,
+      };
 
   const head = useLlamalendHeadSpec({
     ctx,
