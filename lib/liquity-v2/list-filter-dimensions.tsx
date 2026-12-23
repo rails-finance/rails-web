@@ -63,7 +63,7 @@ const LIQUITY_V2_SIZE_TOP = 25_000_000;
 /** The Size panel's unit and price line. */
 const LIQUITY_V2_SIZE_NOTE = "Debt in BOLD; collateral at the Liquity oracle's latest read.";
 
-/** Backend caps `limit` at 1000; 20 keeps the page light and the grid familiar. */
+/** The server caps `limit` at 1000. */
 export const LIQUITY_V2_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The collateral tokens the directory exposes as a facet. */

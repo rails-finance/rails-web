@@ -145,11 +145,14 @@ export async function readPolarisPositionsFromBackend(
     return { response: res, raw: res.ok ? ((await res.json()) as PositionsRawResponse) : null };
   }, signal);
   if (!raw) return { ok: false, status: response.status, statusText: response.statusText };
+  const usd = buildPolarisUsdValuation(raw.usd);
+  const rows = buildPolarisPositionRows(raw.rows);
+  const blockOf = new Map(usd?.prices.map((p) => [p.market, p.block]));
   return {
     ok: true,
     upstream: response,
     result: {
-      data: buildPolarisPositionRows(raw.rows),
+      data: usd ? rows.map((r) => ({ ...r, priceBlock: blockOf.get(r.market) ?? null })) : rows,
       pagination: {
         total: raw.total,
         limit: raw.limit,
@@ -157,7 +160,7 @@ export async function readPolarisPositionsFromBackend(
         ...(raw.passedOn != null ? { passedOn: raw.passedOn } : {}),
       },
       markets: buildPolarisMarketBooks(raw.markets),
-      ...(raw.usd ? { usd: buildPolarisUsdValuation(raw.usd) } : {}),
+      ...(usd ? { usd } : {}),
     },
   };
 }

@@ -578,25 +578,19 @@ if (wants("Liquity V2")) {
 // The "Liquidated before" facet (`history=liquidated`) is a server no-op today
 // and a separate card covers it — nothing here asserts on it.
 if (wants("Polaris")) {
-  // :not([data-holder-strip] a) — the holder strip a wallet search draws above
-  // the cards links to the CDP nearest its floor, and that link is not a row.
-  const ROWS =
-    'a[href^="/sepolia/polaris/usdp/"]:not([data-holder-strip] a), a[href^="/sepolia/polaris/goldp/"]:not([data-holder-strip] a)';
-  const PER_PAGE = 20;
+  const ROWS = "tr[data-position-row]";
+  const PER_PAGE = 50;
   const label = (s) => `Polaris ${s}`;
-  const ENDED_PILLS = new Set(["CLOSED"]);
-  const POLARIS_PILLS = new Set(["OPEN", "CLOSED"]);
+  const ENDED_PILLS = new Set(["CLOSED", "LIQUIDATED"]);
+  const POLARIS_PILLS = new Set(["OPEN", "CLOSED", "LIQUIDATED"]);
 
-  /** Every row's href + its rendered text, for the outcome-word reads.
-   *  `innerText` (not textContent) — the card's columns are adjacent elements
-   *  with no whitespace between them, so textContent reads "OutcomeLiquidated"
-   *  as one word. */
+  /** Every row's href + its rendered text, for the outcome-word reads. */
   const readRows = (page) =>
     page.evaluate(
       (sel) =>
-        [...document.querySelectorAll(sel)].map((a) => ({
-          href: a.getAttribute("href"),
-          text: (a.innerText ?? "").replace(/\s+/g, " ").trim(),
+        [...document.querySelectorAll(sel)].map((tr) => ({
+          href: tr.querySelector("a[data-row-link]")?.getAttribute("href"),
+          text: (tr.innerText ?? "").replace(/\s+/g, " ").trim(),
         })),
       ROWS,
     );
@@ -730,9 +724,7 @@ if (wants("Polaris")) {
     const liq = liqHolder.ended.filter((r) => r.status === "liquidated");
     const page = await openListing(context, `${BASE}/sepolia/polaris?q=${liqHolder.addr}`);
     const rows = await readRows(page);
-    // The status dot on every ended card reads Closed; the Outcome column carries the
-    // actual word, which is where a liquidation is named.
-    const named = rows.filter((r) => /Outcome\s+Liquidated\b/.test(r.text)).length;
+    const named = rows.filter((r) => /\bLiquidated\b/.test(r.text)).length;
     info(
       label("fixtures"),
       `liquidated holder ${liqHolder.addr} holds ${liqHolder.total} position(s), ${liq.length} liquidated`,

@@ -64,6 +64,8 @@ export interface PolarisPositionSummary {
    *  price indexed, absent unless `withUsd` or a USD bound or sort was asked. */
   collUsd?: number | null;
   debtUsd?: number | null;
+  /** The block that price was read at. */
+  priceBlock?: number | null;
   /** Lifetime maxima over the ledger — a terminal card's headline. */
   peakColl: number;
   peakDebt: number;

@@ -13,7 +13,7 @@ const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ s
 export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
   caption: "Liquity V2 Troves",
   owner: (t) => t.owner ?? t.lastOwner,
-  tags: (t) => [t.collateralType, listingTagId(t.id), t.formerHold && MOVED_ON],
+  tags: (t) => [t.formerHold ? MOVED_ON : t.collateralType, listingTagId(t.id)],
   sides: [
     {
       label: CARD_VOCAB.collateral,

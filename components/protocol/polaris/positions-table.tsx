@@ -10,10 +10,13 @@ import { MOVED_ON, NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/sha
 const held = (token: { symbol: string; address: string }, amount: number): HeldAsset[] =>
   amount > 0 ? [{ symbol: token.symbol, address: token.address, amount }] : [];
 
+const priceTitle = (p: PolarisPositionSummary) =>
+  `At the Polaris oracle's price at block ${p.priceBlock?.toLocaleString("en-US")}, as last stored.`;
+
 export const POLARIS_POSITIONS_TABLE: PositionsTableParts<PolarisPositionSummary> = {
   caption: "Polaris positions",
   owner: (p) => p.owner || null,
-  tags: (p) => [p.stableSymbol, `ID ${p.cdpId}`, p.formerHold && MOVED_ON],
+  tags: (p) => [p.formerHold ? MOVED_ON : p.stableSymbol, `ID ${p.cdpId}`],
   sides: [
     {
       label: CARD_VOCAB.collateral,
@@ -22,7 +25,7 @@ export const POLARIS_POSITIONS_TABLE: PositionsTableParts<PolarisPositionSummary
       held: (p) => held(PETH, p.coll),
       value: {
         of: (p) => p.collUsd ?? null,
-        title: "At the Polaris oracle's price, as last stored.",
+        title: priceTitle,
         missing: "No stored price for this market.",
       },
       peak: { label: CARD_VOCAB.peakCollateral, held: (p) => held(PETH, p.peakColl) },
@@ -34,7 +37,7 @@ export const POLARIS_POSITIONS_TABLE: PositionsTableParts<PolarisPositionSummary
       held: (p) => held(POLARIS_MARKET_CONFIG[p.market].stable, p.debt),
       value: {
         of: (p) => p.debtUsd ?? null,
-        title: "At the Polaris oracle's price, as last stored.",
+        title: priceTitle,
         missing: "No stored price for this market.",
       },
       peak: { label: CARD_VOCAB.peakDebt, held: (p) => held(POLARIS_MARKET_CONFIG[p.market].stable, p.peakDebt) },
