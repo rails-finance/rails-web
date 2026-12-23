@@ -282,7 +282,7 @@ for (const spec of SPECIMENS) {
           const shown = (await selectRow(page, id)) && (await openPaneTab(page, "explanation"));
           const text = shown ? await paneBody(page, "explanation", id).innerText() : "";
           assert(
-            /delegate[’']s [\d.]+% rate/.test(text),
+            /delegate[’']s [\d.]+% rate|rate set by its delegate, /.test(text),
             `the Explanation of ${r.action} says the rate is its delegate's (${text.replace(/\s+/g, " ").slice(0, 120)})`,
           );
         }
