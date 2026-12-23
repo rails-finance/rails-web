@@ -2,9 +2,9 @@
 // `?fixture=<name>` reads scripts/fixtures/liquity-fork-trove-page/<fork>-<name>.json
 // in place of the tail's backend reads and the branch's live read, on a Vercel
 // preview and in local dev only (`railFixturesAllowed`); any other deployment,
-// or a name not listed, reads the backend. A file holds the page's own shapes:
+// or a name not listed, reads the backend. A file holds the page's shapes:
 // the Trove's row, its events, the live read, and the Trove they are for.
-// scripts/fixtures/liquity-fork-trove-page/build.mjs makes the files.
+// scripts/fixtures/liquity-fork-trove-page/build.ts makes the files.
 
 import path from "node:path";
 import { railFixturesAllowed } from "../shared/rail-map/fixture";

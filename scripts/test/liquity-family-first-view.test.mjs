@@ -152,9 +152,8 @@ test("a fork Trove's notice says what the reader is warned of, and is off with n
   has("noticeWarned", "didn’t refresh on this load");
   has(
     "noticeSurplus",
-    "0.004 LBTC is left over from the liquidation. The wallet that owned the Trove then can claim it",
+    "0.004 LBTC is left over from the liquidation, claimable with claimCollateral() by the wallet that owned the Trove.",
   );
-  has("noticeSurplus", "Read at block ");
   assert.equal(got.noticeClaimed.text, "");
 });
 

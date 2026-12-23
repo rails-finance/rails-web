@@ -177,7 +177,7 @@
 //   ONLY=rewind               the rewind run alone (below)
 //
 // ── THE REWIND RUN (ui-jobs 305) ───────────────────────────────────────────
-//   On an open Basedollar Trove, the cut the Lifetime flows chart puts on
+//   On an open Compound V3 account, the cut the Lifetime flows chart puts on
 //   the timeline through the toolbar's sync button beside Display
 //   (`[data-flow-sync]`; locked, `[data-flow-follow="on"]`, stored as
 //   `followChart` in timeline-display-v3):
@@ -242,7 +242,7 @@ import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { drawsPane, paneEndNumbers, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { shownRoute, shownChain, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -1168,12 +1168,9 @@ const selected = FIXTURES.filter((f) => !ONLY || ONLY.has(f.id));
 const paused = selected.filter((f) => !onShownChain(f));
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.id).join(", ")})`));
-/** An open Trove on a page with "Sync to chart", which no page with a pane draws. */
-const REWIND_PATH =
-  "/base/basedollar/cbeth/68469010491365517650601323854262902343759121653681014133081846278487342428277";
-const asksRewind = !ONLY || ONLY.has("rewind");
-const runsRewind = asksRewind && shownRoute(REWIND_PATH);
-if (asksRewind && !runsRewind) notChecked('"Sync to chart": the timeline rewound to the chart\'s day (R)');
+/** An open position on a page with "Sync to chart", which no page with a pane draws. */
+const REWIND_PATH = "/ethereum/compound-v3/usdc/0x8279b19fbd91a651d811d233c2de8562d6ed30a7";
+const runsRewind = !ONLY || ONLY.has("rewind");
 if (selected.length === paused.length && !runsRewind) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
   process.exit(2);
@@ -1959,4 +1956,4 @@ for (const follow of runsRewind ? [false, true] : []) {
 
 await browser.close();
 console.log(`${passes}/${passes + failures} checks passed`);
-process.exit(failures ? 1 : passExit(passes));
+process.exit(failures ? 1 : 0);

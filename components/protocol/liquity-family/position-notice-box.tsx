@@ -15,6 +15,7 @@ export function PositionNoticeBox({ said }: { said: ReactNode[] }) {
     <ProvReceiptsScope registry={registry} bounds={false}>
       <div
         className="notice-caution flex items-start gap-2 p-3 text-sm leading-relaxed text-caution-700 dark:text-caution-400"
+        data-anatomy="Z1.1"
         data-trove-position-notice=""
       >
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

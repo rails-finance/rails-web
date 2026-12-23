@@ -73,7 +73,7 @@ const SPECIMENS = [
   },
 ];
 
-// The hand-over itself. A manager's later rate change reads "Adjusted rate" and
+// The hand-over. A manager's later rate change reads "Adjusted rate" and
 // a removal "Ended delegation" (lib/shared/liquity-fork-head-words.ts).
 const JOIN = "openTroveAndJoinBatch";
 const HAND_OVER = "setInterestBatchManager";
@@ -222,7 +222,7 @@ for (const spec of SPECIMENS) {
     continue;
   }
 
-  // What SHOULD render, straight off the API rows.
+  // What SHOULD render, from the API rows.
   const expected = rows.filter((r) => r.batch_manager && (r.action === JOIN || r.action === HAND_OVER));
   const handed = expected.filter((r) => r.action === HAND_OVER);
   const unmanaged = new Set(rows.filter((r) => !r.batch_manager).map(eventId));

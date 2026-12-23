@@ -10,7 +10,7 @@
 // no position card, the card menu opened from the position heading's ⋯; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. A Basedollar Trove, whose cards open in place: the Lifetime flows
+// chevron. A Compound V3 account, whose cards open in place: the Lifetime flows
 // header's chevron after its heading, no ⋮; the first card's chevron in the
 // row's tools, the number in the number column; the opened card's
 // Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
@@ -55,9 +55,10 @@ const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
 /** The older page, kept behind the parameter: no timeline and no pane. */
 const TROVE_FIRST = `${TROVE}?view=first`;
-/** Cards that open in place, a run of redemptions among them. A Trove on a
- *  paused chain (PAUSED_CHAINS) serves the paused page, so its sections are
- *  skipped. */
+/** Cards that open in place. These sections are deleted with the last family that has them. */
+const COMPOUND = "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c";
+/** A Trove whose cards open in place, a run of redemptions among them. On a
+ *  paused chain (PAUSED_CHAINS) it serves the paused page. */
 const BASEDOLLAR =
   "/base/basedollar/wstETH/35503968854505941585891917177059866138830265432583817156640567483056892500874";
 const EBISU = "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638";
@@ -76,11 +77,8 @@ function check(name, ok, detail = "") {
   return ok;
 }
 
-// Deleted with the last family whose cards open in place.
 if (!shownRoute(BASEDOLLAR))
-  notChecked(
-    "cards that open in place: the Lifetime flows header (2a to 2c), the card's chevron, ⋮, number and tabs (2d to 2j), its head's words (5a to 5e) and when its tools show (5o to 5r)",
-  );
+  notChecked("a fork's cards opened in place: the head's words (5a, 5c, 5d, 5e) and a redemption's (5b, 5b2)");
 
 const browser = await chromium.launch();
 
@@ -235,9 +233,9 @@ const headerLayout = (card) =>
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. Basedollar: Lifetime flows and the first card, 1280 ──────────
-if (shownRoute(BASEDOLLAR)) {
-  const { ctx, page, errors } = await open(1280, BASEDOLLAR);
+// ── 2. Compound V3: Lifetime flows and the first card, 1280 ──────────
+{
+  const { ctx, page, errors } = await open(1280, COMPOUND);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -778,8 +776,8 @@ for (const [name, path, strict] of [
 // 5e. The reveal: a timeline row's tools show while the row is hovered and
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
-if (shownRoute(BASEDOLLAR)) {
-  const { ctx, page, errors } = await open(1280, BASEDOLLAR);
+{
+  const { ctx, page, errors } = await open(1280, COMPOUND);
   await waitHeads(page);
   const { card } = await firstCard(page);
   await card.scrollIntoViewIfNeeded();

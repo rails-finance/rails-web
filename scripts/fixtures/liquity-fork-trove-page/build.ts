@@ -1,8 +1,8 @@
 // Makes the fork Trove pages' fixtures (lib/liquity-fork/trove-page-fixture.ts)
 // from the one recorded Ebisu Trove the verifiers hold
-// (scripts/verify/fixtures/liquity-flows-ebisu-redist.json). `closed` is that
-// Trove; the others are made up from its rows, under a made-up ID and owner:
-// `sample` is its history part way, still open; Asymmetry's are the same rows
+// (scripts/verify/fixtures/liquity-flows-ebisu-redist.json). Each is made
+// up from its rows, under a made-up ID and owner: `closed` is the whole
+// history; `sample` is part of it, still open; Asymmetry's are the same rows
 // as a tBTC Trove, at a twentieth of the collateral and twenty times the
 // price; `dormant` is a later part, below the minimum debt, on a branch under
 // its critical ratio at a price that did not refresh. Reads nothing live.
@@ -143,7 +143,7 @@ function make(s: Spec) {
 const MADE_UP = (n: number) => `5000000000000000000000000000000000000000000000000000000000000000000000000000${n}`;
 const weeth = { fork: "ebisu", symbol: "weETH", key: "weeth", mcr: 1.2 } as const;
 const tbtc = { fork: "asymmetry", symbol: "tBTC", key: "tbtc", mcr: 1.2, scale: 20 } as const;
-make({ ...weeth, file: "ebisu-closed", troveId: recorded.troveId, take: recorded.rows.length });
+make({ ...weeth, file: "ebisu-closed", troveId: MADE_UP(4), take: recorded.rows.length });
 make({ ...weeth, file: "ebisu-sample", troveId: MADE_UP(1), take: 13 });
 make({
   ...tbtc,

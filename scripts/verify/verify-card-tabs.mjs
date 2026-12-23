@@ -43,7 +43,7 @@ import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
-import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
 
 const SUBJECTS = [
   {
@@ -104,7 +104,8 @@ function check(name, ok, detail = "") {
 
 // A subject on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
 const shown = (s) => shownRoute(s.path);
-for (const s of SUBJECTS.filter((s) => !shown(s))) console.log(pausedReason(`skipped ${s.name}`));
+for (const s of SUBJECTS.filter((s) => !shown(s)))
+  notChecked(`${s.name}: a fork's card opened in place (a, c, e, f, g, h) and its event page (d)`);
 
 const browser = await chromium.launch();
 
@@ -563,4 +564,4 @@ if (checked === 0) {
   console.log("CRASH — zero checks ran");
   process.exit(2);
 }
-process.exit(failures ? 1 : 0);
+process.exit(failures ? 1 : passExit(checked));

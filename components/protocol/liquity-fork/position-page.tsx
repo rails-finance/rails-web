@@ -94,7 +94,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
   const symbol = view?.collateralType ?? collateralType;
   const closed = view != null && view.status !== "open";
 
-  // The branch's own oracle price, from the live read or the listing's, with
+  // The branch's oracle price, from the live read or the listing's, with
   // its receipt; the stable stands at its $1 redemption face.
   const live = chain?.priceUsd != null && chain.priceUsd > 0 ? chain : null;
   const price = live?.priceUsd ?? view?.priceUsd ?? null;
