@@ -43,7 +43,7 @@ export interface LendingPageServed
 export interface LendingPositionPageProps
   extends LendingPageServed,
     Omit<PositionTimeline, keyof LendingPageServed | "liveWindow" | "loadOlder">,
-    Pick<PositionParts, "focus"> {
+    Pick<PositionParts, "focus" | "figureTabs"> {
   /** What the position's state means for its holder now; null where the family
    *  states nothing. */
   positionNotice: ReactNode;
@@ -61,6 +61,7 @@ export function LendingPositionPage({
   flows,
   focus,
   around = null,
+  figureTabs,
   ...family
 }: LendingPositionPageProps) {
   const timeline: PositionTimeline = {
@@ -78,6 +79,7 @@ export function LendingPositionPage({
       map={{ off: "The position's map is not drawn on this page yet.", standard: "S280" }}
       activity={{ none: "Nothing the whole market does has a tab for this family.", standard: "S87" }}
       timeline={timeline}
+      figureTabs={figureTabs}
       around={around}
       focus={focus}
     />

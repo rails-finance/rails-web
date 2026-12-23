@@ -43,6 +43,8 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { useFlowFocus, useFlowMark } from "@/components/shared/flow-focus-context";
 import { ChangeSwapValue, type SwapFigure } from "@/components/shared/change-swap-value";
 import { ListChevronsIcon } from "@/components/shared/list-chevrons-icon";
+import { useFigureTab } from "@/components/shared/event-pane";
+import { NO_PART } from "@/lib/shared/figure-tabs";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
@@ -575,13 +577,19 @@ function Footnote({ n }: { n: SheetFootnote }) {
  *  (the first as a side the event moved: a row and the total; the rest the
  *  total alone) and its Risk and Limits pair, each line at the loaded line's
  *  height with a bar where its figure will stand, so the swap moves nothing. */
-export function SheetSkeleton({ sides = 2, panels = 2 }: { sides?: number; panels?: number }) {
+export function SheetSkeleton({ sides: allSides = 2, panels: allPanels = 2 }: { sides?: number; panels?: number }) {
+  const tab = useFigureTab();
+  const part = tab === "overview" ? null : tab;
+  const sides = part ? (part === "risk" ? 0 : 1) : allSides;
+  const panels = part && part !== "risk" ? 0 : allPanels;
   const bar = (w: string) => <SkeletonBar width={w} wait={false} />;
   return (
     <div className="skel-wait px-5 py-2" aria-busy="true" data-sheet-skeleton="">
-      <div className="mb-2 flex justify-end">
-        <span className="block size-7 rounded-md bg-sunken" />
-      </div>
+      {!tab && (
+        <div className="mb-2 flex justify-end">
+          <span className="block size-7 rounded-md bg-sunken" />
+        </div>
+      )}
       <div className="@container flex flex-col gap-2.5">
         {Array.from({ length: sides }, (_, i) => (
           <div key={i} className="rounded-xl bg-[var(--event-cell,var(--background))] px-4 pb-2 pt-3 text-sm">
@@ -627,6 +635,8 @@ export const SheetSwitchSlotContext = createContext<HTMLElement | null | undefin
 /** The sheet, drawn from the `sheet` slot. `breakdown`: the breakdown stands
  *  with no switch (an event's page); else the card's switch, off at first,
  *  shows it, drawn in `SheetSwitchSlotContext`'s slot where one is provided.
+ *  Under a tab of Figures (`useFigureTab`) there is no switch: Overview draws
+ *  the sheet closed, and a part's tab that part with its breakdown.
  *  `data` marks the sheet (the state of the read its figures come from). */
 export function EventSheetView({
   sheet,
@@ -640,8 +650,14 @@ export function EventSheetView({
   const [col, setCol] = useState<Col>("usd");
   const [shown, setShown] = useState(false);
   const slot = useContext(SheetSwitchSlotContext);
-  const on = breakdown || shown;
-  const switchButton = !breakdown && (
+  const tab = useFigureTab();
+  const part = tab === "overview" ? null : tab;
+  const on = breakdown || shown || part != null;
+  const sides = part ? sheet.sides.filter((s) => s.side === part) : sheet.sides;
+  const panels = !part ? sheet.panels : part === "risk" ? sheet.panels.filter((p) => p.panel !== "to-date") : [];
+  // The rows behind a swap go with the sides it moved.
+  const notes = on && (!part || sides.some((s) => s.rows.length > 0)) ? sheet.breakdownNotes : null;
+  const switchButton = !breakdown && !tab && (
     <button
       type="button"
       aria-label={shown ? WORDS.hide : WORDS.show}
@@ -658,17 +674,18 @@ export function EventSheetView({
   );
   // A strip over the sheet holds the switch; the controls line keeps the lead
   // and the phone's column toggle.
-  const switchOut = slot !== undefined;
+  const switchOut = slot !== undefined || tab != null;
+  const lead = part ? null : sheet.lead;
   return (
     <div className="px-5 py-2" data-sheet="" data-sheet-breakdown={on ? "on" : "off"} {...data}>
       {switchOut && slot && switchButton && createPortal(switchButton, slot)}
       <div
-        className={`mb-2 flex items-center justify-end gap-3 ${(breakdown || switchOut) && !sheet.lead ? "sm:hidden" : ""}`}
+        className={`mb-2 flex items-center justify-end gap-3 ${part === "risk" ? "hidden" : (breakdown || switchOut) && !lead ? "sm:hidden" : ""}`}
         data-sheet-controls=""
       >
-        {sheet.lead && (
+        {lead && (
           <div className="mr-auto min-w-0" data-sheet-lead="">
-            {sheet.lead}
+            {lead}
           </div>
         )}
         <div
@@ -695,28 +712,33 @@ export function EventSheetView({
         {!switchOut && switchButton}
       </div>
       <div className="@container flex flex-col gap-2.5">
-        {sheet.sides.map((s) => (
+        {part && sides.length + panels.length === 0 && (
+          <p className="py-6 text-sm text-rb-500" data-sheet-none="">
+            {NO_PART[part]}
+          </p>
+        )}
+        {sides.map((s) => (
           <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} />
         ))}
-        {sheet.panels.length > 0 && (
+        {panels.length > 0 && (
           <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
-            {sheet.panels.map((p) => (
+            {panels.map((p) => (
               <StatPanel key={p.panel} p={p} breakdown={on} />
             ))}
           </div>
         )}
       </div>
-      {on && sheet.breakdownNotes && (
+      {notes && (
         <div className="-mx-5 pt-2" data-sheet-layer="notes">
-          {sheet.breakdownNotes}
+          {notes}
         </div>
       )}
-      {sheet.note && (
+      {!part && sheet.note && (
         <p className="px-4 pt-2.5 text-xs leading-relaxed text-rb-500" data-sheet-note="note">
           {sheet.note}
         </p>
       )}
-      {(sheet.footnotes?.length ?? 0) > 0 && (
+      {!part && (sheet.footnotes?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1 pt-2.5">
           {sheet.footnotes!.map((n) => (
             <Footnote key={n.key} n={n} />
