@@ -221,7 +221,11 @@ export default function TroveView({
   const queueAsked = menuOpened && troveData?.status === "open";
   const openMenu = useCallback(() => setMenuOpened(true), []);
   const debtInFrontRate = liveState?.rates.annualInterestRate ?? troveData?.metrics.interestRate;
-  const { debtInFront, trovesAhead } = useDebtInFront(
+  const {
+    debtInFront,
+    trovesAhead,
+    loading: queueReading,
+  } = useDebtInFront(
     queueAsked ? collateralType : undefined,
     queueAsked ? debtInFrontRate : undefined,
     queueAsked ? troveId : undefined,
@@ -550,8 +554,7 @@ export default function TroveView({
     [flowReplayed, flowPace.pace],
   );
 
-  // The first view's "Against holding" (the full page's panel reads the
-  // same figure through TroveBody). A fixture page has no live state read:
+  // "Against holding", for the first view and the position page. A fixture page has no live state read:
   // the fixture's state after its last event stands in.
   const fixtureState = useMemo(
     () => (fixture && troveData?.status === "open" ? fixtureTroveState(liquityEvents) : null),
@@ -779,6 +782,7 @@ export default function TroveView({
           trovesAhead,
           events: tl.sortedEvents,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
+          reading: troveData.status === "open" && (!menuOpened || queueReading),
         }),
       }}
       identityText={identityText}

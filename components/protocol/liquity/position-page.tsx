@@ -112,8 +112,8 @@ export function LiquityV2PositionPage({
     [chronoIndex, chrono],
   );
 
-  // The 7-day rate-change cooldown while it runs (ui-jobs 831): none on a
-  // closed or zombie Trove or a shut-down branch, where a rate change reverts.
+  // The 7-day rate-change cooldown while it runs: none on a closed or zombie
+  // Trove or a shut-down branch, where a rate change reverts.
   const cooldownWindow = useRateCooldownWindow({
     events: liquityEvents,
     active: !closed && !trove.isZombie && shutdown == null,
@@ -121,7 +121,7 @@ export function LiquityV2PositionPage({
   });
 
   // One clock for the debt, interest and cost figures: a shut-down branch's
-  // accrual stops at the shutdown (ui-jobs 626).
+  // accrual stops at the shutdown.
   const accrualNow = liquityAccrualNow(now, shutdown?.at);
   const economics = computeLiquityEconomics(chrono, {
     currentPrice,
@@ -176,7 +176,7 @@ export function LiquityV2PositionPage({
         </CollSurplusCtx.Provider>
       )}
       timeline={{
-        // `LiquityEventCard`'s own persist prefix: a landed card opens on its
+        // `LiquityEventCard`'s persist prefix: a landed card opens on its
         // first mount.
         persistKeyPrefix: "liquity-v2",
         closed,

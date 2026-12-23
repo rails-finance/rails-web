@@ -348,9 +348,8 @@ export function TroveBody({
             }
             learnMore={liquityLifetimeFlowsContent({ isBatched: economics.economics._meta.isInBatch })}
             againstHolding={againstHolding ?? undefined}
-            // Stated, not left to the route (ui-jobs 61): the home page belongs
-            // to no protocol, so it has no collapse setting of its own to read
-            // and must not borrow the Trove page's.
+            // The home page belongs to no protocol and has no collapse setting
+            // to read, so none is borrowed from the Trove page.
             {...(still ? { collapseKey: null } : {})}
           />
         )}

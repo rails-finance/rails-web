@@ -352,7 +352,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         {tab === "activity" && activity && activity.read !== "done" && (
           <p className="py-6 text-sm text-rb-500" role="status">
             {activity.read === "failed"
-              ? `${activity.label} were not read. Reload to try again.`
+              ? `The ${activity.label.toLowerCase()} could not be read. Reload to try again.`
               : `Reading the ${activity.label.toLowerCase()}…`}
           </p>
         )}
