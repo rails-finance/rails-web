@@ -87,6 +87,11 @@ const MOVED = {
     component: "CompoundV3PositionPage",
     fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/frankencoin/[position]": {
+    file: "components/protocol/frankencoin/position-page.tsx",
+    component: "FrankencoinPositionPage",
+    fixture: "/ethereum/frankencoin/0x2f687af797203d8f88f2a3b1a5083c29077eca3e?fixture=sample",
+  },
   "ethereum/llamalend/[controller]/[user]": {
     file: "components/protocol/llamalend/position-page.tsx",
     component: "LlamalendPositionPage",
@@ -116,7 +121,6 @@ const NOT_YET = [
   "ethereum/dolomite/[owner]/[accountNumber]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
-  "ethereum/frankencoin/[position]",
   "ethereum/fx/[position]",
   "ethereum/lido-lend/[positionId]",
   "ethereum/lido/[wallet]",

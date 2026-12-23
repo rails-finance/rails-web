@@ -49,6 +49,7 @@ import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
 import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
+import { FRANKENCOIN_PAGE_FIXTURE_NAMES } from "../../lib/frankencoin/position-page-fixture";
 import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
@@ -190,6 +191,9 @@ const pages: FixturePage[] = [
   ),
   ...[...COMPOUND_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("compound-v2", "compound-v2-position-page", n, "/ethereum/compound-v2", "wallet"),
+  ),
+  ...[...FRANKENCOIN_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("frankencoin", "frankencoin-position-page", n, "/ethereum/frankencoin", "contract"),
   ),
   ...[...LLAMALEND_PAGE_FIXTURE_NAMES].flatMap((n) => {
     const file = path.join(ROOT, "scripts/fixtures/llamalend-position-page", `${n}.json`);

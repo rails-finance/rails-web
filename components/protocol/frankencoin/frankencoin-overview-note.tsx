@@ -1,0 +1,96 @@
+"use client";
+
+// The lines under a Frankencoin overview's summary: a denial and the forced
+// sale after it, the challenges with the control that lists them, and the
+// position a clone was cloned from.
+
+import type { ComponentProps, ReactNode } from "react";
+import { FrankencoinChallengeFilter } from "@/components/protocol/frankencoin/frankencoin-challenge-filter";
+import type {
+  FrankencoinEnding,
+  FrankencoinPositionView,
+} from "@/components/protocol/frankencoin/frankencoin-position-card";
+import { LinkedAddress } from "@/components/shared/linked-address";
+import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
+import { formatDate } from "@/lib/date";
+import type { FrankencoinChallengeTally } from "@/lib/frankencoin/challenges";
+import { FRANKENCOIN_FIRST_VIEW as W } from "@/lib/frankencoin/first-view-words";
+import { positionNodes } from "@/lib/frankencoin/position-nodes";
+
+/** The note, or null where no line applies. */
+export function frankencoinNote({
+  v,
+  chain,
+  ended,
+  ending,
+  parent,
+  count,
+  tally,
+  running,
+  tl,
+}: {
+  v: FrankencoinPositionView;
+  chain: FrankencoinChainResponse | null;
+  /** The overview is an ended position's, which says a denial by its outcome. */
+  ended: boolean;
+  ending: FrankencoinEnding | null;
+  /** The position a clone was cloned from. */
+  parent: string | null;
+  /** How many challenges, and how they ended where the whole history says. */
+  count: number | null;
+  tally: FrankencoinChallengeTally | null;
+  /** Whether the live read finds one running; null while it is out. */
+  running: boolean | null;
+  tl: ComponentProps<typeof FrankencoinChallengeFilter>["tl"];
+}): ReactNode {
+  const deniedAt = ending?.deniedAt ?? null;
+  const forcedAt = ending?.forcedAt ?? null;
+  const lines: { id: string; node: ReactNode }[] = [];
+  if (v.status === "denied" && !ended)
+    lines.push({
+      id: "denied",
+      node: deniedAt != null ? positionNodes("denied", { date: formatDate(deniedAt) }) : positionNodes("disabled"),
+    });
+  if (v.status === "denied" && forcedAt != null)
+    lines.push({ id: "denied-sold", node: positionNodes("denied_sold", { date: formatDate(forcedAt) }) });
+  if (count != null && count > 0)
+    lines.push({
+      id: "challenges",
+      node: (
+        <>
+          {W.challenged(
+            // The live read can be ahead of the rows: it says whether one runs.
+            tally
+              ? { ...tally, running: running === false ? 0 : tally.running }
+              : { count, averted: 0, sold: 0, running: 0 },
+            tally?.last ? formatDate(tally.last) : null,
+            ended,
+          )}{" "}
+          <FrankencoinChallengeFilter tl={tl} />
+        </>
+      ),
+    });
+  if (parent)
+    lines.push({
+      id: "clone",
+      // The family's original is the live read's.
+      node: !chain?.original
+        ? positionNodes("clone_parent", { parent: <LinkedAddress address={parent} /> })
+        : chain.original !== parent
+          ? positionNodes("clone_deep", {
+              parent: <LinkedAddress address={parent} />,
+              original: <LinkedAddress address={chain.original} />,
+            })
+          : positionNodes("clone", { original: <LinkedAddress address={parent} /> }),
+    });
+  if (lines.length === 0) return null;
+  return (
+    <div className="space-y-1 text-sm text-rb-500" data-frankencoin-note="">
+      {lines.map((l) => (
+        <p key={l.id} data-frankencoin-note-line={l.id}>
+          {l.node}
+        </p>
+      ))}
+    </div>
+  );
+}

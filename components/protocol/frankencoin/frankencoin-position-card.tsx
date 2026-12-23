@@ -216,12 +216,12 @@ function PositionIdentity({ v, cloneParent }: { v: FrankencoinPositionView; clon
   );
 }
 
-const ORIGINAL_TIP =
+export const ORIGINAL_TIP =
   "An original: it proposed its own terms, paid the opening fee and faced a veto window before it could mint. A clone copies an original's terms and shares its minting limit.";
 
 /** The clone chip's tip: the position it was cloned from and, when that is
  *  not the family's original, the original too. */
-function cloneTip(root: string | null, parent: string | null): string {
+export function cloneTip(root: string | null, parent: string | null): string {
   if (parent && root && parent !== root)
     return `A clone: cloned from ${shortAddress(parent)}, a clone of the family's original ${shortAddress(root)}. It is a position of its own, started at ${shortAddress(parent)}'s declared price on the original's other terms, and shares the family's minting limit.`;
   const of = parent ?? root;
@@ -301,7 +301,7 @@ function FrankencoinMenuRows({ position }: { position: string }) {
 }
 
 /** Days to a future expiry, in words. */
-function daysLeft(expiration: number): string {
+export function daysLeft(expiration: number): string {
   const days = (expiration - Date.now() / 1000) / 86400;
   if (days <= 0) return "passed";
   if (days < 1) return "in less than a day";

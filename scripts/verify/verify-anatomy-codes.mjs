@@ -155,6 +155,7 @@ const NA = {
   "compound-v2": IN_PANE,
   "compound-v3": IN_PANE,
   llamalend: IN_PANE,
+  frankencoin: IN_PANE,
   "sky-savings": IN_PANE,
   morpho: IN_PANE,
   makerdao: IN_PANE,
@@ -163,10 +164,6 @@ const NA = {
   pwn: {
     "T2.1":
       "the first card is loan #60's Claimed row (to the note holder), which moves no position flow; PwnLedgerProvider gives ledgers to created, repaid and seized rows only",
-  },
-  frankencoin: {
-    "T2.1":
-      "the first card is a Challenge Started row, whose cells are stat cells (collateral challenged); the ledgers stand on mint, deposit, withdraw and sale rows",
   },
   "aave-v4": { "T2.1": NO_LEDGER },
   "alchemix-v3": {
@@ -194,6 +191,7 @@ const PANE_FAMILIES = new Set([
   "morpho",
   "makerdao",
   "llamalend",
+  "frankencoin",
 ]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 

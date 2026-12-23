@@ -2,8 +2,9 @@
 // Run: node scripts/verify/verify-frankencoin-frontend.mjs [port]
 //
 // SECTION 1 — the chain lane, against a REAL open V2 position:
-//   A. the chain-overlay card renders collateral / minted / liq. price /
-//      expiry in NATIVE units (values cross-checked against the overlay API);
+//   A. the overview renders collateral / debt / liq. price / headroom /
+//      expiry / challenges in NATIVE units (values cross-checked against the
+//      overlay API), and the Flows tab carries both sides in theirs;
 //   B. the ANTI-DOLLAR check — no "$" appears anywhere in the page's visible
 //      text (Frankencoin is oracle-free; nothing here may be priced in USD);
 //   C. the risk grammar renders WITHOUT a health factor.
@@ -11,13 +12,14 @@
 // SECTION 2 — the API-backed surfaces, against the LIVE index:
 //   D. the listing renders real rows (native units, no dollars) and the
 //      status / hub filters drive the backend;
-//   E. the detail page of the known 5-slice V1 challenge position renders the
-//      forensics card grouped by (hub, challenge number) — both verdicts, the
-//      slice roster, the Hub V1 tag (the wire spells hub_version "V1" — the
-//      casing regression), the "Owner set at creation" initialization row, the
-//      Auction Settlement reclassification, and the closed card's peaks;
-//   F. the denied + forced-sale position renders its denied lifecycle and
-//      Forced Sale rows.
+//   E. the detail page of the known 5-slice V1 challenge position renders its
+//      outcome, the challenge line in the note and the control that narrows
+//      the timeline to the challenges, whose rows name the hub's number and
+//      who paid what (the wire spells hub_version "V1": the casing
+//      regression), the "Owner set at creation" initialization row, the
+//      Auction Settlement reclassification, and the closed record's peaks;
+//   F. the denied + forced-sale position renders its denied outcome, the sale
+//      after it and the Forced Sale rows.
 //
 // SECTION 3 — the system view (/ethereum/frankencoin/system):
 //   G. the balance sheet renders from the chain (supply / equity / reserve /
@@ -34,12 +36,11 @@
 //     on is the expected one, so the next route move is a loud red here rather
 //     than a silent redirect.
 //
-//   • THE VOCABULARY. `5f9b4e1e` gave the roster one card vocabulary: the
-//     position card's "Minted" became "Debt", the closed card's "Highest
-//     recorded mint" became "Highest recorded debt", and a denied position
-//     became a terminal card — a CLOSED pill with an `Outcome / Denied` row
-//     rather than a DENIED lifecycle pill. Three checks were asserting copy the
-//     roster had deliberately retired.
+//   • THE VOCABULARY. `5f9b4e1e` gave the roster one card vocabulary:
+//     "Minted" became "Debt", the closed record's "Highest recorded mint"
+//     became "Highest recorded debt", and a denied position became a terminal
+//     one with an outcome rather than a DENIED lifecycle pill. Three checks
+//     were asserting copy the roster had deliberately retired.
 //
 //   • THE FIGURE. The owner-declared liquidation price on the open V2 subject
 //     is 50,000 ZCHF/cbBTC at head, not the 41,000 pinned in July — an owner
@@ -52,7 +53,7 @@
 
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
+import { openPaneTab, PANE, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 import { formatCompact as compact, formatDate } from "./lib/house-format.mjs";
@@ -80,12 +81,8 @@ const browser = await chromium.launch();
 // so a run against dev.rails.finance gets past its login and a local server
 // sees no change.
 const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(base) });
-// The Lifetime flows panel open: collapsed (the default) it draws no sides.
-await page.addInitScript(() => {
-  try {
-    localStorage.setItem("rails-flows-view-v1", "full");
-  } catch {}
-});
+// Runs beside a pane are one row; every event is a row here.
+await ungroupBesidePane(page);
 
 // How long a page may take to draw the chain overlay and the flows panel
 // before the read is called early and the run says so.
@@ -112,15 +109,8 @@ async function textOf(path, waitFor, { expectPath = path.split("?")[0], ready } 
   const landed = new URL(page.url()).pathname;
   check(`route: ${path} is served at ${expectPath}`, landed === expectPath, `landed on ${landed}`);
   if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => {});
-  // A position card draws closed (ui-jobs 209); its lines are in the opened layer.
+  // A listing's card draws closed; its lines are in the opened layer.
   await openPositionCards(page);
-  // A panel figure is drawn from the index view too, before the chain read
-  // lands: this wait says the card is up, and `ready` says the overlay is.
-  await page
-    .locator("[data-position-panel] [data-panel-figure]")
-    .first()
-    .waitFor({ timeout: 30000 })
-    .catch(() => {});
   // A page whose checks read late-drawing parts waits on their signals here.
   if (ready) await ready();
   const text = await page.evaluate(() => document.body.innerText);
@@ -129,6 +119,45 @@ async function textOf(path, waitFor, { expectPath = path.split("?")[0], ready } 
     writeFileSync(`${process.env.TEXT_DIR}/${path.replace(/[^a-z0-9]+/gi, "_").slice(0, 80)}.txt`, text);
   return text;
 }
+
+/** A figure of the overview by its label: its value's text, "" where the
+ *  overview states none. */
+const figure = (label) =>
+  page
+    .$eval(`[data-first-view-figure="${label}"] > :last-child`, (el) => (el.textContent ?? "").trim())
+    .catch(() => "");
+/** A headline of the overview by its hook. */
+const headline = (hook) =>
+  page.$eval(`[data-first-view-headline="${hook}"]`, (el) => (el.textContent ?? "").trim()).catch(() => "");
+/** The outcome of an ended position, "" on one still open. */
+const outcome = () => page.$eval("[data-first-view-outcome]", (el) => (el.textContent ?? "").trim()).catch(() => "");
+/** The overview's note, by its lines' ids. */
+const noteLines = () =>
+  page.$$eval("[data-frankencoin-note-line]", (els) =>
+    Object.fromEntries(els.map((e) => [e.getAttribute("data-frankencoin-note-line"), e.textContent ?? ""])),
+  );
+/** The overview once the live read has answered: no figure still a bar. */
+const overviewReady = async () => {
+  const drawn = await page
+    .waitForSelector("[data-first-view-headlines], [data-first-view-outcome]", { timeout: READY_MS })
+    .then(
+      () => true,
+      () => false,
+    );
+  const read = await page
+    .waitForFunction(() => document.querySelector("[data-first-view-pending]") == null, null, { timeout: READY_MS })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(
+    "ready: the overview is drawn and carries the chain read",
+    drawn && read,
+    drawn ? (read ? "" : `a figure is still pending after ${READY_MS / 1000}s`) : "no overview",
+  );
+};
+const rowKinds = () =>
+  page.$$eval("[data-event-id]", (els) => els.map((e) => (e.getAttribute("data-event-id") ?? "").split(":")[0]));
 
 // The shared table's row, used to make the status claim per ROW instead of
 // page-wide: the filter chip prints "Denied" too, so a page-wide match for the
@@ -172,116 +201,96 @@ const noDollar = (name, text) => {
 
   const collateral = compact(api.collateral);
   const minted = compact(api.minted);
-  // The card prints the price through the house compact rule too ("50.0K"),
-  // read 2026-10-20 (ui-jobs 339; capital K since web `4e4d3007`).
   const liqPrice = compact(api.liqPrice);
+  const headroom = api.collateral * api.liqPrice - api.minted;
   const interest = (api.annualInterestPPM / 10000).toFixed(2);
   const expiry = api.expiration > 0 ? formatDate(api.expiration) : null;
-
-  // The page draws twice: first from the index row the server seeds
-  // (`viewFromSummary`: no expiration, no interest), then from the chain
-  // overlay once its read lands (`viewFromChain`). Only the chain view builds
-  // the panel's Interest and Expires rows (frankencoin-position-card.tsx), so
-  // `[data-panel-row="expiry"]` marks the overlay applied. The Lifetime flows
-  // panel waits on the same read (`liveSettled`) and draws its sides
-  // (`[data-flow-headlines]` or `[data-flow-side]`) once its replay is done,
-  // or `[data-flows-read="failed"]`. Each wait is bounded and a miss is a
-  // FAIL, so a red read early says so beside the checks it starves.
-  const ready = async () => {
-    const overlay = await page
-      .locator('[data-position-panel] [data-panel-row="expiry"]')
-      .first()
-      .waitFor({ state: "attached", timeout: READY_MS })
-      .then(
-        () => true,
-        () => false,
-      );
-    check(
-      "ready: the card carries the chain overlay (its Expires row)",
-      overlay,
-      overlay ? "" : `no [data-panel-row="expiry"] after ${READY_MS / 1000}s: the card still draws the index view`,
-    );
-    const flows = await page
-      .waitForFunction(
-        () => {
-          const p = document.querySelector("[data-lifetime-flows-panel]");
-          if (!p) return null;
-          if (p.querySelector('[data-flows-read="failed"]')) return "failed";
-          return p.querySelector("[data-flow-headlines], [data-flow-side]") ? "drawn" : null;
-        },
-        null,
-        { timeout: READY_MS },
-      )
-      .then(
-        (h) => h.jsonValue(),
-        () => "timeout",
-      );
-    check(
-      "ready: the Lifetime flows panel has drawn its sides",
-      flows === "drawn",
-      flows === "failed"
-        ? "the panel says its flow history was not read"
-        : flows === "timeout"
-          ? `no drawn sides after ${READY_MS / 1000}s: the panel is still reading, or drew nothing`
-          : "",
-    );
-  };
-  const text = await textOf(`${EXPLORER}/${POSITION.toLowerCase()}`, "text=ZCHF", { ready });
-
   const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  const text = await textOf(`${EXPLORER}/${POSITION.toLowerCase()}`, "text=ZCHF", { ready: overviewReady });
+  const coll = await headline("collateral");
+  const debt = await headline("debt");
   check(
     `collateral renders (${collateral} under Collateral, off the chain read)`,
-    new RegExp(`Collateral\\s*\\n\\s*${rx(collateral)}\\b`).test(text),
+    new RegExp(`Collateral.*${rx(collateral)}`).test(coll) && /cbBTC/.test(coll),
+    coll,
   );
-  // `5f9b4e1e` gave the roster one card vocabulary and this label became "Debt";
-  // the ZCHF denomination stays on the line beneath it.
   check(
     `debt renders (${minted} under Debt, off the chain read)`,
-    new RegExp(`Debt\\s*\\n\\s*${rx(minted)}\\b`).test(text) && /minted ZCHF/.test(text),
+    new RegExp(`Debt.*${rx(minted)}`).test(debt) && /ZCHF/.test(debt),
+    debt,
   );
-  // The Lifetime flows panel (in place of the tower) heads each side in its
-  // own token: no oracle prices cbBTC in ZCHF.
-  check(
-    "lifetime flows carry native units (cbBTC + ZCHF)",
-    // The panel's head carries the "Today" stop of its scrubber between the
-    // title and the first side (read 2026-10-20).
-    /Lifetime flows[\s\S]{0,60}?[\d.,]+[KMB]? cbBTC\s*\n\s*Collateral\s*\n\s*[\d.,]+[KMB]? ZCHF\s*\n\s*Debt/i.test(
-      text,
-    ),
-  );
+  const price = await figure("Liquidation price");
   check(
     `owner-declared liq. price renders (${liqPrice} ZCHF/cbBTC, off the chain read)`,
-    new RegExp(`${rx(liqPrice)}(\\.\\d+)?\\s*ZCHF/cbBTC`).test(text) && /owner-declared/i.test(text),
+    price.includes(liqPrice) && /ZCHF\/cbBTC/.test(price) && /owner-declared/i.test(price),
+    price,
   );
-  // The panel's Expires row: `formatDate(expiration)`, then `daysLeft`'s
-  // countdown ("in 102 days", "in 1 day", "in less than a day", "passed").
+  const mints = !api.mintingDisabledForGood && !api.expired;
+  const room = await figure("Headroom");
+  check(
+    "headroom renders in ZCHF where the position can still mint",
+    mints ? /ZCHF/.test(room) && (headroom < 0 || room.includes(compact(headroom))) : room === "",
+    room,
+  );
+  // `formatDate(expiration)`, then `daysLeft`'s countdown.
+  const expires = await figure("Expires");
   check(
     `expiry renders (${expiry ?? "no expiration"} under Expires, off expiration())`,
-    expiry != null &&
-      new RegExp(`Expires[\\s\\S]{0,80}?${rx(expiry)}, (?:in \\d+ days?|in less than a day|passed)\\b`).test(text),
+    expiry != null && new RegExp(`^${rx(expiry)}, (?:in [\\d,]+ days?|in less than a day|passed)$`).test(expires),
+    expires,
   );
-  // Newcomer round 2 (web 26cd5a8) words the rate as charged at each mint.
+  const challenges = await figure("Challenges");
   check(
-    `interest renders (${interest}% charged at each mint, off annualInterestPPM)`,
-    new RegExp(`${rx(interest)}% a year`).test(text) && /charged at each mint/i.test(text),
+    "the challenges figure agrees with challengedAmount()",
+    api.challengedAmount > 0 ? /running now$/i.test(challenges) : /^None$|none running$/.test(challenges),
+    challenges,
   );
-  // The two-axis pill rule: the DETAIL page carries the neutral mode word;
-  // the green Open lifecycle dot is the listing's (checked in Section 2). The
-  // word is the card's status dot's `title`; the position heading draws no
-  // status (Miles, 18 Dec 2026).
-  const detailStatus = await page.evaluate(() =>
-    [...document.querySelectorAll("[data-position-card-shell] [data-card-status-dot]")].map(
-      (e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? "",
-    ),
+  const cautions = await page.$$eval("[data-frankencoin-caution] [data-frankencoin-notice]", (els) =>
+    els.map((e) => e.getAttribute("data-frankencoin-notice")),
   );
-  // No status is drawn on a position page; a dot, where drawn, reads the mode word.
-  if (detailStatus.length === 0) console.log("INFO  detail status pill NOT ASSERTED — the page draws no status");
-  else
-    check(
-      "detail status pill is the neutral mode word (Minting)",
-      detailStatus.some((w) => /^Minting\b/.test(w)),
-      detailStatus.join(", "),
+  check(
+    "a running challenge or a passed expiry, and only those, draw the caution",
+    cautions.includes("challenged") === api.challengedAmount > 0 && cautions.includes("expired") === !!api.expired,
+    cautions.join(", "),
+  );
+  // The Flows tab heads each side in its own token: no oracle prices cbBTC in
+  // ZCHF. Its Explanation states the terms.
+  await openPaneTab(page, "flows");
+  const flows = await page
+    .waitForFunction(
+      (pane) => {
+        const p = document.querySelector(pane);
+        if (p?.querySelector('[data-flows-read="failed"]')) return "failed";
+        return p?.querySelector("[data-flow-headlines], [data-flow-side]") ? "drawn" : null;
+      },
+      PANE,
+      { timeout: READY_MS },
+    )
+    .then(
+      (h) => h.jsonValue(),
+      () => "timeout",
     );
+  const flowsText = await page.locator(PANE).first().innerText();
+  check(
+    "lifetime flows carry native units (cbBTC + ZCHF)",
+    flows === "drawn" && /[\d.,]+[KMB]? cbBTC/.test(flowsText) && /[\d.,]+[KMB]? ZCHF/.test(flowsText),
+    flows,
+  );
+  await page
+    .locator(`${PANE} [aria-label="Show Lifetime flows explanation"]`)
+    .first()
+    .click({ timeout: 5000 })
+    .catch(() => {});
+  const terms = await page
+    .waitForSelector("[data-frankencoin-terms]", { state: "attached", timeout: 10000 })
+    .then((el) => el.textContent())
+    .catch(() => "");
+  check(
+    `the Explanation states the mint fee (${interest}% a year, off annualInterestPPM)`,
+    !mints || new RegExp(`${rx(interest)}% a year`).test(terms ?? ""),
+    terms ?? "",
+  );
   noDollar("chain-lane detail", text);
   check("no 'health factor' vocabulary", !/health factor/i.test(text));
 }
@@ -327,103 +336,88 @@ const noDollar = (name, text) => {
   const v1 = await textOf(`${EXPLORER}?hub=v1&status=all`, "text=Hub V1");
   check("hub=v1 filter renders Hub V1 rows (wire casing normalized)", /Hub V1/.test(v1) && !/Hub V2/.test(v1));
 
-  // E. the 5-slice challenge position's detail page.
-  const t = await textOf(`${EXPLORER}/${FIVE_SLICE}`, "text=Challenge history");
-  check("forensics card renders", /Challenge history/.test(t) && /2 challenges/.test(t));
-  check("groups keyed by (hub, challenge number)", /Challenge #0/.test(t) && /Challenge #8/.test(t));
-  check("group hub tag says Hub V1 (casing regression)", /Hub V1/.test(t) && !/Hub V2/.test(t));
-  check("both verdicts render (AVERTED + SUCCEEDED)", /AVERTED/.test(t) && /SUCCEEDED/.test(t));
-  check("5 succeeded slices grouped under one challenge", /5 slices \(one settlement per bid/.test(t));
-  check("slice copy says who paid what in which token", /paid\s+1,?704\.\d+\s*ZCHF for 1\.4\s*WETH/.test(t));
-  // Newcomer round 2 (web 26cd5a8) states the outcome as a sentence.
-  check("two-axis outcome line renders", /The position is closed\.|remains open/.test(t));
+  // E. the 5-slice challenge position's detail page. Closed in Apr 2025, so
+  // its figures are history and stay pinned.
+  const t = await textOf(`${EXPLORER}/${FIVE_SLICE}`, "[data-frankencoin-note]", { ready: overviewReady });
+  const ended = await outcome();
+  check("the outcome is the challenge sale", /Challenge sale/.test(ended) && DATE_RX.test(ended), ended);
+  const five = await noteLines();
+  check(
+    "the note tells the averted challenge from the one that sold collateral",
+    /challenged 2 times/.test(five.challenges ?? "") &&
+      /1 averted and 1 that sold collateral/.test(five.challenges ?? ""),
+    five.challenges ?? "no challenge line",
+  );
+  const peakColl = await headline("peak-collateral");
+  const peakDebt = await headline("peak-debt");
+  check(
+    "closed peaks render (2 WETH peak collateral, dash for never-minted)",
+    /Peak collateral.*\b2\b/.test(peakColl) && /Peak debt.*—/.test(peakDebt),
+    `${peakColl} | ${peakDebt}`,
+  );
   check("Owner set at creation initialization row renders", /Owner set at creation/.test(t));
-  // The 5 slices collapse into one run row (10 events: a Challenge Succeeded
-  // and its Auction Settlement echo per bid). Since ui-jobs 250 (`9301aba`)
-  // the row is a group frame (lib/group-rows.mjs): its header is named "5
-  // auction slices, 7 Apr 2025 to 8 Apr 2025: sold 2 WETH, raised 2,435 ZCHF",
-  // its text the spine's two sums and "Auction" with the count chip 5 among
-  // the number column's figures (the range's ends either side of the count,
-  // "Auction 19 5 10"), and its ⋮ "Show 10
-  // grouped events" opens the members. Pinned from the live page; the auction
-  // closed in Apr 2025, so its sums (the five slices above added up) cannot move.
-  const runFrame = page.locator(CLOSED_GROUP, {
-    has: page.locator(`${HEADER_IN_GROUP}[aria-label^="5 auction slices,"]`),
-  });
-  const runCount = await runFrame.count();
-  const runLabel =
-    runCount === 1 ? ((await runFrame.locator(HEADER_IN_GROUP).first().getAttribute("aria-label")) ?? "") : "";
-  const runText = runCount === 1 ? (await runFrame.innerText()).replace(/\s+/g, " ").trim() : "";
-  const rowsCollapsed = await page.locator("[data-event-id]").count();
-  /** The figures after "Auction" in the run header's text, read whatever
-   *  range ends sit beside the count. */
-  const auctionNumbers = (text) => {
-    const m = /(?:^|\s)(?:2 2\.4K|2\.4K 2) Auction((?:\s\d+)+)(?=\s|$)/.exec(text);
-    return m ? m[1].trim().split(/\s+/) : [];
-  };
-  check(
-    "auction run card collapses the settlement echoes",
-    runCount === 1 &&
-      /: sold 2 WETH, raised 2,435 ZCHF$/.test(runLabel) &&
-      // The header's text: the spine's two sums in either order, then
-      // "Auction" and the number column, which holds the count chip 5.
-      auctionNumbers(runText).includes("5") &&
-      !/Auction settled/.test(t) &&
-      rowsCollapsed === 9,
-    `${runCount} run row(s), label "${runLabel}", text "${runText}", ${rowsCollapsed} event rows at rest (19 events, 10 of them inside the run)`,
-  );
-  // A missing run card already failed above — the open must not turn that
-  // one cause into a crash that discards every later check.
-  let expanded = "";
-  if (runCount === 1) await openGroup(page, runFrame.first());
-  for (let attempt = 0; attempt < 12; attempt++) {
-    expanded = await page.evaluate(() => document.body.innerText);
-    if (/Auction settled/.test(expanded)) break;
-    await page.waitForTimeout(400);
-  }
-  // The timeline head reads "Auction settled" since ui-jobs 367. A row draws
-  // its word twice (the spine's node and T1's line), so
-  // the rows are counted, not the words.
+  // Each of the five settlements is a row beside a pane, named for what it is.
   const settlements = await page.locator("[data-event-id]").filter({ hasText: "Auction settled" }).count();
-  const rowsExpanded = await page.locator("[data-event-id]").count();
+  const rows = await page.locator("[data-event-id]").count();
   check(
-    "Auction settlement reclassification renders (expanded run)",
-    settlements === 5 && rowsExpanded === 19,
-    `${settlements} "Auction settled" row(s), ${rowsExpanded} event rows once expanded`,
+    "Auction settlement reclassification renders",
+    settlements === 5 && rows === 19,
+    `${settlements} "Auction settled" row(s), ${rows} event rows`,
   );
-  // `5f9b4e1e` renamed the closed card's mint peak to the vocabulary's debt
-  // peak, "Peak debt" since ui-jobs 809. The FIGURES stay pinned here
-  // because this record closed in Apr 2025: a finished position's peaks are
-  // history and cannot move under the check the way an open position's can.
+  // The control that lists the challenges: their rows and their sales' alone,
+  // then every row again.
+  const filter = page.locator("[data-frankencoin-challenge-filter]");
+  const all = await rowKinds();
+  await filter.click();
+  await page.waitForSelector('[data-frankencoin-challenge-filter="on"]', { timeout: 10000 }).catch(() => {});
+  const shown = await rowKinds();
   check(
-    "closed card peaks render (2 WETH peak collateral, dash for never-minted)",
-    /Peak collateral\s*\n\s*2\b/.test(t) && /Peak debt\s*\n\s*—/.test(t),
+    "Show the challenges leaves the challenges' rows and their settlements",
+    shown.filter((k) => k.startsWith("challenge_")).length === 10 &&
+      shown.filter((k) => k === "minting_update").length === 5 &&
+      shown.length === 15,
+    shown.join(", "),
   );
+  // Challenge #8's first slice, 1.4 WETH: its number, its hub and its price.
+  const slice = await page.$$eval("[data-event-id]", (els) =>
+    els.map((e) => e.getAttribute("data-event-id") ?? "").filter((id) => /^challenge_succeeded:/.test(id)),
+  );
+  const first = slice.at(-1) ?? "";
+  if (first) {
+    await selectRow(page, first);
+    await openPaneTab(page, "figures");
+    const body =
+      (await paneBody(page, "figures", first)
+        .textContent()
+        .catch(() => "")) ?? "";
+    check("a slice names its challenge and hub (casing regression)", /#8/.test(body) && /Hub V1/.test(body), body);
+    check(
+      "a slice says who paid what in which token",
+      /1,?704/.test(body) && /ZCHF/.test(body) && /1\.4/.test(body) && /WETH/.test(body),
+      body,
+    );
+  } else check("a slice names its challenge and hub (casing regression)", false, "no Challenge Succeeded row");
+  await filter.click();
+  await page.waitForSelector('[data-frankencoin-challenge-filter="off"]', { timeout: 10000 }).catch(() => {});
+  check("Show every event brings every row back", (await rowKinds()).length === all.length);
   noDollar("challenge detail", t);
 
-  // F. the denied + forced-sale position. The card's outcome
-  // (frankencoin-position-card.tsx, `outcome`) states the word "Denied" over
-  // the denial's date and "Expiry <date>", and its `Then` cell "Forced sale"
-  // over the sale's date. The denial comes from the index (PositionDenied is
-  // not head-observable). The timeline head reads "Sold in a forced sale".
-  const d = await textOf(`${EXPLORER}/${DENIED_FORCED}`, "text=Sold in a forced sale");
-  const cell = (head) =>
-    page
-      .locator(`[data-position-card-shell] [data-card-head="${head}"]`)
-      .first()
-      .innerText({ timeout: 10000 })
-      .catch(() => "");
-  const outcomeCell = await cell("outcome");
-  const thenCell = await cell("extra");
+  // F. the denied + forced-sale position. The denial comes from the index
+  // (PositionDenied is not head-observable). The timeline head reads "Sold in
+  // a forced sale".
+  const d = await textOf(`${EXPLORER}/${DENIED_FORCED}`, "text=Sold in a forced sale", { ready: overviewReady });
+  const deniedOutcome = await outcome();
   check(
     "denied outcome renders from the index (Outcome: Denied, its date)",
-    /^\s*Denied\s*$/m.test(outcomeCell) && DATE_RX.test(outcomeCell),
-    JSON.stringify(outcomeCell.replace(/\s+/g, " ").trim()),
+    /Denied/.test(deniedOutcome) && DATE_RX.test(deniedOutcome),
+    deniedOutcome,
   );
+  const deniedNote = await noteLines();
   check(
-    "the outcome's Then cell names the forced sale and its date",
-    /\bThen\b/i.test(thenCell) && new RegExp(`Forced sale\\s*\\n\\s*${DATE_RX.source}`).test(thenCell),
-    JSON.stringify(thenCell.replace(/\s+/g, " ").trim()),
+    "the note names the forced sale after the denial and its date",
+    /A forced sale sold its collateral on/.test(deniedNote["denied-sold"] ?? "") &&
+      DATE_RX.test(deniedNote["denied-sold"] ?? ""),
+    JSON.stringify(deniedNote),
   );
   check("Forced Sale rows render", /Sold in a forced sale/.test(d));
   noDollar("denied/forced-sale detail", d);

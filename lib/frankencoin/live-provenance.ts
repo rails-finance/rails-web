@@ -128,3 +128,21 @@ export const liveChallengePeriodProv = (position?: string, readBy?: ServerRead |
     position,
     readBy,
   );
+
+/** The collateral under challenge now. */
+export const liveChallengedProv = (position?: string, readBy?: ServerRead | null): Provenance =>
+  liveTermProv(
+    "challengedAmount()",
+    "Under challenge. The collateral in running challenges: the position's challengedAmount() at the latest block.",
+    position,
+    readBy,
+  );
+
+/** The reserve share of each mint. */
+export const liveReserveShareProv = (position?: string, readBy?: ServerRead | null): Provenance =>
+  liveTermProv(
+    "reserveContribution()",
+    "Reserve share. The part of each mint held in the system reserve against this position: its reserveContribution() at the latest block, parts per million.",
+    position,
+    readBy,
+  );

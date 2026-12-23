@@ -401,10 +401,6 @@ words:
     The sale
   forced_settlement: |-
     Forced sale settlement
-  time_one: |-
-    time
-  time_many: |-
-    times
   # The event sheet's read-more, one per row: what the figure is and where it
   # is read. Read by components/protocol/frankencoin/frankencoin-sheet.tsx.
   tip_coll_last: |-
@@ -436,90 +432,80 @@ words:
   tip_phase: |-
     The length of each of a challenge's two phases, from the position's challengePeriod() at the latest block.
 
-# ── The position card's explanation (zone Z1): an unheaded lead, then bullets
-# under Holdings, Risk, Rate and History when two of them hold two or more
-# bullets. Risk holds at most four: the declared price with the room it leaves,
-# a running challenge or else the challenge phases, a running pause and the
-# expiry.
-# Read by positionWords / positionNodes (lib/frankencoin/event-templates.ts). ──
+# ── The position page's own sentences: the notice under the overview, the
+# overview's note (a clone's lineage, a denial) and the terms in the Lifetime
+# flows Explanation. Read by positionNodes (lib/frankencoin/position-nodes.tsx). ──
 position_words:
-  heading_holdings: |-
-    Holdings
-  heading_risk: |-
-    Risk
-  heading_rate: |-
-    Rate
-  heading_history: |-
-    History
-  # ── The lead ──
-  lead_both: |-
-    This position holds {coll} {coll_symbol} of collateral and owes {debt} ZCHF.
-  lead_coll: |-
-    This position holds {coll} {coll_symbol} of collateral and has no debt.
-  lead_debt: |-
-    This position owes {debt} ZCHF.
-  lead_closed: |-
-    This position is closed.
-  # ── Holdings ──
-  repay_need: |-
-    Repaying takes {net} ZCHF: the other {reserve} ZCHF of the debt is its reserve share.
-  # ── Risk ──
-  price_room: |-
-    The owner declared {price} ZCHF per {coll_symbol}: at that price the collateral backs {room} ZCHF more debt.
-  price_full: |-
-    The owner declared {price} ZCHF per {coll_symbol}: at that price the debt uses all the collateral backs.
-  price_idle: |-
-    The owner declared {price} ZCHF per {coll_symbol}: at that price the collateral could back {ceiling} ZCHF.
-  price_only: |-
-    The owner declared {price} ZCHF per {coll_symbol} as the liquidation price.
+  # ── The notice: a read that failed ──
+  unread: |-
+    The position's contract was not read, so its expiry and any challenge are not stated here. Reload to try again.
+  # ── The notice: a running challenge ──
   challenged_now: |-
     {challenged} {coll_symbol} of the collateral is under challenge right now.
-  challenge_phases: |-
-    A challenge of the declared price runs two phases of {phase} each.
-  paused: |-
-    Minting and withdrawals are paused until {until} after a price raise.
-  expires: |-
-    It expires on {expiry}, in {days} days; then anyone may buy its collateral in a forced sale.
-  expires_v1: |-
-    It expires on {expiry}, in {days} days, and cannot mint after that.
+  challenge_one: |-
+    Until {phase_end} anyone can avert {which} by buying the challenger's stake at the declared price.
+  challenge_then: |-
+    After that the position's collateral sells at a price that falls to zero by {zero}.
+  challenge_two: |-
+    The fixed-price phase of {which} ended on {phase_end}.
+  challenge_sells: |-
+    The position's collateral now sells at a price that falls to zero by {zero}.
+  challenge_zero: |-
+    The sale price of {which} reached zero on {zero}: the next bid takes the collateral for nothing.
+  the_challenge: |-
+    the challenge
+  challenge_number: |-
+    challenge {number}
+  # ── The notice: past expiry ──
   expired: |-
     It expired on {expiry}: it cannot mint, and anyone may buy its collateral in a forced sale.
+  expired_first: |-
+    The price falls from 10 times the declared price to 1 time on {one}, and to zero on {zero}.
+  expired_second: |-
+    The price has been under the declared price since {one}, and reaches zero on {zero}.
+  expired_zero: |-
+    The price reached zero on {zero}.
   expired_v1: |-
-    It expired on {expiry} and can no longer mint.
-  # ── Rate ──
-  rate: |-
-    A mint today pays {rate} a year up front to expiry, {fee} of the amount.
-  rate_v1: |-
-    A mint today pays the {rate} yearly rate fixed at opening up front, {fee} of the amount.
-  rate_only: |-
-    A mint today pays {rate} a year, charged up front to expiry.
-  # ── History ──
-  veto: |-
-    It waited out a veto window of {veto_days} days before it could mint.
+    It expired on {expiry} and can no longer mint. Hub V1 has no forced sale.
+  # ── The notice: minting paused or over ──
+  paused: |-
+    Minting and withdrawals are paused until {until} after a price raise.
+  paused_mint: |-
+    Minting is paused until {until}.
+  veto_open: |-
+    It cannot mint until its veto window ends on {until}.
+  disabled: |-
+    Minting is disabled for good.
+  # ── The overview's note ──
   clone: |-
     A clone of {original}: it runs on that original's terms and skipped the veto window.
   clone_deep: |-
     Cloned from {parent}, a clone of the family's original {original}: it skipped the veto window.
-  never: |-
-    It has never been challenged.
-  never_closed: |-
-    It was never challenged.
-  challenged_count: |-
-    It has been challenged {times} {times_word} and remains open.
+  clone_parent: |-
+    Cloned from {parent}: it skipped the veto window.
   denied: |-
     It was denied in its veto window on {date}, which closed minting for good.
-  disabled: |-
-    Minting is disabled for good.
-  forced_close: |-
-    It expired on {expiry}, and a forced sale {since} later closed it.
-  sale_close: |-
-    A challenge sale on {date} left less than the minimum collateral, which closed it.
-  closed_before: |-
-    It closed on {closed}, before its terms ran out on {expiry}.
-  closed_after: |-
-    It closed on {closed}, after its terms ran out on {expiry}.
-  terms_ran: |-
-    Its terms ran to {expiry}.
+  denied_sold: |-
+    A forced sale sold its collateral on {date}.
+  # ── The Lifetime flows Explanation ──
+  rate: |-
+    The fee on a mint is {rate} a year, paid up front to expiry: {fee} of the amount today.
+  rate_v1: |-
+    A mint pays the {rate} yearly fee fixed at opening, up front: {fee} of the amount today.
+  rate_only: |-
+    The fee on a mint is {rate} a year, paid up front to expiry.
+  reserve_share: |-
+    Each mint sets aside {share} of its amount as its reserve share.
+  challenge_phases: |-
+    A challenge of the declared price runs two phases of {phase} each.
+  challenge_sale: |-
+    In the first anyone can avert it by buying the challenger's stake at the declared price.
+  challenge_sale_two: |-
+    In the second the position's collateral sells at a price that falls to zero.
+  expires: |-
+    It expires on {expiry}, in {days} days; then anyone may buy its collateral in a forced sale.
+  expires_v1: |-
+    It expires on {expiry}, in {days} days, and cannot mint after that.
 
 # ── Sentences more than one template says ──
 shared_sentences:
