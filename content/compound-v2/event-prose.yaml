@@ -1,9 +1,9 @@
-# Compound V2 prose: every string an event's explanation, the position card's
-# explanation and the "?" modals print on a Compound V2 page. The page reads
+# Compound V2 prose: every string an event's explanation, the account's notice
+# and the "?" modals print on a Compound V2 page. The page reads
 # this file and nothing else; the code chooses which strings to say and fills
 # their figures (lib/compound-v2/event-prose.ts for an event,
-# components/protocol/compound-v2/compound-v2-position-explanation.tsx for the
-# position card).
+# components/protocol/compound-v2/compound-v2-account-notice.tsx for the
+# notice).
 #
 # How to edit
 #   Each string sits on the line below its `|-`, indented. Write it as it should

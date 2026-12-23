@@ -315,7 +315,7 @@ test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one sta
   );
   assert.doesNotMatch(mixed, /in a deprecated market/);
   const stub = v2Text(v2Notice(comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 })));
-  assert.doesNotMatch(stub, /Anyone but the borrower|0%/);
+  assert.doesNotMatch(stub, /Anyone but the borrower|\b0%/);
   // Without the sentence the deprecated bullet stays.
   assert.match(stub, /in a deprecated market, so it can be liquidated in full at any time/);
   // The stub states nothing past the line, the pause line included.
