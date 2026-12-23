@@ -34,6 +34,8 @@ test("SparkLend: the card's sides lead, the glance marks the liquidation thresho
   has("sparkLive", "The orange mark is the 82.5% liquidation threshold: a health factor of 1.");
   has("sparkLive", "Health factor");
   has("sparkLive", "2.06");
+  has("sparkLive", "Borrow APY Borrow APY.");
+  has("sparkLive", "5.20%");
   has("sparkLive", "Room to borrow");
   assert.doesNotMatch(got.sparkLive.html, /data-first-view-map/);
 });
@@ -58,4 +60,22 @@ test("SparkLend: a closed account's outcome, peaks, summary and time open", () =
   has("sparkClosed", "Open for");
   has("sparkClosed", "7 months");
   has("sparkClosed", "Times opened");
+});
+
+test("Morpho: the market's LTV against its LLTV on the glance, the card's figures beside it", () => {
+  assert.match(got.morphoLive.html, /data-morpho-first-view=""/);
+  has("morphoLive", "The orange mark is the market's LLTV, 94.5%");
+  has("morphoLive", "This position on Morpho (wstETH / WETH) holds");
+  has("morphoLive", "Health factor");
+  has("morphoLive", "1.25");
+  assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\d\.\d+%/);
+  has("morphoLive", "Liquidates on a drop of");
+});
+
+test("Morpho: a closed position's outcome, peaks, summary and time open", () => {
+  has("morphoClosed", "Outcome Closed 21 Jan 2026");
+  has("morphoClosed", "This position on Morpho (wstETH / WETH) was closed on 21 Jan 2026.");
+  has("morphoClosed", "Open for");
+  has("morphoClosed", "45 days");
+  assert.doesNotMatch(got.morphoClosed.html, /data-first-view-eyeball/);
 });

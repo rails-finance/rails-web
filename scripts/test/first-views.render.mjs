@@ -17,6 +17,7 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
+const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -76,16 +77,90 @@ const sparkChain = {
   reserves: [],
 };
 
-const spark = (v, chain, lives = null) =>
+// The page's captions (lib/spark/economics.ts) carry the borrow APY.
+const RATE = { borrowRate: { pct: 5.2, avg: false, symbol: "DAI" } };
+const spark = (v, chain, lives = null, captions = RATE) =>
   draw(
     h(SparkFirstView, {
       v,
       chain,
       lives,
+      captions,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
     }),
   );
+
+// Morpho's wstETH / WETH market at its 94.5% LLTV.
+const MARKET = "0xc54d7acf14de29e0e5527cabd7a576506870346a78a11a6762e2cca66322ec41";
+const WSTETH = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0";
+function morphoView(o = {}) {
+  return {
+    positionId: `${MARKET}-0x0000000000000000000000000000000000000004`,
+    marketId: MARKET,
+    marketLabel: "wstETH / WETH",
+    loanSymbol: "WETH",
+    collateralSymbol: "wstETH",
+    loanToken: WETH,
+    collateralToken: WSTETH,
+    isIdle: false,
+    owner: "0x0000000000000000000000000000000000000004",
+    status: "open",
+    collateral: 20,
+    borrowed: 18,
+    peakCollateral: 25,
+    peakBorrowed: 21,
+    borrowSharesRaw: "18000000000000000000000000",
+    currentDebt: { amount: 18.2, accruedAmount: 0.2, totalBorrowAssets: "1", totalBorrowShares: "1" },
+    lltv: 0.945,
+    eventCount: 4,
+    txCount: 4,
+    lastTs: T0,
+    everLiquidated: false,
+    badDebt: 0,
+    ...o,
+  };
+}
+const morphoLive = {
+  positionId: `${MARKET}-0x0000000000000000000000000000000000000004`,
+  marketId: MARKET,
+  user: "0x0000000000000000000000000000000000000004",
+  blockNumber: 24_400_000,
+  timestamp: T0,
+  loanToken: WETH,
+  loanSymbol: "WETH",
+  loanDecimals: 18,
+  collateralToken: WSTETH,
+  collateralSymbol: "wstETH",
+  collateralDecimals: 18,
+  oracle: "0x2a01eb9496094da03c4e364def50f5ad1280ad72",
+  irm: "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+  lltv: 0.945,
+  collateralRaw: "20000000000000000000",
+  borrowSharesRaw: "18000000000000000000000000",
+  supplySharesRaw: "0",
+  totalBorrowAssetsRaw: "1",
+  totalBorrowSharesRaw: "1",
+  totalSupplyAssetsRaw: "1",
+  totalSupplySharesRaw: "1",
+  currentSupply: 0,
+  sinceUpdate: 0,
+  oraclePrice: 1.2,
+  oracleFeeds: null,
+  oraclePublishedAt: null,
+  collateral: 20,
+  collateralValue: 24,
+  currentDebt: 18.2,
+  maxBorrow: 22.68,
+  ltv: 18.2 / 24,
+  healthFactor: 22.68 / 18.2,
+  healthy: true,
+  utilization: 0.9,
+  borrowApr: 0.04,
+  chainStale: false,
+};
+const morpho = (v, live, span = null) =>
+  draw(h(MorphoFirstView, { v, live, span, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
 
 process.stdout.write(
   JSON.stringify({
@@ -99,6 +174,12 @@ process.stdout.write(
       healthFactor: null,
       debtAssetCount: 0,
     }),
+    morphoLive: morpho(morphoView(), morphoLive),
+    morphoClosed: morpho(
+      morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
+      null,
+      { from: T0 - 86400 * 45, to: T0 },
+    ),
     sparkClosed: spark(
       sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
       null,

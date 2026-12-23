@@ -6,9 +6,17 @@
 // glance's place; and the first view inside its receipts scope.
 
 import type { PositionCardSlots } from "@/components/shared/position-card";
-import type { FirstViewFigure, FirstViewOutcome, FirstViewSlots } from "@/components/shared/first-view/slots";
+import type { ReactNode } from "react";
+import {
+  firstViewFromCard,
+  type FirstViewFigure,
+  type FirstViewFromCard,
+  type FirstViewGlance,
+  type FirstViewOutcome,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import { FirstView } from "@/components/shared/first-view/first-view";
-import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 
 /** A figure the overview states: the card's head or panel row by its id,
@@ -60,6 +68,96 @@ export function outcomeFromCard(card: PositionCardSlots, label: string): FirstVi
     tip: card.outcome.tip,
     date: at ? formatDate(at) : null,
     tone: card.status.tone,
+  };
+}
+
+/** How long, on one scale: days to 90, months to two years, then years. */
+export function spanWords(seconds: number): string {
+  const days = Math.max(0, Math.round(seconds / 86400));
+  if (days < 90) return `${days} ${days === 1 ? "day" : "days"}`;
+  const months = Math.round(days / 30.44);
+  if (months < 24) return `${months} months`;
+  return `${(days / 365.25).toFixed(1)} years`;
+}
+
+const openForProv: Provenance = {
+  kind: "derived",
+  via: "added up across the position's events",
+  summary:
+    "Open for. The time from each opening of the position to the event that left it holding nothing, added up over its lives.",
+  formula: "Σ (emptied − opened)",
+};
+
+/** A closed position's "Open for": its lives (`to` null while open) added
+ *  up; "—" with `unread` while the page has not read its whole history. */
+export function openForFigure(
+  lives: readonly { from: number; to: number | null }[] | null,
+  words: { label: string; tip: string; unread: string },
+): FirstViewFigure {
+  if (!lives) return { label: words.label, value: "—", tip: words.unread };
+  const open = lives.reduce((t, l) => t + Math.max(0, (l.to ?? l.from) - l.from), 0);
+  return { label: words.label, value: <Prov info={openForProv}>{spanWords(open)}</Prov>, tip: words.tip };
+}
+
+/** What a family hands `cardFirstViewSlots` beside its card. */
+export interface CardFirstViewSpec {
+  card: PositionCardSlots;
+  hook: string;
+  noun: string;
+  heading: FirstViewFromCard["heading"];
+  /** The open position's glance; dropped for a closed position or one with
+   *  no debt. */
+  glance: FirstViewGlance | null;
+  /** The card's heads that lead, open and closed: the collateral's first,
+   *  the debt's second. */
+  headlines: { open: readonly [string, string]; closed: readonly [string, string] };
+  /** The open position's figures, in order. */
+  figures: readonly CardFigure[];
+  /** A closed position's figures, its lifetime facts. */
+  closedFigures: FirstViewFigure[];
+  outcomeLabel: string;
+  /** A closed position's summary, from its peaks as the headlines state
+   *  them and the day it ended. */
+  endedSummary: (s: { coll: ReactNode; debt: ReactNode; ended: string | null; liquidated: boolean }) => ReactNode;
+  foot: FirstViewFromCard["foot"];
+}
+
+/** A family's overview from its card: the amounts lead, the figures follow
+ *  in order with "—" where unread; a position with no debt drops the debt
+ *  side, the glance and the debt's figures; a closed one shows its outcome
+ *  in the glance's place, its peaks muted, its lifetime figures and how it
+ *  ended. The map is the page's Map tab. */
+export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | null {
+  const { card } = spec;
+  if (card.surface !== "detail") return null;
+  const ended = card.outcome != null;
+  const [collHead, debtHead] = spec.headlines.open;
+  const noDebt = !ended && !card.heads.some((h) => h.id === debtHead && h.value != null);
+  const figures = noDebt ? spec.figures.filter((f) => !f.debt) : spec.figures;
+  const slots = firstViewFromCard(card, {
+    hook: spec.hook,
+    noun: spec.noun,
+    heading: spec.heading,
+    glance: ended || noDebt ? null : spec.glance,
+    outcome: ended ? outcomeFromCard(card, spec.outcomeLabel) : null,
+    headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
+    figures: ended ? [] : cardFigureIds(figures),
+    map: null,
+    foot: spec.foot,
+  });
+  if (!ended) return { ...slots, figures: cardFigures(card, slots, figures) };
+  const [coll, debt] = slots.headlines;
+  const at = card.outcome?.dates?.[0]?.at;
+  return {
+    ...slots,
+    headlines: slots.headlines.map((h) => ({ ...h, muted: true })),
+    figures: spec.closedFigures,
+    summary: spec.endedSummary({
+      coll: coll?.said ?? coll?.value ?? "—",
+      debt: debt?.said ?? debt?.value ?? "—",
+      ended: at ? formatDate(at) : null,
+      liquidated: card.status?.tone === "danger",
+    }),
   };
 }
 
