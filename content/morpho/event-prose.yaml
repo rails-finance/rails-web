@@ -390,6 +390,12 @@ position_words:
     At its height it held {peak_coll} {coll_symbol} and had borrowed {peak_debt} {loan_symbol}, though not at the same time.
   peaks_coll: |-
     At its height it held {peak_coll} {coll_symbol}, and it never drew debt.
+  peaks_most: |-
+    The most it held was {peak_coll} {coll_symbol} and the most it owed was {peak_debt} {loan_symbol}.
+  peaks_most_principal: |-
+    The most it held was {peak_coll} {coll_symbol} and the most it borrowed was {peak_debt} {loan_symbol}.
+  peaks_coll_last: |-
+    At its height it held {peak_coll} {coll_symbol}.
   peaks_debt: |-
     At its height it owed {peak_debt} {loan_symbol}.
   peaks_debt_principal: |-
@@ -404,6 +410,37 @@ position_words:
     Liquidators seized collateral {seizures}; the owner then closed the position.
   bad_debt: |-
     {bad_debt} {loan_symbol} of the debt had no collateral left, a loss realized by the market's lenders.
+  # ── The position page's overview ──
+  ltv: |-
+    Borrowing stands at {ltv} of the collateral's value, against the market's LLTV of {lltv}.
+  live_empty: |-
+    The event that emptied it is not listed yet.
+  live_unread: |-
+    The live read of this market did not answer, so a supply this account may hold is not shown.
+  peak_owed: |-
+    The peak debt is the most owed at an event, interest included.
+  peak_principal: |-
+    The peak debt is the principal: accrued interest is not included.
+  supplies_too: |-
+    This position also supplies {supply} {loan_symbol} to the market, at a Supply APY of {apr} now.
+  supplies_only: |-
+    This position supplies {supply} {loan_symbol} to Morpho Blue's {market} market, at a Supply APY of {apr} now.
+  earlier_seized_once: |-
+    Liquidators seized its collateral on {when}, before it was emptied and opened again.
+  earlier_seized: |-
+    Liquidators seized its collateral {seizures}, last on {when}, before it was emptied and opened again.
+  borrowing_repaid: |-
+    Its borrowing in this market ended on {ended}, the debt repaid and the collateral withdrawn.
+  borrowing_closed: |-
+    Its borrowing in this market ended on {ended}.
+  borrowing_liquidated: |-
+    Its borrowing in this market was liquidated on {ended}.
+  borrowing_none: |-
+    Its collateral in this market was withdrawn on {ended}.
+  borrowing_unlisted: |-
+    Its borrowing in this market has ended; the events that ended it are not listed yet.
+  supply_events: |-
+    Supply and withdraw events are not listed on Ethereum yet.
 
 # ── Sentences more than one template says ──
 shared_sentences:
