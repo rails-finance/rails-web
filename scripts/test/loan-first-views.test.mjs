@@ -173,3 +173,69 @@ test("f(x): an event listed since the sweep states what the position holds", () 
 test("f(x): the served status words the last loan where the rows do not know it", () => {
   assert.deepEqual(JSON.parse(got.fxStatus.text), [false, false, true, null, null]);
 });
+
+test("Lido Lend: the open borrow overview says what it holds and how far the liquidation line is", () => {
+  has("lidoOpen", "holds 115.90 wstETH of collateral and 105.00 WETH of debt. Its LTV is 74.1%");
+  has("lidoOpen", "would have to fall 24.4% for anyone to be able to liquidate it.");
+  has("lidoOpen", "A lender has settled against it, taking 4.10 wstETH for 5.00 WETH of its debt, on 4 Dec 2026.");
+  has("lidoOpen", "It is next in the settlement queue");
+  has("lidoOpen", "124.57 WETH");
+  has("lidoOpen", "103.90 wstETH");
+  assert.equal(pending("lidoReading"), 3);
+  assert.equal(pending("lidoFailed"), 0);
+  has("lidoFailed", "LTV — Borrow APY — Borrow capacity —");
+  lacks("lidoFailed", "would have to fall");
+});
+
+test("Lido Lend: a supply and vault shares have their own overview", () => {
+  has("lidoLender", "has 145.00 WETH supplied, interest included.");
+  has("lidoLender", "1.49%");
+  assert.equal(pending("lidoLenderReading"), 1);
+  has("lidoVault", "has 20.33 WETH in the market's lender vault, interest included.");
+  has("lidoVault", "0.25 WETH");
+  has("lidoBoth", "The account also has 145.00 WETH supplied to the market.");
+  has("lidoBoth", "The account also has 20.33 WETH in the market's lender vault.");
+  has("lidoSupplyAfter", "has 145.00 WETH supplied");
+  has("lidoSupplyAfter", "The account's borrowing in this market was liquidated on 5 Dec 2026.");
+});
+
+test("Lido Lend: a closed position states its latest life", () => {
+  has("lidoSettled", "Settled 4 Dec 2026");
+  has(
+    "lidoSettled",
+    "was closed by a settlement on 4 Dec 2026. The most it had in the market's lender vault was 32.80 WETH.",
+  );
+  has("lidoSettled", "2.00 wstETH");
+  has(
+    "lidoLiquidated",
+    "was liquidated on 5 Dec 2026. The most it held was 15.00 wstETH and the most it owed was 17.80 WETH.",
+  );
+  // The settlement's 2 wstETH and 2.439 WETH, and the liquidation's 13 and 15.361.
+  has("lidoLiquidated", "15.00 wstETH Debt cleared");
+  has("lidoClosed", "The most it held was 0.50 wstETH, and it did not borrow.");
+  lacks("lidoClosed", "Peak debt");
+  has("lidoUnread", "ended on 5 Dec 2026 after a liquidation.");
+  lacks("lidoUnread", "The most it");
+});
+
+test("Lido Lend: an earlier life's liquidation is the note's, not the status", () => {
+  has("lidoLater", "Outcome Closed 22 Apr 2027");
+  has("lidoLater", "Before it last opened it was liquidated on 5 Dec 2026.");
+  lacks("lidoLater", "Collateral taken");
+  has("lidoEnded", "Its borrowing ended in a liquidation on 5 Dec 2026.");
+  lacks("lidoEnded", "Its borrow capacity");
+});
+
+test("Lido Lend: a holding the head read finds wins over an index that calls the position ended", () => {
+  has("lidoAhead", "holds 115.90 wstETH of collateral");
+  has("lidoAhead", "Before it last opened it was liquidated on 5 Dec 2026.");
+  lacks("lidoAhead", "Outcome");
+  const said = JSON.parse(got.lidoWords.text);
+  assert.deepEqual([said.ahead, said.older, said.unread], ["open", "liquidated", "liquidated"]);
+});
+
+test("Lido Lend: an ended side is worded by its latest life", () => {
+  const { liquidated, settled, closed, reopened, served } = JSON.parse(got.lidoWords.text);
+  assert.deepEqual([liquidated, settled, closed, reopened], ["liquidated", "settled", "closed", "closed"]);
+  assert.deepEqual([served.liquidated, served.depositor, served.banned], ["liquidated", "settled", "closed"]);
+});

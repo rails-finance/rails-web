@@ -66,8 +66,8 @@ export function lidoLendPositionSentences(
         ? `It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault, worth ${amountWords(p.vault.value.text, "WETH")}: the vault lends its depositors' WETH through one supply position in this market.`
         : `It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault.`,
     );
-  if (p.status === "liquidated") out.push("A liquidation closed it.");
-  if (p.status === "settled") out.push("A settlement closed it.");
+  if (p.status === "liquidated") out.push("It was liquidated.");
+  if (p.status === "settled") out.push("It was settled.");
   // Who acted for the position: Morpho's operator line (lib/shared/external-actor.ts).
   if (ext.external > 0) {
     const lead = ext.actors[0];

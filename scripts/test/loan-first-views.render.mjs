@@ -221,7 +221,101 @@ const fxHeld = (debts) => ({
   settled: { ...fxView("liquidated-closed").settled, colls: 0.05, collsRaw: wad(0.05), debts, debtsRaw: wad(debts) },
 });
 
+// ── Lido Lend: lib/lido-lend/fixtures.ts ───────────────────────────────────
+const { LidoLendFirstView } = await import("@/components/protocol/lido-lend/lido-lend-first-view");
+const { FIXTURE_ACCOUNTS, fixtureHeadRaw, fixturePositions, fixtureTimeline } = await import(
+  "@/lib/lido-lend/fixtures"
+);
+const { buildLidoLendTimeline, lidoLendSummary } = await import("@/lib/lido-lend/rows");
+const { lidoLendHead } = await import("@/lib/lido-lend/head");
+const { lidoLendLiveSummary } = await import("@/lib/lido-lend/live-view");
+const { lidoLendSideLife } = await import("@/lib/lido-lend/life");
+const { WETH_WSTETH_MARKET: LM } = await import("@/lib/lido-lend/deployment");
+const lidoSummary = (who) => lidoLendSummary(fixturePositions({ user: FIXTURE_ACCOUNTS[who] }).rows);
+const lidoRows = (who) =>
+  buildLidoLendTimeline(fixtureTimeline(FIXTURE_ACCOUNTS[who])).events.map((e) => ({
+    id: e.id,
+    ts: e.timestamp,
+    block: e.blockNumber,
+    tx: e.txHash,
+    owner: FIXTURE_ACCOUNTS[who],
+    row: e.context.data,
+  }));
+const lidoHead = (who, as = who) => ({
+  ...lidoLendHead(fixtureHeadRaw(FIXTURE_ACCOUNTS[who]), LM, FIXTURE_ACCOUNTS[who]),
+  user: FIXTURE_ACCOUNTS[as],
+});
+/** The rows again, 1,000,000 blocks on. */
+const lidoAgain = (rows) =>
+  rows.map((r) => ({ ...r, id: `${r.id}-again`, tx: `${r.tx}-again`, block: r.block + 1e6, ts: r.ts + 12e6 }));
+const lido = (who, o = {}) =>
+  draw(
+    h(LidoLendFirstView, {
+      p: { ...lidoSummary(who), ...o.p },
+      live: "live" in o ? o.live : lidoHead(who),
+      rows: o.rows === undefined ? lidoRows(who) : o.rows,
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+const lidoSide = (who, side) => lidoSummary(who)[side];
+// The settled then liquidated account, borrowing once more and closing by its
+// own hand: the second time is the banned account's collateral, in and out.
+const lidoTwice = [...lidoRows("liquidated"), ...lidoAgain(lidoRows("banned"))];
+// A liquidation that took part of the collateral and all of the debt.
+const lidoPart = lidoRows("liquidated").map((r) =>
+  r.row.src === "liquidation" ? { ...r, row: { ...r.row, coll_after: "1000000000000000000" } } : r,
+);
+
 const states = {
+  lidoOpen: lido("borrower"),
+  lidoReading: lido("borrower", { live: null }),
+  lidoFailed: lido("borrower", { live: undefined }),
+  lidoLender: lido("lender"),
+  lidoLenderReading: lido("lender", { live: null }),
+  lidoVault: lido("holder"),
+  lidoSettled: lido("depositor"),
+  lidoLiquidated: lido("liquidated"),
+  lidoClosed: lido("banned"),
+  lidoUnread: lido("liquidated", { rows: null }),
+  lidoLater: lido("liquidated", { rows: lidoTwice }),
+  lidoEnded: lido("liquidated", {
+    rows: lidoPart,
+    live: undefined,
+    p: {
+      status: "open",
+      borrow: {
+        ...lidoSide("liquidated", "borrow"),
+        status: "open",
+        collateral: { raw: "1000000000000000000", n: 1, text: "1" },
+      },
+    },
+  }),
+  lidoBoth: lido("borrower", { p: { lend: lidoSide("lender", "lend"), vault: lidoSide("holder", "vault") } }),
+  // Its borrowing was liquidated; it has a supply open.
+  lidoSupplyAfter: lido("liquidated", {
+    live: undefined,
+    p: { status: "open", lend: lidoSide("lender", "lend") },
+    rows: [...lidoRows("liquidated"), ...lidoRows("lender")],
+  }),
+  // The index has the position liquidated; the head read finds a new one.
+  lidoAhead: lido("liquidated", { live: lidoHead("borrower", "liquidated") }),
+  lidoWords: (() => {
+    const life = (who, side, rows = lidoRows(who)) => lidoLendSideLife(rows, side, false, LM)?.status ?? null;
+    const p = lidoSummary("liquidated");
+    const ahead = lidoHead("borrower", "liquidated");
+    const older = { ...ahead, market: { ...ahead.market, blockNumber: p.lastBlock - 1 } };
+    return say({
+      liquidated: life("liquidated", "borrow"),
+      settled: life("depositor", "vault"),
+      closed: life("banned", "borrow"),
+      reopened: life("liquidated", "borrow", lidoTwice),
+      served: Object.fromEntries(Object.keys(FIXTURE_ACCOUNTS).map((who) => [who, lidoSummary(who).status])),
+      ahead: lidoLendLiveSummary(p, ahead).status,
+      older: lidoLendLiveSummary(p, older).status,
+      unread: lidoLendLiveSummary(p, null).status,
+    });
+  })(),
   fxOpen: fxOpen("open-funding", 2696.96, 2690),
   fxPastRebalance: fxOpen("open-funding", 1230, 1225),
   fxPastLiquidate: fxOpen("open-funding", 1150, 1140),

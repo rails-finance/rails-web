@@ -174,7 +174,7 @@ export interface LidoLendPositionSummary {
   marketId: string;
   account: string;
   sides: LidoLendPositionSide[];
-  /** Open where any side is open, else the first side's ending. */
+  /** Open where any side is open, else how the side that ended last ended. */
   status: LidoLendStatus;
   borrow: {
     status: LidoLendStatus;
@@ -183,6 +183,9 @@ export interface LidoLendPositionSummary {
     borrowShares: string;
     /** Borrow shares at the market's totals (toAssetsUp); null without totals. */
     debt: Amount | null;
+    /** The head read's block, where its balances stand in for the index's
+     *  (lib/lido-lend/live-view.ts). */
+    headBlock?: number;
     liquidated: boolean;
     settled: boolean;
     badDebt: Amount | null;
@@ -209,6 +212,8 @@ export interface LidoLendPositionSummary {
     supplyShares: string;
     /** Supply shares at the market's totals (toAssetsDown); null without totals. */
     supplied: Amount | null;
+    /** As the borrow side's. */
+    headBlock?: number;
     settled: boolean;
   } | null;
   vault: {
@@ -281,7 +286,7 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
     marketId: m.id,
     account,
     sides: rows.map((r) => r.side),
-    status: rows.some((r) => r.status === "open") ? "open" : first.status,
+    status: rows.some((r) => r.status === "open") ? "open" : last.status,
     borrow: b
       ? {
           status: b.status,
