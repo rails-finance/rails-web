@@ -32,6 +32,8 @@ test("SparkLend: the card's sides lead, the glance marks the liquidation thresho
   assert.match(got.sparkLive.html, /data-spark-first-view=""/);
   assert.match(got.sparkLive.html, /data-first-view-headline="collateral"[\s\S]*data-first-view-headline="debt"/);
   has("sparkLive", "The orange mark is the 82.5% liquidation threshold: a health factor of 1.");
+  // The threshold the tip names is listed under it with its receipt, and read out.
+  has("sparkLive", "a health factor of 1. Liquidation threshold 82.5%.");
   has("sparkLive", "Health factor");
   has("sparkLive", "2.06");
   has("sparkLive", "Borrow APY Borrow APY.");
@@ -244,6 +246,11 @@ test("SparkLend's lives: a row that leaves an empty account empty starts none an
   assert.deepEqual(got.sparkTrailing, [{ from: 1_769_000_000 - 86400 * 30, to: 1_769_000_000 }]);
 });
 
+test("Aave V3: the glance's tip lists the liquidation threshold with the Pool read's receipt", () => {
+  has("aaveLive", "a health factor of 1. Liquidation threshold 82.5%.");
+  assert.match(got.aaveLive.html, /data-reveal-tip=""/);
+});
+
 test("Aave V3: a closed account with grouped events counts from its first event's date", () => {
   has("aaveClosed", "First to last event");
   lacks("aaveClosed", "Open for");
@@ -256,6 +263,7 @@ test("Aave V3: a closed account with grouped events counts from its first event'
 test("Maker: the type's minimum on the glance, the card's four figures", () => {
   assert.match(got.makerLive.html, /data-makerdao-first-view=""/);
   has("makerLive", "The orange mark is where the collateral ratio falls to the type's minimum, 150%");
+  has("makerLive", "there the vault can be liquidated. Minimum ratio 150%.");
   has("makerLive", "This vault on Maker (ETH-A) holds");
   has("makerLive", "Collateral ratio");
   has("makerLive", "Stability fee");

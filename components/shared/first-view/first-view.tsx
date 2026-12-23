@@ -34,6 +34,7 @@ import type {
   FirstViewHeadline,
   FirstViewHistory,
   FirstViewSlots,
+  FirstViewTipFigure,
 } from "@/components/shared/first-view/slots";
 import { unavailableWords } from "@/components/shared/position-card-panel";
 import { historySentences } from "@/components/shared/first-view/history";
@@ -43,26 +44,63 @@ import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 const PROV_EXEMPT =
   "the shared first view's shell (ui-jobs 1033): it draws each family's values as given, and a value's receipt rides in its node";
 
+/** The tip's figures under its words, each with its receipt: the bubble
+ *  holds them, so a press on one opens its receipt (reveal-tip.tsx). */
+function TipFigures({ figures }: { figures: FirstViewTipFigure[] }) {
+  return (
+    <span className="mt-2 grid grid-cols-[auto_auto] justify-start gap-x-4 gap-y-1" data-first-view-tip-figures="">
+      {figures.map((f) => (
+        <Fragment key={f.label}>
+          <span className="text-rb-500">{f.label}</span>
+          <span className="font-semibold tabular-nums">
+            {f.info ? (
+              <Prov info={f.info} {...(f.echo ? { echo: true } : {})}>
+                {f.value}
+              </Prov>
+            ) : (
+              f.value
+            )}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 /** A value or heading that explains itself: a press opens the tip. With no
- *  tip, the words alone. */
+ *  tip, the words alone. `figures` lists the figures the tip names under its
+ *  words, read out with them. */
 export function Tipped({
   tip,
+  figures,
   label,
   children,
   className,
 }: {
   tip?: string;
+  figures?: FirstViewTipFigure[];
   label: string;
   children: ReactNode;
   className?: string;
 }) {
   if (!tip) return <>{children}</>;
+  const listed = figures?.length ? figures : null;
   return (
     <RevealTip
-      tip={tip}
-      label={`${label}. ${tip}`}
+      tip={
+        listed ? (
+          <span className="block">
+            {tip}
+            <TipFigures figures={listed} />
+          </span>
+        ) : (
+          tip
+        )
+      }
+      label={`${label}. ${tip}${listed ? listed.map((f) => ` ${f.label} ${f.value}.`).join("") : ""}`}
       wrap
       focusable
+      interactive={listed != null}
       className={`rounded-sm focus-ring ${className ?? ""}`}
     >
       <span className="cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline">
@@ -80,7 +118,7 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
   return (
     <div data-first-view-eyeball="" data-anatomy="Z1.2">
       <div className="text-sm text-rb-500">
-        <Tipped tip={glance.tip} label={glance.label}>
+        <Tipped tip={glance.tip} figures={glance.tipFigures} label={glance.label}>
           {glance.label}
         </Tipped>
       </div>
@@ -127,7 +165,7 @@ function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
   return (
     <div data-first-view-outcome={o.tone}>
       <div className="text-sm text-rb-500">
-        <Tipped tip={o.tip} label={o.label}>
+        <Tipped tip={o.tip} figures={o.tipFigures} label={o.label}>
           {o.label}
         </Tipped>
       </div>
@@ -169,7 +207,7 @@ function Headline({
   return (
     <div className="min-w-0" data-first-view-headline={h.hook}>
       <div className="text-sm text-rb-500">
-        <Tipped tip={h.tip} label={h.label}>
+        <Tipped tip={h.tip} figures={h.tipFigures} label={h.label}>
           {h.label}
         </Tipped>
       </div>
@@ -307,7 +345,7 @@ function Figure({ figure: f }: { figure: FirstViewFigure }) {
   return (
     <div className="min-w-0" data-first-view-figure={f.label}>
       <div className="text-xs text-rb-500">
-        <Tipped tip={f.tip} label={f.label}>
+        <Tipped tip={f.tip} figures={f.tipFigures} label={f.label}>
           {f.label}
         </Tipped>
       </div>

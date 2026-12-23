@@ -186,6 +186,19 @@ const aaveClosed = (openedAt) =>
     }),
   );
 
+// An open Aave V3 account on the Core market, read from its Pool.
+const aaveLive = () =>
+  draw(
+    h(AaveV3FirstView, {
+      card: { receipts: true, v: sparkView({ market: "core" }) },
+      market: "core",
+      chain: { ...sparkChain, pool: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2" },
+      life: null,
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+    }),
+  );
+
 // Morpho's wstETH / WETH market at its 94.5% LLTV.
 const MARKET = "0xc54d7acf14de29e0e5527cabd7a576506870346a78a11a6762e2cca66322ec41";
 function morphoView(o = {}) {
@@ -1969,6 +1982,7 @@ process.stdout.write(
     morphoSupplyRowOpen: morphoSupplies(morphoView({ ...morphoEnded, peakDebtOwed: 21.4 })),
     morphoSupplyRowOpenUnread: morpho(morphoView(morphoEnded), undefined, morphoLife()),
     morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
+    aaveLive: aaveLive(),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(

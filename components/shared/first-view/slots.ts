@@ -24,6 +24,17 @@ export const FIRST_VIEW_MAX_FIGURES = 4;
 /** The families' units that are names, capitalised in a sentence. */
 export const FIRST_VIEW_NAMED_UNITS: ReadonlySet<string> = new Set(["Trove"]);
 
+/** A figure a tip names (f(x)'s withdrawal limit, a market's LTV limit),
+ *  listed under the tip's words with its receipt. `value` is the figure as it
+ *  reads, so the tip's spoken label says it too; `echo` where the page draws
+ *  the same figure elsewhere (`Prov`'s `echo`). */
+export interface FirstViewTipFigure {
+  label: string;
+  value: string;
+  info?: Provenance;
+  echo?: boolean;
+}
+
 /** Words that explain themselves: a press opens `tip`. `label` names the
  *  part for a screen reader where `text` is short ("WETH" → "WETH branch"). */
 export interface FirstViewTipped {
@@ -54,6 +65,7 @@ export interface FirstViewHeading {
 export interface FirstViewGlance {
   label: string;
   tip?: string;
+  tipFigures?: FirstViewTipFigure[];
   /** The second side as a share of the first, 0 to 1; `null` draws the track
    *  with no bar on it, since a first side alone reads as no debt. */
   share: number | null;
@@ -90,6 +102,7 @@ export const GLANCE_NOT_READ: Pick<FirstViewGlance, "share" | "unavailable"> = {
 export interface FirstViewOutcome {
   label: string;
   tip?: string;
+  tipFigures?: FirstViewTipFigure[];
   /** "Closed", "Liquidated". */
   word: string;
   /** The day it ended, as the page says dates ("25 Sep 2025"). */
@@ -103,6 +116,7 @@ export interface FirstViewHeadline {
   hook: string;
   label: string;
   tip?: string;
+  tipFigures?: FirstViewTipFigure[];
   value: ReactNode;
   assets?: ReactNode;
   /** The USD line; absent or `null` draws none. */
@@ -162,6 +176,7 @@ export interface FirstViewAssetsPart {
 export interface FirstViewFigure {
   label: string;
   tip?: string;
+  tipFigures?: FirstViewTipFigure[];
   value: ReactNode;
   /** The value as the summary says it (an echo of its receipt); absent,
    *  `value`. */
@@ -246,6 +261,8 @@ export interface FirstViewFromCard extends Omit<FirstViewSlots, "headlines" | "f
   /** Panel rows that belong to a leading head's side, by the head's id:
    *  drawn after its assets in the dropdown its press opens. */
   besides?: Partial<Record<string, readonly string[]>>;
+  /** Figures under a head's or panel row's tip, by its id. */
+  tipFigures?: Partial<Record<string, FirstViewTipFigure[]>>;
 }
 
 const tipText = (t: ReactNode): string | undefined => (typeof t === "string" ? t : undefined);
@@ -306,7 +323,8 @@ function partOf(
  *  measures and panel rows become the figures, its status heads the menu
  *  and its counters end the info bar. */
 export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstViewFromCard): FirstViewSlots {
-  const { headlines: leadIds, figures: figureIds, besides, heading, foot, ...own } = rest;
+  const { headlines: leadIds, figures: figureIds, besides, tipFigures, heading, foot, ...own } = rest;
+  const tipped = (id: string) => (tipFigures?.[id]?.length ? { tipFigures: tipFigures[id] } : {});
   const lead = (leadIds ? card.heads.filter((h) => leadIds.includes(h.id)) : card.heads.filter(isAmount)).slice(
     0,
     FIRST_VIEW_MAX_HEADLINES,
@@ -316,11 +334,23 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       .filter((h) => !lead.includes(h))
       .map((h) => ({
         id: h.id,
-        figure: { label: h.label, tip: tipText(h.labelTip), value: shown(h.value, h.unavailable), ...waits(h) },
+        figure: {
+          label: h.label,
+          tip: tipText(h.labelTip),
+          ...tipped(h.id),
+          value: shown(h.value, h.unavailable),
+          ...waits(h),
+        },
       })),
     ...(card.panel ?? []).flat().map((r: PositionPanelRow) => ({
       id: r.id,
-      figure: { label: r.label, tip: tipText(r.tip), value: shown(r.value, r.unavailable), ...waits(r) },
+      figure: {
+        label: r.label,
+        tip: tipText(r.tip),
+        ...tipped(r.id),
+        value: shown(r.value, r.unavailable),
+        ...waits(r),
+      },
     })),
   ];
   const figures = figureIds
@@ -336,6 +366,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       hook: h.id,
       label: h.label,
       tip: tipText(h.labelTip),
+      ...tipped(h.id),
       value: shown(h.value, h.unavailable),
       assets: h.assets,
       usd: h.usd,
