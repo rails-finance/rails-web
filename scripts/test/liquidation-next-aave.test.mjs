@@ -35,7 +35,7 @@ try {
     stdin: {
       contents: [
         'export { AaveV3PositionExplanation } from "@/components/protocol/aave-v3/aave-v3-position-explanation";',
-        'export { SparkPositionExplanation } from "@/components/protocol/spark/spark-position-explanation";',
+        'export { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";',
         'export { AaveV3PositionCard } from "@/components/protocol/aave-v3/aave-v3-position-card";',
         'export { SparkPositionCard } from "@/components/protocol/spark/spark-position-card";',
         'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
@@ -411,7 +411,7 @@ test("908b aave-v3 arbitrum (live, health factor derived): the USDC debt under $
   assert.doesNotMatch(text(v3Priced(named(ARB, ARB.healthFactor), ARB_RULES, ARB_PRICES)), /Anyone/);
 });
 
-test("aave-v3 and spark panes: a supply that is not collateral does not hide the liquidation price", () => {
+test("aave-v3 pane: a supply that is not collateral does not hide the liquidation price", () => {
   // Derived: the recorded USDT supply, which backs no borrowing, at $1,000,000.
   const chain = named(ARB, ARB.healthFactor, (r) =>
     r.symbol === "USDT" ? { ...r, supplyBalanceRaw: "1000000000000" } : r,
@@ -420,10 +420,7 @@ test("aave-v3 and spark panes: a supply that is not collateral does not hide the
     .filter((r) => r.supplyBalanceRaw !== "0")
     .map((r) => ({ ...r, amountRaw: r.supplyBalanceRaw, amount: Number(r.supplyBalanceRaw) / 10 ** r.decimals }));
   const view = { ...viewOf(chain.healthFactor, ARB_PRICES), supplies };
-  for (const el of [
-    h(panes.AaveV3PositionExplanation, { chain, liquidationRules: ARB_RULES, view }),
-    h(panes.SparkPositionExplanation, { chain, view }),
-  ]) {
+  for (const el of [h(panes.AaveV3PositionExplanation, { chain, liquidationRules: ARB_RULES, view })]) {
     assert.match(text(el), /WBTC\b[^.]*\$50\.6K/);
     assert.doesNotMatch(text(el), /USDT falls|fall of about \d+% in USDT/);
   }
@@ -468,24 +465,6 @@ test("aave-v3 and spark cards: the liquidation cell states the split's figure, o
   for (const s of cell(240, split)) assert.match(s, /no liquidation price/);
 });
 
-test("spark pane: one token on both sides says its price cannot move the account to liquidation", () => {
-  // Derived: the recorded WBTC collateral against a WBTC debt.
-  const chain = named(ARB, 1.17, (r) => ({
-    ...r,
-    supplyBalanceRaw: r.symbol === "WBTC" ? r.supplyBalanceRaw : "0",
-    debtBalanceRaw: r.symbol === "WBTC" ? "2000000" : "0",
-  }));
-  const wbtc = { symbol: "WBTC", address: "0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f" };
-  const view = {
-    ...viewOf(1.17, ARB_PRICES),
-    supplies: [{ ...wbtc, amount: 0.0298 }],
-    borrows: [{ ...wbtc, amount: 0.02 }],
-  };
-  const s = text(h(panes.SparkPositionExplanation, { chain, view }));
-  assert.match(s, /WBTC is both the collateral and the debt/);
-  assert.doesNotMatch(s, /fall of about/);
-});
-
 test("908b aave-v3 arbitrum: the e-mode category's bonus for the collateral it counts (derived e-mode)", () => {
   assert.match(text(v3Priced(named(ARB_EMODE, 0.985), ARB_RULES, ARB_PRICES)), /plus 3%\./);
   // The category's bonus unread: the bonus is unread, not the reserve's 7%.
@@ -525,7 +504,8 @@ test("908b seamless: the V3.0 rule, anyone, half of one debt asset, no $2,000 se
 
 // ── SparkLend (sparklend-v1-core) ────────────────────────────────────────────
 
-const sparkPane = (chain, extra = {}) => h(panes.SparkPositionExplanation, { chain, ...extra });
+const sparkPane = (chain) =>
+  h(panes.SparkAccountNotice, { chain, view: { status: "open", healthFactor: chain.healthFactor, borrows: [{}] } });
 test("908b spark (live, past the line at 0.75): anyone, all of one debt asset, the cbBTC bonus, the pause read, no grace period", () => {
   const el = sparkPane(named(SPARK, SPARK.healthFactor));
   const s = text(el);
@@ -557,20 +537,12 @@ test("908b spark (live, past the line at 0.75): anyone, all of one debt asset, t
   );
 });
 
-test("908b spark: a grouped pane at its worst stays within four a group and eight in all", () => {
-  const el = sparkPane(
-    named(SPARK, SPARK.healthFactor, (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r)),
-    {
-      captions: { borrowRate: { pct: 5.25, avg: false } },
-      view: { txCount: 80 },
-      activity: { supply: 10, withdraw: 10, borrow: 30, repay: 30 },
-      externalActivity: { external: 2, total: 80, actors: [] },
-    },
+test("908b spark: the notice at its worst says four sentences, the pause among them", () => {
+  const html = renderToStaticMarkup(
+    sparkPane(named(SPARK, SPARK.healthFactor, (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r))),
   );
-  const c = withinFour(el);
-  const total = Object.values(c).reduce((a, n) => a + n, 0);
-  assert.ok(total <= 8, `${total} bullets`);
-  assert.match(text(el), /The USDC reserve is paused/);
+  assert.ok((html.match(/<p>/g) ?? []).length <= 4);
+  assert.match(html, /data-spark-past-line=""/);
 });
 
 // ── Aave V4 on Ethereum ──────────────────────────────────────────────────────

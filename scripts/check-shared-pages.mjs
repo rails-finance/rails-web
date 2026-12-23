@@ -66,6 +66,11 @@ const MOVED = {
     component: "MakerdaoPositionPage",
     fixture: "/ethereum/makerdao/99999999?fixture=sample",
   },
+  "ethereum/spark/[wallet]": {
+    file: "components/protocol/spark/position-page.tsx",
+    component: "SparkPositionPage",
+    fixture: "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample",
+  },
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]": {
     file: "components/protocol/liquity/position-page.tsx",
     component: "LiquityV2PositionPage",
@@ -100,7 +105,6 @@ const NOT_YET = [
   "ethereum/morpho/[positionId]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
-  "ethereum/spark/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/[market]/[id]",
   "sepolia/polaris/peth/[address]",

@@ -65,15 +65,9 @@ function pageFiles() {
   return [...out, "components/protocol/lido/lido-stake-page.tsx", "components/protocol/lido/lido-event-page.tsx"];
 }
 
-// A page whose `?fixture=` filters a live position's rows (out of scope: a real wallet, read live).
-const LIVE_WITH_FILTER = new Set([
-  "app/(app)/ethereum/aave-v3/[wallet]/page.tsx",
-  "app/(app)/ethereum/spark/[wallet]/page.tsx",
-]);
-
 test("pages: every page that draws a fixture's answer mounts the fixture context", () => {
   const reads = /\bfromFixture\b|FixturePath\(|readLidoHistoryFixture\(|loadLidoEvent\(/;
-  const drawing = pageFiles().filter((p) => reads.test(src(p)) && !LIVE_WITH_FILTER.has(p));
+  const drawing = pageFiles().filter((p) => reads.test(src(p)));
   assert.ok(drawing.length >= 11, `found ${drawing.length}`);
   for (const p of drawing) {
     const s = src(p);
@@ -81,6 +75,8 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     if (/<LidoEventPage\b/.test(s)) continue;
     // Maker's event route draws the vault's page, which mounts the context.
     if (/return MakerVaultPage\(/.test(s)) continue;
+    // SparkLend's event route draws the account's page, which mounts the context.
+    if (/return SparkPositionPage\(/.test(s)) continue;
     assert.match(s, /<PageFixtureProvider value=\{/, p);
   }
   assert.match(src("app/(app)/ethereum/lido-lend/layout.tsx"), /<PageFixtureProvider value=\{lidoLendFixtures\(\)/);
