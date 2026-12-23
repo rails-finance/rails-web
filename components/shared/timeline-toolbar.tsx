@@ -323,7 +323,7 @@ const PLACE_TX_ITEM: TimelineDisplayItem = { key: "showTxHash", label: "Transact
 export function TimelineDisplayMenu({ items: given }: { items: TimelineDisplayItem[] }) {
   const display = useTimelineDisplay();
   // Beside a pane the strip's line states the row's number, date and hash
-  // (lifetime-flows-combined.tsx), and the pane's own tab is the one shown.
+  // (lifetime-flows-combined.tsx), and the pane's tab is the one shown.
   const pane = useEventPane() != null;
   const items = pane ? [GROUP_EVENTS_ITEM, PLACE_TX_ITEM, ...given.filter((it) => it !== FIGURES_FIRST_ITEM)] : given;
   const selected = new Set<string>([display.rowStamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);

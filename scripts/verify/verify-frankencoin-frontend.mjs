@@ -130,13 +130,14 @@ async function textOf(path, waitFor, { expectPath = path.split("?")[0], ready } 
   return text;
 }
 
-// The shared listing-row anchor, used to make the status claim per ROW instead
-// of page-wide — the filter chip prints "Denied" too, so a page-wide
-// match for the word would pass on a listing that ignored the param.
-const ROW = 'a[class~="group/listing-row"]';
+// The shared table's row, used to make the status claim per ROW instead of
+// page-wide: the filter chip prints "Denied" too, so a page-wide match for the
+// word would pass on a listing that ignored the param.
+const ROW = "tr[data-position-row]";
+const statusRows = async (word) =>
+  (await page.locator(`${ROW} [data-col="status"]`).allInnerTexts()).filter((t) => t.includes(word)).length;
 const countRows = () => page.locator(ROW).count();
-const countDeniedRows = async () =>
-  (await page.locator(ROW).allInnerTexts()).filter((t) => /Outcome\s*\n?\s*Denied\b/.test(t)).length;
+const countDeniedRows = () => statusRows("Denied");
 
 const noDollar = (name, text) => {
   const i = text.indexOf("$");
@@ -289,12 +290,11 @@ const noDollar = (name, text) => {
 {
   // D. the listing, resting view (status=open server-side).
   const text = await textOf(EXPLORER, "text=ZCHF");
-  // The lifecycle pill is a status dot since ui-jobs 856.
-  const openDots = await page.locator(`${ROW} [data-card-status-dot="open"]`).count();
+  const openRows = await statusRows("Open");
   check(
-    "listing renders real open rows (Open status dot + Hub tag)",
-    openDots > 0 && /Hub V[12]/.test(text),
-    `${openDots} open dots`,
+    "listing renders real open rows (Open status + Hub tag)",
+    openRows > 0 && /Hub V[12]/.test(text),
+    `${openRows} open rows`,
   );
   noDollar("listing", text);
   // The resting listing's denied count — the other half of the filter claim
@@ -305,15 +305,9 @@ const noDollar = (name, text) => {
   // D. Closed with the Denied switch (`?status=closed&ended=denied`, ui-jobs
   // 805) drives the backend — denied rows only.
   //
-  // ⚠️ `5f9b4e1e` made a denied position a TERMINAL card: it carries the shared
-  // CLOSED pill and an `Outcome / Denied` row, not a DENIED lifecycle pill. So
-  // the old `/\bDENIED\b/` assertion was testing retired copy. Its obvious
-  // replacement is worse than useless: the word "Denied" is printed by the
-  // switch's filter CHIP itself, so a page-wide search for "Denied" passes on a
-  // listing that ignored the param entirely. The claim is made per ROW instead,
-  // and paired with the resting listing so it is a CHANGE of set, not a state:
-  // every row on the filtered page is denied, at least one row is there to
-  // check, and the unfiltered page has none.
+  // The switch's own filter chip prints "Denied", so the claim is made per ROW
+  // and paired with the resting listing: every filtered row is denied, at least
+  // one is there to check, and the unfiltered page has none.
   await textOf(`${EXPLORER}?status=closed&ended=denied`, `${ROW}`);
   const deniedRows = await countRows();
   const deniedOutcomes = await countDeniedRows();
@@ -321,7 +315,7 @@ const noDollar = (name, text) => {
   check(
     "Closed + Denied: EVERY row is a denied outcome",
     deniedRows > 0 && deniedOutcomes === deniedRows,
-    `${deniedOutcomes}/${deniedRows} rows carry Outcome · Denied`,
+    `${deniedOutcomes}/${deniedRows} rows read Denied`,
   );
   check(
     "Closed + Denied changes the set (the resting listing carries no denied rows)",

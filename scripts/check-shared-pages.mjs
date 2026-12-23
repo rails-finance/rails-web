@@ -4,8 +4,10 @@
  * still to move, or outside it with a reason.
  *
  * A position page is a route folder with an `event/[eventId]` page inside it.
+ * A position route without event pages is not found here.
  * - MOVED: the route draws its family's page file, which draws `PositionPage`,
- *   and neither imports the parts the shared page places (BY_THE_PAGE).
+ *   and neither imports the parts the shared page places (BY_THE_PAGE), nor
+ *   draws a component whose file imports one.
  * - NOT_YET: still on its earlier layout. A route leaves this list when it
  *   moves; none joins it. A position route on no list fails.
  * - A route on a paused chain (PAUSED_CHAINS) is not moved while it is paused.
@@ -128,6 +130,14 @@ const routeSource = (route) => {
     .map((f) => fs.readFileSync(path.join(dir, f), "utf8"))
     .join("\n");
 };
+const SHARED = "components/shared/position-page/position-page.tsx";
+/** The components a source draws, each with the file it is imported from. */
+const drawnFrom = (src) =>
+  [...src.matchAll(/^import (?!type )([^;]*?) from "@\/([^"]+)";/gm)].flatMap(([, names, spec]) => {
+    const from = [`${spec}.tsx`, `${spec}/index.tsx`].find((f) => fs.existsSync(path.join(ROOT, f)));
+    if (!from) return [];
+    return [...names.matchAll(/\b[A-Z]\w*/g)].filter(([n]) => new RegExp(`<${n}\\b`).test(src)).map(([n]) => [n, from]);
+  });
 for (const [route, { file, component }] of Object.entries(MOVED)) {
   const src = routeSource(route);
   const page = read(file);
@@ -135,6 +145,11 @@ for (const [route, { file, component }] of Object.entries(MOVED)) {
   if (!page.includes("<PositionPage")) fail(route, `${file} does not draw PositionPage.`);
   for (const name of BY_THE_PAGE)
     if (imported(src, name) || imported(page, name)) fail(route, `imports ${name}, which PositionPage draws.`);
+  for (const [drawn, from] of [...drawnFrom(src), ...drawnFrom(page)]) {
+    if (from === SHARED || from === file) continue;
+    const has = BY_THE_PAGE.find((name) => imported(read(from), name));
+    if (has) fail(route, `draws ${drawn}, whose file imports ${has}, which PositionPage draws.`);
+  }
 }
 for (const route of NOT_YET)
   if (routes.includes(route) && /PositionPage\b/.test(routeSource(route)) && /position-page"/.test(routeSource(route)))

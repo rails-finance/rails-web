@@ -8,15 +8,19 @@ import { troveToMarkdown, type TroveMarkdownArgs } from "@/lib/liquity/trove-to-
 
 export function troveExports({
   csvFilename,
+  reading,
   ...markdownArgs
 }: Omit<TroveMarkdownArgs, "generatedAt"> & {
   /** Output file name for the CSV download, including the `.csv` extension. */
   csvFilename: string;
+  /** The debt in front is still being read. */
+  reading?: boolean;
 }): PositionCardExports {
   return {
     buildMarkdown: () => troveToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
     events: markdownArgs.events,
     csvFilename,
+    reading,
     ariaLabel: "Export this Trove",
   };
 }

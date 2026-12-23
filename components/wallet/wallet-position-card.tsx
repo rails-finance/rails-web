@@ -215,7 +215,7 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
     case "maple":
       return <MaplePositionCard v={mapleView(card.row)} surface="listing" />;
     case "fx":
-      return <FxPositionCard v={fxView(card.row)} surface="listing" noUsd />;
+      return <FxPositionCard v={fxView(card.row)} surface="listing" />;
     case "frankencoin":
       return <FrankencoinPositionCard v={frankencoinView(card.row)} surface="listing" />;
     case "pwn":

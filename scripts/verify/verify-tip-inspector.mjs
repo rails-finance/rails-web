@@ -41,8 +41,9 @@ const stamp = (page) =>
     const tips = [...document.querySelectorAll("[data-reveal-tip]")].filter(seen);
     const free = tips
       .filter((t) => !t.closest("[data-prov-pickable]") && !t.querySelector("[data-prov-pickable]"))
-      // A tip around a button names it: a click there is the button's act.
-      .filter((t) => !t.querySelector("button, a[href]"));
+      // A tip whose child is a named button names that control: a click there
+      // is the button's act.
+      .filter((t) => !t.querySelector(":scope > button[aria-label]"));
     const out = { tips: tips.length, free: free.length };
     const a = free.find((t) => t.getAttribute("role") !== "button") ?? free[0];
     const k = free.find((t) => t.getAttribute("role") === "button");

@@ -1,0 +1,49 @@
+// What Liquity V1 hands the shared positions table. A row is one life of a
+// wallet's Trove, its ETH valued at the price the index last stored.
+
+import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+
+const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ symbol, address: null, amount }] : []);
+
+export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSummary> = {
+  caption: "Liquity V1 Troves",
+  owner: (r) => r.wallet,
+  tags: { none: "A wallet holds one Trove at a time.", standard: "S23" },
+  sides: [
+    {
+      label: CARD_VOCAB.collateral,
+      word: "collateral",
+      empty: "No collateral",
+      held: (r) => held("ETH", r.collateral),
+      value: {
+        of: (r) => r.collateralUsd ?? null,
+        title: (r) => `At the ETH price at block ${r.priceBlock?.toLocaleString("en-US")}, as last stored.`,
+        missing: "No stored ETH price.",
+      },
+      peak: { label: CARD_VOCAB.peakCollateral, held: (r) => held("ETH", r.peakCollateral) },
+    },
+    {
+      label: CARD_VOCAB.debt,
+      word: "debt",
+      empty: "No debt",
+      held: (r) => held("LUSD", r.debt),
+      value: {
+        of: (r) => r.debt,
+        title: "At $1 each, the face Liquity V1 redeems LUSD at.",
+        missing: "The debt did not load.",
+      },
+      peak: { label: CARD_VOCAB.peakDebt, held: (r) => held("LUSD", r.peakDebt) },
+    },
+  ],
+  measure: {
+    label: "Redemptions",
+    of: (r) => ({ text: r.redemptionCount.toLocaleString("en-US") }),
+  },
+  status: (r) => POSITION_STATUS[r.closedByRedemption && r.status === "closed" ? "redeemed" : r.status],
+  pastLiquidations: (r) => r.liquidationCount,
+  lastActivity: (r) => r.lastActivityAt,
+  changedSince: NO_LATER_EVENT,
+};

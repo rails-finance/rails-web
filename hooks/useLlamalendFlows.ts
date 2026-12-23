@@ -52,6 +52,7 @@ import {
   llamalendLifeHasDiscountChange,
   type LlamalendConfigLog,
 } from "@/lib/llamalend/config-log";
+import { loadLlamalendEventState } from "@/lib/llamalend/use-event-state";
 import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { scale1e18 } from "@/lib/llamalend/band-math";
@@ -67,34 +68,20 @@ interface StateAt {
   /** AMM.price_oracle at the block's end, borrowed per collateral. */
   price: number | null;
 }
-const stateCache = new Map<string, Promise<StateAt | null>>();
 
-/** The position at the end of one block, cached for the page's life. */
-function loadStateAt(controller: string, user: string, block: number): Promise<StateAt | null> {
-  const url = `/api/chain/llamalend/event-state?controller=${controller}&user=${user}&block=${block}`;
-  let p = stateCache.get(url);
-  if (!p) {
-    p = fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d): StateAt | null => {
-        const a = d?.after;
-        if (!a) return null;
-        const state = !a.hasLoan
-          ? { coll: BigInt(0), debt: BigInt(0) }
-          : a.collateralRaw == null || a.debtRaw == null
-            ? null
-            : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
-        const raw =
-          typeof a.priceOracleRaw === "string" && /^\d+$/.test(a.priceOracleRaw) ? BigInt(a.priceOracleRaw) : null;
-        return { state, band: llamalendBandRead(a), price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
-      })
-      .catch(() => null);
-    p.then((v) => {
-      if (v == null) stateCache.delete(url);
-    });
-    stateCache.set(url, p);
-  }
-  return p;
+/** The position at the end of one block, from the read the event cards share
+ *  (lib/llamalend/use-event-state.ts). */
+async function loadStateAt(controller: string, user: string, block: number): Promise<StateAt | null> {
+  const q = `controller=${controller.toLowerCase()}&user=${user.toLowerCase()}&block=${block}`;
+  const a = (await loadLlamalendEventState(`/api/chain/llamalend/event-state?${q}`))?.after;
+  if (!a) return null;
+  const state = !a.hasLoan
+    ? { coll: BigInt(0), debt: BigInt(0) }
+    : a.collateralRaw == null || a.debtRaw == null
+      ? null
+      : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
+  const raw = typeof a.priceOracleRaw === "string" && /^\d+$/.test(a.priceOracleRaw) ? BigInt(a.priceOracleRaw) : null;
+  return { state, band: llamalendBandRead(a), price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
 }
 
 /** The AMM's oracle price at one block, from the same read; null where it
