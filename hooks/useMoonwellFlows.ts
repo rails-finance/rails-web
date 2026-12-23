@@ -28,6 +28,7 @@ import {
   ctokenPricing,
   CT,
   type CTokenEventState,
+  type CTokenFlowReplay,
   type CTokenFlowOptions,
   type CTokenLiveMarket,
 } from "@/lib/shared/ctoken-flows";
@@ -85,6 +86,8 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   focus: FlowFocusValue;
   facts: MoonwellFlowsFacts | null;
   states: Map<string, CTokenEventState> | null;
+  /** The replay behind the timeline: the overview's last life. */
+  replay: CTokenFlowReplay | null;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -287,5 +290,5 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       : now == null || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
-  return { timeline, read: state, focus, facts, states };
+  return { timeline, read: state, focus, facts, states, replay };
 }

@@ -350,3 +350,22 @@ test("Compound V3: an account an absorb left lending reads open, its note says h
   );
   assert.doesNotMatch(got.compoundLender.html, /data-first-view-note/);
 });
+
+test("Moonwell: the credit figures follow the sides; a liquidated account states its last life", () => {
+  assert.match(got.mwLive.html, /data-moonwell-first-view=""/);
+  // $5,804.39 entered at 80% against $4,194.48: 9.7% of the credit limit left.
+  has("mwLive", "The orange mark is the credit limit, the collateral factors weighted by value, 80%");
+  has("mwLive", "This position on Moonwell holds $5.8K of supplied assets and $4.2K of debt.");
+  has("mwLive", "Its credit remaining is 9.7% and its average borrow APY is 6.20%");
+  has("mwLive", "$4.6K");
+  // The read out: the headline and the credit limit wait; failed, a dash in place.
+  assert.equal((got.mwReading.html.match(/data-first-view-pending=""/g) ?? []).length, 2);
+  assert.doesNotMatch(got.mwFailed.html, /data-first-view-pending/);
+  has("mwFailed", "added up. —");
+  // eth-liquidated-closed: liquidated 24 Jul 2026; the cbBTC left is under a cent.
+  has("mwLiquidated", "This account on Moonwell was liquidated on 24 Jul 2026.");
+  has("mwLiquidated", "to the event that emptied it. 23 days");
+  has("mwLiquidated", "Collateral seized");
+  has("mwLiquidated", "$8.0K");
+  assert.doesNotMatch(got.mwLiquidated.html, /data-first-view-note/);
+});

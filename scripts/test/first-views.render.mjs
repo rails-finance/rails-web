@@ -41,6 +41,9 @@ const { compoundV2RiskHead, compoundV2LineRows } = await import(
 const { CompoundV2FirstView } = await import("@/components/protocol/compound-v2/compound-v2-first-view");
 const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
 const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctoken-flows");
+const { MoonwellFirstView } = await import("@/components/protocol/moonwell/moonwell-first-view");
+const { moonwellFlowRows } = await import("@/lib/moonwell/flows");
+const { MOONWELL_MARKET_BY_KEY } = await import("@/lib/moonwell/asset-catalog");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -606,6 +609,96 @@ const v2Ended = (o) => v2View({ supplies: [], borrows: [], status: "closed", ...
 const v2 = (v, live, flows = V2_UNREAD, captions = V2_RATE) =>
   draw(h(CompoundV2FirstView, { v, live, captions, flows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
 
+// Moonwell on Ethereum: eth-open-interest's markets for the open account
+// (the credit totals are worked from its balances at an 80% factor), and
+// eth-liquidated-closed's recorded rows for the closed one.
+const mwAt = (key) => MOONWELL_MARKET_BY_KEY[key].underlying;
+const mwSupply = (key, symbol, decimals, amount) => ({
+  market: key,
+  symbol,
+  address: mwAt(key),
+  decimals,
+  mTokens: amount * 50,
+  mTokensRaw: String(Math.round(amount * 50 * 1e8)),
+  principal: amount,
+  current: amount,
+});
+const mwLine = (key, symbol, decimals, amount) => ({
+  market: key,
+  symbol,
+  address: mwAt(key),
+  decimals,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(Math.max(0, decimals - 6)),
+});
+function mwView(o = {}) {
+  return {
+    wallet: "0x33a7ec1055edd4cc35ef289156c7a7a078043474",
+    status: "open",
+    supplies: [mwSupply("weth", "WETH", 18, 1.1327692491659564), mwSupply("cbbtc", "cbBTC", 8, 0.032385076874509054)],
+    borrows: [
+      { ...mwLine("usdc", "USDC", 6, 1179.459222), live: true },
+      { ...mwLine("usdt", "USDT", 6, 3016.112004), live: true },
+    ],
+    peakSupplies: [mwLine("weth", "WETH", 18, 1.2), mwLine("cbbtc", "cbBTC", 8, 0.0324)],
+    peakBorrows: [mwLine("usdc", "USDC", 6, 1200), mwLine("usdt", "USDT", 6, 3100)],
+    liquidationCount: 0,
+    txCount: 32,
+    lastActivityAt: T0,
+    priceByAddress: {
+      [mwAt("weth")]: 2693.39,
+      [mwAt("cbbtc")]: 85020.99107764,
+      [mwAt("usdc")]: 1,
+      [mwAt("usdt")]: 0.99964,
+    },
+    ...o,
+  };
+}
+// 1.1328 WETH × $2,693.39 + 0.0324 cbBTC × $85,020.99 = $5,804.39 entered;
+// 1,179.46 USDC + 3,016.11 USDT × $0.99964 = $4,194.48 owed.
+const MW_COLL = 1.1327692491659564 * 2693.39 + 0.032385076874509054 * 85020.99107764;
+const MW_DEBT = 1179.459222 + 3016.112004 * 0.99964;
+const mwChain = {
+  wallet: "0x33a7ec1055edd4cc35ef289156c7a7a078043474",
+  blockNumber: 26_099_776,
+  blockTimestamp: T0,
+  markets: [],
+  liquidityUsd: MW_COLL * 0.8 - MW_DEBT,
+  shortfallUsd: 0,
+  collateralValueUsd: MW_COLL,
+  collateralCapacityUsd: MW_COLL * 0.8,
+  debtValueUsd: MW_DEBT,
+  healthFactor: (MW_COLL * 0.8) / MW_DEBT,
+  closeFactor: 0.5,
+  liquidationIncentive: 1.1,
+  entered: null,
+  chainStale: false,
+};
+const MW_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/moonwell-flows.json", "utf8")).fixtures;
+function mwFlows(name) {
+  const f = MW_FLOWS.find((x) => x.name === name);
+  const rows = moonwellFlowRows(
+    f.events,
+    (m) => MOONWELL_MARKET_BY_KEY[m]?.mtoken ?? m,
+    () => null,
+  );
+  const o = { vocab: { brand: "Moonwell", receipt: "mToken" }, now: 1_790_883_600, live: null };
+  return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
+}
+const MW_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 6.2, avg: true } };
+const mw = (v, live, flows = V2_UNREAD) =>
+  draw(
+    h(MoonwellFirstView, {
+      v,
+      live,
+      captions: MW_RATE,
+      flows,
+      priceAssets: [{ symbol: "WETH", price: 2693.39 }],
+      menu: null,
+    }),
+  );
+const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -670,6 +763,31 @@ process.stdout.write(
     waits,
     liveStates,
     compoundThrown: compound(compoundView(), "failed"),
+    mwLive: mw(mwView(), mwChain),
+    mwReading: mw(mwView(), null),
+    mwFailed: mw(mwView(), "failed"),
+    mwLiquidated: mw(
+      mwView({
+        wallet: mwLiq.wallet,
+        status: "liquidated",
+        supplies: [],
+        borrows: [],
+        peakSupplies: [mwLine("cbbtc", "cbBTC", 8, 0.49999999)],
+        peakBorrows: [mwLine("usdt", "USDT", 6, 29700)],
+        liquidationCount: 1,
+        liquidations: [
+          {
+            at: mwLiq.events.find((e) => e.context.data.eventType === "liquidation").timestamp,
+            symbol: "USDT",
+            repaid: 0,
+            debtBefore: null,
+          },
+        ],
+        lastActivityAt: mwLiq.events.at(-1).timestamp,
+      }),
+      null,
+      mwFlows("eth-liquidated-closed"),
+    ),
     v2Live: v2(v2View(), v2Chain),
     v2Reading: v2(v2View(), null),
     v2Failed: v2(v2View(), "failed"),

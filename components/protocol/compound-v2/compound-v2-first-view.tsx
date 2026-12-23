@@ -53,11 +53,33 @@ const FIGURES: CardFigure[] = [
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
 
-/** A closed account's figures from its last life: how long it was open, the
- *  interest it paid and earned, and what liquidations seized. "—" with why
- *  while the history is not read or an event behind a figure has no price. */
-function closedFigures(life: CTokenLife | null, borrowedEver: boolean): FirstViewFigure[] {
-  const prov = ctokenLifeProv("Compound");
+/** The words a cToken-family account's closed figures take. */
+type ClosedWords = Record<
+  | "openFor"
+  | "openForTip"
+  | "dustLeft"
+  | "unread"
+  | "unpriced"
+  | "paid"
+  | "paidTip"
+  | "earned"
+  | "earnedTip"
+  | "seized"
+  | "seizedTip",
+  string
+>;
+
+/** A closed cToken-family account's figures from its last life (Compound V2,
+ *  Moonwell): how long it was open, the interest it paid and earned, and what
+ *  liquidations seized. "—" with why while the history is not read or an
+ *  event behind a figure has no price. `brand` names the oracle. */
+export function ctokenClosedFigures(
+  life: CTokenLife | null,
+  borrowedEver: boolean,
+  W: ClosedWords,
+  brand: string,
+): FirstViewFigure[] {
+  const prov = ctokenLifeProv(brand);
   const figure = (label: string, tip: string, usd: CTokenTotal | undefined, info: Provenance): FirstViewFigure =>
     usd === undefined
       ? { label, value: "—", tip: W.unread }
@@ -149,7 +171,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           figures: FIGURES,
           lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
-          closedFigures: closedFigures(life, v.peakBorrows.length > 0),
+          closedFigures: ctokenClosedFigures(life, v.peakBorrows.length > 0, W, "Compound"),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated,
           priceAssets,
