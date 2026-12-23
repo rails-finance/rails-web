@@ -104,6 +104,7 @@ export function HideTypeButton() {
         onBlur={() => setTip(false)}
         className="focus-ring relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-rb-500 transition-colors after:absolute after:-inset-2 after:content-[''] hover:text-foreground"
         data-hide-type=""
+        data-anatomy="Z4.1"
       >
         <EyeOff size={16} aria-hidden />
         <span className="sr-only">{hideType.title}</span>

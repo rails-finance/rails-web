@@ -1,0 +1,199 @@
+/**
+ * Static gate: every position page is on the shared layout
+ * (components/shared/position-page/position-page.tsx), on the list of those
+ * still to move, or outside it with a reason.
+ *
+ * A position page is a route folder with an `event/[eventId]` page inside it.
+ * A position route without event pages is not found here.
+ * - MOVED: the route draws its family's page file, which draws `PositionPage`,
+ *   and neither imports the parts the shared page places (BY_THE_PAGE), nor
+ *   draws a component whose file imports one. Read there: static `@/`
+ *   imports of `.tsx` files, not relative ones, `next/dynamic` or `index.ts`.
+ * - NOT_YET: still on its earlier layout. A route leaves this list when it
+ *   moves; none joins it. A position route on no list fails.
+ * - A route on a paused chain (PAUSED_CHAINS) is not moved while it is paused.
+ *
+ * `DRAW=1 BASE=http://localhost:3000 node scripts/check-shared-pages.mjs` also
+ * draws each moved page's fixture at three widths with its live reads blocked.
+ *
+ *   node scripts/check-shared-pages.mjs
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { CHAINS, PAUSED_CHAINS } from "../lib/shared/chains.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const APP = path.join(ROOT, "app", "(app)");
+const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
+
+/** What only the shared page draws. */
+const BY_THE_PAGE = [
+  "LifetimeFlowsPanel",
+  "LifetimeFlowsScrubber",
+  "ChainTruthTimeline",
+  "EventPaneRoot",
+  "PaneStrip",
+  "PaneSplit",
+  "PositionMapStripSlotAt",
+];
+
+/** route → the family's page file, its component and its fixture address. */
+const MOVED = {
+  "ethereum/liquity-v2/trove/[collateralType]/[troveId]": {
+    file: "components/protocol/liquity/position-page.tsx",
+    component: "LiquityV2PositionPage",
+    fixture:
+      "/ethereum/liquity-v2/trove/WETH/57228966341512061908985274207211512111162420314779418851212324383508694715833?fixture=runs",
+  },
+};
+
+const NOT_YET = [
+  "ethereum/aave-v3/[wallet]",
+  "ethereum/aave-v3/vaults/[vault]/[holder]",
+  "ethereum/aave-v4/spoke/[spoke]/[wallet]",
+  "ethereum/alchemix/[lineKey]/[tokenId]",
+  "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
+  "ethereum/alchemix/v2/[lineKey]/[account]",
+  "ethereum/asymmetry/[collateralType]/[troveId]",
+  "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
+  "ethereum/compound-v2/[wallet]",
+  "ethereum/compound-v3/[market]/[wallet]",
+  "ethereum/dolomite/[owner]/[accountNumber]",
+  "ethereum/ebisu/[collateralType]/[troveId]",
+  "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
+  "ethereum/fluid/[nft]",
+  "ethereum/frankencoin/[position]",
+  "ethereum/fx/[position]",
+  "ethereum/lido-lend/[positionId]",
+  "ethereum/lido/[wallet]",
+  "ethereum/liquity-v1/[wallet]",
+  "ethereum/liquity-v1/stability-pool/[wallet]",
+  "ethereum/liquity-v1/staking/[wallet]",
+  "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
+  "ethereum/llamalend/[controller]/[user]",
+  "ethereum/makerdao/[vault]",
+  "ethereum/maple/[wallet]",
+  "ethereum/moonwell/[wallet]",
+  "ethereum/morpho/[positionId]",
+  "ethereum/morpho/vaults/[vault]/[holder]",
+  "ethereum/pwn/[wallet]",
+  "ethereum/sky-savings/[holder]",
+  "ethereum/spark/[wallet]",
+  "ethereum/yearn/vaults/[vault]/[holder]",
+  "sepolia/polaris/[market]/[id]",
+  "sepolia/polaris/peth/[address]",
+  "sepolia/polaris/reserve-loans/[id]",
+  "sepolia/polaris/stability-pool/[market]/[id]",
+];
+
+/** Not positions this layout suits. */
+const OUTSIDE = {
+  "ethereum/cow/[wallet]": "An account's swaps: no balance to chart.",
+};
+
+const failures = [];
+const fail = (route, why) => failures.push(`${route}: ${why}`);
+
+const routes = [];
+const walk = (dir) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const next = path.join(dir, entry.name);
+    if (entry.name === "event" && fs.existsSync(path.join(next, "[eventId]", "page.tsx")))
+      routes.push(path.relative(APP, dir));
+    else walk(next);
+  }
+};
+walk(APP);
+
+const pausedSlugs = new Set(PAUSED_CHAINS.map((id) => CHAINS[id].slug));
+const isPaused = (route) => pausedSlugs.has(route.split("/")[0]);
+const imported = (src, name) => new RegExp(`import[^;]*\\b${name}\\b[^;]*from`).test(src);
+
+for (const route of routes) {
+  const lists = [route in MOVED, NOT_YET.includes(route), route in OUTSIDE, isPaused(route)].filter(Boolean).length;
+  if (lists === 0) fail(route, "a new position page: draw it with PositionPage and add it to MOVED.");
+  if (lists > 1) fail(route, "on more than one list.");
+}
+for (const route of [...Object.keys(MOVED), ...NOT_YET, ...Object.keys(OUTSIDE)])
+  if (!routes.includes(route)) fail(route, "listed, and no such position page. Take it off.");
+
+/** The route's files, its event page apart. */
+const routeSource = (route) => {
+  const dir = path.join(APP, route);
+  return fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".tsx"))
+    .map((f) => fs.readFileSync(path.join(dir, f), "utf8"))
+    .join("\n");
+};
+const SHARED = "components/shared/position-page/position-page.tsx";
+/** The components a source draws, each with the file it is imported from. */
+const drawnFrom = (src) =>
+  [...src.matchAll(/^import (?!type )([^;]*?) from "@\/([^"]+)";/gm)].flatMap(([, names, spec]) => {
+    const from = [`${spec}.tsx`, `${spec}/index.tsx`].find((f) => fs.existsSync(path.join(ROOT, f)));
+    if (!from) return [];
+    return [...names.matchAll(/\b[A-Z]\w*/g)].filter(([n]) => new RegExp(`<${n}\\b`).test(src)).map(([n]) => [n, from]);
+  });
+for (const [route, { file, component }] of Object.entries(MOVED)) {
+  const src = routeSource(route);
+  const page = read(file);
+  if (!src.includes(`<${component}`)) fail(route, `does not draw ${component}.`);
+  if (!page.includes("<PositionPage")) fail(route, `${file} does not draw PositionPage.`);
+  for (const name of BY_THE_PAGE)
+    if (imported(src, name) || imported(page, name)) fail(route, `imports ${name}, which PositionPage draws.`);
+  for (const [drawn, from] of [...drawnFrom(src), ...drawnFrom(page)]) {
+    if (from === SHARED || from === file) continue;
+    const has = BY_THE_PAGE.find((name) => imported(read(from), name));
+    if (has) fail(route, `draws ${drawn}, whose file imports ${has}, which PositionPage draws.`);
+  }
+}
+for (const route of NOT_YET)
+  if (routes.includes(route) && /PositionPage\b/.test(routeSource(route)) && /position-page"/.test(routeSource(route)))
+    fail(route, "draws the shared page: move it from NOT_YET to MOVED.");
+
+if (process.env.DRAW && failures.length === 0) await draw();
+
+if (failures.length) {
+  console.error(failures.map((f) => `  ${f}`).join("\n"));
+  console.error(`\nFAIL: ${failures.length} position page(s) off the shared layout's lists.`);
+  process.exit(1);
+}
+const paused = routes.filter(isPaused).length;
+console.log(
+  `position pages: ${Object.keys(MOVED).length} on the shared layout, ${NOT_YET.length} not yet, ` +
+    `${paused} on a paused chain, ${Object.keys(OUTSIDE).length} outside.`,
+);
+
+async function draw() {
+  const { chromium } = await import("playwright");
+  const base = process.env.BASE ?? "http://localhost:3000";
+  const browser = await chromium.launch();
+  const jobs = Object.entries(MOVED).flatMap(([route, m]) => [390, 768, 1440].map((width) => ({ route, width, ...m })));
+  for (const { route, width, fixture } of jobs) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(
+      (u) => u.pathname.startsWith("/api/") || u.origin !== new URL(base).origin,
+      (r) => (new URL(r.request().url()).searchParams.get("fixture") ? r.continue() : r.abort()),
+    );
+    const at = `${route} at ${width}`;
+    const answer = await page.goto(base + fixture, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    if (answer?.status() !== 200) fail(at, `answered ${answer?.status()}.`);
+    const placed = await page
+      .waitForSelector("[data-position-page] [data-pane-at]", { timeout: 20_000 })
+      .catch(() => null);
+    if (!placed) fail(at, "no row is the page's place.");
+    const { over, tabs } = await page.evaluate(() => ({
+      over: document.documentElement.scrollWidth - innerWidth,
+      tabs: document.querySelectorAll("[data-event-pane] [role=tab]").length,
+    }));
+    if (over > 0) fail(at, `scrolls ${over}px sideways.`);
+    if (tabs < 3) fail(at, `${tabs} tabs.`);
+    for (const e of errors) fail(at, e);
+    await page.close();
+  }
+  await browser.close();
+}

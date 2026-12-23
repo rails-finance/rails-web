@@ -1,0 +1,126 @@
+"use client";
+
+// The Aave family's position overview (the shared first view) for a pooled
+// lending account: SparkLend's, and Aave V3's once its overview moves here.
+// Built from the deployment's card slots (`firstViewFromCard`), so each
+// figure keeps the card's receipt; the glance's sides and its threshold mark
+// come from the page's live Pool read. A closed account shows its outcome,
+// its peaks and how long it was open; the map is the page's Map tab.
+
+import type { ReactNode } from "react";
+import {
+  cardFirstViewSlots,
+  FirstViewWithReceipts,
+  openForFigure,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
+import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { PositionCardSlots } from "@/components/shared/position-card";
+import { Prov, type Provenance } from "@/components/shared/provenance";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import type { AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+
+// check:prov reads this.
+const PROV_EXEMPT =
+  "a family's overview: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope";
+
+/** What the overview reads of the live Pool read (getUserAccountData). */
+export interface AaveFamilyAccountRead {
+  totalCollateralUsd: number;
+  totalDebtUsd: number;
+  /** A fraction (0.825). */
+  avgLiquidationThreshold: number;
+  blockNumber: number;
+}
+
+export interface AaveFamilyFirstViewProps {
+  card: PositionCardSlots;
+  words: AaveFamilyFirstViewWords;
+  hook: string;
+  noun: string;
+  protocol: { icon: string; name: string };
+  /** Null until the page's Pool read lands. */
+  chain: AaveFamilyAccountRead | null;
+  /** The open account's figures, in order. */
+  figures: CardFigure[];
+  /** The account's lives, oldest first (`to` null while open); null while
+   *  the whole history is not read. */
+  lives: readonly { from: number; to: number | null }[] | null;
+  /** The account ended in a liquidation. */
+  liquidated: boolean;
+  priceAssets: LatestPriceAsset[];
+  menu: ReactNode;
+}
+
+const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
+
+const livesProv: Provenance = {
+  kind: "derived",
+  via: "counted across the account's events",
+  summary: "Times opened. How many times the account started from nothing, counted across its events.",
+  formula: "count(lives)",
+};
+
+/** A closed account's figures: how long it was open and, where it emptied
+ *  and started again, how many times. */
+function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
+  const w = p.words;
+  return [
+    openForFigure(p.lives, { label: w.openFor, tip: w.openForTip, unread: w.unread }),
+    ...(p.lives && p.lives.length > 1
+      ? [
+          {
+            label: w.lives,
+            value: (
+              <Prov info={livesProv} value={String(p.lives.length)}>
+                {p.lives.length}
+              </Prov>
+            ),
+            tip: w.livesTip,
+          },
+        ]
+      : []),
+  ];
+}
+
+export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstViewSlots | null {
+  const { words, chain } = p;
+  const coll = chain?.totalCollateralUsd ?? null;
+  const debt = chain?.totalDebtUsd ?? null;
+  const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
+  return cardFirstViewSlots({
+    card: p.card,
+    hook: p.hook,
+    noun: p.noun,
+    heading: {
+      protocol: { icon: p.protocol.icon, text: p.protocol.name, label: p.protocol.name, tip: words.protocolTip },
+      market: words.market ? { text: words.market.label, label: words.market.label, tip: words.market.tip } : null,
+      // An account has no ID of its own: the wallet above names it.
+      id: null,
+      menu: p.menu,
+    },
+    glance: {
+      label: words.glance,
+      tip: words.glanceTip(lt != null ? pct(lt) : null),
+      share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
+      mark: lt,
+    },
+    headlines: { open: ["collateral", "debt"], closed: ["peak-supplied", "peak-debt"] },
+    figures: p.figures,
+    closedFigures: closedFigures(p),
+    outcomeLabel: words.outcome,
+    liquidated: p.liquidated,
+    endedSummary: ({ coll, debt, ended, liquidated }) =>
+      fillNodes(
+        liquidated ? words.ended.liquidated : words.ended.closed,
+        { ended: ended ?? "—", supplied: coll, debt },
+        "the Aave family overview's summary",
+      ),
+    foot: { readBlock: chain?.blockNumber ?? null, prices: { assets: p.priceAssets, subject: p.noun } },
+  });
+}
+
+export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
+  return <FirstViewWithReceipts slots={aaveFamilyFirstViewSlots(props)} />;
+}

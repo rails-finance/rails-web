@@ -1,0 +1,211 @@
+"use client";
+
+// Liquity V2's Trove on the shared position page
+// (components/shared/position-page/position-page.tsx): its parts, from what
+// the Trove page has read.
+
+import { useCallback, useMemo, type ReactNode } from "react";
+import type { TroveSummary } from "@/types/api/trove";
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { isCollSurplusClaimEvent, isLiquityEvent } from "@/lib/shared/types/event-shape";
+import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
+import type { TimelineLoadOlder } from "@/lib/shared/timeline-size";
+import type { TimelineBoundary } from "@/lib/shared/timeline-boundary";
+import type { AgainstHolding } from "@/lib/shared/against-holding";
+import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
+import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
+import type { PaneActivity } from "@/components/shared/event-pane";
+import { PositionPage } from "@/components/shared/position-page/position-page";
+import { liquityFlowTimeline, unpricedEvents, type LiquityFlowEvent } from "@/lib/shared/liquity-flows";
+import { troveLives } from "@/lib/shared/liquity-flows-explanation";
+import { computeLiquityEconomics, liquityAccrualNow } from "@/lib/liquity/economics";
+import { LiquityFlowsExplanation } from "@/lib/liquity/economics-explanation";
+import { liquityLifetimeFlowsContent } from "@/lib/shared/learn-more-content";
+import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
+import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
+import { CollSurplusCtx, type CollSurplusState } from "@/components/protocol/liquity-family/coll-surplus-context";
+import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate-cooldown-row";
+import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
+import { LiquityTroveMetaContext, type LiquityTroveMeta } from "@/components/protocol/liquity/event-prose-render";
+import { PreviousEventContext } from "@/components/protocol/liquity/delegate-run-sheet";
+import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
+import { troveWords } from "@/lib/liquity/event-templates";
+
+export interface LiquityV2PositionPageProps {
+  trove: TroveSummary;
+  /** The collateral's price at the page's read. */
+  currentPrice: number | undefined;
+  /** The branch's shutdown, on an open Trove. */
+  shutdown: BranchShutdownState | null;
+  surplusClaimed: boolean;
+  surplusState: CollSurplusState | null;
+  troveMeta: LiquityTroveMeta;
+  heading: ReactNode;
+  overview: ReactNode;
+  /** The branch's Safety Mode notice. */
+  branchNotice: ReactNode;
+  /** The Trove's map; undefined where maps are held. */
+  map: ReactNode | undefined;
+  /** The branch's redemptions; undefined where the branch has no series. */
+  redemptions: PaneActivity | undefined;
+  /** The loaded Liquity events, oldest first. */
+  liquityEvents: BaseActivityEvent[];
+  tl: TimelineEventsState;
+  /** The history read did not answer: drawn in place of "no events". */
+  historyNotice?: ReactNode;
+  /** A statement over the first card: a map route's filter. */
+  timelineNotice?: ReactNode;
+  boundary: TimelineBoundary | null;
+  loadOlder: TimelineLoadOlder | undefined;
+  flowEvents: LiquityFlowEvent[];
+  flowTimeline: FlowTimeline | null;
+  flowFocus: FlowFocusValue;
+  flowsRead: FlowsRead;
+  againstHolding: AgainstHolding | null;
+  /** The clock the debt owed today accrues to. */
+  now: number;
+  /** The daily prices were read. */
+  daily: boolean;
+}
+
+export function LiquityV2PositionPage({
+  trove,
+  currentPrice,
+  shutdown,
+  surplusClaimed,
+  surplusState,
+  troveMeta,
+  heading,
+  overview,
+  branchNotice,
+  map,
+  redemptions,
+  liquityEvents,
+  tl,
+  historyNotice,
+  timelineNotice,
+  boundary,
+  loadOlder,
+  flowEvents,
+  flowTimeline,
+  flowFocus,
+  flowsRead,
+  againstHolding,
+  now,
+  daily,
+}: LiquityV2PositionPageProps) {
+  const closed = trove.status !== "open";
+  const collSymbol = trove.collateralType;
+  const debtSymbol = trove.assetType || "BOLD";
+  const chrono = tl.sortedEvents;
+
+  // A card's previous event (interest accrued, time since the last), whatever
+  // the filters leave.
+  const chronoIndex = useMemo(() => new Map(chrono.map((e, i) => [e.id, i])), [chrono]);
+  const previousOf = useCallback(
+    (id: string) => {
+      const idx = chronoIndex.get(id);
+      return idx != null && idx > 0 ? chrono[idx - 1] : undefined;
+    },
+    [chronoIndex, chrono],
+  );
+
+  // The 7-day rate-change cooldown while it runs: none on a closed or zombie
+  // Trove or a shut-down branch, where a rate change reverts.
+  const cooldownWindow = useRateCooldownWindow({
+    events: liquityEvents,
+    active: !closed && !trove.isZombie && shutdown == null,
+    positionPath: `/ethereum/liquity-v2/trove/${trove.collateralType}/${trove.id}`,
+  });
+
+  // One clock for the debt, interest and cost figures: a shut-down branch's
+  // accrual stops at the shutdown.
+  const accrualNow = liquityAccrualNow(now, shutdown?.at);
+  const economics = computeLiquityEconomics(chrono, {
+    currentPrice,
+    collateralType: collSymbol,
+    surplusClaimed,
+    now: accrualNow,
+  });
+
+  const over = useCallback(
+    (only: ReadonlySet<string>) =>
+      liquityFlowTimeline(flowEvents, { collSymbol, debtSymbol, surplusClaimed, now, live: null, only }),
+    [flowEvents, collSymbol, debtSymbol, surplusClaimed, now],
+  );
+
+  return (
+    <PositionPage
+      heading={heading}
+      overview={overview}
+      notice={branchNotice}
+      focus={flowFocus}
+      map={map}
+      activity={redemptions}
+      flows={
+        economics
+          ? {
+              read: flowsRead,
+              timeline: flowTimeline,
+              over,
+              explanation: (
+                <LiquityFlowsExplanation
+                  economics={economics.economics}
+                  meta={economics.economics._meta}
+                  now={accrualNow}
+                  shutDown={shutdown != null}
+                  currentPrice={currentPrice}
+                  surplusClaimed={surplusClaimed}
+                  unpriced={unpricedEvents(flowEvents)}
+                  lives={troveLives(flowEvents)}
+                  daily={daily}
+                />
+              ),
+              learnMore: liquityLifetimeFlowsContent({ isBatched: economics.economics._meta.isInBatch }),
+              againstHolding: againstHolding ?? undefined,
+            }
+          : undefined
+      }
+      around={(timeline) => (
+        <CollSurplusCtx.Provider value={surplusState}>
+          <LiquityTroveMetaContext.Provider value={troveMeta}>
+            <PreviousEventContext.Provider value={previousOf}>{timeline}</PreviousEventContext.Provider>
+          </LiquityTroveMetaContext.Provider>
+        </CollSurplusCtx.Provider>
+      )}
+      timeline={{
+        // `LiquityEventCard`'s persist prefix: a landed card opens on its
+        // first mount.
+        persistKeyPrefix: "liquity-v2",
+        closed,
+        liveWindow: cooldownWindow,
+        // The delegate-set rate's person glyph in the Type filter.
+        tl: withDelegateRateGlyph(tl),
+        boundary,
+        loadOlder,
+        runs: LIQUITY_TIMELINE_RUNS,
+        emptyLabel: historyNotice ?? troveWords("history_empty"),
+        notice: timelineNotice,
+        renderCard: (event, meta) =>
+          isCollSurplusClaimEvent(event) ? (
+            <CollSurplusClaimCard
+              event={event}
+              isLast={meta.isLast}
+              eventNumber={meta.eventNumber}
+              persistPrefix="liquity-v2"
+            />
+          ) : isLiquityEvent(event) ? (
+            <LiquityEventCard
+              event={event}
+              isLast={meta.isLast}
+              previousEvent={previousOf(event.id)}
+              eventNumber={meta.eventNumber}
+              currentPrice={currentPrice}
+            />
+          ) : null,
+      }}
+    />
+  );
+}
