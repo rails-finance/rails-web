@@ -83,3 +83,12 @@ test("Morpho: a closed position's outcome, peaks, summary and time open", () => 
 test("SparkLend's lives: a row that leaves an empty account empty starts none and moves no end", () => {
   assert.deepEqual(got.sparkTrailing, [{ from: 1_769_000_000 - 86400 * 30, to: 1_769_000_000 }]);
 });
+
+test("Aave V3: a closed account with grouped events counts from its first event's date", () => {
+  has("aaveClosed", "Open for");
+  has("aaveClosed", "7 months");
+  has("aaveClosed", "Any time it stood empty in between is included.");
+  lacks("aaveClosed", "Times opened");
+  has("aaveClosedUnread", "The page has not read the account's whole history");
+  lacks("aaveClosedUnread", "7 months");
+});

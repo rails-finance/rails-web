@@ -808,9 +808,13 @@ export default function AaveV3PositionDetail({
     emode: switches?.emode ?? null,
     chartsShown: levelsAsked,
   });
+  // The reads are in once the replay carries their view, or says they gave
+  // none. A fixture page makes none.
+  const levelsSettled =
+    levelsAsked && (Boolean(fixture) || flowTimeline?.health != null || flowTimeline?.noLevels === true);
   const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), none: flowTimeline?.noLevels === true }),
-    [levelsAsked, flowTimeline?.noLevels],
+    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
+    [levelsAsked, levelsSettled],
   );
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
@@ -823,12 +827,20 @@ export default function AaveV3PositionDetail({
     }),
     [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
   );
-  // How long a closed account was open, where the page holds its every event.
+  // How long a closed account was open: its lives where the page holds its
+  // every event, else its first event's date where the page knows it.
   const lives = useMemo(
     () =>
       historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 ? aaveV3ClosedLives(aaveEvents) : null,
     [historyWindow.state, servedFolders, aaveEvents],
   );
+  const openedAt = useMemo(() => {
+    if (historyWindow.state === "ready") return historyWindow.opening.firstTimestamp || null;
+    // Whole: the oldest row or folder is the first event.
+    if (historyWindow.state !== "whole") return null;
+    const firsts = [...aaveEvents.map((e) => e.timestamp), ...(servedFolders ?? []).map((f) => f.firstAt)];
+    return firsts.length ? firsts.reduce((a, b) => Math.min(a, b)) : null;
+  }, [historyWindow, aaveEvents, servedFolders]);
   // The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
     () => (pricedView && flowSeries ? { ...pricedView, eventTotal: flowSeries.totalEvents } : pricedView),
@@ -931,6 +943,7 @@ export default function AaveV3PositionDetail({
       market={market}
       chain={chain}
       lives={lives}
+      openedAt={openedAt}
       priceAssets={stripAssets}
       menu={
         <DetailMenu
