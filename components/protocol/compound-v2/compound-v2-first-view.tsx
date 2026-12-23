@@ -28,6 +28,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
 import { formatDate } from "@/lib/date";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import {
   ctokenLife,
   ctokenLifeProv,
@@ -166,6 +167,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
       : null;
   // A wallet the index calls liquidated whose last life ended without one
   // reads closed, on the day that life ended.
+  const reopened = slots?.outcome != null && life != null && life.before.length > 0;
   const outcome =
     slots?.outcome && v.status === "liquidated" && !liquidated && life?.to != null
       ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(life.to) }
@@ -177,6 +179,18 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           ...slots,
           outcome,
           ...(named ? { summary: <FirstViewSummary slots={named} /> } : {}),
+          // The peaks are the whole history's (the index's): an account that
+          // emptied and filled again names none.
+          ...(reopened
+            ? {
+                headlines: [],
+                summary: fillNodes(
+                  liquidated ? W.ended.liquidatedLast : W.ended.closedLast,
+                  { ended: outcome?.date ?? "—" },
+                  "the Compound V2 overview's summary",
+                ),
+              }
+            : {}),
           ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
         }
       }

@@ -315,11 +315,16 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   assert.doesNotMatch(got.v2Lender.html, /data-first-view-figure=/);
 });
 
-test("Compound V2: a closed account states its peaks and its last life's figures", () => {
+test("Compound V2: a closed account states its last life; one that reopened names no whole-history peak", () => {
   // closed-repaid-transfers: 10 days in June 2021, then 17 Sep 2021 to 20 Mar
   // 2022; the figures are the last life's (the whole history's interest is
   // $4.9K paid and $866.40 earned).
-  has("v2Closed", "This account on Compound V2 was closed on 20 Mar 2022. At its peak it supplied 714.07");
+  // Two lives: the index's peaks are the whole history's, so neither the
+  // headlines nor the summary state them.
+  has("v2Closed", "This account on Compound V2 was closed on 20 Mar 2022, after it last started again from nothing.");
+  lacks("v2Closed", "At its peak");
+  lacks("v2Closed", "Peak supplied");
+  assert.doesNotMatch(got.v2Closed.html, /data-first-view-headline=/);
   has("v2Closed", "to the event that emptied it. 6 months");
   has("v2Closed", "$4.8K");
   has("v2Closed", "$714.51");
