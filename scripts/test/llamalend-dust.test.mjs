@@ -155,6 +155,44 @@ test("a self-liquidation says soft-liquidation only where the AMM had converted"
   }
 });
 
+// What paid a self-liquidation's debt, from its log's own amounts. The first is
+// LlamaLend 0x652a…6b11 / 0x9c28…9112's.
+const SETTLED = [
+  [
+    "covers the debt",
+    { convertedTaken: "20631.162", debtDelta: "-16485.475" },
+    /The 20,631\.162 crvUSD the AMM had already converted covered the 16,485\.475 crvUSD of debt cleared; the 4,145\.687 crvUSD left over went to the borrower\./,
+  ],
+  [
+    "is the debt",
+    { convertedTaken: "3000", debtDelta: "-3000" },
+    /The 3,000 crvUSD the AMM had already converted covered the 3,000 crvUSD of debt cleared\./,
+  ],
+  [
+    "falls short",
+    { convertedTaken: "1200", debtDelta: "-3000" },
+    /The 1,200 crvUSD the AMM had already converted went toward the 3,000 crvUSD of debt cleared; the other 1,800 crvUSD was paid in\./,
+  ],
+  [
+    "is none",
+    { convertedTaken: "0", debtDelta: "-3000" },
+    /No converted crvUSD went into the settlement: all 3,000 crvUSD of the debt cleared was paid in\./,
+  ],
+  ["is not stated", { convertedTaken: undefined }, null],
+  ["stands beside no debt", { convertedTaken: "1200", debtDelta: undefined }, null],
+];
+test("a self-liquidation says what paid its debt", opts, async (t) => {
+  for (const [name, amounts, words] of SETTLED)
+    await t.test(`the converted amount ${name}`, async () => {
+      const { ctx, page } = await open(REAL, "0");
+      const told = await drawn(page, { ...LIQUIDATION, role: "self", selfLiquidation: true, ...amounts });
+      assert.doesNotMatch(told, /topped up/);
+      if (words) assert.match(told, words);
+      else assert.doesNotMatch(told, /of debt cleared|paid in|left over/);
+      await ctx.close();
+    });
+});
+
 test("the wallet page's card states the converted part past dust alone", opts, async () => {
   const { ctx, page } = await openPage(browser, { html: shell(""), js });
   const line = page.locator("[data-wallet-position] [data-llamalend-converted]");

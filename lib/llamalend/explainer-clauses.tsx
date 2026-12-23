@@ -69,6 +69,7 @@ import {
   type LlamalendLoanMark,
   type LlamalendNextRow,
 } from "@/lib/llamalend/event-figures";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import { formatDate } from "@/lib/date";
 import { LinkedAddress } from "@/components/shared/linked-address";
 
@@ -320,6 +321,45 @@ export function llamalendEventSlots(
   }
 }
 
+/** What paid a self-liquidation's debt, from the event's own amounts: the token
+ *  the AMM had converted, and what was paid beside it. Controller `liquidate`
+ *  sends converted token above the debt cleared to its caller, here the
+ *  borrower; the rest of a shortfall comes from the caller or a callback, which
+ *  the log does not tell apart. Null where the event states no such amount.
+ *  convertedTaken is muted: no on-card twin, so no Fig, no bold. */
+function selfSettlementClause(ctx: LlamalendContext, taken: number): ClauseInput {
+  const debt = Math.abs(Number(ctx.debtDelta ?? 0));
+  if (ctx.convertedTaken == null || !(debt > 0)) return null;
+  const sym = ctx.borrowedSymbol;
+  const cleared = formatNumber(debt);
+  if (taken === 0)
+    return clause(
+      <>
+        No converted {sym} went into the settlement: all {cleared} {sym} of the debt cleared was paid in.
+      </>,
+    );
+  const conv = formatNumber(taken);
+  if (taken < debt)
+    return clause(
+      <>
+        The {conv} {sym} the AMM had already converted went toward the {cleared} {sym} of debt cleared; the other{" "}
+        {formatNumber(debt - taken)} {sym} was paid in.
+      </>,
+    );
+  const left = llamalendConverted(taken - debt);
+  return clause(
+    <>
+      The {conv} {sym} the AMM had already converted covered the {cleared} {sym} of debt cleared
+      {left > 0 ? (
+        <>
+          ; the {formatNumber(left)} {sym} left over went to the borrower
+        </>
+      ) : null}
+      .
+    </>,
+  );
+}
+
 function liquidationSlots(
   ctx: LlamalendContext,
   coords: LlamalendCoords,
@@ -386,14 +426,7 @@ function liquidationSlots(
     const happened = (
       <>The borrower closed the position{soft ? " from soft-liquidation" : ""}, settling the debt themselves.</>
     );
-    // convertedTaken is muted — no on-card twin, so no Fig, no bold.
-    const changed: ClauseInput = conv
-      ? clause(
-          <>
-            The settlement drew on the {conv} {debtSym} the AMM had already converted, topped up to clear the rest.
-          </>,
-        )
-      : null;
+    const changed = selfSettlementClause(ctx, taken);
     return {
       happened: [clause(happened)],
       changed: [changed],
