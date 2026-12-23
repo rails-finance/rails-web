@@ -28,10 +28,13 @@ const OWNER_RUN_NOUN: Record<string, string> = {
 };
 
 /** What Comet's `withdraw` and `supply` did over the run, as its rows say it: a
- *  borrow or a repayment where no part of them moved a lent balance. */
+ *  borrow or a repayment where no part of them moved a lent balance. The base
+ *  asset's sums alone say so: a collateral token's have the same legs, and only
+ *  the base is borrowed. */
 function baseNoun(folder: ServedFolder, action: string): string | null {
-  const sum = (leg: string) => (folder.flows ?? []).reduce((n, f) => n + BigInt(f.legs[leg] ?? 0), BigInt(0));
   const none = BigInt(0);
+  const base = (folder.flows ?? []).filter((f) => f.legs.borrowed != null || f.legs.repaid != null);
+  const sum = (leg: string) => base.reduce((n, f) => n + BigInt(f.legs[leg] ?? 0), none);
   if (action === "withdraw" && sum("borrowed") > none && sum("withdrawn") === none) return "borrow";
   if (action === "supply" && sum("repaid") > none && sum("deposited") === none) return "repayment";
   return null;

@@ -32,12 +32,25 @@ test("no live price, a carried one, a $1 face or nothing held leaves the stored 
 });
 
 test("dollars under one print cents, as the overview does", () => {
-  assert.deepEqual(got.usd, ["$0", "$0", "< $0.01", "$0.17", "$0.20", "−$0.17", "$1", "$363", "$5.5K"]);
-  assert.equal(got.spoken, "17 cents");
+  assert.deepEqual(got.usd, [
+    "$0",
+    "$0",
+    "< $0.01",
+    "< $0.01",
+    "< $0.01",
+    "$0.17",
+    "$0.20",
+    "−$0.17",
+    "$1",
+    "$363",
+    "$5.5K",
+  ]);
+  assert.deepEqual(got.spoken, ["17 cents", "minus 17 cents", "under 1 cent"]);
 });
 
 test("a kind repeated in a group's title is counted, a borrow is called one", () => {
   assert.equal(got.borrows, "2 × 3 borrows + collateral deposit");
+  assert.equal(got.besideCollateral, got.borrows);
   assert.equal(got.withdrawals, "2 × 3 withdrawals + collateral deposit");
   assert.equal(got.mixed, "2 × 3 withdrawals + collateral deposit");
   assert.equal(got.once, "Deposit + share transfer");
