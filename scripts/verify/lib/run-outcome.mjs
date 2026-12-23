@@ -47,10 +47,15 @@ const errorLine = (lines) =>
 export const SKIP_EXIT = 2;
 export const INCOMPLETE_RE = /^INCOMPLETE\b/;
 
+// A failed check's line, "FAIL  name" or "✗ name", and not a count of none
+// ("FAILED: 0", "FAIL=0").
+export const FAILED_RE = /^\s*(FAIL(ED)?\b(?!\s*[:=]?\s*0\b)|[✗✘❌])/u;
+
 /** PASS, FAIL, CRASH or SKIP for one finished run, and the line the table
  *  quotes. Read in this order: a death or a silence is a CRASH whatever the
  *  exit code; then exit 0 is a PASS unless its verdict is over zero checks;
- *  exit 2 with an INCOMPLETE line is a SKIP; every other exit is a FAIL. */
+ *  exit 2 with an INCOMPLETE line is a SKIP, or a FAIL where a check had
+ *  already failed; every other exit is a FAIL. */
 export function classifyRun({ code, signal = null, timedOut = false, out, timeoutMs }) {
   const lines = out
     .split("\n")
@@ -92,8 +97,9 @@ export function classifyRun({ code, signal = null, timedOut = false, out, timeou
     // with ENS_RPC_URL unset): a declared skip, read like a SKIPS entry.
     // Exit 2 without an INCOMPLETE line stays below: several verifiers exit 2
     // on "zero checks ran" or a missing env, and those must stay red.
-    outcome = "SKIP";
-    detail = incomplete;
+    const failed = lines.filter((l) => FAILED_RE.test(l)).length;
+    outcome = failed ? "FAIL" : "SKIP";
+    detail = failed ? `${failed} failed, then ${incomplete}` : incomplete;
   } else {
     outcome = "FAIL";
     detail = summary;

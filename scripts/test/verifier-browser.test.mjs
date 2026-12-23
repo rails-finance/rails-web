@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { classifyRun } from "../verify/lib/run-outcome.mjs";
@@ -67,34 +67,59 @@ test("a page opened with no option of its own carries the header to our host and
   }
 });
 
-test("a page view past the limit stops the run; one at the limit does not, and a new view starts a new count", async (t) => {
-  const site = await serve(t, asking(3));
+test("the request past the limit is not sent, and a new view starts a new count", async (t) => {
+  const site = await serve(t, asking(6));
+  host.treatAsOursForTest(new URL(site.origin).host);
   const { chromium: plain } = await import("playwright");
   const browser = await plain.launch();
   t.after(() => browser.close());
 
-  const run = async (api) => {
+  const run = async (api, opts = {}) => {
     const stops = [];
-    const ctx = await browser.newContext();
-    watchContext(ctx, { api, loads: Infinity, log: null }, (why) => stops.push(why));
+    site.seen.length = 0;
+    const ctx = await browser.newContext(opts);
+    await watchContext(ctx, { api, loads: Infinity, log: null }, (s) => stops.push(s));
     const page = await ctx.newPage();
     for (const at of ["/view?a", "/view?b"]) {
       await page.goto(site.origin + at);
-      await settled(page);
+      await page.waitForTimeout(300);
     }
     // A client-side move to another path is a view of its own.
     await page.evaluate(async () => {
       history.pushState(null, "", "/view/next");
       await new Promise((r) => setTimeout(r, 100));
-      await Promise.all([fetch("/api/x"), fetch("/api/y"), fetch("/api/z")]);
+      await Promise.allSettled([fetch("/api/x"), fetch("/api/y"), fetch("/api/z")]);
     });
     await ctx.close();
-    return stops;
+    return { stops, sent: site.seen.filter((r) => r.path.startsWith("/api/")).length };
   };
-  assert.deepEqual(await run(3), []);
-  const stops = await run(2);
-  assert.equal(stops.length, 2, "each document load passed it once");
-  assert.match(stops[0], /^\/view\?a asked for more than 2 \/api\/ requests, the last \/api\/r\d$/);
+  // With the header and without it: both route the context.
+  for (const opts of [{}, { extraHTTPHeaders: { [HEADER]: "test-secret-not-real" } }]) {
+    assert.deepEqual(await run(6, opts), { stops: [], sent: 15 });
+    // Six asked for in one tick: two leave, on each load and after the move.
+    const { stops, sent } = await run(2, opts);
+    assert.equal(sent, 6);
+    assert.ok(stops.every((s) => s.failed));
+    assert.match(stops[0].why, /^\/view\?a asked for 3 \/api\/ requests or more, over its limit of 2: \/api\/r\d ×1, /);
+  }
+});
+
+test("a script's own route is held to the limit, and an answer it makes up is not counted", async (t) => {
+  const site = await serve(t, asking(4));
+  host.treatAsOursForTest(new URL(site.origin).host);
+  const { chromium: plain } = await import("playwright");
+  const browser = await plain.launch();
+  t.after(() => browser.close());
+  const stops = [];
+  const ctx = await browser.newContext();
+  await watchContext(ctx, { api: 2, loads: Infinity, log: null }, (s) => stops.push(s));
+  const page = await ctx.newPage();
+  await page.route("**/api/**", (route) => route.continue());
+  await page.route("**/api/r0", (route) => route.fulfill({ body: "made up" }));
+  await page.goto(`${site.origin}/view`);
+  await page.waitForTimeout(300);
+  assert.equal(site.seen.filter((r) => r.path.startsWith("/api/")).length, 2);
+  assert.equal(stops.length, 1);
 });
 
 test("page views are counted across runs through the log, and the view over the total ends the run as a SKIP", async (t) => {
@@ -107,12 +132,13 @@ test("page views are counted across runs through the log, and the view over the 
     const page = await (await chromium.launch()).newPage();
     await page.goto(process.env.BASE + "/view");
     await page.waitForFunction(() => document.title === "done");
+    if (process.env.KILLED) process.kill(process.pid, "SIGKILL");
     console.log("ALL CHECKS PASSED");
     process.exit(0);`;
-  const run = async () => {
+  const run = async (env = {}) => {
     const { spawn } = await import("node:child_process");
     const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
-      env: { ...process.env, BASE: site.origin, LOAD_LOG: log, LOAD_LIMIT: "2" },
+      env: { ...process.env, BASE: site.origin, LOAD_LOG: log, LOAD_LIMIT: "2", ...env },
     });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
@@ -120,19 +146,31 @@ test("page views are counted across runs through the log, and the view over the 
     const code = await new Promise((r) => child.on("close", r));
     return classifyRun({ code, out, timeoutMs: 60_000 });
   };
+  // A view from two days ago is not this pass's.
+  writeFileSync(log, `${JSON.stringify({ at: new Date(Date.now() - 2 * 86_400_000), id: "old", view: "/old" })}\n`);
   assert.equal((await run()).outcome, "PASS");
-  assert.equal((await run()).outcome, "PASS");
+  assert.equal((await run({ KILLED: "1" })).outcome, "CRASH");
+  const before = site.seen.length;
   const third = await run();
   assert.equal(third.outcome, "SKIP", third.detail);
   assert.match(third.detail, /^INCOMPLETE — the run's 2 page views are spent; \/view was not read/);
-  const views = readFileSync(log, "utf8").trim().split("\n").map(JSON.parse);
-  assert.deepEqual(
-    views.map((v) => [v.view, v.api.toSorted()]),
-    [
-      ["/view", ["/api/r0", "/api/r1"]],
-      ["/view", ["/api/r0", "/api/r1"]],
-    ],
-  );
+  assert.equal(site.seen.length, before, "the view over the total is not loaded");
+  const lines = readFileSync(log, "utf8").trim().split("\n").map(JSON.parse).slice(1);
+  const refused = lines.find((l) => l.refused).refused;
+  const views = lines.filter((l) => l.view && l.id !== refused);
+  assert.equal(views.length, 2, "a killed run's view is in the log");
+  for (const v of views)
+    assert.deepEqual(
+      lines
+        .filter((l) => l.api && l.id === v.id)
+        .map((l) => l.api)
+        .toSorted(),
+      ["/api/r0", "/api/r1"],
+    );
+
+  const over = await run({ API_LIMIT: "1", LOAD_LIMIT: "9" });
+  assert.equal(over.outcome, "FAIL");
+  assert.match(over.detail, /^FAIL {2}\/view asked for 2 \/api\/ requests or more/);
 });
 
 test("the limits: 30 /api/ requests on our hosts, none on a local server, and a total needs its log", () => {

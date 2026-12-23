@@ -28,10 +28,9 @@
 // scopes every Playwright the repo installs (`playwright` and the copy under
 // `@playwright/test`): a context or page opened with the header in
 // `extraHTTPHeaders` is opened without it, a context route sends each request
-// whose host is ours on with it, and a script's own route that continues,
-// falls back or fetches a request to our host on such a context sends the
-// header too, whichever handler runs first. hostFetch follows redirects a hop
-// at a time while the header rides, so a hop to another host goes without it.
+// whose host is ours on with it, and a script's own route that continues or
+// fetches a request to our host on such a context sends the header too. A
+// redirect to another host goes without it, in the browser and in hostFetch.
 //
 // Without the secret every call is plain fetch, and a run against
 // dev.rails.finance reports the 302 it gets.
@@ -60,12 +59,10 @@ const SECRET_KEY = "VERCEL_AUTOMATION_BYPASS_SECRET";
 const HEADER = "x-vercel-protection-bypass";
 
 /** This project's hosts: the only ones the secret is sent to. rails.finance
- *  and its subdomains; the project aliases rails-web.vercel.app and
- *  rails-web-onboarding.vercel.app; and deployment and branch URLs in our
- *  team's scope, rails-<hash>-team-rails.vercel.app or rails-web-…-team-rails.
- *  Any other vercel.app host is someone else's. */
-const OWN_HOST =
-  /(^|\.)rails\.finance$|^rails-web(-onboarding)?\.vercel\.app$|^rails(-web)?-[a-z0-9-]+-team-rails\.vercel\.app$/;
+ *  and its subdomains, and the project aliases rails-web.vercel.app and
+ *  rails-web-onboarding.vercel.app. A deployment's own vercel.app URL is not
+ *  one: another account can name a project to match its pattern. */
+const OWN_HOST = /(^|\.)rails\.finance$|^rails-web(-onboarding)?\.vercel\.app$/;
 
 /** True when `url` (a string, URL, or anything with a hostname) is one of our hosts. */
 export function isOwnHost(url) {
@@ -121,7 +118,21 @@ const scopedHost = (url) => isOwnHost(url) || testHosts.has(url.host);
 /** Contexts opened with the header: requests to our hosts on them carry it. */
 const scopedContexts = new WeakSet();
 
-/** `options` for a route's continue, fallback or fetch, with the header added
+/** Per context, what a request must pass before it is sent (lib/browser.mjs's
+ *  limits): called with the request, false refuses it. */
+const gates = new WeakMap();
+export async function gateContext(ctx, gate) {
+  gates.set(ctx, gate);
+  // A context with the header has a route already; every request the gate is
+  // to see needs one. The wrapped `continue` below asks the gate.
+  if (!scopedContexts.has(ctx))
+    await ctx.route(
+      (url) => scopedHost(url) || url.host === new URL(BASE).host,
+      (route) => route.continue(),
+    );
+}
+
+/** `options` for a route's continue or fetch, with the header added
  *  when the request is to our host on a scoped context. Headers set by the
  *  options replace the request's, as Playwright reads them, so the request's
  *  own (cookies included) are the base when none are set. */
@@ -167,18 +178,76 @@ export function scopeBrowserPrototype(proto) {
   proto.newContext = scoped;
 }
 
-/** Wrap a Playwright Route prototype's continue, fallback and fetch so each
- *  sends the header on a request to our host on a scoped context. */
-export function scopeRoutePrototype(proto) {
-  for (const name of ["continue", "fallback", "fetch"]) {
-    if (proto[name].railsBypassScoped) continue;
-    const send = proto[name];
-    const scoped = async function (options) {
-      return send.call(this, await withRouteBypass(this, options));
-    };
-    scoped.railsBypassScoped = true;
-    proto[name] = scoped;
+/** How long a request to our host may take before a route gives up on it. */
+const SEND_MS = 180_000;
+const hasBypass = (options) => !!options?.headers && HEADER in options.headers;
+
+/** Send `route`'s request with `send` (its fetch), a hop at a time from
+ *  `options`, dropping the header at the first hop that is not our host.
+ *  Resolves to the first answer, the last one, and whether every hop was
+ *  ours. */
+async function walk(route, send, options) {
+  const { maxRedirects = 20, ...sent } = options;
+  let at = new URL(options.url ?? route.request().url());
+  let next = { timeout: SEND_MS, ...sent, maxRedirects: 0 };
+  let method = options.method ?? route.request().method();
+  let first = null;
+  let ours = true;
+  for (let hop = 0; ; hop++) {
+    const res = await send.call(route, next);
+    first ??= res;
+    const loc = REDIRECT.has(res.status()) && res.headers().location;
+    if (!loc || maxRedirects === 0) return { first, last: res, ours };
+    if (hop === maxRedirects) throw new Error("Max redirect count exceeded");
+    at = new URL(loc, at);
+    const { [HEADER]: secretWas, ...headers } = next.headers;
+    if (!scopedHost(at)) ours = false;
+    else if (ours) headers[HEADER] = secretWas;
+    // A cookie belongs to the host it was read for: the fetch adds its own.
+    delete headers.cookie;
+    if (res.status() === 303 || (res.status() < 303 && method === "POST")) method = "GET";
+    next = { ...next, url: at.href, method, headers };
   }
+}
+
+/** Wrap a Playwright Route prototype's continue and fetch: each asks the
+ *  context's gate, and sends the header on a request to our host on a scoped
+ *  context. A request `continue` sends with a header keeps it through every
+ *  redirect, so one carrying ours is fetched here and its answer handed to the
+ *  page whole: a streamed page arrives in one piece. A redirect that stays on
+ *  our hosts is then left to the browser, header and all; one that leaves them
+ *  is handed over as it is, and the browser follows it without the header.
+ *  `fallback` needs no wrapping: the context's own route runs last. */
+export function scopeRoutePrototype(proto) {
+  if (proto.continue.railsBypassScoped) return;
+  const { continue: send, fetch } = proto;
+  const refused = (route) => gates.has(route._context) && !gates.get(route._context)(route.request());
+  proto.continue = async function (options) {
+    if (refused(this)) return this.abort();
+    const sent = await withRouteBypass(this, options);
+    if (!hasBypass(sent)) return send.call(this, sent);
+    const method = sent.method ?? this.request().method();
+    let got;
+    try {
+      const reads = method === "GET" || method === "HEAD";
+      got = await walk(this, fetch, reads ? sent : { ...sent, maxRedirects: 0 });
+      if (got.first !== got.last && got.ours) return await send.call(this, sent);
+      return await this.fulfill({ response: got.first });
+    } catch (e) {
+      // The host did not answer, or the page closed while it was asked.
+      if (got) throw e;
+      return this.abort().catch(() => {});
+    }
+  };
+  proto.fetch = async function (options) {
+    if (refused(this)) {
+      await this.abort();
+      throw new Error("the page view's limit refused this request");
+    }
+    const sent = await withRouteBypass(this, options);
+    return hasBypass(sent) ? (await walk(this, fetch, sent)).last : fetch.call(this, sent);
+  };
+  proto.continue.railsBypassScoped = proto.fetch.railsBypassScoped = true;
 }
 
 /** Every playwright-core the repo's Playwright entry points load, by its

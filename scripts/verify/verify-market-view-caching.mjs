@@ -151,11 +151,12 @@ for (const route of SHOWN_ROUTES) {
   check(`${route}: the cached body carries a block`, typeof body.blockNumber === "number" && body.blockNumber > 0);
 }
 
+let skipped = 0;
 for (const route of SHOWN_ROUTES) {
   // On our hosts the page's requests are routed to carry the bypass header, and
   // Playwright turns the cache off there, which adds the header this looks for.
   if (isOwnHost(base)) {
-    console.log(`SKIP  ${route}: the browser's request is read on a local server alone`);
+    skipped++;
     continue;
   }
   const headers = marketRequestHeaders.get(route);
@@ -174,4 +175,10 @@ for (const route of SHOWN_ROUTES) {
 
 await browser.close();
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
+if (failures === 0 && skipped) {
+  console.log(
+    `INCOMPLETE — every other check passed; the browser's own request for ${skipped} market routes is read on a local server alone`,
+  );
+  process.exit(2);
+}
 process.exit(failures === 0 ? 0 : 1);
