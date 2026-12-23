@@ -487,7 +487,7 @@ export default function DolomitePositionView({
           <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
         )
       }
-      accountNotice={cardView && <DolomiteAccountNotice view={cardView} live={live} actedByOther={actedByOther} />}
+      positionNotice={cardView && <DolomiteAccountNotice view={cardView} live={live} actedByOther={actedByOther} />}
       onEventPage={onEventPage}
       siblings={siblingsByTx}
       read={liveView != null}

@@ -5,8 +5,8 @@
  *
  * A position page is a route folder with an `event/[eventId]` page inside it.
  * A position route without event pages is not found here.
- * - MOVED: the route draws its family's page file, which draws `PositionPage`,
- *   and neither imports the parts the shared page places (BY_THE_PAGE), nor
+ * - MOVED: the route draws its family's page file, which draws `PositionPage`
+ *   or, over it, `LendingPositionPage`, and neither imports the parts the shared page places (BY_THE_PAGE), nor
  *   draws a component whose file imports one. Read there: static `@/`
  *   imports of `.tsx` files, not relative ones, `next/dynamic` or `index.ts`.
  * - NOT_YET: still on its earlier layout. A route leaves this list when it
@@ -235,7 +235,10 @@ const routeSource = (route) => {
     .map((f) => fs.readFileSync(path.join(dir, f), "utf8"))
     .join("\n");
 };
-const SHARED = "components/shared/position-page/position-page.tsx";
+const SHARED = [
+  "components/shared/position-page/position-page.tsx",
+  "components/shared/position-page/lending-position-page.tsx",
+];
 /** The components a source draws, each with the file it is imported from. */
 const drawnFrom = (src) =>
   [...src.matchAll(/^import (?!type )([^;]*?) from "@\/([^"]+)";/gm)].flatMap(([, names, spec]) => {
@@ -247,11 +250,11 @@ for (const [route, { file, component }] of Object.entries(MOVED)) {
   const src = routeSource(route);
   const page = read(file);
   if (!src.includes(`<${component}`)) fail(route, `does not draw ${component}.`);
-  if (!page.includes("<PositionPage")) fail(route, `${file} does not draw PositionPage.`);
+  if (!/<(Lending)?PositionPage\b/.test(page)) fail(route, `${file} does not draw PositionPage.`);
   for (const name of BY_THE_PAGE)
     if (imported(src, name) || imported(page, name)) fail(route, `imports ${name}, which PositionPage draws.`);
   for (const [drawn, from] of [...drawnFrom(src), ...drawnFrom(page)]) {
-    if (from === SHARED || from === file) continue;
+    if (SHARED.includes(from) || from === file) continue;
     const has = BY_THE_PAGE.find((name) => imported(read(from), name));
     if (has) fail(route, `draws ${drawn}, whose file imports ${has}, which PositionPage draws.`);
   }

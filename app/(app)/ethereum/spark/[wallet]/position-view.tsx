@@ -919,7 +919,7 @@ export default function SparkPositionDetail({
           <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
         )
       }
-      accountNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
+      positionNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
       onEventPage={onEventPage}
       events={sparkEvents}
       wholeHistory={wholeHistory}

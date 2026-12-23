@@ -1,7 +1,7 @@
 "use client";
 
 // Aave V3's account on the shared position page
-// (components/shared/position-page/position-page.tsx): its parts, from what
+// (components/shared/position-page/lending-position-page.tsx): its parts, from what
 // the page has read; and one event of it at the event's address.
 
 import { useCallback, type ComponentProps, type ReactNode } from "react";
@@ -13,11 +13,7 @@ import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
-import {
-  PositionEventPage,
-  PositionPage,
-  type PositionTimeline,
-} from "@/components/shared/position-page/position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
 import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
 import { MARKET_NAME, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
@@ -30,26 +26,9 @@ import { AAVE_V3_FOLDER_REGISTER, AAVE_V3_TIMELINE_RUNS } from "@/lib/aave-v3/ti
 
 type AaveV3Event = ComponentProps<typeof AaveV3CtEventCard>["event"];
 
-export interface AaveV3PositionPageProps
-  extends Pick<
-    PositionTimeline,
-    | "tl"
-    | "closed"
-    | "notice"
-    | "notes"
-    | "liveNotes"
-    | "liveNotesPending"
-    | "segments"
-    | "readFolderMembers"
-    | "emptyLabel"
-  > {
+export interface AaveV3PositionPageProps extends LendingPageServed {
   wallet: string;
   market: AaveV3MarketKey;
-  heading: ReactNode;
-  /** The overview, or the position's slot while its read is out. */
-  overview: ReactNode;
-  /** The page is one event's: its card alone. */
-  onEventPage: boolean;
   events: BaseActivityEvent[];
   neighbours: ReturnType<typeof aaveV3Neighbours<AaveV3Event>>;
   /** The blocks holding several of the owner's transactions. */
@@ -67,9 +46,6 @@ export interface AaveV3PositionPageProps
 export function AaveV3PositionPage({
   wallet,
   market,
-  heading,
-  overview,
-  onEventPage,
   events,
   neighbours,
   sharedBlocks,
@@ -80,71 +56,17 @@ export function AaveV3PositionPage({
   flowFocus,
   flowsRead,
   levels,
-  ...served
+  ...page
 }: AaveV3PositionPageProps) {
   const over = useCallback(
     (only: ReadonlySet<string>) => aaveV3FlowMarks(events.filter((e) => only.has(e.id))),
     [events],
   );
-  const timeline: PositionTimeline = {
-    ...served,
-    liveWindow: { off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" },
-    loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    // The queued export (rails-ops decision 0029) has no row cap: the card
-    // offers the CSV whenever the total is known.
-    csvExportCeiling: null,
-    // `AaveV3CtEventCard`'s persist prefix: a landed card opens on its first
-    // mount.
-    persistKeyPrefix: "aave-v3",
-    eventPage: (slot) =>
-      aaveV3Explorer.eventPage({
-        ...slot,
-        market: MARKET_NAME[market] ?? "Core",
-        wallet,
-        deployment: "ethereum",
-        siblings: neighbours.get(slot.event.id)?.siblings,
-      }),
-    // The specs group the flat answer; the register draws the folders the
-    // index served. One is in force on a given load.
-    runs: AAVE_V3_TIMELINE_RUNS,
-    folderRegister: AAVE_V3_FOLDER_REGISTER,
-    renderCard: (event, meta) => {
-      if (!isAaveV3Event(event)) return null;
-      const shared = sharedBlocks.has(event.blockNumber);
-      const sw = event.context.data.emodeSwitch;
-      return sw ? (
-        <AaveFamilyEmodeSwitchCard
-          event={event}
-          sw={sw}
-          pool={pool}
-          persistPrefix="aave-v3"
-          hfFormat={hfLabelV3}
-          eventNumber={meta.eventNumber}
-          isLast={meta.isLast}
-          market={shared ? undefined : `chain:${market}`}
-        />
-      ) : (
-        <AaveV3CtEventCard
-          event={event as AaveV3Event}
-          eventNumber={meta.eventNumber}
-          isLast={meta.isLast}
-          market={market}
-          siblings={neighbours.get(event.id)?.siblings}
-          previous={neighbours.get(event.id)?.previous}
-          sharedBlock={shared}
-        />
-      );
-    },
-  };
-  if (onEventPage) return <PositionEventPage heading={heading} timeline={timeline} around={null} focus={flowFocus} />;
   return (
-    <PositionPage
-      heading={heading}
-      overview={overview}
-      notice={null}
+    <LendingPositionPage
+      {...page}
+      positionNotice={null}
       focus={flowFocus}
-      map={{ off: "The account's map is not drawn on this page yet.", standard: "S280" }}
-      activity={{ none: "Redemptions are a Liquity V2 mechanism.", standard: "S87" }}
       flows={
         tower
           ? {
@@ -159,8 +81,46 @@ export function AaveV3PositionPage({
             }
           : undefined
       }
-      around={null}
-      timeline={timeline}
+      csvExportCeiling={null}
+      persistKeyPrefix="aave-v3"
+      eventPage={(slot) =>
+        aaveV3Explorer.eventPage({
+          ...slot,
+          market: MARKET_NAME[market] ?? "Core",
+          wallet,
+          deployment: "ethereum",
+          siblings: neighbours.get(slot.event.id)?.siblings,
+        })
+      }
+      runs={AAVE_V3_TIMELINE_RUNS}
+      folderRegister={AAVE_V3_FOLDER_REGISTER}
+      renderCard={(event, meta) => {
+        if (!isAaveV3Event(event)) return null;
+        const shared = sharedBlocks.has(event.blockNumber);
+        const sw = event.context.data.emodeSwitch;
+        return sw ? (
+          <AaveFamilyEmodeSwitchCard
+            event={event}
+            sw={sw}
+            pool={pool}
+            persistPrefix="aave-v3"
+            hfFormat={hfLabelV3}
+            eventNumber={meta.eventNumber}
+            isLast={meta.isLast}
+            market={shared ? undefined : `chain:${market}`}
+          />
+        ) : (
+          <AaveV3CtEventCard
+            event={event as AaveV3Event}
+            eventNumber={meta.eventNumber}
+            isLast={meta.isLast}
+            market={market}
+            siblings={neighbours.get(event.id)?.siblings}
+            previous={neighbours.get(event.id)?.previous}
+            sharedBlock={shared}
+          />
+        );
+      }}
     />
   );
 }

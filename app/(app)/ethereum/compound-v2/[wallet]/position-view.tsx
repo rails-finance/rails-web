@@ -564,7 +564,7 @@ export default function CompoundV2PositionView({
           <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
         )
       }
-      accountNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
+      positionNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
       onEventPage={onEventPage}
       siblings={siblingsByTx}
       read={liveView != null}

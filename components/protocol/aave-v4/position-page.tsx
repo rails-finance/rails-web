@@ -1,18 +1,14 @@
 "use client";
 
 // An Aave V4 position on Ethereum on the shared position page
-// (components/shared/position-page/position-page.tsx): its parts, from what
+// (components/shared/position-page/lending-position-page.tsx): its parts, from what
 // the page has read; and one event of it at the event's address. Base's
 // position page is aave-v4-base-spoke-view.tsx.
 
 import { useCallback, type ReactNode } from "react";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
-import {
-  PositionEventPage,
-  PositionPage,
-  type PositionTimeline,
-} from "@/components/shared/position-page/position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { AaveV4EventCard } from "@/components/protocol/aave-v4/aave-v4-event-card";
 import { AaveV4FlowsNote } from "@/components/protocol/aave-v4/aave-v4-flows-note";
 import { peaksBullet } from "@/components/protocol/aave-v4/aave-v4-position-lines";
@@ -27,10 +23,6 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { aaveV4EconomicsContent } from "@/lib/shared/learn-more-content";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
 
-// check:prov reads this.
-const PROV_EXEMPT =
-  "a page's parts: its figures render inside the overview, the pane and the event cards, which hold the receipts scopes";
-
 /** The Explanation's "?": how a spoke works, then what the flows add up. */
 function pageHelp(spokeName: string, liquidated: boolean, flows: LearnMoreContent): LearnMoreContent {
   const spoke = aaveV4PositionModal(spokeName, liquidated);
@@ -41,14 +33,10 @@ function pageHelp(spokeName: string, liquidated: boolean, flows: LearnMoreConten
   };
 }
 
-export interface AaveV4PositionPageProps extends Pick<PositionTimeline, "emptyLabel"> {
+export interface AaveV4PositionPageProps extends Omit<LendingPageServed, "tl"> {
   wallet: string;
   spokeName: string;
-  heading: ReactNode;
-  overview: ReactNode;
   positionNotice: ReactNode;
-  /** The page is one event's: its card alone. */
-  onEventPage: boolean;
   /** What the page has read (`useAaveV4SpokePosition`). */
   position: ReturnType<typeof useAaveV4SpokePosition>;
   flows: ReturnType<typeof useAaveV4SpokeFlows>;
@@ -59,15 +47,12 @@ export interface AaveV4PositionPageProps extends Pick<PositionTimeline, "emptyLa
 export function AaveV4PositionPage({
   wallet,
   spokeName,
-  heading,
-  overview,
-  positionNotice,
-  onEventPage,
   position: p,
   flows,
   levels,
   focus,
   emptyLabel,
+  ...page
 }: AaveV4PositionPageProps) {
   const { spokeDisplayEvents, activeCard, activeGroup, olderCount, tl } = p;
   // A swap is one row of the timeline and two moves of the position.
@@ -76,44 +61,11 @@ export function AaveV4PositionPage({
       aaveV4FlowMarks(expandAaveV4Swaps(spokeDisplayEvents.filter((e) => only.has(e.id))), wallet, spokeName),
     [spokeDisplayEvents, wallet, spokeName],
   );
-  const timeline: PositionTimeline = {
-    tl,
-    emptyLabel,
-    // No live dot where nothing says the position is open.
-    closed: activeCard?.isClosed || activeCard?.openUnknown,
-    liveWindow: { off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" },
-    loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    // `AaveV4EventCard`'s persist prefix: a landed card opens on its first
-    // mount.
-    persistKeyPrefix: "aave-v4",
-    eventPage: (slot) => aaveV4Explorer.eventPage({ ...slot, spokeName, wallet, deployment: "ethereum" }),
-    runs: AAVE_V4_TIMELINE_RUNS,
-    renderCard: (event, meta) =>
-      isAaveV4Event(event) ? (
-        <AaveV4EventCard
-          event={event}
-          isLast={meta.isLast}
-          txGroup={p.txGroups.get(event.id)}
-          siblings={p.txSiblings.get(event.txHash ?? "")}
-          previousRate={p.previousRates.get(event.id)}
-          // A window may start mid-life.
-          debtLifeInterest={olderCount === 0 ? p.debtLifeInterest.get(event.id) : undefined}
-          previousEvent={p.previousEvents.get(event.id)}
-          repaid={p.repaidAssets.get(event.id)}
-          eventNumber={meta.eventNumber}
-        />
-      ) : null,
-  };
-  if (onEventPage) return <PositionEventPage heading={heading} timeline={timeline} around={null} focus={focus} />;
   const { totals, figures, liqNet } = flows;
   return (
-    <PositionPage
-      heading={heading}
-      overview={overview}
-      notice={positionNotice}
+    <LendingPositionPage
+      {...page}
       focus={focus}
-      map={{ off: "The position's map is not drawn on this page yet.", standard: "S280" }}
-      activity={{ none: "Redemptions are a Liquity V2 mechanism.", standard: "S87" }}
       flows={
         activeCard && activeGroup
           ? {
@@ -148,8 +100,29 @@ export function AaveV4PositionPage({
             }
           : { none: "This wallet has no position on this spoke.", standard: "S70" }
       }
-      around={null}
-      timeline={timeline}
+      tl={tl}
+      emptyLabel={emptyLabel}
+      // No live dot where nothing says the position is open.
+      closed={activeCard?.isClosed || activeCard?.openUnknown}
+      persistKeyPrefix="aave-v4"
+      eventPage={(slot) => aaveV4Explorer.eventPage({ ...slot, spokeName, wallet, deployment: "ethereum" })}
+      runs={AAVE_V4_TIMELINE_RUNS}
+      renderCard={(event, meta) =>
+        isAaveV4Event(event) ? (
+          <AaveV4EventCard
+            event={event}
+            isLast={meta.isLast}
+            txGroup={p.txGroups.get(event.id)}
+            siblings={p.txSiblings.get(event.txHash ?? "")}
+            previousRate={p.previousRates.get(event.id)}
+            // A window may start mid-life.
+            debtLifeInterest={olderCount === 0 ? p.debtLifeInterest.get(event.id) : undefined}
+            previousEvent={p.previousEvents.get(event.id)}
+            repaid={p.repaidAssets.get(event.id)}
+            eventNumber={meta.eventNumber}
+          />
+        ) : null
+      }
     />
   );
 }

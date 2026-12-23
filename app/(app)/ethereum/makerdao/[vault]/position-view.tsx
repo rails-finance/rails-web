@@ -785,7 +785,7 @@ export default function MakerVaultDetailView({
       view={cardView}
       heading={topRow}
       overview={overview}
-      notice={cardView ? makerVaultNotice(cardView, matThen, returnedWaiting) : null}
+      positionNotice={cardView ? makerVaultNotice(cardView, matThen, returnedWaiting) : null}
       onEventPage={onEventPage}
       history={vaultHistory}
       prices={flows.prices}

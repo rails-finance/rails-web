@@ -478,7 +478,7 @@ export default function MoonwellPositionView({
           <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
         )
       }
-      accountNotice={cardView && <MoonwellAccountNotice view={cardView} live={live} />}
+      positionNotice={cardView && <MoonwellAccountNotice view={cardView} live={live} />}
       onEventPage={onEventPage}
       read={liveView != null}
       flows={flows}
