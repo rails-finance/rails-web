@@ -164,7 +164,7 @@ test("a Liquity V1 Trove's notice: Recovery Mode, a liquidation open now, a Trov
   has("v1NoticeRecovery", "145.0%");
   has("v1NoticeBand", "lets anyone liquidate the Trove");
   lacks("v1NoticeBand", "130.0%");
-  assert.match(got.v1NoticeSuperseded.html, /data-liquity-v1-position-notice=""/);
+  assert.match(got.v1NoticeSuperseded.html, /data-trove-position-notice=""/);
 });
 
 test("a live Liquity V1 Trove's summary names both assets and holds no block element", () => {

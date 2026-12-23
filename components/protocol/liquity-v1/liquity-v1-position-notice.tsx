@@ -7,10 +7,10 @@
 // `position_words`.
 
 import type { ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
 import { AmountText } from "@/components/shared/amount-text";
 import { LearnMore } from "@/components/shared/learn-more-modal";
-import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { Prov } from "@/components/shared/provenance";
+import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { pct } from "@/components/shared/ratio-bar";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { LIQUITY_V1_COLL_COMPENSATION, LIQUITY_V1_RESERVE } from "@/lib/liquity-v1/event-figures";
@@ -111,7 +111,6 @@ export function LiquityV1PositionNotice({
   /** What the life's ending left in the surplus pool. */
   surplus: LiquityV1Surplus | null;
 }) {
-  const registry = useReceiptRegistry();
   const said =
     surplus != null && surplus.claimable > 0
       ? [
@@ -123,6 +122,7 @@ export function LiquityV1PositionNotice({
                 </H>
               </Prov>
             ),
+            block: surplus.blockNumber.toLocaleString("en-US"),
           }),
         ]
       : chain == null || chain.chainStale
@@ -130,20 +130,5 @@ export function LiquityV1PositionNotice({
         : chain.troveStatus === "active"
           ? riskStatements(chain)
           : supersededStatements(chain);
-  if (said.length === 0) return null;
-  return (
-    <ProvReceiptsScope registry={registry} bounds={false}>
-      <div
-        className="notice-caution flex items-start gap-2 p-3 text-sm leading-relaxed text-caution-700 dark:text-caution-400"
-        data-liquity-v1-position-notice=""
-      >
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <div className="min-w-0 flex-1 space-y-1">
-          {said.map((s, i) => (
-            <p key={i}>{s}</p>
-          ))}
-        </div>
-      </div>
-    </ProvReceiptsScope>
-  );
+  return <PositionNoticeBox said={said} />;
 }
