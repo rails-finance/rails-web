@@ -97,7 +97,7 @@ const fluidRoomProv_ = (colSym: string, debtSym: string, vault: string, pair?: s
   kind: "chain-derived",
   pclass: "state",
   verify: recompute("Recompute supply × oracle price × collateralFactor − borrow from the same positionByNftId call"),
-  summary: `Room to borrow, in ${debtSym}: the ${colSym} collateral at the price the vault's oracle gives liquidations, times the vault's collateral factor, less the debt, and 0 where the debt is past that. Every input comes from one resolver read at the same block.`,
+  summary: `Room to borrow, in ${debtSym}. The ${colSym} collateral at the price the vault's oracle gives liquidations, times the vault's collateral factor, less the debt, and 0 where the debt is past that. Every input comes from one resolver read at the same block.`,
   contract: vaultContract(vault, pair),
   via: `${LANE_VIA} · derived amount`,
   formula: "supply × oracle price × collateral factor − borrow",
