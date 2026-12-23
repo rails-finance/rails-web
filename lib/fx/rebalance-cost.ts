@@ -5,7 +5,7 @@
 //
 // Client-safe.
 
-import { FXF, type FxReplayed } from "@/lib/fx/flows";
+import { FXF, type FxFlowKind, type FxReplayed } from "@/lib/fx/flows";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
 
 export interface FxRebalanceCost {
@@ -19,14 +19,20 @@ export interface FxRebalanceCost {
   ratio: number | null;
 }
 
-/** Over the whole history. Null where no rebalance moved the position, or
- *  where a rebalance's min price or bounty is unread. */
+/** Over the whole history. Null where no rebalance moved the position, where a
+ *  rebalance's min price or bounty is unread, and where a rebalance shares its
+ *  block with a redemption or a liquidation: the pool's reads give the block's
+ *  whole change, so what the rebalance took is not known. */
 export function fxRebalanceCost(
   replayed: readonly FxReplayed[],
   reads: Record<string, FxStateAt>,
 ): FxRebalanceCost | null {
   const out = { taken: 0, cleared: 0, bounty: 0 };
   const ratios = new Set<number>();
+  const blocks = new Map<number, Set<FxFlowKind>>();
+  for (const { row } of replayed)
+    if (row.kind !== "operate") blocks.set(row.block, (blocks.get(row.block) ?? new Set()).add(row.kind));
+  if ([...blocks.values()].some((kinds) => kinds.has("rebalance") && kinds.size > 1)) return null;
   for (const r of replayed) {
     if (r.row.kind === "operate" || r.row.kind === "liquidation") continue;
     const sum = (bucket: string) => r.legs.reduce((t, l) => (l.bucket === bucket ? t + l.amount : t), 0);
@@ -44,19 +50,4 @@ export function fxRebalanceCost(
     out.bounty += cleared * ratio;
   }
   return ratios.size === 0 ? null : { ...out, ratio: ratios.size === 1 ? [...ratios][0] : null };
-}
-
-const fxusd = (n: number) =>
-  `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} fxUSD`;
-
-/** The Flows note's sentences on it. */
-export function fxRebalanceCostWords({ taken, cleared, bounty, ratio }: FxRebalanceCost): string {
-  const over = taken - cleared;
-  const rest = over - bounty;
-  const named = ratio != null ? `${(ratio * 100).toFixed(2).replace(/\.?0+$/, "")}% bounty` : "bounty";
-  const cost = `At the oracle's min price at the block before each, the collateral rebalances took was worth ${fxusd(taken)}, ${fxusd(Math.abs(over))} ${over >= 0 ? "more" : "less"} than the ${fxusd(cleared)} of debt they cleared.`;
-  // Within half a basis point of the debt, the two agree but for rounding.
-  if (Math.abs(rest) < Math.max(0.01, cleared * 5e-5))
-    return `${cost} That is the pool's ${named} on the debt, which the owner pays.`;
-  return `${cost} The pool's ${named} on that debt, which the owner pays, comes to ${fxusd(bounty)}; the ${fxusd(Math.abs(rest))} between the two is the price's change from that block to the rebalance's.`;
 }

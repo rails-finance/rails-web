@@ -97,7 +97,7 @@ test("what rebalances cost is the collateral's worth over the debt, beside the p
   assert.ok(Math.abs(c.cost.bounty - c.cost.cleared * 0.025) < 1e-6);
   assert.equal(
     c.words,
-    "At the oracle's min price at the block before each, the collateral rebalances took was worth 5,715.25 fxUSD, 146.31 fxUSD more than the 5,568.94 fxUSD of debt they cleared. The pool's 2.5% bounty on that debt, which the owner pays, comes to 139.22 fxUSD; the 7.08 fxUSD between the two is the price's change from that block to the rebalance's.",
+    "At the oracle's min price at the block before each, the collateral rebalances took was worth 5,715.25 fxUSD, 146.31 fxUSD more than the 5,568.94 fxUSD of debt they cleared. The pool's 2.5% bounty on that debt, which the owner pays, comes to 139.22 fxUSD; the 7.08 fxUSD between the two is the price's change from that block to the rebalance's, with any funding the pool took in the rebalance's block.",
   );
   assert.match(
     got.costs["liquidated-many"].words,
@@ -106,6 +106,12 @@ test("what rebalances cost is the collateral's worth over the debt, beside the p
   // No rebalance, or a bounty unread: nothing is said.
   assert.equal(got.costs["closed-withdrawn"].cost, null);
   assert.equal(c.unread, null);
+  // Each figure has its receipt.
+  assert.equal(c.receipts, 5);
+  assert.equal(got.costs["liquidated-many"].receipts, 3);
+  // A redemption in a rebalance's block leaves the rebalance's part unknown.
+  assert.equal(c.mixed, null);
+  assert.ok(Object.values(got.costs).every((x) => x.shared === 0));
 });
 
 test("the collateral's tip gives the LTV a withdrawal can go to", () => {

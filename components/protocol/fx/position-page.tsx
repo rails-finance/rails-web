@@ -108,6 +108,7 @@ export function FxPositionPage({
                 <div className="space-y-2 text-sm text-rb-500">
                   <FxFlowsNote
                     facts={facts}
+                    pool={pool}
                     collSymbol={view.normalizedSymbol}
                     tokenSymbol={FX_POOLS[pool].tokenSymbol}
                   />

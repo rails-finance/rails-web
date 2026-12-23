@@ -11,11 +11,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 const { buildFxTimeline } = await import("@/lib/sources/api/fx-timeline");
 const { fxFlowMarks, fxFlowReplay, fxFlowRows, fxFlowTimeline, replayFx } = await import("@/lib/fx/flows");
 const { fxPoolMoved } = await import("@/lib/fx/pool-moved");
-const { fxRebalanceCost, fxRebalanceCostWords } = await import("@/lib/fx/rebalance-cost");
+const { fxRebalanceCost } = await import("@/lib/fx/rebalance-cost");
 const { fxLifeOf } = await import("@/lib/fx/life");
 const { fxPositionToMarkdown } = await import("@/lib/fx/position-to-markdown");
 const { FX_FIXTURE_NAMES, fxFixturePath, readFxFixture } = await import("@/lib/fx/position-page-fixture");
 const { FxFundingLine, FxHolderLine, FxPoolMovedLine } = await import("@/components/protocol/fx/fx-overview-lines");
+const { FxRebalanceCostLine } = await import("@/components/protocol/fx/fx-rebalance-cost-line");
 const { FxOverview } = await import("@/components/protocol/fx/fx-first-view");
 
 const h = React.createElement;
@@ -64,6 +65,18 @@ function byStretch(f, rows, settled) {
   return { collateral, debt };
 }
 
+/** Blocks holding a rebalance and a redemption or a liquidation. */
+const shared = (replayed) => {
+  const kinds = Map.groupBy(
+    replayed.filter((x) => x.row.kind !== "operate"),
+    (x) => x.row.block,
+  );
+  return [...kinds.values()].filter((g) => {
+    const k = new Set(g.map((x) => x.row.kind));
+    return k.has("rebalance") && k.size > 1;
+  }).length;
+};
+
 const totals = {};
 const costs = {};
 const marks = {};
@@ -77,7 +90,19 @@ for (const f of FILE) {
   const bare = Object.fromEntries(Object.entries(f.reads).map(([k, x]) => [k, { ...x, rebalanceBonus: null }]));
   costs[f.name] = {
     cost,
-    words: cost && fxRebalanceCostWords(cost),
+    words: cost && text(h(FxRebalanceCostLine, { cost, pool: f.pool })),
+    receipts:
+      cost && (renderToStaticMarkup(h(FxRebalanceCostLine, { cost, pool: f.pool })).match(/data-prov/g) ?? []).length,
+    mixed: fxRebalanceCost(
+      [
+        ...r.replayed,
+        ...r.replayed
+          .filter((x) => x.row.kind === "rebalance")
+          .map((x) => ({ ...x, row: { ...x.row, kind: "redemption" } })),
+      ],
+      f.reads,
+    ),
+    shared: shared(r.replayed),
     unread: fxRebalanceCost(r.replayed, bare),
     rebalances: r.replayed.filter((x) => x.row.kind === "rebalance").length,
   };

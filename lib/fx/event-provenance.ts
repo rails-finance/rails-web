@@ -416,6 +416,46 @@ export const fxFundingYearProv = (pool: FxPoolKey, block: number): Provenance =>
   formula: "collateral × yearly funding rate",
 });
 
+// ── what rebalances cost (lib/fx/rebalance-cost.ts) ──────────────────────────
+
+/** The figures' receipts, over every rebalance of the position. */
+export const fxRebalanceCostProv = (pool: FxPoolKey) => {
+  const of = (summary: string, via: string, formula: string): Provenance => ({
+    kind: "chain-derived",
+    pclass: "state",
+    summary,
+    contract: fundingPool(pool),
+    via,
+    formula,
+    verify: { kind: "recompute", text: "Read the pool and its oracle at each rebalance's block and the block before" },
+  });
+  const position = "getPosition at the block before each rebalance and at its block";
+  const price = "the oracle's min price at the block before";
+  return {
+    taken: of(
+      "Collateral taken. What rebalances took from the position, each valued at the oracle's min price at the block before it.",
+      `${position} × ${price}`,
+      "Σ (collateral taken × min price)",
+    ),
+    cleared: of("Debt cleared. The fxUSD of debt rebalances repaid for the position.", position, "Σ debt cleared"),
+    over: of(
+      "Collateral against debt. The value rebalances took and the debt they cleared, one less the other.",
+      `${position} × ${price}`,
+      "Σ (collateral taken × min price) − Σ debt cleared",
+    ),
+    bounty: of(
+      "The pool's bounty. The share of the repaid debt the pool pays a keeper in collateral, at the block before each rebalance.",
+      `${position} × getRebalanceRatios' bonus at the block before ÷ 1e9`,
+      "Σ (debt cleared × bounty)",
+    ),
+    rest: of(
+      "The rest. The value taken over the debt cleared, less the bounty.",
+      `${position} × ${price}, less the bounty`,
+      "Σ (collateral taken × min price) − Σ debt cleared − Σ (debt cleared × bounty)",
+    ),
+  };
+};
+
 // ── per-row reads (getPosition at block − 1 and at the block) ────────────────
 
 const rowReadVerify = (block?: number): ProvVerify => ({
