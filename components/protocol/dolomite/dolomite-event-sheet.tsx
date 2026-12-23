@@ -27,7 +27,7 @@ import {
   type SheetSide,
   type SheetStat,
 } from "@/components/shared/event-sheet";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
@@ -337,10 +337,14 @@ export function useDolomiteSheet({
 }): EventSheet | null | undefined {
   const focus = useFlowFocus();
   const data = useContext(CTokenLedgerContext);
+  const pending = useFlowModelPending();
   const ctx = event.context.data;
   if (!focus || !data || ctx.eventType === "call") return undefined;
   const model = focus.model;
-  if (!model || !data.states) return null;
+  // The skeleton while the model is on its way; the cells once the read has
+  // ended without it.
+  if (pending) return null;
+  if (!model || !data.states) return undefined;
   const state = data.states.get(event.id);
   if (!state) return undefined;
 

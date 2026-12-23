@@ -65,7 +65,7 @@ import {
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
 import { decimalSub, exactAbs, formatNumber, formatUnitsExact } from "@/lib/utils/format";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useLlamalendLedgerCells } from "./llamalend-ledger";
 import { llamalendSheet } from "./llamalend-sheet";
 
@@ -245,8 +245,7 @@ export function useLlamalendOpened({
   // where the page's wallet liquidated someone else's position is no event of
   // this position's and opens nothing.
   const cells = useLlamalendLedgerCells();
-  const focus = useFlowFocus();
-  const flowsPending = !!focus && !focus.model;
+  const flowsPending = useFlowModelPending();
   const own = ctx.role !== "liquidator";
   const collLedger = own && (cells != null || flowsPending) ? { ledger: "collateral" as const } : {};
   const debtLedger = own && (cells?.debt || flowsPending) ? { ledger: "debt" as const } : {};

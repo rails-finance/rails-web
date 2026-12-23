@@ -550,11 +550,14 @@ export default function LiquityV1TroveView({
           }),
     [flowsReady, flowMapped, flowSurplusClaimed, flowsNow, flowDaily.obs, flowOpen, priceNow, chainLive],
   );
-  const flowsRead: FlowsRead = !flowsReady ? "reading" : flowWhole ? "done" : flowHistory.read;
+  // The receipts are read once the history is in hand, so a history that was
+  // not read has none to wait for.
+  const flowsRead: FlowsRead =
+    !flowWhole && flowHistory.read !== "done" ? flowHistory.read : flowsReady ? "done" : "reading";
   // The panel and the timeline are tied by the day: "Sync to chart", each
   // day's mark and each card's ledgers read the same replay.
   const focusEvents = useMemo(() => liquityFocusEvents(flowMapped.events, "ETH", "LUSD", "v1"), [flowMapped]);
-  const flowFocus = useFlowFocusValue(useFlowFocusRoot(focusEvents), flowTimeline);
+  const flowFocus = useFlowFocusValue(useFlowFocusRoot(focusEvents), flowTimeline, flowsRead);
   const lifeNo =
     selectedEpoch != null && summaries.length > 0
       ? {

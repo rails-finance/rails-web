@@ -11,8 +11,8 @@
 // the cells from components/shared/event-ledger.tsx.
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
-import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
+import { LEDGER_PENDING, ROW_CELLS } from "@/components/shared/event-ledger-context";
 import {
   AssetLedgers,
   DayCloseNote,
@@ -166,13 +166,15 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
 
 /** Whether the card's cells open into ledgers: true where the page ties its
  *  timeline to the Lifetime flows panel, its model has landed and holds this
- *  event; "pending" while the model is on its way. */
-export function useCompoundLedgerState(eventId: string): "pending" | "ready" | null {
+ *  event; "pending" while the model is on its way; "absent" once the read has
+ *  ended without it, or where it does not hold the event. */
+export function useCompoundLedgerState(eventId: string): "pending" | "ready" | "absent" | null {
   const focus = useFlowFocus();
+  const pending = useFlowModelPending();
   const rp = useContext(CompoundFlowReplayContext);
   if (!focus) return null;
-  if (!focus.model || !rp) return "pending";
-  return rp.replayed.some((r) => r.ev.id === eventId) ? "ready" : null;
+  if (pending) return "pending";
+  return focus.model && rp?.replayed.some((r) => r.ev.id === eventId) ? "ready" : "absent";
 }
 
 /** The card's ledgers, where the page ties its timeline to the Lifetime
@@ -199,7 +201,7 @@ export function CompoundLedgerProvider({
               has: (side) => sideHas(rp, eventId, side),
               render: (side) => <CompoundSideLedger side={side} eventId={eventId} eventTs={eventTs} />,
             }
-          : null,
+          : ROW_CELLS,
     [state, cum, rp, focus?.model, eventId, eventTs],
   );
   return <EventLedgerContext.Provider value={src}>{children}</EventLedgerContext.Provider>;

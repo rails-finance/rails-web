@@ -31,7 +31,9 @@ import {
 import { compoundAmount, compoundBaseBefore, impliedYearlyRate, isBaseDust } from "@/lib/compound/row-facts";
 import { compoundSideBalances } from "@/lib/compound/flows";
 import { decimalSub } from "@/lib/utils/format";
+import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { unreadBalanceTip } from "@/lib/shared/flows-read";
 import {
   baseAfterProv,
   baseInterestProv,
@@ -121,6 +123,8 @@ export function useCompoundCells({
 } {
   const m = useCometMarket(ctx.market);
   const ledgerState = useCompoundLedgerState(eventId);
+  const focus = useFlowFocus();
+  const flowsRead = focus?.model ? "done" : focus?.read;
   const rp = useContext(CompoundFlowReplayContext);
   const coords: CompoundCoords = {
     comet: m.comet,
@@ -348,7 +352,12 @@ export function useCompoundCells({
       key: side,
       label: SIDE_NAME[side],
       changed: false,
-      value: { none: side === "debt" && ctx.baseUnsettled ? unreadBalanceText(balanceRead) : "None" },
+      // The event states the base it left and the collateral it moved; what
+      // other collateral the account holds is the replay's to say.
+      value:
+        side === "collateral" && ledgerState === "absent"
+          ? { unread: unreadBalanceTip(flowsRead) }
+          : { none: side === "debt" && ctx.baseUnsettled ? unreadBalanceText(balanceRead) : "None" },
     };
   }
   const statCells = useStatCells(chainStats);
