@@ -17,6 +17,7 @@ import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { externalActor } from "@/lib/shared/external-actor";
 import type { ChainId } from "@/lib/shared/chains";
 import { compoundDeploymentOfChain } from "@/lib/compound/deployments";
@@ -144,8 +145,9 @@ export function compoundEchoFor(
  *  transaction's receipt once, only where a third party sent a supply. */
 function useSmartAccount(enabled: boolean, txHash: string | undefined, account: string, chainId?: ChainId): boolean {
   const [smart, setSmart] = useState(false);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (!enabled || !txHash) return;
+    if (fixture || !enabled || !txHash) return;
     const ac = new AbortController();
     const deployment = compoundDeploymentOfChain(chainId);
     fetch(`/api/chain/compound/tx-sender?deployment=${deployment}&tx=${txHash}&account=${account}`, {
@@ -155,7 +157,7 @@ function useSmartAccount(enabled: boolean, txHash: string | undefined, account: 
       .then((d: { userOpSender: string | null } | null) => setSmart(!!d?.userOpSender))
       .catch(() => {});
     return () => ac.abort();
-  }, [enabled, txHash, account, chainId]);
+  }, [fixture, enabled, txHash, account, chainId]);
   return smart;
 }
 

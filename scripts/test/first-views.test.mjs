@@ -525,7 +525,7 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   has("compoundFailed", "more supplied lowers it. — Room to borrow");
   lacks("compoundReading", "Liquidation CF, 88%");
   // A lender: one headline, no glance, no borrowing figures, a sentence of its kind.
-  has("compoundLender", "This account on Compound V3 (USDC) supplies 50.0K 50,000 USDC , which earns interest");
+  has("compoundLender", "This account on Compound V3 (USDC) supplies 50.0K USDC , which earns interest");
   lacks("compoundLender", "of supplied");
   lacks("compoundLender", "Borrowing capacity used");
   has("compoundLender", "Supply APR");
@@ -536,7 +536,7 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
 test("Compound V3: a closed account's lifetime figures replay its recorded history", () => {
   // usdc-repaid: borrowed, repaid, emptied 1 Oct 2026.
   has("compoundClosed", "Outcome Closed 1 Oct 2026");
-  has("compoundClosed", "At its peak it held 10.00 10 WETH against 12.0K 12,000 USDC of debt.");
+  has("compoundClosed", "At its peak it held 10.00 WETH against 12.0K USDC of debt.");
   has("compoundClosed", "8 months");
   has("compoundClosed", "457.80 USDC");
   lacks("compoundClosed", "Interest earned");
@@ -684,7 +684,7 @@ test("Compound V2: a closed account states its last life; one that reopened name
 
 test("Compound V3: an account an absorb left lending reads open, its note says how the borrowing ended", () => {
   assert.doesNotMatch(got.compoundSurvivor.html, /data-first-view-outcome/);
-  has("compoundSurvivor", "supplies 50.0K 50,000 USDC , which earns interest");
+  has("compoundSurvivor", "supplies 50.0K USDC , which earns interest");
   assert.match(
     got.compoundSurvivor.html,
     /data-first-view-note=""[^>]*><p[^>]*>Its borrowing ended in a liquidation on 22 Dec 2025\.<\/p>/,

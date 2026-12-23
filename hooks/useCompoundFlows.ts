@@ -17,7 +17,7 @@
 // page. It also gives the page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -28,6 +28,7 @@ import {
   compoundAssets,
   compoundFlowEvents,
   compoundFlowFacts,
+  compoundFlowMarks,
   compoundFlowReplay,
   compoundFlowTimeline,
   compoundFocusEvents,
@@ -128,7 +129,18 @@ export interface CompoundFlowsInput {
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
+  /** A page fixture's prices, in place of every read this hook makes. */
+  fixturePrices?: CompoundFixturePrices;
 }
+
+/** A page fixture's oracle prices: at each row's block, and each token's by
+ *  UTC day, keyed by token address in lower case. */
+export interface CompoundFixturePrices {
+  atBlock: [block: number, prices: Record<string, number>][];
+  daily: Record<string, [day: number, usd: number][]>;
+}
+
+const NO_COLLATERAL: ReadonlyMap<string, { asset: string; symbol: string }> = new Map();
 
 export function useCompoundFlows(p: CompoundFlowsInput): {
   timeline: FlowTimeline | null;
@@ -136,6 +148,11 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   focus: FlowFocusValue;
   facts: CompoundFlowFacts | null;
   replay: CompoundFlowReplay | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** The health view makes no read: the rows hold no collateral, or a page
+   *  fixture stands in. */
+  noReader: boolean;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -182,8 +199,13 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     map: Map<number, Record<string, number>>;
     factors: Map<number, Record<string, CometFactor>>;
   } | null>(null);
+  const { fixturePrices } = p;
   useEffect(() => {
     if (source == null) return;
+    if (fixturePrices) {
+      setPrices({ key: blocksKey, map: new Map(fixturePrices.atBlock), factors: new Map() });
+      return;
+    }
     let live = true;
     const map = new Map<number, Record<string, number>>();
     const factors = new Map<number, Record<string, CometFactor>>();
@@ -250,6 +272,10 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (!want) return;
+    if (fixturePrices) {
+      setDaily({ key: want.key, prices: fixturePrices.daily });
+      return;
+    }
     if (!STORED[p.deployment]) {
       setDaily({ key: want.key, prices: null });
       return;
@@ -317,6 +343,10 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     ],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? compoundFlowReplay(rows, opts) : null), [rows, opts]);
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? compoundFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
   const replayed = useMemo(
     () => (rows && opts && (dailySettled || rows.length === 0) ? compoundFlowTimeline(rows, opts) : null),
     [rows, opts, dailySettled],
@@ -329,7 +359,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     [assets, market.baseToken],
   );
   const reader = useMemo<HealthReader | null>(() => {
-    if (collTokens.length === 0) return null;
+    if (collTokens.length === 0 || fixturePrices) return null;
     const qs = `deployment=${p.deployment}&market=${market.key}&assets=${collTokens.join(",")}`;
     return {
       key: `cv3:${qs}`,
@@ -339,7 +369,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
           return a && typeof a.block === "number" && a.factors ? { block: a.block, factors: a.factors } : null;
         }).then((a) => (a ? cometFactorRead(a, e.timestamp) : null)),
     };
-  }, [collTokens, p.deployment, market.key]);
+  }, [collTokens, p.deployment, market.key, fixturePrices]);
   // The liquidate factor changes the Comet's upgrades carried in the life, on
   // the collaterals the account used (ui-jobs 328 step 8): markers, and a
   // factor read at each upgrade's block so the line steps there.
@@ -353,7 +383,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   const { changes, unavailable: changesUnavailable } = useCometFactorChanges(
     p.deployment,
     market.key,
-    collSymbols,
+    fixturePrices ? NO_COLLATERAL : collSymbols,
     replayed,
   );
   const also = useMemo(() => factorChangePicks(changes, replayed), [changes, replayed]);
@@ -391,5 +421,5 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
         ? "reading"
         : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, focus, facts, replay };
+  return { timeline, read, focus, facts, replay, over, noReader: reader == null };
 }

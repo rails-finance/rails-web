@@ -7,6 +7,7 @@
 // reads bracket it (app/api/chain/compound/rates).
 
 import { useEffect, useState } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { compoundDeploymentOfChain } from "@/lib/compound/deployments";
 import { createReadStore } from "./read-store";
 
@@ -59,9 +60,10 @@ export function CompoundRateNote({
 }) {
   const [rates, setRates] = useState<Record<number, Rate> | null>(null);
   const readBlock = block - 1;
+  const fixture = usePageFixture() != null;
 
   useEffect(() => {
-    if (!(prevBlock > 0) || !(readBlock >= prevBlock)) return;
+    if (fixture || !(prevBlock > 0) || !(readBlock >= prevBlock)) return;
     const ac = new AbortController();
     const deployment = compoundDeploymentOfChain(chainId);
     fetch(`/api/chain/compound/rates?deployment=${deployment}&market=${marketKey}&blocks=${prevBlock},${readBlock}`, {
@@ -74,7 +76,7 @@ export function CompoundRateNote({
       })
       .catch(() => {});
     return () => ac.abort();
-  }, [chainId, marketKey, prevBlock, readBlock]);
+  }, [fixture, chainId, marketKey, prevBlock, readBlock]);
 
   const then = rates?.[prevBlock];
   const now = rates?.[readBlock];

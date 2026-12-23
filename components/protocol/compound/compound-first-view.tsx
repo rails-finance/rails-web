@@ -9,7 +9,12 @@
 
 import type { ReactNode } from "react";
 import { Fragment, useMemo } from "react";
-import { useCompoundCardSlots, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
+import {
+  cardSideUsd,
+  useCompoundCardSlots,
+  type CompoundPositionView,
+} from "@/components/protocol/compound/compound-position-card";
+import { joinCompoundSymbols } from "@/components/protocol/compound/compound-account-notice";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import {
   cardFirstViewSlots,
@@ -19,7 +24,8 @@ import {
   liquidationNote,
   openForFigure,
 } from "@/components/shared/first-view/card-extras";
-import type { FirstViewFigure, FirstViewGlance } from "@/components/shared/first-view/slots";
+import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
+import type { FirstViewFigure, FirstViewGlance, FirstViewHeadline } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
@@ -35,6 +41,7 @@ import {
 } from "@/lib/compound/life";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
+import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatExact } from "@/lib/utils/format";
 
@@ -75,6 +82,35 @@ const amount = (n: number, sym: string, info: Provenance) => (
     {formatHeadlineAmount(n, sym)} {sym}
   </Prov>
 );
+
+/** A side's amounts as the summary says them, in words where the headline
+ *  draws the token's icon: one asset, or several with no dollar total. The
+ *  headline carries the receipt. Null where its dollars are said. */
+function saidSides(v: CompoundPositionView): Record<string, ReactNode> {
+  const say = (legs: { amount: number; symbol: string; decimalsUnread?: true }[], priced: boolean) =>
+    legs.length === 0 || legs.some((l) => l.decimalsUnread) || (legs.length > 1 && priced) ? null : (
+      <span data-prov-exempt="">
+        {joinCompoundSymbols(legs.map((l) => `${formatHeadlineAmount(l.amount, l.symbol)} ${l.symbol}`))}
+      </span>
+    );
+  const base = v.current?.amount ?? v.base.amount;
+  const of = (amount: number) => (amount > 0 ? [{ amount, symbol: v.base.symbol }] : []);
+  // The peak its headline leads with.
+  const posted = v.peak.collateral;
+  const lead =
+    posted.length > 1
+      ? pickMainAsset(
+          posted.map((c) => ({ ...c, key: c.address })),
+          v.priceByAddress,
+        )?.main
+      : posted[0];
+  return {
+    "peak-collateral": say(posted.length > 0 ? (lead ? [lead] : []) : of(v.peak.lentBase), false),
+    collateral: say([...of(base), ...v.collateral], cardSideUsd(v).supplyUsd != null),
+    debt: say(of(-base), true),
+    "peak-debt": say(of(v.peak.borrowedBase), true),
+  };
+}
 
 /** A closed account's lifetime figures: a bar while the history is read,
  *  "—" with why where it is not read or a figure is not stated. */
@@ -119,6 +155,29 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
   ];
 }
 
+/** Whether the account ended in an absorb: the status is the last life's, so
+ *  an absorb before it does not count. */
+const endedLiquidated = (v: CompoundPositionView, life: CompoundLife | null): boolean =>
+  v.status === "liquidated" && (life?.to == null || life.absorbs > 0);
+
+/** The rows of the page's ⋯ menu (`FirstViewMenuRows`), the status the
+ *  overview's. The wallet and the market name the account, so it has no ID. */
+export function CompoundHeadingMenuRows({
+  v,
+  flows,
+  ...rest
+}: Pick<CompoundFirstViewProps, "v" | "flows"> &
+  Pick<Parameters<typeof FirstViewMenuRows>[0], "noun" | "wallet" | "pagePath" | "identityText" | "name">) {
+  const life = useMemo(() => compoundLifeOf(flows), [flows]);
+  const status =
+    v.status === "open"
+      ? ({ key: "open", word: "Open", tone: "live" } as const)
+      : endedLiquidated(v, life)
+        ? ({ key: "liquidated", word: "Liquidated", tone: "danger" } as const)
+        : ({ key: "closed", word: "Closed", tone: "muted" } as const);
+  return <FirstViewMenuRows {...rest} id={null} status={status} />;
+}
+
 export interface CompoundFirstViewProps {
   /** The page's account view, its balance the live read's where it landed. */
   v: CompoundPositionView;
@@ -142,8 +201,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   const chain = compoundLiveAnswer(live);
   const noun = POSITION_NOUN.compound;
   const borrowedAtPeak = v.peak.borrowedBase > 0;
-  // The status is the last life's: an absorb before it is the note's.
-  const liquidated = v.status === "liquidated" && (told == null || told.absorbs > 0);
+  const liquidated = endedLiquidated(v, life);
   const note = liquidationNote(
     {
       open: v.status === "open",
@@ -155,6 +213,8 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     told,
     W,
   );
+  const said = saidSides(v);
+  const worded = (h: FirstViewHeadline) => (said[h.hook] ? { ...h, said: said[h.hook] } : h);
   const slots = cardFirstViewSlots({
     card,
     hook: "compound-first-view",
@@ -169,6 +229,11 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     glance: glanceOf(chain),
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
+    // The liquidation point and the share of it reached open under the borrow
+    // balance; with no drop left to state, the point is a figure already.
+    besides: {
+      debt: [...((chain?.healthFactor ?? 0) > 1 ? ["absorbed-at"] : []), "absorb-line-reached"],
+    },
     closedFigures: closedFigures(v, life, reading),
     outcomeLabel: W.outcome,
     liquidated,
@@ -184,14 +249,20 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
             : borrowedAtPeak
               ? W.ended.closed
               : W.ended.closedNoDebt,
-        { market: v.marketLabel, ended: ended ?? "—", coll, debt },
+        {
+          market: v.marketLabel,
+          ended: ended ?? "—",
+          coll: said["peak-collateral"] ?? coll,
+          debt: said["peak-debt"] ?? debt,
+        },
         "the Compound V3 overview's summary",
       ),
     foot: { readBlock: chain?.blockNumber ?? null, prices: { assets: priceAssets, subject: noun } },
   });
   // A lender's one headline is what it supplies; the shared sentence would
   // read "of supplied".
-  const lending = slots && !slots.outcome && v.side === "lend" && v.collateral.length === 0 ? slots.headlines[0] : null;
+  const lending =
+    slots && !slots.outcome && v.side === "lend" && v.collateral.length === 0 ? worded(slots.headlines[0]) : null;
   // An account the index calls liquidated whose last life ended without an
   // absorb reads closed.
   const outcome =
@@ -203,6 +274,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
       slots={
         slots && {
           ...slots,
+          headlines: slots.headlines.map(worded),
           outcome,
           // The peaks are the whole history's (the index's): an account that
           // emptied and filled again names none.
