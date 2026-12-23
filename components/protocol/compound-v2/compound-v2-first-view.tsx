@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import {
   AaveFamilyHeadingMenuRows,
   aaveFamilyFirstViewSlots,
+  headUnpriced,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import {
@@ -60,6 +61,8 @@ export interface CompoundV2FirstViewProps {
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
+
+const PEAKS = ["peak-collateral", "peak-debt"] as const;
 
 /** A side's amounts as the summary says them: one asset, or several with no
  *  dollar total; a closed side's largest. A side with a total says its
@@ -145,7 +148,8 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           // The debt at which the account can be liquidated, in dollars.
           besides: { debt: ["liquidation-line"] },
           said: saidSides(v, card),
-          closedHeadlines: ["peak-collateral", "peak-debt"],
+          closedHeadlines: PEAKS,
+          peakUnpriced: headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Compound")),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,

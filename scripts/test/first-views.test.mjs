@@ -760,6 +760,18 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
   assert.doesNotMatch(got.mwLiquidated.html, /data-first-view-note/);
 });
 
+test("Moonwell and Compound V2: a closed account whose peaks have no price names no peak", () => {
+  for (const [k, name] of [
+    ["mwUnpriced", "Moonwell"],
+    ["mwDebtUnpriced", "Moonwell"],
+    ["v2Unpriced", "Compound V2"],
+  ]) {
+    has(k, `This account on ${name} was closed on 21 Jan 2026.`);
+    lacks(k, "At its peak");
+  }
+  assert.match(got.mwPriced.text, /At its peak it supplied 1\.20 WETH and owed 3\.1K USDT/);
+});
+
 test("Compound V3: the history read tells whether a closed account reopened", () => {
   // Still being read: the peaks, the summary and the figures wait.
   assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);

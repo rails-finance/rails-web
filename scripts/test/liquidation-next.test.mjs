@@ -44,6 +44,7 @@ try {
       contents: [
         'export { MorphoPositionExplanation } from "@/components/protocol/morpho/morpho-position-explanation";',
         'export { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";',
+        'export { MoonwellAccountNotice } from "@/components/protocol/moonwell/moonwell-account-notice";',
         'export { MoonwellPositionExplanation } from "@/components/protocol/moonwell/moonwell-position-explanation";',
         'export { CompoundPositionExplanation } from "@/components/protocol/compound/compound-position-explanation";',
         'export { LiquityV1PositionNotice } from "@/components/protocol/liquity-v1/liquity-v1-position-notice";',
@@ -340,6 +341,39 @@ test("908 moonwell: in shortfall, the close-factor sentence and Moonwell's pause
     h(panes.MoonwellPositionExplanation, { chain: comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }) }),
   );
   assert.doesNotMatch(stub, /Anyone but the borrower/);
+});
+
+/** Moonwell's notice on Ethereum over a comptroller read, as `v2Notice`. */
+const mwNotice = (chain) => {
+  const rows = chain.markets.map((m) => ({ ...m, address: m.market, collateralFactor: 0.8 }));
+  return h(panes.MoonwellAccountNotice, {
+    live: { ...chain, markets: rows },
+    view: {
+      status: "open",
+      supplies: rows.filter((m) => m.supplyUnderlying > 0),
+      borrows: rows.filter((m) => m.borrowUnderlying > 0),
+      priceByAddress: Object.fromEntries(rows.map((m) => [m.address, m.priceUsd])),
+    },
+  });
+};
+
+test("908 moonwell: the Ethereum page's notice says the same past the line, and nothing of it under it", () => {
+  const past = text(mwNotice(comptroller({ shortfall: true })));
+  assert.match(past, /reports a \$10(\.00)? shortfall, so the account can be liquidated now\./);
+  assert.match(
+    past,
+    /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
+  );
+  assert.match(past, /Moonwell's pause guardian can halt liquidations, and Rails does not read whether it has\./);
+  assert.doesNotMatch(
+    text(mwNotice(comptroller({ shortfall: false }))),
+    /shortfall|Anyone but the borrower|pause guardian/,
+  );
+  // The stub's zeros are not stated.
+  assert.doesNotMatch(
+    text(mwNotice(comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }))),
+    /Anyone but the borrower|pause guardian/,
+  );
 });
 
 // ── Compound V3 ──────────────────────────────────────────────────────────────

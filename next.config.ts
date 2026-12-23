@@ -248,6 +248,7 @@ const nextConfig: NextConfig = {
           "/ethereum/llamalend/[controller]/[user]": ["./scripts/fixtures/llamalend-position-page/**"],
           "/ethereum/makerdao/[vault]": ["./scripts/fixtures/makerdao-position-page/**"],
           "/ethereum/compound-v2/[wallet]": ["./scripts/fixtures/compound-v2-position-page/**"],
+          "/ethereum/moonwell/[wallet]": ["./scripts/fixtures/moonwell-position-page/**"],
           "/ethereum/compound-v3/[market]/[wallet]": [
             "./scripts/fixtures/compound-v3-rail-map/**",
             "./scripts/fixtures/compound-v3-position-page/**",

@@ -1,0 +1,100 @@
+"use client";
+
+// What an Ethereum Moonwell account's page states above its strip: a live
+// read that failed, a shortfall and who may liquidate for what, what each
+// supply counts for and earns, and an asset with no price. The words are
+// content/moonwell/event-prose.yaml's `position_words`.
+
+import { CompoundNoticeBody, type CompoundSentence } from "@/components/protocol/compound/compound-notice-body";
+import type { MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
+import { moonwellLiveAnswer, type MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
+import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
+import { positionNodes } from "@/lib/moonwell/position-nodes";
+import { listWords } from "@/lib/shared/flows-sum";
+import { formatUsd } from "@/lib/shared/format-event";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
+
+/** The sentences on a liquidation that can happen now, in order: the
+ *  shortfall, who may repay how much for what, and the pause Rails does not
+ *  read. A close factor or an incentive of 0 is a read that did not answer,
+ *  and states nothing. */
+function pastLine(chain: MoonwellChainResponse): CompoundSentence[] {
+  if (!(chain.shortfallUsd > 0)) return [];
+  const out: CompoundSentence[] = [
+    { id: "shortfall", node: positionNodes("past_line", { shortfall_usd: formatUsd(chain.shortfallUsd) }) },
+  ];
+  if (!(chain.closeFactor > 0 && chain.liquidationIncentive > 1)) return out;
+  const next = liquidationNext({
+    who: "not_borrower",
+    repay: "close_factor",
+    closeFactor: chain.closeFactor,
+    bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
+    pause: { state: "unread" },
+  });
+  out.push({
+    id: "next",
+    node: positionNodes(sayKey(next.key, ["next_not_borrower_close_factor_figure"]), {
+      close_factor: next.vars.close_factor,
+      bonus: next.vars.bonus,
+    }),
+  });
+  if (next.pauseKey) out.push({ id: "pause", node: positionNodes(sayKey(next.pauseKey, ["pause_unread"])) });
+  return out;
+}
+
+/** The sentences on what the account supplies: whether it backs a debt, and
+ *  what it earns. */
+function supplyLines(chain: MoonwellChainResponse): CompoundSentence[] {
+  const supplied = chain.markets.filter((m) => m.supplyUnderlying > 0);
+  if (supplied.length === 0) return [];
+  const owes = chain.markets.some((m) => m.borrowUnderlying > 0);
+  const syms = (ms: typeof supplied) => listWords(ms.map((m) => m.symbol));
+  const backing = supplied.filter((m) => m.entered && m.collateralFactor > 0);
+  const noFactor = supplied.filter((m) => m.entered && !(m.collateralFactor > 0));
+  const unentered = supplied.filter((m) => !m.entered);
+  const out: CompoundSentence[] = [];
+  if (!owes && unentered.length === supplied.length)
+    out.push({ id: "supply-only", node: positionNodes("supply_only") });
+  else {
+    if (!owes) out.push({ id: "idle-risk", node: positionNodes("idle_risk") });
+    if (!owes && chain.liquidityUsd > 0)
+      out.push({ id: "idle-room", node: positionNodes("idle_room", { liquidity_usd: formatUsd(chain.liquidityUsd) }) });
+    if (backing.length > 0) out.push({ id: "entered", node: positionNodes("entered", { syms: syms(backing) }) });
+    if (unentered.length > 0)
+      out.push({ id: "unentered", node: positionNodes("unentered", { syms: syms(unentered) }) });
+  }
+  if (noFactor.length > 0) out.push({ id: "no-factor", node: positionNodes("no_factor", { syms: syms(noFactor) }) });
+  const top = Math.max(...supplied.map((m) => m.supplyApr ?? 0));
+  if (top > 0)
+    out.push({ id: "earns", node: positionNodes("earns_rate", { supply_apy: `${(top * 100).toFixed(2)}%` }) });
+  else if (supplied.every((m) => m.supplyApr === 0)) out.push({ id: "earns", node: positionNodes("earns_nothing") });
+  return out;
+}
+
+export function MoonwellAccountNotice({ view, live }: { view: MoonwellPositionView; live: MoonwellLiveRead }) {
+  if (view.status !== "open") return null;
+  const chain = moonwellLiveAnswer(live);
+  const failed = live !== null && !chain;
+  // Both sides take the index row's price, as the overview's totals do.
+  const unpriced = [...view.supplies, ...view.borrows]
+    .filter((r) => !((view.priceByAddress?.[r.address.toLowerCase()] ?? 0) > 0))
+    .map((r) => r.symbol);
+  const syms = listWords([...new Set(unpriced)]);
+  const lines: CompoundSentence[] = [
+    ...(failed ? [{ id: "unread", node: positionNodes("unread") }] : []),
+    ...(failed && view.borrows.length > 0 ? [{ id: "unread-debt", node: positionNodes("unread_debt") }] : []),
+    ...(chain ? supplyLines(chain) : []),
+    ...(syms
+      ? [
+          {
+            id: "no-price",
+            node:
+              new Set(unpriced).size === 1
+                ? positionNodes("no_price_one", { syms })
+                : positionNodes("no_price_many", { syms }),
+          },
+        ]
+      : []),
+  ];
+  return <CompoundNoticeBody caution={chain ? pastLine(chain) : []} lines={lines} />;
+}

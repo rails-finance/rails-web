@@ -96,6 +96,11 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       assert.match(src("app/(app)/ethereum/compound-v2/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
       continue;
     }
+    // Moonwell's event route draws the account's page, which mounts the context.
+    if (/return MoonwellPositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/moonwell/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
     // LlamaLend's event route draws the position's page, which mounts the context.
     if (/return LlamalendPositionPage\(/.test(s)) {
       assert.match(

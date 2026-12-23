@@ -82,6 +82,11 @@ const MOVED = {
     component: "CompoundV2PositionPage",
     fixture: "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/moonwell/[wallet]": {
+    file: "components/protocol/moonwell/position-page.tsx",
+    component: "MoonwellPositionPage",
+    fixture: "/ethereum/moonwell/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
   "ethereum/compound-v3/[market]/[wallet]": {
     file: "components/protocol/compound/position-page.tsx",
     component: "CompoundV3PositionPage",
@@ -124,7 +129,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "ethereum/maple/[wallet]",
-  "ethereum/moonwell/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
