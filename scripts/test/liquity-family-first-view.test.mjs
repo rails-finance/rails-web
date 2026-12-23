@@ -67,6 +67,51 @@ test("a figure the page has not read keeps its place with a dash", () => {
   has("v1Open", "Collateral ratio — Room to borrow — Liquidates at — Debt in front —");
 });
 
+test("a fork's figures hold a bar while its live read is out, and none once it has ended", () => {
+  const bars = (name) => (got[name].html.match(/data-first-view-pending=""/g) ?? []).length;
+  // The listing's price stands: the costs alone wait.
+  assert.equal(bars("asymmetryWaiting"), 1);
+  has("asymmetryWaiting", "Its LTV is 54.5 % and its interest rate");
+  lacks("asymmetryWaiting", "—");
+  // No price yet: the LTV and the glance wait too, and nothing says it is unavailable.
+  assert.equal(bars("asymmetryWaitingUnpriced"), 3);
+  lacks("asymmetryWaitingUnpriced", "unavailable");
+  // The read ended without an answer.
+  assert.equal(bars("asymmetryFailedUnpriced"), 0);
+  // The collateral's dollars, the glance and the ratio give one reason.
+  const says = (name, words) => {
+    assert.match(got[name].html, new RegExp(`data-first-view-eyeball-unavailable="">${words}<`), name);
+    assert.match(got[name].html, new RegExp(`<span class="text-rb-500">${words}</span>`), name);
+  };
+  says("asymmetryFailedUnpriced", "not read");
+  lacks("asymmetryFailedUnpriced", "price unavailable");
+  // Ebisu's emptied pools have no dollars line: the glance alone says it.
+  assert.match(got.ebisuFailedUnpriced.html, /data-first-view-eyeball-unavailable="">not read</);
+  says("asymmetryUnpriced", "price unavailable");
+  assert.doesNotMatch(got.asymmetryFailedUnpriced.html, /bg-blue-500/);
+  // Nothing owed: the collateral's bar stands whole with no price needed.
+  assert.match(got.asymmetryNoDebt.html, /bg-blue-500" data-glance-track/);
+  assert.doesNotMatch(got.asymmetryNoDebt.html, /data-first-view-eyeball-unavailable/);
+  has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
+  has("asymmetryFailedUnpriced", "Costs per year —");
+  // A shut-down branch has no costs to wait for.
+  assert.equal(bars("ebisuWaiting"), 0);
+});
+
+test("Liquity V1's glance waits on its read, then says whether the read or the price is missing", () => {
+  const glance = (name) => {
+    const { html } = got[name];
+    return [
+      /bg-blue-500" data-glance-track/.test(html),
+      /<div class="mt-3[^>]*data-first-view-pending=""/.test(html),
+      html.match(/data-first-view-eyeball-unavailable="">([^<]*)</)?.[1] ?? null,
+    ];
+  };
+  assert.deepEqual(glance("v1Waiting"), [false, true, null]);
+  assert.deepEqual(glance("v1Open"), [false, false, "not read"]);
+  assert.deepEqual(glance("v1Unpriced"), [false, false, "price unavailable"]);
+});
+
 test("a closed Trove: outcome in the glance's place and its peaks", () => {
   assert.doesNotMatch(got.basedollarClosed.html, /data-first-view-eyeball/);
   has("basedollarClosed", "Peak collateral 0.08 Peak debt 4.1K Outcome Closed 17 Nov 2026");

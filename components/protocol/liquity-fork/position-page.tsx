@@ -264,6 +264,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
             protocol={protocol}
             v={view}
             live={chain ? liveFromForkChain(chain) : null}
+            livePending={t.chainPending}
             panel={chain ? liquityForkPanelColumns(chain) : undefined}
             surplus={surplus}
             shutdown={shutdown}

@@ -17,7 +17,12 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
-import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
@@ -49,6 +54,11 @@ interface AccountProps {
   protocol: { icon: string; name: string };
   /** Null until the page's Pool read lands. */
   chain: AaveFamilyAccountRead | null;
+  /** The sides with an asset that has no price, which the read's totals leave
+   *  out. */
+  unpriced?: { held: boolean; owed: boolean };
+  /** A read the glance's sides need, beside `chain`, ended with no answer. */
+  unread?: boolean;
   /** The open account's figures, in order. */
   figures: CardFigure[];
   /** The account's first event, where `life` is null and the page still knows
@@ -108,6 +118,27 @@ export interface AaveFamilySlotsProps extends AccountProps {
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
+
+/** The sides with a reserve the market's oracle gives no price, which the
+ *  Pool's totals leave out. A price read that failed (no block and no price)
+ *  says nothing of the oracle, so the totals stand. */
+export function aaveFamilyUnpriced(
+  v: {
+    supplies: readonly { address: string }[];
+    borrows: readonly { address: string }[];
+    priceByAddress?: Record<string, number>;
+    priceBlock?: number | null;
+  },
+  notCollateral?: ReadonlySet<string> | null,
+): { held: boolean; owed: boolean } {
+  const prices = v.priceByAddress ?? {};
+  const read = v.priceBlock != null || Object.values(prices).some((p) => p > 0);
+  const unpriced = (r: { address: string }) => read && !(prices[r.address.toLowerCase()] > 0);
+  return {
+    held: v.supplies.some((r) => !notCollateral?.has(r.address.toLowerCase()) && unpriced(r)),
+    owed: v.borrows.some(unpriced),
+  };
+}
 
 /** A closed account's figure: how long it was open the last time. */
 function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
@@ -172,7 +203,9 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
     glance: {
       label: words.glance,
       tip: words.glanceTip(lt != null ? pct(lt) : null),
-      share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
+      ...(chain && !p.unread
+        ? glanceShare(p.unpriced?.held ? null : coll, p.unpriced?.owed ? null : debt)
+        : GLANCE_NOT_READ),
       mark: lt,
     },
     headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: [closedColl, closedDebt] },

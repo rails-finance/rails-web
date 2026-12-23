@@ -19,7 +19,12 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
-import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -331,7 +336,13 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     glance: {
       label: W.glance,
       tip: pos?.ltv != null ? W.glanceTipLltv(`${Math.round(m.lltv * 100)}%`) : W.glanceTip,
-      share: pos?.ltv != null ? Math.min(1, pos.ltv) : null,
+      // The LTV is null without a debt or a price.
+      ...(!pos
+        ? GLANCE_NOT_READ
+        : glanceShare(
+            BigInt(pos.collateral.raw) === BigInt(0) ? 0 : pos.ltv != null ? 1 : null,
+            BigInt(pos.borrowShares) === BigInt(0) ? 0 : pos.ltv,
+          )),
       mark: pos?.ltv != null ? m.lltv : null,
     },
     headlines: { open: [HEAD[side], "debt"], closed: ["peak-first", "peak-debt"] },

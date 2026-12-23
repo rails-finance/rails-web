@@ -7,6 +7,7 @@
 import type { FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import {
   AaveFamilyFirstView,
+  aaveFamilyUnpriced,
   type AaveFamilyFirstViewProps,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { useAaveV3CardSlots } from "@/components/protocol/aave-v3/aave-v3-position-card";
@@ -68,6 +69,7 @@ export function AaveV3FirstView({
       noun={NOUN}
       protocol={{ icon: "aave-v3", name: PROTOCOL }}
       chain={chain}
+      unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       figures={FIGURES}
       liquidated={card.v.status === "liquidated"}
       liquidationCount={card.v.liquidationCount}

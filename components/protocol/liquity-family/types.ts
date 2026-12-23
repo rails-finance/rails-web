@@ -83,9 +83,10 @@ export interface LiquityTroveView {
    *  them empty. Whoever sets it ends it when the read fails
    *  (lib/shared/live-read.ts). */
   pricePending?: boolean;
-  /** The price read has ended without a price: the slots
-   *  that need it say "price unavailable" (TO-DO-position-card 313). */
-  priceUnavailable?: boolean;
+  /** The price read has ended without a price: what the slots that need it say
+   *  (`true`: "price unavailable", the read landed without one; a string such
+   *  as "not read" where it failed). */
+  priceUnavailable?: true | string;
   collateralUsd?: number | null;
   /** Collateral ratio as a PERCENT (187.4), never a ratio. */
   collateralRatioPct?: number | null;

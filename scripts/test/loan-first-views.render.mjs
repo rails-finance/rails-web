@@ -294,7 +294,57 @@ const lidoPart = lidoRows("liquidated").map((r) =>
   r.row.src === "liquidation" ? { ...r, row: { ...r.row, coll_after: "1000000000000000000" } } : r,
 );
 
+// ── The glance, by family and state ────────────────────────────────────────
+const { GLANCE_NOT_READ, glanceShare } = await import("@/components/shared/first-view/slots");
+const { skyVaultGlance } = await import("@/components/protocol/sky-savings/sky-savings-first-view");
+const SKY = JSON.parse(readFileSync("scripts/fixtures/sky-savings-position-page/sample.json", "utf8")).position;
+const skyGlance = (gate = {}) => {
+  const { share, unavailable } = skyVaultGlance(SKY.data, SKY.asOf, { ...SKY.gate, ...gate });
+  return { drawn: share != null, unavailable };
+};
+const lidoAt = (position) => {
+  const head = lidoHead("borrower");
+  return lido("borrower", { live: { ...head, position: { ...head.position, ...position } } });
+};
+const llOpen = LL.find((x) => x.status === "open").name;
+const llAt = (o) => ll(llOpen, { chain: llChain(llOpen, o) });
+
 const states = {
+  glanceRule: say({
+    share: glanceShare(200, 50),
+    over: glanceShare(50, 200),
+    repaid: glanceShare(200, 0),
+    repaidUnpriced: glanceShare(null, 0),
+    emptied: glanceShare(0, 50),
+    heldUnpriced: glanceShare(null, 50),
+    owedUnpriced: glanceShare(200, null),
+    notRead: GLANCE_NOT_READ,
+  }),
+  glanceSky: say({
+    read: skyGlance(),
+    otherBlock: skyGlance({ block: SKY.asOf.block - 1 }),
+    noSupply: skyGlance({ totalSupply: "0" }),
+  }),
+  glanceLido: lidoAt({}),
+  glanceLidoRepaid: lidoAt({ ltv: null, borrowShares: "0" }),
+  glanceLidoUnpriced: lidoAt({ ltv: null }),
+  glanceLlama: llAt({}),
+  glanceLlamaRepaid: llAt({ debt: 0 }),
+  glanceLlamaUnpriced: llAt({ priceOracle: null }),
+  glanceLlamaConverted: llAt({ priceOracle: null, collateral: 0, converted: 100, debt: 50 }),
+  glanceLlamaReading: ll(llOpen, { pending: true }),
+  glanceLlamaFailed: ll(llOpen),
+  ...Object.fromEntries(
+    [
+      ["glanceFxUnpriced", { ...FX_FAILED, prices: { settled: true, value: { anchorPrice: null, minPrice: null } } }],
+      ["glanceFxFailed", FX_FAILED],
+      ["glanceFxReading", FX_OUT],
+    ].map(([k, reads]) => {
+      const now = fxNow("open-funding", 1);
+      const v = { ...now, settled: { ...now.settled, basis: "event", debtRatio: null } };
+      return [k, fxv("open-funding", { v, reads })];
+    }),
+  ),
   lidoOpen: lido("borrower"),
   lidoReading: lido("borrower", { live: null }),
   lidoFailed: lido("borrower", { live: undefined }),

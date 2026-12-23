@@ -39,7 +39,7 @@ test("LlamaLend: the open overview says what it holds and where the price stands
 });
 
 test("LlamaLend: a bar while the live read is out, a dash where it failed", () => {
-  assert.equal(pending("llReading"), 4);
+  assert.equal(pending("llReading"), 5);
   assert.equal(pending("llFailed"), 0);
   has("llFailed", "Band state — Bands — Converted —");
   lacks("llFailed", "Its health is");
@@ -177,7 +177,7 @@ test("f(x): an event listed since the sweep states what the position holds", () 
   has("fxFundedPriced", "Its LTV is 40.");
   has("fxFundedPriced", "for a keeper to be able to rebalance it");
   assert.match(got.fxFundedPriced.html, /data-first-view-eyeball/);
-  assert.equal(pending("fxFundedReading"), 3);
+  assert.equal(pending("fxFundedReading"), 4);
 });
 
 test("f(x): figures from an event carry that event's receipts", () => {
@@ -209,7 +209,7 @@ test("Lido Lend: the open borrow overview says what it holds and how far the liq
   has("lidoOpen", "It is next in the settlement queue");
   has("lidoOpen", "124.57 WETH");
   has("lidoOpen", "103.90 wstETH");
-  assert.equal(pending("lidoReading"), 3);
+  assert.equal(pending("lidoReading"), 4);
   assert.equal(pending("lidoFailed"), 0);
   has("lidoFailed", "LTV — Borrow APY — Borrow capacity —");
   lacks("lidoFailed", "would have to fall");
@@ -303,4 +303,49 @@ test("Lido Lend: an ended side is worded by its latest life", () => {
   const { liquidated, settled, closed, reopened, served } = JSON.parse(got.lidoWords.text);
   assert.deepEqual([liquidated, settled, closed, reopened], ["liquidated", "settled", "closed", "closed"]);
   assert.deepEqual([served.liquidated, served.depositor, served.banned], ["liquidated", "settled", "closed"]);
+});
+
+test("the glance: whole with nothing owed, blank and named where a side has no price or no read", () => {
+  const rule = JSON.parse(got.glanceRule.text);
+  assert.deepEqual(rule, {
+    share: { share: 0.25 },
+    over: { share: 1 },
+    repaid: { share: 0 },
+    repaidUnpriced: { share: 0 },
+    emptied: { share: null },
+    heldUnpriced: { share: null, unavailable: true },
+    owedUnpriced: { share: null, unavailable: true },
+    notRead: { share: null, unavailable: "not read" },
+  });
+  assert.deepEqual(JSON.parse(got.glanceSky.text), {
+    read: { drawn: true },
+    otherBlock: { drawn: false, unavailable: "not read" },
+    noSupply: { drawn: false, unavailable: "not read" },
+  });
+  const glance = (name) => {
+    const { html } = got[name];
+    if (!html.includes("data-first-view-eyeball")) return "none";
+    if (/<div class="mt-3[^>]*data-first-view-pending=""/.test(html)) return "waits";
+    const says = html.match(/data-first-view-eyeball-unavailable="">([^<]*)</)?.[1];
+    return says ?? (/bg-blue-500" data-glance-track/.test(html) ? "drawn" : "empty");
+  };
+  const at = {
+    glanceLido: "drawn",
+    glanceLidoRepaid: "none",
+    glanceLidoUnpriced: "price unavailable",
+    lidoReading: "waits",
+    lidoFailed: "not read",
+    glanceLlama: "drawn",
+    glanceLlamaRepaid: "drawn",
+    glanceLlamaUnpriced: "price unavailable",
+    glanceLlamaConverted: "drawn",
+    glanceLlamaReading: "waits",
+    glanceLlamaFailed: "not read",
+    fxOpen: "drawn",
+    glanceFxUnpriced: "price unavailable",
+    glanceFxFailed: "not read",
+    glanceFxReading: "waits",
+    fxUnsettled: "not read",
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(at).map((k) => [k, glance(k)])), at);
 });
