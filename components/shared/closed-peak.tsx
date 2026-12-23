@@ -61,6 +61,9 @@ export interface ClosedPeakFlows {
   read: FlowsRead;
   timeline: FlowTimeline | null;
   model?: FlowModel | null;
+  /** Unix seconds: days before this one do not count, where the peaks are
+   *  the account's since it was last opened. */
+  from?: number;
 }
 
 /** One asset a closed side lists: its symbol, and its key in the timeline
@@ -101,6 +104,7 @@ export function useClosedPeaks(
   const model = given ?? built;
   const read = flows?.read;
   const has = !!flows;
+  const fromDay = flows?.from != null ? Math.floor(flows.from / 86_400) : null;
   // The sides' assets as a key, so a new array each render does not rescan.
   const key = JSON.stringify([held.collateral, held.debt].map((xs) => xs.map((x) => [x.symbol, x.key ?? null])));
   const peaks = useMemo(() => {
@@ -114,12 +118,14 @@ export function useClosedPeaks(
     // Each side and asset the timeline's events stated a balance for, once:
     // a side's evidence of being held, at a close or within a day.
     const stated = new Map<string, { side: FlowSide; asset: string; symbol: string }>();
-    for (const d of timeline?.days ?? [])
+    for (const d of (timeline?.days ?? []).filter((x) => fromDay == null || x.day >= fromDay))
       for (const b of d.balances)
         stated.set(`${b.side}:${b.asset}`, { side: b.side, asset: b.asset, symbol: b.symbol });
+    const startDay = Math.round(model.start / DAY_MS);
+    const skip = fromDay == null ? 0 : Math.max(0, fromDay - startDay);
     const out = sidePeaks(
-      model.heldAt,
-      Math.round(model.start / DAY_MS),
+      model.heldAt.slice(skip),
+      startDay + skip,
       { collateral: keepByKey(coll), debt: keepByKey(debt) },
       [...stated.values()],
     );
@@ -138,7 +144,7 @@ export function useClosedPeaks(
         });
     }
     return { out };
-  }, [model, timeline, key]);
+  }, [model, timeline, key, fromDay]);
   return useCallback(
     (side, label) => {
       if (!closed || !has || read === "withheld") return undefined;

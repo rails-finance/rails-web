@@ -1,0 +1,162 @@
+// A closed Aave-family account's last life as its overview tells it (Aave V3,
+// SparkLend): when it was last opened and emptied
+// (lib/aave-family/account-lives.ts), whether a liquidation emptied it, and
+// the most each reserve held or owed within it, from the balances its events
+// state. Each stated balance is the chain's after that event, the basis of the
+// index's whole-record peaks.
+//
+// Client-safe.
+
+import type { Provenance } from "@/components/shared/provenance";
+import type { AccountLife } from "@/lib/aave-family/account-lives";
+import { formatDate } from "@/lib/date";
+import type { ServedFolder } from "@/lib/shared/timeline-folder";
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+
+type Side = "supply" | "debt";
+
+export interface AaveFamilyLife {
+  /** Unix seconds of the event that last left the account holding something. */
+  from: number;
+  /** Unix seconds of the event that emptied it. */
+  to: number;
+  /** How many times it was opened. */
+  opened: number;
+  /** Unix seconds of its last liquidation within the life; null for none. */
+  liquidatedAt: number | null;
+  /** The transaction that emptied it was a liquidation's. */
+  endedByLiquidation: boolean;
+  /** The highest stated balance of each reserve within the life, as an exact
+   *  decimal, by `peakKey`; null where an event states no chain balance. */
+  peaks: ReadonlyMap<string, string> | null;
+}
+
+const peakKey = (side: Side, address: string) => `${side}:${address.toLowerCase()}`;
+
+/** What both families' event rows say of the balances after them. */
+interface FamilyContext {
+  eventType?: string;
+  reserve?: string;
+  collateralAsset?: string;
+  supplyAfter?: string;
+  debtAfter?: string;
+  balanceBasis?: "chain";
+  swap?: { receivedAsset?: string; receivedSupplyAfter?: string; receivedDebtAfter?: string };
+}
+
+const contextOf = (e: BaseActivityEvent) => (e.context?.data ?? {}) as FamilyContext;
+const isLiquidation = (e: BaseActivityEvent) => contextOf(e).eventType === "liquidation";
+
+function statedAfter(e: BaseActivityEvent): [string, string][] {
+  const d = contextOf(e);
+  const liq = isLiquidation(e);
+  const out: [string, string][] = [];
+  const state = (side: Side, address: string | undefined, amount: string | undefined) => {
+    if (address && amount) out.push([peakKey(side, address), amount]);
+  };
+  state("supply", liq ? (d.collateralAsset ?? e.flows[0]?.token) : (d.reserve ?? e.flows[0]?.token), d.supplyAfter);
+  state("debt", d.reserve ?? e.flows[liq ? 1 : 0]?.token, d.debtAfter);
+  state("supply", d.swap?.receivedAsset, d.swap?.receivedSupplyAfter);
+  state("debt", d.swap?.receivedAsset, d.swap?.receivedDebtAfter);
+  return out;
+}
+
+/** Null where the lives are not known. `events` is the whole history. */
+export function aaveFamilyLastLife(
+  lives: readonly AccountLife[] | null,
+  events: readonly BaseActivityEvent[],
+): AaveFamilyLife | null {
+  const life = lives?.[lives.length - 1];
+  if (!lives || !life || life.to == null) return null;
+  const to = life.to;
+  const within = events.filter((e) => e.timestamp >= life.from && e.timestamp <= to);
+  const seized = within.filter(isLiquidation);
+  const peaks = new Map<string, string>();
+  let chain = true;
+  for (const e of within)
+    for (const [key, amount] of statedAfter(e)) {
+      if (contextOf(e).balanceBasis !== "chain") chain = false;
+      if (Number(amount) > Number(peaks.get(key) ?? 0)) peaks.set(key, amount);
+    }
+  return {
+    from: life.from,
+    to,
+    opened: lives.length,
+    liquidatedAt: seized.length > 0 ? seized.reduce((at, e) => Math.max(at, e.timestamp), 0) : null,
+    // The liquidation's fee is a row of its own, after it in one transaction.
+    endedByLiquidation: within.some((e) => e.timestamp === to && seized.some((s) => s.txHash === e.txHash)),
+    peaks: chain ? peaks : null,
+  };
+}
+
+/** Each liquidation the page knows the date of, oldest first: its own rows,
+ *  and a served folder's by its last. */
+export function liquidationDates(
+  events: readonly BaseActivityEvent[],
+  folders: readonly ServedFolder[] | null | undefined,
+): { at: number }[] {
+  return [
+    ...events.filter(isLiquidation).map((e) => e.timestamp),
+    ...(folders ?? []).filter((f) => f.kind === "liquidation").map((f) => f.lastAt),
+  ]
+    .sort((a, b) => a - b)
+    .map((at) => ({ at }));
+}
+
+interface PeakReserve {
+  address: string;
+  decimals: number;
+  amount: number;
+  amountRaw: string;
+  decimalsUnread?: true;
+}
+
+/** An exact decimal in base units. */
+function rawOf(amount: string, decimals: number): string {
+  const [whole, part = ""] = amount.split(".");
+  return BigInt(whole + part.slice(0, decimals).padEnd(decimals, "0")).toString();
+}
+
+function peaksWithin<R extends PeakReserve>(
+  reserves: readonly R[],
+  side: Side,
+  peaks: ReadonlyMap<string, string>,
+): R[] {
+  return reserves.flatMap((r) => {
+    if (r.decimalsUnread) return [r];
+    const amount = peaks.get(peakKey(side, r.address));
+    return amount == null ? [] : [{ ...r, amount: Number(amount), amountRaw: rawOf(amount, r.decimals) }];
+  });
+}
+
+/** A closed account's view with its last life's peaks, where it had been
+ *  emptied and opened again. */
+export function lastLifePeaks<
+  R extends PeakReserve,
+  V extends { status: string; peakSupplies: R[]; peakBorrows: R[]; peaksFrom?: number },
+>(v: V, life: AaveFamilyLife | null): V {
+  if (!life || life.opened < 2 || !life.peaks || (v.status !== "closed" && v.status !== "liquidated")) return v;
+  return {
+    ...v,
+    peakSupplies: peaksWithin(v.peakSupplies, "supply", life.peaks),
+    peakBorrows: peaksWithin(v.peakBorrows, "debt", life.peaks),
+    peaksFrom: life.from,
+  };
+}
+
+/** A peak's receipt where it counts from the account's last opening. */
+export const peakSince = (prov: Provenance, from: number | undefined): Provenance =>
+  from == null
+    ? prov
+    : {
+        ...prov,
+        inputs: [
+          ...(prov.inputs ?? []),
+          {
+            label: "counted from",
+            value: formatDate(from),
+            kind: "derived",
+            note: "the event that last opened the account; the highest balance stated by its events since then",
+          },
+        ],
+      };

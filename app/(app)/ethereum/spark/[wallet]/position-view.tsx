@@ -63,6 +63,7 @@ import {
 import { sparkClosedLives } from "@/lib/spark/lives";
 import { sparkEndedByTransfer } from "@/lib/spark/ending";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
+import { aaveFamilyLastLife, lastLifePeaks, liquidationDates } from "@/lib/aave-family/last-life";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { readChainHead } from "@/hooks/useChainHead";
 import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
@@ -421,15 +422,9 @@ export default function SparkPositionDetail({
     () => (servedRows ? servedRows.flatMap((row) => (row.kind === "folder" ? [row.folder] : [])) : null),
     [servedRows],
   );
-  // The last liquidation, loaded or inside a served folder: a liquidated
-  // card's Outcome date.
-  const lastLiquidationAt = useMemo(() => {
-    let at: number | undefined;
-    for (const e of sparkEvents)
-      if (e.context.data.eventType === "liquidation" && (at == null || e.timestamp > at)) at = e.timestamp;
-    for (const f of servedFolders ?? []) if (f.kind === "liquidation" && (at == null || f.lastAt > at)) at = f.lastAt;
-    return at;
-  }, [sparkEvents, servedFolders]);
+  // Each liquidation's date, loaded or inside a served folder: the last is a
+  // liquidated card's Outcome date.
+  const liquidations = useMemo(() => liquidationDates(sparkEvents, servedFolders), [sparkEvents, servedFolders]);
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
   // fetches the whole history at click time rather than handing over the window
   // under a whole-history filename. The same narrowing the page applies to its
@@ -677,9 +672,12 @@ export default function SparkPositionDetail({
 
   // The page holds every row of the history.
   const wholeHistory = historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0;
-  // How long a closed account was open: its lives where the page holds its
-  // every event, else its first event's date where the page knows it.
-  const lives = useMemo(() => (wholeHistory ? sparkClosedLives(sparkEvents) : null), [wholeHistory, sparkEvents]);
+  // How a closed account's last life went, where the page holds its every
+  // event, else its first event's date where the page knows it.
+  const life = useMemo(
+    () => (wholeHistory ? aaveFamilyLastLife(sparkClosedLives(sparkEvents), sparkEvents) : null),
+    [wholeHistory, sparkEvents],
+  );
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, sparkEvents, servedFolders),
     [historyWindow, sparkEvents, servedFolders],
@@ -792,8 +790,8 @@ export default function SparkPositionDetail({
 
   // The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
-    () => (liveView && flowSeries ? { ...liveView, eventTotal: flowSeries.totalEvents } : liveView),
-    [liveView, flowSeries],
+    () => liveView && lastLifePeaks(flowSeries ? { ...liveView, eventTotal: flowSeries.totalEvents } : liveView, life),
+    [liveView, flowSeries, life],
   );
 
   // The top row's price dropdown: the on-chain oracle
@@ -875,9 +873,10 @@ export default function SparkPositionDetail({
             captions={captions ?? undefined}
             chain={chain}
             notCollateral={notCollateral}
-            outcomeAt={lastLiquidationAt}
-            flows={peakFlows}
-            lives={lives}
+            outcomeAt={liquidations.at(-1)?.at}
+            flows={{ ...peakFlows, from: cardView.peaksFrom }}
+            life={life}
+            liquidations={liquidations}
             openedAt={openedAt}
             ended={ended}
             priceAssets={stripAssets}

@@ -65,6 +65,7 @@ import {
   lifetimeFromSeries,
 } from "@/lib/aave-v3/flows-timeline";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
+import { aaveFamilyLastLife, lastLifePeaks, liquidationDates } from "@/lib/aave-family/last-life";
 import { AAVE_V3_HEALTH_SOURCE } from "@/lib/aave-v3/flows-health";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -829,21 +830,26 @@ export default function AaveV3PositionDetail({
     }),
     [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
   );
-  // How long a closed account was open: its lives where the page holds its
-  // every event, else its first event's date where the page knows it.
-  const lives = useMemo(
+  // How a closed account's last life went, where the page holds its every
+  // event, else its first event's date where the page knows it.
+  const life = useMemo(
     () =>
-      historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 ? aaveV3ClosedLives(aaveEvents) : null,
+      historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0
+        ? aaveFamilyLastLife(aaveV3ClosedLives(aaveEvents), aaveEvents)
+        : null,
     [historyWindow.state, servedFolders, aaveEvents],
   );
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, aaveEvents, servedFolders),
     [historyWindow, aaveEvents, servedFolders],
   );
+  const liquidations = useMemo(() => liquidationDates(aaveEvents, servedFolders), [aaveEvents, servedFolders]);
   // The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
-    () => (pricedView && flowSeries ? { ...pricedView, eventTotal: flowSeries.totalEvents } : pricedView),
-    [pricedView, flowSeries],
+    () =>
+      pricedView &&
+      lastLifePeaks(flowSeries ? { ...pricedView, eventTotal: flowSeries.totalEvents } : pricedView, life),
+    [pricedView, flowSeries, life],
   );
 
   // The top row's price dropdown: the on-chain oracle
@@ -937,11 +943,12 @@ export default function AaveV3PositionDetail({
         pricesPending: heldKey == null ? !chainSettled : !cardPriced,
         notCollateral,
         exports,
-        flows: peakFlows,
+        flows: { ...peakFlows, from: cardView.peaksFrom },
       }}
       market={market}
       chain={chain}
-      lives={lives}
+      life={life}
+      liquidations={liquidations}
       openedAt={openedAt}
       priceAssets={stripAssets}
       menu={
