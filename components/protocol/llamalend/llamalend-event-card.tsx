@@ -201,7 +201,7 @@ export function LlamalendEventCard({
         wallet: event.wallet,
         previousStated,
         collateralAddress: soleFlowAddress(event.flows, ctx.collateralSymbol),
-        borrowedAddress: soleFlowAddress(event.flows, ctx.borrowedSymbol),
+        borrowedAddress: ctx.borrowedToken ?? soleFlowAddress(event.flows, ctx.borrowedSymbol),
         amm,
         price,
       }),
