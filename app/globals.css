@@ -3408,7 +3408,7 @@ html[data-header-fixed] [data-profile-frame] {
 }
 [data-pane-foot-rail] {
   position: absolute;
-  inset: 8.25rem 0 0;
+  inset: var(--pane-head-h, 8.25rem) 0 0;
   display: flex;
   flex-direction: column;
   pointer-events: none;
@@ -3525,38 +3525,42 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-docked] [data-pane-list]::before {
   opacity: 1;
 }
-/* A list that opens on an event has that room over it. */
-[data-pane-list] [data-spine-list-line] + [data-row-at] {
+/* The list has that room over it. */
+[data-pane-list] [data-spine-list] {
   margin-top: var(--pane-duck);
-}
-html[data-pane-docked] {
-  scroll-padding-top: var(--pane-line);
 }
 [data-pane-snap] {
   scroll-snap-type: y proximity;
 }
-[data-pane-snap] .pane-row {
+/* A closed note is no place to rest: the page's place is an event. */
+[data-pane-snap] .pane-row,
+[data-pane-snap] :is([data-market-note-open], [data-market-note-run-open]) {
   scroll-snap-align: start;
+  /* From the header's foot, which the page's scroll padding clears. */
+  scroll-margin-top: calc(var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
 /* The list at today, over its first row. */
 [data-pane-snap] [data-pane-dock] {
   scroll-snap-align: start;
-  scroll-margin-top: calc(-1 * (var(--pane-strip-h, 9rem) + var(--pane-duck)));
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     /* Only the rows between the line and the strip are timed: a timeline on
        every row costs frames. */
-    .pane-row:is([data-pane-at], [data-pane-above]) {
+    [data-pane-docked] :is([data-pane-at], [data-pane-above]) {
       view-timeline: --pane-duck-row block;
       view-timeline-inset: calc(var(--pane-line) - var(--pane-duck)) 0px;
     }
-    .pane-row:is([data-pane-at], [data-pane-above]) > .pane-row-title > * {
+    [data-pane-docked] :is([data-pane-at], [data-pane-above]) :is(.pane-row-title, [data-note-caption] > span) > * {
       animation: pane-duck linear both;
       animation-timeline: --pane-duck-row;
       animation-range: exit calc(0% - var(--pane-duck)) exit 100%;
     }
   }
+}
+/* A note's words are as wide as they are drawn, so they shrink in place. */
+[data-pane-list] [data-note-caption] > span > [data-head-kind] {
+  flex: 0 1 auto;
 }
 @keyframes pane-duck {
   to {
@@ -3566,6 +3570,9 @@ html[data-pane-docked] {
 @media (prefers-reduced-motion: reduce) {
   [data-pane-snap] {
     scroll-snap-type: none;
+  }
+  [data-pane-list]::before {
+    transition: none;
   }
 }
 [data-pane-list] {
