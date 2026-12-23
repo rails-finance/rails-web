@@ -172,6 +172,11 @@ const EBISU_REDIST = [
   fe("ebisu", 4, "liquidate", { cb: 0.08, db: 4200, surplus: 0.004, op: { debt: -4200, redist: 60 } }),
   fe("ebisu", 40, "claimCollateral", {}),
 ];
+// An opening with no operation row: its debt cannot be split from interest.
+const EBISU_NO_OP_OPEN = [
+  fe("ebisu", 0, "openTrove", { ca: 0.08, da: 5000 }),
+  fe("ebisu", 4, "closeTrove", { cb: 0.08, db: 5050, op: { debt: -5050 } }),
+];
 // Liquity V1: opened with 11,000 LUSD, 50 of it the borrowing fee, then
 // three redemptions to zero.
 const v1e = (i, eventType, o) => ({
@@ -303,6 +308,12 @@ process.stdout.write(
       { status: "liquidated", collateral: 0, debt: 0, liquidationCount: 1, redemptionCount: 0 },
       0,
       EBISU_REDIST,
+    ),
+    ebisuNoOpOpen: fork(
+      "ebisu",
+      { status: "closed", collateral: 0, debt: 0, liquidationCount: 0, redemptionCount: 0 },
+      0,
+      EBISU_NO_OP_OPEN,
     ),
     v1Open: v1({}),
     v1Reopened: v1({}, null, V1_REOPENED),
