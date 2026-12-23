@@ -26,6 +26,7 @@ globalThis.fetch = async (url) => {
 const { buildLiquityV1Timeline } = await import("@/lib/sources/api/liquity-v1-timeline");
 const { keepServedReads, loadLiquityV1EventRead } = await import("@/lib/liquity-v1/use-event-read");
 const { liquityV1FlowEvents, liquityV1FlowTxs } = await import("@/lib/liquity-v1/flows");
+const { liquityV1OutcomeTxs, liquityV1OwnerOutcome } = await import("@/lib/liquity-v1/owner-outcome");
 
 const E18 = "000000000000000000";
 const row = (n, action, debtAfter, debtBefore, more = {}) => ({
@@ -67,4 +68,75 @@ const served = await flowsOf([
 ]);
 const askedServed = asked.splice(0);
 const old = await flowsOf([row(3, "openTrove", 2210, 0), row(4, "adjustTrove", 2210, 2210)]);
-process.stdout.write(JSON.stringify({ served, askedServed, old, askedOld: asked, hash: [1, 2, 3, 4].map(hash) }));
+const askedOld = asked.splice(0);
+
+/** The rows' events, their reads kept, and what a read of each `pick` gives. */
+const readsOf = async (rows, pick) => {
+  const { events } = buildLiquityV1Timeline(rows, wallet);
+  keepServedReads(wallet, events);
+  const reads = new Map();
+  for (const tx of pick(events)) reads.set(tx, await loadLiquityV1EventRead(tx, wallet));
+  return { events, reads, asked: asked.splice(0) };
+};
+const redeemed = { price_usd: "1450", price_source: "pricefeed-lastgoodprice" };
+
+// A life that borrowed, was redeemed against, then liquidated.
+const route = { trovesInTx: 1, share: "trove", recoveryMode: false, liquidator: wallet, liquidatorLusd: "200" };
+const liq = await readsOf(
+  [
+    row(11, "openTrove", 2210, 0, { event_read: { ...readOf(11, 1500), lusdMintedToOwner: "2000" } }),
+    row(12, "redemption", 1210, 2210, { coll_before: `6${E18}`, ...redeemed }),
+    row(13, "liquidation", 0, 1210, {
+      coll_before: `5${E18}`,
+      coll_after: "0",
+      event_read: { ...readOf(13, 260), liquidation: route },
+    }),
+  ],
+  liquityV1OutcomeTxs,
+);
+const outcome = liquityV1OwnerOutcome(liq.events, liq.reads);
+
+// A life its owner closed: the page prices the close from its read.
+const close = await readsOf(
+  [
+    row(21, "openTrove", 2210, 0, { event_read: readOf(21, 1500) }),
+    row(22, "redemption", 1210, 2210, redeemed),
+    row(23, "closeTrove", 0, 1210, { event_read: { ...readOf(23, 1700), lusdBurnedFromOwner: "1010" } }),
+  ],
+  (events) => [events.at(-1).txHash],
+);
+const closeFlows = await flowsOf([
+  row(21, "openTrove", 2210, 0, { event_read: readOf(21, 1500) }),
+  row(22, "redemption", 1210, 2210, redeemed),
+  row(23, "closeTrove", 0, 1210, { event_read: readOf(23, 1700) }),
+]);
+const askedCloseFlows = asked.splice(0);
+
+// Reads that cannot stand for their row: no price, no liquidation, another transaction's.
+const without = (n, key) => Object.fromEntries(Object.entries(readOf(n, 1500)).filter(([k]) => k !== key));
+const partial = await readsOf(
+  [
+    row(31, "openTrove", 2210, 0, { event_read: without(31, "priceUsd") }),
+    row(32, "adjustTrove", 2210, 2210, { event_read: without(32, "liquidation") }),
+    row(33, "adjustTrove", 2210, 2210, { event_read: readOf(99, 1500) }),
+  ],
+  (events) => events.map((e) => e.txHash),
+);
+
+process.stdout.write(
+  JSON.stringify({
+    served,
+    askedServed,
+    old,
+    askedOld,
+    liquidation: { outcome, asked: liq.asked },
+    close: {
+      read: close.reads.get(hash(23)),
+      asked: close.asked,
+      prices: closeFlows.prices,
+      askedFlows: askedCloseFlows,
+    },
+    partial: partial.asked,
+    hash: Object.fromEntries([1, 2, 3, 4, 31, 32, 33].map((n) => [n, hash(n)])),
+  }),
+);
