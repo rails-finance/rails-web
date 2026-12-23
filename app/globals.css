@@ -2269,6 +2269,13 @@ label[for] {
     background-color 0.15s ease,
     color 0.15s ease;
 }
+/* a block or flex wrapper (a bar segment, a disc) fills its box: the vertical
+   pixel would shrink what it holds, so it keeps its edges where they are */
+.prov-locate-box.block,
+.prov-locate-box.flex {
+  padding-block: 0;
+  margin-block: 0;
+}
 /* a <Prov icon>-towed glyph rides inside the box, so the pill encloses
    value + icon as one unit */
 .prov-locate-box.prov-has-icon {

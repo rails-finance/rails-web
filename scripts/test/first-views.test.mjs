@@ -246,7 +246,7 @@ test("SparkLend's lives: a row that leaves an empty account empty starts none an
   assert.deepEqual(got.sparkTrailing, [{ from: 1_769_000_000 - 86400 * 30, to: 1_769_000_000 }]);
 });
 
-test("Aave V3: the glance's tip lists the liquidation threshold with the Pool read's receipt", () => {
+test("Aave V3: the glance's tip lists the liquidation threshold as a figure", () => {
   has("aaveLive", "a health factor of 1. Liquidation threshold 82.5%.");
   assert.match(got.aaveLive.html, /data-reveal-tip=""/);
 });

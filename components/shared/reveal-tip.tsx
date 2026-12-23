@@ -153,7 +153,7 @@ export function RevealTip({
       if (interactive) document.removeEventListener("keydown", onKeyCapture, true);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, interactive]);
 
   // While open, a receipt pinned from the bubble that closes (Escape, its ✕)
   // gives its figure the focus back; the tip closing closes the receipt.
