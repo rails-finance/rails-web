@@ -35,7 +35,7 @@ import {
   ctokenFocusEvents,
   ctokenPricing,
   CT,
-  type CTokenEventState,
+  type CTokenEventStates,
   type CTokenFlowOptions,
   type CTokenFlowReplay,
   type CTokenLiveMarket,
@@ -135,7 +135,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: CompoundV2FlowsFacts | null;
-  states: Map<string, CTokenEventState> | null;
+  states: CTokenEventStates | null;
   /** Each (block, market) price read, keyed "block:market", in USD. */
   prices: ReadonlyMap<string, number> | null;
   /** The replay behind the timeline: the overview's lives. */

@@ -28,7 +28,7 @@ import {
   ctokenFocusEvents,
   ctokenPricing,
   CT,
-  type CTokenEventState,
+  type CTokenEventStates,
   type CTokenFlowReplay,
   type CTokenFlowOptions,
   type CTokenLiveMarket,
@@ -97,7 +97,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: MoonwellFlowsFacts | null;
-  states: Map<string, CTokenEventState> | null;
+  states: CTokenEventStates | null;
   /** The replay behind the timeline: the overview's last life. */
   replay: CTokenFlowReplay | null;
   /** The flow history over these events alone, for the strip's marks. */
