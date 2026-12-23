@@ -82,6 +82,11 @@ const MOVED = {
     component: "CompoundV2PositionPage",
     fixture: "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/aave-v4/spoke/[spoke]/[wallet]": {
+    file: "components/protocol/aave-v4/position-page.tsx",
+    component: "AaveV4PositionPage",
+    fixture: "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
   "ethereum/dolomite/[owner]/[accountNumber]": {
     file: "components/protocol/dolomite/position-page.tsx",
     component: "DolomitePositionPage",
@@ -96,6 +101,11 @@ const MOVED = {
     file: "components/protocol/alchemix/position-page.tsx",
     component: "AlchemixPositionPage",
     fixture: "/ethereum/alchemix/eth-alusd/99999901?fixture=sample",
+  },
+  "ethereum/fx/[position]": {
+    file: "components/protocol/fx/position-page.tsx",
+    component: "FxPositionPage",
+    fixture: "/ethereum/fx/wsteth-243?fixture=sample",
   },
   "ethereum/lido-lend/[positionId]": {
     file: "components/protocol/lido-lend/position-page.tsx",
@@ -124,14 +134,12 @@ const MOVED = {
 
 const NOT_YET = [
   "ethereum/aave-v3/vaults/[vault]/[holder]",
-  "ethereum/aave-v4/spoke/[spoke]/[wallet]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
   "ethereum/frankencoin/[position]",
-  "ethereum/fx/[position]",
   "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",

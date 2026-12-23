@@ -4,10 +4,13 @@ import { spokeFromSlug } from "@/lib/aave-v4/spoke-meta";
 import { loadAaveV4SpokeTail } from "@/lib/aave-v4/spoke-position-page-data";
 import { redirectReceivedLeg } from "@/lib/aave-v4/swap-redirect";
 import { aaveV4EventPageDescription, aaveV4EventTabWords } from "@/lib/aave-v4/explorer";
+import { aaveV4PageFixturePath } from "@/lib/aave-v4/position-page-fixture";
 import AaveV4SpokePage from "../../page";
 
 interface Props {
   params: Promise<{ spoke: string; wallet: string; eventId: string }>;
+  /** The parent page reads `?fixture=` off this. */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Restated (not re-exported — see twitter-image.tsx's own header on why Next
@@ -22,11 +25,14 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 // `loadAaveV4SpokeTail` is the same `cache()`-wrapped read the parent page
 // and its own opengraph-image already call, so finding the event here costs
 // no second backend round trip within one request.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { spoke: rawSpoke, wallet: rawWallet, eventId } = await params;
   const decoded = decodeEventId(eventId);
   const spokeName = spokeFromSlug(rawSpoke) ?? decodeURIComponent(rawSpoke);
-  const tail = ADDRESS.test(rawWallet) ? await loadAaveV4SpokeTail(rawWallet.toLowerCase(), spokeName) : null;
+  // A fixture page reads nothing live, for its title either.
+  const fixture = aaveV4PageFixturePath((await searchParams).fixture, process.env, process.cwd());
+  const tail =
+    !fixture && ADDRESS.test(rawWallet) ? await loadAaveV4SpokeTail(rawWallet.toLowerCase(), spokeName) : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "aave-v4",
@@ -39,12 +45,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // The event page (rails-ops TO-DO-ui-jobs 236): the parent spoke page's
-// server half, same params; its client half (`AaveV4SpokeView`) reads
+// server half, same params; its client half (`AaveV4PositionView`) reads
 // `eventId` from the route and draws the sub-nav and the event's card in page
 // mode with the shared column (`ChainTruthTimeline`'s `eventPage`). The card
 // reads the position's history, so the read is the parent's.
-export default async function AaveV4EventPage({ params }: Props) {
+export default async function AaveV4EventPage({ params, searchParams }: Props) {
   // A swap's received leg lands on the swap (lib/aave-v4/swap-redirect.ts).
-  await redirectReceivedLeg("/ethereum/aave-v4", await params);
-  return AaveV4SpokePage({ params });
+  if (!aaveV4PageFixturePath((await searchParams).fixture, process.env, process.cwd()))
+    await redirectReceivedLeg("/ethereum/aave-v4", await params);
+  return AaveV4SpokePage({ params, searchParams });
 }
