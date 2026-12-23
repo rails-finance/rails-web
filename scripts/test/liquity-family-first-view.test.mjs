@@ -34,7 +34,8 @@ test("each fork's overview carries its own hook and draws no map row", () => {
   assert.match(got.ebisuShut.html, /data-ebisu-first-view=""/);
   assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
   assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
-  for (const s of Object.values(got)) assert.doesNotMatch(s.html, /data-first-view-map/);
+  const { carried: _, ...drawn } = got;
+  for (const s of Object.values(drawn)) assert.doesNotMatch(s.html, /data-first-view-map/);
 });
 
 test("an open Trove read live: the card's amounts lead and four figures follow", () => {

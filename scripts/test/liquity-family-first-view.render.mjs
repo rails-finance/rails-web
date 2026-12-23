@@ -441,7 +441,7 @@ process.stdout.write(
           dailyColl: [[Math.floor(T0 / 86400), 3000, 24_400_000]],
           live: null,
         });
-        return [family, [t.carriedWhy[collSymbol], t.priceSource]];
+        return [family, [Object.values(t.carriedWhy)[0], t.priceSource]];
       }),
     ),
     v1LiveBand: v1({}, null, null, { ...V1_CHAIN, recoveryMode: true, tcr: V1_CHAIN.icr + 0.05 }),
