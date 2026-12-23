@@ -15,10 +15,12 @@
 // `groupBySpoke` run, just without the price multiply neither of them needs
 // for the token-unit fields.
 
-import { aaveV4LatestLife } from "@/lib/aave-v4/latest-life";
+import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
+import { aaveV4Ending, aaveV4LatestLife, aaveV4LiquidationTimes } from "@/lib/aave-v4/latest-life";
 import { calculateAaveEconomics } from "@/lib/aave-v4/spoke-cards";
 import { scaleChainBalance, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
+import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { shortSubject } from "@/lib/shared/page-metadata";
@@ -60,6 +62,7 @@ export function aaveV4SpokeShareCardModel(
     events: BaseActivityEvent[] | null;
     /** The spoke's events over its whole life, where the read was a window. */
     spokeTotalEvents?: number | null;
+    servedStatus?: AaveV4ServedStatus | null;
   },
   wallet: string,
   // `session` defaults to the Ethereum row; the Base wrapper
@@ -68,9 +71,11 @@ export function aaveV4SpokeShareCardModel(
   opts: { spokeName: string; market: string; session?: SessionProtocol },
 ): PositionCardModel | null {
   const chain = tail.chain && !tail.chain.chainStale ? tail.chain : null;
-  const spokeEvents = (tail.events ?? []).filter(
+  const held = (tail.events ?? []).filter(
     (e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === opts.spokeName,
   );
+  // The position's: the rows the wallet owns.
+  const spokeEvents = held.filter((e) => isAaveV4PositionEvent(e, wallet, opts.spokeName));
   // Price-free: `calculateAaveEconomics` only needs a `prices` map for its USD
   // fields (peakSupplyUsd/peakDebtUsd, left unused below) — the per-reserve
   // token peaks and the terminal/liquidated read are pure event reductions.
@@ -126,11 +131,10 @@ export function aaveV4SpokeShareCardModel(
       stats.push({ label: ratioLabel("pooled"), value: hfLabel(chain.healthFactor) });
     }
   } else {
-    // The live card's outcome (`endedLiquidated`): a liquidation in the latest
-    // life, or any on the record where the events do not give the lives.
-    const whole = tail.spokeTotalEvents == null || spokeEvents.length >= tail.spokeTotalEvents;
+    // The live card's outcome word.
+    const whole = tail.spokeTotalEvents == null || held.length >= tail.spokeTotalEvents;
     const life = whole ? aaveV4LatestLife(spokeEvents, opts.spokeName) : null;
-    const liquidated = life ? life.liquidations > 0 : (economics?.reserves ?? []).some((r) => r.liquidationCount > 0);
+    const { liquidated } = aaveV4Ending(life, tail.servedStatus, aaveV4LiquidationTimes(spokeEvents));
     status = liquidated ? "Liquidated" : "Closed";
     const topSupply = largest(peakSupplies);
     if (topSupply)

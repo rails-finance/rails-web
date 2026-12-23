@@ -18,6 +18,8 @@ const { aaveV4SpokeShareCardModel } = await import("@/lib/aave-v4/share-card");
 const { spokeToMarkdown } = await import("@/lib/aave-v4/spoke-to-markdown");
 const { AaveV4ClosedExplanation } = await import("@/components/protocol/aave-v4/aave-v4-position-explanation");
 const { useAaveV4SpokeCardSlots } = await import("@/components/protocol/aave-v4/aave-v4-spoke-card");
+const { AaveV4EventCard } = await import("@/components/protocol/aave-v4/aave-v4-event-card");
+const { aaveV4EventProse } = await import("@/lib/aave-v4/event-prose");
 const { AaveV4DeploymentProvider, ETHEREUM_AAVE_V4 } = await import("@/lib/aave-v4/deployment");
 const { dolomiteLatestLife } = await import("@/lib/dolomite/latest-life");
 const { dolomiteLives } = await import("@/lib/dolomite/lives");
@@ -91,9 +93,12 @@ const repaid = (from) => [
   withdraw(from + 3),
 ];
 
-const v4State = (events, { total = null } = {}) => {
+const v4State = (events, { total = null, served = null } = {}) => {
   const whole = total == null || events.length >= total;
-  const card = { ...buildAaveV4SpokeCards(events, undefined, {}, whole)[0], isClosed: true };
+  const card = {
+    ...buildAaveV4SpokeCards(events, undefined, {}, whole, served ? { Main: served } : undefined)[0],
+    isClosed: true,
+  };
   let slots;
   const Card = () => {
     slots = useAaveV4SpokeCardSlots({ spoke: card, showInfo: false });
@@ -104,21 +109,34 @@ const v4State = (events, { total = null } = {}) => {
   const life = card.lastLife && { ...card.lastLife, events: card.lastLife.events.length };
   return {
     life,
+    txCount: card.txCount,
+    supplied: card.suppliedSymbolsEver,
+    history: card.debtReserveHistory,
     word: slots.outcome.word,
     count: slots.counters.liquidationCount,
     says: say(on(h(AaveV4ClosedExplanation, { spoke: card, embedded: true }))),
-    share: aaveV4SpokeShareCardModel(
-      { chain: { chainStale: false, reserves: [] }, events, spokeTotalEvents: total },
-      ME,
-      {
-        spokeName: "Main",
-        market: "Main",
-      },
-    )?.status,
+    ...(({ status, stats }) => ({ share: status, shareStats: stats }))(
+      aaveV4SpokeShareCardModel(
+        { chain: { chainStale: false, reserves: [] }, events, spokeTotalEvents: total, servedStatus: served },
+        ME,
+        { spokeName: "Main", market: "Main" },
+      ) ?? {},
+    ),
     md: spokeToMarkdown({ spokeName: "Main", wallet: ME, card, reserves: [], events: [], generatedAt: new Date(0) }),
   };
 };
-const someoneElses = liq(3, { liquidator: ME });
+// Rows the wallet sent for another account's position.
+const forOther = (e) => ({
+  ...e,
+  id: `${e.id}-other`,
+  txHash: `${e.txHash}ff`,
+  context: { ...e.context, data: { ...e.context.data, owner: OTHER, caller: ME, txFrom: ME } },
+});
+const sent = [forOther(supply(2, "500")), forOther(debt(2, "repay", "7000"))];
+const eventRow = (e) => ({
+  head: say(h(AaveV4DeploymentProvider, { value: ETHEREUM_AAVE_V4 }, h(AaveV4EventCard, { event: e, isLast: true }))),
+  prose: JSON.stringify(aaveV4EventProse({ ctx: e.context.data, siblings: [], self: e })),
+});
 const noShares = v4(1, "borrow", { reserveId: 1, reserveSymbol: "USDC", amount: "1000" });
 
 // ── Dolomite ──
@@ -226,8 +244,18 @@ console.log(
         debt(3, "repay", "0"),
         withdraw(4),
       ]),
-      performed: v4State([...repaid(0).slice(0, 3), someoneElses, withdraw(4)]),
       windowed: v4State([...taken(0), ...repaid(10)], { total: 40 }),
+      windowedClosed: v4State([...taken(0), ...repaid(10)], { total: 40, served: "closed" }),
+      windowedUnseen: v4State(repaid(10), { total: 40, served: "liquidated" }),
+      windowedOpen: v4State([...taken(0), ...repaid(10)], { total: 40, served: "open" }),
+      eventsFirst: v4State(taken(0), { served: "closed" }),
+      noSharesClosed: v4State([supply(0), noShares, liq(2), ...repaid(10)], { served: "closed" }),
+      alone: v4State(repaid(0)),
+      withSent: v4State([...repaid(0).slice(0, 2), ...sent, ...repaid(0).slice(2)]),
+      onlySent: buildAaveV4SpokeCards(sent, undefined, {}, true).length,
+      sentRow: eventRow(sent[0]),
+      sentRepay: eventRow(sent[1]),
+      ownRow: eventRow(supply(0)),
       noShares: v4State([supply(0), noShares, liq(2), ...repaid(10)]),
     },
     dl: {

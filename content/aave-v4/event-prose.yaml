@@ -50,6 +50,10 @@ placeholders:
     rounding: address
     means: |-
       The position manager or gateway that called the spoke for the owner.
+  position_owner:
+    rounding: address
+    means: |-
+      The position's owner, on a row the page's wallet sent for another account.
   manager_name:
     rounding: text
     means: |-
@@ -565,6 +569,11 @@ shared_sentences:
       as signed.other, and the transaction holds other supplies, withdrawals, borrows or repayments for the owner
     text: |-
       Another account sent the transaction, which also {sibling_acts}; the owner had approved the manager.
+  for_account:
+    when: |-
+      the row moved another owner's position, which the page's wallet acted on
+    text: |-
+      The position belongs to another account, {position_owner}.
   sibling:
     when: |-
       the transaction holds other supplies, withdrawals, borrows or repayments for the owner, and the owner called the spoke
@@ -642,7 +651,7 @@ templates:
         by_manager_alone,
         by_manager_tx,
         by_manager_alone_tx,
-        sibling,
+        sibling, for_account,
         coll.on,
         coll.was_on,
         coll.off,
@@ -650,7 +659,7 @@ templates:
         hf.close,
       ]
     groups:
-      happened: [supply.what, supply.enabled, by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      happened: [supply.what, supply.enabled, by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       leaves: [coll.on, coll.was_on, coll.off, hf.at_line, hf.close]
     alternates:
       - [supply.what, supply.enabled]
@@ -691,7 +700,7 @@ templates:
         signed.other,
         signed.owner_tx,
         signed.other_tx,
-        sibling,
+        sibling, for_account,
         withdraw.all,
         closed,
         hf.at_line,
@@ -706,7 +715,7 @@ templates:
           signed.other,
           signed.owner_tx,
           signed.other_tx,
-          sibling,
+          sibling, for_account,
           withdraw.all,
         ]
       leaves: [closed, hf.at_line, hf.close]
@@ -757,7 +766,7 @@ templates:
         by_manager_alone,
         by_manager_tx,
         by_manager_alone_tx,
-        sibling,
+        sibling, for_account,
         hf.at_line,
         hf.close,
         rate.moved,
@@ -773,7 +782,7 @@ templates:
           by_manager_alone,
           by_manager_tx,
           by_manager_alone_tx,
-          sibling,
+          sibling, for_account,
         ]
       leaves: [hf.at_line, hf.close, rate.moved]
     alternates:
@@ -845,7 +854,7 @@ templates:
         by_manager_alone,
         by_manager_tx,
         by_manager_alone_tx,
-        sibling,
+        sibling, for_account,
         repay.dust,
         repay.life,
         repay.other,
@@ -867,7 +876,7 @@ templates:
           by_manager_alone,
           by_manager_tx,
           by_manager_alone_tx,
-          sibling,
+          sibling, for_account,
           repay.dust,
         ]
       adds_up: [repay.life]
@@ -986,9 +995,9 @@ templates:
           disabled
         text: |-
           {symbol} no longer backs the borrows: it cannot be seized, and the room to borrow falls.
-    order: [toggle.on, toggle.off, by_manager, by_manager_alone, toggle.backs, toggle.freed]
+    order: [toggle.on, toggle.off, by_manager, by_manager_alone, for_account, toggle.backs, toggle.freed]
     groups:
-      happened: [toggle.on, toggle.off, by_manager, by_manager_alone]
+      happened: [toggle.on, toggle.off, by_manager, by_manager_alone, for_account]
       leaves: [toggle.backs, toggle.freed]
     alternates:
       - [toggle.on, toggle.off]

@@ -391,7 +391,7 @@ export function useAaveV4SpokeCardSlots({
   if (isClosed) {
     // A liquidation in the position's latest life marks the outcome
     // Liquidated, whether or not a later owner transaction emptied it.
-    const liquidated = spoke.endedLiquidated;
+    const liquidated = spoke.ending.liquidated;
     const status: PositionCardStatus = liquidated
       ? { word: "Liquidated", tone: "danger" }
       : { word: "Closed", tone: "muted" };

@@ -4,6 +4,7 @@
 
 import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
 import { expandAaveV4Swaps } from "@/lib/aave-v4/swaps";
+import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import { latestLife, type LatestLife, type LifeRow } from "@/lib/shared/latest-life";
 import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -50,3 +51,45 @@ export function aaveV4LatestLife(events: readonly BaseActivityEvent[], spokeName
   const last = rows.slice(life.first);
   return { ...life, borrowed: last.some((r) => r.owes), events: last.map((r) => r.event) };
 }
+
+/** What an ended position is told by. */
+export interface AaveV4Ending {
+  liquidated: boolean;
+  /** The liquidations its words count: the latest life's, or every one on the
+   *  record where the lives are not known. */
+  liquidations: number;
+  earlier: LatestLife["earlier"];
+  /** Its latest life owed something; null where that is not known. */
+  borrowed: boolean | null;
+}
+
+/** From its lives where the events give them, else the index's status, else
+ *  any liquidation on the record. `liquidations`: each one's time (unix
+ *  seconds) in the rows held, oldest first. The index reads Closed only where
+ *  the latest life started after every liquidation. */
+export function aaveV4Ending(
+  life: AaveV4LatestLife | null,
+  served: AaveV4ServedStatus | null | undefined,
+  liquidations: readonly number[],
+): AaveV4Ending {
+  if (life)
+    return {
+      liquidated: life.liquidations > 0,
+      liquidations: life.liquidations,
+      earlier: life.earlier,
+      borrowed: life.borrowed,
+    };
+  const count = liquidations.length;
+  if (served === "closed" && count > 0)
+    return {
+      liquidated: false,
+      liquidations: 0,
+      earlier: { liquidations: count, last: liquidations[count - 1] || null },
+      borrowed: null,
+    };
+  return { liquidated: served === "liquidated" || count > 0, liquidations: count, earlier: null, borrowed: null };
+}
+
+/** The times of the position's liquidations, for `aaveV4Ending`. */
+export const aaveV4LiquidationTimes = (events: readonly BaseActivityEvent[]): number[] =>
+  events.filter((e) => isAaveV4Event(e) && e.context.data.eventType === "liquidation").map((e) => e.timestamp);

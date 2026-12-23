@@ -538,17 +538,16 @@ export function AaveV4ClosedExplanation({
   // stand in for a moment as the factors of the past.
   const pending = factorsThen?.status === "loading";
   const perAsset = supplyOnly || pending ? null : cfList(spoke.suppliedSymbolsEver, then ?? cfsNow);
+  const { earlier, borrowed, liquidations: seizures } = spoke.ending;
   const lead = spoke.endedByLiquidation
     ? positionNodes("closed_lead_seized", { spoke: spoke.name })
-    : spoke.endedLiquidated
+    : spoke.ending.liquidated
       ? positionNodes("closed_lead_after_liq", { spoke: spoke.name })
       : supplyOnly
         ? positionNodes("closed_lead_owner_supply", { spoke: spoke.name })
-        : spoke.lastLife?.borrowed === false
+        : borrowed === false || (borrowed == null && earlier)
           ? positionNodes("closed_lead_owner_last_supply", { spoke: spoke.name })
           : positionNodes("closed_lead_owner", { spoke: spoke.name });
-  const earlier = spoke.lastLife?.earlier ?? null;
-  const seizures = spoke.lastLife?.liquidations ?? spoke.liquidationCount;
 
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode | null) => {

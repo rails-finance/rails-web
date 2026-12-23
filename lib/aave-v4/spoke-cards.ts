@@ -8,9 +8,17 @@
 // plus the chain-read liquidation thresholds (lib/aave-v4/liquidation-thresholds.ts). Interest
 // carry (computeAaveV4InterestPnl) additionally consumes chain-state balances.
 
+import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import type { OnchainUsdTotals } from "@/lib/aave-v4/onchain-usd";
 import type { OracleRead } from "@/lib/aave-v4/use-oracle-prices";
-import { aaveV4LatestLife, type AaveV4LatestLife } from "@/lib/aave-v4/latest-life";
+import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
+import {
+  aaveV4Ending,
+  aaveV4LatestLife,
+  aaveV4LiquidationTimes,
+  type AaveV4Ending,
+  type AaveV4LatestLife,
+} from "@/lib/aave-v4/latest-life";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import type { Provenance } from "@/components/shared/provenance";
 import { aaveV4UsdReceipt, type AaveV4UsdRow } from "@/lib/aave-v4/usd-receipt";
@@ -266,9 +274,8 @@ export interface AaveSpokeCardInfo {
   /** True when the wallet has ever been liquidated on this spoke: the red
    *  liquidation indicator. */
   wasLiquidated: boolean;
-  /** An ended position's outcome is Liquidated: its latest life holds a
-   *  liquidation, or, where `lastLife` is null, any on the record. */
-  endedLiquidated: boolean;
+  /** What an ended position's outcome and words are told by. */
+  ending: AaveV4Ending;
   /** Its latest life; null where the page holds a window of the history or an
    *  event states no shares (lib/aave-v4/latest-life.ts). */
   lastLife: AaveV4LatestLife | null;
@@ -923,6 +930,8 @@ export function resolveFallbackCollateral(reserves: ReserveStats[]): ReserveStat
 
 // ---- Spoke grouping ----
 
+/** The wallet's position on each spoke, from the rows it owns: a row it sent
+ *  for another owner's position moves none of its balances. */
 export function groupBySpoke(
   events: BaseActivityEvent[],
   eventIndexMap?: Map<string, number>,
@@ -932,6 +941,7 @@ export function groupBySpoke(
   for (const e of events) {
     if (!isAaveV4Event(e)) continue;
     const spoke = e.context.data.spokeName ?? "Main";
+    if (!isAaveV4PositionEvent(e, e.wallet, spoke)) continue;
     const list = spokeMap.get(spoke) ?? [];
     list.push(e);
     spokeMap.set(spoke, list);
@@ -1028,6 +1038,8 @@ export function buildSpokeCards(
   prices?: Record<string, PriceEntry | number>,
   /** The groups hold the spokes' whole history. */
   whole = true,
+  /** The index's status per spoke, where the api serves it. */
+  statusBySpoke?: Record<string, AaveV4ServedStatus>,
 ): AaveSpokeCardInfo[] {
   return spokeGroups.map((g) => {
     // Portfolio-wide single-instant high-water marks (computed in
@@ -1171,7 +1183,7 @@ export function buildSpokeCards(
       supplyLegs: calcSupplies,
       borrowingPowerUsd: calcResult.borrowCapacityUsd,
       wasLiquidated,
-      endedLiquidated: lastLife ? lastLife.liquidations > 0 : wasLiquidated,
+      ending: aaveV4Ending(lastLife, statusBySpoke?.[g.name], aaveV4LiquidationTimes(g.events)),
       lastLife,
       endedByLiquidation: g.result.lastAction === "liquidation",
       liquidationCount,
@@ -1186,9 +1198,10 @@ export function buildAaveV4SpokeCards(
   prices: Record<string, PriceEntry | number> | undefined,
   /** `events` hold every spoke's whole history. */
   whole = true,
+  statusBySpoke?: Record<string, AaveV4ServedStatus>,
 ): AaveSpokeCardInfo[] {
   const groups = groupBySpoke(events, eventIndexMap, prices);
-  return buildSpokeCards(groups, prices, whole);
+  return buildSpokeCards(groups, prices, whole, statusBySpoke);
 }
 
 export interface LiquidationBuffer {
