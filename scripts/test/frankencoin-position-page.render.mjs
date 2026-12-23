@@ -175,6 +175,17 @@ process.stdout.write(
       closed: overview(closed, closed.chain, {
         ending: { deniedAt: null, forcedAt: null, closedByChallenge: true },
       }),
+      closedHolds: overview(
+        closed,
+        {
+          ...closed.chain,
+          collateral: 0.4,
+          collateralRaw: "400000000000000000",
+          minted: 25,
+          mintedRaw: "25000000000000000000",
+        },
+        { ending: { deniedAt: null, forcedAt: null, closedByChallenge: true } },
+      ),
       closedWindowed: overview(closed, closed.chain, { whole: false, events: closed.timeline.events.slice(-1) }),
     },
     sales: { open: sales(sample), closed: sales(closed) },

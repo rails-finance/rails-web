@@ -37,7 +37,7 @@ export const FRANKENCOIN_FIRST_VIEW = {
     expired: "Expired",
   },
   outcomeTip: {
-    closed: "The owner took out the collateral.",
+    closed: "The owner took out collateral, which left less than the minimum a position must hold.",
     unread: "The page has not read the position's whole history, so how it closed is not stated.",
     challenge:
       "Nobody averted a challenge of the declared price, and the sale that followed left less collateral than a position may hold.",

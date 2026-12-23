@@ -486,6 +486,10 @@ position_words:
     It was denied in its veto window on {date}, which closed minting for good.
   denied_sold: |-
     A forced sale sold its collateral on {date}.
+  closed_holds: |-
+    Its contract still holds {collateral}. A closed position can never mint again.
+  closed_owes: |-
+    It still owes {debt}.
   # ── The Lifetime flows Explanation ──
   rate: |-
     The fee on a mint is {rate} a year, paid up front to expiry: {fee} of the amount today.

@@ -1,7 +1,7 @@
 "use client";
 
-// The lines under a Frankencoin overview's summary: a denial and the forced
-// sale after it, the challenges with the control that lists them, and the
+// The lines under a Frankencoin overview's summary: what a closed position's
+// contract still holds or owes, a denial and the forced sale after it, the challenges with the control that lists them, and the
 // position a clone was cloned from.
 
 import type { ComponentProps, ReactNode } from "react";
@@ -11,11 +11,19 @@ import type {
   FrankencoinPositionView,
 } from "@/components/protocol/frankencoin/frankencoin-position-card";
 import { LinkedAddress } from "@/components/shared/linked-address";
+import { Prov } from "@/components/shared/provenance";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import { formatDate } from "@/lib/date";
 import type { FrankencoinChallengeTally } from "@/lib/frankencoin/challenges";
+import { fmtZchf } from "@/lib/frankencoin/figures";
 import { FRANKENCOIN_FIRST_VIEW as W } from "@/lib/frankencoin/first-view-words";
+import { liveCollateralProv, liveMintedProv } from "@/lib/frankencoin/live-provenance";
 import { positionNodes } from "@/lib/frankencoin/position-nodes";
+import { formatHeadlineAmount } from "@/lib/shared/format-compact";
+
+// check:prov reads this.
+const PROV_EXEMPT =
+  "the overview's note: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its figures draw in";
 
 /** The note, or null where no line applies. */
 export function frankencoinNote({
@@ -46,6 +54,34 @@ export function frankencoinNote({
   const deniedAt = ending?.deniedAt ?? null;
   const forcedAt = ending?.forcedAt ?? null;
   const lines: { id: string; node: ReactNode }[] = [];
+  // Collateral a sale left behind, or sent to the contract since: the overview's
+  // figures are an ended position's highest ones.
+  if (chain?.isClosed && (chain.collateral ?? 0) > 0)
+    lines.push({
+      id: "closed-holds",
+      node: positionNodes("closed_holds", {
+        collateral: (
+          <Prov
+            info={liveCollateralProv(v.collateralSymbol, v.position, v.readBy)}
+            value={String(chain.collateral)}
+            symbol={v.collateralSymbol}
+          >
+            {formatHeadlineAmount(chain.collateral ?? 0, v.collateralSymbol)} {v.collateralSymbol}
+          </Prov>
+        ),
+      }),
+    });
+  if (chain?.isClosed && (chain.minted ?? 0) > 0)
+    lines.push({
+      id: "closed-owes",
+      node: positionNodes("closed_owes", {
+        debt: (
+          <Prov info={liveMintedProv(v.position, v.readBy)} value={fmtZchf(chain.minted ?? 0)} symbol="ZCHF">
+            {formatHeadlineAmount(chain.minted ?? 0, "ZCHF")} ZCHF
+          </Prov>
+        ),
+      }),
+    });
   if (v.status === "denied" && !ended)
     lines.push({
       id: "denied",

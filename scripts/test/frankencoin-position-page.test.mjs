@@ -326,6 +326,17 @@ test("an ended position says how it ended, and says so where that is not read", 
   assert.doesNotMatch(text(o.closedWindowed), /The owner took out/);
 });
 
+test("a closed position whose contract still holds something says what, and stays closed", () => {
+  const o = R().overview;
+  assert.deepEqual(lines(o.closed).slice(0, 1), ["challenges"]);
+  assert.deepEqual(lines(o.closedHolds).slice(0, 2), ["closed-holds", "closed-owes"]);
+  assert.match(text(o.closedHolds), /still holds 0\.4\d* WETH\s*\. A closed position can never mint again/);
+  assert.match(text(o.closedHolds), /still owes 25\S* ZCHF/);
+  assert.match(o.closedHolds, /data-first-view-outcome/);
+  assert.match(text(o.closedHolds), /Challenge sale/);
+  assert.doesNotMatch(text(o.closedHolds), /Headroom/);
+});
+
 test("the note names a clone's parent and its family's original", () => {
   const o = R().overview;
   assert.match(text(o.sample), /Cloned from .*, a clone of the family's original/);
