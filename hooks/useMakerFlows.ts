@@ -12,19 +12,20 @@
 // is read per row. It also gives the page the value that ties the panel to
 // the timeline (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MakerFlowPrices } from "@/lib/makerdao/flow-prices";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { dailyPricesFromAnswer, fetchDailyAnswer, type DailyAnswer } from "@/lib/api/fetch-daily-prices";
+import { useMakerFixtureReads } from "@/lib/makerdao/fixture-reads";
 import { useMakerIlkAt, useMakerMatChanges } from "@/lib/makerdao/use-chain-history";
 import { makerCollKey, makerHealthSource, makerMatReads } from "@/lib/makerdao/flows-health";
 import { makerFeedChanges, makerLifeHasFeedChange, type MakerFeedLog } from "@/lib/makerdao/feed-log";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
 import type { MakerRateLogResponse } from "@/lib/api/fetch-makerdao-rate-log";
-import { fetchChangeLog } from "@/lib/shared/change-log-read";
+import { changeLogRead, fetchChangeLog } from "@/lib/shared/change-log-read";
 import { withChanges } from "@/lib/shared/flows-changes";
 import { makerFlowChanges } from "@/lib/makerdao/flows-changes";
 import {
@@ -32,6 +33,7 @@ import {
   makerBorrower,
   makerFeeRates,
   makerFlowEvents,
+  makerFlowMarks,
   makerFlowTimeline,
   makerFocusEvents,
   makerPricing,
@@ -128,7 +130,11 @@ export function useMakerFlows(p: MakerFlowsInput): {
   /** The replayed rows once the whole history is read, null until then:
    *  the overview's lifetime figures read them. */
   lifeRows: MakerReplayed[] | null;
+  /** The same history over some of its events, by id. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
+  // A fixture page's reads are its file's.
+  const fixture = useMakerFixtureReads();
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
@@ -174,8 +180,12 @@ export function useMakerFlows(p: MakerFlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (!want || !wantKey) return;
-    const ac = new AbortController();
     const key = makerSeriesKey(want.ilk);
+    if (fixture) {
+      setDaily({ key: wantKey, ...makerDailyRead(fixture.daily ?? null, key) });
+      return;
+    }
+    const ac = new AbortController();
     fetchDailyAnswer(1, [key], { from: want.from, signal: ac.signal })
       .then((body) => setDaily({ key: wantKey, ...makerDailyRead(body, key) }))
       .catch((err) => {
@@ -184,7 +194,7 @@ export function useMakerFlows(p: MakerFlowsInput): {
     return () => ac.abort();
     // `wantKey` stands for `want`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantKey]);
+  }, [wantKey, fixture]);
   const dailySettled = want != null && daily?.key === wantKey;
 
   // The ilk's price feed log (/api/chain/makerdao/feed-log), one read per
@@ -195,12 +205,16 @@ export function useMakerFlows(p: MakerFlowsInput): {
   );
   useEffect(() => {
     if (!feedIlk) return;
+    if (fixture) {
+      setFeedLogs({ key: feedIlk, ...changeLogRead(true, fixture.feedLog) });
+      return;
+    }
     const ac = new AbortController();
     fetchChangeLog<MakerFeedLog>(`/api/chain/makerdao/feed-log?ilk=${encodeURIComponent(feedIlk)}`, ac.signal)
       .then((read) => setFeedLogs({ key: feedIlk, ...read }))
       .catch(() => {});
     return () => ac.abort();
-  }, [feedIlk]);
+  }, [feedIlk, fixture]);
   const feedLogSettled = feedIlk == null || feedLogs?.key === feedIlk;
   const feedLog = feedIlk != null && feedLogs?.key === feedIlk ? feedLogs.log : null;
   const feedLogUnavailable = feedIlk != null && feedLogs?.key === feedIlk && feedLogs.unavailable;
@@ -341,5 +355,11 @@ export function useMakerFlows(p: MakerFlowsInput): {
     () => (replayed ? new Map(replayed.map((r) => [r.ev.id, { price: r.price, at: r.priceAt }])) : null),
     [replayed],
   );
-  return { timeline, read, focus, facts, prices, lifeRows: read === "done" ? replayed : null };
+  const { collSymbol, debtSymbol } = p;
+  const over = useCallback(
+    (only: ReadonlySet<string>) =>
+      replayed && collSymbol && debtSymbol ? makerFlowMarks(replayed, only, collSymbol, debtSymbol) : null,
+    [replayed, collSymbol, debtSymbol],
+  );
+  return { timeline, read, focus, facts, prices, lifeRows: read === "done" ? replayed : null, over };
 }

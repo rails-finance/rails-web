@@ -8,10 +8,17 @@
 
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { makerVaultCardSlots, type MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
+import {
+  DIRECT_TIP,
+  LOCKSTAKE_TIP,
+  makerVaultCardSlots,
+  URN_TIP,
+  type MakerVaultView,
+} from "@/components/protocol/makerdao/makerdao-vault-card";
+import { makerVaultNote } from "@/components/protocol/makerdao/makerdao-vault-lines";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
 import type { FirstViewFigure } from "@/components/shared/first-view/slots";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import type { MakerReplayed } from "@/lib/makerdao/flows";
@@ -21,6 +28,7 @@ import { ratioLabel } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { shortPositionId } from "@/lib/shared/position-name";
 import { formatExact } from "@/lib/utils/format";
 
 // check:prov reads this.
@@ -70,52 +78,60 @@ export interface MakerdaoFirstViewProps {
    *  the whole history is read; null until then. */
   lifeRows: readonly MakerReplayed[] | null;
   priceAssets: LatestPriceAsset[];
+  /** A closed vault's closing row, whose prices `priceAssets` then are. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
-export function MakerdaoFirstView({ v, lifeRows, priceAssets, menu }: MakerdaoFirstViewProps) {
+/** The address of a vault with no number, with what kind of vault it is; a
+ *  numbered vault's needs no telling. */
+function urnId(v: MakerVaultView, noun: string) {
+  if (v.cdpId != null) return null;
+  const text = shortPositionId(v.urn);
+  return { text, label: `${noun} ${text}`, tip: `${URN_TIP} ${v.lse ? LOCKSTAKE_TIP : DIRECT_TIP}` };
+}
+
+export function MakerdaoFirstView({ v, lifeRows, priceAssets, pricesAt, menu }: MakerdaoFirstViewProps) {
   const card = makerVaultCardSlots({ v, surface: "detail", exports: null });
   const life = useMemo(() => (lifeRows ? makerLife(lifeRows) : null), [lifeRows]);
   const debtSym = ilkDebtSymbol(v.ilk);
   const noun = POSITION_NOUN.makerdao;
   const collUsd = v.collateralUsd ?? null;
   const mat = v.matRatio != null && v.matRatio > 0 ? v.matRatio : null;
-  return (
-    <FirstViewWithReceipts
-      slots={cardFirstViewSlots({
-        card,
-        hook: "makerdao-first-view",
-        noun,
-        heading: {
-          protocol: { icon: "makerdao", text: "Maker", label: "Maker", tip: W.protocolTip },
-          market: { text: v.ilk, label: v.ilk, tip: W.ilkTip(v.ilk) },
-          // The page's trail names the vault.
-          id: null,
-          menu,
-        },
-        glance: {
-          label: W.glance,
-          tip: mat != null ? W.glanceTipMat(pct(mat)) : W.glanceTip,
-          share:
-            collUsd != null && collUsd > 0 && v.debtDai != null ? Math.min(1, Math.max(0, v.debtDai / collUsd)) : null,
-          mark: mat != null ? 1 / mat : null,
-        },
-        headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
-        figures: FIGURES,
-        // The card states a vault with no art as owing 0.
-        noDebt: v.art <= 0,
-        closedFigures: closedFigures(v, life, debtSym),
-        outcomeLabel: W.outcome,
-        liquidated: v.status === "liquidated",
-        ...(life?.to != null ? { endedAt: life.to } : {}),
-        endedSummary: ({ coll, debt, ended, liquidated }) =>
-          fillNodes(
-            liquidated ? W.ended.liquidated : W.ended.closed,
-            { ilk: v.ilk, ended: ended ?? "—", coll, debt },
-            "the Maker overview's summary",
-          ),
-        foot: { readBlock: v.atBlock ?? null, prices: { assets: priceAssets, subject: noun } },
-      })}
-    />
-  );
+  const slots = cardFirstViewSlots({
+    card,
+    hook: "makerdao-first-view",
+    noun,
+    heading: {
+      protocol: { icon: "makerdao", text: "Maker", label: "Maker", tip: W.protocolTip },
+      market: { text: v.ilk, label: v.ilk, tip: W.ilkTip(v.ilk) },
+      id: urnId(v, noun),
+      menu,
+    },
+    glance: {
+      label: W.glance,
+      tip: mat != null ? W.glanceTipMat(pct(mat)) : W.glanceTip,
+      share: collUsd != null && collUsd > 0 && v.debtDai != null ? Math.min(1, Math.max(0, v.debtDai / collUsd)) : null,
+      mark: mat != null ? 1 / mat : null,
+    },
+    headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
+    figures: FIGURES,
+    // The card states a vault with no art as owing 0.
+    noDebt: v.art <= 0,
+    closedFigures: closedFigures(v, life, debtSym),
+    outcomeLabel: W.outcome,
+    liquidated: v.status === "liquidated",
+    ...(life?.to != null ? { endedAt: life.to } : {}),
+    endedSummary: ({ coll, debt, ended, liquidated }) =>
+      fillNodes(
+        liquidated ? W.ended.liquidated : W.ended.closed,
+        { ilk: v.ilk, ended: ended ?? "—", coll, debt },
+        "the Maker overview's summary",
+      ),
+    foot: {
+      readBlock: v.atBlock ?? null,
+      prices: { assets: priceAssets, subject: noun, ...(pricesAt ? { at: pricesAt } : {}) },
+    },
+  });
+  return <FirstViewWithReceipts slots={slots && { ...slots, note: makerVaultNote(v) }} />;
 }

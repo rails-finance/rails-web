@@ -1,7 +1,7 @@
 // What happens next for a vault under its minimum while its collateral type's
 // auctions are switched off (the Clipper's `stopped` above 0; rails-ops ui-jobs
 // 894): strings from content/makerdao/event-prose.yaml, read by the vault
-// explanation's risk bullets and the wallet card's status tip. Server-safe.
+// page's notice and the wallet card's status tip. Server-safe.
 
 import { positionWords } from "@/lib/makerdao/event-templates";
 

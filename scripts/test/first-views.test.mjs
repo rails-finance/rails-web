@@ -109,6 +109,19 @@ test("Maker: no debt drops the debt side, the glance and the debt's figures", ()
   lacks("makerNoDebt", "Liquidates at");
 });
 
+test("Maker: a vault's price cap, fee and exit fee stand under the summary", () => {
+  has("makerUrn", "Governance caps Maker's SKY price at $0.0500, below the oracle's $0.0631.");
+  has("makerUrn", "Of the debt, 1,500.00 USDS is stability fee and the rest is principal drawn.");
+  has("makerUrn", "pays an exit fee of 5.00%.");
+  assert.doesNotMatch(got.makerLive.html, /data-maker-vault-note/);
+});
+
+test("Maker: the notice names the vault under its minimum, auctions off and a minimum that moved", () => {
+  has("makerUrnNotice", "the vault is under the 125% minimum; auctions for LSEV2-SKY-A are switched off.");
+  has("makerMoved", "Governance moved the minimum ratio from 145% at the vault's newest event to 150%.");
+  assert.equal(got.makerQuiet, null);
+});
+
 test("Maker: a closed vault's figures come from the flows replay and end at the emptying row", () => {
   // The card's last activity is a row two weeks after the vault emptied.
   has("makerClosed", "Closed 21 Jan 2026");

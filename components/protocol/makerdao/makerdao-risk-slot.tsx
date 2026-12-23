@@ -35,8 +35,8 @@ import { stampServerRead } from "@/lib/shared/server-head-read";
 /** A minimum ratio at its own grain: 175%, 145%, 172.5%. */
 const pctWhole = (m: number): string => `${Number((m * 100).toFixed(2))}%`;
 
-/** The Clipper's breaker in one sentence. Under the minimum the vault's risk
- *  bullets carry what a sale would need (ui-jobs 894), so the tip stops here. */
+/** The Clipper's breaker in one sentence. Under the minimum the page's notice
+ *  carries what a sale would need (ui-jobs 894), so the tip stops here. */
 const auctionsOffTip = (v: MakerVaultView): string =>
   `Governance has switched off liquidation auctions for ${v.ilk}: its auction contract refuses new auctions` +
   `${(v.auction?.stopped ?? 0) >= 3 ? " and bids" : ""}.`;
@@ -118,6 +118,8 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
     // How much more the vault could draw before crossing the ilk's minimum,
     // from the figures as the receipt shows them.
     const headroom = room.room;
+    // The ceiling the room is held to, where it is under the ratio's.
+    const bound = makerCeilingSub(room, v.ilk, v.lineDai);
     right.push({
       id: "room-to-borrow",
       label: "Room to borrow",
@@ -173,8 +175,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
         </Prov>
       ),
       asset: { symbol: dsym, figure: `${formatExact(headroom)} ${dsym}` },
-      sub: makerCeilingSub(room, v.ilk, v.lineDai),
-      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} ceiling (as high as one autoline lift raises it, where it has one) and the room under the global ceiling.`,
+      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} ceiling (as high as one autoline lift raises it, where it has one) and the room under the global ceiling.${bound ? ` ${bound.charAt(0).toUpperCase()}${bound.slice(1)}.` : ""}`,
     });
   }
 

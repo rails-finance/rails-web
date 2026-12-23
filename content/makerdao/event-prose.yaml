@@ -1,9 +1,8 @@
-# MakerDAO prose: every string a vault event's explanation, the vault card's
-# explanation and the "?" modals print on a MakerDAO vault or LockStake urn.
+# MakerDAO prose: every string a vault event's explanation, the vault page's
+# note and notice and the "?" modals print on a MakerDAO vault or LockStake urn.
 # The page reads this file and nothing else; the code chooses which strings to
 # say and fills their figures (lib/makerdao/event-prose.ts for an event,
-# components/protocol/makerdao/makerdao-position-explanation.tsx for the vault
-# card).
+# components/protocol/makerdao/makerdao-vault-lines.tsx for the vault page).
 #
 # How to edit
 #   Each string sits on the line below its `|-`, indented. Write it as it should
@@ -354,43 +353,21 @@ words:
   tip_minimum_debt: |-
     The least {debt_symbol} a vault of this ilk may owe while it owes anything, set by Maker governance.
 
-# ── The vault card's explanation (zone Z1): a lead with no colon, then
-# bullets under Holdings, Risk, Rate and History when two of them hold two or
-# more bullets; grouped, the lead is the first bullet of the first group.
-# Risk holds at most four. Read by positionWords / positionNodes
-# (lib/makerdao/event-templates.ts). ──
+# ── The vault page's note and notice (zone Z1), sentences in a paragraph. Read
+# by positionWords / positionNodes (lib/makerdao/event-templates.ts). ──
 position_words:
-  heading_holdings: |-
-    Holdings
-  heading_risk: |-
-    Risk
-  heading_rate: |-
-    Rate
-  heading_history: |-
-    History
-  # ── An open vault ──
-  lead_debt: |-
-    This vault holds {coll} {coll_symbol} of collateral against {debt} {debt_symbol} of debt.
-  lead_no_debt: |-
-    This vault holds {coll} {coll_symbol} of collateral and owes nothing.
-  worth: |-
-    At Maker's oracle price that collateral is worth {coll_usd}.
-  worth_capped: |-
-    At Maker's capped price that collateral is worth {coll_usd}.
+  # ── Under the overview's summary ──
   cap_binds: |-
-    Governance caps that price at {cap_usd}, below the oracle's {oracle_usd}.
+    Governance caps Maker's {coll_symbol} price at {cap_usd}, below the oracle's {oracle_usd}.
   cap_under: |-
-    The oracle's {oracle_usd} is under the {cap_usd} cap governance set, so the oracle price counts.
+    The oracle's {oracle_usd} is under the {cap_usd} cap governance set for {coll_symbol}, so the oracle price counts.
   fee_split: |-
     Of the debt, {fee} {debt_symbol} is stability fee and the rest is principal drawn.
   lockstake: |-
     The urn's SKY is staked in the farm {farm} and its votes go to {delegate}.
-  no_debt: |-
-    With no debt, the vault cannot be liquidated.
-  ratio_drop: |-
-    At a collateral ratio of {ratio}, {coll_symbol} can fall {drop} before the vault can be liquidated.
-  ratio_drop_capped: |-
-    At a collateral ratio of {ratio}, Maker's price can fall {drop} before the vault can be liquidated.
+  exit_fee: |-
+    SKY taken out of the urn pays an exit fee of {exit_fee}.
+  # ── The notice under the overview ──
   ratio_below: |-
     At a collateral ratio of {ratio}, the vault is under the {mat} minimum, so it can be liquidated.
   ratio_below_off: |-
@@ -405,65 +382,6 @@ position_words:
     A higher {coll_symbol} price would lift the vault over its minimum instead. No date is known for either.
   auctions_off_lift_capped: |-
     A higher price cap would lift the vault over its minimum instead. No date is known for either.
-  rate: |-
-    The debt grows at the {fee_rate} stability fee, about {yearly} {debt_symbol} a year.
-  exit_fee: |-
-    SKY taken out of the urn pays an exit fee of {exit_fee}.
-  operators: |-
-    Of the {total} events here, {external} were executed by an address other than the owner's.
-  operators_one: |-
-    Of the {total} events here, {external} was executed by an address other than the owner's.
-  operators_one_named: |-
-    That one ran through {lead_name}.
-  operators_all_named: |-
-    All of them ran through {lead_name}.
-  operators_most_named: |-
-    Most of them ran through {lead_name}.
-  operators_single: |-
-    A single address ran all of them.
-  operators_spread: |-
-    The work is spread across {actors} addresses, the most active running {top_count} of them.
-  operators_role_unread: |-
-    Rails does not show the roles of addresses other than the owner.
-  owner_one: |-
-    It has had one owner since it opened: {owner}.
-  owner_since: |-
-    Owned by {owner} since {since}.
-  transfers: |-
-    Ownership of the vault moved {transfers} times.
-  transfers_one: |-
-    Ownership of the vault moved once.
-  # ── A closed or liquidated vault ──
-  closed_lead: |-
-    This vault closed with its collateral withdrawn and its debt repaid.
-  closed_lead_moved: |-
-    This vault closed by moving its collateral and debt to another vault.
-  liq_lead: |-
-    This vault was liquidated on {ended}.
-  liq_lead_emptied: |-
-    This vault was liquidated on {ended}, and its owner emptied it afterwards.
-  liq_lead_moved: |-
-    This vault was liquidated on {ended}, and later moved what remained to another vault.
-  liq_lead_undated: |-
-    This vault was liquidated.
-  lost: |-
-    Liquidation sold {sold} {coll_symbol} for {raised} {debt_symbol} to cover the debt and the penalty.
-  penalty: |-
-    The liquidation penalty came to {penalty} {debt_symbol}.
-  shortfall: |-
-    Liquidation fell {shortfall} {debt_symbol} short, which the protocol absorbed.
-  kept: |-
-    The owner kept the {debt_symbol} the vault drew.
-  returned: |-
-    Liquidation handed back {returned} {coll_symbol} to the vault.
-  returned_taken: |-
-    Liquidation handed back {returned} {coll_symbol}, which the owner took out on {taken}.
-  residue: |-
-    A trace under 0.000001 {residue_symbol} remains in the vault, too small to count as a balance.
-  min_then: |-
-    Its collateral ratio fell under the {min_then} minimum.
-  seized_count: |-
-    Liquidation seized the vault {seizures} times.
 
 # ── Sentences more than one template says ──
 shared_sentences:

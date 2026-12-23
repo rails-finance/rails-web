@@ -21,6 +21,7 @@ const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-fi
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
 const { sparkLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
+const { makerVaultNotice } = await import("@/components/protocol/makerdao/makerdao-vault-lines");
 const { replayMaker } = await import("@/lib/makerdao/flows");
 const h = React.createElement;
 
@@ -252,6 +253,29 @@ const makerGrabbed = replayMaker(
 const maker = (v, lifeRows = null) =>
   draw(h(MakerdaoFirstView, { v, lifeRows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
 
+// A LockStake urn at 118% on a 125% minimum: its price capped under the
+// oracle's, 1,500 USDS of fee, its auctions off.
+const makerUrn = makerView({
+  cdpId: null,
+  ilk: "LSEV2-SKY-A",
+  collateralSymbol: "SKY",
+  lse: true,
+  priceCap: { capUsd: 0.05, oracleUsd: 0.0631 },
+  debtDai: 25400,
+  drawnDai: 23900,
+  matRatio: 1.25,
+  lockstake: {
+    exitFee: 0.05,
+    farm: "0x0000000000000000000000000000000000000007",
+    voteDelegate: "0x0000000000000000000000000000000000000008",
+  },
+  auction: { stopped: 3 },
+});
+const notice = (v, matThen) => {
+  const el = makerVaultNotice(v, matThen);
+  return el ? draw(el) : null;
+};
+
 // A SparkLend account opened, emptied, then touched again two days on with
 // nothing in it (a collateral toggle on an empty reserve): one life.
 const sparkRow = (i, held, ts) => ({
@@ -277,6 +301,10 @@ process.stdout.write(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
       makerReplayed,
     ),
+    makerUrn: maker(makerUrn),
+    makerUrnNotice: notice(makerUrn, 1.25),
+    makerMoved: notice(makerView(), 1.45),
+    makerQuiet: notice(makerView(), 1.5),
     makerNoDebt: maker(makerView({ art: 0, debtDai: 0, liquidationPriceUsd: null })),
     makerLiquidated: maker(
       makerView({ status: "liquidated", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, everLiquidated: true }),
