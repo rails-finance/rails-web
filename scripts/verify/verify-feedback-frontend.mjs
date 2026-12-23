@@ -37,7 +37,7 @@
 // half of their pair (scroll: the free reading BEFORE the modal opens; honeypot:
 // the properties beyond invisibility that make it a trap at all).
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const DIALOG = 'div[role="dialog"][aria-labelledby="feedback-modal-title"]';

@@ -65,6 +65,7 @@
 // comparison it salts, which is the point: a check that goes red only when the
 // thing it is actually asserting is wrong.
 
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, namehash, getAddress } from "viem";
 import { base, mainnet } from "viem/chains";
 import { normalize } from "viem/ens";
@@ -161,7 +162,7 @@ const check = (name, cond, detail = "") => {
 };
 
 async function getJson(url) {
-  const res = await fetch(url);
+  const res = await hostFetch(url);
   const text = await res.text();
   try {
     return { status: res.status, json: JSON.parse(text) };

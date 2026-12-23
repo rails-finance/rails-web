@@ -67,9 +67,8 @@
 //   BASE=http://localhost:3000 node scripts/verify/verify-served-folders-standard.mjs
 //   ONLY=spark,client …   run a subset (fixture ids)
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
-import { bypassHeaders } from "./lib/host.mjs";
 import {
   CLOSED_GROUP,
   GROUP_FRAME,
@@ -168,7 +167,7 @@ const browser = await chromium.launch();
 
 /** A page with its folder reads counted from the first request. */
 async function openPage(path) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1400 }, extraHTTPHeaders: bypassHeaders() });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1400 } });
   const page = await ctx.newPage();
   const reads = [];
   page.on("request", (r) => {

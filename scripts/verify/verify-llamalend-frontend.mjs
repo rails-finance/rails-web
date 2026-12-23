@@ -13,10 +13,10 @@
 // implied).
 
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { firstPaneRow, openPaneTab, PANE, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 // The chain-scoped explorer route (rails-ops decision 0016). `/llamalend` is a
 // 308 to this, and a cold `networkidle` navigation across that hop times out.
 const EXPLORER = "/ethereum/llamalend";
@@ -385,7 +385,7 @@ try {
 // file it had not reached.
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage();
   await ungroupBesidePane(page);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(String(e)));
@@ -701,7 +701,7 @@ try {
   const inbandLive = await (
     await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${INBAND.controller}&user=${INBAND.user}`)
   ).json();
-  const p2 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const p2 = await browser.newPage();
   await ungroupBesidePane(p2);
   await p2.goto(`${BASE}${EXPLORER}/${INBAND.controller}/${INBAND.user}`, {
     waitUntil: "networkidle",
@@ -765,7 +765,7 @@ try {
       "borrow:11fbec31661912bd1ec5c2e151a97f501123493489335d43364950c64780435c:116:self",
     ],
   };
-  const p3 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const p3 = await browser.newPage();
   await ungroupBesidePane(p3);
   await p3.goto(`${BASE}${EXPLORER}/${REOPEN.controller}/${REOPEN.user}`, {
     waitUntil: "networkidle",
@@ -893,7 +893,7 @@ try {
       hb > ha && hb.toFixed(4) === "0.2918" && ha.toFixed(4) === "0.1601",
       `${hb} → ${ha}`,
     );
-    const p4 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+    const p4 = await browser.newPage();
     await ungroupBesidePane(p4);
     await p4.goto(`${BASE}${EXPLORER}/${R4.controller}/${R4.user}`, { waitUntil: "networkidle", timeout: 180000 });
     await firstPaneRow(p4);
@@ -917,7 +917,7 @@ try {
     );
     await p4.close();
 
-    const p5 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+    const p5 = await browser.newPage();
     await p5.goto(
       `${BASE}${EXPLORER}/0xad444663c6c92b497225c6ce65fee2e7f78bfb86/0xe08d97e151473a848c3d9ca3f323cb720472d015`,
       { waitUntil: "networkidle", timeout: 180000 },
@@ -942,7 +942,7 @@ try {
         await hostFetch(`${BASE}/api/llamalend/positions?controller=0xc77d97cf01737eb7ace46cab7cd9f60ec51a40c0&limit=1`)
       ).json()
     ).data?.[0];
-    const p6 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+    const p6 = await browser.newPage();
     await p6.goto(`${BASE}${EXPLORER}?q=${v2?.user ?? ""}`, { waitUntil: "networkidle", timeout: 180000 });
     await p6.waitForSelector("text=/V2 market/", { timeout: 120000 }).catch(() => {});
     const lbody = await wholeText(p6);
@@ -974,7 +974,7 @@ try {
       }
     }
     if (cushion) {
-      const p7 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+      const p7 = await browser.newPage();
       await p7.goto(`${BASE}${EXPLORER}/${cushion.controller}/${cushion.user}`, {
         waitUntil: "networkidle",
         timeout: 180000,

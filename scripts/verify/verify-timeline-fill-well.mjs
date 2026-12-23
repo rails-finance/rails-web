@@ -29,8 +29,9 @@
 // Run:  BASE=http://localhost:3000 node scripts/verify/verify-timeline-fill-well.mjs
 //       FIXTURES=aave-below,moonwell-below …   (a subset, by name)
 
+import { hostFetch } from "./lib/host.mjs";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -97,7 +98,7 @@ const check = (name, cond, detail = "") => {
 async function api(path, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path}`).catch((e) => {
       last = e;
       return null;
     });
@@ -240,7 +241,7 @@ for (const f of SHOWN_FIXTURES) {
 
   // /coverage/base serves the paused page while Base is in PAUSED_CHAINS.
   if (shownRoute("/coverage/base")) {
-    const html = await (await fetch(`${BASE}/coverage/base`)).text();
+    const html = await (await hostFetch(`${BASE}/coverage/base`)).text();
     check("coverage/base: served", html.length > 10000, `${html.length} bytes`);
     for (const stale of [
       "may still be in progress",

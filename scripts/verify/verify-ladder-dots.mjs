@@ -13,9 +13,9 @@
 // the browser context — see lib/host.mjs.
 
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { ARMED, armInspector } from "./lib/prov-inspector.mjs";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 
 const PATH = "/ethereum/liquity-v2/branches";
 // The modal's name, read from its one constant (plain node cannot import the
@@ -32,7 +32,7 @@ function check(name, cond, detail = "") {
 }
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: bypassHeaders() });
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 await page.goto(BASE + PATH, { waitUntil: "domcontentloaded", timeout: 180000 });
 
 await armInspector(page);

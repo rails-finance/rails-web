@@ -16,13 +16,15 @@
 // future wire change that drops the table would otherwise leave this file
 // silently comparing one absence to another again, so a run that decoded
 // nothing through the dictionary is a failure, not a pass.
+import { hostFetch } from "./lib/host.mjs";
+
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
 async function j(url, tries = 4) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url);
+      const r = await hostFetch(url);
       if (r.ok) {
         const body = await r.json();
         // The troves endpoint is intermittently flaky (success:false); retry.

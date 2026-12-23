@@ -34,8 +34,7 @@
 //   ONLY=liquity-v2,aave-v3 …   a subset of the family keys below
 //   WIDTHS=1280 …               one width
 
-import { chromium } from "playwright";
-import { bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
 import { showCardTab } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
@@ -395,7 +394,7 @@ async function openInPane(page, id) {
 /** The family's position path: pinned, or the first row its listing links to. */
 async function positionOf(f) {
   if (f.path) return f.path;
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   const page = await ctx.newPage();
   try {
     await page.goto(`${BASE}${f.listing}`, { waitUntil: "domcontentloaded", timeout: 300_000 });
@@ -421,7 +420,6 @@ async function positionOf(f) {
 async function walk(path, width, expectLedger, sheetFamily, pane) {
   const ctx = await browser.newContext({
     viewport: { width, height: width < 640 ? 844 : 1100 },
-    extraHTTPHeaders: bypassHeaders(),
   });
   const page = await ctx.newPage();
   try {

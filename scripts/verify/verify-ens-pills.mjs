@@ -17,7 +17,7 @@
 // Run with the dev server up:
 //   BASE=http://localhost:3000 node scripts/verify/verify-ens-pills.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 const BASE = process.env.BASE || "http://localhost:3000";
 // ⚠️ Select on the STRUCTURAL hook, never the typeface. This selector used to
 // be `span.font-mono.text-rb-500, button.font-mono.text-rb-500` — which meant

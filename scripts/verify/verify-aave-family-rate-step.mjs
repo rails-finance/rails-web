@@ -56,8 +56,9 @@
 // must then show 7 head rows instead of 3 — the four reserves nobody borrows
 // coming back. Restore the constant afterwards.
 
+import { hostFetch } from "./lib/host.mjs";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { RECENT_QS } from "./_timeline-window.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
@@ -137,7 +138,7 @@ const check = (name, cond, detail = "") => {
 async function api(path, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path}`).catch((e) => {
       last = e;
       return null;
     });
@@ -149,7 +150,7 @@ async function api(path, tries = 4) {
 }
 
 async function post(path, body) {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await hostFetch(`${BASE}${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

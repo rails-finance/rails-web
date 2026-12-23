@@ -74,7 +74,8 @@
 //   redundant copies of one section — they are three routes through one
 //   registry, and the section for each is what says so. Reverted.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { openListingSearch } from "./lib/listing-toolbar.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
@@ -106,7 +107,7 @@ if (FIXTURES.length > 0) console.log(`FIXTURES=${FIXTURES.join(",")} — only th
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`, { cache: "no-store" }).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`, { cache: "no-store" }).catch((e) => {
       last = e;
       return null;
     });

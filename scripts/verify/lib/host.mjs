@@ -20,8 +20,8 @@
 //   BASE            https://dev.rails.finance unless BASE is set in the env
 //                   (a local dev server, or production), trailing slash off.
 //   hostFetch       fetch, with the header added when the URL is one of ours.
-//   bypassHeaders   the header alone, for a Playwright context:
-//                   browser.newContext({ extraHTTPHeaders: bypassHeaders() }).
+//   bypassHeaders   the header alone, for a Playwright context. A verifier
+//                   opens its browser through lib/browser.mjs, which passes it.
 //
 // THE SECRET GOES TO OUR HOSTS ONLY. Playwright sends `extraHTTPHeaders` with
 // every request a page makes, other origins included. Importing this module
@@ -30,8 +30,7 @@
 // `extraHTTPHeaders` is opened without it, a context route sends each request
 // whose host is ours on with it, and a script's own route that continues,
 // falls back or fetches a request to our host on such a context sends the
-// header too, whichever handler runs first. The call sites keep their
-// `extraHTTPHeaders: bypassHeaders()`. hostFetch follows redirects a hop
+// header too, whichever handler runs first. hostFetch follows redirects a hop
 // at a time while the header rides, so a hop to another host goes without it.
 //
 // Without the secret every call is plain fetch, and a run against

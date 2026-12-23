@@ -227,7 +227,7 @@
 //  both as ABSENT, so the line is read WHOLE off its own element and the check
 //  holds the whole of it (TO-DO-ui-jobs §58).
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { closeFilterSheet, openFilterSheet, openSheetRow } from "./lib/listing-toolbar.mjs";
 import { openGroup } from "./lib/group-rows.mjs";
 import { pageBlockRecent, serverHeadBlock } from "./lib/server-head.mjs";
@@ -241,7 +241,7 @@ import { enGb } from "./lib/date.mjs";
 import { showNoteRows } from "./lib/market-notes.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-import { BASE as BASE_URL, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE as BASE_URL, hostFetch } from "./lib/host.mjs";
 
 const env = Object.fromEntries(
   fs
@@ -685,7 +685,6 @@ async function createdBlockOf(vault, head) {
 const browser = await chromium.launch();
 const context = await browser.newContext({
   viewport: { width: 1280, height: 2000 },
-  extraHTTPHeaders: bypassHeaders(),
 });
 // Every note draws its row, as at rest before the markers (lib/market-notes.mjs).
 await showNoteRows(context);

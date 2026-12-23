@@ -18,7 +18,7 @@
 // Proved able to fail: before the sentinel reached the Trove pages, the open
 // Trove below drew 16 weth.png marks and 0 eth.png.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
 import { drawsPane, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 

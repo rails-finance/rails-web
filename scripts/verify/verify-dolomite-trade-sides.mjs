@@ -30,8 +30,9 @@
 //
 // Run with the dev server up: BASE=http://localhost:3711 node scripts/verify/verify-dolomite-trade-sides.mjs
 
+import { hostFetch } from "./lib/host.mjs";
 import { axisOptions, openAxis } from "./lib/timeline-pills.mjs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3711";
@@ -48,7 +49,7 @@ const check = (name, cond, detail = "") => {
 // The route runs buildDolomiteTimeline over the real backend rows (no mock),
 // so this is the same code path the position page renders from.
 const qs = new URLSearchParams({ owner: OWNER, accountNumber: NUM, limit: "50" });
-const res = await fetch(`${BASE}/api/dolomite/timeline?${qs}`);
+const res = await hostFetch(`${BASE}/api/dolomite/timeline?${qs}`);
 check("timeline API responds 200", res.ok, `status ${res.status}`);
 const json = await res.json();
 

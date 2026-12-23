@@ -123,7 +123,7 @@
 //     bookmark records no listing and opens the wallet view; the record of
 //     this run stands.)
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet, base } from "viem/chains";
 import fs from "node:fs";
@@ -131,7 +131,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readPositionsRoute } from "../lib/read-positions-route.mjs";
 import { enGb } from "./lib/date.mjs";
-import { BASE as BASE_URL, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE as BASE_URL, hostFetch } from "./lib/host.mjs";
 import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -308,7 +308,7 @@ const browser = await chromium.launch();
  *  it, which is what S2's fallback is about, and no localStorage from a
  *  previous fixture, which is what S4's is. */
 async function openFixture(f, init) {
-  const context = await browser.newContext({ extraHTTPHeaders: bypassHeaders() });
+  const context = await browser.newContext();
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
   const url = `${BASE_URL}${vaultRoot(f.chain)}/${f.vault}/${f.holder}`;

@@ -7,7 +7,7 @@
 //   BASE=http://localhost:3000 node scripts/verify/verify-stage-rail.mjs
 //
 // SHOT=/some/dir/name.png saves screenshots, each with its own suffix.
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 async function shoot(target, suffix, opts) {

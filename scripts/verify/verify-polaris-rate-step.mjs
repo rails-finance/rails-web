@@ -44,7 +44,8 @@
 // Run:  BASE=http://localhost:3411 node scripts/verify/verify-polaris-rate-step.mjs
 //       BASE=https://rails-web.vercel.app node scripts/verify/verify-polaris-rate-step.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { showNoteRows } from "./lib/market-notes.mjs";
 
@@ -99,7 +100,7 @@ const check = (name, cond, detail = "") => {
 async function api(path, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path}`).catch((e) => {
       last = e;
       return null;
     });

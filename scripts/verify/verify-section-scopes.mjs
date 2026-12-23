@@ -28,8 +28,8 @@
 //       BASE=http://localhost:3078 node scripts/verify/verify-section-scopes.mjs
 //       PAGES=/base/morpho/vaults,/ethereum/yearn/vaults  (a subset)
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
@@ -219,7 +219,7 @@ function check(name, ok, detail = "") {
 const browser = await chromium.launch();
 
 for (const path of PAGES.filter(shownRoute)) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

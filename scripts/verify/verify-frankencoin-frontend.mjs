@@ -52,10 +52,10 @@
 //     non-stale, non-zero position before any render assertion is believed.
 
 import { writeFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { openPaneTab, PANE, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
-import { bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { formatCompact as compact, formatDate } from "./lib/house-format.mjs";
 
 const PORT = process.argv[2] ?? "3457";
@@ -80,7 +80,7 @@ const browser = await chromium.launch();
 // The Vercel bypass header goes only to this project's hosts (lib/host.mjs),
 // so a run against dev.rails.finance gets past its login and a local server
 // sees no change.
-const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(base) });
+const page = await browser.newPage();
 // Runs beside a pane are one row; every event is a row here.
 await ungroupBesidePane(page);
 

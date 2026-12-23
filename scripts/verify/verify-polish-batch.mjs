@@ -3,16 +3,16 @@
 // Run: BASE=http://localhost:3000 node scripts/verify/verify-polish-batch.mjs
 // Repointed (ui-jobs 432, 498, 1032; Miles 15 Dec 2026): check 8 reads the hero top down: the
 // h1 "Rails", the strapline, the search, the ticks.
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { shownChain, shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 
 const results = [];
 const check = (name, ok, detail = "") =>
   results.push({ name, ok, detail }) && console.log(`${ok ? "✅" : "❌"} ${name}${detail ? `  ${detail}` : ""}`);
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ extraHTTPHeaders: bypassHeaders() });
+const ctx = await browser.newContext();
 const page = await ctx.newPage();
 
 // ── Home page items ──────────────────────────────────────────────────────
@@ -335,7 +335,6 @@ check(
 );
 {
   const ctx = await browser.newContext({
-    extraHTTPHeaders: bypassHeaders(),
     viewport: { width: 1280, height: 900 },
     reducedMotion: "reduce",
   });
@@ -416,7 +415,6 @@ const directoryGeo = (pg) =>
 // The live sample on a phone (Miles, 5 Nov 2026): no frame, the link to the
 // position alone, "View a live position", a tap target on the screen.
 const phone = await browser.newContext({
-  extraHTTPHeaders: bypassHeaders(),
   viewport: { width: 390, height: 900 },
   isMobile: true,
   hasTouch: true,
@@ -480,7 +478,7 @@ await phone.close();
     lastVisited: 1000 + i,
     pinned: true,
   }));
-  const ctx = await browser.newContext({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript((rows) => {
     if (!localStorage.getItem("rails-bookmarks")) localStorage.setItem("rails-bookmarks", JSON.stringify(rows));
   }, held);
@@ -554,7 +552,7 @@ if (!svOnBase) console.log(pausedReason("section SV on /base/morpho; run on /eth
     : "/ethereum/morpho?coll=wstETH";
   const VIEW_NAME = svOnBase ? "Morpho · Base · WETH collateral" : "Morpho · Ethereum · wstETH collateral";
   const legacyRow = (a, t) => ({ key: a, addresses: [a], ensNames: { [a]: null }, lastVisited: t, pinned: true });
-  const ctx = await browser.newContext({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(
     (row) => {
       if (sessionStorage.getItem("sv-seeded")) return;

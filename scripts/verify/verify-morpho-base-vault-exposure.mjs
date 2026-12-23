@@ -229,7 +229,8 @@
 // (`[data-prov-tripwire]`) and reports SKIP with that reason when they are
 // missing, rather than a PASS it did not earn.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, formatUnits, http, parseAbi, keccak256, toBytes } from "viem";
 import { base } from "viem/chains";
 import fs from "node:fs";
@@ -701,7 +702,7 @@ for (const leg of own.legs) {
 // the page is therefore checked at FULL precision too, against this script's own
 // raw sum at the block that read states.
 {
-  const r = await fetch(`${BASE}/api/chain/morpho-base/vault?vault=${VAULT}`);
+  const r = await hostFetch(`${BASE}/api/chain/morpho-base/vault?vault=${VAULT}`);
   const j = await r.json();
   const raw = await readVaultAt(BigInt(j.blockNumber));
   check(
@@ -772,7 +773,7 @@ if (LARGEST == null) {
 
   // Wei-exact again, for the attribution itself.
   {
-    const r = await fetch(`${BASE}/api/chain/morpho-base/vault?vault=${VAULT}&holder=${LARGEST}`);
+    const r = await hostFetch(`${BASE}/api/chain/morpho-base/vault?vault=${VAULT}&holder=${LARGEST}`);
     const j = await r.json();
     const raw = await readVaultAt(BigInt(j.blockNumber));
     const shares = await read("balanceOf", [LARGEST], BigInt(j.blockNumber));

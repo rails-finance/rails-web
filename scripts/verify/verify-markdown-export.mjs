@@ -57,9 +57,9 @@
 // replaces the two defaults with that one page, whose CSV path is read off
 // the menu.
 
-import { chromium } from "@playwright/test";
+import { chromium } from "./lib/browser.mjs";
 import { readFile } from "node:fs/promises";
-import { bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const MARKET = process.env.MARKET ?? "core";
@@ -111,7 +111,6 @@ const num = (s) => Number(String(s).replace(/,/g, ""));
 async function runFixture(browser, fx) {
   console.log(`\n── ${fx.id}  ${fx.pagePath}`);
   const context = await browser.newContext({
-    extraHTTPHeaders: bypassHeaders(),
     viewport: { width: 1440, height: 1200 },
     permissions: ["clipboard-read", "clipboard-write"],
     acceptDownloads: true,

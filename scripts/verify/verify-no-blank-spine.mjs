@@ -14,10 +14,9 @@
 // form (`icon ?? (externalParty && !tokens?.length ? "external" : undefined)`)
 // turns up 5 blank slots on frankencoin across this same 836-card sample.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
-import { bypassHeaders } from "./lib/host.mjs";
 const BASE = process.env.BASE || "http://localhost:3000";
 // The event card is the row `[data-event-id]` and its spine is the `.spine-cell` (the shared spine row).
 // Beside a pane a run is one row that holds no event's id (`data-pane-card`,
@@ -87,7 +86,7 @@ if (selected.length && selected.length === paused.length) {
 let pass = 0,
   fail = 0;
 const browser = await chromium.launch();
-const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1440, height: 1100 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
 let totalCards = 0,
   totalBlank = 0,
   totalGlyph = 0,

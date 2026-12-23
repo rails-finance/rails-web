@@ -16,7 +16,7 @@
 
 import http from "node:http";
 import { existsSync, readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 
 const PROXY_PORT = Number(process.env.API_PROXY_PORT ?? 3196);

@@ -21,8 +21,8 @@
 //
 // Usage: BASE=http://localhost:3831 node scripts/verify/verify-rate-cooldown.mjs
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const COOLDOWN = 7 * 86_400;
@@ -122,7 +122,7 @@ async function samples() {
 }
 
 const browser = await chromium.launch({ channel: "chrome" });
-const context = await browser.newContext({ extraHTTPHeaders: bypassHeaders() });
+const context = await browser.newContext();
 let inside = 0;
 let outside = 0;
 let batchedSeen = 0;

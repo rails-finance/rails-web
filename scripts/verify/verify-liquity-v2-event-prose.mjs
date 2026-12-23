@@ -45,6 +45,7 @@
 // EXPORTS=<dir> reads an export run already made (its ethereum/ folder)
 // instead of making one.
 
+import { hostFetch } from "./lib/host.mjs";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -65,7 +66,7 @@ async function chainEvent(branch, troveId, id) {
   if (!timelines.has(troveId)) {
     const byId = new Map();
     for (let offset = 0; offset <= 20_000; offset += 1_000) {
-      const res = await fetch(`${BASE}/api/trove/${branch}/${troveId}/timeline?limit=1000&offset=${offset}`);
+      const res = await hostFetch(`${BASE}/api/trove/${branch}/${troveId}/timeline?limit=1000&offset=${offset}`);
       if (!res.ok) break;
       const page = await res.json();
       for (const e of page.events ?? []) byId.set(e.id, e);

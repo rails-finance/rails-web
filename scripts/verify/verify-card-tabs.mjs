@@ -39,8 +39,8 @@
 //
 // Run:  BASE=http://localhost:3011 node scripts/verify/verify-card-tabs.mjs
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
@@ -115,7 +115,6 @@ async function open(width, path, { touch = false, figuresFirst = false } = {}) {
     viewport: { width, height: 1000 },
     hasTouch: touch,
     isMobile: touch,
-    extraHTTPHeaders: bypassHeaders(),
   });
   if (figuresFirst)
     await ctx.addInitScript(() => {

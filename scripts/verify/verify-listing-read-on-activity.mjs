@@ -41,6 +41,7 @@
 //   seamless, morpho-base, aave-v3 and spark; PASS on moonwell-base and
 //   compound-base; 33/33 against a local dev server carrying the removal.
 
+import { hostFetch } from "./lib/host.mjs";
 import { pausedReason, shownChain } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3762";
@@ -75,7 +76,7 @@ const n = (v) => Number(v).toLocaleString("en-US");
 
 /** The rows of one listing page, whatever envelope the lane answers in. */
 async function page(route, qs) {
-  const res = await fetch(`${BASE}${route}?${qs}`, { cache: "no-store" });
+  const res = await hostFetch(`${BASE}${route}?${qs}`, { cache: "no-store" });
   if (!res.ok) return { error: `HTTP ${res.status}` };
   const body = await res.json();
   const rows = Array.isArray(body.rows) ? body.rows : Array.isArray(body.data) ? body.data : null;

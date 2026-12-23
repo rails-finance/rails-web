@@ -89,7 +89,8 @@
 // rows not catalogued" against a correct page. The parse is whitespace-tolerant
 // now and asserts its own completeness by counting addresses.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -362,7 +363,7 @@ const blockNumber = BigInt(statedBlock);
 // this script read; it must still be a served block (after the bake's, no later
 // than the box's latest) and behind the reading.
 // ui-jobs 771: the census count and block are on the vaults info page.
-const infoText = (await (await fetch(`${BASE}/ethereum/yearn/vaults/info`)).text())
+const infoText = (await (await hostFetch(`${BASE}/ethereum/yearn/vaults/info`)).text())
   .replace(/<!--.*?-->/g, "")
   .replace(/<[^>]+>/g, "")
   .replace(/\s+/g, " ");

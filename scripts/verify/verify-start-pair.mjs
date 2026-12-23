@@ -23,7 +23,7 @@
 // Run with the dev server up:
 //   BASE=http://localhost:3000 node scripts/verify/verify-start-pair.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const NAV = { waitUntil: "domcontentloaded", timeout: 300000 };

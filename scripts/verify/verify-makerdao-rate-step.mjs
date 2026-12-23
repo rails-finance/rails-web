@@ -102,10 +102,11 @@
 //       BASE=https://rails-web.vercel.app node scripts/verify/verify-makerdao-rate-step.mjs
 // Needs ALCHEMY_URL in .env.local (read, never printed).
 
+import { hostFetch } from "./lib/host.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
 import { createPublicClient, http, parseAbi, stringToHex } from "viem";
@@ -136,7 +137,7 @@ const check = (name, cond, detail = "") => {
 async function api(pathname, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${pathname}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${pathname}`).catch((e) => {
       last = e;
       return null;
     });
@@ -684,7 +685,7 @@ check(
   ethaLast.block === ETH_A_PIN_BLOCK && near(ethaLast.aprPct, 9.5, 0.005) && near(ethaLast.derivedAprPct, 9.5, 0.001),
   `${ethaLast.block} confirmed ${ethaLast.aprPct.toFixed(6)} derived ${ethaLast.derivedAprPct.toFixed(4)}`,
 );
-const unknown = await fetch(`${BASE}/api/makerdao/ilks/NOPE-Z/rate-log`);
+const unknown = await hostFetch(`${BASE}/api/makerdao/ilks/NOPE-Z/rate-log`);
 check("0g. an unknown collateral type is a 400, not an empty log", unknown.status === 400, `status ${unknown.status}`);
 
 // ── 1. independent chain confirmation ──────────────────────────────────────

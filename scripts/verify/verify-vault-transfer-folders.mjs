@@ -103,9 +103,9 @@
 // POSITION now (see R2/R3 below), which is the only reading that distinguishes
 // "this folder's members appeared" from "the list got longer".
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
 /** F3 — the page Miles was reading: a $58M position whose whole life is share
  *  transfers, because it is the Umbrella stake token's own stata backing. */
@@ -211,7 +211,7 @@ check(
 );
 
 // ── the page ────────────────────────────────────────────────────────────────
-const f3Page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+const f3Page = await browser.newPage();
 await f3Page.goto(pageUrl(F3), { waitUntil: "networkidle", timeout: 180_000 });
 await f3Page.waitForSelector("[data-vault-timeline-rows]", { timeout: 60_000 });
 // A folder is a group frame since ui-jobs 250 (lib/group-rows.mjs): its closed
@@ -427,7 +427,7 @@ check(
   f4Events.length > 0 && f4Events.length < 20 && longest < MIN_TRANSACTIONS,
   `${f4Events.length} rows ${JSON.stringify(f4Kinds)}, longest same-kind stretch ${longest}`,
 );
-const f4Page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+const f4Page = await browser.newPage();
 await f4Page.goto(pageUrl(F4), { waitUntil: "networkidle", timeout: 180_000 });
 await f4Page.waitForSelector(EVENT, { timeout: 60_000 });
 const f4Dom = await f4Page.evaluate(

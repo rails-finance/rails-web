@@ -43,7 +43,8 @@
 //
 // Run:  BASE=http://localhost:3412 node scripts/verify/verify-polaris-psm-share.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -63,7 +64,7 @@ const check = (name, cond, detail = "") => {
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`).catch((e) => {
       last = e;
       return null;
     });
