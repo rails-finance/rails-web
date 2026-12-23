@@ -11,6 +11,7 @@ import {
   baseToUsd,
   findReserve,
   liquidationBasis,
+  stateEmptyAfter,
   wadToNumber,
   type AaveV3PositionState,
   type AaveV3PositionStateReserve,
@@ -43,6 +44,8 @@ export interface SparkEventState {
   /** How much more the account could borrow once the transaction had run:
    *  collateral × max LTV − debt, never below zero. */
   roomUsdAfter: number;
+  /** The account held nothing and owed nothing once the transaction had run. */
+  emptyAfter: boolean;
   emodeBefore: SparkEmodeRead;
   emodeAfter: SparkEmodeRead;
   /** The e-mode category once the previous transaction had run; set where a
@@ -125,6 +128,7 @@ export function sparkEventState(
     before,
     after,
     roomUsdAfter: Math.max(0, (after.collateralUsd * after.maxLtvBps) / 1e4 - after.debtUsd),
+    emptyAfter: stateEmptyAfter(here),
     emodeBefore,
     emodeAfter,
     reserve,
