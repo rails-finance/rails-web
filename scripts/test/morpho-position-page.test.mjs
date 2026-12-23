@@ -209,12 +209,14 @@ test("a live read that finds nothing is ahead of an open row only from the newes
     morphoLiveEmpty({
       status,
       newestBlock,
-      live: { ...chain, blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", currentSupply: 0, ...o },
+      live: { ...chain, blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", supplySharesRaw: "0", ...o },
     });
   assert.equal(of(), true);
   assert.equal(of({ blockNumber: 89 }), false);
   assert.equal(of({ chainStale: true }), false);
-  assert.equal(of({ currentSupply: 5 }), false);
+  assert.equal(of({ supplySharesRaw: "1000001" }), false);
+  // Dust shares are no supply, as the index judges them.
+  assert.equal(of({ supplySharesRaw: "1000000" }), true);
   assert.equal(of({ collateralRaw: "1" }), false);
   assert.equal(of({}, "closed"), false);
   assert.equal(of({}, "open", null), false);
@@ -222,9 +224,9 @@ test("a live read that finds nothing is ahead of an open row only from the newes
 });
 
 test("the overview follows what the live read holds", () => {
-  const live = { blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", currentSupply: 0, chainStale: false };
+  const live = { blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", supplySharesRaw: "0", chainStale: false };
   const of = (status, l, newestBlock = 90) => morphoOverviewOf({ status, live: l && { ...live, ...l }, newestBlock });
-  const supply = { currentSupply: 5 };
+  const supply = { supplySharesRaw: "1000001" };
   for (const status of ["closed", "liquidated"]) {
     assert.equal(of(status, supply), "supply");
     assert.equal(of(status, {}), "closed");

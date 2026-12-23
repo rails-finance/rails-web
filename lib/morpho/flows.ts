@@ -584,6 +584,9 @@ export function morphoFlowMarks(
  *  unit against the borrower. */
 const DEBT_DUST = 2e-6;
 
+/** Whether the position holds anything after a row. */
+const holds = (r: MorphoReplayed): boolean => r.coll > DUST || r.debt > DEBT_DUST || r.supply > DUST;
+
 /** The position's lives, from the balances its rows state. A life ends when
  *  the position empties, however soon it is opened again (rails-ops
  *  reference/events-and-liquidations-across-protocols.md). */
@@ -591,7 +594,7 @@ const livesOf = (replayed: MorphoReplayed[]): AccountLifeRows[] =>
   accountLifeRows(
     replayed.map((r) => ({
       timestamp: r.ev.ts,
-      holds: r.coll > DUST || r.debt > DEBT_DUST || r.supply > DUST,
+      holds: holds(r),
     })),
     0,
   );
@@ -651,7 +654,7 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
 
   const today = Math.floor(o.now / DAY_S);
   const last = replayed[replayed.length - 1];
-  const open = last.coll > DUST || last.debt > DUST || last.supply > DUST;
+  const open = holds(last);
   const livePrice = o.live?.price != null && o.live.price > 0 ? o.live.price : null;
   const firstDay = Math.floor(replayed[0].ev.ts / DAY_S);
   const endDay = open ? Math.max(today, Math.floor(last.ev.ts / DAY_S) + 1) : Math.floor(last.ev.ts / DAY_S) + 1;
