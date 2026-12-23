@@ -69,12 +69,8 @@ import {
 } from "@/lib/aave-v3/position-provenance";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
-import {
-  aaveV3LiquidationRead,
-  aaveV3SameAssetOfView,
-  aaveV3SingleCollateral,
-  type AaveV3CardCaptions,
-} from "@/lib/aave-v3/chain-truth-tower";
+import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
+import { noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
   AaveV3CardDeploymentProvider,
   useAaveV3CardDeployment,
@@ -896,17 +892,17 @@ export function useAaveV3CardSlots({
       : null;
 
   // The liquidation read, a pure function of the traced health factor and the
-  // oracle prices: one supplied reserve carrying ≥99.5% of the priced
-  // collateral (aaveV3SingleCollateral) anchors a liquidation price; otherwise
+  // oracle prices: one collateral reserve carrying ≥99.5% of the priced
+  // collateral (singleCollateral) anchors a liquidation price; otherwise
   // the drop the whole collateral can take.
-  const liq = hfRead && !noDebtRead ? aaveV3LiquidationRead(v) : null;
+  const liq = hfRead && !noDebtRead ? aaveV3LiquidationRead(v, notCollateral ?? null) : null;
   const liqRow: PositionPanelRow | null = !liq
     ? null
     : liq.sameAsset
       ? {
           id: "liquidation",
           label: "Liquidation",
-          tip: "One token is supplied and borrowed, so its price stands on both sides of the health factor and cancels; only the interest gap can bring the position to liquidation.",
+          tip: "One token is the collateral and the debt, so its price stands on both sides of the health factor and cancels; only the interest gap can bring the position to liquidation.",
           value: (
             <span className="inline-flex items-center gap-1">
               <TokenChipIcon symbol={liq.sameAsset.symbol} size={14} filterable={false} />
@@ -1037,8 +1033,9 @@ export function useAaveV3CardSlots({
   // several borrows weighs by them, and they decide between a liquidation
   // price and a drop, so those rows stay held until the prices are in too.
   // The held liquidation label follows the read's rule: the ≥99.5% share
-  // (aaveV3SingleCollateral) once every supplied reserve is priced, and before
-  // that the one supplied reserve that passes it whatever its price. Once the
+  // (singleCollateral) once every collateral reserve is priced, and before
+  // that the one reserve that passes it whatever its price; until the
+  // collateral split lands, every supply is taken for collateral. Once the
   // reads settle, a liquidation row the read leaves empty keeps its cell with
   // words in it, so the row does not vanish: "liquidatable now" at a health
   // factor under 1 (Aave liquidates below 1; at 1 the position is at the
@@ -1047,24 +1044,19 @@ export function useAaveV3CardSlots({
   // drops the row, and the notice above the card says why.
   const readPending = detail && hfPending && v.borrows.length > 0;
   const pricePending = detail && pricesPending && v.borrows.length > 0;
-  const sameAsset = aaveV3SameAssetOfView(v) != null;
-  const anchor = aaveV3SingleCollateral(v);
-  const anchored = anchor === undefined ? v.supplies.filter((r) => r.amount > 0).length === 1 : anchor != null;
+  const heldSplit = notCollateral ?? new Set<string>();
+  const sameAsset = sameAssetOf(v, heldSplit) != null;
+  const anchor = singleCollateral(v, heldSplit);
+  const anchored =
+    anchor === undefined
+      ? v.supplies.filter((r) => r.amount > 0 && !heldSplit.has(r.address.toLowerCase())).length === 1
+      : anchor != null;
   const liqHoldsCell = detail && v.borrows.length > 0 && !noDebtRead;
   const hfNow = hfRead ? v.healthFactor : null;
   const liqSettled = (id: string, label: string): PositionPanelRow =>
     pastLiquidationLine(hfNow)
       ? { id, label, value: "liquidatable now" }
-      : {
-          id,
-          label,
-          value: null,
-          unavailable: !hfRead
-            ? "health factor unavailable"
-            : hfNow != null && hfNow >= 100
-              ? "no liquidation price"
-              : true,
-        };
+      : { id, label, value: null, unavailable: noFigureWords(hfNow, liq, notCollateral ?? null) };
   const heldOf: [id: string, label: string, hold: boolean][] = [
     [
       "borrow-rate",

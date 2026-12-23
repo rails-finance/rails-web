@@ -8,7 +8,7 @@
  * value. Where other debt is left at its own price, the one asset takes the
  * whole of that room: `(hf × debt − other) / asset`. An asset that holds at
  * least 99.5% of the debt counts as the debt (the collateral read's rule,
- * lib/aave-v3/chain-truth-tower.ts `aaveV3LiquidationRead`).
+ * lib/aave-family/liquidation-read.ts).
  *
  * Pure and import-free, so the unit tests run it as it stands.
  */

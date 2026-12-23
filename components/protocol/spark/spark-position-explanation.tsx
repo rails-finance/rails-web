@@ -12,6 +12,7 @@
 import type { ReactNode } from "react";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import type { SparkPositionView } from "@/components/protocol/spark/spark-position-card";
+import { notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
 import { fmtUsd, hfLabelV4, fmtLiqPrice } from "@/lib/aave-v4/format";
 import { pct } from "@/components/shared/ratio-bar";
@@ -105,7 +106,15 @@ export function SparkPositionExplanation({
   const hf = chain.healthFactor;
   const emode = chain.emode;
   const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
-  const liqRead = view ? sparkLiquidationRead(view) : null;
+  const liqRead = view
+    ? sparkLiquidationRead(
+        view,
+        notCollateralReserves(
+          chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
+          emode?.lt,
+        ),
+      )
+    : null;
 
   // Empty position — nothing supplied and nothing borrowed. Nothing to narrate.
   if (supplySyms.length === 0 && !hasDebt) return null;
@@ -172,7 +181,9 @@ export function SparkPositionExplanation({
           liq_price: <H>{fmtLiqPrice(liqRead.single.liqPrice)}</H>,
         }),
       );
-    } else if (dropPct != null) {
+    } else if (liqRead?.sameAsset) {
+      add("risk", "drop", positionNodes("same_asset", { symbol: liqRead.sameAsset.symbol }));
+    } else if (liqRead?.dropPct != null) {
       add("risk", "drop", positionNodes("drop", { drop: <H>{dropPct}%</H> }));
     }
     if (chain.availableBorrowsUsd > 0) {

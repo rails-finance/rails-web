@@ -25,6 +25,7 @@ import type { AaveConfigLogAnswer } from "@/lib/aave-v3/config-changes";
 import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markdown-sections";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "./chain-truth-tower";
+import { aaveV3NotCollateral } from "./collateral-split";
 import { AAVE_V3_SWAP_LABELS } from "./swap-kinds";
 import {
   markdownFirstTimestamp,
@@ -225,7 +226,7 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
   if (hf != null) {
     lines.push(`- **Health factor:** ${hf >= 100 ? "effectively ∞" : num(hf, 2)} (Aave liquidates at 1.0)`);
   }
-  const read = aaveV3LiquidationRead(view);
+  const read = aaveV3LiquidationRead(view, chain && !chain.chainStale ? aaveV3NotCollateral(chain) : null);
   if (read.single) {
     lines.push(
       `- **Liquidation price:** ${usd(read.single.liqPrice)} / ${read.single.symbol} ` +
@@ -240,7 +241,10 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
       `- **Liquidation buffer:** collateral can fall ${num(read.dropPct, 1)}% before the health factor reaches 1.0`,
     );
   }
-  const debtLine = read.sameAsset ? null : debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress);
+  const debtLine =
+    read.borrowedCollateral === false
+      ? debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress)
+      : null;
   if (debtLine) lines.push(debtLine);
   lines.push(...sideLines(view, view.supplies, "Collateral"));
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
