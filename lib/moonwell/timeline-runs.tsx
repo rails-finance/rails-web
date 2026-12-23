@@ -246,11 +246,24 @@ function activityAggregates(buckets: Map<MoonwellEventType, BaseActivityEvent[]>
   ];
 }
 
+/** In a folder that counts its liquidations, only Seized sums them alone: a
+ *  repayment or a transfer a third party made outside them is in the same run.
+ *  A liquidation's repayment and its seizure transfers are rows of their own,
+ *  which Repaid takes once and Sent leaves out. */
+const overRows = ({ verb }: { verb: string }): boolean => verb !== "Seized";
+const LEG_NOTES: Record<string, string> = {
+  Repaid: "A liquidation and its repayment are two events, and the debt counts once.",
+  Sent: "A liquidation's seizure transfers count under Seized.",
+};
+const legNote = ({ verb }: { verb: string }): string | undefined => LEG_NOTES[verb];
+
 /** One folder: the run, rendered as its own top-level timeline row, header
  *  scoped to its members. A folder of ONE
  *  kind takes that kind's register (member noun, tone, warning pill, folder
  *  mark);
- *  a mixed folder stays the quiet "Events" row wearing the shared two-way
+ *  a mixed folder that holds a liquidation counts its liquidations, since one
+ *  is several rows (its repayment, its seizure transfers); any other mixed
+ *  folder stays the quiet "Events" row wearing the shared two-way
  *  mark, its per-kind counts riding inline on the aggregate pairs (see
  *  `activityAggregates`/`withCount`) — the "other" bucket has no aggregate
  *  group to ride, so it alone still gets its own `extraHeader` pill in the
@@ -259,13 +272,21 @@ function folderCard(events: BaseActivityEvent[], folder: RunFolderMeta): ReactNo
   const { buckets, other } = bucketByKind(events);
   const present = KIND_SPECS.filter((spec) => (buckets.get(spec.eventType)?.length ?? 0) > 0);
   const solo = other === 0 && present.length === 1 ? present[0] : undefined;
-  const hasLiquidation = (buckets.get("liquidation")?.length ?? 0) > 0;
+  const liquidations = buckets.get("liquidation")?.length ?? 0;
+  const hasLiquidation = liquidations > 0;
   return (
     <TimelineRunCard
       key={folder.key}
-      count={events.length}
-      memberNoun={solo ? solo.memberNoun : "event"}
-      aggregates={solo ? solo.aggregatesOf(events) : activityAggregates(buckets)}
+      count={liquidations || events.length}
+      rows={events.length}
+      memberNoun={solo ? solo.memberNoun : hasLiquidation ? LIQUIDATION_SPEC.memberNoun : "event"}
+      aggregates={
+        solo
+          ? solo.aggregatesOf(events)
+          : activityAggregates(buckets).map((a) =>
+              hasLiquidation ? { ...a, provNote: legNote(a), overRows: overRows(a) } : a,
+            )
+      }
       tone={solo ? solo.tone : hasLiquidation ? "critical" : "neutral"}
       spineIcon={solo ? solo.spineIcon : hasLiquidation ? "warning" : "custody"}
       kindWord={solo?.kindWord ?? (hasLiquidation ? "Liquidation" : undefined)}
@@ -320,6 +341,10 @@ export const MOONWELL_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFol
     return folder.counts.some((c) => c.key === "liquidation")
       ? {
           ...MIXED_FOLDER,
+          memberNoun: LIQUIDATION_SPEC.memberNoun,
+          countKey: LIQUIDATION_SPEC.eventType,
+          legNote,
+          legOverRows: overRows,
           tone: "critical",
           spineIcon: "warning",
           kindWord: "Liquidation",

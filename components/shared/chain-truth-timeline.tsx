@@ -777,7 +777,7 @@ function ServedFolderRow({
       count={folder.counts.find((c) => c.key === entry.countKey)?.count || folder.count}
       rows={folder.count}
       memberNoun={entry.memberNoun}
-      aggregates={folderAggregates(folder, entry.legNote)}
+      aggregates={folderAggregates(folder, entry)}
       tone={entry.tone}
       spineIcon={entry.spineIcon}
       // A shape run's label is its kind word too (the phone caption's).
