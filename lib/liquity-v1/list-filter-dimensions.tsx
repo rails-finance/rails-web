@@ -43,7 +43,7 @@ import {
 } from "@/lib/liquity-v1/listing-visibility";
 import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
-/** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
+/** The server caps `limit` at 100. */
 export const LIQUITY_V1_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest Trove

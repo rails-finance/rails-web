@@ -620,7 +620,8 @@ function collateralDriftRow(
 /** The settled collateral in USD. On the detail page it is valued at the
  *  anchor price of the settled block (read with the min leg beside it), so
  *  the debt divided by it is the debt ratio. Where no anchor read stands there
- *  is no figure, and the cell says so. The wallet page's card states none. */
+ *  is no figure, and the cell says so. The wallet page's card states no
+ *  dollar figure. */
 function collateralUsd(
   v: FxPositionView,
   anchor: { anchor: number; block: number } | null,

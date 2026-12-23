@@ -1,6 +1,7 @@
 // What f(x) hands the shared positions table. A row is one position in one
 // pool, its amounts and LTV the pool's settled figures. The collateral is in
-// the pool's rate-normalized unit, valued at the stored min leg of its oracle.
+// the pool's rate-normalized unit, valued at the price the pool's last
+// position event logged.
 
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
@@ -21,8 +22,9 @@ export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
       empty: "No collateral",
       held: (r) => held(r.normalizedSymbol, r.settled.colls),
       value: {
-        of: (r) => r.settled.collUsd,
-        title: "At the pool oracle's min price, as last stored.",
+        of: (r) => (r.oracle.priceBlock == null ? null : r.settled.collUsd),
+        title: (r) =>
+          `At the pool oracle's price at block ${r.oracle.priceBlock?.toLocaleString("en-US")}, as last stored.`,
         missing: "No stored price for this pool.",
       },
       peak: { off: "The index keeps no peak for an f(x) position.", standard: "S23" },

@@ -48,6 +48,8 @@ export interface LiquityV1PositionSummary {
   /** The collateral at the ETH price the index stores; absent unless asked for
    *  (`withUsd`), null with no price stored. */
   collateralUsd?: number | null;
+  /** The block that price was read at. */
+  priceBlock?: number | null;
 }
 
 /** One (wallet, epoch) page-slice row from the rails route (pre-presentation). */

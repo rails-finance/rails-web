@@ -26,7 +26,7 @@ export function FxPoolStatsBand({ pools }: { pools: FxPoolStatsSummary[] }) {
         const coll = p.totalColls != null ? formatCompactTitled(p.totalColls) : null;
         const debt = p.totalDebts != null ? formatCompactTitled(p.totalDebts) : null;
         const price = p.oraclePriceUsd;
-        // At the same stored min leg the rows value their collateral at.
+        // At the same stored price as the rows'.
         const collUsd =
           price != null && p.oraclePriceBlock != null
             ? fxCollateralUsd({
@@ -35,8 +35,8 @@ export function FxPoolStatsBand({ pools }: { pools: FxPoolStatsSummary[] }) {
                 colls: p.totalColls,
                 amountNote: `the pool's getTotalRawColls, in ${p.normalizedSymbol}${p.settledBlock != null ? ` at block ${Number(p.settledBlock).toLocaleString("en-US")}` : ""}`,
                 collsBlock: p.settledBlock != null ? Number(p.settledBlock) : null,
-                leg: "min",
                 price,
+                priceNote: `the pool oracle's price in the pool's last position event, at block ${Number(p.oraclePriceBlock).toLocaleString("en-US")}`,
                 priceBlock: Number(p.oraclePriceBlock),
               })
             : null;
@@ -51,11 +51,11 @@ export function FxPoolStatsBand({ pools }: { pools: FxPoolStatsSummary[] }) {
                   data-anatomy="N4.1·fx"
                   title={
                     p.oraclePriceBlock != null
-                      ? `The pool oracle's min price per ${p.normalizedSymbol}, read at block ${Number(p.oraclePriceBlock).toLocaleString("en-US")}`
-                      : `Not complete: the pool oracle's min price per ${p.normalizedSymbol}, at a block this read does not name`
+                      ? `The pool oracle's price per ${p.normalizedSymbol} in the pool's last position event, at block ${Number(p.oraclePriceBlock).toLocaleString("en-US")}`
+                      : `Not complete: the pool oracle's price per ${p.normalizedSymbol}, at a block this read does not name`
                   }
                 >
-                  {p.normalizedSymbol} {priceText(price)} min
+                  {p.normalizedSymbol} {priceText(price)}
                   {p.oraclePriceBlock != null ? ` @ ${Number(p.oraclePriceBlock).toLocaleString("en-US")}` : "*"}
                 </span>
               )}
