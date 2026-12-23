@@ -304,7 +304,7 @@ export function TroveFirstView({
     figures: [
       {
         label: troveWords("first_view_ltv"),
-        ...(priceless && liqPrice != null
+        ...(priceless && debt > 0 && coll > 0
           ? { value: priceless, unavailable: true as const }
           : {
               value: ltv != null ? <Prov info={fp.cr}>{ltvText}</Prov> : ltvText,

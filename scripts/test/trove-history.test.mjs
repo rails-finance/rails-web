@@ -241,6 +241,10 @@ test("the glance draws both bars at a price, and without one says whether the re
     assert.match(page, new RegExp(`<span class="text-rb-500">${says}</span>`));
     assert.equal(page.split(`tabular-nums text-foreground">${says}<`).length - 1, 2);
   }
+  // A branch with no known MCR: the LTV still gives the reason.
+  const trove = { ...fixture("sample").trove, collateralType: "UNKNOWN" };
+  const { page } = summaryOf("sample", true, { trove, prices: undefined });
+  assert.equal(page.split('tabular-nums text-foreground">not read<').length - 1, 1);
 });
 
 test("every figure in the paragraph is a receipt", () => {
