@@ -37,13 +37,11 @@ import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import { fetchAaveV3Positions, type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
 import { fetchAaveV3Timeline } from "@/lib/api/fetch-aave-v3-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
   type TimelineOpeningBalance,
-  type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import {
   fetchAaveV3Position,
@@ -232,8 +230,6 @@ export default function AaveV3PositionDetail({
   // and the page is byte-for-byte what it was.
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [laneInterest, setLaneInterest] = useState<AaveLaneInterest[] | null>(initialLaneInterest ?? null);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
   // The body waits for the timeline; a summary read alone lands in place.
   const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
@@ -310,39 +306,12 @@ export default function AaveV3PositionDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tailTry]);
 
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's arithmetic
-  // as a lifetime. A failure is a stated failure for the same reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — re-requesting it would
-    // blank the whole-history figures for a round trip and put them back
-    // unchanged. Only a server-side failure leaves it null with a cutoff block
-    // set, which is exactly the case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/aave-v3/timeline/summary",
-      params: { wallet, market },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, market, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/aave-v3/timeline/summary",
+    params: { wallet, market },
+  });
 
   // The live Pool read (HF / LTV / rates) — off the critical path; a failure
   // returns chainStale and the risk surfaces stay unrendered.

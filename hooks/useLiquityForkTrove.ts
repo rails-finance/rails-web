@@ -30,7 +30,7 @@ import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useLiquityForkFlows } from "@/hooks/useLiquityForkFlows";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { fetchLiquityForkPosition, type LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { forkPaceSource } from "@/lib/liquity-v2/redemption-pace";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
@@ -38,12 +38,7 @@ import { collSurplusClaimEvent } from "@/lib/shared/liquity-coll-surplus-claim";
 import { LIQUITY_FORK_CARD_CONFIGS } from "@/lib/shared/liquity-fork-card-config";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { interleaveRowPlan, servedFoldersEnabled, type ServedFolder } from "@/lib/shared/timeline-folder";
-import {
-  TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
-  type TimelineOpeningBalance,
-  type TimelineWindow,
-} from "@/lib/shared/timeline-opening-balance";
+import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 
 /** An event of either fork: their contexts are structural twins. */
 export type LiquityForkEvent = BaseActivityEvent &
@@ -111,8 +106,6 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
   const [grouped, setGrouped] = useState<ForkGroupedTimeline | null>(seed.initialGrouped);
   // Where the window opened; null where the rows are the whole history.
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(seed.initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(seed.initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
   const [loading, setLoading] = useState(!seeded);
   // The browser's read failed after the server's: the history slot says so,
   // with a retry (`tailTry`).
@@ -155,26 +148,11 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tailTry]);
 
-  // The opening balance is a separate read: the rows show while it is out,
-  // and every whole-history figure waits for it.
-  useEffect(() => {
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({ path: `${route}/summary`, params: {}, cutoffBlock, signal: ac.signal })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, cutoffBlock]);
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: seed.initialOpening,
+    path: `${route}/summary`,
+  });
 
   const open = view?.status === "open";
   useEffect(() => {

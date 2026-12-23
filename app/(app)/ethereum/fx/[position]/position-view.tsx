@@ -24,13 +24,8 @@ import { previousEventById } from "@/lib/shared/event-order";
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
-import {
-  TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
-  type TimelineOpeningBalance,
-  type TimelineWindow,
-} from "@/lib/shared/timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
@@ -113,8 +108,6 @@ export default function FxPositionView({
   // so far — `cutoffBlock` comes back null and the page is byte-for-byte what
   // it was.
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
   const [loading, setLoading] = useState(!seeded);
   // The client read of the tail failed too (the server's had already): the
   // history slot says the index did not answer, until a retry lands
@@ -143,39 +136,11 @@ export default function FxPositionView({
     })();
   }, [parsed, seeded, tailTry]);
 
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's
-  // arithmetic as a lifetime. A failure is a stated failure for the same
-  // reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — only a server-side
-    // failure leaves it null with a cutoff block set, which is exactly the
-    // case this still covers.
-    if (opening != null || !parsed) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: `/api/fx/position/${parsed.pool}/${encodeURIComponent(parsed.positionId)}/timeline/summary`,
-      params: {},
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parsed, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: parsed && `/api/fx/position/${parsed.pool}/${encodeURIComponent(parsed.positionId)}/timeline/summary`,
+  });
 
   // The ownership rows carry when each sending holder took the position.
   const fxEvents = useMemo(

@@ -23,13 +23,8 @@ import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import { fetchFluidTimeline } from "@/lib/api/fetch-fluid-timeline";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fetchFluidChainPosition, type FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
-import {
-  TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
-  type TimelineOpeningBalance,
-  type TimelineWindow,
-} from "@/lib/shared/timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { legAddresses, previousRows, type FluidSheetFacts } from "@/components/protocol/fluid/fluid-sheet";
@@ -154,8 +149,6 @@ export default function FluidPositionView({
   // the index's 838k — `cutoffBlock` comes back null, no second request is made
   // and the page is byte-for-byte what it was.
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
   // The body waits for the timeline; a row read alone lands in place.
   const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
@@ -211,39 +204,12 @@ export default function FluidPositionView({
     };
   }, [nftId, tailTry]);
 
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's arithmetic
-  // as a lifetime. A failure is a stated failure for the same reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — re-requesting it would
-    // blank the whole-history figures for a round trip and put them back
-    // unchanged. Only a server-side failure leaves it null with a cutoff block
-    // set, which is exactly the case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/fluid/timeline/summary",
-      params: { nft: nftId },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nftId, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/fluid/timeline/summary",
+    params: { nft: nftId },
+  });
 
   // The live resolver read (settled figures / risk lines / oracle price) —
   // off the critical path; a failure returns chainStale and the page says the

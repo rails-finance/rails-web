@@ -39,13 +39,11 @@ import {
   scaleCompoundChainBalance,
   type CompoundMarketChainResponse,
 } from "@/lib/api/fetch-compound-position";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
   type TimelineOpeningBalance,
-  type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { useParams } from "next/navigation";
 import { IndexNotice } from "@/components/shared/index-notice";
@@ -193,8 +191,6 @@ export default function CompoundPositionView({
   // majority of the index's Comet positions — `cutoffBlock` comes back null, no
   // second request is made and the page is byte-for-byte what it was.
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
   // The body waits for the timeline; a row read alone lands in place.
   const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
@@ -266,42 +262,13 @@ export default function CompoundPositionView({
     };
   }, [wallet, market, tailTry, boxAsked]);
 
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's arithmetic
-  // as a lifetime. A failure is a stated failure for the same reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — re-requesting it would
-    // blank the whole-history figures for a round trip and put them back
-    // unchanged. Only a server-side failure leaves it null with a cutoff block
-    // set, which is exactly the case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/compound/timeline/summary",
-      // A Comet position is (market, wallet) and the summary route requires
-      // both: an all-markets opening balance attached to one market's rows
-      // would be a wrong number rather than a partial one.
-      params: { wallet, market },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, market, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/compound/timeline/summary",
+    // Both, since the wallet's opening balance over every market is not this one's.
+    params: { wallet, market },
+  });
 
   // The live Comet read (health / capacity / rates) for this market, off the
   // critical path (lib/shared/live-read.ts): its wait ends on an answer, on a
