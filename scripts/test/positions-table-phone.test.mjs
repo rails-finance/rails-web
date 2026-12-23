@@ -5,24 +5,9 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, existsSync } from "node:fs";
-import { createRequire } from "node:module";
+import { readdirSync, existsSync } from "node:fs";
 import path from "node:path";
-import { bundle, launch, openPage, REPO } from "./dom-harness.mjs";
-
-/** app/globals.css with the utilities the table's files use. */
-async function stylesheet() {
-  const require = createRequire(path.join(REPO, "package.json"));
-  const tailwind = require("@tailwindcss/postcss");
-  const postcss = createRequire(require.resolve("@tailwindcss/postcss"))("postcss");
-  const from = path.join(REPO, "app/globals.css");
-  const sources = `@source "../components/shared";`;
-  const css = readFileSync(from, "utf8").replace(
-    '@import "tailwindcss";',
-    `@import "tailwindcss" source(none);\n${sources}`,
-  );
-  return (await postcss([tailwind()]).process(css, { from })).css;
-}
+import { bundle, launch, openPage, REPO, stylesheet } from "./dom-harness.mjs";
 
 const measure = () => {
   const table = document.querySelector("[data-positions-table]");
@@ -49,7 +34,7 @@ test("every positions table fits a phone, with its longest names", async (t) => 
   const browser = await launch();
   if (!browser) return t.skip("Chromium does not start here");
   t.after(() => browser.close());
-  const [css, js] = await Promise.all([stylesheet(), bundle("positions-table-phone.dom.tsx")]);
+  const [css, js] = await Promise.all([stylesheet(["../components/shared"]), bundle("positions-table-phone.dom.tsx")]);
   const face = process.env.TABLE_FONT_CSS ?? "";
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}${face}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
   const { page } = await openPage(browser, { html, js, viewport: { width: 390, height: 844 } });

@@ -29,6 +29,7 @@ import { fmtNative, fmtPrice, PricePill } from "@/components/shared/price-pill";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { useAssetPageHref } from "@/components/shared/asset-popover";
 import type { PriceStripAsset } from "@/components/shared/price-strip";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import { formatDate } from "@/lib/date";
 import { offPar } from "@/lib/shared/usd-display";
@@ -73,6 +74,8 @@ export function LatestPrices({
   at,
   bare = false,
   iconOnly = false,
+  oneLine = false,
+  pending = false,
   subject = "position",
 }: {
   assets: LatestPriceAsset[];
@@ -83,6 +86,12 @@ export function LatestPrices({
   /** An unpriced asset as its icon alone, its symbol for a screen reader
    *  (the Trove page's first view, Miles 15 Dec 2026). */
   iconOnly?: boolean;
+  /** Each row is one text line high whatever it draws, so the bar around it
+   *  keeps its height when the prices land: the button overhangs its line. */
+  oneLine?: boolean;
+  /** The prices are still being read: with no asset to list, a bar stands in
+   *  their place, and the button only once the read has ended without them. */
+  pending?: boolean;
   /** Set on a closed position: the prices are the closing block's, and the
    *  panel says so under its heading. */
   at?: PricesAt;
@@ -150,6 +159,7 @@ export function LatestPrices({
   // The panel stays for the rest, and for what the inline prices cannot say:
   // the protocol's reason, a closed position's closing block, or no list.
   const panel = more > 0 || showReason || at != null || assets.length === 0;
+  const waiting = pending && assets.length === 0 && reason == null && at == null;
   const listed = more > 0 && !showReason && at == null ? rest : assets;
 
   // The trigger carries no tooltip (Miles, 16 Oct 2026): the visible "Prices"
@@ -207,13 +217,18 @@ export function LatestPrices({
   return (
     <div
       ref={ref}
-      className="relative flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-xs"
+      className={`relative flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-xs ${oneLine ? "min-h-4" : ""}`}
       data-latest-prices
       data-anatomy="H7.2"
     >
       {first && !bare && <span className="text-[11px] text-rb-500 sm:text-xs">{anyPriced ? "Prices" : "Assets"}</span>}
       {inline.map(inlinePrice)}
-      {panel && (
+      {waiting && (
+        <span className="flex h-4 items-center" data-first-view-pending="">
+          <SkeletonBar width={64} />
+        </span>
+      )}
+      {panel && !waiting && (
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -226,7 +241,7 @@ export function LatestPrices({
                 ? `${anyPriced ? (at ? "More prices at closing for" : "More prices for") : "More assets in"} this ${subject}: ${more} more`
                 : `${anyPriced ? (at ? "Prices at closing for" : "Prices for") : "Assets in"} this ${subject}`
           }
-          className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs`}
+          className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs ${oneLine ? "-my-1.5" : ""}`}
         >
           {assets.length === 0 ? (
             <>

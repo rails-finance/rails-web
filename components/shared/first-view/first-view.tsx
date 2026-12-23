@@ -511,6 +511,8 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                       reason={foot.prices.reason}
                       bare
                       iconOnly
+                      oneLine
+                      pending={foot.prices.pending}
                       subject={foot.prices.subject}
                       {...(foot.prices.at ? { at: foot.prices.at } : {})}
                     />

@@ -28,6 +28,20 @@ export function railHoverRules() {
   return css.slice(at, end < 0 ? undefined : end);
 }
 
+/** app/globals.css built with the utilities the files under `sources` use,
+ *  each a path from app/. */
+export async function stylesheet(sources) {
+  const require = createRequire(path.join(REPO, "package.json"));
+  const tailwind = require("@tailwindcss/postcss");
+  const postcss = createRequire(require.resolve("@tailwindcss/postcss"))("postcss");
+  const from = path.join(REPO, "app/globals.css");
+  const css = readFileSync(from, "utf8").replace(
+    '@import "tailwindcss";',
+    `@import "tailwindcss" source(none);\n${sources.map((s) => `@source "${s}";`).join("\n")}`,
+  );
+  return (await postcss([tailwind()]).process(css, { from })).css;
+}
+
 /** A content .yaml file (content/<protocol>/*.yaml) as the module the app's loader makes of it. */
 export const yamlContent = {
   name: "yaml-content",

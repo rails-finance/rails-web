@@ -127,6 +127,7 @@ export function LiquityV1FirstView({
       life={life}
       now={{ coll: v.collateral, debt: v.debt }}
       priceAssets={priceAssets}
+      pricesPending={riskPending}
       priceReason={priceReason}
       pricesAt={pricesAt}
       readBlock={readBlock}
