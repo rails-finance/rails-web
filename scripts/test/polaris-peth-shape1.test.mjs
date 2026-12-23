@@ -46,6 +46,10 @@ const beforeNames = (s) =>
     .replaceAll("Swap router", "Zap router")
     .replaceAll('"label":"Floor Loan #', '"label":"Reserve loan #')
     .replaceAll("Floor Loan #", "reserve loan #")
+    // A sheet's panels stand side by side by the sheet's width (event-sheet.tsx),
+    // where they did by the screen's.
+    .replaceAll('class="@container flex flex-col gap-2.5"', 'class="flex flex-col gap-2.5"')
+    .replaceAll("gap-2.5 @md:grid-cols-2", "gap-2.5 sm:grid-cols-2")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter
     // stamp, and an LP share's placeholder draws "LP" where it drew "P".
     // No captured answer draws svpETH from 20px, whose disc the stamp also replaced.

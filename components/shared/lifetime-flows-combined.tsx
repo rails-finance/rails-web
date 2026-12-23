@@ -2361,7 +2361,8 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   // Between two rows the date is no event's.
   const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
-  const run = at != null && at.lo !== at.hi;
+  // At today the newest row stands under the line and is not reached yet.
+  const run = day != null && at != null && at.lo !== at.hi;
   const line = (
     <div
       className={`flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9 ${side ? "mt-4" : "mt-1"}`}
