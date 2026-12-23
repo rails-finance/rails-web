@@ -64,6 +64,7 @@ import { dolomiteLiquidationStories, withTokenPeaks } from "@/lib/dolomite/close
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
@@ -370,6 +371,8 @@ export default function DolomitePositionView({
   // (lib/dolomite/flows.ts): the page's rows where they are all of it, else
   // the flat history read once (the CSV's read); a read the row ceiling cut
   // short is a failed read.
+  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
+  const [flowChartsShown, setFlowChartsShown] = useState(false);
   const flows = useDolomiteFlows({
     owner,
     accountNumber,
@@ -377,6 +380,7 @@ export default function DolomitePositionView({
     wholeEvents: historyWindow.state === "whole" ? dolomiteEvents : null,
     fetchAll: fetchAllHistory,
     chain,
+    chartsShown: flowChartsShown,
   });
   const ledgerData = useMemo<CTokenLedgerData>(
     () => ({ states: flows.states, brand: "Dolomite", words: LEDGER_WORDS }),
@@ -487,20 +491,22 @@ export default function DolomitePositionView({
               {/* Lifetime flows: the bars and the line over the account's replay
           (lib/dolomite/flows.ts), in place of the tower (TO-DO-ui-jobs 206). */}
               {!onEventPage && liveView && (
-                <LifetimeFlowsPanel
-                  againstHolding={{
-                    off: "No against-holding line is stated for this position yet.",
-                    standard: "S86",
-                  }}
-                  scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                  read={flows.read}
-                  explanation={
-                    <div className="space-y-2 text-sm text-rb-500">
-                      <DolomiteFlowsNote facts={flows.facts} />
-                    </div>
-                  }
-                  learnMore={dolomiteFlowsContent()}
-                />
+                <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
+                  <LifetimeFlowsPanel
+                    againstHolding={{
+                      off: "No against-holding line is stated for this position yet.",
+                      standard: "S86",
+                    }}
+                    scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
+                    read={flows.read}
+                    explanation={
+                      <div className="space-y-2 text-sm text-rb-500">
+                        <DolomiteFlowsNote facts={flows.facts} />
+                      </div>
+                    }
+                    learnMore={dolomiteFlowsContent()}
+                  />
+                </FlowsChartsShownContext.Provider>
               )}
               <ChainTruthTimeline
                 liveWindow={{

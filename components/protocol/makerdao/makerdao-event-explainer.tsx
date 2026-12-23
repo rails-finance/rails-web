@@ -10,6 +10,7 @@
 // first sentence as its title (`MakerExplainerLead`, rails-ops decision 0045,
 // "Ruled since") and the pane opens on the second (`leadOnTitle`).
 
+import { useMemo } from "react";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
@@ -20,7 +21,14 @@ import { formatNumber } from "@/lib/utils/format";
 import { makerEventProse, makerExplanationRuns, type MakerEchoKey } from "@/lib/makerdao/event-prose";
 import type { MakerRowExtras } from "@/lib/makerdao/event-figures";
 import { resultingState } from "@/lib/makerdao/event-figures";
-import { makerOwnerAt, openedForSigner, useMakerVaultHistory, type MakerEvent } from "@/lib/makerdao/vault-history";
+import {
+  makerOwnerAt,
+  openedForSigner,
+  ownContextTx,
+  useMakerVaultHistory,
+  type MakerEvent,
+} from "@/lib/makerdao/vault-history";
+import { useMakerTxContexts } from "@/lib/makerdao/use-chain-history";
 import { useIlkAtRow } from "./makerdao-cells";
 
 export interface MakerDAOEventExplainerProps {
@@ -41,7 +49,8 @@ export function useMakerRowExtras(
   eventId: string | undefined,
   txHash: string | undefined,
   blockNumber: number | undefined,
-  /** Read the row's block when the page does not hold it (the opened card). */
+  /** Read the row's block and its transaction where the page does not hold
+   *  them (the opened card). */
   readOwn = true,
 ): MakerRowExtras {
   const history = useMakerVaultHistory();
@@ -57,11 +66,14 @@ export function useMakerRowExtras(
     }
   }
   const txRows = tx ? history.txRows.get(tx) : undefined;
+  const ownTx = readOwn ? ownContextTx(tx, txRows) : null;
+  const ownRequest = useMemo(() => (ownTx ? [{ txHash: ownTx, addresses: [] }] : []), [ownTx]);
+  const ownContext = useMakerTxContexts(ownRequest);
   const self = eventId ? txRows?.find((r) => r.id === eventId) : undefined;
   return {
     ilkAt,
     txRows,
-    txContext: tx ? history.txContext.get(tx) : undefined,
+    txContext: tx ? (history.txContext.get(tx) ?? ownContext.get(tx)) : undefined,
     ownership: eventId ? history.ownership.get(eventId) : undefined,
     ownershipAll: history.ownership,
     matStep: eventId ? history.matSteps.get(eventId) : undefined,

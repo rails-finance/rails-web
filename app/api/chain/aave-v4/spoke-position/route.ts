@@ -9,7 +9,7 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 //
 // Reads the live chain head. `?block=N` reads the end of block N instead (a
 // closed position's collateral factors while it was open); that answer never
-// changes, so it is cached.
+// changes, so it is cached, and a `chainStale` stub is not.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const data = await loadAaveV4SpokePositionFromChain(wallet, spoke, atBlock);
-    return atBlock === undefined
+    return atBlock === undefined || data.chainStale
       ? NextResponse.json(data)
       : NextResponse.json(data, { headers: { "Cache-Control": "public, s-maxage=31536000, immutable" } });
   } catch (error) {
