@@ -26,6 +26,7 @@ import {
 import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
 import { attachLidoLendRiders } from "./same-tx";
+import { settleSelfTransfers } from "./self-transfer";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
 
 export { units } from "./view";
@@ -115,8 +116,10 @@ export interface LidoLendTimeline {
   /** The served history's count, in the same unit: the server's
    *  totalActions where the answer has it, else its log count less the
    *  steps attached here, which on a truncated window still counts the steps
-   *  below it. */
+   *  below it. A transfer to oneself counts once. */
   totalEvents: number;
+  /** The transfers to oneself the served rows held as two legs each. */
+  selfTransfers: number;
   /** Each attached step's id → its core action's id, for links to the step. */
   attached: Record<string, string>;
 }
@@ -129,7 +132,8 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
   const m = lidoLendMarket(resp.marketId);
   if (!m) return null;
   const owner = resp.owner.toLowerCase();
-  const logs = resp.rows.map((r) => {
+  const { rows, pairs } = settleSelfTransfers(resp.rows, resp.rows.length >= resp.totalEvents);
+  const logs = rows.map((r) => {
     const gas = gasOf(r);
     return {
       id: `${r.tx}:${r.log_index}:${r.side}`,
@@ -151,7 +155,11 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
     market: m,
     account: owner,
     events: events satisfies BaseActivityEvent[],
-    totalEvents: Math.max(events.length, resp.totalActions ?? resp.totalEvents - Object.keys(attached).length),
+    totalEvents: Math.max(
+      events.length,
+      (resp.totalActions ?? resp.totalEvents - Object.keys(attached).length) - pairs,
+    ),
+    selfTransfers: pairs,
     attached,
   };
 }
@@ -248,13 +256,27 @@ export interface LidoLendPositionSummary {
 
 /** The position card's count in the timeline's unit, actions. A count read
  *  from the rows' action_count stands; a log count loses the activation
- *  steps the timeline attached to their actions. */
+ *  steps the timeline attached to their actions. Either counts a transfer to
+ *  oneself twice. */
 export function lidoLendSummaryByAction(
   summary: LidoLendPositionSummary | null,
-  timeline: Pick<LidoLendTimeline, "attached"> | null,
+  timeline: (Pick<LidoLendTimeline, "attached"> & Partial<Pick<LidoLendTimeline, "selfTransfers">>) | null,
 ): LidoLendPositionSummary | null {
   const steps = timeline && !summary?.eventCountByAction ? Object.keys(timeline.attached).length : 0;
-  return summary && steps ? { ...summary, eventCount: Math.max(0, summary.eventCount - steps) } : summary;
+  const less = steps + (timeline?.selfTransfers ?? 0);
+  return summary && less ? { ...summary, eventCount: Math.max(0, summary.eventCount - less) } : summary;
+}
+
+/** A position page's two answers as the page reads them. */
+export function lidoLendPageParts(
+  account: string,
+  positions: readonly LidoLendPositionRow[],
+  raw: RawLidoLendTimelineResponse | null,
+): { position: LidoLendPositionSummary | null; timeline: LidoLendTimeline | null } {
+  const timeline = raw ? buildLidoLendTimeline(raw) : null;
+  const mine = positions.filter((r) => r.owner.toLowerCase() === account);
+  // The count is of actions, as the timeline's is.
+  return { position: lidoLendSummaryByAction(lidoLendSummary(mine), timeline), timeline };
 }
 
 /** The side told first where two stand level. */

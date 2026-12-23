@@ -28,9 +28,9 @@ import { PAIRS, PAIR_TOKENS, pairCards, type PairKey } from "@/lib/uniswap/pairs
 import { PAIR_DOOR } from "@/lib/uniswap/words";
 import {
   TREE,
+  builtPaths,
   coinSlug,
   groupPhrase,
-  leavesStart,
   resolveStartPath,
   vaultsHref,
   type GroupKey,
@@ -41,19 +41,10 @@ import {
 // Static, rebuilt every ten minutes: the liquidation probe's cache window.
 export const revalidate = 600;
 
-/** Every path the tree holds, so each page is built ahead and revalidated. */
+/** The tree's paths, except the coin lists: those are rendered on their first
+ *  visit and revalidated from there (lib/start/tree.ts, builtPaths). */
 export function generateStaticParams(): { path: string[] }[] {
-  const out: { path: string[] }[] = [{ path: [] }];
-  const walk = (node: string, prefix: string[]) => {
-    for (const o of TREE.nodes[node].options) {
-      if (leavesStart(o)) continue;
-      const path = [...prefix, o.slug];
-      out.push({ path });
-      if ("node" in o.to) walk(o.to.node, path);
-    }
-  };
-  walk("start", []);
-  return out;
+  return builtPaths().map((path) => ({ path }));
 }
 
 type Params = { params: Promise<{ path?: string[] }> };

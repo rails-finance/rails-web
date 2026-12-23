@@ -96,6 +96,8 @@ export interface LidoLendEventView {
   supplyBefore?: string;
   supplyChange?: string;
   vaultSharesAfter?: string;
+  /** A transfer to oneself: the vault shares sent and received. */
+  vaultSharesSent?: string;
   /** The loan token through the vault on a deposit or withdrawal. */
   vaultAssets?: string;
   txFrom?: string;
@@ -108,7 +110,7 @@ export interface LidoLendEventView {
 }
 
 function movesOf(r: LidoLendTimelineRow): LidoLendEventView["moves"] {
-  if (r.side === "market" || r.side === "account") return "none";
+  if (r.side === "market" || r.side === "account" || r.src === "vault_transfer_self") return "none";
   if (r.src.startsWith("collateral_")) return "none";
   if (r.side === "vault") return r.src === "fallback_exit" || r.src === "vault_settle" ? "loan" : "vault";
   if (r.side === "lend") return "loan";
@@ -162,6 +164,7 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
   }
   if (r.side === "vault") {
     v.vaultSharesAfter = unitsOf(r.vsh_after, VAULT_SHARE_DECIMALS);
+    if (r.src === "vault_transfer_self") v.vaultSharesSent = unitsOf(d.value, VAULT_SHARE_DECIMALS);
     if (big(r.vassets)) v.vaultAssets = unitsOf(r.vassets, L);
   }
   if (r.tx_from && r.caller) {
