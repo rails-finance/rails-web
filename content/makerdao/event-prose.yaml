@@ -1312,7 +1312,7 @@ L5:
       - |-
         Once that is raised, the collateral left over goes back to the vault's address.
       - |-
-        A shortfall becomes bad debt, which the protocol's surplus covers.
+        If it all sells first, the part of the debt and penalty not raised is the shortfall.
     detailsHeading: |-
       Key concepts:
     details:
