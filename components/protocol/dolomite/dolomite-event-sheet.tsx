@@ -31,7 +31,7 @@ import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focu
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
-import type { AssetBalance } from "@/lib/shared/flow-focus";
+import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
@@ -350,30 +350,13 @@ export function useDolomiteSheet({
 
   // The previous transaction on the timeline, and the debt assets the page's
   // flows moved up to this event that the account owes none of after it.
-  const at = focus.events.findIndex((e) => e.id === event.id);
+  const tx = txEventsOf(focus.events, event.id);
   let prev: CTokenEventState | null = null;
   let repaid: string[] | undefined;
-  if (at >= 0) {
-    const tx = focus.events[at].tx ?? event.id;
-    for (let k = at - 1; k >= 0; k--) {
-      const e = focus.events[k];
-      if ((e.tx ?? e.id) === tx) continue;
-      prev = data.states.get(e.id) ?? null;
-      break;
-    }
-    const debtLines = new Set(model.buckets.filter((b) => b.side === "debt").map((b) => b.key));
+  if (tx) {
+    prev = tx.prev ? (data.states.get(tx.prev.id) ?? null) : null;
     const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
-    const once = new Set<string>();
-    let end = at;
-    while (
-      end + 1 < focus.events.length &&
-      focus.events[end + 1].tx &&
-      focus.events[end + 1].tx === focus.events[at].tx
-    )
-      end++;
-    for (const e of focus.events.slice(0, end + 1))
-      for (const l of e.legs) if (l.symbol && !l.accrual && debtLines.has(l.bucket)) once.add(l.symbol);
-    repaid = [...once].filter((s) => !owes.has(s));
+    repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
   }
 
   // The transaction's balance legs on this account, each with its word.

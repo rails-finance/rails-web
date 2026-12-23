@@ -22,7 +22,7 @@ import {
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
 import { usdShown } from "@/lib/shared/usd-display";
-import { eventSideSum, eventTokenSum } from "@/lib/shared/flow-focus";
+import { eventSideSum, eventTokenSum, focusEventOf, eventTokenDecimals } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
@@ -42,7 +42,7 @@ function LiquityLedger({
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const model = focus?.model;
-  const ev = focus?.events.find((e) => e.id === eventId) ?? null;
+  const ev = focus ? focusEventOf(focus.events, eventId) : null;
   if (!model || !cum || !ev?.sides || !focus) return null;
   const sum = eventTokenSum(model, focus.events, side, cum, eventId);
   if (!sum) return null;
@@ -104,7 +104,7 @@ export function LiquityLedgerProvider({
 }) {
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
-  const has = !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
+  const has = !!focus?.model && cum != null && !!focusEventOf(focus.events, eventId)?.sides;
   // The page ties its timeline to the flows panel and the day rows are on
   // their way: the cells stand as placeholder rows until the ledgers can open.
   // Once the read ends without them, the cells draw without ledgers.
@@ -120,9 +120,7 @@ export function LiquityLedgerProvider({
                 <LiquityLedger side={side} eventId={eventId} eventTs={eventTs} accrualLabel={accrualLabel} />
               ),
               decimals: (side) =>
-                focus?.model && cum
-                  ? (eventTokenSum(focus.model, focus.events, side, cum, eventId)?.decimals ?? null)
-                  : null,
+                focus?.model && cum ? eventTokenDecimals(focus.model, focus.events, side, cum, eventId) : null,
             }
           : null,
     [pending, has, eventId, eventTs, accrualLabel, focus?.model, focus?.events, cum],
