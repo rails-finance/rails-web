@@ -22,6 +22,11 @@ const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-
 const { sparkLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { replayMaker } = await import("@/lib/makerdao/flows");
+const { firstViewFromCard } = await import("@/components/shared/first-view/slots");
+const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
+const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
+const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
+const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -38,6 +43,8 @@ const draw = (el) => {
 const T0 = 1_769_000_000;
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
 const DAI = "0x6b175474e89094c44da98b954eedeac495271d0f";
+const WSTETH = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0";
+const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const reserve = (symbol, address, decimals, amount) => ({
   symbol,
   address,
@@ -83,13 +90,14 @@ const sparkChain = {
 
 // The page's captions (lib/spark/economics.ts) carry the borrow APY.
 const RATE = { borrowRate: { pct: 5.2, avg: false, symbol: "DAI" } };
-const spark = (v, chain, lives = null, captions = RATE) =>
+const spark = (v, chain, lives = null, captions = RATE, notCollateral = null) =>
   draw(
     h(SparkFirstView, {
       v,
       chain,
       lives,
       captions,
+      notCollateral,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
     }),
@@ -115,7 +123,6 @@ const aaveClosed = (openedAt) =>
 
 // Morpho's wstETH / WETH market at its 94.5% LLTV.
 const MARKET = "0xc54d7acf14de29e0e5527cabd7a576506870346a78a11a6762e2cca66322ec41";
-const WSTETH = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0";
 function morphoView(o = {}) {
   return {
     positionId: `${MARKET}-0x0000000000000000000000000000000000000004`,
@@ -269,8 +276,111 @@ const sparkTrailing = sparkLives([
   sparkRow(2, false, T0 + 86400 * 2),
 ]);
 
+// The assets part from a card's heads: a side of two assets with a row
+// that belongs to it, a side of one with none.
+const partCard = {
+  surface: "detail",
+  heads: [
+    {
+      id: "collateral",
+      label: "Collateral",
+      value: "$37.2K",
+      total: { usd: 37200, info: { kind: "derived", summary: "Collateral. Sum.", via: "summed" } },
+      breakdown: { assets: [{ id: "a" }, { id: "b" }] },
+    },
+    { id: "debt", label: "Debt", value: "$12K", breakdown: { assets: [{ id: "c" }] } },
+  ],
+  panel: [[], [{ id: "not-collateral", label: "Supplied, not collateral", value: "$5,000" }]],
+};
+const partSlots = firstViewFromCard(partCard, {
+  hook: "probe",
+  noun: "Account",
+  heading: { protocol: { icon: "spark", text: "S", label: "S" }, market: null, id: null, menu: null },
+  glance: null,
+  headlines: ["collateral", "debt"],
+  figures: [],
+  besides: { collateral: ["not-collateral"] },
+  map: null,
+  foot: { readBlock: null, prices: { assets: [], subject: "Account" } },
+});
+const assetsParts = partSlots.headlines.map((x) =>
+  x.assetsPart
+    ? {
+        hook: x.hook,
+        label: x.assetsPart.label,
+        side: x.assetsPart.side,
+        count: x.assetsPart.count,
+        total: x.assetsPart.total?.usd ?? null,
+        breakdown: x.assetsPart.breakdown != null,
+        besides: x.assetsPart.besides.map((b) => [b.id, b.label, b.body]),
+      }
+    : { hook: x.hook, none: true },
+);
+
+// The parts through the Aave family's slots, from each card's own rows: a
+// probe draws the card's hook and keeps the overview's headlines.
+function familyParts(useCard, props) {
+  let slots = null;
+  const Probe = () => {
+    const card = useCard(props);
+    slots = aaveFamilyFirstViewSlots({
+      card,
+      words: aaveFamilyFirstViewWords("SparkLend", null),
+      hook: "probe",
+      noun: "Account",
+      protocol: { icon: "spark", name: "SparkLend" },
+      chain: null,
+      figures: [],
+      lives: null,
+      liquidated: false,
+      priceAssets: [],
+      menu: null,
+    });
+    return null;
+  };
+  renderToStaticMarkup(h(Probe));
+  return slots.headlines.map((x) =>
+    x.assetsPart
+      ? {
+          hook: x.hook,
+          count: x.assetsPart.count,
+          breakdown: x.assetsPart.breakdown != null,
+          lead: x.assetsPart.lead ? draw(h(React.Fragment, null, x.assetsPart.lead.value)).text : null,
+          besides: x.assetsPart.besides.map((b) => [b.id, draw(h(React.Fragment, null, b.body)).text]),
+        }
+      : { hook: x.hook, none: true },
+  );
+}
+const severalProps = {
+  v: sparkView({
+    supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 2), reserve("USDC", USDC, 6, 5000)],
+    priceByAddress: { [WETH]: 3000, [WSTETH]: 3600, [USDC]: 1, [DAI]: 1 },
+  }),
+  chain: sparkChain,
+  captions: RATE,
+  notCollateral: new Set([USDC]),
+  surface: "detail",
+  exports: null,
+};
+// One collateral and a supply that backs no borrowing.
+const oneCollProps = (extra) => ({
+  v: sparkView({
+    supplies: [reserve("WETH", WETH, 18, 1.5), reserve("USDC", USDC, 6, 5000)],
+    priceByAddress: { [WETH]: 3000, [USDC]: 1, [DAI]: 1 },
+    market: "core",
+  }),
+  notCollateral: new Set([USDC]),
+  surface: "detail",
+  exports: null,
+  ...extra,
+});
+
 process.stdout.write(
   JSON.stringify({
+    assetsParts,
+    sparkParts: familyParts(useSparkCardSlots, severalProps),
+    sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
+    aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
     sparkTrailing,
     makerLive: maker(makerView()),
     makerClosed: maker(
@@ -286,6 +396,33 @@ process.stdout.write(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
     ),
     sparkLive: spark(sparkView(), sparkChain),
+    // Two supplies back the debt and a third does not: the Collateral press
+    // opens both and the one that is not collateral under its own label.
+    sparkSeveral: spark(
+      sparkView({
+        supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 2), reserve("USDC", USDC, 6, 5000)],
+        priceByAddress: { [WETH]: 3000, [WSTETH]: 3600, [USDC]: 1, [DAI]: 1 },
+      }),
+      sparkChain,
+      null,
+      RATE,
+      new Set([USDC]),
+    ),
+    // A closed account that supplied two assets at its peak: their peaks open
+    // from the headline.
+    sparkClosedPeaks: spark(
+      sparkView({
+        status: "closed",
+        supplies: [],
+        borrows: [],
+        healthFactor: null,
+        chainHfStale: true,
+        peakSupplies: [reserve("WETH", WETH, 18, 12), reserve("wstETH", WSTETH, 18, 3)],
+        priceByAddress: { [WETH]: 3000, [WSTETH]: 3600, [DAI]: 1 },
+      }),
+      null,
+      [{ from: T0 - 86400 * 100, to: T0 }],
+    ),
     // The Pool read is out: the health factor waits, the glance dims.
     sparkReading: spark(sparkView({ chainHfStale: true, hfRead: "reading", healthFactor: null }), null),
     // No debt: the debt side and the debt's figures drop out.

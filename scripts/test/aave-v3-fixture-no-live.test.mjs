@@ -41,6 +41,22 @@ test("the position page fixture's map reads its roster from the file, never live
   assert.ok(Object.keys(read.roster.reserves).length > 0);
 });
 
+test("every position page fixture reads its map from a file or draws none", async () => {
+  for (const name of P.AAVE_V3_PAGE_FIXTURE_NAMES) {
+    assert.ok(P.aaveV3PageFixturePath(name, dev, cwd), `${name}: a page fixture file`);
+    const map = P.aaveV3PageMapFixture(name);
+    if (map == null) {
+      assert.equal(P.aaveV3FirstMapDrawn(name, true), false, `${name}: no map pair, no map strip`);
+      continue;
+    }
+    const { calls, live } = liveSpy();
+    const read = await F.readAaveV3FixtureOr(F.aaveV3FixturePath(map, dev, cwd), live);
+    assert.equal(calls.length, 0, `${name}: the map reads no live answer`);
+    assert.ok(read, `${name}: the map fixture reads`);
+  }
+  assert.equal(P.aaveV3FirstMapDrawn(null, false), true);
+});
+
 test("an unreadable fixture is null, never a live read", async () => {
   const { calls, live } = liveSpy();
   const read = await F.readAaveV3FixtureOr(`${cwd}scripts/fixtures/aave-v3-rail-map/no-such-file.json`, live);
