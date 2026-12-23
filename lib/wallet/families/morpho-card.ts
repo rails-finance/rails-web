@@ -22,16 +22,22 @@ export function storedMorphoCard(card: unknown): RawMorphoPositionRow {
     state_block: null,
     state_read_at: null,
     state_stale: null,
+    total_supply_assets: null,
+    total_supply_shares: null,
+    supply_state_stale: null,
   };
 }
 
-/** What a head read of the position states about its market's borrow side:
- *  the position's borrow shares and the market's totals, accrued to the
+/** What a head read of the position states about its shares: the borrow and
+ *  supply shares it holds and the market's totals on each side, accrued to the
  *  read's block (lib/sources/chain/morpho-position.ts). */
 export interface MorphoHeadTotals {
   borrowSharesRaw: string;
   totalBorrowAssetsRaw: string;
   totalBorrowSharesRaw: string;
+  supplySharesRaw?: string;
+  totalSupplyAssetsRaw?: string;
+  totalSupplySharesRaw?: string;
   blockNumber: number;
   /** The block's unix seconds. */
   timestamp: number;
@@ -67,6 +73,15 @@ export function morphoCardAtHead(stored: RawMorphoPositionRow, head: MorphoHeadT
     ...storedMorphoCard(stored),
     total_borrow_assets: head.totalBorrowAssetsRaw,
     total_borrow_shares: head.totalBorrowSharesRaw,
+    // The supply is the position's slot at the read, its events aside.
+    ...(head.supplySharesRaw != null
+      ? {
+          supply_shares_raw: head.supplySharesRaw,
+          total_supply_assets: head.totalSupplyAssetsRaw,
+          total_supply_shares: head.totalSupplySharesRaw,
+          supply_state_stale: false,
+        }
+      : {}),
     state_block: String(index.block),
     state_read_at: index.readAt,
     state_stale: false,

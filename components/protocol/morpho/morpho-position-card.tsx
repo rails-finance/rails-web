@@ -48,6 +48,7 @@ import {
   positionCollateralProv,
   positionBorrowedProv,
   morphoCurrentDebtProv,
+  morphoSupplyHeldProv,
   morphoPeakCollateralProv,
   morphoPeakBorrowedProv,
   morphoPeakOwedProv,
@@ -60,7 +61,12 @@ import { formatNumber, formatExact } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { CARD_VOCAB, notRecordedNote } from "@/lib/shared/card-vocab";
 import { pct } from "@/components/shared/ratio-bar";
-import type { MorphoCurrentDebt, MorphoListedRead, MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
+import type {
+  MorphoCurrentDebt,
+  MorphoListedRead,
+  MorphoPositionSummary,
+  MorphoSupplyHeld,
+} from "@/lib/sources/api/morpho-positions";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import type { ListedMorphoReceipts } from "@/lib/morpho/listed-card-provenance";
 import type { MorphoCoords } from "@/lib/morpho/event-provenance";
@@ -131,6 +137,8 @@ export interface MorphoPositionView {
   /** Current debt WITH accrued interest, from the live market index; null when
    *  the position has no open debt / index. */
   currentDebt: MorphoCurrentDebt | null;
+  /** What the position has lent to this market, where the row carries it. */
+  supply?: MorphoSupplyHeld;
   lltv: number;
   /** The market's borrow rate now (APR), from the live chain read; set on the
    *  detail page only. */
@@ -505,6 +513,24 @@ export function useMorphoCardSlots({
     ) : null;
     // An amount with no icon or USD line on the detail card: named (decision 0066 point 2).
     heads = [collateral, { id: "debt", label: CARD_VOCAB.debt, value: debtValue, tier: "amount" }];
+    // A row that holds a supply alone states it in their place, dated by the
+    // stored totals it is priced at.
+    if (!detail && !hasColl && !hasDebt && v.supply) {
+      const { amount, index } = v.supply;
+      heads = [
+        {
+          id: "supplied",
+          label: "Supplied",
+          tier: "amount",
+          value:
+            amount != null ? (
+              <Prov info={morphoSupplyHeldProv(v.loanSymbol, v.supply, coords)}>{loanFigure(amount)}</Prov>
+            ) : null,
+          unavailable: amount == null ? "market totals not read" : undefined,
+          sub: amount != null && index && !index.atHead ? `as of ${formatDate(index.readAt)}` : undefined,
+        },
+      ];
+    }
 
     // The risk headline, from the page's live read: the health factor as
     // Morpho's docs define it (collateral value × LLTV ÷ debt), with the LTV
@@ -724,6 +750,7 @@ export function viewFromSummary(s: MorphoPositionSummary): MorphoPositionView {
     peakBorrowed: s.peak.borrowed,
     borrowSharesRaw: s.borrowSharesRaw,
     currentDebt: s.currentDebt,
+    ...(s.supply ? { supply: s.supply } : {}),
     lltv: s.lltv,
     eventCount: s.activity.eventCount,
     txCount: s.activity.txCount,

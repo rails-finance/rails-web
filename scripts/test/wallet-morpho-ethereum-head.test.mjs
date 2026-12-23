@@ -268,6 +268,40 @@ test("a position owing a debt whose principal reads zero is still read", async (
   assert.equal(read.card.row.currentDebt.amount, debtAt("110000000000000", "100000000000000000"));
 });
 
+// Rails-server mig 554: a borrower who ended their borrowing and still supplies.
+const supplyOnly = { ...after532, coll_raw: "0", borr_raw: "0", bsh_raw: "0", supply_shares_raw: "1000000000000000" };
+const lenderHead = (over = {}) =>
+  live({
+    borrowSharesRaw: "0",
+    ltv: null,
+    healthy: null,
+    supplySharesRaw: "1000000000000000",
+    totalSupplyAssetsRaw: "4000000000",
+    totalSupplySharesRaw: "2000000000000000",
+    ...over,
+  });
+
+test("a row holding a supply alone states it at the head read, and no amount before it", async () => {
+  const { shaped, read } = await visit(supplyOnly, lenderHead());
+  assert.equal(shaped.card.row.supply.amount, null);
+  assert.equal(read.headRead, "read");
+  assert.equal(read.card.row.supply.amount, 1999.999999);
+  assert.equal(read.card.row.supply.index.block, HEAD_BLOCK);
+  assert.equal(read.card.row.supply.index.atHead, true);
+  // A deposit since the last refresh is in the slot.
+  const more = await visit(supplyOnly, lenderHead({ supplySharesRaw: "2000000000000000" }));
+  assert.equal(more.read.card.row.supply.amount, 3999.999999);
+});
+
+test("a supply the chain finds withdrawn, or a failed read, leaves the row unread at head", async () => {
+  for (const head of [lenderHead({ supplySharesRaw: "0" }), lenderHead({ chainStale: true })]) {
+    const { read } = await visit(supplyOnly, head);
+    assert.equal(read.headRead, "failed");
+    assert.equal(read.card.row.supply.amount, null);
+    assert.equal(unreadAtHead(read), true);
+  }
+});
+
 test("storedMorphoCard leaves out the totals and the state stamp; morphoCardAtHead sets the head read's", () => {
   const s = storedMorphoCard(before532);
   for (const k of ["total_borrow_assets", "total_borrow_shares", "state_block", "state_read_at", "state_stale"])

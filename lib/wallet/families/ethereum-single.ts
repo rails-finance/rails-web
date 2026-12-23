@@ -44,7 +44,7 @@ import { shutDownTrove } from "@/lib/wallet/trove-shutdown";
 import type { TroveSummary } from "@/types/api/trove";
 import type { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import { morphoHasDebt } from "@/lib/morpho/position-legs";
+import { morphoHasCollateralRaw, morphoHasDebt, morphoHasSupply } from "@/lib/morpho/position-legs";
 import { morphoApy } from "@/lib/morpho/terms";
 import { morphoCardAtHead, storedMorphoCard } from "./morpho-card";
 import { apiHop, createLimiter, inChain } from "@/lib/wallet/api-hop";
@@ -180,6 +180,15 @@ export const morphoEthereum: FamilyModule = {
       // A row stored owing nothing that the chain finds owing is behind the
       // chain: its card states no debt, so it is not a head read.
       if (!morphoHasDebt(s.borrowSharesRaw) && morphoHasDebt(live.borrowSharesRaw)) return { ...p, headRead: "failed" };
+      // So is a row stored holding a supply alone that the chain finds withdrawn.
+      if (
+        s.supply &&
+        !morphoHasDebt(s.borrowSharesRaw) &&
+        !morphoHasCollateralRaw(s.collateral.amountRaw) &&
+        live.supplySharesRaw != null &&
+        !morphoHasSupply(live.supplySharesRaw)
+      )
+        return { ...p, headRead: "failed" };
       const stored = storedById.get(p.positionId);
       const card = stored != null ? morphoCardAtHead(storedMorphoCard(stored), live) : null;
       if (card) atHead.set(p.positionId, card);
