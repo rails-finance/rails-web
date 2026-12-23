@@ -4,6 +4,8 @@
 // from the page's rows, so it needs the whole history (a windowed page carries
 // no loan numbers and yields none).
 
+import { fxLiquidationMoved } from "@/lib/fx/row-figures";
+import type { FxPositionStatus } from "@/lib/sources/api/fx-positions";
 import type { BaseActivityEvent, FxContext } from "@/lib/shared/types/event-shape";
 
 export interface FxLoan {
@@ -15,6 +17,9 @@ export interface FxLoan {
   /** fxUSD borrowed and repaid on this loan's own rows. */
   borrowed: number;
   repaid: number;
+  /** The liquidations on it that took something or repaid debt, and the last one's time. */
+  liquidations: number;
+  liquidatedAt: number | null;
 }
 
 export function fxLoans(events: Array<BaseActivityEvent & { context: { data: FxContext } }>): FxLoan[] {
@@ -24,8 +29,23 @@ export function fxLoans(events: Array<BaseActivityEvent & { context: { data: FxC
     if (d.loanNumber == null) continue;
     let loan = loans.find((l) => l.number === d.loanNumber);
     if (!loan) {
-      loan = { number: d.loanNumber, openedAt: e.timestamp, closedAt: null, ending: null, borrowed: 0, repaid: 0 };
+      loan = {
+        number: d.loanNumber,
+        openedAt: e.timestamp,
+        closedAt: null,
+        ending: null,
+        borrowed: 0,
+        repaid: 0,
+        liquidations: 0,
+        liquidatedAt: null,
+      };
       loans.push(loan);
+    }
+    // A keeper's call on an emptied position changes nothing.
+    if (loan.closedAt != null) continue;
+    if (fxLiquidationMoved(d)) {
+      loan.liquidations += 1;
+      loan.liquidatedAt = e.timestamp;
     }
     if (d.eventType === "operate") {
       const debt = Number(d.debtDelta) || 0;
@@ -39,3 +59,30 @@ export function fxLoans(events: Array<BaseActivityEvent & { context: { data: FxC
   }
   return loans.sort((a, b) => a.number - b.number);
 }
+
+/** The liquidations of the NFT's last loan, and those of the loans before it. */
+export interface FxLastLoan {
+  liquidations: number;
+  before: { liquidations: number; last: number } | null;
+}
+
+/** The last loan, where the rows know it: null on a windowed page, with no
+ *  rows, and where the pool holds an open position whose reopening is not
+ *  indexed yet. A closed position reads Liquidated where its last loan holds a
+ *  liquidation (rails-ops reference/events-and-liquidations-across-protocols.md). */
+export function fxLastLoan(loans: readonly FxLoan[], status: FxPositionStatus): FxLastLoan | null {
+  const last = loans.at(-1);
+  if (!last || (status === "open" && last.closedAt != null)) return null;
+  const before = loans.slice(0, -1).filter((l) => l.liquidations > 0);
+  return {
+    liquidations: last.liquidations,
+    before: before.length
+      ? { liquidations: before.reduce((n, l) => n + l.liquidations, 0), last: before.at(-1)!.liquidatedAt! }
+      : null,
+  };
+}
+
+/** Whether a closed position reads Liquidated: by its last loan where that is
+ *  known, else by whether it was ever liquidated. */
+export const fxEndedLiquidated = (v: { everLiquidated: boolean; lastLoan?: FxLastLoan | null }): boolean =>
+  v.lastLoan ? v.lastLoan.liquidations > 0 : v.everLiquidated;

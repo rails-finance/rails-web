@@ -29,6 +29,8 @@ import { Prov } from "@/components/shared/provenance";
 import { useFxPoolTerms, useFxPricesAt } from "@/lib/fx/use-event-state";
 import { formatNumber } from "@/lib/utils/format";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
+import { formatDate } from "@/lib/date";
+import { fxEndedLiquidated } from "@/lib/fx/loans";
 import { FX_LIQUIDATION_RULE } from "@/lib/fx/row-figures";
 import { fxBountyWords, fxPastLineWords } from "@/lib/fx/statement-words";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
@@ -128,19 +130,23 @@ export function FxPositionExplanation({
   const pending = v.settled.debts == null;
   const implied = v.impliedDebt.amount;
 
+  // The last loan's liquidations where the rows know it, else the whole record's.
+  const liquidations = v.lastLoan?.liquidations ?? v.liquidationCount;
+  const earlier = v.lastLoan?.before ?? null;
+
   const bullets: React.ReactNode[] = [];
   let lead: React.ReactNode;
 
   if (isClosed) {
     // ── the closed mood: the settled read carries zeros on both sides ───────
-    // The outcome pill's claim (liquidated when the position was ever
-    // liquidated, closed otherwise) is narrated here; the reconciliation
+    // The outcome pill's claim (liquidated when its last loan was, closed
+    // otherwise) is narrated here; the reconciliation
     // footnote's figures get their story — on a liquidated position the gap
     // IS the crash: socialized clears and the final bad-debt write-off.
-    lead = v.everLiquidated ? (
+    lead = fxEndedLiquidated(v) ? (
       <>
-        This position is closed after <H>{v.liquidationCount}</H> liquidation
-        {v.liquidationCount === 1 ? "" : "s"} . The pool&rsquo;s figures stand at zero collateral and zero fxUSD debt.
+        This position is closed after <H>{liquidations}</H> liquidation
+        {liquidations === 1 ? "" : "s"}. The pool&rsquo;s figures stand at zero collateral and zero fxUSD debt.
       </>
     ) : (
       <>This position is closed. The pool&rsquo;s figures stand at zero collateral and zero fxUSD debt.</>
@@ -476,11 +482,26 @@ export function FxPositionExplanation({
     );
   }
 
-  if (v.liquidationCount > 0 && !isClosed) {
+  if (liquidations > 0 && !isClosed) {
     bullets.push(
       <span key="liq">
-        The position has been liquidated <H>{v.liquidationCount}</H> time{v.liquidationCount === 1 ? "" : "s"} and
-        remains open. {FX_LIQUIDATION_RULE}
+        The position has been liquidated <H>{liquidations}</H> time{liquidations === 1 ? "" : "s"} and remains open.{" "}
+        {FX_LIQUIDATION_RULE}
+      </span>,
+    );
+  }
+  if (earlier) {
+    bullets.push(
+      <span key="liq-earlier">
+        An earlier loan on this NFT was liquidated{" "}
+        {earlier.liquidations === 1 ? (
+          <>on {formatDate(earlier.last)}</>
+        ) : (
+          <>
+            <H>{earlier.liquidations}</H> times, last on {formatDate(earlier.last)}
+          </>
+        )}
+        . The position was later emptied and funded again.
       </span>,
     );
   }

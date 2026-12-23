@@ -487,7 +487,8 @@ export function buildFxTimeline(resp: RawFxTimelineResponse): FxTimelineResult {
       if (loan > 1) d.reopens = true;
     }
     if (loan > 0) d.loanNumber = loan;
-    emptied = d.emptiesPosition === true;
+    // A liquidation cannot fund an emptied position.
+    emptied = d.emptiesPosition === true || (emptied && d.eventType === "liquidation");
   }
 
   return { position, events, totalEvents: resp.totalEvents ?? events.length };
