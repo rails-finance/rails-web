@@ -32,7 +32,7 @@ test("the Trove page loads its map in the first view only, from the holder", () 
     "utf8",
   );
   assert.match(page, /detail \|\| !maps \|\| !tail\.trove \? undefined : loadLiquityTroveOne\(holder/);
-  assert.match(page, /const maps = positionMapsShown\(\);/);
+  assert.match(page, /const maps = positionMapsShown\("liquity-v2"\);/);
   assert.match(page, /const holder = troveHolder\(tail\.trove\)\.address;/);
   assert.doesNotMatch(page, /owner \?\? tail\.trove\?\.lastOwner/);
 });

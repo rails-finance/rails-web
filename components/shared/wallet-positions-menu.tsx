@@ -56,6 +56,7 @@ import {
   type WalletCountsPosition,
 } from "@/lib/wallet/summary-counts";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { fullMapShown } from "@/lib/shared/position-maps";
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
@@ -277,7 +278,7 @@ export function useWalletTrail({
   );
   // The summary read has answered (or failed): the placeholder goes.
   const settled = handed || !valid || read != null;
-  const map = trail?.map ?? null;
+  const map = trail?.map && fullMapShown(trail.map.family) ? trail.map : null;
   const mapIsPage = map != null && rowIsPage(map.href, pathname, search);
   const derived = useMemo(() => {
     if (!source) return null;

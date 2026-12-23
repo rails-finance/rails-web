@@ -72,6 +72,7 @@ import {
   lidoLendPositionHref,
 } from "../../lib/lido-lend/deployment";
 import { RAIL_SHAPE_FIXTURES } from "../../lib/shared/rail-map/shapes/fixtures";
+import { fullMapExit } from "../../lib/shared/position-maps";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pausedReason, shownRoute } from "./lib/shown-chains.mjs";
@@ -157,7 +158,7 @@ function lidoPages(name: string): FixturePage[] {
 
 const MADE_UP = "0x9630000000000000000000000000000000000001";
 
-const pages: FixturePage[] = [
+const listed: FixturePage[] = [
   ...[...AAVE_V3_FIXTURE_NAMES].flatMap((n) => [
     { family: "aave-v3", url: `/ethereum/aave-v3/map?fixture=${n}` },
     {
@@ -244,6 +245,9 @@ const pages: FixturePage[] = [
       ]
     : []),
 ];
+
+// A held full-screen map redirects (lib/shared/position-maps.ts): its page reads nothing to check.
+const pages = listed.filter((p) => fullMapExit(p.url.split("?")[0]) == null);
 
 /** Each family's line saying the page's data is a fixture's. */
 const FIXTURE_MARK = [
