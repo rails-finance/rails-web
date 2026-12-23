@@ -193,6 +193,8 @@ function deployedAt(): string {
 }
 
 const nextConfig: NextConfig = {
+  // The dev badge covers the first tab of a position page's bottom sheet.
+  devIndicators: false,
   env: { RAILS_DEPLOYED_AT: deployedAt() },
   // `next dev` would otherwise write an AGENTS.md into the repo; this repo
   // keeps only CLAUDE.md and README.md as prose (rails-ops decision 0004).
