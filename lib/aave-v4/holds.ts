@@ -7,9 +7,9 @@ import { holdsNothingOnChain, type AaveV4SpokePositionChainResponse } from "@/li
 import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 /** Whether the position holds or owes anything: by the spoke's read, else by
- *  its shares after its last event, a trace left out, else by that event's snapshot of the
- *  spoke, else as the card has it. A price never decides it. `events`: the
- *  position's, oldest first. */
+ *  its shares after its last event, a trace left out, else by that event's
+ *  snapshot of the spoke, else as the card has it. A price never decides it.
+ *  `events`: the position's, oldest first. */
 export function aaveV4Holds(
   spoke: Pick<AaveSpokeCardInfo, "isClosed" | "lastLife" | "totalDebtUsd">,
   chain: AaveV4SpokePositionChainResponse | null,
