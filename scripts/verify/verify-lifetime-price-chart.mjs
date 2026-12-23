@@ -1701,6 +1701,8 @@ async function checkRatio(page, tag, pg) {
   const placed = !(pane && r.paneDrop) || paneDrop != null;
   // A closed Alchemist position's LTV row reads "—".
   const open = head != null && (!r.headRow || /%/.test(head));
+  if (open && !placed)
+    console.log(`SKIP  ${tag}: no drop to liquidation stated (${fall ?? "none"}), threshold and drop not checked`);
   if (open && pane && r.paneHealth) {
     // The overview states the health factor, the line over the ratio, and
     // names the line in its glance's tip.

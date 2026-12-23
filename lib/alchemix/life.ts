@@ -82,7 +82,9 @@ function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
   }
   // A redemption or a batch liquidation names no position in its log. A block
   // that emptied this one with no event of its own is the redemption's, unless
-  // a batch liquidation stands in it or since the reading before.
+  // a batch liquidation stands in it or since the reading before. That log
+  // names none of the positions it took, so one that took others alone still
+  // makes such an end a liquidation.
   let batch = false;
   out.forEach((b, i) => {
     const before = out[i - 1];
