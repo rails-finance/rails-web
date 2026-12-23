@@ -27,7 +27,12 @@ import { useLlamalendHeadSpec } from "./llamalend-event-header";
 import { LLAMALEND_HEADS, useLlamalendOpened } from "./llamalend-cells";
 import { LlamalendEventExplainer, llamalendLearnMoreContent } from "./llamalend-event-explainer";
 import { LearnMore } from "@/components/shared/learn-more-modal";
-import type { LlamalendLoanMark, LlamalendNextRow, LlamalendPreviousStated } from "@/lib/llamalend/event-figures";
+import {
+  convertedTakenOf,
+  type LlamalendLoanMark,
+  type LlamalendNextRow,
+  type LlamalendPreviousStated,
+} from "@/lib/llamalend/event-figures";
 
 export interface LlamalendEventCardProps {
   event: BaseActivityEvent & { context: { protocol: "llamalend"; data: LlamalendContext } };
@@ -110,7 +115,7 @@ export function LlamalendEventCard({
   // A third party's liquidation: the warning node's flank carries the legs,
   // the collateral taken below the converted borrowed token and the debt
   // cleared.
-  const convTaken = Number(ctx.convertedTaken ?? "0") || 0;
+  const convTaken = convertedTakenOf(ctx);
   const warningLegs: SpineWarningLeg[] = [];
   if (isBorrowerLoss) {
     if (coll !== 0)

@@ -4,6 +4,7 @@
 
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
+import { llamalendConverted } from "./held-usd";
 
 /** A collateral amount at the grid's precision: two significant digits under
  *  0.01, five places under 1, four above. */
@@ -45,6 +46,14 @@ export function fmtPrice(n: number): string {
 
 const n = (raw: string | null | undefined, decimals: number): number | null =>
   raw == null ? null : Number(raw) / 10 ** decimals;
+
+/** What the AMM held converted: a dust balance is nothing. */
+const sold = (raw: string | null | undefined, decimals: number): number | null =>
+  raw == null ? null : llamalendConverted(n(raw, decimals));
+
+/** The converted token a liquidation's log states it took, dust as nothing. */
+export const convertedTakenOf = (ctx: LlamalendContext): number =>
+  llamalendConverted(Math.abs(Number(ctx.convertedTaken ?? 0)));
 
 export interface LlamalendEventFigures {
   /** The position had a loan at block − 1. */
@@ -88,8 +97,8 @@ export function llamalendEventFigures(ctx: LlamalendContext, s: LlamalendEventSt
     hasLoan: a.hasLoan,
     collBefore: b.hasLoan ? n(b.collateralRaw, cd) : 0,
     collAfter: a.hasLoan ? n(a.collateralRaw, cd) : 0,
-    convBefore: b.hasLoan ? n(b.convertedRaw, bd) : 0,
-    convAfter: a.hasLoan ? n(a.convertedRaw, bd) : 0,
+    convBefore: b.hasLoan ? sold(b.convertedRaw, bd) : 0,
+    convAfter: a.hasLoan ? sold(a.convertedRaw, bd) : 0,
     debtBefore: b.hasLoan ? n(b.debtRaw, bd) : 0,
     debtAfter: a.hasLoan ? n(a.debtRaw, bd) : 0,
     healthBefore: b.hasLoan ? n(b.healthRaw, 18) : null,

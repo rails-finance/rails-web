@@ -399,11 +399,19 @@ for (const [name, path, ready] of [
 ]) {
   const { ctx, page, errors } = await open(390, path, { touch: true });
   check(`390 ${name} reports no hover`, await page.evaluate(() => !matchMedia("(hover: hover)").matches));
-  await page
+  const drawn = await page
     .locator(ready)
     .first()
     .waitFor({ timeout: 120000 })
-    .catch(() => {});
+    .then(() => true)
+    .catch(() => false);
+  // Off a preview and `next dev` the page ignores `?view=first`
+  // (lib/shared/position-maps.ts), so there is no first view to measure.
+  if (!drawn && path === TROVE_FIRST) {
+    console.log(`SKIP  3b, 3c. ${name}: not drawn; this deployment opens the full page on ?view=first`);
+    await ctx.close();
+    continue;
+  }
   // 3a dropped: it read the card rows' chevrons on touch ([data-card-row]
   // [data-disc-chev]); 322/330 retired the row toggles.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

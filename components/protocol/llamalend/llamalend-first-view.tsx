@@ -188,7 +188,7 @@ function closedFigures(
   const P = LLAMALEND_LIFE_PROV;
   const taken = [
     { n: life.seized, sym: v.collateralSymbol },
-    { n: life.convertedTaken, sym: v.borrowedSymbol },
+    { n: llamalendConverted(life.convertedTaken), sym: v.borrowedSymbol },
   ].filter((t) => t.n > 0);
   return [
     openForFigure([life], {

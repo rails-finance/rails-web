@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { LlamalendFlowFacts } from "@/lib/llamalend/flows";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import { formatNumber } from "@/lib/utils/format";
 import type { LlamalendFactoryKind } from "@/lib/llamalend/asset-catalog";
 import { ExplainBullet, ExplainGroup, ExplainMore } from "@/components/shared/explain-groups";
@@ -92,7 +93,7 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: L
               : seized collateral and cleared debt
             </ExplainBullet>
           )}
-          {facts.convertedTaken > 0 && (
+          {llamalendConverted(facts.convertedTaken) > 0 && (
             <ExplainBullet>
               Liquidations also took {formatNumber(facts.convertedTaken)} {debtSymbol} the AMM held
             </ExplainBullet>

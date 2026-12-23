@@ -29,6 +29,7 @@ import {
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import {
+  convertedTakenOf,
   fmtBandPrice,
   fmtColl,
   fmtHealth,
@@ -255,7 +256,7 @@ export function llamalendSheet({
     });
   }
   // The borrowed token the AMM held, where the transaction moved it.
-  const convTaken = isLiq && ctx.convertedTaken != null ? Math.abs(Number(ctx.convertedTaken)) : 0;
+  const convTaken = isLiq ? convertedTakenOf(ctx) : 0;
   const convMove = convTaken > 0 ? -convTaken : convAfter - convBefore;
   if (Math.abs(convMove) > Math.max(convBefore, convAfter, 1) * DUST) {
     collRows.push({

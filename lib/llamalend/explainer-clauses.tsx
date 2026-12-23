@@ -60,6 +60,7 @@ import {
 } from "@/lib/llamalend/event-provenance";
 import { exactAbs, formatNumber } from "@/lib/utils/format";
 import {
+  convertedTakenOf,
   fmtColl,
   fmtHealth,
   fmtPrice,
@@ -333,7 +334,8 @@ function liquidationSlots(
   const isSelf = ctx.role === "self" || !!ctx.selfLiquidation;
   const collMoved = present(ctx.collateralDelta);
   const debtMoved = present(ctx.debtDelta);
-  const conv = present(ctx.convertedTaken) ? fmtAbs(ctx.convertedTaken) : null;
+  const taken = convertedTakenOf(ctx);
+  const conv = taken > 0 ? formatNumber(taken) : null;
 
   // The liquidation figures re-key onto liquidationProv (the header's primary
   // for a Liquidate row), not the operate delta provs.
@@ -386,7 +388,7 @@ function liquidationSlots(
             The settlement drew on the {conv} {debtSym} the AMM had already converted, topped up to clear the rest.
           </>,
         )
-      : clause(<>The debt settled partly from the {debtSym} the AMM had already converted.</>);
+      : null;
     return {
       happened: [clause(happened)],
       changed: [changed],
@@ -482,7 +484,7 @@ function liquidationSlots(
   // Controller _liquidate: the converted token goes toward the debt, the
   // liquidator pays any rest and receives the collateral, and converted token
   // above the debt; nothing goes back to the owner.
-  const convN = Math.abs(Number(ctx.convertedTaken ?? 0));
+  const convN = taken;
   const debtN = Math.abs(Number(ctx.debtDelta ?? 0));
   const collN = Math.abs(Number(ctx.collateralDelta ?? 0));
   const split: ReactNode =
