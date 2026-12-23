@@ -25,14 +25,14 @@
 // in from and back out to account 0. Both sides are real, chain-observed
 // figures, never guessed.
 //
-// Repointed for ui-jobs 432: the legs are found among the "Traded" rows (0045)
-// and the explanation read on the opened card's tab (0044).
+// The legs are found among the "Traded" rows (0045) and the explanation is read
+// in the pane's Explanation tab.
 //
 // Run with the dev server up: BASE=http://localhost:3711 node scripts/verify/verify-dolomite-trade-sides.mjs
 
 import { axisOptions, openAxis } from "./lib/timeline-pills.mjs";
 import { chromium } from "playwright";
-import { showCardTab } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3711";
 const OWNER = "0x52256ef863a713ef349ae6e97a7e8f35785145de";
@@ -99,22 +99,21 @@ check(
 // ── §2 the rendered explainer prose ─────────────────────────────────────────
 const browser = await chromium.launch();
 const page = await browser.newPage();
+await ungroupBesidePane(page);
 const pageErrors = [];
 page.on("pageerror", (e) => pageErrors.push(String(e)));
 
-await page.goto(`${BASE}/dolomite/${OWNER}/${NUM}`, { waitUntil: "networkidle", timeout: 60000 });
+await page.goto(`${BASE}/ethereum/dolomite/${OWNER}/${NUM}`, { waitUntil: "networkidle", timeout: 60000 });
 await page.waitForTimeout(1000);
 
 // Both legs head "Traded" since decision 0045 (ui-jobs 367), so each is read by
-// its position among the "Traded" rows; the Explanation is the opened card's
-// default tab since decision 0044 (ui-jobs 370).
+// its position among the "Traded" rows, its explanation in the pane's tab.
 async function explainerTextFor(nth) {
-  const card = page.locator('[data-skel-section="detail-event"]').filter({ hasText: "Traded" }).nth(nth);
-  if ((await card.count()) === 0) return null;
-  await card.locator('.group\\/evt[role="button"], [role="button"].group\\/evt').first().click();
-  await page.waitForTimeout(300);
-  await showCardTab(card, "explanation");
-  return card.textContent();
+  const row = page.locator("[data-event-id]").filter({ hasText: "Traded" }).nth(nth);
+  if ((await row.count()) === 0) return null;
+  const id = await row.getAttribute("data-event-id");
+  if (!(await selectRow(page, id)) || !(await openPaneTab(page, "explanation"))) return null;
+  return paneBody(page, "explanation", id).textContent();
 }
 
 const tradeTexts = [await explainerTextFor(0), await explainerTextFor(1)];

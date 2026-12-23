@@ -6,7 +6,7 @@
 // earns, and an asset with no price. The words are
 // content/compound-v2/event-prose.yaml's `position_words`.
 
-import { CompoundNoticeBody, type CompoundSentence } from "@/components/protocol/compound/compound-notice-body";
+import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
 import type { CompoundV2PositionView } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
 import { TipLabel } from "@/components/shared/tip-label";
@@ -23,14 +23,14 @@ import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
  *  account's health. The shortfall's sentence names the deprecated borrows
  *  where it is said; a close factor or an incentive of 0 is a read that did
  *  not answer, and states nothing. */
-export function compoundV2PastLine(chain: CompoundV2ChainResponse): CompoundSentence[] {
+export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSentence[] {
   const borrowed = chain.markets.filter((m) => m.borrowUnderlying > 0);
   if (borrowed.length === 0) return [];
   const deprecated = borrowed.filter((m) => isCompoundV2Deprecated(m.market));
   const deprecated_syms = <TipLabel text={listWords(deprecated.map((m) => m.symbol))} tip={DEPRECATED_TIP} />;
   const shortfall = chain.shortfallUsd > 0;
   const statesNext = shortfall && chain.closeFactor > 0 && chain.liquidationIncentive > 1;
-  const out: CompoundSentence[] = shortfall
+  const out: NoticeSentence[] = shortfall
     ? [{ id: "shortfall", node: positionNodes("shortfall", { shortfall: formatUsd(chain.shortfallUsd) }) }]
     : [];
   if (statesNext) {
@@ -77,7 +77,7 @@ export function compoundV2PastLine(chain: CompoundV2ChainResponse): CompoundSent
 
 /** The sentences on what the account supplies: whether it backs a debt, and
  *  what it earns. */
-function supplyLines(chain: CompoundV2ChainResponse): CompoundSentence[] {
+function supplyLines(chain: CompoundV2ChainResponse): NoticeSentence[] {
   const supplied = chain.markets.filter((m) => m.supplyUnderlying > 0);
   if (supplied.length === 0) return [];
   const owes = chain.markets.some((m) => m.borrowUnderlying > 0);
@@ -85,7 +85,7 @@ function supplyLines(chain: CompoundV2ChainResponse): CompoundSentence[] {
   const backing = supplied.filter((m) => m.entered && !m.collateralDisabled);
   const disabled = supplied.filter((m) => m.entered && m.collateralDisabled);
   const unentered = supplied.filter((m) => !m.entered);
-  const out: CompoundSentence[] = [];
+  const out: NoticeSentence[] = [];
   if (!owes && unentered.length === supplied.length)
     out.push({ id: "supply-only", node: positionNodes("supply_only") });
   else {
@@ -127,7 +127,7 @@ export function CompoundV2AccountNotice({ view, live }: { view: CompoundV2Positi
     }),
   ].map((r) => r.symbol);
   const syms = listWords([...new Set(unpriced)]);
-  const lines: CompoundSentence[] = [
+  const lines: NoticeSentence[] = [
     ...(failed ? [{ id: "unread", node: positionNodes("unread") }] : []),
     ...(failed && view.borrows.length > 0 ? [{ id: "unread-debt", node: positionNodes("unread_debt") }] : []),
     ...(chain ? supplyLines(chain) : []),
@@ -143,5 +143,5 @@ export function CompoundV2AccountNotice({ view, live }: { view: CompoundV2Positi
         ]
       : []),
   ];
-  return <CompoundNoticeBody caution={chain ? compoundV2PastLine(chain) : []} lines={lines} />;
+  return <PositionNotice caution={chain ? compoundV2PastLine(chain) : []} lines={lines} />;
 }

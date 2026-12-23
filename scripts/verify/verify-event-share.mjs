@@ -9,8 +9,8 @@
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
 //      menu's "Copy link to event page"; on Liquity V1 and V2, Ebisu,
-//      Asymmetry, Aave V3, SparkLend, Compound V2 and V3, whose rows have no menu, the pane's
-//      foot, "Open event page" for the row selected); the
+//      Asymmetry, Aave V3, SparkLend, Compound V2 and V3, LlamaLend and Dolomite, whose
+//      rows have no menu, the pane's foot, "Open event page" for the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
@@ -23,8 +23,8 @@
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
 //      its detail open, and `at` gone from `location.search`. On Liquity V1
-//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Compound V2 and V3 the row is the one
-//      selected and its explanation stands in the pane.
+//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Compound V2 and V3, LlamaLend and
+//      Dolomite the row is the one selected and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
 //   6. Check 2 still holds at 390px width.
@@ -577,6 +577,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0xe670…7273",
       path: "/ethereum/dolomite/0xe6705fccaf951870ef24463c88a81f31610efba4/53264333596970428064010753932179380014364720754547549633613121572245119207273",
+      pane: true,
       // 9 Aug 2026, a Repay (a deposit of the owed asset).
       event: "deposit:7a188131629ca1733dfe5b2068842a9ee5df52eca7b522f905352f42c96bf7f6:8:self",
       second: "withdraw:c635006b74581a9f7a1f85880578a63dbe9e437a720e4eec6b73793e52db8ee5:6:self",
@@ -2254,6 +2255,7 @@ await verifySheet("fx");
 await verifyFamily("dolomite", {
   listingPath: "/ethereum/dolomite",
   rowHrefRe: /^\/ethereum\/dolomite\/0x[0-9a-fA-F]{40}\//,
+  linkFrom: "pane",
 });
 await verifySheet("dolomite");
 await verifyFamily("llamalend", {
@@ -2272,10 +2274,8 @@ async function closedSubject(name, apiPath, toHref) {
   const row = (body?.data ?? []).find((r) => r.status === "closed" && (r.eventCount ?? 0) > 0);
   return row ? toHref(row) : null;
 }
-// A closed Dolomite account has no Explanation of its own to narrate; the card
-// still receives one (narrating nothing) so the copy-view link draws. Both
-// families are pinned to a closed account, so the listing's open rows cannot
-// stand in for it.
+// Both families are pinned to a closed account, so the listing's open rows
+// cannot stand in for it.
 const dolomiteClosed = await closedSubject(
   "dolomite-closed",
   "/api/dolomite/positions",
@@ -2283,6 +2283,7 @@ const dolomiteClosed = await closedSubject(
 );
 await verifyFamily("dolomite-closed", {
   subjectHref: dolomiteClosed,
+  linkFrom: "pane",
   skip: dolomiteClosed ? undefined : "no closed account answered /api/dolomite/positions?status=closed",
 });
 const llamalendClosed = await closedSubject(

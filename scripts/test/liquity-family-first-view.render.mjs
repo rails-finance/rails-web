@@ -240,7 +240,7 @@ const text = (el) =>
     .trim();
 const markup = (el) => renderToStaticMarkup(el);
 
-function fork(protocol, s, live, history = null) {
+function fork(protocol, s, live, history = null, more = {}) {
   const v = viewFromForkSummary(protocol, summary(s));
   const c = live ? chain(protocol, v.collateralType, live) : null;
   const el = h(LiquityForkFirstView, {
@@ -252,6 +252,7 @@ function fork(protocol, s, live, history = null) {
     readBlock: c?.blockNumber ?? null,
     menu: null,
     flowEvents: history ? liquityForkFlowEvents(history, IS[protocol]) : null,
+    ...more,
   });
   return { text: text(el), html: markup(el) };
 }
@@ -317,10 +318,29 @@ function v1(o, endedBy, history = null, live = null, more = {}) {
   return { text: text(el), html: markup(el) };
 }
 
+const UNPRICED = { priceUsd: null, collateralUsd: null, collateralRatio: null };
+
 process.stdout.write(
   JSON.stringify({
     // Asymmetry's tBTC branch at 18 decimals, read live.
     asymmetryLive: fork("asymmetry", { collateralType: "tBTC" }, 18, ASYM_LIFE),
+    // The live read still out, with the listing's price and without one; then
+    // the read ended with no answer.
+    asymmetryWaiting: fork("asymmetry", { collateralType: "tBTC" }, 0, null, { livePending: true }),
+    asymmetryWaitingUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0, null, {
+      livePending: true,
+    }),
+    asymmetryFailedUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0),
+    asymmetryNoDebt: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED, debt: 0 }, 0),
+    // Read live, its branch's price missing and not.
+    v1Waiting: v1({}, null, null, null, { riskPending: true }),
+    v1Unpriced: v1({}, null, null, V1_CHAIN, { priceUsd: null }),
+    ebisuFailedUnpriced: fork("ebisu", UNPRICED, 0),
+    // The live read answered, its branch's price missing.
+    asymmetryUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 18, null, {
+      live: { ...liveFromForkChain(chain("asymmetry", "tBTC", 18)), priceUsd: null, icrPct: null },
+    }),
+    ebisuWaiting: fork("ebisu", {}, 0, null, { livePending: true }),
     // Every Ebisu branch is shut down (lib/ebisu/asset-catalog.ts).
     ebisuShut: fork("ebisu", {}, 8),
     basedollarUnread: fork(

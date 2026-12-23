@@ -198,8 +198,8 @@ const NOTICE = () =>
       { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
     ),
   ));
-const said = (html) => [...html.matchAll(/data-compound-notice="([a-z-]+)"/g)].map((m) => m[1]);
-const caution = (html) => (html.match(/<p>/g) ?? []).length;
+const said = (html) => [...html.matchAll(/data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
+const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 
 test("the notice says nothing over a read still out or a closed account", () => {
   for (const name of ["waiting", "closed"]) assert.equal(NOTICE()[name], "", name);
@@ -207,7 +207,7 @@ test("the notice says nothing over a read still out or a closed account", () => 
 
 test("a healthy borrower reads what the supplies count for and earn, and no warning", () => {
   assert.deepEqual(said(NOTICE().healthy), ["entered", "earns"]);
-  assert.doesNotMatch(NOTICE().healthy, /data-compound-past-line/);
+  assert.doesNotMatch(NOTICE().healthy, /data-notice-caution/);
 });
 
 test("the notice names a failed or stale read, and says what the debts then stand at", () => {
@@ -236,15 +236,15 @@ test("the notice names each asset with no price once", () => {
 
 test("an account in shortfall is warned with its size, who may repay and the pause Rails does not read", () => {
   const { past } = NOTICE();
-  assert.match(past, /data-compound-past-line/);
-  assert.equal(caution(past), 3);
+  assert.match(past, /data-notice-caution/);
+  assert.deepEqual(warned(past), ["shortfall", "next", "pause"]);
   assert.match(past, /\$1,234/);
   assert.match(past, /50%/);
   assert.match(past, /8%/);
 });
 
 test("a borrow in a deprecated market is warned of at any health", () => {
-  assert.equal(caution(NOTICE().deprecated), 1);
+  assert.deepEqual(warned(NOTICE().deprecated), ["deprecated"]);
   assert.match(NOTICE().deprecated, /USDT/);
   assert.match(NOTICE().deprecated, /liquidated in full at any time/);
 });

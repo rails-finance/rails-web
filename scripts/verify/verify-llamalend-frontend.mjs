@@ -61,8 +61,8 @@ const figureText = (pg, label) =>
   pg.$eval(`[data-first-view-figure="${label}"] > :last-child`, (el) => el.textContent ?? "").catch(() => "");
 /** The notice's sentences, by id. */
 const noticeOf = (pg) =>
-  pg.$$eval("[data-llamalend-notice]", (els) =>
-    Object.fromEntries(els.map((e) => [e.getAttribute("data-llamalend-notice"), e.textContent ?? ""])),
+  pg.$$eval("[data-notice-line]", (els) =>
+    Object.fromEntries(els.map((e) => [e.getAttribute("data-notice-line"), e.textContent ?? ""])),
   );
 /** The Band state figure's tip, opened from its label: it carries the
  *  soft-liquidation multiple ("1.128×"). */
@@ -526,7 +526,7 @@ try {
       "detail: the notice says what the AMM's trades do to the position now",
       ("inside" in said || "below" in said) &&
         /is not returned/.test(said.inside ?? said.below) &&
-        (await page.locator("[data-llamalend-caution]").count()) === 1,
+        (await page.locator("[data-notice-caution]").count()) === 1,
       Object.keys(said).join(","),
     );
   }
@@ -569,13 +569,13 @@ try {
       waitUntil: "networkidle",
       timeout: 180000,
     });
-    await page.waitForSelector('[data-llamalend-notice="liquidatable"]', { timeout: 120000 }).catch(() => {});
+    await page.waitForSelector('[data-notice-line="liquidatable"]', { timeout: 120000 }).catch(() => {});
     const said = await noticeOf(page);
     const health = await figureText(page, "Health");
     check(
       `detail: the notice says anyone may liquidate it, in the caution tone, and Health reads ${healthText}`,
       /anyone may liquidate this loan now/.test(said.liquidatable ?? "") &&
-        (await page.locator('[data-llamalend-caution] [data-llamalend-notice="liquidatable"]').count()) === 1 &&
+        (await page.locator('[data-notice-caution] [data-notice-line="liquidatable"]').count()) === 1 &&
         health.includes(healthText),
       `${said.liquidatable ?? "no liquidatable line"}; Health ${health}`,
     );

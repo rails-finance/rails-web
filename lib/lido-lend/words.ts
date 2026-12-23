@@ -87,6 +87,7 @@ export const LIDO_LEND_EVENT_LABEL: Record<LidoLendEventType, string> = {
   vault_withdraw: "Vault withdrawal",
   vault_transfer_in: "Vault shares received",
   vault_transfer_out: "Vault shares sent",
+  vault_transfer_self: "Vault shares sent to itself",
   vault_settle: "Vault settlement",
 };
 
@@ -116,6 +117,7 @@ const T1: Record<LidoLendEventType, string> = {
   vault_withdraw: "Withdrew from the vault",
   vault_transfer_in: "Received vault shares",
   vault_transfer_out: "Sent vault shares",
+  vault_transfer_self: "Sent vault shares to itself",
   vault_settle: "Settled through the vault",
 };
 
@@ -332,6 +334,12 @@ export function lidoLendExplanation(c: LidoLendContext): string[] {
       break;
     case "vault_transfer_out":
       out.push("The account's vault shares left it, sent on or burned.", vaultClause(c));
+      break;
+    case "vault_transfer_self":
+      out.push(
+        `The account sent ${c.vaultSharesSent != null ? amountWords(c.vaultSharesSent, "vault shares") : "vault shares"} to itself, so what it holds did not change.`,
+        vaultClause(c),
+      );
       break;
     case "collateral_activating":
       out.push(

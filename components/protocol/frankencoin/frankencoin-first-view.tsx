@@ -26,7 +26,13 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
-import type { FirstViewFigure, FirstViewGlance, FirstViewOutcome } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewGlance,
+  type FirstViewOutcome,
+} from "@/components/shared/first-view/slots";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
@@ -96,11 +102,11 @@ function endedAtOf(
 
 /** The debt against the collateral at the declared price. */
 function glanceOf(v: FrankencoinPositionView): FirstViewGlance {
-  const worth = v.collateral != null && v.liqPrice != null ? v.collateral * v.liqPrice : 0;
+  const worth = v.collateral != null && v.liqPrice != null ? v.collateral * v.liqPrice : null;
   return {
     label: W.glance,
     tip: W.glanceTip(v.collateralSymbol),
-    share: worth > 0 ? Math.min(1, v.minted / worth) : null,
+    ...(worth == null ? GLANCE_NOT_READ : glanceShare(worth, v.minted)),
     mark: null,
   };
 }

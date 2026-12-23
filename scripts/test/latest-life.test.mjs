@@ -197,31 +197,31 @@ test("Aave V4: a window of the history, or a row with no shares, keeps the whole
   }
 });
 
-test("Dolomite: an earlier life's liquidation is one dated line under either served status", () => {
+test("Dolomite: an earlier life's liquidation is told apart under either served status", () => {
+  const before = { liquidations: 1, last: T0 + 5 * DAY };
+  const earlier = "(1 before the account last started from nothing, last on 2025-06-20 15:06 UTC";
   for (const s of [dl.before564, dl.after564]) {
-    has(s, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
-    lacks(s, "a liquidator repaid");
+    assert.deepEqual([s.life.liquidations, s.life.earlier], [0, before]);
+    has(s, "**Liquidations:** 1 " + earlier);
   }
-  has(dl.before564, "This account closed with liquidation in its record");
-  has(dl.after564, "This account ran its course and closed");
-  has(dl.both, "The account was liquidated 1 time since it last started from nothing. On 30 Jun 2025 a liquidator");
-  has(dl.both, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
-  lacks(dl.ended, "last started from nothing");
-  lacks(dl.windowed, "last started from nothing");
+  assert.deepEqual([dl.both.life.liquidations, dl.both.life.earlier], [1, before]);
+  has(dl.both, "**Liquidations:** 2 " + earlier);
+  assert.equal(dl.ended.life.earlier, null);
+  assert.equal(dl.windowed.life, null);
+  for (const s of [dl.ended, dl.windowed]) lacks(s, "last started from nothing");
 });
 
 test("Dolomite: an earlier vaporization leaves the latest life's liquidation told", () => {
-  has(dl.writtenOff, "liquidated 1 time since it last started from nothing. On 30 Jun 2025 a liquidator");
-  has(dl.writtenOff, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
+  assert.equal(dl.writtenOff.life.liquidations, 1);
+  assert.deepEqual(dl.writtenOff.life.earlier, { liquidations: 1, last: T0 + 5 * DAY });
 });
 
 test("Dolomite: an open account says it survived only what its present life did", () => {
   for (const s of [dl.openAgain, dl.notReached]) {
-    has(s, "The account was liquidated on 20 Jun 2025, before it last started from nothing.");
+    has(s, "before the account last started from nothing, last on 2025-06-20 15:06 UTC");
     lacks(s, "remains open");
-    assert.doesNotMatch(s.md, /remains open/);
   }
-  has(dl.survivor, "The account has been liquidated 1 time and remains open");
+  has(dl.survivor, "**Liquidations:** 1 — the account remains open");
 });
 
 test("Dolomite: a trade of one whole balance for another ends no life", () => {
@@ -230,6 +230,6 @@ test("Dolomite: a trade of one whole balance for another ends no life", () => {
 
 test("a liquidation with no block time is told without a date", () => {
   has(v4.undated, "It was liquidated once, before it last started from nothing.");
-  has(dl.undated, "The account was liquidated once, before it last started from nothing.");
-  for (const s of [v4.undated, dl.undated]) lacks(s, "1970");
+  has(dl.undated, "(1 before the account last started from nothing)\n");
+  lacks(v4.undated, "1970");
 });

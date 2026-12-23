@@ -538,7 +538,7 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   lacks("compoundLive", "Supply APR");
   // The live read out: the figures wait, the glance draws no mark.
   // Every figure the overview names waits with a bar, and no dash.
-  assert.equal((got.compoundReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
+  assert.equal((got.compoundReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
   lacks("compoundReading", "—");
   assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
   has("compoundFailed", "more supplied lowers it. — Room to borrow");
@@ -654,8 +654,8 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   has("v2Live", "Account liquidity");
   has("v2Live", "$12.8K");
   has("v2Live", "52%");
-  // The read out: the risk figures wait with a bar; failed, a dash in place.
-  assert.equal((got.v2Reading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
+  // The read out: the glance and the risk figures wait with a bar; failed, a dash in place.
+  assert.equal((got.v2Reading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
   lacks("v2Reading", "The orange mark");
   assert.doesNotMatch(got.v2Failed.html, /data-first-view-pending/);
   has(
@@ -741,7 +741,7 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
   has("mwLive", "Its credit remaining is 9.7% and its average borrow APY is 6.20%");
   has("mwLive", "$4.6K");
   // The read out: the headline and the credit limit wait; failed, a dash in place.
-  assert.equal((got.mwReading.html.match(/data-first-view-pending=""/g) ?? []).length, 2);
+  assert.equal((got.mwReading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
   assert.doesNotMatch(got.mwFailed.html, /data-first-view-pending/);
   has("mwFailed", "added up. —");
   // eth-liquidated-closed: liquidated 24 Jul 2026; the cbBTC left is under a cent.
@@ -850,6 +850,79 @@ test("Moonwell: a closed account whose history read failed names no peak", () =>
   lacks("mwClosedUnread", "At its peak");
 });
 
+test("the glance draws no filled bar while an asset it needs has no price", () => {
+  const glance = (name) => {
+    const { html } = got[name];
+    return {
+      held: /bg-blue-500" data-glance-track/.test(html),
+      owed: /bg-green-500[^"]*" style="width/.test(html),
+      waits: /<div class="mt-3[^>]*data-first-view-pending=""/.test(html),
+      says: html.match(/data-first-view-eyeball-unavailable="">([^<]*)</)?.[1] ?? null,
+    };
+  };
+  const drawn = { held: true, owed: true, waits: false, says: null };
+  for (const name of [
+    "sparkLive",
+    "aavePriced",
+    "v2Live",
+    "v2UnpricedApart",
+    "mwLive",
+    "compoundLive",
+    "makerUnder",
+    "morphoLive",
+    "aavePricesFailed",
+  ])
+    assert.deepEqual(glance(name), drawn, name);
+  // The card states no debt: no glance, priced or not.
+  for (const name of [
+    "aaveUnpricedNoDebt",
+    "sparkUnpricedNoDebt",
+    "v2Lender",
+    "v2UnpricedNoDebt",
+    "mwUnpricedNoDebt",
+    "compoundUnpricedNoDebt",
+    "makerUnpricedNoDebt",
+    "morphoNoDebt",
+  ]) {
+    assert.doesNotMatch(got[name].html, /data-first-view-eyeball/, name);
+  }
+  // The card still states a debt the live read no longer finds: the first
+  // side whole, priced or not.
+  for (const name of ["aaveRepaid", "v2Repaid", "mwRepaid", "compoundRepaid", "morphoRepaid"]) {
+    assert.deepEqual(glance(name), drawn, name);
+    assert.match(got[name].html, /style="width:0%"/, name);
+  }
+  // And nothing held either: no bar, and nothing is missing.
+  assert.deepEqual(glance("aaveEmptied"), { held: false, owed: false, waits: false, says: null });
+  // The live read failed.
+  for (const name of ["aaveUnread", "v2Failed", "mwFailed", "compoundThrown", "morphoFailed"])
+    assert.deepEqual(glance(name), { held: false, owed: false, waits: false, says: "not read" }, name);
+  // Aave V4 and Dolomite.
+  for (const name of ["v4Live", "dlLive"]) assert.deepEqual(glance(name), drawn, name);
+  for (const name of ["v4Failed", "v4AllFailed", "v4PricesFailed", "dlFailed"])
+    assert.deepEqual(glance(name), { held: false, owed: false, waits: false, says: "not read" }, name);
+  for (const name of ["v4Reading", "v4PricesOut", "v4AllOut", "dlReading"])
+    assert.deepEqual(glance(name), { held: false, owed: false, waits: true, says: null }, name);
+  const unpriced = { held: false, owed: false, waits: false, says: "price unavailable" };
+  for (const name of ["v4DebtUnpriced", "dlDebtUnpriced", "dlSupplyUnpriced"])
+    assert.deepEqual(glance(name), unpriced, name);
+  for (const name of [
+    "sparkUnpriced",
+    "aaveUnpriced",
+    "v2UnpricedSupply",
+    "v2UnpricedDebt",
+    "aaveUnpricedDebt",
+    "mwUnpriced",
+    "compoundUnpriced",
+    "compoundBaseUnpriced",
+    "makerUnpriced",
+    "morphoUnpriced",
+  ])
+    assert.deepEqual(glance(name), unpriced, name);
+  for (const name of ["v2Reading", "compoundReading"])
+    assert.deepEqual(glance(name), { held: false, owed: false, waits: true, says: null }, name);
+});
+
 test("Aave V4: with nothing to say whether it is open, the overview says neither", () => {
   has("v4Unknown", "The page has not read whether this position on Aave V4 (Main spoke) still holds anything.");
   for (const k of ["v4Unknown", "v4UnknownReading"]) {
@@ -867,8 +940,8 @@ test("Dolomite: the open overview draws the core's adjusted values against the a
   has("dlLive", "a debt worth 90% of the supplies");
   has("dlLive", "Its margin ratio is 211.63% and its borrow rate is 5.40%");
   has("dlLive", "111.11% (account override)");
-  // The read out: the ratio, the line and the drop wait; failed, a dash in each.
-  assert.equal((got.dlReading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
+  // The read out: the ratio, the line, the drop and the glance wait; failed, a dash in each.
+  assert.equal((got.dlReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
   assert.doesNotMatch(got.dlFailed.html, /data-first-view-pending/);
   assert.equal((got.dlFailed.text.match(/ —/g) ?? []).length, 3);
   // No debt: no ratio and no glance.
@@ -942,15 +1015,15 @@ test("Aave V4: the open overview draws the spoke's read, a bar while a read is o
   has("v4Live", "This position on Aave V4 (Main spoke) holds 1.00 1 WETH of collateral");
   has("v4Live", "Its health factor is 1.60 and its borrow APY is 5.13%");
   has("v4Live", "$1.25K");
-  // The spoke's read out: the health factor, the factor and the liquidation wait.
-  assert.equal(bars("v4Reading"), 3);
+  // The spoke's read out: the health factor, the factor, the liquidation and the glance wait.
+  assert.equal(bars("v4Reading"), 4);
   assert.equal((got.v4Failed.text.match(/ —/g) ?? []).length, 3);
   for (const k of ["v4Failed", "v4PricesFailed", "v4DebtUnpriced", "v4AllFailed"]) assert.equal(bars(k), 0, k);
-  // The prices out: the health factor is the spoke's, the weighed two wait.
-  assert.equal(bars("v4PricesOut"), 2);
+  // The prices out: the health factor is the spoke's, the weighed two and the glance wait.
+  assert.equal(bars("v4PricesOut"), 3);
   has("v4PricesOut", "1.60");
   has("v4PricesOut", "Liquidates at");
-  assert.equal(bars("v4AllOut"), 5);
+  assert.equal(bars("v4AllOut"), 6);
 });
 
 test("Aave V4: a price never decides whether the position is open or owes", () => {
@@ -1010,6 +1083,6 @@ test("Aave V4: a debt with no supply in the events states no collateral until th
     assert.ok(text.includes("This position on Aave V4 (Main spoke) owes 1.0K"), text);
     assert.ok(!text.includes("of collateral"), text);
   }
-  assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 4);
+  assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 5);
   assert.ok(got.v4UnsuppliedFailed.text.startsWith("Collateral — Debt"), got.v4UnsuppliedFailed.text);
 });
