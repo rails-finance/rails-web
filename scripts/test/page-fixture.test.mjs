@@ -73,6 +73,10 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     const s = src(p);
     // The Lido event route hands its fixture name to LidoEventPage, which mounts the context.
     if (/<LidoEventPage\b/.test(s)) continue;
+    // Morpho's event route draws the position's page, which mounts the context.
+    if (/return MorphoPositionPage\(/.test(s)) continue;
+    // Maker's event route draws the vault's page, which mounts the context.
+    if (/return MakerVaultPage\(/.test(s)) continue;
     // SparkLend's event route draws the account's page, which mounts the context.
     if (/return SparkPositionPage\(/.test(s)) continue;
     assert.match(s, /<PageFixtureProvider value=\{/, p);

@@ -624,6 +624,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x226e…eb4",
       path: "/ethereum/makerdao/0x226ede73e2efae6a1acf4f162b8e28caee3aaeb4",
+      pane: true,
       // 8 Oct 2026, a Withdraw (frob).
       event: "frob:0xb23e4a4d2a5dc6a25010c0c123f3a680e892ed16ec9e347ee1fdf39f918a7e35:498",
       second: "frob:0x12405480368425ba378ac66172a1c9103de29f8713967897614083b27ca6520a:683",
@@ -2219,6 +2220,7 @@ await verifySheet("maple");
 await verifyFamily("makerdao", {
   listingPath: "/ethereum/makerdao",
   rowHrefRe: /^\/ethereum\/makerdao\/(\d+|0x[0-9a-fA-F]{40})$/,
+  linkFrom: "pane",
 });
 await verifySheet("makerdao");
 await verifyFamily("fluid", {

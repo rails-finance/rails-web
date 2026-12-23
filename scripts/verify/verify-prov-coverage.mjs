@@ -115,10 +115,10 @@ const HYDRATE_MS = 20_000; // for React to reach the bookends
 const QUIET_MS = 1_000; // no DOM change for this long: past the tripwire's 400 ms debounce
 const SETTLE_CAP_MS = 20_000; // a page that never goes quiet is read at this point
 
-/** An Aave V3 account's scopes hold its timeline's rows, which state no traced
- *  figure while shut: its overview and its pane's tabs are each held to one
- *  (readPane). */
-const ROWS_UNTRACED = (p) => p.startsWith("/ethereum/aave-v3/") && drawsPane(p);
+/** An Aave V3 account's and a Maker vault's scopes hold the timeline's rows,
+ *  which state no traced figure while shut: the overview and the pane's tabs
+ *  are each held to one (readPane). */
+const ROWS_UNTRACED = (p) => /^\/ethereum\/(aave-v3|makerdao)\//.test(p) && drawsPane(p);
 /** The tripwire's patterns, off its source: a rename there is a crash here. */
 const RULE = (() => {
   const src = readFileSync(new URL("../../components/shared/prov-coverage-tripwire.tsx", import.meta.url), "utf8");
