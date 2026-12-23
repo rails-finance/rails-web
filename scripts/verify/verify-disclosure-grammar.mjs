@@ -75,6 +75,12 @@ const STORE = "rails-open-cards-v1";
 
 let checked = 0;
 let failures = 0;
+let skipped = 0;
+/** A check a subject without panels leaves out, stated in the run. */
+const skip = (what, why) => {
+  skipped += 1;
+  console.log(`SKIP  ${what} — ${why}`);
+};
 function check(name, ok, detail = "") {
   checked += 1;
   if (!ok) failures += 1;
@@ -911,9 +917,9 @@ const SHEET_WORDS_SUBJECTS = [
     path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
     pane: true,
     id: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
-    // Risk and Limits need the Comptroller at the event's block, which the
-    // page does not read: the two sides alone.
+    // The two sides alone; `why` is printed with the checks this skips.
     panels: false,
+    why: "Risk and Limits need the Comptroller at the event's block, which the page does not read",
     carried: 1,
   },
   {
@@ -1213,6 +1219,9 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
       !!limits && rowsRead(limits.rows, s.limits, s.optional),
       JSON.stringify(limits?.rows),
     );
+  } else {
+    skip(`6d. ${s.name}: Risk's rows`, s.why);
+    skip(`6e. ${s.name}: Limits' rows`, s.why);
   }
   await row
     .locator("[data-sheet-switch]")
@@ -1237,6 +1246,7 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
       !!onLimits && rowsRead(onLimits.params, s.params, s.optional),
       JSON.stringify(onLimits?.params),
     );
+  else skip(`6g. ${s.name}: the breakdown's Limits rows`, s.why);
   // A carry row's label may carry its price note ("Last event · $0.9999").
   const carried = (on?.sides ?? []).filter((x) => x.carry.length > 0);
   const wantCarried = s.carried ?? on?.sides.length ?? -1;
@@ -1265,4 +1275,5 @@ console.log(
     ? `\n${failures} CHECK(S) FAILED of ${checked}`
     : `\nALL ${checked} CHECKS PASS — the disclosure grammar holds`,
 );
+if (skipped) console.log(`${skipped} check(s) skipped, each named above with its reason`);
 process.exit(failures ? 1 : passExit(checked));
