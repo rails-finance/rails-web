@@ -66,6 +66,7 @@
 
 import { chromium } from "playwright";
 import { openPositionCards } from "./lib/position-card.mjs";
+import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
@@ -157,6 +158,8 @@ const bad = (m) => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+// Beside a pane a grouped run is one row, which draws no chip of its events'.
+await ungroupBesidePane(page);
 
 /** The page's rendered prose, one entry per visible line.
  *
@@ -239,10 +242,30 @@ const actorChips = () =>
         .filter((s) => s === "by").length,
   );
 
+/** A page with a pane beside its timeline has no Explanation to open: its
+ *  overview states the operators under the summary (`data-morpho-note`), and
+ *  an outcome where the position has ended. */
+async function inspectOverview() {
+  if (!(await standsPane(page))) return { kind: "closed-pane", opened: 0, added: 0, chips: 0, terminal: false };
+  await page
+    .locator('[data-morpho-note="operators"]')
+    .first()
+    .waitFor({ state: "visible", timeout: 25_000 })
+    .catch(() => {});
+  const lines = await page.locator("[data-first-view-summary], [data-morpho-note]").allInnerTexts();
+  const bullets = lines.map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const idx = bullets.findIndex((b) => OPERATOR.test(b));
+  const terminal = (await page.locator("[data-first-view-outcome]").count()) > 0;
+  const base = { opened: 1, added: bullets.length, chips: await actorChips(), terminal };
+  if (bullets.length === 0) return { kind: "empty-pane", ...base };
+  return idx === -1 ? { kind: "no-bullet", ...base } : { kind: "bullet", ...base, bullets, idx };
+}
+
 /** Judge one subject's open pane. Returns a verdict object; the caller decides
  *  whether an absent bullet is a failure or a cue to keep looking. */
 async function inspect(path) {
   await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 90_000 });
+  if (drawsPane(path)) return inspectOverview();
   await page.locator(SHOW).first().waitFor({ state: "visible", timeout: 60_000 });
   const { opened, added, bullets, idx } = await openAndRead();
   const chips = await actorChips();

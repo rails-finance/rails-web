@@ -9,17 +9,16 @@
 // and upgrades the current-debt figure to head. Morpho exposes no public
 // health getter, so the health surfaces replicate the internal _isHealthy
 // arithmetic — verified against mainnet by scripts/verify-morpho-chain.mjs.
-// Provenance: the position card and the Lifetime flows panel are each a
-// receipts scope, read by the page-level inspector.
+// The index follows a position's collateral and borrowing; a supply is read
+// from the live chain lane alone.
 
 import { useReportPositionRead } from "@/components/shared/position-read";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { useParams } from "next/navigation";
-import { morphoExplorer } from "@/lib/morpho/explorer";
-import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
@@ -27,6 +26,13 @@ import { summariseExternalActors, withOpeningActors } from "@/lib/shared/externa
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
+import {
+  morphoLastLifeView,
+  morphoLiveEmpty,
+  morphoOverviewOf,
+  morphoViewEmpty,
+  morphoViewFromLive,
+} from "@/lib/morpho/overview-state";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import {
   fetchMorphoTimeline,
@@ -35,7 +41,6 @@ import {
 } from "@/lib/api/fetch-morpho-timeline";
 import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
 import {
-  lifetimeFiguresKnown,
   scaleBaseUnits,
   TIMELINE_WINDOW_ROWS,
   WHOLE_HISTORY,
@@ -44,11 +49,8 @@ import {
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchMorphoPosition, type MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { MORPHO_FOLDER_REGISTER, MORPHO_LIQUIDATION_RUNS } from "@/lib/morpho/timeline-runs";
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
@@ -57,29 +59,29 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oraclePriceProv } from "@/lib/morpho/position-provenance";
 import { atBlockOraclePriceProv } from "@/lib/morpho/event-provenance";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
-import { MorphoEventCard } from "@/components/protocol/morpho/morpho-event-card";
+import { DetailMenu } from "@/components/shared/position-card";
 import {
-  MorphoPositionCard,
+  morphoPagePath,
   viewFromSummary,
   type MorphoPositionView,
 } from "@/components/protocol/morpho/morpho-position-card";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { MorphoFlowsNote, morphoFlowsContent } from "@/components/protocol/morpho/morpho-flows-note";
+import {
+  MorphoFirstView,
+  MorphoHeadingMenuRows,
+  MorphoSupplyFirstView,
+} from "@/components/protocol/morpho/morpho-first-view";
+import { morphoLiveUnreadLine, morphoSupplyEventsLine } from "@/components/protocol/morpho/morpho-position-explanation";
+import { MorphoPositionPage } from "@/components/protocol/morpho/position-page";
+import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoRisk, useMorphoFlows } from "@/hooks/useMorphoFlows";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { morphoExports } from "@/components/protocol/morpho/morpho-export-menu";
-import {
-  MorphoPositionExplanation,
-  MorphoClosedPositionExplanation,
-} from "@/components/protocol/morpho/morpho-position-explanation";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { MorphoNeighboursProvider } from "@/lib/morpho/timeline-neighbours";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MorphoPositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside what it composes (DetailTopRow, MorphoFirstView and MorphoPositionPage's parts), which hold the receipts scopes";
 
 interface MorphoPositionViewProps {
   /** `<marketId>-<user>`, as it appears in the URL. */
@@ -100,6 +102,9 @@ interface MorphoPositionViewProps {
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
   initialPositionsFailed?: boolean;
+  /** A page fixture's reads (`?fixture=`) in place of the live chain read and
+   *  the oracle's day prices; the page then reads nothing live. */
+  fixture?: { chain: MorphoChainPositionResponse | null; prices: [number, number][] };
 }
 
 export default function MorphoPositionView({
@@ -110,9 +115,10 @@ export default function MorphoPositionView({
   initialOpening,
   initialGrouped,
   initialPositionsFailed = false,
+  fixture,
 }: MorphoPositionViewProps) {
-  // The event route (rails-ops TO-DO-ui-jobs 236): the sub-nav and the event's
-  // card in page mode with the shared column; no position card, no flows panel.
+  // The event route: the sub-nav and the event's card in page mode with the
+  // shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   // Seeded by leg. The row is keyed on the timeline too, since a pair the
   // singleton has never seen is a real answer the server can seed
@@ -140,7 +146,7 @@ export default function MorphoPositionView({
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
   const [openingFailed, setOpeningFailed] = useState(false);
-  const [chain, setChain] = useState<MorphoChainPositionResponse | null>(null);
+  const [chain, setChain] = useState<MorphoChainPositionResponse | null>(fixture?.chain ?? null);
   // The body waits for the timeline; a row read alone lands in place.
   const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
@@ -148,8 +154,6 @@ export default function MorphoPositionView({
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
-  // Standing display framing (risk view) — a global preference, so the
-  // reader's choice on one position carries to the next.
 
   // Mount. Each leg the server did not seed is read on its own, so one
   // failing does not drop the other; a seeded view leaves this alone. A retry
@@ -234,24 +238,19 @@ export default function MorphoPositionView({
   }, [cutoffBlock, opening, openingFailed]);
 
   // Live chain lane — off the critical render path. Reads the singleton's own
-  // slots at head (+ the market's oracle and IRM) for the risk surfaces; on
-  // failure the response is a chainStale stub and the surfaces simply stay off.
+  // slots at head (+ the market's oracle and IRM) for the risk surfaces. A
+  // failed read, or a chainStale stub, ends the wait: the figures read "—".
+  const fixtured = fixture != null;
+  const [chainSettled, setChainSettled] = useState(fixtured);
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { market: mkt, user: usr } = splitMorphoPositionId(positionId);
-        if (!mkt || !usr) return;
-        const res = await fetchMorphoPosition({ market: mkt, user: usr });
-        if (!cancelled) setChain(res.chainStale ? null : res);
-      } catch {
-        if (!cancelled) setChain(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [positionId]);
+    if (fixtured) return;
+    const { market: mkt, user: usr } = splitMorphoPositionId(positionId);
+    if (!mkt || !usr) return setChainSettled(true);
+    return startLiveRead(() => fetchMorphoPosition({ market: mkt, user: usr }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
+  }, [positionId, fixtured]);
 
   const morphoEvents = useMemo(() => events.filter(isMorphoEvent), [events]);
   // The served list as ROWS, from the same answer as `morphoEvents`.
@@ -266,17 +265,6 @@ export default function MorphoPositionView({
     () => (servedRows ? servedRows.flatMap((row) => (row.kind === "folder" ? [row.folder] : [])) : null),
     [servedRows],
   );
-  /** The oldest member any folder stands for, so a page whose oldest row is a
-   *  folder still dates the position from inside it. */
-  const oldestFolderAt = useMemo(
-    () =>
-      servedFolders?.reduce<number | undefined>(
-        (min, f) => (min == null || f.firstAt < min ? f.firstAt : min),
-        undefined,
-      ),
-    [servedFolders],
-  );
-
   // ── ONE SEGMENT OF TIME, navigated by month ─────────────────────────────
   // Decision 0019, amendments 2026-09-24 and 2026-09-25: a month the loaded
   // rows do not hold is read from the index as its segment
@@ -384,8 +372,9 @@ export default function MorphoPositionView({
     return peak > 0 ? peak : undefined;
   }, [historyWindow, servedFolders, morphoEvents]);
 
-  const liveView = useMemo(() => {
-    if (view && view.status !== "open") return peakDebtOwed != null ? { ...view, peakDebtOwed } : view;
+  const indexView = useMemo(() => {
+    if (view && (view.status !== "open" || morphoViewEmpty(view)))
+      return peakDebtOwed != null ? { ...view, peakDebtOwed } : view;
     if (!view || !chain || view.status !== "open") return view;
     if (chain.borrowSharesRaw !== view.borrowSharesRaw || chain.currentDebt <= 0) return view;
     return {
@@ -399,10 +388,37 @@ export default function MorphoPositionView({
       },
     };
   }, [view, chain, peakDebtOwed]);
-  // The card's stamp follows the singleton's read once the debt stands on it (ui-jobs 512).
+  // The index files a position by its borrowing; what it holds now, a supply
+  // included, is the live read's (lib/morpho/overview-state.ts).
+  const newestBlock = useMemo(() => {
+    const blocks = [...morphoEvents.map((e) => e.blockNumber), ...(servedFolders ?? []).map((f) => f.lastBlock)];
+    return blocks.length > 0 ? blocks.reduce((a, b) => Math.max(a, b)) : null;
+  }, [morphoEvents, servedFolders]);
+  // With no row, the read says a position is there only once the index has
+  // answered that it holds none.
+  const drawn =
+    view || (positionsLeg === "ready" && !tailFailed)
+      ? morphoOverviewOf({
+          status: view?.status ?? null,
+          live: chain,
+          newestBlock,
+          rowEmpty: view != null && morphoViewEmpty(view),
+        })
+      : null;
+  const supplyOnly = drawn === "supply" ? chain : null;
+  // The live read finds a borrower the index has closed or not listed, or
+  // nothing where the index has one open.
+  const liveEmpty = morphoLiveEmpty({ status: view?.status ?? null, live: chain, newestBlock });
+  const indexBehind = liveEmpty || (drawn === "borrow" && view?.status !== "open" && view?.status !== "unread");
+  // The position's stamp follows the singleton's read once its figures stand on it.
   const liveRead = useMemo(
-    () => (view?.status === "open" && liveView !== view && chain ? readOfHeadAnswer(chain) : null),
-    [liveView, view, chain],
+    () =>
+      supplyOnly
+        ? readOfHeadAnswer(supplyOnly)
+        : chain && (indexBehind || (view?.status === "open" && indexView !== view))
+          ? readOfHeadAnswer(chain)
+          : null,
+    [supplyOnly, indexView, indexBehind, view, chain],
   );
   useReportPositionRead(liveRead);
 
@@ -436,7 +452,13 @@ export default function MorphoPositionView({
     open: view?.status === "open",
     live: flowLive,
     risk: morphoRisk(chain && !chain.chainStale ? chain : null),
+    fixturePrices: fixture?.prices,
   });
+
+  const liveView = useMemo(() => {
+    if (indexBehind && chain) return morphoViewFromLive(chain, positionId, view);
+    return indexView && morphoLastLifeView(indexView, flows.life);
+  }, [indexBehind, chain, positionId, view, indexView, flows.life]);
 
   // The top row's price dropdown. Morpho Blue runs no USD oracle: a market's
   // oracle prices the collateral in that market's own loan token, which is the
@@ -444,7 +466,7 @@ export default function MorphoPositionView({
   // carries. The loan token is the unit it is quoted in and has no price of its
   // own, so its row names the asset and stops there.
   const stripAssets = useMemo<LatestPriceAsset[]>(() => {
-    const v = liveView;
+    const v = liveView ?? supplyOnly;
     if (!v) return [];
     const out: LatestPriceAsset[] = [];
     if (v.collateralSymbol) {
@@ -472,14 +494,14 @@ export default function MorphoPositionView({
     }
     out.push({ symbol: v.loanSymbol, address: v.loanToken, label: `${v.loanSymbol}, the market's loan asset` });
     return out;
-  }, [liveView, chain, positionId]);
+  }, [liveView, supplyOnly, chain, positionId]);
 
   // A closed position's prices: the market oracle at the closing block, which
   // the index carries on liquidation rows only. A position its owner closed
   // has no read there, and the dropdown is left out.
   const closing = useMemo(() => {
     const v = liveView;
-    if (!v || v.status === "open" || !v.collateralSymbol) return undefined;
+    if (!v || supplyOnly || v.status === "open" || !v.collateralSymbol) return undefined;
     const collateralSymbol = v.collateralSymbol;
     return closingPricesAt(morphoEvents, (row) => {
       const price = row.context.data.oraclePriceAtBlock?.loanPerCollateral;
@@ -501,166 +523,140 @@ export default function MorphoPositionView({
         { symbol: v.loanSymbol, address: v.loanToken, label: `${v.loanSymbol}, the market's loan asset` },
       ];
     });
-  }, [liveView, morphoEvents, positionId]);
+  }, [liveView, supplyOnly, morphoEvents, positionId]);
 
-  // The card ⋮'s export shapes (ui-jobs 308 point 2).
-  const exports = liveView
-    ? morphoExports({
-        view: liveView,
-        chain,
-        events: morphoEvents,
-        csvFilename: `morpho-${positionId.slice(0, 10)}-activity.csv`,
-        // A folder's members are not in `morphoEvents`, so a grouped page
-        // reads the whole history for the CSV as a windowed one does.
-        fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
-        history: markdownHistoryScope(historyWindow, morphoEvents, servedFolders),
-        scopeNote: exportScopeNote(historyWindow, morphoEvents, "this position's whole history", servedFolders),
-      })
-    : null;
+  // The heading menu's export shapes; none while the index misses the events
+  // that opened or emptied the position.
+  const exports =
+    liveView && !indexBehind
+      ? morphoExports({
+          view: liveView,
+          chain,
+          suppliesOnly: supplyOnly != null,
+          events: morphoEvents,
+          csvFilename: `morpho-${positionId.slice(0, 10)}-activity.csv`,
+          // A folder's members are not in `morphoEvents`, so a grouped page
+          // reads the whole history for the CSV as a windowed one does.
+          fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
+          history: markdownHistoryScope(historyWindow, morphoEvents, servedFolders),
+          scopeNote: exportScopeNote(historyWindow, morphoEvents, "this position's whole history", servedFolders),
+        })
+      : null;
 
-  return (
-    <FlowFocusContext.Provider value={flows.focus}>
+  const owner = liveView?.owner ?? supplyOnly?.user;
+  const closed = liveView != null && !supplyOnly && liveView.status !== "open";
+  const topRow = (
+    <DetailTopRow
+      session="morpho"
+      owner={{
+        wallet: owner,
+        pending: loading,
+        vault: liveView?.vaultOwner,
+        // The protocol menu leads with the owner's Morpho map.
+        trail: morphoTrail(owner),
+      }}
+      assets={stripAssets}
+      priceReason={ORACLE_USD_REASON.morpho}
+      closed={closed}
+      closing={closing}
+      // The heading's ⋯ carries the menu; an event page draws no Tools.
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  if (loading)
+    return (
       <div className="py-8 space-y-6">
-        <DetailTopRow
-          session="morpho"
-          owner={{
-            wallet: liveView?.owner,
-            pending: loading,
-            vault: liveView?.vaultOwner,
-            // The protocol menu leads with the owner's Morpho map (ui-jobs 963).
-            trail: morphoTrail(liveView?.owner),
-          }}
-          assets={stripAssets}
-          priceReason={ORACLE_USD_REASON.morpho}
-          closed={liveView != null && liveView.status !== "open"}
-          closing={closing}
-          // The card's ⋮ carries the menu; an event page draws no Tools.
-          tools={false}
-        />
-
-        {loading ? (
-          <DetailBodySkeleton />
-        ) : (
-          <>
-            {!onEventPage && !liveView && (
-              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-            )}
-            {!onEventPage && liveView && (
-              <MorphoPositionCard
-                v={
-                  historyWindow.state === "whole" && liquidationCount > 0 ? { ...liveView, liquidationCount } : liveView
-                }
-                surface="detail"
-                // The LTV, the rate and the room left to borrow come from the
-                // live market read.
-                live={chain}
-                exports={exports}
-                // The Explanation is layman prose about the card's figures; the
-                // market rates live on the market view.
-                // A terminal position narrates from the replay + the timeline
-                // already on the page (no chain overlay needed); the open pane
-                // still needs the live overlay for the oracle and health facts
-                // and declines without it.
-                explanation={
-                  liveView.status !== "open" ? (
-                    <MorphoClosedPositionExplanation
-                      v={liveView}
-                      events={morphoEvents}
-                      folders={servedFolders}
-                      {...(historyWindow.state === "whole"
-                        ? { eventCount: liveView.eventCount, liquidationCount: liquidationCount }
-                        : {})}
-                    />
-                  ) : chain ? (
-                    <MorphoPositionExplanation
-                      chain={chain}
-                      txCount={liveView.txCount}
-                      {...(historyWindow.state === "whole"
-                        ? { eventCount: liveView.eventCount, liquidationCount: liquidationCount }
-                        : {})}
-                      everLiquidated={liveView.everLiquidated}
-                      externalActivity={externalActivityWithOpening}
-                    />
-                  ) : undefined
-                }
-              />
-            )}
-            {/* Lifetime flows: the bars and the line over the position's replay
-              (lib/morpho/flows.ts), in the loan asset, in place of the tower
-              (TO-DO-ui-jobs 206). */}
-            {!onEventPage && liveView && (
-              <LifetimeFlowsPanel
-                againstHolding={{
-                  off: "No against-holding line is stated for this position yet.",
-                  standard: "S86",
-                }}
-                scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                read={flows.read}
-                explanation={
-                  <div className="space-y-2 text-sm text-rb-500">
-                    <MorphoFlowsNote
-                      facts={flows.facts}
-                      loanSymbol={liveView.loanSymbol}
-                      collSymbol={liveView.collateralSymbol}
-                      name="Morpho Blue"
-                    />
-                  </div>
-                }
-                learnMore={morphoFlowsContent("Morpho Blue")}
-              />
-            )}
-            <MorphoNeighboursProvider events={morphoEvents} folders={servedFolders}>
-              <ChainTruthTimeline
-                liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
-                csvExportCeiling={INDEX_ROW_CEILING}
-                // Matches `MorphoEventCard`'s own `persistKey={`morpho:${event.id}`}`
-                // — lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="morpho"
-                eventPage={(slot) => {
-                  const { market, user } = splitMorphoPositionId(positionId);
-                  return morphoExplorer.eventPage({
-                    ...slot,
-                    marketId: market,
-                    marketLabel: liveView?.marketLabel ?? null,
-                    wallet: user,
-                    deployment: "ethereum",
-                  });
-                }}
-                closed={liveView?.status !== "open"}
-                tl={tl}
-                runs={MORPHO_LIQUIDATION_RUNS}
-                folderRegister={MORPHO_FOLDER_REGISTER}
-                readFolderMembers={readFolderMembers}
-                segments={segments}
-                toolbarLeading={
-                  <TimelineActivityHeader
-                    events={tl.sortedEvents}
-                    folders={servedFolders}
-                    closed={liveView?.status !== "open"}
-                    // When the position actually opened, not when the window does.
-                    firstAt={opening?.firstTimestamp ?? oldestFolderAt}
-                    tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                  />
-                }
-                renderCard={(event, meta) =>
-                  isMorphoEvent(event) ? (
-                    <MorphoEventCard event={event} eventNumber={meta.eventNumber} isLast={meta.isLast} />
-                  ) : null
-                }
-              />
-            </MorphoNeighboursProvider>
-            <ProvInspectorLayer />
-          </>
-        )}
+        {topRow}
+        <DetailBodySkeleton />
       </div>
-    </FlowFocusContext.Provider>
+    );
+
+  const noun = POSITION_NOUN.morpho;
+  const { market: marketId, user } = splitMorphoPositionId(positionId);
+  const market =
+    liveView?.marketLabel ??
+    (supplyOnly ? marketLabel(supplyOnly.loanSymbol, supplyOnly.collateralSymbol, supplyOnly.lltv === 0) : undefined);
+  const identityText = () => positionTitle("Morpho Blue", { market, noun, id: user });
+  const name = positionName({ market, noun, id: user }).text;
+  const menu = (
+    <DetailMenu
+      pill={{ noun }}
+      menu={{
+        leading: () => (
+          <MorphoHeadingMenuRows
+            positionId={positionId}
+            marketId={liveView?.marketId ?? supplyOnly?.marketId ?? marketId}
+            loanToken={liveView?.loanToken ?? supplyOnly?.loanToken}
+            status={supplyOnly ? "open" : (liveView?.status ?? "open")}
+            wallet={user}
+            pagePath={morphoPagePath("morpho", { positionId, owner: user, marketId })}
+            identityText={identityText}
+            name={name}
+          />
+        ),
+        exports: exports ?? undefined,
+      }}
+      identityText={identityText}
+      name={name}
+    />
+  );
+  const past = {
+    events: morphoEvents,
+    folders: servedFolders,
+    liquidationCount: historyWindow.state === "whole" ? liquidationCount : undefined,
+    life: flows.life,
+  };
+  const overview = supplyOnly ? (
+    <MorphoSupplyFirstView
+      chain={supplyOnly}
+      ended={liveView ? { v: liveView, past, externalActivity: externalActivityWithOpening } : undefined}
+      priceAssets={stripAssets}
+      menu={menu}
+    />
+  ) : liveView ? (
+    <MorphoFirstView
+      v={historyWindow.state === "whole" && liquidationCount > 0 ? { ...liveView, liquidationCount } : liveView}
+      live={chain ?? (chainSettled ? undefined : null)}
+      liveEmpty={liveEmpty}
+      past={past}
+      externalActivity={externalActivityWithOpening}
+      priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+      pricesAt={closed && closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
+      menu={menu}
+    />
+  ) : (
+    <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+  );
+  return (
+    <MorphoPositionPage
+      positionId={positionId}
+      market={
+        liveView && {
+          label: liveView.marketLabel,
+          loanSymbol: liveView.loanSymbol,
+          collateralSymbol: liveView.collateralSymbol,
+        }
+      }
+      heading={topRow}
+      overview={overview}
+      onEventPage={onEventPage}
+      events={morphoEvents}
+      folders={servedFolders}
+      flows={flows}
+      tl={tl}
+      closed={liveView ? closed : !supplyOnly}
+      segments={segments}
+      readFolderMembers={readFolderMembers}
+      emptyLabel={
+        tailFailed ? (
+          <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} />
+        ) : supplyOnly && !view ? (
+          morphoSupplyEventsLine()
+        ) : !view && positionsLeg === "ready" && chainSettled && !chain ? (
+          morphoLiveUnreadLine()
+        ) : undefined
+      }
+    />
   );
 }

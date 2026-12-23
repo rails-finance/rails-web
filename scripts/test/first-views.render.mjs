@@ -19,7 +19,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
 const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
 const { positionSegments } = await import("@/lib/shared/position-name");
-const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
+const { MorphoFirstView, MorphoSupplyFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
 const { positionText } = await import("@/lib/spark/event-templates");
 const { sparkClosedLives } = await import("@/lib/spark/lives");
@@ -34,6 +34,8 @@ const { firstViewFromCard } = await import("@/components/shared/first-view/slots
 const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
 const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
 const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
+const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
+const { MorphoFlowsSettledContext } = await import("@/lib/morpho/timeline-neighbours");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -193,10 +195,70 @@ const morphoLive = {
   healthy: true,
   utilization: 0.9,
   borrowApr: 0.04,
+  supplyApr: 0.036,
+  fee: 0,
+  lif: 1.0168,
   chainStale: false,
 };
-const morpho = (v, live, span = null) =>
-  draw(h(MorphoFirstView, { v, live, span, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+const morphoLife = (o = {}) => ({
+  from: T0 - 86400 * 45,
+  to: T0,
+  peakCollateral: 25,
+  peakDebt: 21.4,
+  seizures: 0,
+  before: null,
+  reopened: false,
+  ...o,
+});
+const morphoSupplies = (ended, life = morphoLife(), events = []) =>
+  draw(
+    h(MorphoSupplyFirstView, {
+      chain: {
+        ...morphoLive,
+        collateral: 0,
+        currentDebt: 0,
+        maxBorrow: 0,
+        ltv: null,
+        healthFactor: null,
+        currentSupply: 5000,
+      },
+      ended: ended && { v: ended, past: { events, liquidationCount: life?.seizures, life } },
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+const morpho = (v, live, life = null, { events = [], liquidationCount, ...more } = {}) =>
+  draw(
+    h(MorphoFirstView, {
+      v,
+      live,
+      past: { events, liquidationCount, life },
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+      ...more,
+    }),
+  );
+const { morphoLastLifeView, morphoViewFromLive } = await import("@/lib/morpho/overview-state");
+const { morphoBorrowRateAndCostProv } = await import("@/lib/morpho/event-provenance");
+const morphoRow = (eventType, i) => ({
+  id: `mo-${i}`,
+  timestamp: T0 + i,
+  blockNumber: 24_000_000 + i,
+  context: { protocol: "morpho", data: { eventType } },
+});
+const morphoNothing = {
+  ...morphoLive,
+  collateral: 0,
+  collateralRaw: "0",
+  collateralValue: 0,
+  borrowSharesRaw: "0",
+  currentDebt: 0,
+  currentSupply: 0,
+  maxBorrow: 0,
+  ltv: null,
+  healthFactor: null,
+};
+const morphoEnded = { collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null };
 
 // A Maker ETH-A vault read live at a 150% minimum.
 function makerView(o = {}) {
@@ -363,6 +425,24 @@ const notice = (v, matThen, waiting) => {
   const el = makerVaultNotice(v, matThen, waiting);
   return el ? draw(el) : null;
 };
+
+// A Morpho card's Collateral cell with no flows model, the read out or finished.
+const morphoLedger = (settled) =>
+  draw(
+    h(
+      FlowFocusContext.Provider,
+      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [] } },
+      h(
+        MorphoFlowsSettledContext.Provider,
+        { value: settled },
+        h(
+          MorphoLedgerProvider,
+          { eventId: "x", eventTs: T0 },
+          h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
+        ),
+      ),
+    ),
+  );
 
 // A SparkLend account opened, emptied, then touched again two days on with
 // nothing in it (a collateral toggle on an empty reserve): one life.
@@ -577,6 +657,8 @@ process.stdout.write(
     makerClosedUnread: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
     ),
+    morphoLedgerReading: morphoLedger(false),
+    morphoLedgerFailed: morphoLedger(true),
     sparkLive: spark(sparkView(), sparkChain),
     // Two supplies back the debt and a third does not: the Collateral press
     // opens both and the one that is not collateral under its own label.
@@ -666,11 +748,98 @@ process.stdout.write(
       { openedAt: T0 - 86400 * 214 },
     ),
     morphoLive: morpho(morphoView(), morphoLive),
+    morphoNoDebt: morpho(morphoView({ borrowed: 0, borrowSharesRaw: "0", currentDebt: null }), {
+      ...morphoLive,
+      borrowSharesRaw: "0",
+      currentDebt: 0,
+      ltv: 0,
+      healthFactor: null,
+    }),
+    // The live read ended with nothing fresh.
+    morphoLiveEmpty: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing, null, {
+      liveEmpty: true,
+    }),
+    // A row open for its supply alone, and an empty read from before its newest event.
+    morphoReadBehind: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing),
+    morphoUnread: morpho(morphoView(), undefined),
+    // Past the line, and liquidated twice before.
+    morphoPast: morpho(
+      morphoView({ everLiquidated: true }),
+      {
+        ...morphoLive,
+        oraclePrice: 0.95,
+        collateralValue: 19,
+        maxBorrow: 17.955,
+        ltv: 18.2 / 19,
+        healthFactor: 0.9865,
+      },
+      null,
+      { liquidationCount: 2 },
+    ),
+    // Liquidated before, on a page that does not hold the whole history.
+    morphoOnceLiquidated: morpho(morphoView({ everLiquidated: true }), undefined),
+    morphoPt: morpho(morphoView({ collateralSymbol: "PT-sUSDE-27MAR2025" }), morphoLive),
+    morphoLiquidated: morpho(morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }), undefined),
+    // Each way a position ends: the rows after the last seizure say which.
+    ...Object.fromEntries(
+      Object.entries({
+        morphoEmptied: ["liquidation"],
+        morphoLiqRepaid: ["liquidation", "repay", "withdraw_collateral"],
+        morphoLiqWithdrew: ["liquidation", "withdraw_collateral"],
+        morphoLiqClosed: ["liquidation", "repay"],
+      }).map(([state, kinds]) => [
+        state,
+        morpho(morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }), undefined, null, {
+          events: kinds.map(morphoRow),
+          liquidationCount: 1,
+        }),
+      ]),
+    ),
+    morphoNeverBorrowed: morpho(morphoView({ ...morphoEnded, status: "closed", peakBorrowed: 0 }), undefined),
+    morphoClosedOwed: morpho(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 }), undefined),
+    morphoCostReceipt: morphoBorrowRateAndCostProv(0.04, {
+      debt: 18.2,
+      cost: 18.2 * Math.expm1(0.04),
+      loanSymbol: "WETH",
+    }),
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
       null,
-      { from: T0 - 86400 * 45, to: T0 },
+      morphoLife(),
     ),
+    morphoClosedUnread: morpho(morphoView({ ...morphoEnded, status: "closed" }), undefined, morphoLife()),
+    morphoClosedRead: morpho(
+      morphoView({ ...morphoEnded, status: "closed" }),
+      { ...morphoLive, collateral: 0, currentDebt: 0, maxBorrow: 0, ltv: null, healthFactor: null, currentSupply: 0 },
+      morphoLife(),
+    ),
+    // Liquidated, emptied, opened again, then repaid.
+    morphoReopened: morpho(
+      morphoLastLifeView(
+        morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true, peakCollateral: 90 }),
+        morphoLife({ reopened: true, before: { seizures: 2, last: T0 - 86400 * 200 } }),
+      ),
+      { ...morphoLive, collateral: 0, currentDebt: 0, maxBorrow: 0, ltv: null, healthFactor: null, currentSupply: 0 },
+      morphoLife({ reopened: true, before: { seizures: 2, last: T0 - 86400 * 200 } }),
+      { liquidationCount: 2 },
+    ),
+    morphoReopenedOpen: morpho(
+      morphoView({ everLiquidated: true }),
+      morphoLive,
+      morphoLife({ to: null, reopened: true, before: { seizures: 1, last: T0 - 86400 * 200 } }),
+      { liquidationCount: 1 },
+    ),
+    morphoSupplyOnly: morphoSupplies(null),
+    morphoSupplyRepaid: morphoSupplies(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 })),
+    morphoSupplyLiquidated: morphoSupplies(
+      morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true, peakDebtOwed: 21.4, badDebt: 3 }),
+      morphoLife({ seizures: 1 }),
+      [morphoRow("liquidation", 0)],
+    ),
+    // The index's row is open for the supply alone.
+    morphoSupplyRowOpen: morphoSupplies(morphoView({ ...morphoEnded, peakDebtOwed: 21.4 })),
+    morphoSupplyRowOpenUnread: morpho(morphoView(morphoEnded), undefined, morphoLife()),
+    morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(
