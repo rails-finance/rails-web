@@ -15,11 +15,11 @@ import { Prov } from "@/components/shared/provenance";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import { formatDate } from "@/lib/date";
 import type { FrankencoinChallengeTally } from "@/lib/frankencoin/challenges";
-import { fmtZchf } from "@/lib/frankencoin/figures";
 import { FRANKENCOIN_FIRST_VIEW as W } from "@/lib/frankencoin/first-view-words";
 import { liveCollateralProv, liveMintedProv } from "@/lib/frankencoin/live-provenance";
 import { positionNodes } from "@/lib/frankencoin/position-nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
+import { formatUnitsExact } from "@/lib/utils/format";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -63,7 +63,11 @@ export function frankencoinNote({
         collateral: (
           <Prov
             info={liveCollateralProv(v.collateralSymbol, v.position, v.readBy)}
-            value={String(chain.collateral)}
+            value={
+              chain.collateralRaw != null
+                ? formatUnitsExact(chain.collateralRaw, chain.collateralDecimals ?? 0)
+                : undefined
+            }
             symbol={v.collateralSymbol}
           >
             {formatHeadlineAmount(chain.collateral ?? 0, v.collateralSymbol)} {v.collateralSymbol}
@@ -76,7 +80,11 @@ export function frankencoinNote({
       id: "closed-owes",
       node: positionNodes("closed_owes", {
         debt: (
-          <Prov info={liveMintedProv(v.position, v.readBy)} value={fmtZchf(chain.minted ?? 0)} symbol="ZCHF">
+          <Prov
+            info={liveMintedProv(v.position, v.readBy)}
+            value={chain.mintedRaw != null ? formatUnitsExact(chain.mintedRaw, 18) : undefined}
+            symbol="ZCHF"
+          >
             {formatHeadlineAmount(chain.minted ?? 0, "ZCHF")} ZCHF
           </Prov>
         ),

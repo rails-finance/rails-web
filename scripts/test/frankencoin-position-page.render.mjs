@@ -162,6 +162,9 @@ process.stdout.write(
       quiet: overview(sample, quiet),
       windowed: overview(sample, sample.chain, { whole: false, events: sample.timeline.events.slice(-1) }),
       waiting: overview(sample, null, { pending: true }),
+      // The index's row states neither side of the glance.
+      waitingBare: overview(sample, null, { pending: true, view: { collateral: null, liqPrice: null } }),
+      failedBare: overview(sample, null, { view: { collateral: null, liqPrice: null } }),
       expired: overview(expired, expired.chain),
       expiredEmpty: overview(
         expired,

@@ -346,6 +346,14 @@ test("the note names a clone's parent and its family's original", () => {
   assert.equal(lines(o.closed).includes("clone"), false);
 });
 
+test("the glance waits while the live read is out and says not read once it failed", () => {
+  const glance = (html) => html.slice(html.indexOf('data-anatomy="Z1.2"')).slice(0, 4000);
+  const o = R().overview;
+  assert.match(glance(o.waitingBare), /data-first-view-pending/);
+  assert.ok(!/not read/.test(o.waitingBare));
+  assert.match(glance(o.failedBare), /not read/);
+});
+
 test("the Explanation states the terms of a mint, a challenge and the expiry, and nothing without the read", () => {
   const n = R().note;
   assert.match(text(n.sample), /5\.00% a year, paid up front to expiry: [\d.]+% of the amount today/);
