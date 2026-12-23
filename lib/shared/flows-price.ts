@@ -49,7 +49,8 @@ import {
 
 /** A held asset's price series as the panel draws it. */
 export interface FlowPriceSeries extends PriceSeries {
-  /** The side the asset was first held on. */
+  /** The side the asset was first held on; the debt where a token is kept
+   *  under a key on each side. */
   side: FlowSide;
   /** The unit as printed: "USD", the token the family's figures are in, ""
    *  for the health factor, or "%" for a ratio view. */
