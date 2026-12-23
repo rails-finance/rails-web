@@ -4,6 +4,7 @@ import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { morphoEventPageDescription, morphoEventPageTitle } from "@/lib/morpho/explorer";
 import { loadMorphoPositionTail } from "@/lib/morpho/position-page-data";
+import { morphoPageFixturePath } from "@/lib/morpho/position-page-fixture";
 import MorphoPositionPage from "../../page";
 
 interface Props {
@@ -35,8 +36,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // The same test the page decides on, so both reach one `cache()` entry. A
   // grouped answer names only the ungrouped events, so an event inside a
   // folder falls back to the generic metadata.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  const tail = POSITION_ID.test(positionId) ? await loadMorphoPositionTail(positionId, grouped) : null;
+  // A fixture page reads nothing live, for its title either.
+  const sp = await searchParams;
+  const grouped = servedFoldersFromParam(sp.folders);
+  const fixture = morphoPageFixturePath(
+    Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture,
+    process.env,
+    process.cwd(),
+  );
+  const tail = POSITION_ID.test(positionId) && !fixture ? await loadMorphoPositionTail(positionId, grouped) : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "morpho",

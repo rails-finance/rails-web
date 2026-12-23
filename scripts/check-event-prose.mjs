@@ -363,14 +363,14 @@ const FAMILIES = {
       "lib/makerdao/event-prose.ts",
       "lib/makerdao/event-templates.ts",
       "components/protocol/makerdao/makerdao-event-explainer.tsx",
-      "components/protocol/makerdao/makerdao-position-explanation.tsx",
+      "components/protocol/makerdao/makerdao-vault-lines.tsx",
       "components/protocol/makerdao/makerdao-sheet.tsx",
       "lib/makerdao/head-words.ts",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/makerdao/makerdao-position-explanation.tsx", "lib/makerdao/auctions-off.ts"],
+      readers: ["components/protocol/makerdao/makerdao-vault-lines.tsx", "lib/makerdao/auctions-off.ts"],
     },
     faq: null,
     noProse: [

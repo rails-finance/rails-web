@@ -14,6 +14,7 @@ import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol
 import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
+  lifePending,
   liquidationNote,
   openForFigure,
 } from "@/components/shared/first-view/card-extras";
@@ -23,6 +24,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
 import type { CompoundFlowReplay } from "@/lib/compound/flows";
+import type { FlowsRead } from "@/lib/shared/flows-read";
 import {
   CLEARED_PROV,
   compoundLife,
@@ -74,11 +76,12 @@ const amount = (n: number, sym: string, info: Provenance) => (
   </Prov>
 );
 
-/** A closed account's lifetime figures, "—" with why while the history is
- *  not read or a figure is not stated. */
-function closedFigures(v: CompoundPositionView, life: CompoundLife | null): FirstViewFigure[] {
+/** A closed account's lifetime figures: a bar while the history is read,
+ *  "—" with why where it is not read or a figure is not stated. */
+function closedFigures(v: CompoundPositionView, life: CompoundLife | null, reading: boolean): FirstViewFigure[] {
   const sym = v.base.symbol;
-  const dash = (label: string, tip: string): FirstViewFigure => ({ label, value: "—", tip });
+  const dash = (label: string, tip: string): FirstViewFigure =>
+    reading && !life ? { label, value: null, pending: true } : { label, value: "—", tip };
   const absorbed = v.everLiquidated;
   if (!life)
     return [
@@ -122,21 +125,26 @@ export interface CompoundFirstViewProps {
   /** The live Comet read: null while it is out, "failed" where it ended
    *  with no answer. */
   live: CompoundLiveRead;
-  /** The page's Lifetime flows (`useCompoundFlows`'s `replay`), set
-   *  only once the whole history is read; null until then. */
-  flows: CompoundFlowReplay | null;
+  /** The page's Lifetime flows (`useCompoundFlows`'s result): its `replay`
+   *  is set only once the whole history is read. */
+  flows: { read: FlowsRead; replay: CompoundFlowReplay | null };
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
 
 export function CompoundFirstView({ v, live, flows, priceAssets, menu }: CompoundFirstViewProps) {
   const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
-  const life = useMemo(() => (flows ? compoundLife(flows) : null), [flows]);
+  const replay = flows.replay;
+  const life = useMemo(() => (replay ? compoundLife(replay) : null), [replay]);
+  const reading = flows.read === "reading" && life == null;
+  // A closed account whose last life no event emptied (its replay keeps more
+  // than dust) tells its status and note from the index alone.
+  const told = v.status !== "open" && life?.to == null ? null : life;
   const chain = compoundLiveAnswer(live);
   const noun = POSITION_NOUN.compound;
   const borrowedAtPeak = v.peak.borrowedBase > 0;
   // The status is the last life's: an absorb before it is the note's.
-  const liquidated = v.status === "liquidated" && (life == null || life.absorbs > 0);
+  const liquidated = v.status === "liquidated" && (told == null || told.absorbs > 0);
   const note = liquidationNote(
     {
       open: v.status === "open",
@@ -145,7 +153,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
       liquidationCount: v.liquidationCount,
       ...(v.lastLiquidationAt != null ? { liquidations: [{ at: v.lastLiquidationAt }] } : {}),
     },
-    life,
+    told,
     W,
   );
   const slots = cardFirstViewSlots({
@@ -162,13 +170,13 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     glance: glanceOf(chain),
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
-    closedFigures: closedFigures(v, life),
+    closedFigures: closedFigures(v, life, reading),
     outcomeLabel: W.outcome,
     liquidated,
     ...(life?.to != null ? { endedAt: life.to } : {}),
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
-        life?.reopened
+        told?.reopened
           ? liquidated
             ? W.ended.liquidatedLast
             : W.ended.closedLast
@@ -188,7 +196,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   // An account the index calls liquidated whose last life ended without an
   // absorb reads closed.
   const outcome =
-    slots?.outcome && v.status === "liquidated" && !liquidated
+    slots?.outcome && v.status === "liquidated" && !liquidated && told != null
       ? { ...slots.outcome, word: "Closed", tone: "muted" as const }
       : slots?.outcome;
   return (
@@ -199,7 +207,9 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
           outcome,
           // The peaks are the whole history's (the index's): an account that
           // emptied and filled again names none.
-          ...(slots.outcome && life?.reopened ? { headlines: [] } : {}),
+          ...(slots.outcome && told?.reopened ? { headlines: [] } : {}),
+          // Until the history is read, whether it reopened is not known.
+          ...(slots.outcome && reading ? lifePending(slots) : {}),
           ...(lending
             ? {
                 summary: fillNodes(

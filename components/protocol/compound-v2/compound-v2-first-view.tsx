@@ -15,31 +15,18 @@ import {
   type CompoundV2PositionView,
 } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
+import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
 import {
-  FirstViewWithReceipts,
-  liquidationNote,
-  openForFigure,
-  type CardFigure,
-} from "@/components/shared/first-view/card-extras";
-import { FirstViewSummary } from "@/components/shared/first-view/first-view";
-import type { FirstViewFigure } from "@/components/shared/first-view/slots";
+  ctokenClosedFigures,
+  ctokenLifeRead,
+  ctokenOverviewSlots,
+} from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
-import { formatDate } from "@/lib/date";
-import { fillNodes } from "@/lib/shared/event-prose/nodes";
-import {
-  ctokenLife,
-  ctokenLifeProv,
-  type CTokenFlows,
-  type CTokenLife,
-  type CTokenTotal,
-} from "@/lib/shared/ctoken-life";
+import { ctokenLife, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
-import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { formatUsdValue } from "@/lib/utils/format";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -53,64 +40,6 @@ const FIGURES: CardFigure[] = [
   { id: "room-to-borrow", label: "Account liquidity", debt: true },
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
-
-/** The words a cToken-family account's closed figures take. */
-type ClosedWords = Record<
-  | "openFor"
-  | "openForTip"
-  | "dustLeft"
-  | "unread"
-  | "unpriced"
-  | "paid"
-  | "paidTip"
-  | "earned"
-  | "earnedTip"
-  | "seized"
-  | "seizedTip",
-  string
->;
-
-/** A closed cToken-family account's figures from its last life (Compound V2,
- *  Moonwell): how long it was open, the interest it paid and earned, and what
- *  liquidations seized. "—" with why while the history is not read or an
- *  event behind a figure has no price. `brand` names the oracle. */
-export function ctokenClosedFigures(
-  life: CTokenLife | null,
-  borrowedEver: boolean,
-  W: ClosedWords,
-  brand: string,
-): FirstViewFigure[] {
-  const prov = ctokenLifeProv(brand);
-  const figure = (label: string, tip: string, usd: CTokenTotal | undefined, info: Provenance): FirstViewFigure =>
-    usd === undefined
-      ? { label, value: "—", tip: W.unread }
-      : usd === "unpriced"
-        ? { label, value: "—", tip: W.unpriced }
-        : {
-            label,
-            tip,
-            value: (
-              <Prov info={info} value={formatUsdValue(usd)}>
-                {formatCompactUsd(usd)}
-              </Prov>
-            ),
-          };
-  if (!life)
-    return [
-      { label: W.openFor, value: "—", tip: W.unread },
-      ...(borrowedEver ? [{ label: W.paid, value: "—", tip: W.unread }] : []),
-      { label: W.earned, value: "—", tip: W.unread },
-    ];
-  return [
-    // No event emptied the account: a market keeps a cent or more.
-    life.to == null
-      ? { label: W.openFor, value: "—", tip: W.dustLeft }
-      : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
-    ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid)] : []),
-    figure(W.earned, W.earnedTip, life.earned, prov.earned),
-    ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized)] : []),
-  ];
-}
 
 export interface CompoundV2FirstViewProps {
   /** The page's card view, its debts the live read's where it landed. */
@@ -137,18 +66,16 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
   });
   const chain = compoundV2LiveAnswer(live);
   const life = useMemo(() => ctokenLife(flows), [flows]);
-  const open = v.status === "open";
-  // The status is the last life's: a liquidation before it is the note's.
-  const liquidated = v.status === "liquidated" && (life == null || life.liquidations > 0);
+  const r = ctokenLifeRead(v.status, life, flows.read);
   const note = liquidationNote(
     {
-      open,
+      open: v.status === "open",
       owes: v.borrows.length > 0,
       everLiquidated: v.everLiquidated,
       liquidationCount: v.liquidationCount,
       liquidations: v.liquidations,
     },
-    life,
+    r.told,
     W,
   );
   const noun = POSITION_NOUN["compound-v2"];
@@ -172,50 +99,16 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           figures: FIGURES,
           lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
-          closedFigures: ctokenClosedFigures(life, v.peakBorrows.length > 0, W, "Compound"),
+          closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, "Compound"),
           borrowedAtPeak: v.peakBorrows.length > 0,
-          liquidated,
+          liquidated: r.liquidated,
           priceAssets,
           menu,
         })
       : null;
-  // The card heads its supplies "Supplied"; the summary says what they are.
-  const named =
-    slots && !slots.outcome
-      ? {
-          ...slots,
-          headlines: slots.headlines.map((h) => (h.hook === "collateral" ? { ...h, label: W.suppliedTerm } : h)),
-        }
-      : null;
-  // A wallet the index calls liquidated whose last life ended without one
-  // reads closed, on the day that life ended.
-  const reopened = slots?.outcome != null && life != null && life.before.length > 0;
-  const outcome =
-    slots?.outcome && v.status === "liquidated" && !liquidated && life?.to != null
-      ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(life.to) }
-      : slots?.outcome;
   return (
     <FirstViewWithReceipts
-      slots={
-        slots && {
-          ...slots,
-          outcome,
-          ...(named ? { summary: <FirstViewSummary slots={named} /> } : {}),
-          // The peaks are the whole history's (the index's): an account that
-          // emptied and filled again names none.
-          ...(reopened
-            ? {
-                headlines: [],
-                summary: fillNodes(
-                  liquidated ? W.ended.liquidatedLast : W.ended.closedLast,
-                  { ended: outcome?.date ?? "—" },
-                  "the Compound V2 overview's summary",
-                ),
-              }
-            : {}),
-          ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
-        }
-      }
+      slots={ctokenOverviewSlots(slots, r, v.status, W, note, "the Compound V2 overview's summary")}
     />
   );
 }

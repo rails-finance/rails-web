@@ -680,7 +680,10 @@ export function useCompoundCardSlots({
       sub: borrowing ? (noFigure(receipts.borrow, v.priceBlock ?? v.atBlock) ?? borrowBasis) : undefined,
     };
     // The risk headline and its rows from the live read: a borrower only.
-    const risk = borrowing && live !== undefined ? compoundRiskSlots(live, v.base.address) : null;
+    // Ethereum's server read alone ends its wait and names the rate's receipt;
+    // the swept lanes draw as before.
+    const ethereum = lane.chainId == null || lane.chainId === 1;
+    const risk = borrowing && live !== undefined ? compoundRiskSlots(live, v.base.address, ethereum) : null;
     heads = [supplyHead, debtHead, ...(risk ? [risk.head] : [])];
 
     // The supply lines, the donut's breakdown (asset-donut.tsx) where the side
@@ -718,8 +721,9 @@ export function useCompoundCardSlots({
     // Panel, right: the borrower's room and the liquidation point, the rate, then the block
     // the live balance was read at (interest accrues every second).
     const right: PositionPanelRow[] = [...(risk?.rows ?? [])];
-    // The market's rate on the account's side, where the page has the read.
-    if (live !== undefined && eff.side !== "flat") right.push(compoundRateRow(borrowing ? "borrow" : "supply", live));
+    // The market's rate on the account's side, where Ethereum's page has the read.
+    if (ethereum && live !== undefined && eff.side !== "flat")
+      right.push(compoundRateRow(borrowing ? "borrow" : "supply", live));
     if (eff.isChain && v.current?.block)
       right.push({
         id: "read-at-block",

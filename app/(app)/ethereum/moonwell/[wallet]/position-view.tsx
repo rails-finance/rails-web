@@ -227,6 +227,7 @@ export default function MoonwellPositionView({
   // while the index-derived layer still renders.
   useEffect(() => {
     if (!wallet) return;
+    setChain(null);
     setChainSettled(false);
     return startLiveRead(() => fetchMoonwellChainPosition({ wallet }), {
       answer: setChain,

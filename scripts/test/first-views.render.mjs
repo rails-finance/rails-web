@@ -20,11 +20,16 @@ const { SparkFirstView } = await import("@/components/protocol/spark/spark-first
 const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
 const { FirstView } = await import("@/components/shared/first-view/first-view");
 const { positionSegments } = await import("@/lib/shared/position-name");
-const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
+const { MorphoFirstView, MorphoSupplyFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
 const { positionText } = await import("@/lib/spark/event-templates");
 const { sparkClosedLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
+const { makerVaultNotice } = await import("@/components/protocol/makerdao/makerdao-vault-lines");
+const { MakerLedgerProvider } = await import("@/components/protocol/makerdao/makerdao-ledger");
+const { MakerFlowsSettledContext } = await import("@/lib/makerdao/flow-prices");
+const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
+const { LedgerCell } = await import("@/components/shared/event-ledger");
 const { replayMaker } = await import("@/lib/makerdao/flows");
 const { firstViewFromCard } = await import("@/components/shared/first-view/slots");
 const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
@@ -46,7 +51,22 @@ const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctok
 const { MoonwellFirstView } = await import("@/components/protocol/moonwell/moonwell-first-view");
 const { moonwellFlowRows } = await import("@/lib/moonwell/flows");
 const { MOONWELL_MARKET_BY_KEY } = await import("@/lib/moonwell/asset-catalog");
+const { ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
+const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
+const { MorphoFlowsSettledContext } = await import("@/lib/morpho/timeline-neighbours");
 const h = React.createElement;
+
+// A cToken replay of hand-set rows: each [ts, block, kind, supply, debt].
+const ctRows = (rows) => ({
+  replayed: rows.map(([ts, block, kind, supply, debt], i) => ({
+    ev: { id: `r${i}`, ts, block, tx: `0x${block}${kind}`, kind, market: "usdc", debtAfter: debt > 0 ? debt : null },
+    price: 1,
+    supply,
+    debt,
+    legs: kind === "liquidation" ? [{ bucket: "seized", amount: 10 }] : [],
+  })),
+});
+const ctLife = (rows) => ctokenLife({ read: "done", replay: ctRows(rows) });
 
 const draw = (el) => {
   const html = renderToStaticMarkup(el);
@@ -205,10 +225,70 @@ const morphoLive = {
   healthy: true,
   utilization: 0.9,
   borrowApr: 0.04,
+  supplyApr: 0.036,
+  fee: 0,
+  lif: 1.0168,
   chainStale: false,
 };
-const morpho = (v, live, span = null) =>
-  draw(h(MorphoFirstView, { v, live, span, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+const morphoLife = (o = {}) => ({
+  from: T0 - 86400 * 45,
+  to: T0,
+  peakCollateral: 25,
+  peakDebt: 21.4,
+  seizures: 0,
+  before: null,
+  reopened: false,
+  ...o,
+});
+const morphoSupplies = (ended, life = morphoLife(), events = []) =>
+  draw(
+    h(MorphoSupplyFirstView, {
+      chain: {
+        ...morphoLive,
+        collateral: 0,
+        currentDebt: 0,
+        maxBorrow: 0,
+        ltv: null,
+        healthFactor: null,
+        currentSupply: 5000,
+      },
+      ended: ended && { v: ended, past: { events, liquidationCount: life?.seizures, life } },
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+const morpho = (v, live, life = null, { events = [], liquidationCount, ...more } = {}) =>
+  draw(
+    h(MorphoFirstView, {
+      v,
+      live,
+      past: { events, liquidationCount, life },
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+      ...more,
+    }),
+  );
+const { morphoLastLifeView, morphoViewFromLive } = await import("@/lib/morpho/overview-state");
+const { morphoBorrowRateAndCostProv } = await import("@/lib/morpho/event-provenance");
+const morphoRow = (eventType, i) => ({
+  id: `mo-${i}`,
+  timestamp: T0 + i,
+  blockNumber: 24_000_000 + i,
+  context: { protocol: "morpho", data: { eventType } },
+});
+const morphoNothing = {
+  ...morphoLive,
+  collateral: 0,
+  collateralRaw: "0",
+  collateralValue: 0,
+  borrowSharesRaw: "0",
+  currentDebt: 0,
+  currentSupply: 0,
+  maxBorrow: 0,
+  ltv: null,
+  healthFactor: null,
+};
+const morphoEnded = { collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null };
 
 // A Maker ETH-A vault read live at a 150% minimum.
 function makerView(o = {}) {
@@ -269,14 +349,130 @@ const makerReplayed = replayMaker(MAKER_ROWS, {
   live: null,
   daily: null,
 });
+const GRAB_TX = `0x${"ab".repeat(32)}`;
+// Its auction: 9,100 DAI cleared at a 13% penalty, 2.5 ETH left over.
+const auction = (o = {}) =>
+  new Map([
+    [
+      GRAB_TX,
+      {
+        kind: "clipper",
+        txHash: GRAB_TX,
+        auctionId: "777",
+        block: 24_000_001,
+        penaltyDai: "1183",
+        raisedDai: "10283",
+        soldInk: "7.5",
+        mat: 1.45,
+        shortfallDai: "0",
+        leftoverInk: "2.5",
+        settled: true,
+        ...o,
+      },
+    ],
+  ]);
 // Liquidated instead: a grab took the 10 ETH and cleared 9,100 DAI, 100 of
 // it the fee since the opening.
 const makerGrabbed = replayMaker(
-  [mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000), mrow(1, T0, -10, -9100, 0, 0, "grab")],
+  [mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000), { ...mrow(1, T0, -10, -9100, 0, 0, "grab"), tx: GRAB_TX }],
   { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null },
 );
-const maker = (v, lifeRows = null) =>
-  draw(h(MakerdaoFirstView, { v, lifeRows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+const maker = (v, lifeRows = null, auctions = new Map(), ilkAt = new Map()) =>
+  draw(
+    h(MakerdaoFirstView, { v, lifeRows, auctions, ilkAt, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }),
+  );
+
+// A LockStake urn at 118% on a 125% minimum: its price capped under the
+// oracle's, 1,500 USDS of fee, its auctions off.
+const makerUrn = makerView({
+  cdpId: null,
+  ilk: "LSEV2-SKY-A",
+  collateralSymbol: "SKY",
+  lse: true,
+  priceCap: { capUsd: 0.05, oracleUsd: 0.0631 },
+  debtDai: 25400,
+  drawnDai: 23900,
+  matRatio: 1.25,
+  lockstake: {
+    exitFee: 0.05,
+    farm: "0x0000000000000000000000000000000000000007",
+    voteDelegate: "0x0000000000000000000000000000000000000008",
+  },
+  auction: { stopped: 3 },
+});
+const makerEnded = makerView({
+  status: "liquidated",
+  ink: 0,
+  art: 0,
+  debtDai: 0,
+  collateralUsd: 0,
+  everLiquidated: true,
+});
+// How a vault ended, each through the page's replay.
+const replayRows = (rows) =>
+  replayMaker(rows, { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null });
+const ended = (status, rows, auctions) =>
+  maker(
+    { ...makerEnded, status, everLiquidated: status === "liquidated", lastActivityAt: T0 + 86400 * 14 },
+    replayRows(rows),
+    auctions,
+  );
+const OPENED = mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000);
+const PART_GRAB = { ...mrow(1, T0 - 86400 * 30, -4, -9000, 6, 0, "grab"), tx: GRAB_TX };
+// A card's Collateral cell with no flows model, the read out or finished.
+const ledger = (settled) =>
+  draw(
+    h(
+      FlowFocusContext.Provider,
+      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [] } },
+      h(
+        MakerFlowsSettledContext.Provider,
+        { value: settled },
+        h(
+          MakerLedgerProvider,
+          { eventId: "x", eventTs: T0 },
+          h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
+        ),
+      ),
+    ),
+  );
+// Liquidated, then filled again, on its second life's first two rows.
+const FIRST_LIFE = [OPENED, { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX }];
+const REOPENED = [...FIRST_LIFE, mrow(2, T0 - 86400 * 20, 5, 1000, 5, 1000)];
+// Two liquidations of one life, 30 days and 1 day before T0.
+const GRAB_TX_2 = `0x${"cd".repeat(32)}`;
+const SEIZED_TWICE = [OPENED, PART_GRAB, { ...mrow(2, T0 - 86400, -6, -500, 0, 0, "grab"), tx: GRAB_TX_2 }];
+const TWO_AUCTIONS = new Map([
+  ...auction(),
+  [GRAB_TX_2, { ...auction({ auctionId: "778", leftoverInk: "0", shortfallDai: "640.5" }).get(GRAB_TX) }],
+]);
+const NO_DEBT = { art: 0, debtDai: 0, liquidationPriceUsd: null };
+// The minimum leaves 10,100 DAI of room; the ilk's ceiling is `left` above
+// its debt.
+const makerCeiling = (left) =>
+  maker(makerView({ lineDai: 1_000_000 + left, ilkDebtDai: 1_000_000, systemLineDai: 1e10, systemDebtDai: 5e9 }));
+const notice = (v, matThen, waiting) => {
+  const el = makerVaultNotice(v, matThen, waiting);
+  return el ? draw(el) : null;
+};
+
+// A Morpho card's Collateral cell with no flows model, the read out or finished.
+const morphoLedger = (settled) =>
+  draw(
+    h(
+      FlowFocusContext.Provider,
+      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [] } },
+      h(
+        MorphoFlowsSettledContext.Provider,
+        { value: settled },
+        h(
+          MorphoLedgerProvider,
+          { eventId: "x", eventTs: T0 },
+          h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
+        ),
+      ),
+    ),
+  );
 
 // A SparkLend account opened, emptied, then touched again two days on with
 // nothing in it (a collateral toggle on an empty reserve): one life.
@@ -381,8 +577,16 @@ function cv3Replay(name) {
   });
 }
 const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
-const compound = (v, live, flows = null) =>
-  draw(h(CompoundFirstView, { v, live, flows, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+const compound = (v, live, replay = null, read = replay ? "done" : "failed") =>
+  draw(
+    h(CompoundFirstView, {
+      v,
+      live,
+      flows: { read, replay },
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+    }),
+  );
 
 const sparkRow = (i, held, ts) => ({
   id: `spark-${i}`,
@@ -780,6 +984,7 @@ process.stdout.write(
     mwLive: mw(mwView(), mwChain),
     mwReading: mw(mwView(), null),
     mwFailed: mw(mwView(), "failed"),
+    mwCount: { text: String(ctokenLife(mwFlows("eth-liquidated-closed")).liquidations), html: "" },
     mwLiquidated: mw(
       mwView({
         wallet: mwLiq.wallet,
@@ -815,6 +1020,47 @@ process.stdout.write(
       null,
       v2Flows("closed-repaid-transfers"),
     ),
+    // The same account with a liquidation in its first life (Jun 2021): the
+    // note dates it, and the outcome is the last life's.
+    v2ClosedLiqBefore: v2(
+      v2Ended({
+        everLiquidated: true,
+        liquidationCount: 1,
+        liquidations: [{ at: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events[0].timestamp + 3600 }],
+        peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],
+        peakBorrows: [v2Peak("dai", "DAI", 18, 100000)],
+        lastActivityAt: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events.at(-1).timestamp,
+      }),
+      null,
+      v2Flows("closed-repaid-transfers"),
+    ),
+    // An account emptied and filled again an hour later: two lives. One
+    // seized empty and filled again in the same block: the seizure stays with
+    // the life it ended.
+    ctokenRestart: {
+      text: JSON.stringify({
+        hour: ctokenLives(
+          ctRows([
+            [T0, 1, "supply", 10, 0],
+            [T0 + 100, 2, "redeem", 0, 0],
+            [T0 + 3700, 3, "supply", 5, 0],
+          ]),
+        ).length,
+        block: (({ from, liquidations, before }) => ({ from: from - T0, liquidations, before: before.length }))(
+          ctLife([
+            [T0, 1, "supply", 10, 5],
+            [T0 + 600, 2, "liquidation", 0, 0],
+            [T0 + 600, 2, "supply", 3, 0],
+          ]),
+        ),
+      }),
+      html: "",
+    },
+    // eth-era-liquidated: two liquidations, in two transactions.
+    ctokenCount: {
+      text: String(ctokenLife({ read: "done", replay: v2Flows("eth-era-liquidated").replay }).liquidations),
+      html: "",
+    },
     // liquidated-protocol-share: the liquidation left its USDT debt at dust
     // and 29.77 DAI supplied, so it is open with no debt.
     v2Survivor: v2(
@@ -839,7 +1085,11 @@ process.stdout.write(
       },
       v2Flows("liquidated-protocol-share"),
     ),
-    v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
+    v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null, {
+      ...V2_UNREAD,
+      read: "failed",
+    }),
+    v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
@@ -882,13 +1132,87 @@ process.stdout.write(
       cv3Replay("usdc-absorbed"),
     ),
     compoundClosedUnread: compound(cv3Ended({}), null, null),
+    compoundClosedReading: compound(cv3Ended({}), null, null, "reading"),
+    // weth-repaid: emptied, then a second life opened and closed on 1 Oct 2026.
+    compoundReopened: compound(cv3Ended({}), null, cv3Replay("weth-repaid")),
+    // usdt-unlogged: the index says liquidated; the replay keeps 9.53 USDT
+    // after the absorb, so no event ends its life.
+    compoundUnended: compound(
+      cv3Ended({ status: "liquidated", everLiquidated: true, liquidationCount: 1, lastLiquidationAt: T0 - 86400 * 30 }),
+      null,
+      cv3Replay("usdt-unlogged"),
+    ),
     sparkHeading: sparkHeading(),
     makerLive: maker(makerView()),
     makerClosed: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
       makerReplayed,
     ),
-    makerNoDebt: maker(makerView({ art: 0, debtDai: 0, liquidationPriceUsd: null })),
+    makerUrn: maker(makerUrn),
+    makerUrnNotice: notice(makerUrn, 1.25),
+    makerMoved: notice(makerView(), 1.45),
+    makerCeilingBinds: makerCeiling(5_000),
+    makerCeilingFull: makerCeiling(0),
+    makerCeilingClear: makerCeiling(20_000),
+    makerSystemBinds: maker(
+      makerView({ lineDai: 2e6, ilkDebtDai: 1e6, systemLineDai: 5_000_004_000, systemDebtDai: 5e9 }),
+    ),
+    makerUnread: maker(makerView({ source: "api", matRatio: undefined, stabilityFeeApr: undefined })),
+    makerNoDebtUnread: maker(makerView({ ...NO_DEBT, source: "api" })),
+    makerAuctionsOff: notice(makerView({ auction: { stopped: 1 } }), 1.5),
+    makerNoDebtAuctionsOff: notice(makerView({ ...NO_DEBT, auction: { stopped: 3 } }), 1.45),
+    makerNoDebtQuiet: notice(makerView(NO_DEBT), 1.45),
+    makerReturned: maker(makerEnded, makerGrabbed, auction()),
+    makerShort: maker(makerEnded, makerGrabbed, auction({ leftoverInk: "0", shortfallDai: "640.5" })),
+    makerRunning: maker(makerEnded, makerGrabbed, auction({ settled: false })),
+    makerOldAuction: maker(makerEnded, makerGrabbed, new Map([[GRAB_TX, { kind: "not-read", txHash: GRAB_TX }]])),
+    makerMovedOut: ended("closed", [OPENED, mrow(1, T0, -10, -9000, 0, 0, "fork")]),
+    makerEmptiedAfter: ended("liquidated", [OPENED, PART_GRAB, mrow(2, T0, -6, 0, 0, 0)]),
+    makerMovedAfter: ended("liquidated", [OPENED, PART_GRAB, mrow(2, T0, -6, 0, 0, 0, "fork")]),
+    makerReturnedTaken: ended(
+      "liquidated",
+      [
+        OPENED,
+        { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX },
+        { ...mrow(2, T0, 2.5, 0, 2.5, 0), returned: true },
+        mrow(3, T0, -2.5, 0, 0, 0),
+      ],
+      auction(),
+    ),
+    // A second life its owner closed, after a liquidation ended the first.
+    makerReopened: ended("liquidated", [...REOPENED, mrow(3, T0, -5, -1000, 0, 0)], auction()),
+    // The second life ended in a liquidation too.
+    makerReopenedSeized: ended(
+      "liquidated",
+      [...REOPENED, { ...mrow(3, T0, -5, -1000, 0, 0, "grab"), tx: GRAB_TX_2 }],
+      TWO_AUCTIONS,
+    ),
+    makerReopenedOpen: maker(makerView({ everLiquidated: true }), replayRows(REOPENED), auction()),
+    makerSeizedTwice: ended("liquidated", SEIZED_TWICE, TWO_AUCTIONS),
+    makerSeizedTwiceOpen: maker(
+      makerView({ everLiquidated: true }),
+      replayRows([...SEIZED_TWICE, mrow(3, T0, 5, 1000, 5, 1000)]),
+      TWO_AUCTIONS,
+    ),
+    // No minimum with the auction: the collateral type's at the block, or none.
+    makerMinimumAtBlock: maker(
+      makerEnded,
+      makerGrabbed,
+      auction({ mat: null }),
+      new Map([[24_000_001, { block: 24_000_001, mat: 1.7 }]]),
+    ),
+    makerMinimumUnread: maker(makerEnded, makerGrabbed, auction({ mat: null })),
+    makerWaiting: notice(makerEnded, null, 2.5),
+    makerNotWaiting: notice(makerEnded, null, 0),
+    // A trace under the status's dust line is an emptied vault.
+    makerTrace: ended("closed", [OPENED, mrow(1, T0, -10, -9000, 1e-7, 0)]),
+    makerLiquidatedUnread: maker(makerEnded),
+    makerLedgerReading: ledger(false),
+    makerLedgerFailed: ledger(true),
+    makerQuiet: notice(makerView(), 1.5),
+    makerUnder: maker(makerView({ priceUsd: 1400, collateralUsd: 14000 })),
+    makerCapped: maker(makerView({ priceCap: { capUsd: 3000, oracleUsd: 3500 } })),
+    makerNoDebt: maker(makerView(NO_DEBT)),
     makerLiquidated: maker(
       makerView({ status: "liquidated", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, everLiquidated: true }),
       makerGrabbed,
@@ -896,6 +1220,8 @@ process.stdout.write(
     makerClosedUnread: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
     ),
+    morphoLedgerReading: morphoLedger(false),
+    morphoLedgerFailed: morphoLedger(true),
     sparkLive: spark(sparkView(), sparkChain),
     // Two supplies back the debt and a third does not: the Collateral press
     // opens both and the one that is not collateral under its own label.
@@ -985,11 +1311,94 @@ process.stdout.write(
       { openedAt: T0 - 86400 * 214 },
     ),
     morphoLive: morpho(morphoView(), morphoLive),
+    morphoNoDebt: morpho(morphoView({ borrowed: 0, borrowSharesRaw: "0", currentDebt: null }), {
+      ...morphoLive,
+      borrowSharesRaw: "0",
+      currentDebt: 0,
+      ltv: 0,
+      healthFactor: null,
+    }),
+    // The live read ended with nothing fresh.
+    morphoLiveEmpty: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing),
+    morphoUnread: morpho(morphoView(), undefined),
+    // Past the line, and liquidated twice before.
+    morphoPast: morpho(
+      morphoView({ everLiquidated: true }),
+      {
+        ...morphoLive,
+        oraclePrice: 0.95,
+        collateralValue: 19,
+        maxBorrow: 17.955,
+        ltv: 18.2 / 19,
+        healthFactor: 0.9865,
+      },
+      null,
+      { liquidationCount: 2 },
+    ),
+    // Liquidated before, on a page that does not hold the whole history.
+    morphoOnceLiquidated: morpho(morphoView({ everLiquidated: true }), undefined),
+    morphoPt: morpho(morphoView({ collateralSymbol: "PT-sUSDE-27MAR2025" }), morphoLive),
+    morphoLiquidated: morpho(morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }), undefined),
+    // Each way a position ends: the rows after the last seizure say which.
+    ...Object.fromEntries(
+      Object.entries({
+        morphoEmptied: ["liquidation"],
+        morphoLiqRepaid: ["liquidation", "repay", "withdraw_collateral"],
+        morphoLiqWithdrew: ["liquidation", "withdraw_collateral"],
+        morphoLiqClosed: ["liquidation", "repay"],
+      }).map(([state, kinds]) => [
+        state,
+        morpho(morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }), undefined, null, {
+          events: kinds.map(morphoRow),
+          liquidationCount: 1,
+        }),
+      ]),
+    ),
+    morphoNeverBorrowed: morpho(morphoView({ ...morphoEnded, status: "closed", peakBorrowed: 0 }), undefined),
+    morphoClosedOwed: morpho(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 }), undefined),
+    morphoCostReceipt: morphoBorrowRateAndCostProv(0.04, {
+      debt: 18.2,
+      cost: 18.2 * Math.expm1(0.04),
+      loanSymbol: "WETH",
+    }),
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
       null,
-      { from: T0 - 86400 * 45, to: T0 },
+      morphoLife(),
     ),
+    morphoClosedUnread: morpho(morphoView({ ...morphoEnded, status: "closed" }), undefined, morphoLife()),
+    morphoClosedRead: morpho(
+      morphoView({ ...morphoEnded, status: "closed" }),
+      { ...morphoLive, collateral: 0, currentDebt: 0, maxBorrow: 0, ltv: null, healthFactor: null, currentSupply: 0 },
+      morphoLife(),
+    ),
+    // Liquidated, emptied, opened again, then repaid.
+    morphoReopened: morpho(
+      morphoLastLifeView(
+        morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true, peakCollateral: 90 }),
+        morphoLife({ reopened: true, before: { seizures: 2, last: T0 - 86400 * 200 } }),
+      ),
+      { ...morphoLive, collateral: 0, currentDebt: 0, maxBorrow: 0, ltv: null, healthFactor: null, currentSupply: 0 },
+      morphoLife({ reopened: true, before: { seizures: 2, last: T0 - 86400 * 200 } }),
+      { liquidationCount: 2 },
+    ),
+    morphoReopenedOpen: morpho(
+      morphoView({ everLiquidated: true }),
+      morphoLive,
+      morphoLife({ to: null, reopened: true, before: { seizures: 1, last: T0 - 86400 * 200 } }),
+      { liquidationCount: 1 },
+    ),
+    morphoSupplyOnly: morphoSupplies(null),
+    morphoSupplyRepaid: morphoSupplies(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 })),
+    morphoSupplyLiquidated: morphoSupplies(
+      morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true, peakDebtOwed: 21.4, badDebt: 3 }),
+      morphoLife({ seizures: 1 }),
+      [morphoRow("liquidation", 0)],
+    ),
+    // The index's row is open for the supply alone.
+    morphoSupplyRowOpen: morphoSupplies(morphoView({ ...morphoEnded, peakDebtOwed: 21.4 })),
+    morphoSupplyRowOpenUnread: morpho(morphoView(morphoEnded), undefined, morphoLife()),
+    morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(

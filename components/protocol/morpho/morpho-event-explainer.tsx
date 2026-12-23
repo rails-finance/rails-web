@@ -23,7 +23,7 @@ import {
 import { morphoEventProse, morphoExplanationRuns, type MorphoEchoKey } from "@/lib/morpho/event-prose";
 import { morphoEventModal } from "@/lib/morpho/event-templates";
 import { useChainId } from "@/lib/shared/chain-context";
-import { useMorphoAtBlock } from "@/lib/morpho/use-market-at-block";
+import { useMorphoAtBlock } from "@/hooks/useMorphoAtBlock";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useMorphoNeighbours } from "@/lib/morpho/timeline-neighbours";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";

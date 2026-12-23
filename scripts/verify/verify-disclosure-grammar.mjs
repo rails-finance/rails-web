@@ -954,6 +954,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "MakerDAO",
     path: "/ethereum/makerdao/0x226ede73e2efae6a1acf4f162b8e28caee3aaeb4",
+    pane: true,
     id: "frob:0xb23e4a4d2a5dc6a25010c0c123f3a680e892ed16ec9e347ee1fdf39f918a7e35:498",
     risk: ["Collateral ratio", "Liquidates at"],
     limits: ["Still drawable", "Stability fee"],

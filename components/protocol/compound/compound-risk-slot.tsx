@@ -59,13 +59,15 @@ export const compoundLiveAnswer = (live: CompoundLiveRead | undefined): Compound
   live && live !== "failed" && !live.chainStale ? live : null;
 
 /** A borrower's risk figures: the "Borrowing limit used" headline and the
- *  panel rows on the debt side. While the read is out the headline and the
- *  rows the overview names wait with a bar; where it failed they are a dash
- *  and the read's other rows are absent. `baseAddress` puts the base's icon after its
- *  figures. */
+ *  panel rows on the debt side. While the read is out the headline waits
+ *  with a bar; where it failed it is empty and the read's rows are absent.
+ *  `hold`: the rows the overview names keep their place, a bar while the
+ *  read is out and a dash where it failed (Ethereum's page, which ends the
+ *  wait). `baseAddress` puts the base's icon beside the Liquidation point. */
 export function compoundRiskSlots(
   live: CompoundLiveRead,
   baseAddress?: string,
+  hold = true,
 ): {
   head: PositionCardHead;
   rows: PositionPanelRow[];
@@ -73,10 +75,13 @@ export function compoundRiskSlots(
   const base = { id: "borrowing-limit-used", label: "Borrowing capacity used", labelTip: LIMIT_TIP };
   // The rows the overview names keep their place from first paint: a bar
   // while the read is out, a dash where it failed.
-  const held = (cell: { value: null; pending?: true } | { value: string }): PositionPanelRow[] => [
-    { id: "room-to-borrow", label: "Room to borrow", tip: ROOM_TIP, ...cell },
-    { id: "liquidates-on-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
-  ];
+  const held = (cell: { value: null; pending?: true } | { value: string }): PositionPanelRow[] =>
+    !hold
+      ? []
+      : [
+          { id: "room-to-borrow", label: "Room to borrow", tip: ROOM_TIP, ...cell },
+          { id: "liquidates-on-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
+        ];
   if (live === null)
     return { head: { ...base, value: null, pending: true }, rows: held({ value: null, pending: true }) };
   const chain = compoundLiveAnswer(live);
