@@ -214,7 +214,21 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     W,
   );
   const said = saidSides(v);
-  const worded = (h: FirstViewHeadline) => (said[h.hook] ? { ...h, said: said[h.hook] } : h);
+  const tips: Record<string, string> = {
+    debt: W.debtTip(v.base.symbol, chain != null),
+    "peak-collateral": W.peakTip,
+    "peak-debt": W.peakTip,
+    ...(v.side === "lend"
+      ? {
+          collateral: (v.collateral.length > 0 ? W.suppliedBesideTip : W.suppliedTip)(v.base.symbol, chain != null),
+        }
+      : {}),
+  };
+  const worded = (h: FirstViewHeadline) => ({
+    ...h,
+    ...(said[h.hook] ? { said: said[h.hook] } : {}),
+    ...(tips[h.hook] ? { tip: tips[h.hook] } : {}),
+  });
   const slots = cardFirstViewSlots({
     card,
     hook: "compound-first-view",

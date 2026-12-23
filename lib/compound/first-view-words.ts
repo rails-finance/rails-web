@@ -6,6 +6,19 @@ export const COMPOUND_FIRST_VIEW = {
     "Compound V3 lends one base asset in each market (a Comet). An account either lends the base and earns interest, or borrows it against collateral, which earns nothing.",
   marketTip: (market: string) =>
     `Each Comet is separate, with its collateral, collateral factors and rates. This account is in ${market}.`,
+  /** The base's headline: the live read's balance, or the last event's while
+   *  the read is out or where it failed. */
+  debtTip: (sym: string, live: boolean) =>
+    live
+      ? `The ${sym} borrowed from the market, including the interest accrued at its Borrow APR.`
+      : `The ${sym} borrowed from the market at the account's last event, with the interest accrued up to it.`,
+  suppliedTip: (sym: string, live: boolean) =>
+    `The ${sym} supplied to the market${live ? ", including the interest earned at its Supply APR" : " at the account's last event, with the interest earned up to it"}. With nothing borrowed, the account cannot be liquidated.`,
+  suppliedBesideTip: (sym: string, live: boolean) =>
+    `The ${sym} supplied to the market${live ? ", including the interest earned at its Supply APR" : " at the account's last event, with the interest earned up to it"}, and the collateral beside it, which earns none, at the market's price feeds.`,
+  /** The largest balance an event left or found. */
+  peakTip:
+    "The highest balance the account held just before or after any event, interest included, as the chain read it.",
   glance: "At a glance",
   glanceTip:
     "The collateral's value in blue and the borrow balance in green, on one scale, at the Comet's price feeds.",

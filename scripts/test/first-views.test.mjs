@@ -524,11 +524,18 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
   has("compoundFailed", "more supplied lowers it. — Room to borrow");
   lacks("compoundReading", "Liquidation CF, 88%");
+  // The debt's tip says which balance it is: the live read's, or the last event's.
+  has("compoundLive", "including the interest accrued at its Borrow APR");
+  for (const waiting of ["compoundReading", "compoundFailed"]) {
+    has(waiting, "at the account's last event, with the interest accrued up to it");
+    lacks(waiting, "including the interest accrued at its Borrow APR");
+  }
   // A lender: one headline, no glance, no borrowing figures, a sentence of its kind.
   has("compoundLender", "This account on Compound V3 (USDC) supplies 50.0K USDC , which earns interest");
   lacks("compoundLender", "of supplied");
   lacks("compoundLender", "Borrowing capacity used");
   has("compoundLender", "Supply APR");
+  has("compoundLender", "With nothing borrowed, the account cannot be liquidated.");
   has("compoundLender", "4.00%");
   lacks("compoundLender", "At a glance");
 });
@@ -537,6 +544,7 @@ test("Compound V3: a closed account's lifetime figures replay its recorded histo
   // usdc-repaid: borrowed, repaid, emptied 1 Oct 2026.
   has("compoundClosed", "Outcome Closed 1 Oct 2026");
   has("compoundClosed", "At its peak it held 10.00 WETH against 12.0K USDC of debt.");
+  has("compoundClosed", "just before or after any event, interest included, as the chain read it");
   has("compoundClosed", "8 months");
   has("compoundClosed", "457.80 USDC");
   lacks("compoundClosed", "Interest earned");
@@ -613,7 +621,7 @@ test("Compound V3 and V2: a live read's wait ends on a stale answer and on a thr
   // The overview after a throw: dashes where the bars stood.
   assert.doesNotMatch(got.compoundThrown.html, /data-first-view-pending/);
   has("compoundThrown", "Borrow CFs. — Liquidates on a drop of");
-  has("compoundThrown", "reaches the liquidation point. —");
+  has("compoundThrown", "clears the debt. —");
 });
 
 test("Compound V2: the supplies and the debt lead, the glance marks the collateral factors, the risk figures follow", () => {
