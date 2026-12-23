@@ -619,14 +619,9 @@ function collateralDriftRow(
 
 /** The settled collateral in USD. On the detail page it is valued at the
  *  anchor price of the settled block (read with the min leg beside it), so
- *  the debt divided by it is the debt ratio; the listing values it at the
- *  oracle's anchor leg at the block the pool's totals were swept at. Where no
- *  anchor read stands there is no figure, and the cell says so (ui-jobs 743). */
-export interface FxListingPrice {
-  anchor: number;
-  block: number;
-}
-
+ *  the debt divided by it is the debt ratio. Where no anchor read stands there
+ *  is no figure, and the cell says so. The wallet page's card states no
+ *  dollar figure. */
 function collateralUsd(
   v: FxPositionView,
   anchor: { anchor: number; block: number } | null,
@@ -661,11 +656,6 @@ export interface FxPositionCardProps {
   /** Lines at the foot of the card (the holder, the loans this NFT has
    *  carried). */
   bodyExtra?: ReactNode;
-  /** The listing's price for this pool (FxListing). */
-  listingPx?: FxListingPrice | null;
-  /** No collateral dollar line: the wallet page states no f(x) dollars, which
-   *  its section says once. */
-  noUsd?: boolean;
   /** The card ⋮'s export shapes (Copy position, Markdown, CSV). */
   exports?: PositionCardExports | null;
 }
@@ -678,8 +668,6 @@ export function useFxCardSlots({
   rebalanceRows,
   inTxFunding,
   bodyExtra,
-  listingPx,
-  noUsd = false,
   exports,
 }: FxPositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
@@ -791,13 +779,7 @@ export function useFxCardSlots({
           : {}),
         tier: "amount",
         value: collateralValue,
-        usd: noUsd
-          ? null
-          : collateralUsd(
-              v,
-              detail ? fxAnchorOf(pxRead, v.settled.block) : (listingPx ?? null),
-              detail && !pxState.settled,
-            ),
+        usd: detail ? collateralUsd(v, fxAnchorOf(pxRead, v.settled.block), !pxState.settled) : null,
       },
       // fxUSD is not pinned to a dollar, so the debt carries no USD line.
       { id: "debt", label: CARD_VOCAB.debt, tier: "amount", value: debtValue },

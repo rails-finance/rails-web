@@ -31,6 +31,8 @@ export interface FetchLiquityV1PositionsParams {
   maxDebt?: number;
   minCollUsd?: number;
   maxCollUsd?: number;
+  /** Each row also carries its collateral at the stored ETH price. */
+  withUsd?: boolean;
   sortBy?: LiquityV1PositionSort;
   sortOrder?: "asc" | "desc";
   limit?: number;
@@ -60,6 +62,7 @@ export async function fetchLiquityV1Positions(p: FetchLiquityV1PositionsParams):
   for (const k of ["minDebt", "maxDebt", "minCollUsd", "maxCollUsd"] as const) {
     if (p[k] != null) qs.set(k, String(p[k]));
   }
+  if (p.withUsd) qs.set("withUsd", "1");
   if (p.sortBy) qs.set("sortBy", p.sortBy);
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));

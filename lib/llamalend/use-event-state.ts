@@ -3,8 +3,9 @@
 // Client read for one LlamaLend event's before/after state
 // (/api/chain/llamalend/event-state): the position at block − 1 and at the
 // event's block. A mined block never changes, so each answer is kept for the
-// page's life in this module and shared by the card's grid and its
-// explanation; the read starts when the card is opened.
+// page's life in this module and shared by the card's grid, its explanation
+// and the Lifetime flows (hooks/useLlamalendFlows.ts); the card's read starts
+// when it is opened.
 
 import { useEffect, useState } from "react";
 import type { LlamalendEventState } from "@/lib/sources/chain/llamalend-event-state";
@@ -19,32 +20,31 @@ const isState = (d: unknown): d is LlamalendEventState =>
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchState(url: string): Promise<LlamalendEventState | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const r = await fetch(url);
-      if (r.ok) {
-        const d = await r.json();
-        if (isState(d)) return d;
-      }
-    } catch {
-      // Network failure: try again.
-    }
-    if (attempt < 2) await wait(1500 * (attempt + 1));
-  }
-  return null;
-}
-
-function load(url: string): Promise<LlamalendEventState | null> {
+/** One attempt at the read, joined by everyone who asks for it meanwhile; an
+ *  answer is kept, a miss is not. */
+export function loadLlamalendEventState(url: string): Promise<LlamalendEventState | null> {
   let p = cache.get(url);
   if (!p) {
-    p = fetchState(url);
+    p = fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (isState(d) ? d : null))
+      .catch(() => null);
     p.then((v) => {
       if (v == null) cache.delete(url);
     });
     cache.set(url, p);
   }
   return p;
+}
+
+/** The read for an open card: up to three attempts. */
+async function load(url: string): Promise<LlamalendEventState | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const d = await loadLlamalendEventState(url);
+    if (d) return d;
+    if (attempt < 2) await wait(1500 * (attempt + 1));
+  }
+  return null;
 }
 
 /** The read's URL, or null where it states nothing about this page's
