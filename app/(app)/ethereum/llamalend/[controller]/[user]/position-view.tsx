@@ -63,6 +63,7 @@ import {
   llamalendSoldInBands,
   replayLlamalendLifetime,
 } from "@/lib/llamalend/economics";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
@@ -384,6 +385,8 @@ export default function LlamalendPositionView({
         : null,
     [chain],
   );
+  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
+  const [flowChartsShown, setFlowChartsShown] = useState(false);
   const flows = useLlamalendFlows({
     controller,
     user,
@@ -395,6 +398,7 @@ export default function LlamalendPositionView({
     live: flowLive,
     liveSettled: chainSettled,
     band: flowBand,
+    chartsShown: flowChartsShown,
   });
   const flowFocus = flows.read !== "failed" ? flows.focus : null;
 
@@ -521,24 +525,26 @@ export default function LlamalendPositionView({
           (lib/llamalend/flows.ts), in the market's borrowed token, in place of
           the tower (TO-DO-ui-jobs 206). */}
             {!onEventPage && liveView && (
-              <LifetimeFlowsPanel
-                againstHolding={{
-                  off: "No against-holding line is stated for this position yet.",
-                  standard: "S86",
-                }}
-                scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                read={flows.read}
-                explanation={
-                  <div className="space-y-2 text-sm text-rb-500">
-                    <LlamalendFlowsNote
-                      facts={flows.facts}
-                      collSymbol={liveView.collateralSymbol}
-                      debtSymbol={liveView.borrowedSymbol}
-                    />
-                  </div>
-                }
-                learnMore={llamalendFlowsContent()}
-              />
+              <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
+                <LifetimeFlowsPanel
+                  againstHolding={{
+                    off: "No against-holding line is stated for this position yet.",
+                    standard: "S86",
+                  }}
+                  scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
+                  read={flows.read}
+                  explanation={
+                    <div className="space-y-2 text-sm text-rb-500">
+                      <LlamalendFlowsNote
+                        facts={flows.facts}
+                        collSymbol={liveView.collateralSymbol}
+                        debtSymbol={liveView.borrowedSymbol}
+                      />
+                    </div>
+                  }
+                  learnMore={llamalendFlowsContent()}
+                />
+              </FlowsChartsShownContext.Provider>
             )}
             <ChainTruthTimeline
               liveWindow={{
