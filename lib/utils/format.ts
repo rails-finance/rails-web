@@ -1,3 +1,5 @@
+import { numberText } from "./number-text";
+
 type FormatOptions = {
   style?: "decimal" | "currency" | "percent";
   currency?: string;
@@ -27,7 +29,7 @@ export const toLocaleStringHelper = (value: number, options: FormatOptions = {})
     formatOptions.currency = currency;
   }
 
-  const formatted = value.toLocaleString("en-US", formatOptions);
+  const formatted = numberText(value, formatOptions);
   return `${prefix}${formatted}${suffix}`;
 };
 
@@ -84,7 +86,7 @@ export const TINY_AMOUNT_FLOOR_TEXT = "<0.000001";
  *  <AmountText> (components/shared/amount-text.tsx) adds one. */
 export const formatTinyNonZero = (value: number): string => {
   if (Math.abs(value) < TINY_AMOUNT_FLOOR) return `${value < 0 ? "-" : ""}${TINY_AMOUNT_FLOOR_TEXT}`;
-  return value.toLocaleString("en-US", { maximumSignificantDigits: 3 });
+  return numberText(value, { maximumSignificantDigits: 3 });
 };
 
 /** Whether a formatted amount is a floor ("<0.000001", "<0.01") standing in
@@ -139,7 +141,7 @@ export const widenPair = (
   const a = num(afterExact);
   if (!Number.isFinite(a) || !Number.isFinite(b) || a === b || Math.abs(a) >= 1e6 || Math.abs(b) >= 1e6) return null;
   for (let d = 2; d <= 10; d++) {
-    const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const fmt = (n: number) => numberText(n, { minimumFractionDigits: d, maximumFractionDigits: d });
     if (fmt(b) !== fmt(a)) return { before: fmt(b), after: fmt(a) };
   }
   return null;
@@ -158,13 +160,13 @@ export const formatExact = (value: number, decimals = 18): string => {
   // a price), and let Intl drop the trailing zeros.
   // exponent-safe: the string is parsed back to a number and printed by Intl, never shown
   const clean = Number(Math.abs(value).toPrecision(15));
-  const body = clean.toLocaleString("en-US", {
+  const body = numberText(clean, {
     useGrouping: false,
     minimumFractionDigits: 0,
     maximumFractionDigits: Math.min(Math.max(decimals, 0), 20),
   });
   const [int, frac] = body.split(".");
-  const grouped = BigInt(int).toLocaleString("en-US");
+  const grouped = numberText(BigInt(int));
   return `${neg && body !== "0" ? "-" : ""}${grouped}${frac ? `.${frac}` : ""}`;
 };
 
@@ -186,7 +188,7 @@ export const toPlainDecimal = (value: number): string => {
   if (!Number.isFinite(value)) return String(value);
   const s = String(value);
   if (!s.includes("e")) return s;
-  return value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 });
+  return numberText(value, { useGrouping: false, maximumFractionDigits: 20 });
 };
 
 // Swap Intl's ASCII hyphen for the real U+2212 minus on a value that can
@@ -251,7 +253,7 @@ export function decimalDiv(a: string, b: string, scale = 18): string | null {
 export const formatExactDecimal = (s: string): string => {
   const neg = s.startsWith("-");
   const [int, frac] = (neg ? s.slice(1) : s).split(".");
-  return `${neg ? "-" : ""}${BigInt(int).toLocaleString("en-US")}${frac ? `.${frac}` : ""}`;
+  return `${neg ? "-" : ""}${numberText(BigInt(int))}${frac ? `.${frac}` : ""}`;
 };
 
 /** An exact figure's number: a receipt value may carry thousands separators

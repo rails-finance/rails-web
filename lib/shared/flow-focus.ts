@@ -35,6 +35,7 @@ import {
 } from "@/lib/shared/flows-timeline";
 import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import type { FlowsStanding } from "@/lib/shared/timeline-dates";
+import { numberText } from "@/lib/utils/number-text";
 
 /** One event of the page as the flow lines read it: the buckets its legs
  *  fill, each in USD at the price its event carries (null where no price). */
@@ -230,7 +231,7 @@ export function tokenDecimals(max: number, face: boolean): number {
 
 /** "1,234.5000": unsigned, at `decimals`. */
 export function fmtTokens(v: number, decimals: number): string {
-  return Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return numberText(Math.abs(v), { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 const isFace = (model: FlowModel, side: FlowSide) => model.words.moment?.face?.includes(side) ?? false;

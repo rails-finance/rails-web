@@ -17,6 +17,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { formatUsdValue } from "@/lib/utils/format";
 import { centsOf, shownUsd, shownEth, amountText, priceText } from "@/lib/shared/shown-usd";
+import { numberText } from "@/lib/utils/number-text";
 
 export interface UsdLeg {
   /** The token's symbol ("WETH", "BOLD"). */
@@ -85,7 +86,7 @@ export function holderUsdReceipt(opts: {
   const minus = (v: number) => (v < 0 ? "−" : "");
   const valueText = (v: number) =>
     eth
-      ? `${minus(v)}${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 6 })} ${unit}`
+      ? `${minus(v)}${numberText(Math.abs(v), { maximumFractionDigits: 6 })} ${unit}`
       : `${minus(v)}${formatUsdValue(Math.abs(v))}`;
   const priceOf = (p: number) => (eth ? `${priceText(p).slice(1)} ${unit}` : priceText(p));
   const legs = opts.byValue
@@ -143,7 +144,7 @@ export function holderUsdReceipt(opts: {
         : opts.blocksPerRow
           ? ", each price at the block its row names"
           : opts.block != null
-            ? `, the ${read > 1 ? "prices" : "price"} at block ${opts.block.toLocaleString("en-US")}`
+            ? `, the ${read > 1 ? "prices" : "price"} at block ${numberText(opts.block)}`
             : `, the ${read > 1 ? "prices" : "price"} at the latest read, which names no block`;
   const faces = legs.filter((l) => l.face).map((l) => `1 ${l.token} is counted as $1`);
   return {

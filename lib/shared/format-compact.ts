@@ -13,6 +13,7 @@
 // belongs in the figure's receipt or tooltip.
 
 import { formatTinyNonZero, isHighValueUnit } from "../utils/format";
+import { numberText } from "../utils/number-text";
 
 const UNITS: readonly (readonly [number, string])[] = [
   [1e15, "Q"],
@@ -22,8 +23,7 @@ const UNITS: readonly (readonly [number, string])[] = [
   [1e3, "K"],
 ];
 
-const oneDecimal = (n: number): string =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const oneDecimal = (n: number): string => numberText(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function formatCompact(value: number): string {
   if (!Number.isFinite(value)) return String(value);
@@ -38,7 +38,7 @@ export function formatCompact(value: number): string {
     return `${sign}${oneDecimal(scaled)}${suffix}`;
   }
   if (abs > 0 && abs < 0.01) return formatTinyNonZero(value);
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return numberText(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** A factor or threshold as a percent, at the places it is set to (two at
@@ -57,7 +57,7 @@ export function formatCompactUsd(value: number): string {
  *  2 from 100, 4 from 1, 6 below). */
 export function formatCompactTitled(n: number, opts?: { decimals?: number }): { display: string; title: string } {
   const decimals = opts?.decimals ?? (Math.abs(n) >= 100 ? 2 : Math.abs(n) >= 1 ? 4 : 6);
-  const title = n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  const title = numberText(n, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return { display: formatCompact(n), title };
 }
 
