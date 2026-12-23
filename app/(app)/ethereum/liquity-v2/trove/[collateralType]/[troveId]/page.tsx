@@ -114,7 +114,10 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // the shape map's.
   const lineRaw = detail ? ((Array.isArray(query?.line) ? query.line[0] : query?.line) ?? null) : null;
   const line = lineRaw ? liquityLineAlias(lineRaw) : null;
-  const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
+  // A map line's filter names no route while the map that made it is held.
+  const box = fullMapShown("liquity-v2")
+    ? liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box)
+    : null;
   return (
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).

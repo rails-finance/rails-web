@@ -8,7 +8,7 @@
 
 import { Suspense } from "react";
 import { LiquityEventMapLoad } from "@/components/protocol/liquity/liquity-event-map-load";
-import { EVENT_MAPS_ON } from "@/lib/shared/position-maps";
+import { EVENT_MAPS_ON, fullMapShown } from "@/lib/shared/position-maps";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import type { Metadata } from "next";
@@ -114,4 +114,4 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
 
 /** The filtering route's display name, from `?box=`. */
 const routeNameOf = (box: string | string[] | undefined): string | null =>
-  liquityRouteName(liquityBoxFromParam(Array.isArray(box) ? box[0] : box));
+  fullMapShown("liquity-v2") ? liquityRouteName(liquityBoxFromParam(Array.isArray(box) ? box[0] : box)) : null;

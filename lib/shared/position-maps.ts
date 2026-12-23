@@ -73,7 +73,11 @@ export const FULL_MAP_EXITS: Readonly<Record<string, MapExit>> = {
   "/ethereum/morpho/map": { family: "morpho", listing: "/ethereum/morpho", wallet: byWallet("morpho") },
   "/ethereum/lido-lend/map": { family: "lido-lend", listing: "/ethereum/lido-lend", wallet: byWallet("lido-lend") },
   // The wallet page reads no CoW row with a protocol chosen; CoW's own wallet page does.
-  "/ethereum/cow/map": { family: "cow", listing: "/ethereum/cow", wallet: (a) => `/ethereum/cow/${a.toLowerCase()}` },
+  "/ethereum/cow/map": {
+    family: "cow",
+    listing: "/ethereum/cow",
+    wallet: (a) => `/ethereum/cow/${encodeURIComponent(a.toLowerCase())}`,
+  },
 };
 
 /** The page a held full-screen map's path goes to; null where the path is no
