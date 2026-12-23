@@ -9,6 +9,7 @@
 // mv_compound_v3_positions, collateral lines joined in the proxy). Returns the
 // { data, pagination } envelope.
 
+import { askStored, type StoredListingParams } from "@/lib/shared/stored-listing";
 import type { BaseLendingCoverage } from "@/lib/api/fetch-aave-v3-positions";
 import type {
   CompoundPositionSummary,
@@ -16,7 +17,7 @@ import type {
   CompoundPositionSort,
 } from "@/lib/sources/api/compound-positions";
 
-export interface FetchCompoundPositionsParams {
+export interface FetchCompoundPositionsParams extends StoredListingParams {
   /** market slug — restrict to one Comet market. */
   market?: string;
   /** wallet address — restrict to one account. */
@@ -69,6 +70,7 @@ export async function fetchCompoundPositions(p: FetchCompoundPositionsParams): P
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
+  askStored(qs, p);
 
   const url = `${p.baseUrl ?? ""}${p.route ?? "/api/compound/positions"}?${qs.toString()}`;
   const res = await fetch(url, { cache: "no-store", signal: p.signal, headers: p.headers });

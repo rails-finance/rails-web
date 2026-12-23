@@ -159,7 +159,7 @@ test("one collateral, another asset owed: the price and the drop stand", () => {
   near(b.single.liqPrice, 1000);
   near(b.dropPct, 50);
   assert.match(card(c), /Liquidation price/);
-  assert.match(pane(c), /If WETH falls about 50% to \$1\.00K/);
+  assert.match(pane(c), /If WETH falls 50% to \$1\.00K/);
 });
 
 test("one collateral owed beside another debt: no price, no drop, and the card says why", () => {

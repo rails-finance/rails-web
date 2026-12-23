@@ -10,6 +10,7 @@ import type { CompoundV2PositionSummary } from "@/lib/sources/api/compound-v2-po
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "wallet",
+  stored: true,
   toParams: (filters: CompoundV2ListFilters, page: number) => compoundV2FiltersToFetchParams(filters, page),
   fetch: fetchCompoundV2Positions,
   read: (r): { data: CompoundV2PositionSummary[]; total: number } => ({ data: r.data, total: r.pagination.total }),

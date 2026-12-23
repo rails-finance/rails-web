@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { loadLlamalendPositionFromChain, UnknownLlamalendMarketError } from "@/lib/sources/chain/llamalend-position";
 import { normalizeAddressParam } from "@/lib/llamalend/asset-catalog";
 import { publicErrorMessage } from "@/lib/api/public-error";
+import { readerIpFromRequest } from "@/lib/api/reader-ip";
 
 // Chain arm of the LlamaLend position read — the live soft-liquidation
 // surface for one POSITION, keyed exactly as the protocol keys it:
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "controller and user are required" }, { status: 400 });
   }
   try {
-    const data = await loadLlamalendPositionFromChain(controller, user);
+    const data = await loadLlamalendPositionFromChain(controller, user, readerIpFromRequest(request));
     return NextResponse.json(data);
   } catch (error) {
     if (error instanceof UnknownLlamalendMarketError) {

@@ -15,6 +15,7 @@
 // Every figure is in base-token terms, unit-safe in every market (the WETH
 // market quotes in ETH). The verdict in words is the Explanation's.
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import { formatExact } from "@/lib/utils/format";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
@@ -93,7 +94,7 @@ export function compoundRiskSlots(
   const used = capacityShare(chain.debtValue, chain.borrowCapacity);
   const line = capacityShare(chain.debtValue, chain.liquidationCapacity);
   const hf = chain.healthFactor;
-  const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
+  const fall = priceFallText(hf, 1);
   const headroom = Math.max(0, toBase(chain, chain.borrowCapacity - chain.debtValue));
   const rows: PositionPanelRow[] = [
     {
@@ -168,7 +169,7 @@ export function compoundRiskSlots(
       ),
     },
   ];
-  if (dropPct != null)
+  if (fall != null)
     rows.push({
       id: "liquidates-on-drop",
       label: "Liquidates on a drop of",
@@ -177,7 +178,7 @@ export function compoundRiskSlots(
         <Prov
           info={capacityProv("Drop to the liquidation point", "1 − debt value ÷ liquidation capacity", coords, readBy)}
         >
-          {dropPct}%
+          {fall}
         </Prov>
       ),
     });

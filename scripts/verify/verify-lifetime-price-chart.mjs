@@ -1281,9 +1281,9 @@ const dayOfWord = (w) => {
 };
 /** The slider the price chart is read through: the price strip, or the one chart. */
 /** The charts stand in a pane beside the timeline on the Trove's page
- *  (components/shared/event-pane.tsx): the steps, a key and a press there go
- *  through the list, which the cursor follows. A one-day life keeps its price
- *  chart in the panel. */
+ *  (components/shared/event-pane.tsx): the steps, a key and a press there
+ *  go through the list, which the cursor follows. A one-day life has the price
+ *  chart there and no strip. */
 const inPane = async (page) => (await page.locator(`${PANE} [data-pane-charts]`).count()) > 0;
 /** The options of the open picker; the asset's name where there is no picker.
  *  A pane's heading names its asset beside the picker as well. */
@@ -1738,7 +1738,16 @@ async function checkRatio(page, tag, pg) {
       return "";
     };
     const lineCard = pane
-      ? await page.$eval("[data-first-view-eyeball]", (e) => e.textContent ?? "").catch(() => "")
+      ? await page
+          .$$eval(
+            "[data-first-view-eyeball], [data-reveal-tip] > .sr-only",
+            (es, fluid) =>
+              es
+                .map((e) => e.textContent ?? "")
+                .find((t) => (fluid ? /Past \S+% a liquidation can/ : /minimum, /).test(t)) ?? "",
+            !!r.fluid,
+          )
+          .catch(() => "")
       : r.lineTipRows
         ? await rowTip(r.lineTipRows)
         : r.lineFromHeadText
@@ -1759,7 +1768,7 @@ async function checkRatio(page, tag, pg) {
               })()
             : await page.$eval(`[data-panel-row="${r.lineRow}"] dd`, (d) => d.textContent ?? "").catch(() => "");
     const cardLine = pane
-      ? Number(lineCard.match(/minimum, (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
+      ? Number(lineCard.match(/(?:minimum,|Past) (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
       : r.linePattern
         ? Number(lineCard.match(r.linePattern)?.[1] ?? NaN)
         : pct(lineCard);

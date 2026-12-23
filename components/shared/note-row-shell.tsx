@@ -92,6 +92,7 @@ export function NoteRowShell({
   return (
     <ProvReceiptsScope registry={registry}>
       <div
+        data-note-shell=""
         {...{ [marker.attr]: marker.value, [`${marker.attr}-open`]: open ? "" : undefined }}
         data-anatomy="L7"
         className={`spine-row${seg ? " spine-seg" : ""} relative cursor-pointer ${scale.cardRounded}`}

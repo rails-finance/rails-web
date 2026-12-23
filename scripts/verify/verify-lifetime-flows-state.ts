@@ -2052,6 +2052,8 @@ test("the price view: the toggle leaves the Value view's stops and axis alone, t
     assert.ok(held.has(p.key), `${p.asset.symbol} is held`);
     const obs = new Map((t.dailyPrices?.[p.key] ?? []).map((o) => [o[0], o]));
     for (const [day, price, block] of p.points) {
+      // Today's point is the live read's.
+      if (p.now && day === t.today) continue;
       assert.equal(obs.get(day)?.[1], price);
       assert.equal(obs.get(day)?.[2] ?? null, block);
     }

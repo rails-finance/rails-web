@@ -20,11 +20,17 @@
 //     inspector is on: a tip inside a pickable value leaves its press (click,
 //     Enter, Space) to the trace; every other tip opens as usual
 //     (`tipYieldsToTrace`, ui-jobs 623).
+//   • an interactive tip whose bubble holds a figure's <Prov> keeps open
+//     while that figure's receipt is pinned: a press or focus in the receipt
+//     is the tip's, the first Escape closes the receipt and gives the figure
+//     its focus back, and closing the tip closes the receipt
+//     (lib/shared/tip-receipt.ts).
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { provInspector } from "@/components/shared/provenance";
 import { tipYieldsToTrace } from "@/lib/shared/tip-yields";
 import { tipKeyAction } from "@/lib/shared/tip-key";
+import { staysWithReceipt, tipHoldsReceipt } from "@/lib/shared/tip-receipt";
 
 /** Inside a tip that already answers a hover (the closed ledger cell's USD
  *  tip), a nested RevealTip shows its children and opens no second bubble. */
@@ -113,22 +119,69 @@ export function RevealTip({
     setShift(over > 0 ? Math.min(over, Math.max(room, 0)) : 0);
   }, [open, align, side]);
 
-  // A press elsewhere or Escape closes it.
+  // Whether the bubble holds the pinned receipt's anchor (an interactive tip only).
+  const holdsReceipt = () =>
+    tipHoldsReceipt({ interactive, bubble: bubbleRef.current, anchor: provInspector.getPin()?.el ?? null });
+
+  // A press elsewhere or Escape closes it. A press in the receipt the bubble
+  // holds is the tip's; an Escape that the receipt takes (the inspector hears
+  // it after this tip's capture) leaves the tip open.
   useEffect(() => {
     if (!open) return;
+    let receiptEscape = false;
     const onDoc = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (!ref.current || ref.current.contains(e.target as Node)) return;
+      if (staysWithReceipt(holdsReceipt(), e.target as Element | null)) return;
+      setOpen(false);
+    };
+    const onKeyCapture = (e: KeyboardEvent) => {
+      if (e.key === "Escape") receiptEscape = holdsReceipt();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      if (receiptEscape) {
+        receiptEscape = false;
+        return;
+      }
+      setOpen(false);
     };
     document.addEventListener("pointerdown", onDoc);
+    if (interactive) document.addEventListener("keydown", onKeyCapture, true);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("pointerdown", onDoc);
+      if (interactive) document.removeEventListener("keydown", onKeyCapture, true);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, interactive]);
+
+  // While open, a receipt pinned from the bubble that closes (Escape, its ✕)
+  // gives its figure the focus back; the tip closing closes the receipt.
+  useEffect(() => {
+    if (!open || !interactive) return;
+    let held: HTMLElement | null = null;
+    let frame = 0;
+    const sync = () => {
+      const pin = provInspector.getPin();
+      const now = pin && holdsReceipt() ? pin.el : null;
+      const was = held;
+      held = now;
+      if (!was || now) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!was.isConnected) return;
+        const at = document.activeElement;
+        if (at == null || at === document.body || staysWithReceipt(true, at)) was.focus();
+      });
+    };
+    sync();
+    const unsubscribe = provInspector.subscribe(sync);
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+      if (held && provInspector.getPin()?.el === held) provInspector.unpin();
+    };
+  }, [open, interactive]);
 
   if (quiet)
     return (
@@ -159,6 +212,7 @@ export function RevealTip({
         focusable
           ? (e) => {
               if (interactive && ref.current?.contains(e.relatedTarget as Node | null)) return;
+              if (staysWithReceipt(holdsReceipt(), e.relatedTarget as Element | null)) return;
               setOpen(false);
             }
           : undefined

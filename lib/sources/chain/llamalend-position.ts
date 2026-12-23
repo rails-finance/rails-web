@@ -38,9 +38,10 @@ import { getAddress, parseAbi } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import { discoverLlamalendMarkets } from "./llamalend-markets";
+import { llamalendMarketOf } from "@/lib/sources/api/llamalend-roster";
 import { scaleRaw } from "./erc20-meta";
 import { bandPrices, scale1e18 } from "@/lib/llamalend/band-math";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 
 const ZERO = BigInt(0);
@@ -118,14 +119,15 @@ function stub(controller: string, user: string): LlamalendChainResponse {
 export async function loadLlamalendPositionFromChain(
   controllerRaw: string,
   userRaw: string,
+  readerIp?: string,
 ): Promise<LlamalendChainResponse> {
   const controller = getAddress(controllerRaw).toLowerCase();
   const user = getAddress(userRaw); // checksummed for the calls
   const userLc = user.toLowerCase();
 
-  // Identity from the factories' own roster — an address they never listed
-  // is a 404, not a stub.
-  const market = (await discoverLlamalendMarkets()).get(controller);
+  // Identity from rails-server's roster, the factories where it has none
+  // (llamalend-roster.ts). An address no factory lists is a 404, not a stub.
+  const market = await llamalendMarketOf(controller, readerIp);
   if (!market) throw new UnknownLlamalendMarketError(controller);
 
   try {
@@ -199,8 +201,8 @@ export async function loadLlamalendPositionFromChain(
     base.debt = scaleRaw(debtRaw, market.borrowedDecimals);
     base.debtRaw = debtRaw.toString();
     base.bands = Number(bandsRaw);
-    base.inSoftLiq = convertedRaw > ZERO;
-    base.fullyConverted = convertedRaw > ZERO && collateralRaw === ZERO;
+    base.inSoftLiq = llamalendConverted(base.converted) > 0;
+    base.fullyConverted = base.inSoftLiq && collateralRaw === ZERO;
 
     const healthRaw = ok<bigint>(reads[6]);
     if (healthRaw != null) {

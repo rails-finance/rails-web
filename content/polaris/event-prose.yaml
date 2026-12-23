@@ -38,6 +38,8 @@ roundings:
     up to four places, with its sign (+0.0375, −1.6499)
   pct_whole: |-
     whole percent of a fraction (0.32 → 32%), unsigned
+  fall_whole: |-
+    a fall to a liquidation line as a whole percentage, rounded down, "under 1%" below that
   ratio_frac: |-
     a ratio given as a fraction, as a percent at two places (0.0258 → 2.58%)
   count: |-
@@ -145,7 +147,7 @@ placeholders:
     means: |-
       that gain as a share of the pETH deposited
   drop:
-    rounding: pct_whole
+    rounding: fall_whole
     means: |-
       how far pETH's price can fall before the position reaches the minimum
   defensive:

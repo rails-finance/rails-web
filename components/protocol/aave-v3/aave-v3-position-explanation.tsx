@@ -11,6 +11,7 @@
 // idle ceiling, one asset on both sides, the market, credit delegation,
 // reopening) are the card's "?" (position_* in the same file).
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import type { AaveV3PositionView, AaveV3ReserveAmount } from "@/components/protocol/aave-v3/aave-v3-position-card";
@@ -158,7 +159,8 @@ export function AaveV3PositionExplanation({
     // One asset on both sides has no price to fall: its sentence is the "?"'s.
     const same = aaveV3SameAsset(chain);
     const liqRead = view ? aaveV3LiquidationRead(view, aaveV3NotCollateral(chain)) : null;
-    const drop = hf != null && hf > 1 ? <H>{Math.round((1 - 1 / hf) * 100)}%</H> : null;
+    const fall = priceFallText(hf, 1);
+    const drop = fall ? <H>{fall}</H> : null;
     if (!same && drop && liqRead?.single)
       add(
         "risk",

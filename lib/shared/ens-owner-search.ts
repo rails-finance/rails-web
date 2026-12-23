@@ -20,6 +20,7 @@ import {
   markResolvedByListing,
   parseListingSearch,
 } from "./listing-search";
+import type { StoredListingParams } from "./stored-listing";
 
 /** A lookup that did not answer, for a server listing: the fetch rejects, so a
  *  server render falls back to the browser's fetch and the browser draws the
@@ -138,11 +139,14 @@ export async function ownerSearchParams<F extends { q: string }, P extends objec
  *  its rows and total out of the response. */
 export function ownerSearchFetch<
   F extends { q: string },
-  P extends ListingHop & { limit?: number; offset?: number },
+  P extends ListingHop & StoredListingParams & { limit?: number; offset?: number },
   R,
   T,
 >(cfg: {
   param: keyof P;
+  /** The listing shows stored values only: its pages ask for them, and its
+   *  draft count for the total alone. */
+  stored?: true;
   toParams: (filters: F, page: number) => P;
   fetch: (params: P) => Promise<R>;
   read: (response: R) => { data: T[]; total: number };
@@ -158,13 +162,14 @@ export function ownerSearchFetch<
       const hop = { baseUrl, signal, headers };
       const params = await ownerSearchParams(filters, cfg.param, (f) => cfg.toParams(f, page), hop);
       if (!params) return { data: [], total: 0 };
-      return cfg.read(await cfg.fetch({ ...params, ...hop }));
+      return cfg.read(await cfg.fetch({ ...params, ...hop, ...(cfg.stored ? { stored: true } : {}) }));
     },
     async count(filters: F): Promise<number> {
       const params = await ownerSearchParams(filters, cfg.param, (f) => ({
         ...cfg.toParams(f, 1),
         limit: 1,
         offset: 0,
+        ...(cfg.stored ? { stored: true, countOnly: true } : {}),
       }));
       if (!params) return 0;
       return cfg.read(await cfg.fetch(params)).total;

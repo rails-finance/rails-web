@@ -388,6 +388,21 @@ async function checkOpenNoun(page, label) {
   check(label('3b. the count line says "open"'), nounNames(noun, "open"), `"${noun}"`);
 }
 
+/** Check 3c: the table draws stored dollars. An api that sends none leaves every
+ *  row at "—", so at least one open row has to carry a figure whose title names
+ *  the time or the block it was valued at. */
+async function checkStoredUsd(page, label) {
+  const cells = await page.$$eval("tr[data-position-row] [data-stored-usd]", (els) =>
+    els.map((el) => ({ usd: Number(el.getAttribute("data-stored-usd")), title: el.getAttribute("title") ?? "" })),
+  );
+  const dated = cells.filter((c) => Number.isFinite(c.usd) && /block [\d,]+|\d{1,2}:\d{2}/.test(c.title));
+  check(
+    label("3c. an open row has a stored dollar value that names its time or block"),
+    dated.length > 0,
+    `${dated.length} of ${cells.length} figures; ${dated[0] ? `$${dated[0].usd}, "${dated[0].title}"` : `first title "${cells[0]?.title ?? "none"}"`}`,
+  );
+}
+
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1400, height: 1600 } });
 
@@ -926,6 +941,7 @@ async function runRestingViewSection(spec) {
     describeChips(bareChips),
   );
   await checkOpenNoun(bare, label);
+  if (spec.storedUsd) await checkStoredUsd(bare, label);
   check(
     label("4. the bare directory's URL carries no status param"),
     bareSearchOnLoad === "",
@@ -1109,8 +1125,9 @@ const ROSTER = [
     name: "Aave V4",
     route: "/ethereum/aave-v4",
     api: "/api/aave-v4/spoke-positions",
-    rows: 'a[href^="/ethereum/aave-v4/spoke/"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
+    storedUsd: true,
     open: "status=open",
     all: "status=open,closed,liquidated",
     // The one family on the roster whose bare request is NOT unfiltered — see 0b.
@@ -1128,8 +1145,9 @@ const ROSTER = [
     name: "Compound V3",
     route: "/ethereum/compound-v3",
     api: "/api/compound/positions",
-    rows: 'a[href^="/ethereum/compound-v3/"][href*="/0x"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
+    storedUsd: true,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1155,8 +1173,9 @@ const ROSTER = [
     name: "Compound V2",
     route: "/ethereum/compound-v2",
     api: "/api/compound-v2/positions",
-    rows: 'a[href^="/ethereum/compound-v2/0x"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
+    storedUsd: true,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1168,8 +1187,9 @@ const ROSTER = [
     name: "Dolomite",
     route: "/ethereum/dolomite",
     api: "/api/dolomite/positions",
-    rows: 'a[href^="/ethereum/dolomite/0x"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
+    storedUsd: true,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1232,8 +1252,9 @@ const ROSTER = [
     name: "LlamaLend",
     route: "/ethereum/llamalend",
     api: "/api/llamalend/positions",
-    rows: 'a[href^="/ethereum/llamalend/0x"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
+    storedUsd: true,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1274,8 +1295,9 @@ const ROSTER = [
     name: "Moonwell",
     route: "/ethereum/moonwell",
     api: "/api/moonwell/positions",
-    rows: 'a[href^="/ethereum/moonwell/0x"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
+    storedUsd: true,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1332,8 +1354,9 @@ const ROSTER = [
     name: "SparkLend",
     route: "/ethereum/spark",
     api: "/api/spark/positions",
-    rows: 'a[href^="/ethereum/spark/0x"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
+    storedUsd: true,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1347,7 +1370,9 @@ const ROSTER = [
 const pausedSpecs = ROSTER.filter((spec) => wants(spec.name) && !shownRoute(spec.route));
 if (pausedSpecs.length)
   console.log(pausedReason(`skipped ${pausedSpecs.length} section(s) (${pausedSpecs.map((s) => s.name).join(", ")})`));
-const SECTIONS = ["Liquity V2", "Polaris", ...ROSTER.map((spec) => spec.name), "PWN"].filter(wants);
+const SECTIONS = ["Liquity V2", "Polaris", ...ROSTER.map((spec) => spec.name), "Asymmetry", "Ebisu", "PWN"].filter(
+  wants,
+);
 if (SECTIONS.length > 0 && SECTIONS.length === pausedSpecs.length) {
   await context.close();
   await browser.close();
@@ -1360,6 +1385,20 @@ for (const spec of ROSTER) {
   if (!shownRoute(spec.route)) continue;
   console.log(`\n── ${spec.name}  ${spec.route} ──────────────────────────────`);
   await runRestingViewSection(spec);
+}
+
+// The Liquity V2 forks take their resting view from Liquity V2's module, so
+// their section reads the stored dollars alone.
+for (const [name, route] of [
+  ["Asymmetry", "/ethereum/asymmetry"],
+  ["Ebisu", "/ethereum/ebisu"],
+]) {
+  if (!wants(name)) continue;
+  console.log(`\n── ${name}  ${route} ──────────────────────────────`);
+  const page = await openListing(context, `${BASE}${route}`);
+  await waitForRows(page, "tr[data-position-row]");
+  await checkStoredUsd(page, (s) => `${name} ${s}`);
+  await page.close();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

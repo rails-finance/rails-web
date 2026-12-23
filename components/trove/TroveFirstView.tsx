@@ -6,13 +6,15 @@
 // and heading explains itself in a tip. The full page (`?view=detail`) keeps
 // the deeper parts until the layout settles.
 
+import { fallText } from "@/lib/shared/price-fall";
+import { branchMcrProvOf } from "@/lib/liquity/branch-mcr-provenance";
 import { type ReactNode } from "react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
-import { liquityV2Mcr, fmtMaxLtv } from "@/lib/liquity/ltv";
+import { liquityV2Mcr, fmtMaxLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -180,10 +182,11 @@ export function TroveFirstView({
   const ltv = collUsd && collUsd > 0 && debt > 0 ? (debt / collUsd) * 100 : null;
   const mcr = liquityV2Mcr(trove.collateralType);
   const liqPrice = mcr != null && coll > 0 && debt > 0 ? (debt * mcr) / coll : null;
-  const drop = liqPrice != null && price != null && price > 0 ? (1 - liqPrice / price) * 100 : null;
+  const drop = liqPrice != null && price != null && price > 0 ? fallText(1 - liqPrice / price) : null;
   const fee = trove.batch.isMember ? (trove.batch.managementFee ?? 0) : 0;
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
   const maxLtv = fmtMaxLtv(trove.collateralType);
+  const mcrInfo = branchMcrProvOf("liquity-v2", trove.collateralType);
   const collNow = coll.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const econ = whole ? calculateEconomicsFromEvents([...events]) : null;
   const closed = closedSlots({ trove, events, whole, econ, collSymbol, debtSymbol });
@@ -249,6 +252,9 @@ export function TroveFirstView({
       tip: maxLtv ? troveWords("first_view_tip_glance_max", { max_ltv: maxLtv }) : troveWords("first_view_tip_glance"),
       ...(!prices && debt > 0 ? GLANCE_NOT_READ : glanceShare(collUsd, debt)),
       mark: mcr != null && mcr > 0 ? 1 / mcr : null,
+      ...(maxLtv && mcrInfo
+        ? { tipFigures: [{ label: liquityFamilyTerms("liquity-v2").limit, value: maxLtv, info: mcrInfo }] }
+        : {}),
     },
     headlines: [
       {
@@ -341,9 +347,7 @@ export function TroveFirstView({
         label: troveWords("first_view_drop"),
         value:
           drop != null && liqPrice != null && price != null ? (
-            <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price)}>
-              {pct(Math.max(0, drop), 0)}
-            </Prov>
+            <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price)}>{drop}</Prov>
           ) : liqPrice != null && priceless ? (
             priceless
           ) : (

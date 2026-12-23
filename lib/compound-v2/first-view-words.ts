@@ -16,6 +16,8 @@ export const COMPOUND_V2_FIRST_VIEW = {
     cf
       ? `${GLANCE} The orange mark is the collateral factors weighted by value, ${cf}: the liquidation line, where the account can be liquidated.`
       : GLANCE,
+  /** The figure under the tip where one entered market backs the account. */
+  glanceLimit: "Collateral factor",
   suppliedOnly: "This account on Compound V2 supplies {supplied}, none of it entered as collateral.",
   outcome: "Outcome",
   ended: {

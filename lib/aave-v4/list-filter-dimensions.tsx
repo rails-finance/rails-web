@@ -63,7 +63,7 @@ import {
 const AAVE_V4_TX_TOP = 1000;
 
 /** The Size panel's price line on Ethereum. */
-const AAVE_V4_SIZE_NOTE = "At the Aave oracle at the latest read.";
+const AAVE_V4_SIZE_NOTE = "At the oracle price last stored for each asset.";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
 export const AAVE_V4_ITEMS_PER_PAGE = 20;

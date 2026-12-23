@@ -45,17 +45,32 @@ export const COMPOUND_V2_LIQUIDATION_RUNS: TimelineRunSpec[] = [
             .filter((e) => e.context.data.eventType === "seize_out")
             .map((e) => {
               const m = COMPOUND_V2_MARKET_BY_KEY[e.context.data.market];
-              return { symbol: m?.cSymbol ?? `c${e.context.data.marketSymbol}`, amount: e.context.data.cTokensDelta };
+              return {
+                symbol: m?.cSymbol ?? `c${e.context.data.marketSymbol}`,
+                amount: e.context.data.cTokensDelta,
+              };
             }),
         );
         const aggregates: RunAggregate[] = [
           ...[...repaid].map(([symbol, value]) => ({ verb: "Repaid", value, symbol, provWhat: "Debt repaid" })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" })),
+          ...[...seized].map(([symbol, value]) => ({
+            verb: "Seized",
+            value,
+            symbol,
+            iconSymbol: symbol.slice(1),
+            provWhat: "Collateral seized",
+          })),
         ];
+        // One liquidation is a repayment row and a row per seizure leg; a run of
+        // seizure legs alone counts rows.
+        const liquidations = events
+          .filter(isCompoundV2Event)
+          .filter((e) => e.context.data.eventType === "liquidation").length;
         return (
           <TimelineRunCard
             key={folder.key}
-            count={events.length}
+            count={liquidations || events.length}
+            rows={events.length}
             memberNoun="liquidation"
             aggregates={aggregates}
             tone="critical"

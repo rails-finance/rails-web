@@ -39,6 +39,7 @@
 // Filled: forward paths (§5.3) on the partial-liquidation and soft-liquidation
 // states; act context (§5.5) on the liquidator row; the highlight rule (§5.6).
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
@@ -585,11 +586,10 @@ function distanceClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null)
   if (!f || !f.hasLoan || f.pUpAfter == null || f.priceAfter == null || f.pUpAfter <= 0) return null;
   if ((f.convAfter ?? 0) > 0) return null;
   if (f.priceAfter <= f.pUpAfter) return clause(<>At this block the oracle price sat inside the bands.</>);
-  const fall = (1 - f.pUpAfter / f.priceAfter) * 100;
-  const shown = fall < 1 ? fall.toLocaleString("en-US", { maximumFractionDigits: 1 }) : String(Math.round(fall));
+  const fall = priceFallText(f.priceAfter, f.pUpAfter);
   return clause(
     <>
-      At this block the oracle price was {fmtPrice(f.priceAfter)} {ctx.borrowedSymbol}, so the price could fall {shown}%
+      At this block the oracle price was {fmtPrice(f.priceAfter)} {ctx.borrowedSymbol}, so the price could fall {fall}
       before the bands.
     </>,
   );

@@ -350,16 +350,6 @@ const SHOTS = [
   { name: "listing-foot", path: "/ethereum/aave-v3", widths: [1280], codes: ["N3", "H8"], crop: ["N3", "H8"] },
   { name: "info", path: "/ethereum/liquity-v2/info", widths: [1280, 390], codes: ["H", "I"], cropTop: 760 },
   { name: "home", path: "/", widths: [1280, 390], codes: ["S", "H"], full: true },
-  {
-    // Morpho's tower went with its Lifetime flows panel (1 Oct 2026), and
-    // Fluid's token-pair positions' with theirs; a smart-vault position still
-    // draws one.
-    name: "fluid-tower",
-    path: "/ethereum/fluid/2397",
-    widths: [1280],
-    codes: ["F15"],
-    crop: ["F15"],
-  },
 ];
 
 /** Outline and badge every coded element the shot names. Runs in the page. */

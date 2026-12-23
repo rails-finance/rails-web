@@ -28,7 +28,11 @@ export interface FluidPositionSummary {
   borrowDecimals: number | null;
   owner: string | null;
   status: FluidPositionStatus;
+  /** Any life of the position took a liquidation. */
   wasLiquidated: boolean;
+  /** Its latest life did: a closed one reads Liquidated. An api that does not
+   *  serve the latest life's answers for every life. */
+  lastLifeLiquidated: boolean;
   fullyLiquidated: boolean;
   /** Σ replay lane (impacts included), human-readable token units. */
   colNet: string;
@@ -77,8 +81,11 @@ export interface RawFluidPositionRow {
   owner: string | null;
   col_net: string;
   debt_net: string;
+  /** "open", "closed" or "liquidated". */
   status: string;
   was_liquidated: boolean;
+  /** Optional while the API deploys; absent, `status` is never "liquidated". */
+  last_life_liquidated?: boolean;
   fully_liquidated: boolean;
   event_count: number;
   /** Optional while the API deploys; absent falls back to event_count. */
@@ -149,6 +156,12 @@ export function buildFluidPositionRows(rows: RawFluidPositionRow[]): FluidPositi
       owner: r.owner?.toLowerCase() ?? null,
       status: (r.status === "open" ? "open" : "closed") as FluidPositionStatus,
       wasLiquidated: r.was_liquidated,
+      lastLifeLiquidated:
+        r.last_life_liquidated == null
+          ? r.was_liquidated
+          : r.status === "open"
+            ? r.last_life_liquidated
+            : r.status === "liquidated",
       fullyLiquidated: r.fully_liquidated,
       colNet: fmtUnits(r.col_net, supplyDec),
       debtNet: fmtUnits(r.debt_net, borrowDec),

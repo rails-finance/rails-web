@@ -9,6 +9,7 @@
 // so no lookup), scales the signed base and each collateral line, and shapes a
 // CompoundPositionSummary. Chain-direct amounts only — no HF, no USD (layers).
 
+import type { StoredValues } from "@/lib/shared/stored-listing";
 import type { CometPriceFactor } from "@/lib/compound/comet-usd";
 import { resolveErc20Meta, scaleRaw, decimalsUnreadFlag, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import {
@@ -110,6 +111,8 @@ export interface CompoundPositionSummary {
   priceFactors: Record<string, CometPriceFactor>;
   /** The block the prices were read at; null where the read names none. */
   priceBlock: number | null;
+  /** The dollars the index stored, where the listing asked for stored values. */
+  stored?: StoredValues;
 }
 
 /** One collateral line as returned by the rails route. */
@@ -172,6 +175,8 @@ function bigintOf(raw: string | null): bigint {
 export async function buildCompoundPositionRows(
   raw: RawCompoundPositionRow[],
   deployment: CometDeployment = COMPOUND_DEPLOYMENT,
+  /** No price read, for the listing's stored values. */
+  storedOnly = false,
 ): Promise<CompoundPositionSummary[]> {
   const market = (key: string): CometMarket => deployment.markets.find((m) => m.key === key) ?? marketOf(key);
   // One cached multicall over every referenced collateral address — including the
@@ -192,7 +197,7 @@ export async function buildCompoundPositionRows(
   // Read this page's on-chain oracle USD prices (base + collateral per market),
   // batched. Chain-derived, so the card / economics can value in USD and stay in
   // the chain-state view. Degrades to an empty map (token-only) if RPC is down.
-  const priceReqs: CometPriceRequest[] = raw.map((p) => {
+  const priceReqs: CometPriceRequest[] = (storedOnly ? [] : raw).map((p) => {
     const m = market(p.market);
     // The peaks too: a closed position's only collateral lives there, and its
     // lifetime flows are valued at these prices.

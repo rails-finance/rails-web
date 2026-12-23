@@ -18,6 +18,7 @@
 // we parseFloat only here at serialization time (the render boundary), never at
 // the data boundary.
 
+import { factorText } from "@/lib/shared/format-compact";
 import { aaveV4PeakState, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
 import { AAVE_V4_PEAK_WHAT, aaveV4NoFigureLine } from "@/lib/aave-v4/price-notes";
@@ -214,7 +215,7 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   let collLine = `- **Collateral:** ${side(supplySide, card.totalSupplyUsd)} supplied`;
   if (sidesDrawn && card.weightedCollateralUsd > 0) {
     collLine += ` (${usd(card.weightedCollateralUsd)} counts at the collateral factor`;
-    collLine += card.blendedLt != null ? `, ~${num(card.blendedLt * 100, 0)}% blended)` : ")";
+    collLine += card.blendedLt != null ? `, ~${factorText(card.blendedLt)} blended)` : ")";
   }
   out.push(collLine);
   if (card.supplyingSymbols.length) {

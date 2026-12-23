@@ -24,7 +24,7 @@
 import { decodeFunctionResult, encodeFunctionData, getAddress, multicall3Abi, parseAbi } from "viem";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { alchemyClient } from "./rpc";
-import { discoverLlamalendMarkets } from "./llamalend-markets";
+import { llamalendMarketOf } from "@/lib/sources/api/llamalend-roster";
 import { UnknownLlamalendMarketError } from "./llamalend-position";
 
 const CONTROLLER_ABI = parseAbi([
@@ -192,7 +192,7 @@ export async function readLlamalendEventState(
   };
   /** The chain's start read, where the server answered none. */
   const chainStart = async () => {
-    const market = (await discoverLlamalendMarkets()).get(controller);
+    const market = await llamalendMarketOf(controller, readerIp);
     if (!market) throw new UnknownLlamalendMarketError(controller);
     return keep(readStart(controller as `0x${string}`, market.amm as `0x${string}`, user, block).catch(() => null));
   };

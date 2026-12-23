@@ -19,7 +19,8 @@
  *
  * Fetching: one plain GET per URL (the fragment dropped), one at a time, a
  * generic user agent, one retry on a network error or a 5xx. An anchor counts
- * as present when the page's HTML has `id="<anchor>"` or `name="<anchor>"`.
+ * as present when the page's HTML has `id="<anchor>"` or `name="<anchor>"`,
+ * quoted or not (a minified page writes `id=registry`).
  */
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -160,7 +161,7 @@ for (const u of urls) {
   }
   if (anchor) {
     anchorsChecked++;
-    if (!new RegExp(`(?:id|name)=["']${esc(anchor)}["']`).test(r.body))
+    if (!new RegExp(`(?:id|name)=(["']?)${esc(anchor)}\\1(?=[\\s>/])`).test(r.body))
       bad.push({ url: u, problem: `anchor #${anchor} not in the page`, where });
   }
 }

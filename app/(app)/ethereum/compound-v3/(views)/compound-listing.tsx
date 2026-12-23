@@ -9,13 +9,13 @@ import { useCallback, useRef } from "react";
 import type { CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
 import { fetchCompoundPage, countCompound } from "@/lib/compound/list-fetch";
 import { useWalletContext } from "@/components/nav/wallet-context";
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { CompoundPositionCard, viewFromSummary } from "@/components/protocol/compound/compound-position-card";
+import { COMPOUND_POSITIONS_TABLE } from "@/components/protocol/compound/positions-table";
 import {
   compoundListDimensions,
   COMPOUND_LIST_DEFAULTS,
   COMPOUND_SORT_OPTIONS,
-  COMPOUND_ITEMS_PER_PAGE,
   type CompoundListFilters,
 } from "@/lib/compound/list-filter-dimensions";
 
@@ -58,12 +58,12 @@ export function CompoundListing({ initialItems, initialTotal, initialKey, initia
       defaults={COMPOUND_LIST_DEFAULTS}
       sortOptions={COMPOUND_SORT_OPTIONS}
       searchPlaceholder="Wallet address or ENS"
-      renderCard={(p) => <CompoundPositionCard v={viewFromSummary(p)} />}
+      table={COMPOUND_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/compound-v3/${p.market}/${p.account}`}
       keyFor={(p) => `${p.market}:${p.account}`}
       strategy={serverStrategy<CompoundPositionSummary, CompoundListFilters>({
         dimensions: compoundListDimensions(),
-        itemsPerPage: COMPOUND_ITEMS_PER_PAGE,
+        itemsPerPage: POSITIONS_TABLE_ROWS,
         fetchPage: (filters, page) => fetchCompoundPage(filters, page),
         countDraft: countCompound,
       })}

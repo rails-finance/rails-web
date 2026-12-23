@@ -15,6 +15,7 @@
 // cost, the liquidation threshold, the risk premium and the liquidation read.
 // A closed spoke shows its highest recorded balances and the Outcome.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { useState, type ReactNode } from "react";
@@ -43,7 +44,7 @@ import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { fmtUsd, hfLabelV4, fmtLiqPrice } from "@/lib/aave-v4/format";
-import { formatCompact } from "@/lib/shared/format-compact";
+import { formatCompact, factorText } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { TokenFigure } from "@/components/shared/token-figure";
@@ -259,7 +260,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
   if (buf.borrowedCollateral)
     return { id: "liquidation", label: "Liquidation", value: null, unavailable: "collateral also borrowed" };
   if (buf.dropPct == null) return null;
-  const fall = `From today's price that is a fall of about ${buf.dropPct.toFixed(0)}%.`;
+  const fall = `From today's price that is a fall of ${fallText(buf.dropPct / 100)}.`;
   if (buf.single?.against) {
     const a = buf.single.against;
     const coll = aaveV4DisplaySymbol(buf.single.symbol);
@@ -296,7 +297,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     id: "liquidation-drop",
     label: "Liquidates on a drop of",
     tip: "How far the dollar value of all the collateral can fall, the debt standing still, before the health factor reaches 1, below which the position can be liquidated: 1 − 1 ÷ health factor.",
-    value: <Prov info={LIQ_DROP_PROV}>{buf.dropPct.toFixed(0)}%</Prov>,
+    value: <Prov info={LIQ_DROP_PROV}>{fallText(buf.dropPct / 100)}</Prov>,
   };
 }
 
@@ -541,7 +542,7 @@ export function useAaveV4SpokeCardSlots({
 
   // The collateral factor the health factor weighs the collateral at: one
   // asset's, or the dollar-weighted blend of several.
-  const ltPct = spoke.blendedLt != null && spoke.blendedLt > 0 ? Math.round(spoke.blendedLt * 100) : null;
+  const ltPct = spoke.blendedLt != null && spoke.blendedLt > 0 ? factorText(spoke.blendedLt) : null;
   const blended = spoke.supplyBreakdown.collateralSymbols.length > 1;
   const ltRow: PositionPanelRow | null =
     !supplyOnly && ltPct != null
@@ -551,7 +552,7 @@ export function useAaveV4SpokeCardSlots({
           tip: blended
             ? "Each collateral asset's collateral factor weighted by its dollar share, as the spoke reports them: the part of the collateral's value the health factor counts."
             : "The collateral factor the spoke reports for the collateral: the part of its value the health factor counts.",
-          value: <Prov info={BLENDED_LT_PROV}>{ltPct}%</Prov>,
+          value: <Prov info={BLENDED_LT_PROV}>{ltPct}</Prov>,
         }
       : null;
 

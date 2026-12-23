@@ -13,7 +13,7 @@ import { llamalendCountLine } from "@/lib/llamalend/listing-visibility";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import { fetchLlamalendPage, countLlamalend } from "@/lib/llamalend/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { LlamalendPositionCard, viewFromSummary } from "@/components/protocol/llamalend/llamalend-position-card";
+import { LLAMALEND_POSITIONS_TABLE } from "@/components/protocol/llamalend/positions-table";
 import {
   llamalendListDimensions,
   LLAMALEND_LIST_DEFAULTS,
@@ -43,7 +43,7 @@ export function LlamalendListing({ initialItems, initialTotal, initialKey, initi
       defaults={LLAMALEND_LIST_DEFAULTS}
       sortOptions={LLAMALEND_SORT_OPTIONS}
       searchPlaceholder="User address or ENS"
-      renderCard={(p) => <LlamalendPositionCard v={viewFromSummary(p)} surface="listing" />}
+      table={LLAMALEND_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/llamalend/${p.controller}/${p.user}`}
       keyFor={(p) => `${p.controller}-${p.user}`}
       strategy={serverStrategy<LlamalendPositionSummary, LlamalendListFilters>({

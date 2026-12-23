@@ -4,6 +4,7 @@
 // the routes' header comments carry the argument for each shape.
 // SERVER-ONLY.
 
+import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildSparkPositionRows, type RawSparkWalletRow } from "@/lib/sources/api/spark-positions";
@@ -36,7 +37,7 @@ function symbolsToAddresses(csvValue: string): string {
     .join(",");
 }
 
-interface PositionsRawResponse {
+interface PositionsRawResponse extends StoredAge {
   rows: RawSparkWalletRow[];
   total: number;
   limit: number;
@@ -75,6 +76,7 @@ export async function readSparkPositions(
   qs.set("sortOrder", sp.get("sortOrder") === "asc" ? "asc" : "desc");
   if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
+  const stored = forwardStored(sp, qs);
 
   const response = await fetch(`${hop.baseUrl}/api/spark/positions?${qs.toString()}`, {
     signal,
@@ -85,7 +87,8 @@ export async function readSparkPositions(
     return proxyFail(response.status, { success: false, error: `Backend error: ${response.statusText}` });
   }
   const raw = (await response.json()) as PositionsRawResponse;
-  const data = await buildSparkPositionRows(raw.rows);
+  const rows = await buildSparkPositionRows(raw.rows, stored);
+  const data = stored ? withStoredValues(rows, raw.rows, raw) : rows;
   return proxyOk(
     { success: true, data, pagination: { total: raw.total, limit: raw.limit, offset: raw.offset } },
     proxyCacheControl(response, LISTING_CACHE_CONTROL),

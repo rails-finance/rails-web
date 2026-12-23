@@ -13,6 +13,7 @@
 // block, in words, never a profit (the position card's "Equity at the feed"
 // stat, which the equity bullet echoes).
 
+import { fallText } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
 import type { PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
 import { type PolarisLifetime } from "@/lib/polaris/economics";
@@ -297,7 +298,7 @@ export function PolarisPositionExplanation({
         "drop",
         drop > 0.995
           ? positionNodes("drop_far", { mcr: minimum })
-          : positionNodes("drop", { drop: <H>{pctWhole(drop)}</H>, mcr: minimum }),
+          : positionNodes("drop", { drop: <H>{fallText(drop)}</H>, mcr: minimum }),
       );
     }
   }

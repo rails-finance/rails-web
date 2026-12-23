@@ -15,7 +15,7 @@ import { fetchDolomiteMarketRoster } from "@/lib/api/fetch-dolomite-market-roste
 import type { DolomitePositionSummary } from "@/lib/sources/api/dolomite-positions";
 import { fetchDolomitePage, countDolomite } from "@/lib/dolomite/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { DolomitePositionCard, viewFromSummary } from "@/components/protocol/dolomite/dolomite-position-card";
+import { DOLOMITE_POSITIONS_TABLE } from "@/components/protocol/dolomite/positions-table";
 import {
   dolomiteListDimensions,
   DOLOMITE_LIST_DEFAULTS,
@@ -77,7 +77,7 @@ export function DolomiteListing({ initialItems, initialTotal, initialKey, initia
       defaults={DOLOMITE_LIST_DEFAULTS}
       sortOptions={DOLOMITE_SORT_OPTIONS}
       searchPlaceholder="Owner address or ENS"
-      renderCard={(p) => <DolomitePositionCard v={viewFromSummary(p)} surface="listing" />}
+      table={DOLOMITE_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/dolomite/${p.owner}/${p.accountNumber}`}
       keyFor={(p) => `${p.owner}-${p.accountNumber}`}
       strategy={serverStrategy<DolomitePositionSummary, DolomiteListFilters, DolomiteRosterState>({

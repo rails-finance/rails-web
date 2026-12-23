@@ -21,6 +21,8 @@ import { glanceShare, type FirstViewFigure } from "@/components/shared/first-vie
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
+import { matProv } from "@/lib/makerdao/event-provenance";
+import { stampServerRead } from "@/lib/shared/server-head-read";
 import type { MakerReplayed } from "@/lib/makerdao/flows";
 import { MAKER_FIRST_VIEW as W } from "@/lib/makerdao/first-view-words";
 import type { MakerAuctionRead, MakerIlkAt } from "@/lib/makerdao/chain-history-types";
@@ -218,6 +220,10 @@ export function MakerdaoFirstView({
       label: W.glance,
       tip: mat != null ? W.glanceTipMat(pct(mat)) : W.glanceTip,
       ...glanceShare(v.ink > 0 ? collUsd : 0, v.art > 0 ? (v.debtDai ?? null) : 0),
+      // The minimum ratio with the risk slot's receipt (makerdao-risk-slot.tsx).
+      ...(mat != null
+        ? { tipFigures: [{ label: W.glanceLimit, value: pct(mat), info: stampServerRead(matProv(v.ilk), v.readBy) }] }
+        : {}),
       mark: mat != null ? 1 / mat : null,
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },

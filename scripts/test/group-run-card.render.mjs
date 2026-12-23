@@ -95,7 +95,7 @@ const folder = (rowStamp, txs, props) =>
 const stamps = {
   byDefault: row(undefined, HASHES[0]),
   noHash: row("tx", undefined),
-  // The Fluid round trip's: a slot of its hops' range.
+  // A slot of its members' range.
   slotted: row("date", HASHES[0], { numberSlot: h("span", null, "7–8") }),
   servedTx: folder("tx", null, { folder: true, count: 1234 }),
   servedOne: folder("tx", null, { folder: true, count: 1 }),

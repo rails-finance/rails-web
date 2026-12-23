@@ -196,7 +196,7 @@ export function TokenChipIcon({
   // near miss but a dead end: basedollar's wcbBTC chips carried their own Base
   // contract, both CDNs 404 it, and the alias to cbBTC (whose mark IS local)
   // could never be reached.
-  const onChain = ptUnderlying?.[0] ?? (aliased ? undefined : address) ?? getTokenAddress(lookup, chainId);
+  const onChain = ptUnderlying?.[0] ?? (aliased ? undefined : address || undefined) ?? getTokenAddress(lookup, chainId);
   const resolvedAddress = override ?? onChain ?? getTokenAddress(lookup, MAINNET_CHAIN_ID);
 
   const srcs: string[] = [];

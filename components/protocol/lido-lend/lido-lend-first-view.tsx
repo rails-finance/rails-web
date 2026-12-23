@@ -9,6 +9,7 @@
 // A closed side's figures, status and summary are its latest life's
 // (lib/lido-lend/life.ts).
 
+import { MORPHO_TERMS } from "@/lib/morpho/terms";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { Check, Hash, Landmark } from "lucide-react";
 import { lidoLendCardSlots } from "@/components/protocol/lido-lend/lido-lend-position-card";
@@ -49,11 +50,11 @@ import {
   type LidoLendSideLife,
 } from "@/lib/lido-lend/life";
 import { LIDO_DUST_SHARES, lidoLendLiveSummary } from "@/lib/lido-lend/live-view";
-import { headFigureProv, headRateProv } from "@/lib/lido-lend/provenance";
+import { headFigureProv, headRateProv, marketLltvProv } from "@/lib/lido-lend/provenance";
 import type { LidoLendPositionSummary, LidoLendStatus } from "@/lib/lido-lend/rows";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
-import { formatHeadlineAmount } from "@/lib/shared/format-compact";
+import { formatHeadlineAmount, factorText } from "@/lib/shared/format-compact";
 import { earlierTimes, type LatestLife } from "@/lib/shared/latest-life";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { LidoLendPositionSide } from "@/lib/shared/types/event-shape";
@@ -397,7 +398,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     },
     glance: {
       label: W.glance,
-      tip: pos?.ltv != null ? W.glanceTipLltv(`${Math.round(m.lltv * 100)}%`) : W.glanceTip,
+      tip: pos?.ltv != null ? W.glanceTipLltv(factorText(m.lltv)) : W.glanceTip,
       // The LTV is null without a debt or a price.
       ...(!pos
         ? GLANCE_NOT_READ
@@ -406,6 +407,9 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
             BigInt(pos.borrowShares) === BigInt(0) ? 0 : pos.ltv,
           )),
       mark: pos?.ltv != null ? m.lltv : null,
+      ...(pos?.ltv != null
+        ? { tipFigures: [{ label: MORPHO_TERMS.lltv, value: `${Math.round(m.lltv * 100)}%`, info: marketLltvProv(m) }] }
+        : {}),
     },
     headlines: { open: [HEAD[side], "debt"], closed: ["peak-first", "peak-debt"] },
     noDebt,

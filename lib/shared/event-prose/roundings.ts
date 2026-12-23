@@ -2,6 +2,7 @@
 // file's `roundings` section names (./types.ts `Rounding`). Pure TypeScript,
 // so the scripts load it with type stripping.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { fmtAccrued, fmtColl, fmtCr, fmtDebt, fmtRate, fmtRateChange, fmtUsdWhole } from "@/lib/liquity/figure-format";
 import { ledgerFigure } from "@/lib/shared/coll-figure";
 import { fmtMorphoAmount } from "@/lib/morpho/figure-format";
@@ -100,6 +101,7 @@ export const ROUNDING: Record<Rounding, (v: ProseValue, name: string, env: FmtEn
     return name === "rate_before" ? step.before : step.after;
   },
   pct_whole: (v) => `${Math.round(Math.abs(num(v)) * 100)}%`,
+  fall_whole: (v) => fallText(num(v)),
   pct3: (v) => `${num(v).toFixed(3)}%`,
   count: (v) => num(v).toLocaleString("en-US"),
   compact: (v) => fmtHeaderMagnitude(Math.abs(num(v))),
