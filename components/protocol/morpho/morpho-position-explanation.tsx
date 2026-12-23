@@ -26,6 +26,7 @@ import { morphoLtvProv } from "@/lib/morpho/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { MORPHO_WORDS, positionWords } from "@/lib/morpho/event-templates";
+import { morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { positionNodes } from "@/lib/morpho/position-nodes";
 import { isMorphoEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatDate } from "@/lib/date";
@@ -567,6 +568,8 @@ export function MorphoOverviewNote({
     said.push(...endedLines(v, past));
     if (v.peakDebtOwed != null && v.peakDebtOwed > 0) said.push(["peak", positionNodes("peak_owed")]);
     else if (v.peakBorrowed > 0 && !v.peaksPartial) said.push(["peak", positionNodes("peak_principal")]);
+  } else if (chain && morphoViewEmpty(v)) {
+    if (!supply) said.push(["live-empty", positionNodes("live_empty")]);
   } else if (chain && chain.currentDebt > 0) {
     if (pastLiquidationLine(chain.healthFactor)) {
       const { next, pause } = pastLine(chain);

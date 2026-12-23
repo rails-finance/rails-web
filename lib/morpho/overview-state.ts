@@ -36,8 +36,28 @@ export function morphoOverviewOf(o: {
   return live.currentSupply > 0 ? "supply" : indexed;
 }
 
-/** The view of a position the live read finds borrowing where the index's row
- *  is closed or missing: the index has not listed its newest events yet. */
+/** Whether the live read finds nothing left where the index's row is open: the
+ *  event that emptied the position is not listed yet, so its date is unknown. */
+export function morphoLiveEmpty(o: Parameters<typeof morphoOverviewOf>[0]): boolean {
+  const { live } = o;
+  return (
+    o.status === "open" &&
+    live != null &&
+    !live.chainStale &&
+    o.newestBlock != null &&
+    live.blockNumber >= o.newestBlock &&
+    !morphoOpenRaw(live.collateralRaw, live.borrowSharesRaw) &&
+    !(live.currentSupply > 0)
+  );
+}
+
+/** Whether an open view holds nothing: only `morphoViewFromLive` draws one. */
+export const morphoViewEmpty = (v: MorphoPositionView): boolean =>
+  v.status === "open" && v.collateral === 0 && !morphoHasDebt(v.borrowSharesRaw);
+
+/** The view of a position by the live read's holdings, where that read is
+ *  ahead of the index: borrowing where the row is closed or missing, or
+ *  empty where it is open. */
 export function morphoViewFromLive(
   chain: MorphoChainPositionResponse,
   positionId: string,

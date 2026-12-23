@@ -238,7 +238,7 @@ const morpho = (v, live, life = null, { events = [], liquidationCount, ...more }
       ...more,
     }),
   );
-const { morphoLastLifeView } = await import("@/lib/morpho/overview-state");
+const { morphoLastLifeView, morphoViewFromLive } = await import("@/lib/morpho/overview-state");
 const { morphoBorrowRateAndCostProv } = await import("@/lib/morpho/event-provenance");
 const morphoRow = (eventType, i) => ({
   id: `mo-${i}`,
@@ -246,6 +246,18 @@ const morphoRow = (eventType, i) => ({
   blockNumber: 24_000_000 + i,
   context: { protocol: "morpho", data: { eventType } },
 });
+const morphoNothing = {
+  ...morphoLive,
+  collateral: 0,
+  collateralRaw: "0",
+  collateralValue: 0,
+  borrowSharesRaw: "0",
+  currentDebt: 0,
+  currentSupply: 0,
+  maxBorrow: 0,
+  ltv: null,
+  healthFactor: null,
+};
 const morphoEnded = { collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null };
 
 // A Maker ETH-A vault read live at a 150% minimum.
@@ -704,6 +716,7 @@ process.stdout.write(
       healthFactor: null,
     }),
     // The live read ended with nothing fresh.
+    morphoLiveEmpty: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing),
     morphoUnread: morpho(morphoView(), undefined),
     // Past the line, and liquidated twice before.
     morphoPast: morpho(

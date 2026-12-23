@@ -413,6 +413,8 @@ position_words:
   # ── The position page's overview ──
   ltv: |-
     Borrowing stands at {ltv} of the collateral's value, against the market's LLTV of {lltv}.
+  live_empty: |-
+    The event that emptied it is not listed yet.
   live_unread: |-
     The live read of this market did not answer, so a supply this account may hold is not shown.
   peak_owed: |-

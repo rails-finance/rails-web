@@ -35,6 +35,8 @@ export const MORPHO_FIRST_VIEW = {
     liquidated:
       "This position on Morpho Blue ({market}) was liquidated on {ended}. The most it held was {coll} and the most it owed was {debt}.",
   },
+  /** The live read finds nothing where the index's row is open. */
+  empty: "This position on Morpho Blue ({market}) holds nothing at the block this page is read at.",
   /** Closed with nothing ever borrowed. */
   endedNoDebt:
     "This position on Morpho Blue ({market}) was closed on {ended}, its collateral withdrawn. The most it held was {coll}, and it never borrowed.",

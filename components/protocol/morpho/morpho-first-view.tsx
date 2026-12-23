@@ -31,6 +31,7 @@ import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-positio
 import { formatCompact } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
+import { morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
@@ -232,6 +233,8 @@ export function MorphoFirstView({
   // A position liquidated in part can be closed by its owner later.
   const emptied = morphoEmptied(v, past);
   const { life } = past;
+  // Read as empty before the event that emptied it is listed.
+  const empty = chain != null && morphoViewEmpty(v);
   const reopened = life?.reopened && life.to != null ? life : null;
   const collSym = v.collateralSymbol ?? "";
   // An amount whose token's decimals did not load is said as its headline is.
@@ -302,10 +305,18 @@ export function MorphoFirstView({
       slots={
         slots && {
           ...slots,
-          headlines: slots.headlines.map((h) => ({ ...h, tip: headlineTip(v, h), said: told(h) })),
+          headlines: slots.headlines.map((h) => ({
+            ...h,
+            tip: headlineTip(v, h),
+            said: told(h),
+            ...(empty ? { value: "None" } : {}),
+          })),
+          ...(empty && !(chain.currentSupply > 0)
+            ? { summary: fillNodes(W.empty, { market: v.marketLabel }, "Morpho's overview summary") }
+            : {}),
           outcome:
             slots.outcome && v.status === "liquidated" ? { ...slots.outcome, tip: W.liquidatedTip } : slots.outcome,
-          figures: slots.figures.map((f) => {
+          figures: (empty ? [] : slots.figures).map((f) => {
             // A figure not read has no tip.
             if (f.label === MORPHO_TERMS.healthFactor) return f.tip ? { ...f, tip: W.healthTip } : f;
             if (f.label === MORPHO_TERMS.borrowRate) return withYearlyCost(f, v, chain);

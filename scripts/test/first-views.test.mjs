@@ -165,6 +165,13 @@ test("Morpho: each way a position ended is told apart", () => {
 });
 
 test("Morpho: a live read that failed leaves no figure waiting", () => {
+  // The live read is ahead of an open row: what it found, with no closing date.
+  has(
+    "morphoLiveEmpty",
+    "holds nothing at the block this page is read at. The event that emptied it is not listed yet.",
+  );
+  assert.match(got.morphoLiveEmpty.text, /on-chain authorization\. None This position/);
+  assert.doesNotMatch(got.morphoLiveEmpty.text, /—|Outcome|closed on|21\.4|20\.00/);
   has("morphoUnread", "Health factor — Borrow APY — Room to borrow — Liquidates on a drop of —");
   assert.doesNotMatch(got.morphoUnread.html, /data-skel-bar|data-card-pending|data-panel-pending/);
 });

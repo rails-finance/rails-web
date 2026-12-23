@@ -36,7 +36,7 @@ const { morphoLastLife, morphoFlowEvents, morphoFlowMarks, morphoFlowReplay, mor
 );
 const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { morphoPageFixturePath, readMorphoPageFixture } = await import(ROOT + "lib/morpho/position-page-fixture.ts");
-const { morphoOverviewOf } = await import(ROOT + "lib/morpho/overview-state.ts");
+const { morphoLiveEmpty, morphoOverviewOf } = await import(ROOT + "lib/morpho/overview-state.ts");
 const { morphoPositionToMarkdown } = await import(ROOT + "lib/morpho/position-to-markdown.ts");
 const { startLiveRead } = await import(ROOT + "lib/shared/live-read.ts");
 const { morphoApy } = await import(ROOT + "lib/morpho/terms.ts");
@@ -131,6 +131,24 @@ test("the export of a repaid borrower that still supplies says it is open and wh
   assert.match(supplies, /\*\*Peak collateral:\*\* 10 wstETH/);
   assert.match(md({}), /\*\*Status:\*\* Closed/);
   assert.doesNotMatch(md({}), /Supplied/);
+});
+
+test("a live read that finds nothing is ahead of an open row only from the newest event on", () => {
+  const { chain } = load("repaid");
+  const of = (o = {}, status = "open", newestBlock = 90) =>
+    morphoLiveEmpty({
+      status,
+      newestBlock,
+      live: { ...chain, blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", currentSupply: 0, ...o },
+    });
+  assert.equal(of(), true);
+  assert.equal(of({ blockNumber: 89 }), false);
+  assert.equal(of({ chainStale: true }), false);
+  assert.equal(of({ currentSupply: 5 }), false);
+  assert.equal(of({ collateralRaw: "1" }), false);
+  assert.equal(of({}, "closed"), false);
+  assert.equal(of({}, "open", null), false);
+  assert.equal(morphoLiveEmpty({ status: "open", newestBlock: 90, live: null }), false);
 });
 
 test("the overview follows what the live read holds", () => {

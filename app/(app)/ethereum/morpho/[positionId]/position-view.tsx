@@ -26,7 +26,7 @@ import { summariseExternalActors, withOpeningActors } from "@/lib/shared/externa
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
-import { morphoLastLifeView, morphoOverviewOf, morphoViewFromLive } from "@/lib/morpho/overview-state";
+import { morphoLastLifeView, morphoLiveEmpty, morphoOverviewOf, morphoViewFromLive } from "@/lib/morpho/overview-state";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import {
   fetchMorphoTimeline,
@@ -394,8 +394,10 @@ export default function MorphoPositionView({
       ? morphoOverviewOf({ status: view?.status ?? null, live: chain, newestBlock })
       : null;
   const supplyOnly = drawn === "supply" ? chain : null;
-  // The live read finds a borrower the index has closed or not listed.
-  const indexBehind = drawn === "borrow" && view?.status !== "open" && view?.status !== "unread";
+  // The live read finds a borrower the index has closed or not listed, or
+  // nothing where the index has one open.
+  const liveEmpty = morphoLiveEmpty({ status: view?.status ?? null, live: chain, newestBlock });
+  const indexBehind = liveEmpty || (drawn === "borrow" && view?.status !== "open" && view?.status !== "unread");
   // The position's stamp follows the singleton's read once its figures stand on it.
   const liveRead = useMemo(
     () =>
@@ -512,7 +514,7 @@ export default function MorphoPositionView({
   }, [liveView, supplyOnly, morphoEvents, positionId]);
 
   // The heading menu's export shapes; none while the index misses the events
-  // that opened the position.
+  // that opened or emptied the position.
   const exports =
     liveView && !indexBehind
       ? morphoExports({
