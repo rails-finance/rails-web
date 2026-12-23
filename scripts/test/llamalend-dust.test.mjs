@@ -10,6 +10,8 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const { convertedTakenOf, llamalendEventFigures } = await import("../../lib/llamalend/event-figures.ts");
+const { buildLlamalendTimeline } = await import("../../lib/sources/api/llamalend-timeline.ts");
+const { liquidationConvertedProv } = await import("../../lib/llamalend/event-provenance.ts");
 const { llamalendConverted } = await import("../../lib/llamalend/held-usd.ts");
 
 // 18 decimals: the threshold, and the first wei past it.
@@ -55,17 +57,20 @@ const js = browser ? await bundle("llamalend-dust.dom.tsx") : null;
 const opts = { skip: browser ? false : "Chromium did not start" };
 test.after(() => browser?.close());
 
-async function open(before, after) {
+/** `more` lays over the read after the event; "failed" fails the read. */
+async function open(before, after, more = {}) {
   const { ctx, page } = await openPage(browser, { html: shell(""), js });
   await page.route("**/api/chain/llamalend/event-state**", (r) =>
-    r.fulfill({
-      json: {
-        controller: new URL(r.request().url()).searchParams.get("controller"),
-        user: "0x2222222222222222222222222222222222222222",
-        before: { block: 20_000_043, ...side(before) },
-        after: { block: 20_000_044, ...side(after, { debtRaw: "2000000000000000000000" }) },
-      },
-    }),
+    more === "failed"
+      ? r.fulfill({ status: 502, json: {} })
+      : r.fulfill({
+          json: {
+            controller: new URL(r.request().url()).searchParams.get("controller"),
+            user: "0x2222222222222222222222222222222222222222",
+            before: { block: 20_000_043, ...side(before) },
+            after: { block: 20_000_044, ...side(after, { debtRaw: "2000000000000000000000", ...more }) },
+          },
+        }),
   );
   return { ctx, page };
 }
@@ -148,7 +153,14 @@ test("a self-liquidation says soft-liquidation only where the AMM had converted"
     [REAL, "1500", true],
   ]) {
     const { ctx, page } = await open(raw, "0");
-    const told = await drawn(page, { ...LIQUIDATION, role: "self", selfLiquidation: true, convertedTaken: taken });
+    const told = await drawn(page, {
+      ...LIQUIDATION,
+      role: "self",
+      selfLiquidation: true,
+      convertedTaken: taken,
+      collateralAfter: "0",
+      debtAfter: "0",
+    });
     assert.match(told, /The borrower closed the position/);
     assert.equal(/soft-liquidation/i.test(told), soft, told);
     await ctx.close();
@@ -188,9 +200,115 @@ test("a self-liquidation says what paid its debt", opts, async (t) => {
       const told = await drawn(page, { ...LIQUIDATION, role: "self", selfLiquidation: true, ...amounts });
       assert.doesNotMatch(told, /topped up/);
       if (words) assert.match(told, words);
-      else assert.doesNotMatch(told, /of debt cleared|paid in|left over/);
+      else assert.doesNotMatch(told, /of debt cleared;|covered the|paid in|left over/);
       await ctx.close();
     });
+});
+
+const SELF = { ...LIQUIDATION, role: "self", selfLiquidation: true };
+const NO_LOAN = { hasLoan: false, collateralRaw: null, convertedRaw: null, debtRaw: null };
+test("a self-liquidation says the position closed only where no loan is left", opts, async () => {
+  const told = async (data, after) => {
+    const { ctx, page } = await open(REAL, "0", after);
+    const words = await drawn(page, { ...SELF, convertedTaken: "1500", debtDelta: "-1800", ...data });
+    await ctx.close();
+    return words;
+  };
+  const logged = await told({ debtAfter: "0", collateralAfter: "0" }, NO_LOAN);
+  assert.match(logged, /The borrower closed the position from soft-liquidation, settling the debt themselves\./);
+  const read = await told({}, NO_LOAN);
+  assert.match(read, /clearing 1,800(\.0+)? crvUSD themselves\./);
+  assert.match(read, /The debt is cleared and the loan closed\./);
+  const part = await told({}, { debtRaw: "1200000000000000000000" });
+  assert.match(part, /liquidated their own position from soft-liquidation, clearing 1,800(\.0+)? crvUSD themselves\./);
+  assert.match(part, /It cleared part of the debt: 1,200(\.0+)? crvUSD was left\./);
+  assert.match(part, /The 2(\.0+)? WETH taken out with it went to the borrower\. No third party took any\./);
+  assert.doesNotMatch(part, /closed the position|loan closed|normal close/);
+  const unread = await told({}, "failed");
+  assert.match(unread, /clearing 1,800(\.0+)? crvUSD themselves\./);
+  assert.doesNotMatch(unread, /closed the position|loan closed|normal close|part of the debt/);
+});
+
+test("a third party's liquidation says what the liquidator received from the amounts stated", opts, async () => {
+  const told = async (data) => {
+    const { ctx, page } = await open(REAL, "0");
+    const words = await drawn(page, { ...LIQUIDATION, ...data });
+    await ctx.close();
+    return words;
+  };
+  const equal = await told({ convertedTaken: "3000" });
+  assert.match(equal, /Realized premium [+−\d]/);
+  assert.match(equal, /The converted crvUSD covered the debt; the liquidator received the 2(\.0+)? WETH\./);
+  assert.match(
+    await told({ convertedTaken: "3500" }),
+    /covered the debt; the liquidator received the 2(\.0+)? WETH and the 500(\.0+)? crvUSD above it\./,
+  );
+  assert.match(
+    await told({ convertedTaken: "1200" }),
+    /the liquidator paid the other 1,800(\.0+)? crvUSD and received/,
+  );
+  for (const gap of [{ debtDelta: undefined }, { convertedTaken: undefined }, { collateralDelta: undefined }]) {
+    const words = await told({ convertedTaken: "1200", ...gap });
+    assert.doesNotMatch(
+      words,
+      /covered the debt|liquidator paid|liquidator received the|above it/,
+      JSON.stringify(gap),
+    );
+    assert.match(words, /The owner receives nothing from a hard liquidation/);
+    assert.doesNotMatch(words, /Realized premium [+−\d]/);
+  }
+});
+
+test("a liquidation's stated 0 of converted token stays apart from an amount the row is missing", () => {
+  const taken = (borrowed_amount) =>
+    buildLlamalendTimeline(
+      [
+        {
+          tx_hash: `0x${"2c".repeat(32)}`,
+          log_index: 1,
+          block_number: "20000044",
+          block_timestamp: "1750002640",
+          action: "liquidation",
+          leg: "self",
+          self_liquidation: true,
+          controller: "0x5a7e00000000000000000000000000000000c0de",
+          collateral_amount: "2000000000000000000",
+          borrowed_amount,
+          debt_repaid: "3000000000000000000000",
+        },
+      ],
+      "0x5a7e00000000000000000000000000000000c0de",
+      "0x2222222222222222222222222222222222222222",
+      new Map([
+        [
+          "0x5a7e00000000000000000000000000000000c0de",
+          { collateralSymbol: "WETH", collateralDecimals: 18, borrowedSymbol: "crvUSD", borrowedDecimals: 18 },
+        ],
+      ]),
+    ).events[0].context.data.convertedTaken;
+  assert.equal(Number(taken("0")), 0);
+  assert.equal(Number(taken("1500000000000000000000")), 1500);
+  assert.equal(taken(null), undefined);
+});
+
+test("the converted figure's receipt agrees with its row", () => {
+  const said = (data) => liquidationConvertedProv("crvUSD", {}, data).summary;
+  const self = said({ role: "self", convertedTaken: "20631.162", debtDelta: "-16485.475" });
+  assert.match(self, /taken out in the self-liquidation/);
+  assert.match(
+    self,
+    /16,485\.475 crvUSD of it went toward the debt cleared, and the other 4,145\.687 crvUSD went to the borrower\./,
+  );
+  assert.doesNotMatch(self, /hard liquidation/);
+  const hard = said({ role: "borrower", convertedTaken: "3500", debtDelta: "-3000" });
+  assert.match(hard, /taken in the hard liquidation/);
+  assert.match(hard, /the other 500 crvUSD went to the liquidator\./);
+  for (const taken of ["1200", "3000"])
+    assert.match(said({ convertedTaken: taken, debtDelta: "-3000" }), /All of it went toward the debt cleared\./);
+  assert.match(
+    said({ convertedTaken: "1200" }),
+    /toward the debt cleared first, and any above that goes to the liquid/,
+  );
 });
 
 test("the wallet page's card states the converted part past dust alone", opts, async () => {

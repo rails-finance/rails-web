@@ -61,6 +61,7 @@ import {
 } from "@/lib/llamalend/event-provenance";
 import { exactAbs, formatNumber } from "@/lib/utils/format";
 import {
+  convertedAgainstDebt,
   convertedTakenOf,
   fmtColl,
   fmtHealth,
@@ -69,7 +70,6 @@ import {
   type LlamalendLoanMark,
   type LlamalendNextRow,
 } from "@/lib/llamalend/event-figures";
-import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import { formatDate } from "@/lib/date";
 import { LinkedAddress } from "@/components/shared/linked-address";
 
@@ -321,38 +321,34 @@ export function llamalendEventSlots(
   }
 }
 
-/** What paid a self-liquidation's debt, from the event's own amounts: the token
- *  the AMM had converted, and what was paid beside it. Controller `liquidate`
- *  sends converted token above the debt cleared to its caller, here the
- *  borrower; the rest of a shortfall comes from the caller or a callback, which
- *  the log does not tell apart. Null where the event states no such amount.
- *  convertedTaken is muted: no on-card twin, so no Fig, no bold. */
-function selfSettlementClause(ctx: LlamalendContext, taken: number): ClauseInput {
-  const debt = Math.abs(Number(ctx.debtDelta ?? 0));
-  if (ctx.convertedTaken == null || !(debt > 0)) return null;
+/** What paid a self-liquidation's debt, from the event's own amounts. What was
+ *  paid beside the converted token comes from the caller or a callback, which
+ *  the log does not tell apart. Muted: no on-card twin, so no Fig, no bold. */
+function selfSettlementClause(ctx: LlamalendContext): ClauseInput {
+  const paid = convertedAgainstDebt(ctx);
+  if (!paid) return null;
   const sym = ctx.borrowedSymbol;
-  const cleared = formatNumber(debt);
-  if (taken === 0)
+  const cleared = formatNumber(paid.debt);
+  if (paid.taken === 0)
     return clause(
       <>
         No converted {sym} went into the settlement: all {cleared} {sym} of the debt cleared was paid in.
       </>,
     );
-  const conv = formatNumber(taken);
-  if (taken < debt)
+  const conv = formatNumber(paid.taken);
+  if (paid.short > 0)
     return clause(
       <>
         The {conv} {sym} the AMM had already converted went toward the {cleared} {sym} of debt cleared; the other{" "}
-        {formatNumber(debt - taken)} {sym} was paid in.
+        {formatNumber(paid.short)} {sym} was paid in.
       </>,
     );
-  const left = llamalendConverted(taken - debt);
   return clause(
     <>
       The {conv} {sym} the AMM had already converted covered the {cleared} {sym} of debt cleared
-      {left > 0 ? (
+      {paid.left > 0 ? (
         <>
-          ; the {formatNumber(left)} {sym} left over went to the borrower
+          ; the {formatNumber(paid.left)} {sym} left over went to the borrower
         </>
       ) : null}
       .
@@ -423,16 +419,44 @@ function liquidationSlots(
   if (isSelf) {
     // The AMM held converted tokens: what the log took of them, or the read before.
     const soft = taken > 0 || (f?.convBefore ?? 0) > 0;
-    const happened = (
-      <>The borrower closed the position{soft ? " from soft-liquidation" : ""}, settling the debt themselves.</>
+    const from = soft ? " from soft-liquidation" : "";
+    // A part of the debt can be cleared this way too (liquidate_extended). The
+    // lead is drawn without the read, so it says closed on the log's word
+    // alone; what the read at the block adds is a sentence of its own.
+    const closed = rs.closedLoan || (f != null && !f.hasLoan);
+    const debtLeft = closed ? null : f?.hasLoan ? (f.debtAfter ?? rs.debtAfter) : rs.debtAfter;
+    const happened = rs.closedLoan ? (
+      <>The borrower closed the position{from}, settling the debt themselves.</>
+    ) : (
+      <>
+        The borrower liquidated their own position{from}, clearing {debtMoved ? liqDebtFig() : "debt"} themselves.
+      </>
     );
-    const changed = selfSettlementClause(ctx, taken);
+    const after: ClauseInput =
+      debtLeft != null
+        ? clause(
+            <>
+              It cleared part of the debt: {formatNumber(debtLeft)} {debtSym} was left.
+            </>,
+          )
+        : closed && !rs.closedLoan
+          ? clause(<>The debt is cleared and the loan closed.</>)
+          : null;
     return {
       happened: [clause(happened)],
-      changed: [changed],
+      changed: [selfSettlementClause(ctx), after],
       meansNow: [
         clause(
-          soft ? (
+          !closed ? (
+            collMoved ? (
+              <>
+                The {fmtAbs(ctx.collateralDelta)} {collSym} taken out with it went to the borrower. No third party took
+                any.
+              </>
+            ) : (
+              <>No third party took any collateral.</>
+            )
+          ) : soft ? (
             <>
               Whatever collateral remained came back — a normal close from soft-liquidation, not a loss to a third
               party.
@@ -527,37 +551,42 @@ function liquidationSlots(
   // Controller _liquidate: the converted token goes toward the debt, the
   // liquidator pays any rest and receives the collateral, and converted token
   // above the debt; nothing goes back to the owner.
-  const convN = taken;
-  const debtN = Math.abs(Number(ctx.debtDelta ?? 0));
-  const collN = Math.abs(Number(ctx.collateralDelta ?? 0));
-  const split: ReactNode =
-    convN > 0 && debtN > convN ? (
+  // Said only where the row states all three amounts.
+  const paid = convertedAgainstDebt(ctx);
+  const collN = ctx.collateralDelta != null ? Math.abs(Number(ctx.collateralDelta)) : null;
+  const collTaken = collN ? (
+    <>
+      the {fmtColl(collN)} {collSym}
+    </>
+  ) : null;
+  const above =
+    paid && paid.left > 0 ? (
       <>
-        The {formatNumber(convN)} {debtSym} converted went toward the debt; the liquidator paid the other{" "}
-        {formatNumber(debtN - convN)} {debtSym}
-        {collN > 0 ? (
-          <>
-            {" "}
-            and received the {fmtColl(collN)} {collSym}
-          </>
-        ) : null}
-        .
-      </>
-    ) : convN > 0 ? (
-      <>
-        The converted {debtSym} covered the debt; the liquidator received{" "}
-        {collN > 0 ? (
-          <>
-            the {fmtColl(collN)} {collSym} and{" "}
-          </>
-        ) : null}
-        the {formatNumber(convN - debtN)} {debtSym} above it.
-      </>
-    ) : collN > 0 ? (
-      <>
-        The liquidator paid the debt and received the {fmtColl(collN)} {collSym}.
+        the {formatNumber(paid.left)} {debtSym} above it
       </>
     ) : null;
+  const split: ReactNode =
+    !paid || collN == null ? null : paid.taken === 0 ? (
+      collTaken && <>The liquidator paid the debt and received {collTaken}.</>
+    ) : paid.short > 0 ? (
+      <>
+        The {formatNumber(paid.taken)} {debtSym} converted went toward the debt; the liquidator paid the other{" "}
+        {formatNumber(paid.short)} {debtSym}
+        {collTaken && <> and received {collTaken}</>}.
+      </>
+    ) : (
+      <>
+        The converted {debtSym} covered the debt
+        {(collTaken || above) && (
+          <>
+            ; the liquidator received {collTaken}
+            {collTaken && above && " and "}
+            {above}
+          </>
+        )}
+        .
+      </>
+    );
   const ownerOutcome = clause(
     <>
       {split}

@@ -243,7 +243,8 @@ export function buildLlamalendTimeline(
     // liquidation seizes both legs; a self-liquidation settles with it).
     // Measured live: 15,686 debt cleared against 10,946 converted taken +
     // 1.58 collateral — three distinct figures on one row.
-    const convertedTaken = isLiq && borrowedAmt != null && borrowedAmt !== ZERO ? borrowedAmt : null;
+    // A stated 0 is kept: absent means the row does not say.
+    const convertedTaken = isLiq ? borrowedAmt : null;
 
     // ⚠️ NULL after-image = the chain did not state it (partial liquidation)
     // — the fields stay absent and the detail renders "unstated", never 0.

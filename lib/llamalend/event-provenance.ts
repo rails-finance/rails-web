@@ -22,6 +22,9 @@
 
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { LlamalendContext } from "@/lib/shared/types/event-shape";
+import { formatNumber } from "@/lib/utils/format";
+import { convertedAgainstDebt } from "./event-figures";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 
 // Custody, not origin — the via line's leading segment only.
@@ -174,7 +177,7 @@ export const liquidationProv = (
   verify: txVerify(coords),
   summary:
     role === "self"
-      ? `${sym} ${what === "debt" ? "debt cleared" : "collateral withdrawn"} in a SELF-liquidation — the Liquidate log's own field${atBlock(coords)}. The log's indexed liquidator equals the borrower: closing a position from soft-liquidation via self_liquidate is a normal exit here (the AMM has already converted part of the collateral; the user settles and takes the rest back), not a loss to a third party. ⚠️ The Controller also emits a paired Repay with identical amounts inside _liquidate — the index claims that pair by leg, so this row is the ONE record of the event.`
+      ? `${sym} ${what === "debt" ? "debt cleared" : "collateral withdrawn"} in a SELF-liquidation — the Liquidate log's own field${atBlock(coords)}. The log's indexed liquidator equals the borrower: the owner cleared the debt themselves, in full or in part, and the collateral taken out went to them, not to a third party. ⚠️ The Controller also emits a paired Repay with identical amounts inside _liquidate — the index claims that pair by leg, so this row is the ONE record of the event.`
       : role === "liquidator"
         ? `${sym} ${what === "debt" ? "this subject put toward a borrower's debt" : "this subject received"} acting as the LIQUIDATOR of someone else's position — the Liquidate log's own field${atBlock(coords)}. The log's indexed [1] is this subject; [2] names the borrower whose position moved. This row narrates the act, not this subject's own position in the market.`
         : `${sym} ${what === "debt" ? "debt written off" : "collateral taken"} in a hard liquidation — the Liquidate log's own field${atBlock(coords)}. ⚠️ The log's indexed [1] is the LIQUIDATOR, [2] this borrower — a seizure is not something the borrower did, and this row renders it as ${what === "debt" ? "debt being cleared" : "a taking"}, never an act the borrower performed. Hard liquidation arms only when health goes negative — every hard liquidation here carries its soft-liquidation history in state (the AMM had already converted part of the collateral). ⚠️ The paired Repay the Controller emits inside _liquidate is claimed by this row in the index — the debt clears ONCE.`,
@@ -335,7 +338,7 @@ export const llamaLiqClearedValueProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
-  summary: `The ${borrowedSymbol} debt this liquidation cleared — the Liquidate log's own debt field${atBlock(coords)}. ${role === "self" ? "The borrower settled it themselves closing out of soft-liquidation." : "The liquidator put this toward the borrower's debt to take the position's holding."} The paired Repay the Controller emits inside _liquidate is claimed by this row in the index — the debt clears once.`,
+  summary: `The ${borrowedSymbol} debt this liquidation cleared — the Liquidate log's own debt field${atBlock(coords)}. ${role === "self" ? "The borrower cleared it themselves, in a self-liquidation." : "The liquidator put this toward the borrower's debt to take the position's holding."} The paired Repay the Controller emits inside _liquidate is claimed by this row in the index — the debt clears once.`,
   contract: controllerOf(coords),
   via: `${LLAMALEND_VIA} · Liquidate log · ${fieldSeg("debt", raw)}`,
   inputs: eventInputs(coords),
@@ -351,7 +354,7 @@ export const llamaLiqPremiumProv = (
   kind: "derived",
   summary:
     role === "self"
-      ? `What the close returned over the debt it settled — the position's own holding (valued at the block) against the debt cleared. A self-liquidation is the owner settling and taking the remainder back, so this margin went to the owner, a recovery rather than a bonus.`
+      ? `What the self-liquidation returned over the debt it cleared — the position's own holding (valued at the block) against the debt cleared. A self-liquidation is the owner settling and taking the remainder back, so this margin went to the owner, a recovery rather than a bonus.`
       : `The liquidator's realized edge — the seized holding (valued at the block's own oracle price) against the debt they cleared. ⚠️ LlamaLend has no fixed liquidation bonus: hard liquidation arms when health < 0 (a test that includes the market's liquidation_discount), and the realized gap depends on how deep health had fallen and how much soft-liquidation had already converted — so this figure varies per liquidation and answers to no single constant.`,
   formula: "seized ÷ cleared − 1",
   inputs: [
@@ -412,15 +415,31 @@ export const stateChangeProv = (figure: string, coords: LlamalendCoords): Proven
 
 /** The already-converted borrowed token a hard liquidation took (the
  *  Liquidate log's stablecoin_received), beside the collateral and the debt. */
-export const liquidationConvertedProv = (sym: string, coords: LlamalendCoords, raw?: string | null): Provenance => ({
-  kind: "chain",
-  pclass: "emitted",
-  verify: txVerify(coords),
-  summary: `${sym} the AMM had converted from this position's collateral, taken in the hard liquidation — the Liquidate log's stablecoin_received field${atBlock(coords)}. It went toward the debt; it is a separate figure from the debt cleared.`,
-  contract: controllerOf(coords),
-  via: `${LLAMALEND_VIA} · Liquidate log · ${fieldSeg("stablecoin_received", raw)}`,
-  inputs: eventInputs(coords),
-});
+/** Where a liquidation's converted token went, by the row's two amounts. */
+function convertedWent(sym: string, self: boolean, paid: ReturnType<typeof convertedAgainstDebt>): string {
+  const caller = self ? "the borrower" : "the liquidator";
+  if (!paid) return `It goes toward the debt cleared first, and any above that goes to ${caller}.`;
+  if (paid.left > 0)
+    return `${formatNumber(paid.debt)} ${sym} of it went toward the debt cleared, and the other ${formatNumber(paid.left)} ${sym} went to ${caller}.`;
+  return "All of it went toward the debt cleared.";
+}
+
+export const liquidationConvertedProv = (
+  sym: string,
+  coords: LlamalendCoords,
+  ctx: Pick<LlamalendContext, "convertedTaken" | "debtDelta" | "role" | "selfLiquidation" | "raw">,
+): Provenance => {
+  const self = ctx.role === "self" || !!ctx.selfLiquidation;
+  return {
+    kind: "chain",
+    pclass: "emitted",
+    verify: txVerify(coords),
+    summary: `${sym} the AMM had converted from this position's collateral, ${self ? "taken out in the self-liquidation" : "taken in the hard liquidation"} — the Liquidate log's stablecoin_received field${atBlock(coords)}. ${convertedWent(sym, self, convertedAgainstDebt(ctx))}`,
+    contract: controllerOf(coords),
+    via: `${LLAMALEND_VIA} · Liquidate log · ${fieldSeg("stablecoin_received", ctx.raw?.convertedTaken)}`,
+    inputs: eventInputs(coords),
+  };
+};
 
 const SOFT_SCOPE = { loan: "this loan", position: "all of this position's loans" } as const;
 

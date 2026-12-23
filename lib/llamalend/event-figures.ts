@@ -55,6 +55,20 @@ const sold = (raw: string | null | undefined, decimals: number): number | null =
 export const convertedTakenOf = (ctx: LlamalendContext): number =>
   llamalendConverted(Math.abs(Number(ctx.convertedTaken ?? 0)));
 
+/** A liquidation's converted token against the debt it cleared, by its log's
+ *  amounts: `short` is the debt paid beside it, `left` the token above the
+ *  debt, which Controller `liquidate` sends to its caller. Null where the row
+ *  is missing either amount. */
+export function convertedAgainstDebt(
+  ctx: Pick<LlamalendContext, "convertedTaken" | "debtDelta">,
+): { taken: number; debt: number; short: number; left: number } | null {
+  if (ctx.convertedTaken == null || ctx.debtDelta == null) return null;
+  const debt = Math.abs(Number(ctx.debtDelta));
+  if (!(debt > 0)) return null;
+  const taken = llamalendConverted(Math.abs(Number(ctx.convertedTaken)));
+  return { taken, debt, short: Math.max(0, debt - taken), left: llamalendConverted(taken - debt) };
+}
+
 export interface LlamalendEventFigures {
   /** The position had a loan at block − 1. */
   hadLoan: boolean;
