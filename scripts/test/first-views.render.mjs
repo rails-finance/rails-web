@@ -1258,6 +1258,16 @@ process.stdout.write(
       v4Chain(0.5, 0),
     ),
     v4Repaid: v4(v4Repaid(0), v4Chain(0, 0)),
+    // Closed with a few shares left, worth nothing.
+    v4Trace: v4(
+      [
+        v4Coll(0, "supply", 1, [1, 0], {
+          raw: { supplySharesAfter: "1000000000000000000", amount: "1000000000000000000" },
+        }),
+        v4Coll(10, "withdraw", 1, [0, 0], { raw: { supplySharesAfter: "7", amount: "1000000000000000000" } }),
+      ],
+      null,
+    ),
     v4RepaidFailed: v4(v4Repaid(0), "failed", { oracleRead: V4_NO_ORACLE }),
     v4Lent: v4([v4Repaid(0)[0], v4Repaid(0)[3]], v4Chain(0, 0)),
     v4Taken: v4(v4Taken(0), v4Chain(0, 0)),
