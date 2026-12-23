@@ -63,7 +63,6 @@ export function SpineLine() {
       const nodes: {
         cy: number;
         foot: number;
-        marker: boolean;
         end: boolean;
         undrawn: SpineInk | null;
         origin?: number;
@@ -81,9 +80,10 @@ export function SpineLine() {
         }
         // The x is the glyph's centre: a glyph node's grid runs on past it
         // into its right flank (app/globals.css, `.spine-grid` from 640px);
-        // a pill's node is its 1px anchor. A marker stands centred in the
-        // column on a narrow list, so an event's node gives the x.
-        const event = el.getAttribute("data-spine-node") !== "marker";
+        // a pill's node is its 1px anchor. A note's glyph
+        // stands a few pixels off the line on a phone, so an event's node
+        // gives the x.
+        const event = el.closest("[data-note-shell]") == null;
         if (nodeX == null || (event && !fromEvent)) {
           fromEvent = event;
           const g = el.querySelector<HTMLElement>(".spine-grid > :nth-child(3)")?.getBoundingClientRect() ?? r;
@@ -92,20 +92,14 @@ export function SpineLine() {
         nodes.push({
           cy: (r.top + r.height / 2 - base.top) / k,
           foot: (r.bottom - base.top) / k,
-          marker: el.getAttribute("data-spine-node") === "marker",
           end: el.hasAttribute("data-spine-end"),
           undrawn: (el.getAttribute("data-spine-dotted") as SpineInk | null) ?? null,
         });
       }
       nodes.sort((a, b) => a.cy - b.cy);
-      // A market-note marker in a dotted stretch keeps it dotted, its dashes
-      // in step with the group's.
       let origin = 0;
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        if (n.marker && i > 0) {
-          n.undrawn = nodes[i - 1].undrawn;
-        } else if (n.undrawn) origin = n.foot;
+      for (const n of nodes) {
+        if (n.undrawn) origin = n.foot;
         n.origin = origin;
       }
       const next: Stretch[] = [];

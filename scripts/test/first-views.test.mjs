@@ -327,9 +327,9 @@ test("Maker: the stability fee's tip says what it comes to a year on today's deb
 });
 
 test("Maker: the liquidation price's tip says how far the price can fall to it", () => {
-  // $1,485 against Maker's $3,000.
-  has("makerLive", "The price can fall 51% before liquidation.");
-  has("makerCapped", "Maker's capped price can fall 51% before liquidation.");
+  // $1,485 against Maker's $3,000: 50.5%, never rounded up.
+  has("makerLive", "The price can fall 50% before liquidation.");
+  has("makerCapped", "Maker's capped price can fall 50% before liquidation.");
   // Under the line there is no fall left to state.
   lacks("makerUnder", "before liquidation");
   lacks("makerNoDebt", "before liquidation");
@@ -530,7 +530,7 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   has("compoundPastPoint", "26.4K of borrow balance");
   lacks("compoundPastPoint", "Liquidates on a drop of");
   has("compoundLive", "Liquidates on a drop of");
-  has("compoundLive", "55%");
+  has("compoundLive", "54%");
   // The market's rate on the account's side, with its read's receipt.
   has("compoundLive", "Borrow APR");
   has("compoundLive", "It moves with the market's use");
@@ -653,7 +653,7 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   has("v2Live", "Its liquidation line used is 48.5% and its borrow APY is 4.10%");
   has("v2Live", "Account liquidity");
   has("v2Live", "$12.8K");
-  has("v2Live", "52%");
+  has("v2Live", "51%");
   // The read out: the glance and the risk figures wait with a bar; failed, a dash in place.
   assert.equal((got.v2Reading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
   lacks("v2Reading", "The orange mark");

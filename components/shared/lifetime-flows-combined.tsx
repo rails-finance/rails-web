@@ -34,8 +34,8 @@ import {
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
-import { placeWords } from "@/lib/shared/place-line";
 import { createPortal } from "react-dom";
+import { placeWords } from "@/lib/shared/place-line";
 import { PlaceCount, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -1165,6 +1165,7 @@ export function CombinedFlows({
   );
   // Protocol activity: its own chart on the chart's time axis, while the
   // charts are shown.
+  const placeLine = split ? <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} steps={steps} /> : null;
   const activityNode = model.activity && shown && !priceOnly && (
     <ProtocolActivityChart
       activity={model.activity}
@@ -1330,9 +1331,7 @@ export function CombinedFlows({
                     ticks={ticks}
                     xClose={stripX}
                     clip={!split && chartAxis != null}
-                    place={
-                      split ? <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} steps={steps} /> : null
-                    }
+                    place={priceOnly ? null : placeLine}
                     w={split ? w : rowW}
                     today={today}
                     stops={stops}
@@ -1352,6 +1351,7 @@ export function CombinedFlows({
                 </div>
                 {!split && activityNode}
                 {/* With the events row hidden, the cursor's date stands alone. */}
+                {priceOnly && placeLine}
                 {priceOnly && !split && (
                   <>
                     <Stem x={cx} w={rowW} />
