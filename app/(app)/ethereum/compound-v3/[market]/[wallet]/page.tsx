@@ -1,11 +1,14 @@
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { marketOf } from "@/lib/compound/asset-catalog";
 import { loadCompoundPositionTail } from "@/lib/compound/position-page-data";
+import { compoundPageFixturePath, readCompoundPageFixture } from "@/lib/compound/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { compoundBoxAsked, compoundBoxFilterOf } from "@/lib/compound-v3/box-filter";
 import CompoundPositionView from "./position-view";
@@ -63,33 +66,52 @@ export default async function CompoundPositionPage({ params, searchParams }: Pro
   const grouped = servedFoldersFromParam(sp.folders) && !asked;
   // The index head beside the tail: the block the card states (ui-jobs 512);
   // the map's answer for a line's filter beside both.
+  //
+  // `?fixture=<name>`: on a preview or in local dev, the tail and the client's
+  // live reads from scripts/fixtures/compound-v3-position-page. A fixture made
+  // for another account is a 404: a fixture page never falls through to live
+  // reads.
+  const fixtureName = Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture;
+  const fixtureFile = compoundPageFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readCompoundPageFixture(fixtureFile, market, wallet) : null;
+  if (fixtureFile && !fixture) notFound();
   const [tail, read, boxFilter] = await Promise.all([
-    loadCompoundPositionTail(wallet, market, grouped),
-    indexReadAt(MAINNET_CHAIN_ID),
-    compoundBoxFilterOf(sp, "ethereum"),
+    fixture
+      ? { ...fixture, opening: null, grouped: null, positionsFailed: false }
+      : loadCompoundPositionTail(wallet, market, grouped),
+    // A fixture page states its newest event's block in place of the index head.
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
+    fixture ? null : compoundBoxFilterOf(sp, "ethereum"),
   ]);
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
 
   return (
-    <PositionReadProvider
-      focus={{ source: tail.position }}
-      key={`${market}:${wallet}:${grouped ? "rows" : "events"}`}
-      read={tail.position ? read : null}
-    >
-      <CompoundPositionView
-        // Keyed on the pair so a client-side navigation to another Comet account
-        // remounts with that account's server tail as its initial state.
+    // Under a fixture the client reads nothing keyed on the page's address
+    // (components/shared/page-fixture.tsx).
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.position }}
         key={`${market}:${wallet}:${grouped ? "rows" : "events"}`}
-        wallet={wallet}
-        market={market}
-        initialPosition={tail.position}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialGrouped={tail.grouped}
-        initialPositionsFailed={tail.positionsFailed}
-        boxFilter={boxFilter}
-        boxAsked={asked}
-      />
-    </PositionReadProvider>
+        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+      >
+        <CompoundPositionView
+          // Keyed on the pair so a client-side navigation to another Comet account
+          // remounts with that account's server tail as its initial state.
+          key={`${market}:${wallet}:${grouped ? "rows" : "events"}`}
+          wallet={wallet}
+          market={market}
+          initialPosition={tail.position}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+          initialGrouped={tail.grouped}
+          initialPositionsFailed={tail.positionsFailed}
+          boxFilter={boxFilter}
+          boxAsked={asked}
+          fixtureChain={fixture ? fixture.chain : undefined}
+          fixturePrices={fixture?.prices}
+        />
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }

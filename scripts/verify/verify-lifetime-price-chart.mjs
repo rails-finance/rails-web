@@ -45,7 +45,7 @@
 //     on the close day, and the price line draws no day after it (ruling 14);
 //   - at 390 a tap on a row selects it, raises the pane's sheet and moves the
 //     cursor to the event's day; Escape on the how-to-read leaves the sheet up.
-// On a Compound V3 account, whose rows keep a ⋮: at 390 it holds "View on chart",
+// On a Compound V2 account, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
 // the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
 // on Liquity V2.
@@ -436,8 +436,6 @@ const PAGES = [
     id: "compound-v3 usdc 0x8279",
     noChanges: true,
     path: "/ethereum/compound-v3/usdc/0x8279b19fbd91a651d811d233c2de8562d6ed30a7",
-    // Its rows hold "View on chart" in their ⋮.
-    phoneMenu: true,
     lwOnly: true,
     health: true,
     healthView: COMET_HEALTH,
@@ -498,6 +496,8 @@ const PAGES = [
     id: "compound-v2 0x6217",
     changes: { day: 19430, name: "WBTC collateral factor", from: "70 %", to: "60 %", block: 16826903 },
     path: "/ethereum/compound-v2/0x6217c008da6ea46b6db500695287d77d03f79a42",
+    // Its rows hold "View on chart" in their ⋮.
+    phoneMenu: true,
     lwOnly: true,
     health: true,
     timeline: "/api/compound-v2/timeline?wallet=0x6217c008da6ea46b6db500695287d77d03f79a42&limit=1000",
@@ -1481,7 +1481,11 @@ async function checkHealth(page, tag, pg, listedAll) {
       ? `${tag}: ${opens} ${name}, on a close day with no debt`
       : `${tag}: ${opens} ${name}, its line at ${hv.inverse ? "100%" : "1"}`,
     heading.includes(hv.label) &&
-      (pg.endsClosed ? heading.includes("No health factor") : pane ? /^1(\.0+)?$/.test(line) : hv.line.test(heading)),
+      (pg.endsClosed
+        ? heading.includes("No health factor")
+        : pane
+          ? (hv.inverse ? /^100(\.0+)?%?$/ : /^1(\.0+)?$/).test(line)
+          : hv.line.test(heading)),
     pane ? `${heading}; line ${line || "none"}` : heading,
   );
   const u = new URL(`${BASE}${pg.path}`);
@@ -1517,7 +1521,9 @@ async function checkHealth(page, tag, pg, listedAll) {
     )
     .catch(() => "");
   const card = cardText.match(/\d+\.\d+/g)?.pop() ?? null;
-  if (pane && !pg.endsClosed) check(`${tag}: the overview states the health factor`, card != null, cardText || "none");
+  // An overview that states the line's share (`inverse`) has no health factor.
+  if (pane && !pg.endsClosed && !hv.inverse)
+    check(`${tag}: the overview states the health factor`, card != null, cardText || "none");
   // The chart prints four places under 1.1; a card that prints two (Moonwell)
   // agrees at its places.
   const places = card?.split(".")[1]?.length ?? 0;

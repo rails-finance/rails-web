@@ -39,7 +39,7 @@
 // The pages below are each a fixture another verifier reads.
 //   liquity-v2 trove WETH/2977…   the shared PositionCard scope on a Liquity V2 trove (verify-event-share)
 //   aave-v3 0xc593…               the shared PositionCard scope on an Aave-family account (verify-event-share, verify-card-tabs)
-//   compound-v3 usdc/0xd51c…      the PositionCard scope on a Comet account (verify-event-share)
+//   compound-v3 usdc/0xd51c…      the overview and the pane on a Comet account (verify-event-share)
 //   base/morpho 0xd13d…/0x9103…   the PositionCard scope on Base, a second chain (verify-event-share)
 //   llamalend 0x100d…/0xe32a…     the detail page verify-unscoped-prov sweeps (verify-event-share)
 //   makerdao 0x226e…              the PositionCard scope on a CDP vault (verify-event-share)

@@ -82,6 +82,15 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       assert.match(src("app/(app)/ethereum/aave-v3/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
       continue;
     }
+    // Compound V3's event route hands the account's page to compoundEventToPosition, which draws it.
+    if (/return compoundEventToPosition\(CompoundPositionPage, props\)/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/compound-v3/[market]/[wallet]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
     // SparkLend's event route draws the account's page, which mounts the context.
     if (/return SparkPositionPage\(/.test(s)) continue;
     assert.match(s, /<PageFixtureProvider value=\{/, p);
