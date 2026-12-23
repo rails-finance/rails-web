@@ -70,7 +70,6 @@ import { FlowFocusContext } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext, type CTokenLedgerData } from "@/components/shared/ctoken-event-ledger";
 import { DolomiteFlowsNote, dolomiteFlowsContent } from "@/components/protocol/dolomite/dolomite-flows-note";
 import { useDolomiteFlows } from "@/hooks/useDolomiteFlows";
-import { normalizeAccountNumber } from "@/lib/dolomite/asset-catalog";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { PriceStripAsset } from "@/components/shared/price-strip";

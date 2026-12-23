@@ -111,8 +111,6 @@ const WORDS = {
   day: (day: number) => formatDate(new Date(day * 86_400_000)),
 };
 
-const held = (v: VaultSummary) => (v.totalAssets?.value ?? 0) - (v.lostAssets?.value ?? 0);
-
 const WAD = 1e18;
 
 /** The vault a Fees receipt names. */

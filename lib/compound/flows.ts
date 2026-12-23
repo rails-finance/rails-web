@@ -78,15 +78,6 @@ const COLL_ONLY = new Set<string>([CV3.collIn, CV3.collOut, CV3.seized]);
 const SUPPLY_ONLY = new Set<string>([CV3.supplied, CV3.earned, CV3.credit, CV3.withdrawn]);
 /** Received and Sent by transfer hold collateral and lent base alike. */
 const COLL_SIDE = new Set<string>([...COLL_ONLY, ...SUPPLY_ONLY, CV3.received, CV3.sent]);
-const OUT_KEYS = new Set<string>([
-  CV3.collOut,
-  CV3.withdrawn,
-  CV3.sent,
-  CV3.seized,
-  CV3.repaid,
-  CV3.repaidReceived,
-  CV3.cleared,
-]);
 /** Interest: not the event's act. */
 const ACCRUAL_KEYS = new Set<string>([CV3.earned, CV3.accrued]);
 

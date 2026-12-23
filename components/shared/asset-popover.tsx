@@ -47,7 +47,7 @@ import { PriceUnitMark } from "@/components/assets/price-unit-mark";
 import { fmtChange, PriceSparkline } from "@/components/assets/price-sparkline";
 import { asOfMark, asOfWords, fmtRowPrice } from "@/components/assets/asset-price-row";
 import { loadAssetPrices } from "@/lib/api/fetch-asset-prices";
-import { rowFor, type AssetPriceList, type AssetPriceRow } from "@/lib/shared/asset-prices";
+import { rowFor, type AssetPriceList } from "@/lib/shared/asset-prices";
 import { PRICELESS_WHY } from "@/lib/shared/asset-explorer";
 import { assetHref, NATIVE } from "@/lib/shared/asset-roster";
 import { usesWords, viaName, withVia } from "@/lib/shared/asset-via";

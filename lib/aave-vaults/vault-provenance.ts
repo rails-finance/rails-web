@@ -37,7 +37,6 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { VaultPositionValue } from "@/lib/aave-vaults/vault-position";
 import {
   AAVE_ADDRESS_BOOK_COMMIT,
-  AAVE_STATA_FACTORY,
   AAVE_UMBRELLA,
   type AaveVaultAttestation,
   type AaveVaultFamily,

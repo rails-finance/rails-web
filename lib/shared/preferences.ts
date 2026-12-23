@@ -53,7 +53,6 @@ export interface UserPreferences {
 }
 
 const STORAGE_KEY = "defi-explorer-preferences";
-const MAX_EXPANDED = 200;
 
 /** Defaults sit ~1.82× the branch MCR — original WETH default (200 against
  *  MCR=110). Branches with MCR=120 round to 220 so the buffer in

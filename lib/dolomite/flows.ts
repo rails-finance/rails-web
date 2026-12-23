@@ -267,12 +267,6 @@ const num = (s: string | undefined | null): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** The log index and leg the event id ends with (`action:tx:log:leg`). */
-function logOf(id: string): number {
-  const m = /[:-](\d+)[:-][a-z_]+$/.exec(id);
-  return m ? Number(m[1]) : 0;
-}
-
 /** The page's rows as the replay reads them, oldest first. Null where a row
  *  that moves a balance carries no index (a payload from before the route sent
  *  them): the replay then cannot state the balances the core held. */

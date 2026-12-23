@@ -13,7 +13,7 @@
 // only. A failed or missing read is "–" with its reason. Pure.
 
 import { formatDate } from "../date";
-import { delayedLine, protocolFamily, shortAddress, type PageLine, type PageSeries } from "./asset-roster";
+import { delayedLine, protocolFamily, type PageLine, type PageSeries } from "./asset-roster";
 import { seriesExplorer } from "./asset-via";
 import type { AssetPricesNow, LinePriceNow } from "./asset-prices-now";
 import type { Provenance } from "@/components/shared/provenance";

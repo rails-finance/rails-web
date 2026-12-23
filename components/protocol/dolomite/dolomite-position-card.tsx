@@ -38,7 +38,6 @@ import {
   type PositionCardOutcome,
   type PositionCardSlots,
   type PositionCardStatus,
-  type PositionPanelRow,
   assetsHead,
 } from "@/components/shared/position-card";
 import { AssetAmount } from "@/components/shared/asset-amount";
