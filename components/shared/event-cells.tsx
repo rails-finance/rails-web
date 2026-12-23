@@ -250,7 +250,7 @@ function CellValue({ cell }: { cell: EventCellSpec }) {
           {icon}
         </>
       ) : v.unread != null ? (
-        <RevealTip tip={v.unread} label={`Not known. ${v.unread}`} focusable wrap align="end">
+        <RevealTip tip={v.unread} label={v.unread} focusable wrap align="end">
           <span className="text-sm font-semibold text-rb-500" data-cell-unread="">
             —
           </span>

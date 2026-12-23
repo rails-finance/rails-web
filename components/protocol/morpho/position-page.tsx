@@ -18,7 +18,7 @@ import { MorphoEventCard } from "@/components/protocol/morpho/morpho-event-card"
 import { MorphoFlowsNote, morphoFlowsContent } from "@/components/protocol/morpho/morpho-flows-note";
 import { morphoExplorer } from "@/lib/morpho/explorer";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
-import { MorphoFlowsSettledContext, MorphoNeighboursProvider } from "@/lib/morpho/timeline-neighbours";
+import { MorphoNeighboursProvider } from "@/lib/morpho/timeline-neighbours";
 import { MORPHO_FOLDER_REGISTER, MORPHO_LIQUIDATION_RUNS } from "@/lib/morpho/timeline-runs";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -82,7 +82,7 @@ export function MorphoPositionPage({
   };
   const around = (list: ReactNode) => (
     <MorphoNeighboursProvider events={events} folders={folders}>
-      <MorphoFlowsSettledContext.Provider value={flows.read !== "reading"}>{list}</MorphoFlowsSettledContext.Provider>
+      {list}
     </MorphoNeighboursProvider>
   );
   if (onEventPage)
