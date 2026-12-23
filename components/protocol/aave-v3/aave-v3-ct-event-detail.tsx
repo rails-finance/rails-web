@@ -29,6 +29,7 @@
 // the side it accrued on; the rates behind it stay in the explanation.
 
 import { assetsMovedTo, focusIndexOf } from "@/lib/shared/flow-focus";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { ReactNode } from "react";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import type { AaveV3SwapDetail, AaveV3SwapLegAction, AaveV3SwapPoolEvent } from "@/lib/shared/types/event-shape";
@@ -915,7 +916,10 @@ export function useAaveV3EventBody({
   // With a sheet, the rows behind a swap (its gross legs) stand under it with
   // the breakdown on; the bought or sold figure stays.
   const shownLines = sheet ? stats.filter((st) => !sideOf.has(st)) : lines;
-  if (sheet && extras.length > 0) sheet = { ...sheet, breakdownNotes: <EventRowLines rows={extras} /> };
+  if (sheet && extras.length > 0) {
+    const base = sheet;
+    sheet = sheetOnRead(() => ({ ...base, breakdownNotes: <EventRowLines rows={extras} /> }));
+  }
   const notes = (
     <>
       {shownLines.length > 0 && <EventRowLines rows={shownLines} />}
