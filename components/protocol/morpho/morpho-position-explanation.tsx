@@ -26,7 +26,7 @@ import { morphoLtvProv } from "@/lib/morpho/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { MORPHO_WORDS, positionWords } from "@/lib/morpho/event-templates";
-import { morphoEndedBorrowing, morphoReadEmpty, morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { morphoEndedBorrowing, morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { positionNodes } from "@/lib/morpho/position-nodes";
 import { isMorphoEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatDate } from "@/lib/date";
@@ -501,7 +501,7 @@ function OverviewNote({ said, debtBasis }: { said: NoteLine[]; debtBasis?: React
 }
 
 /** The note where a supply is all that is left: how the borrowing ended, the
- *  most it held and owed, and that the supply's own events are not listed. */
+ *  most it held and owed, and that the supply's events are not listed. */
 export function MorphoEndedBorrowingNote({
   v: held,
   past,
@@ -544,6 +544,7 @@ export function MorphoOverviewNote({
   v,
   chain,
   liveFailed,
+  liveEmpty,
   past,
   externalActivity,
   debtBasis,
@@ -554,6 +555,9 @@ export function MorphoOverviewNote({
   chain: MorphoChainPositionResponse | null;
   /** The live read ended with nothing. */
   liveFailed: boolean;
+  /** The live read, from the newest listed event on, finds nothing left
+   *  (`morphoLiveEmpty`). */
+  liveEmpty?: boolean;
   past: MorphoPast;
   externalActivity?: ExternalActorSummary;
   /** The card's line on what the debt's interest is counted to. */
@@ -570,7 +574,7 @@ export function MorphoOverviewNote({
     if (v.peakDebtOwed != null && v.peakDebtOwed > 0) said.push(["peak", positionNodes("peak_owed")]);
     else if (v.peakBorrowed > 0 && !v.peaksPartial) said.push(["peak", positionNodes("peak_principal")]);
   } else if (morphoViewEmpty(v)) {
-    if (chain && morphoReadEmpty(chain)) said.push(["live-empty", positionNodes("live_empty")]);
+    if (liveEmpty) said.push(["live-empty", positionNodes("live_empty")]);
   } else if (chain && chain.currentDebt > 0) {
     if (pastLiquidationLine(chain.healthFactor)) {
       const { next, pause } = pastLine(chain);

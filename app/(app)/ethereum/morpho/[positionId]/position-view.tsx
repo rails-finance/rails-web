@@ -618,6 +618,7 @@ export default function MorphoPositionView({
     <MorphoFirstView
       v={historyWindow.state === "whole" && liquidationCount > 0 ? { ...liveView, liquidationCount } : liveView}
       live={chain ?? (chainSettled ? undefined : null)}
+      liveEmpty={liveEmpty}
       past={past}
       externalActivity={externalActivityWithOpening}
       priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
