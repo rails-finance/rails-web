@@ -53,7 +53,8 @@
 //   BASE=http://localhost:3000 node scripts/verify/verify-aave-reserve-page.mjs
 //   (V4_ONLY=1 runs check 11 alone.)
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { showCardTab } from "./lib/card-tabs.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
@@ -145,7 +146,7 @@ const pctOf = (t) => {
 const browser = await chromium.launch();
 const routes = new Map();
 for (const f of process.env.V4_ONLY ? [] : SHOWN_FIXTURES) {
-  if (!routes.has(f.api)) routes.set(f.api, await (await fetch(`${BASE}${f.api}`)).json());
+  if (!routes.has(f.api)) routes.set(f.api, await (await hostFetch(`${BASE}${f.api}`)).json());
   const data = routes.get(f.api);
   const r = data.reserves?.find((x) => x.symbol === f.symbol);
   const tag = `${f.market} ${f.symbol}`;
@@ -297,7 +298,7 @@ for (const f of process.env.V4_ONLY ? [] : SHOWN_FIXTURES) {
   const q = `market=${API_MARKET[f.api]}&reserve=${r.address}`;
   const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
   const read = async (path) => {
-    const res = await fetch(`${BASE}/api/aave-family/${path}`);
+    const res = await hostFetch(`${BASE}/api/aave-family/${path}`);
     return res.ok ? res.json() : { error: res.status };
   };
   const [hist, cfg, holders] = await Promise.all([
@@ -552,7 +553,7 @@ const pausedV4 = V4_FIXTURES.filter((f) => !shownRoute(f.path)).map((f) => f.pat
 if (pausedV4.length) console.log(pausedReason(`skipped ${pausedV4.length} V4 fixtures (${pausedV4.join(", ")})`));
 for (const f of V4_FIXTURES.filter((f) => shownRoute(f.path))) {
   const tag = `V4 ${f.path}`;
-  const cfg = f.q ? await (await fetch(`${BASE}/api/aave-v4/reserve/config-log?${f.q}`)).json() : null;
+  const cfg = f.q ? await (await hostFetch(`${BASE}/api/aave-v4/reserve/config-log?${f.q}`)).json() : null;
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   await page.goto(`${BASE}${f.path}`, NAV);
   // The section draws before its read settles: wait for rows, the empty line or a stated gap.

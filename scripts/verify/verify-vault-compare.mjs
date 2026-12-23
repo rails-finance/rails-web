@@ -42,7 +42,8 @@
 // Run with the dev server up:
 //   BASE=http://localhost:3000 node scripts/verify/verify-vault-compare.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -255,7 +256,7 @@ const index = {};
       `${l.href} (roster ${want})`,
     );
     if (l.href) {
-      const r = await fetch(`${BASE}${l.href}`, { signal: AbortSignal.timeout(300000) }).catch((e) => ({
+      const r = await hostFetch(`${BASE}${l.href}`, { signal: AbortSignal.timeout(300000) }).catch((e) => ({
         status: String(e),
       }));
       check(`2d ${l.href} answers 200`, r.status === 200, String(r.status));

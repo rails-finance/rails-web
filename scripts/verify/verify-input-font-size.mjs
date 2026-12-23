@@ -8,7 +8,7 @@
 // first; its facets are the Filters sheet (below sm) or panel (from sm),
 // opened with each of its sub-views.
 // Run: BASE=http://localhost:3086 node scripts/verify/verify-input-font-size.mjs
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { openListingSearch } from "./lib/listing-toolbar.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";

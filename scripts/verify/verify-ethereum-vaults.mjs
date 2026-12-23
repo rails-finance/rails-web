@@ -196,7 +196,8 @@
 //      14a stayed green: the module was whole and the PAGE was short, which is
 //      the break 14b is for and the mirror image of C1.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -690,7 +691,7 @@ check(
 // ui-jobs 771: the roster prints no block (its read stamp shows the age); the
 // block is printed beside the catalogue count on the vaults info page, read
 // through the same five-minute cache, so it is the roster's block or a later one.
-const infoText = (await (await fetch(`${BASE}${ROSTER}/info`)).text())
+const infoText = (await (await hostFetch(`${BASE}${ROSTER}/info`)).text())
   .replace(/<!--.*?-->/g, "")
   .replace(/<[^>]+>/g, "")
   .replace(/\s+/g, " ");

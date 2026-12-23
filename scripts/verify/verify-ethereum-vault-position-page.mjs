@@ -257,7 +257,7 @@
 // distrust path; wait for the next epoch and run again.
 //
 import { holdingCardChecks, readHoldingCard } from "./lib/holding-card.mjs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { execFileSync } from "node:child_process";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector } from "viem";
 import { mainnet } from "viem/chains";
@@ -266,7 +266,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
 const env = Object.fromEntries(
   fs
@@ -650,7 +650,7 @@ const putTail = async (f, body) => {
  *  payload and never `body.textContent` — a `hidden` drawer's prose is not on
  *  the face, and the payload made an earlier vault check vacuous. */
 async function pageText(browser, url) {
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage();
   await page.goto(url, { waitUntil: "networkidle", timeout: 120_000 });
   const out = await page.evaluate(() => {
     const drawer = document.querySelector("[data-intro-drawer]");
@@ -1663,7 +1663,7 @@ check(
 // same click a reader makes — and the three figures are read off the OPEN
 // panel. Every expectation is the route's own integers.
 async function openRowDetail(url, id) {
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage();
   await page.goto(url, { waitUntil: "networkidle", timeout: 120_000 });
   await page.waitForSelector("[data-vault-timeline-rows] [data-event-id]", { timeout: 60_000 });
   const wrapper = page.locator(`[data-vault-timeline-rows] [data-event-id="${id}"]`);
@@ -1766,7 +1766,7 @@ check(
 );
 
 // ═══ T13 — the phone ══════════════════════════════════════════════════════
-const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: bypassHeaders() });
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const phonePage = await phone.newPage();
 await phonePage.goto(pageUrl(F7), { waitUntil: "networkidle", timeout: 120_000 });
 const phoneWidth = await phonePage.evaluate(() => ({
@@ -1847,7 +1847,7 @@ check(
 // F5 has stated legs and read legs (transfers both ways): Earned is the card's
 // sum of the replay in wei, the panel's end minus its net inflow the same
 // replay as the panel draws it. WETH, 18 decimals.
-holdingCardChecks(check, "T15", await readHoldingCard(browser, pageUrl(F5), bypassHeaders()), 18);
+holdingCardChecks(check, "T15", await readHoldingCard(browser, pageUrl(F5)), 18);
 
 // ═══ 10 — the fixtures still are what they were ═══════════════════════════
 check(

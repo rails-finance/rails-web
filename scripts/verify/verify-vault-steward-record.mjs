@@ -45,11 +45,11 @@
 // Chain reads: V14 reads none. V14.1 makes one Multicall3 eth_call per liquidation block,
 // plus one withdraw-queue read per chain; both are cached, so a second run reads nothing new.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -84,7 +84,7 @@ function check(name, ok, detail = "") {
 }
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 
 async function open(path, ready) {
   const page = await ctx.newPage();

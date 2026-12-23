@@ -27,9 +27,9 @@
 //   8. No page errors.
 // SHOTS=<dir> writes the pages at 1280 and 375.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
@@ -46,7 +46,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/78
 const browser = await chromium.launch();
 const errors = [];
 const open = async (width) => {
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width, height: 900 } });
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
   return page;
 };
@@ -254,7 +254,7 @@ check(
 );
 
 // 2k the Focus's asset scope still holds the page: a view of USDC alone.
-const fctx = await browser.newContext({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1280, height: 900 } });
+const fctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await fctx.addInitScript((usdc) => {
   localStorage.setItem(
     "rails-focus-views",

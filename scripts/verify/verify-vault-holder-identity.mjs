@@ -113,7 +113,7 @@
 //      view about a contract that is not a vault, and lose the citation it was
 //      given — two wrongs from one tidy-looking edit.
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";

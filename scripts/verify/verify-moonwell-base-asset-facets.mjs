@@ -24,6 +24,8 @@
 //
 // Usage: BASE=http://localhost:3000 node scripts/verify/verify-moonwell-base-asset-facets.mjs
 
+import { hostFetch } from "./lib/host.mjs";
+
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const POSITIONS = `${BASE}/api/moonwell-base/positions`;
 const MARKETS = `${BASE}/api/moonwell-base/markets`;
@@ -38,7 +40,7 @@ function assert(cond, msg) {
 }
 
 async function positions(qs) {
-  const res = await fetch(`${POSITIONS}?${qs}`);
+  const res = await hostFetch(`${POSITIONS}?${qs}`);
   const json = await res.json();
   if (!json.success) throw new Error(`${qs} -> ${JSON.stringify(json).slice(0, 200)}`);
   return json;
@@ -58,7 +60,7 @@ const pick = (markets, symbol) => {
 
 console.log("Moonwell Base asset facets\n");
 
-const roster = await (await fetch(MARKETS)).json();
+const roster = await (await hostFetch(MARKETS)).json();
 const markets = roster.markets ?? [];
 assert(markets.length > 0, `roster serves ${markets.length} markets at block ${roster.block}`);
 assert(
@@ -129,7 +131,7 @@ assert(
 
 // The page's own URL grammar, and the roster's reach into it: a chip restored
 // from a shared URL must render its SYMBOL server-side, not the raw address.
-const page = await (await fetch(`${BASE}/base/moonwell?supply=${CBBTC}`)).text();
+const page = await (await hostFetch(`${BASE}/base/moonwell?supply=${CBBTC}`)).text();
 assert(/Supplying:\s*cbBTC/.test(page), "?supply=<address> renders a server-side chip labelled cbBTC");
 // The visible count is rendered from the seeded props rather than baked into
 // the markup, so the SSR claim to check is the seed itself: page.tsx fetched

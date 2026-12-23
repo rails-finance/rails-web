@@ -3,7 +3,7 @@
 // column from sm up and after the documentation line below sm.
 // Run with the dev server on BASE (default :3000).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 

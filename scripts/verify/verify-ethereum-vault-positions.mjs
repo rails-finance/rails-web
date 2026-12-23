@@ -269,7 +269,8 @@
 //     block. Two blocks on one render would make L2e compare half the cards
 //     against the wrong moment and read as a data bug.
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -415,7 +416,7 @@ async function sweepParticipants(vault, toBlock) {
 const readRoute = (qs) => readPositionsRoute(BASE, qs);
 
 const listingHtml = async (qs = "") => {
-  const res = await fetch(qs ? `${LISTING}?${qs}` : LISTING);
+  const res = await hostFetch(qs ? `${LISTING}?${qs}` : LISTING);
   return { status: res.status, html: await res.text() };
 };
 
@@ -1301,7 +1302,7 @@ const railLinks = rail[0] ?? [];
 const railStatus = [];
 // Followed, so a tab that answers a redirect is judged by the page behind it.
 for (const l of railLinks) {
-  const r = await fetch(`${BASE}${l.href}`, { redirect: "follow" });
+  const r = await hostFetch(`${BASE}${l.href}`, { redirect: "follow" });
   railStatus.push(`${l.href} ${r.status}`);
 }
 // Aave V3's menu (ui-jobs 789): Positions, Markets, Vaults, Assets, About.

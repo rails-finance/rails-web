@@ -95,8 +95,9 @@
 // curator names; a counterparty is an address. Section 6 is those refusals as
 // checks, and it reads the RENDERED page rather than the source.
 
+import { hostFetch } from "./lib/host.mjs";
 import { holdingCardChecks, readHoldingCard } from "./lib/holding-card.mjs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector, decodeAbiParameters } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -836,7 +837,7 @@ check(
     ? "the helper asks the sub-page whether it has a holder listing"
     : "the helper still forms the route unconditionally",
 );
-const yearnPositions = await fetch(`${BASE}/ethereum/yearn/vaults/positions`).then((r) => r.status);
+const yearnPositions = await hostFetch(`${BASE}/ethereum/yearn/vaults/positions`).then((r) => r.status);
 check(
   "8b and the route it used to form is confirmed absent, so forming it would have been a 404",
   yearnPositions === 404,

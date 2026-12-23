@@ -16,11 +16,11 @@
 // claude-in-chrome cannot reach localhost — this script is the check.
 // Run against a dev server:  BASE=http://localhost:3021 node scripts/verify/verify-historic-usd-pills.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
 let failures = 0;
 const check = (name, cond, detail = "") => {
@@ -269,7 +269,7 @@ const pageErrors = [];
 /** Open a wallet's position page with both USD switches on, every
  *  event painted. */
 async function openTimeline(proto, wallet) {
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${proto}/${wallet}: ${e}`));
   await page.goto(`${BASE}/ethereum/${proto}/${wallet}`, { waitUntil: "domcontentloaded", timeout: 240000 });
   await page

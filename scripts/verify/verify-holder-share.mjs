@@ -49,7 +49,8 @@
 //      the adapter's own figure and computes nothing of its own.
 //   Both reverted; the green run below is the reverted tree.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -83,7 +84,7 @@ const info = (name, detail) => console.log(`INFO  ${name} — ${detail}`);
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`).catch((e) => {
       last = e;
       return null;
     });
@@ -135,7 +136,7 @@ const parseNum = (s) => Number(String(s ?? "").replace(/[$,]/g, ""));
  *  canonical and the share title. Parsed out of the served HTML — no browser,
  *  because a scraper has none either. */
 async function readMeta(url) {
-  const res = await fetch(`${BASE}${url}`, { headers: { "user-agent": "rails-verify" } });
+  const res = await hostFetch(`${BASE}${url}`, { headers: { "user-agent": "rails-verify" } });
   const html = await res.text();
   const meta = (attr, key) => new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`).exec(html)?.[1] ?? null;
   const decode = (s) =>
@@ -164,7 +165,7 @@ const rel = (absolute) => {
 
 /** Fetch an image and return what a scraper would see of it. */
 async function readImage(url) {
-  const res = await fetch(`${BASE}${url}`);
+  const res = await hostFetch(`${BASE}${url}`);
   const bytes = Buffer.from(await res.arrayBuffer());
   return {
     status: res.status,
@@ -298,7 +299,7 @@ check(
   `"${vMeta.ogTitle}"`,
 );
 {
-  const res = await fetch(`${BASE}/ethereum/liquity-v2?q=${V2_WALLET}`, { redirect: "manual" });
+  const res = await hostFetch(`${BASE}/ethereum/liquity-v2?q=${V2_WALLET}`, { redirect: "manual" });
   check(
     "A8. an old `/ethereum/liquity-v2?q=<wallet>` link redirects to that wallet page",
     res.status >= 300 && res.status < 400 && rel(new URL(res.headers.get("location") ?? "", BASE).href) === vWalletUrl,

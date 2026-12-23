@@ -42,6 +42,7 @@
  * re-probe the listing, not a failure of the wire format.
  */
 
+import { hostFetch } from "./lib/host.mjs";
 import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -250,7 +251,7 @@ function diffEvent(oldEv, newEv, explorerFixed, path = "", out = []) {
 }
 
 async function get(url) {
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await hostFetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
   const text = await res.text();
   return { bytes: Buffer.byteLength(text), json: JSON.parse(text) };

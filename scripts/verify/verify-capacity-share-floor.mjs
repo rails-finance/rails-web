@@ -46,7 +46,8 @@
 // Run:
 //   BASE=http://localhost:3000 node scripts/verify/verify-capacity-share-floor.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -74,7 +75,7 @@ async function waitForBase() {
   const deadline = Date.now() + 120000;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(`${BASE}/`, { redirect: "manual" });
+      const res = await hostFetch(`${BASE}/`, { redirect: "manual" });
       if (res.status > 0) return;
     } catch {
       /* not up yet */
@@ -85,7 +86,7 @@ async function waitForBase() {
 }
 
 async function ratioOf(wallet) {
-  const res = await fetch(`${BASE}/api/chain/moonwell-base/position?wallet=${wallet}`);
+  const res = await hostFetch(`${BASE}/api/chain/moonwell-base/position?wallet=${wallet}`);
   if (!res.ok) throw new Error(`position route ${res.status} for ${wallet}`);
   const d = await res.json();
   return { ratio: d.debtValueUsd / d.collateralCapacityUsd, debt: d.debtValueUsd, cap: d.collateralCapacityUsd };
@@ -100,7 +101,7 @@ async function ratioOf(wallet) {
  *  EXPLOITER (the same incident), so this walks past every one of those too,
  *  not just the first candidate. */
 async function findControl() {
-  const res = await fetch(`${BASE}/api/moonwell-base/positions?sortBy=debt&sortOrder=desc&hasDebt=true&limit=25`);
+  const res = await hostFetch(`${BASE}/api/moonwell-base/positions?sortBy=debt&sortOrder=desc&hasDebt=true&limit=25`);
   if (!res.ok) throw new Error(`positions listing ${res.status}`);
   const { data } = await res.json();
   for (const row of data ?? []) {

@@ -228,7 +228,8 @@
 //      build never draws and crashed. The note is read as optional since, so
 //      an absent claim is reported as the defect it is.
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const WIRE_ONLY = process.argv.slice(2).includes("--wire-only");
@@ -443,7 +444,7 @@ const skip = (name, why) => {
 };
 
 const readJson = async (url, what) => {
-  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(300_000) });
+  const res = await hostFetch(url, { cache: "no-store", signal: AbortSignal.timeout(300_000) });
   const body = await res.text();
   if (res.status !== 200) throw new Error(`${what} answered ${res.status}: ${body.slice(0, 300)}`);
   return JSON.parse(body);

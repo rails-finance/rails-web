@@ -29,6 +29,7 @@
 // ETHEREUM_LOGS_RPC_URL (mainnet wide eth_getLogs) and ALCHEMY_URL (mainnet
 // eth_call). About ten log requests and three calls.
 
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -77,7 +78,7 @@ async function logs(url, address, topic0, from, to, chunk) {
   const out = [];
   for (let lo = from; lo <= to; lo += chunk) {
     const hi = Math.min(lo + chunk - 1, to);
-    const res = await fetch(url, {
+    const res = await hostFetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -159,7 +160,7 @@ function bakedYearn() {
 
 /** The text of the element carrying `data-figure="<figure>"` in a page's HTML. */
 async function figureText(url, figure) {
-  const res = await fetch(url);
+  const res = await hostFetch(url);
   const html = await res.text();
   const at = html.indexOf(`data-figure="${figure}"`);
   if (at < 0) return { status: res.status, text: null };
@@ -419,7 +420,7 @@ for (const [label, served, baked, href] of [
     continue;
   }
   const statuses = [];
-  for (const v of fresh) statuses.push([v.address, (await fetch(href(v.address))).status]);
+  for (const v of fresh) statuses.push([v.address, (await hostFetch(href(v.address))).status]);
   check(
     `${label}: a vault the bake lacks answers 200 on its page`,
     statuses.every(([, s]) => s === 200),

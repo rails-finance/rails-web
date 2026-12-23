@@ -88,7 +88,8 @@
 //     components/vaults/vault-position-card.tsx. 41/42.
 //     FAIL V5Bd — '"Value · USD$0.00the oracle declined eUSD"'
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { base, mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -220,7 +221,7 @@ const usdText = (usdE8) => {
 };
 
 const api = async (qs) => {
-  const res = await fetch(`${BASE}/api/vaults/positions?${qs}&overlay=0`);
+  const res = await hostFetch(`${BASE}/api/vaults/positions?${qs}&overlay=0`);
   const json = res.ok ? await res.json() : null;
   return { status: res.status, json };
 };

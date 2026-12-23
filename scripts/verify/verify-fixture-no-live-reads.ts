@@ -27,7 +27,8 @@
 // (`railFixturesAllowed`); against production every page reads live and this
 // reports each request.
 
-import { chromium, type Page, type Route } from "playwright";
+import type { Page, Route } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { SPARK_RAIL_FIXTURE_ADDRESSES } from "../../lib/spark/rail-map-fixture";
 import {
   AAVE_V4_BASE_RAIL_FIXTURE_ADDRESSES,
@@ -73,7 +74,6 @@ import {
 import { RAIL_SHAPE_FIXTURES } from "../../lib/shared/rail-map/shapes/fixtures";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { bypassHeaders } from "./lib/host.mjs";
 import { pausedReason, shownRoute } from "./lib/shown-chains.mjs";
 
 const BASE = (process.env.BASE ?? "http://localhost:3931").replace(/\/$/, "");
@@ -312,7 +312,7 @@ async function main() {
     return;
   }
   const browser = await chromium.launch();
-  const context = await browser.newContext({ extraHTTPHeaders: bypassHeaders() as Record<string, string> });
+  const context = await browser.newContext();
 
   async function check({ family, url, noted = true }: FixturePage) {
     const page = await context.newPage();

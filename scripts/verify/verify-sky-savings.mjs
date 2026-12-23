@@ -42,10 +42,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { FLOWS, PANE, PANE_ROW, openPaneTab, paneBody, paneSlot, selectRow, settledDate } from "./lib/event-pane.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const env = Object.fromEntries(
@@ -209,7 +209,7 @@ check("mixed: the api states its referral codes", mixedCodes.length >= 2, JSON.s
 // ── C. the pages ──
 const rates = await api(`/rates`);
 const browser = await chromium.launch();
-const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.addInitScript(() => {
   try {
     localStorage.setItem("rails-flows-view-v1", "full");
@@ -425,7 +425,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
 // Consecutive Savings Rate changes draw as one group row that counts them
 // (ui-jobs 399), at 390px as at every width.
 {
-  const phone = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 390, height: 900 } });
+  const phone = await browser.newPage({ viewport: { width: 390, height: 900 } });
   await phone.addInitScript(() => {
     try {
       localStorage.setItem("rails-flows-view-v1", "full");
@@ -491,7 +491,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
 // ── D. the receipts and the transfer explanations (mixed holder) ──
 {
   const pos = positions.mixed;
-  const p2 = await browser.newPage({ extraHTTPHeaders: bypassHeaders(), viewport: { width: 1440, height: 900 } });
+  const p2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await p2.addInitScript(() => {
     try {
       localStorage.setItem("rails-flows-view-v1", "full");

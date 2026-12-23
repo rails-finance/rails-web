@@ -20,8 +20,8 @@
 // B4: a card's foot link opens its tab with a new history entry, so Back
 // returns to the Overview (color-grammar §4c); the tab row replaces it.
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { shownChain, pausedReason } from "./lib/shown-chains.mjs";
 
 const H20 = '[data-anatomy="H20"]:visible';
@@ -40,7 +40,7 @@ const browser = await chromium.launch();
 
 /** A fresh context whose first load holds `saved` and nothing else. */
 async function fresh(saved) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, extraHTTPHeaders: bypassHeaders() });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   await ctx.addInitScript((rows) => {
     if (sessionStorage.getItem("verify-seeded")) return;
     sessionStorage.setItem("verify-seeded", "1");

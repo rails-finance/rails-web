@@ -206,7 +206,8 @@
 //     space, so the mark reads "Vaults· Base" in the DOM and a
 //     /Vaults · Base/ literal could never match.
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector } from "viem";
 import { base } from "viem/chains";
 import fs from "node:fs";
@@ -451,7 +452,7 @@ async function sweepParticipants(vault, toBlock) {
 const readRoute = (qs) => readPositionsRoute(BASE, qs);
 
 const listingHtml = async (qs = "") => {
-  const res = await fetch(qs ? `${LISTING}?${qs}` : LISTING);
+  const res = await hostFetch(qs ? `${LISTING}?${qs}` : LISTING);
   return { status: res.status, html: await res.text() };
 };
 
@@ -1693,7 +1694,7 @@ const rail = await railPage.locator('nav[aria-label="Explorer sections"]').evalu
 const railLinks = rail[0] ?? [];
 const railStatus = [];
 for (const l of railLinks) {
-  const r = await fetch(`${BASE}${l.href}`, { redirect: "manual" });
+  const r = await hostFetch(`${BASE}${l.href}`, { redirect: "manual" });
   railStatus.push(`${l.href} ${r.status}`);
 }
 const wantedTabs = [

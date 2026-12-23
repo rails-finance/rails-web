@@ -20,7 +20,8 @@
 //      the browser's own request for them carries no header that would order a
 //      shared cache to skip it.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch, isOwnHost } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const PORT = process.argv[2] ?? "3111";
@@ -141,7 +142,7 @@ for (const view of SHOWN_VIEWS) {
 
 // ── C — the market routes declare a shared-cache TTL ─────────────────────────
 for (const route of SHOWN_ROUTES) {
-  const res = await fetch(`${base}${route}`);
+  const res = await hostFetch(`${base}${route}`);
   const cc = res.headers.get("cache-control") ?? "";
   const m = cc.match(/s-maxage=(\d+)/);
   check(`${route}: declares a shared-cache TTL`, m !== null && Number(m[1]) >= 300, cc || "no Cache-Control");
@@ -150,7 +151,14 @@ for (const route of SHOWN_ROUTES) {
   check(`${route}: the cached body carries a block`, typeof body.blockNumber === "number" && body.blockNumber > 0);
 }
 
+let skipped = 0;
 for (const route of SHOWN_ROUTES) {
+  // On our hosts the page's requests are routed to carry the bypass header, and
+  // Playwright turns the cache off there, which adds the header this looks for.
+  if (isOwnHost(base)) {
+    skipped++;
+    continue;
+  }
   const headers = marketRequestHeaders.get(route);
   if (!headers) {
     console.log(`SKIP  ${route}: the browser never requested it in this run`);
@@ -167,4 +175,10 @@ for (const route of SHOWN_ROUTES) {
 
 await browser.close();
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
+if (failures === 0 && skipped) {
+  console.log(
+    `INCOMPLETE — every other check passed; the browser's own request for ${skipped} market routes is read on a local server alone`,
+  );
+  process.exit(2);
+}
 process.exit(failures === 0 ? 0 : 1);

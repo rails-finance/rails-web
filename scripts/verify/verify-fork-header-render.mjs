@@ -1,7 +1,7 @@
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
 import { openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SPECIMENS = {
@@ -99,7 +99,6 @@ async function pills(page) {
 let failures = 0;
 async function run(name, fn) {
   const page = await browser.newPage({
-    extraHTTPHeaders: bypassHeaders(),
     viewport: { width: 1280, height: 1600 },
     colorScheme: "light",
   });

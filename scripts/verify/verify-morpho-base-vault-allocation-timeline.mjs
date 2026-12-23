@@ -156,10 +156,11 @@
 // asserts a leg that read ZERO prints a zero rather than "Not loaded", so the two
 // words can never become one.
 
+import { hostFetch } from "./lib/host.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector } from "viem";
 import { pageBlockRecent, serverHeadBlock } from "./lib/server-head.mjs";
 import { base } from "viem/chains";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { openGroup } from "./lib/group-rows.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -383,7 +384,7 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 2600 } });
 
 async function readApi(vault, holder) {
-  const res = await fetch(`${BASE_URL}/api/chain/morpho-base/vault?vault=${vault}&holder=${holder}`);
+  const res = await hostFetch(`${BASE_URL}/api/chain/morpho-base/vault?vault=${vault}&holder=${holder}`);
   if (res.status !== 200) return { status: res.status, body: null };
   return { status: res.status, body: await res.json() };
 }

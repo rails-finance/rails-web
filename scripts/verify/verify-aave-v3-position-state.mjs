@@ -37,8 +37,8 @@
 // rides every request through hostFetch and the browser context (lib/host.mjs):
 //   BASE=https://dev.rails.finance node scripts/verify/verify-aave-v3-position-state.mjs
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
 import { isSelected, openPaneTab, PANE, paneBody, selectRow } from "./lib/event-pane.mjs";
@@ -394,7 +394,7 @@ for (const fx of FIXTURES) {
     );
 
   // ── 2. The card ─────────────────────────────────────────────────────────
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   const asks = [];
   // A key asked again after a refusal that can change (a 409, a 5xx, a
   // network failure) is the hook's one retry, not a second read.
@@ -624,7 +624,7 @@ const basePaused = (!only || only.test("base")) && !shownRoute(BASE_PAGE);
 if (basePaused) console.log(pausedReason(`section 3 (${BASE_PAGE})`));
 if ((!only || only.test("base")) && shownRoute(BASE_PAGE)) {
   console.log(`\n=== Base ===`);
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   const asks = [];
   const baseAsks = [];
   page.on("request", (r) => {

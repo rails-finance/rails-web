@@ -211,7 +211,7 @@
 //  (f) THE (i) PARAGRAPH REMOVED. 49/50.
 //      FAIL 11g — "no [data-intro-layers] paragraph on /ethereum/aave-v3/vaults/info"
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import { normalize } from "viem/ens";

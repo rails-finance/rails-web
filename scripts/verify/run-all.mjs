@@ -72,6 +72,7 @@
 import { spawn } from "node:child_process";
 import { IN_NPM_TEST, SUITE_TOO } from "./lib/in-npm-test.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { checkDevServer } from "./preflight.mjs";
@@ -101,6 +102,13 @@ const RPC_PROXY_URL = `http://127.0.0.1:${RPC_PROXY_PORT}`;
 // needs the full window; the cap is the backstop for the next rot, not a
 // budget any script is expected to spend.
 const TIMEOUT_MS = Number(process.env.TIMEOUT_MS ?? 900_000);
+// LOAD_LIMIT holds one run of the suite to a number of page views
+// (lib/browser.mjs), counted in a log of this run's own unless LOAD_LOG names
+// one to share.
+if (Number(process.env.LOAD_LIMIT) && !process.env.LOAD_LOG) {
+  process.env.LOAD_LOG = join(tmpdir(), `verify-page-views-${Date.now()}.jsonl`);
+  console.log(`page views are logged in ${process.env.LOAD_LOG}`);
+}
 
 // A verifier that walks every family is longer than the cap by design, so it
 // runs in PARTS, each a separate row under the cap, through the script's own

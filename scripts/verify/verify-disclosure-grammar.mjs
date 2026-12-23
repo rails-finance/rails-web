@@ -45,8 +45,8 @@
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
@@ -98,7 +98,6 @@ async function open(width, path, { touch = false, store = null } = {}) {
     viewport: { width, height: 1000 },
     hasTouch: touch,
     isMobile: touch,
-    extraHTTPHeaders: bypassHeaders(),
   });
   if (store)
     await ctx.addInitScript(

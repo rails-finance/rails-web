@@ -44,7 +44,8 @@
 // claude-in-chrome cannot reach localhost — this script is the check.
 // Run:  BASE=http://localhost:3102 node scripts/verify/verify-polaris-chrome.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -68,7 +69,7 @@ const check = (name, cond, detail = "") => {
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`).catch((e) => {
       last = e;
       return null;
     });
@@ -92,7 +93,7 @@ console.log(`BASE ${BASE}\n`);
 {
   const [board, html] = await Promise.all([
     api("/api/chain/polaris/markets"),
-    fetch(`${BASE}/sepolia/polaris/markets`).then((r) => r.text()),
+    hostFetch(`${BASE}/sepolia/polaris/markets`).then((r) => r.text()),
   ]);
   check('1a. the markets page carries data-skel-section="page-table"', html.includes('data-skel-section="page-table"'));
   const stampIdx = html.search(/chain snapshot/i);
@@ -329,7 +330,7 @@ async function status(url) {
   if (!fetched.has(page)) {
     fetched.set(
       page,
-      fetch(page, { method: "GET", redirect: "follow" })
+      hostFetch(page, { method: "GET", redirect: "follow" })
         .then(async (r) => ({ status: r.status, html: await r.text() }))
         .catch(() => ({ status: 0, html: "" })),
     );
@@ -450,7 +451,7 @@ async function checkModal(name, { title, links }) {
 
 // ── 6. the ENS sentence ────────────────────────────────────────────────────
 {
-  const html = await fetch(`${BASE}/sepolia/polaris/info`).then((r) => r.text());
+  const html = await hostFetch(`${BASE}/sepolia/polaris/info`).then((r) => r.text());
   check("6. the info page says ENS names resolve on Ethereum mainnet", html.includes("resolve on Ethereum mainnet"));
 }
 

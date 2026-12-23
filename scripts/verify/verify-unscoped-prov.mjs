@@ -14,7 +14,7 @@
 // branch at the end of `PositionCard` return `frame` bare, and re-run. Every
 // detail card's figures then report as unscoped.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const PAGES = [
   "/",
