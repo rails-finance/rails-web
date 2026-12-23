@@ -51,7 +51,6 @@ const REDEMPTION_RUN: TimelineRunSpec = {
   // three (decision 0039, amended 2026-10-15).
   actKeyOf: (e) => e.id,
   min: MIN_REDEMPTION_RUN,
-  word: "Redeemed",
   plural: "redemptions",
   render: (run, meta) =>
     renderRunFolders(run, meta, MIN_REDEMPTION_RUN, (events, folder) => {
@@ -139,7 +138,6 @@ function delegateSums(events: readonly BaseActivityEvent[]) {
 const DELEGATE_ADJUST_RUN: TimelineRunSpec = {
   match: (e) => isLiquityEvent(e) && e.context.data.operation === "setBatchManagerAnnualInterestRate",
   min: MIN_DELEGATE_ADJUST_RUN,
-  word: "Adjusted rate",
   plural: "rate changes",
   render: (run, meta) =>
     renderRunFolders(run, meta, MIN_DELEGATE_ADJUST_RUN, (events, folder) => {

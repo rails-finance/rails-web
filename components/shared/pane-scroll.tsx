@@ -140,7 +140,8 @@ export function usePaneScroll<R>({
       const below = document.documentElement.scrollHeight - (grid.getBoundingClientRect().bottom + y);
       const ends = list.getBoundingClientRect().bottom + y - had;
       const side = pane.get().place === "side";
-      const beside = side ? (grid.querySelector<HTMLElement>("[data-event-pane]")?.offsetHeight ?? 0) : 0;
+      const tall = (sel: string) => grid.querySelector<HTMLElement>(sel)?.offsetHeight ?? 0;
+      const beside = side ? tall("[data-event-pane]") + tall("[data-pane-foot]") : 0;
       const reach = last - offset + window.innerHeight - below;
       const want = Math.max(0, Math.ceil(Math.max(reach, last - LINE + beside) - ends));
       if (Math.abs(want - had) >= 1) list.style.setProperty("--pane-tail", `${want}px`);

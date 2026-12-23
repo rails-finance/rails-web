@@ -35,18 +35,8 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
-import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
-import Link from "next/link";
-import {
-  Activity,
-  ArrowUpRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Link2,
-  SkipBack,
-  SkipForward,
-} from "lucide-react";
+import { PlaceCount, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -71,7 +61,6 @@ import { viewWord } from "@/lib/utils/format";
 import { bandAt, levelFormulaAt, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { TxHashCell } from "@/components/shared/event-number-pill";
 import {
   assetsAt,
   DAY_MS,
@@ -2328,56 +2317,32 @@ function StripMonths({
 }
 
 /** The line under the strip beside a pane (event-pane.tsx), which stands
- *  still while the cursor moves: the date, the event at the reading line by
- *  its number, its time, its transaction and its page, and the steps at the
- *  right. On a phone the time and the transaction take a second line. A run
- *  states its first and last date, and on a phone its numbers under them. */
+ *  still while the cursor moves: the date and the time of the event at the
+ *  reading line, a run's first and last date, and the steps at the right. The
+ *  pane's foot states the rest; while the sheet is shut, its number stands
+ *  here. */
 function PlaceLine({ word, day, steps }: { word: string; day: number | null; steps: ReactNode }) {
   const at = useEventPaneState((s) => s.at);
-  const total = useEventPaneState((s) => s.total);
-  const showTx = useEventPaneState((s) => s.showTx);
+  const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   // Between two rows the date is no event's.
   const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
-  const n = (v: number) => v.toLocaleString("en-US");
   const run = at != null && at.lo !== at.hi;
-  const count = at && at.lo > 0 && total > 0 && (
-    <span className="text-rb-500 sm:min-w-[6.5rem]" data-strip-count="">
-      <span className="font-semibold text-foreground">{run ? `${n(at.lo)}–${n(at.hi)}` : n(at.lo)}</span> of {n(total)}
-    </span>
-  );
   return (
     <div
       className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9"
       data-strip-place=""
       data-prov-exempt=""
     >
-      <div className="flex min-w-0 flex-col justify-center sm:flex-row sm:items-center sm:gap-x-5">
-        <div className="flex items-center gap-x-3 whitespace-nowrap sm:gap-x-5">
-          <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
-            {run ? daySpan(at.from, at.to) : word}
-          </span>
-          {!run && count}
-          {run && <span className="hidden sm:inline">{count}</span>}
-        </div>
-        <div className="flex min-h-4 items-center gap-x-3 whitespace-nowrap text-rb-500 sm:gap-x-5">
-          {run && <span className="sm:hidden">{count}</span>}
-          <span className={`min-w-[2.25rem] ${time ? "" : run ? "hidden" : "invisible"}`} data-strip-time="">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap">
+        <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
+          {run ? daySpan(at.from, at.to) : word}
+        </span>
+        {!run && (
+          <span className={`min-w-[2.25rem] text-rb-500 ${time ? "" : "invisible"}`} data-strip-time="">
             {time ?? "00:00"}
           </span>
-          {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
-          {at?.href && (
-            <Link
-              href={at.href}
-              className="focus-ring relative inline-flex items-center gap-1 rounded-sm after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] hover:text-foreground"
-              aria-label="Open event page"
-              title="Open event page"
-              data-strip-event-page=""
-            >
-              <span className="hidden lg:inline">Open event page</span>
-              <ArrowUpRight size={14} aria-hidden />
-            </Link>
-          )}
-        </div>
+        )}
+        {shut && <PlaceCount />}
       </div>
       {steps}
     </div>

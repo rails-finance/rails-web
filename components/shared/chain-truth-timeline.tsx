@@ -132,12 +132,7 @@ import {
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
 import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
-import {
-  MemberRevealContext,
-  RunBetweenContext,
-  WholeRunContext,
-  type RunBetween,
-} from "@/components/shared/group-frame";
+import { MemberRevealContext, WholeRunContext } from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
 import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
@@ -358,8 +353,6 @@ export interface TimelineRunSpec {
   /** A collapse spec's own floor in acts, under `GROUP_MIN_TRANSACTIONS`
    *  where a ruling sets one (Polaris's touches group from two, ui-jobs 404). */
   floor?: number;
-  /** The members' word beside a pane, after the count ("+ 6 Redeemed"). */
-  word?: string;
   /** What its events are, after the count on a run's one row ("6 redemptions"). */
   plural?: string;
   /** Render the collapsed row. `children` holds the run's member cards
@@ -391,27 +384,10 @@ type TimelineRow =
       spec: TimelineRunSpec;
       events: BaseActivityEvent[];
       flatIdx: number;
-      /** Beside a pane: the whole run, whose first and last event stand as
-       *  rows either side of this one. */
-      whole?: BaseActivityEvent[];
       /** Beside a pane: the run is this row alone, which nothing opens. */
       sealed?: true;
     }
   | { kind: "folder"; folder: ServedFolder; flatIdx: number; matched: number | null };
-
-/** A pane's rows (event-pane.tsx): a run's first event, one row for those
- *  between, and its last. A run a filter left under the floor stands as its
- *  events. */
-function openRunEnds(rows: TimelineRow[]): TimelineRow[] {
-  return rows.flatMap((row): TimelineRow[] => {
-    if (row.kind !== "run" || row.spec.asOneEvent) return [row];
-    const { events, flatIdx } = row;
-    const loose = (i: number): TimelineRow => ({ kind: "event", event: events[i], flatIdx: flatIdx + i });
-    if (events.length < GROUP_MIN_TRANSACTIONS) return events.map((_, i) => loose(i));
-    const last = events.length - 1;
-    return [loose(0), { ...row, events: events.slice(1, last), flatIdx: flatIdx + 1, whole: events }, loose(last)];
-  });
-}
 
 /** A pane's rows with "Group like events" on: a run is one row, and one a
  *  filter left under the floor stands as its events, as does the run holding
@@ -424,16 +400,6 @@ function sealRuns(rows: TimelineRow[], on: boolean, loose: string | null): Timel
       return [{ ...row, sealed: true }];
     return events.map((event, i) => ({ kind: "event", event, flatIdx: flatIdx + i }));
   });
-}
-
-/** The two forms of a run beside a pane, side by side on localhost while one
- *  is chosen: `?runs=ends` draws its first event, a count and its last. */
-function runsAsEnds(): boolean {
-  return (
-    process.env.NODE_ENV === "development" &&
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("runs") === "ends"
-  );
 }
 
 export interface ChainTruthTimelineProps {
@@ -1236,7 +1202,7 @@ function ChainTruthTimelineBody({
       (dateRange == null || (e.timestamp >= dateRange[0] && e.timestamp <= dateRange[1]));
     const settled = settleRunRows(all, activeRuns, inRange);
     if (!paneHere) return settled;
-    return groupEvents && runsAsEnds() ? openRunEnds(settled) : sealRuns(settled, groupEvents, looseFor);
+    return sealRuns(settled, groupEvents, looseFor);
   }, [events, allEvents, activeRuns, servedRows, dateRange, tl.visibleEvents, cut, paneHere, groupEvents, looseFor]);
 
   // Market notes, attached by anchor event id — OUTSIDE the rows.
@@ -1861,12 +1827,7 @@ function ChainTruthTimelineBody({
     rows: pane ? rows : NO_ROWS,
     rowAnchor: (row) => {
       const { top, bottom } = rowSpan(row);
-      const ids =
-        row.kind === "event"
-          ? [row.event.id]
-          : row.kind === "run"
-            ? (row.whole ?? row.events).map((e) => e.id)
-            : NO_IDS;
+      const ids = row.kind === "event" ? [row.event.id] : row.kind === "run" ? row.events.map((e) => e.id) : NO_IDS;
       const placeOf = (e: BaseActivityEvent) => {
         const n = tl.eventNumberOf(e);
         return {
@@ -2137,16 +2098,6 @@ function ChainTruthTimelineBody({
     if (ns.length === 0 || ns.some((x) => !x)) return {};
     return { n: Math.min(...ns), nLast: Math.max(...ns) };
   };
-  const betweenOf = (events: BaseActivityEvent[], whole: BaseActivityEvent[], word?: string): RunBetween => {
-    const span = numberSpan(events);
-    const all = numberSpan(whole);
-    return {
-      count: events.length,
-      range: [span.lo, span.hi],
-      whole: [all.lo, all.hi],
-      word: word ?? events[0].actionLabel,
-    };
-  };
   const wrapRunRow = (row: TimelineRow & { kind: "run" }, node: ReactNode, marked = false): ReactNode => {
     // Under day marks a run holding a day's last event is found by this, to
     // open it (the rewind's top).
@@ -2159,11 +2110,7 @@ function ChainTruthTimelineBody({
           data-row-at={row.events[newestOf(row.events)].timestamp}
           {...(dayMarks ? { "data-flow-run": row.events[0].id } : {})}
         >
-          {row.whole ? (
-            <RunBetweenContext.Provider value={betweenOf(row.events, row.whole, row.spec.word)}>
-              {node}
-            </RunBetweenContext.Provider>
-          ) : row.sealed ? (
+          {row.sealed ? (
             <WholeRunContext.Provider
               value={{
                 words: `${row.events.length.toLocaleString("en-US")} ${row.spec.plural ?? "events"}`,
@@ -2249,9 +2196,6 @@ function ChainTruthTimelineBody({
        *  flat displayed list and a member is not in it. */
       datePrefix?: string | null;
       isLastMember?: boolean;
-      /** The event stands as a row of its own too: this one is read for its
-       *  run's totals and takes no id. */
-      twin?: boolean;
       /** The last event of its day: the card carries the day's mark. */
       mark?: boolean;
     },
@@ -2283,9 +2227,9 @@ function ChainTruthTimelineBody({
                 value={!closed && !opts?.inRun && !liveHoldsTip && event.id === tipEventId ? tipSide : null}
               >
                 <div
-                  {...(opts?.twin
-                    ? {}
-                    : { id: `event-${event.id}`, "data-event-id": event.id, "data-row-at": event.timestamp })}
+                  id={`event-${event.id}`}
+                  data-event-id={event.id}
+                  data-row-at={event.timestamp}
                   className={`rounded-xl transition-shadow duration-[2000ms] ${
                     highlightId === event.id ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
                   }`}
@@ -2691,16 +2635,15 @@ function ChainTruthTimelineBody({
                             <UnreadTokensProvider tokens={unreadTokensIn(row.events)}>
                               {wrapRunRow(
                                 row,
-                                row.spec.render(row.whole ?? row.events, {
+                                row.spec.render(row.events, {
                                   isLast: row.flatIdx + row.events.length === events.length && !bottomTerminusTaken,
-                                  children: (row.whole ?? row.events).map((e, k) =>
-                                    renderEventRow(e, row.flatIdx + k - (row.whole ? 1 : 0), {
+                                  children: row.events.map((e, k) =>
+                                    renderEventRow(e, row.flatIdx + k, {
                                       inRun: true,
-                                      twin: row.whole != null && (k === 0 || k === row.whole.length - 1),
                                       mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
                                     }),
                                   ),
-                                  eventNumbers: (row.whole ?? row.events).map((e) => tl.eventNumberOf(e)),
+                                  eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
                                   landingId: landingRunMember ?? undefined,
                                 }),
                                 marked,

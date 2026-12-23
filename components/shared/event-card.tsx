@@ -16,7 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { BetweenRowContext, GroupHeadOpenContext, WholeRunContext } from "@/components/shared/group-frame";
+import { GroupHeadOpenContext, WholeRunContext } from "@/components/shared/group-frame";
 import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
@@ -589,28 +589,10 @@ function EventCardView(props: EventCardProps) {
     inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
       ? identity.protocol.id
       : null;
-  // The row between a run's first and last event (group-frame.tsx): one mark
-  // on the line in the run's tone, and no figures.
-  const between = useContext(BetweenRowContext);
   // A run that is one row, which nothing opens: its words, and the rate it
   // began and ended at.
   const whole = useContext(WholeRunContext);
-  const drawn = drawnOf(
-    between
-      ? {
-          ...props.slots,
-          spine: { ...props.slots.spine, tokens: undefined, warningLegs: undefined, rateSpan: undefined },
-        }
-      : props.slots,
-    pageMode,
-    breakdown,
-    inTimeline,
-    discOf,
-    captionCtx?.kind,
-    between
-      ? { words: between.word, tone: props.groupPill?.tone ?? "owner", mark: between.open ? "less" : "more" }
-      : props.groupPill,
-  );
+  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind, props.groupPill);
   const {
     iconColumn,
     wordEl,
@@ -769,10 +751,6 @@ function EventCardView(props: EventCardProps) {
   // segment holds its place on screen.
   const toggleDetail = useCallback(
     (anchor?: HTMLElement | null) => {
-      if (between) {
-        between.toggle();
-        return;
-      }
       if (pane) {
         pane.seekCard(cardId);
         // Where the pane is a sheet, the row raises it.
@@ -794,7 +772,7 @@ function EventCardView(props: EventCardProps) {
       if (!next && phoneOpen?.openId === cardId && el) phoneOpen.toggle(cardId, el);
       if (next || localOpen) setLocal(next);
     },
-    [between, pane, inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
+    [pane, inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
   );
 
   // An event naming a token whose decimals did not load (the timeline provides
@@ -958,7 +936,7 @@ function EventCardView(props: EventCardProps) {
   const hideType = useContext(EventTypeHideContext);
   const rowMenu = whole ? undefined : groupMenu;
   const headMenu =
-    !pageMode && !between && (rowMenu || (pane && inTimeline ? hideType : props.slots.event)) ? (
+    !pageMode && (rowMenu || (pane && inTimeline ? hideType : props.slots.event)) ? (
       <span
         className="inline-flex items-center"
         data-event-head-menu=""
@@ -1062,20 +1040,15 @@ function EventCardView(props: EventCardProps) {
     ro.observe(el);
     return () => ro.disconnect();
   });
-  const nameProps = between
-    ? {
-        "aria-label": `${between.open ? "Hide" : "Show"} events ${between.range[0]} to ${between.range[1]}: ${between.count} ${between.word}`,
-      }
-    : label
-      ? { "aria-label": label }
-      : { "aria-labelledby": legsDrawn ? `${labelId} ${legsId}` : labelId };
+  const nameProps = label
+    ? { "aria-label": label }
+    : { "aria-labelledby": legsDrawn ? `${labelId} ${legsId}` : labelId };
   const panelId = `${domId}-card`;
-  // Beside a pane the control says whether its row is the page's place; a
-  // run's middle row opens its events too.
+  // Beside a pane the control says whether its row is the page's place.
   const paneProps = pane
     ? {
-        "aria-expanded": between ? between.open : undefined,
-        "aria-controls": between ? undefined : "event-pane-panel",
+        "aria-expanded": undefined,
+        "aria-controls": "event-pane-panel",
         "aria-current": selected ? ("true" as const) : undefined,
       }
     : {};
@@ -1299,11 +1272,6 @@ function EventCardView(props: EventCardProps) {
     slot &&
     createPortal(
       <div data-prov-scope={scopeId} data-pane-body={cardId}>
-        {between && (
-          <p className="pt-2 text-xs text-rb-500" data-pane-run="" data-prov-exempt="">
-            Totals for the whole run, events {between.whole[0]} to {between.whole[1]}.
-          </p>
-        )}
         {node ?? <p className="py-6 text-sm text-rb-500">{none}</p>}
       </div>,
       slot,
@@ -1401,12 +1369,8 @@ function EventCardView(props: EventCardProps) {
             {pane && (
               // Beside a pane the row states its word next to its drawing; a
               // group's and a run's is the one its caption opens on.
-              <div data-pane-title={between ? "between" : ""} data-prov-exempt="">
-                {between
-                  ? `${between.open ? "" : "+ "}${between.count.toLocaleString("en-US")} ${between.word}`
-                  : whole
-                    ? wholeTitle(whole.words, props.slots.spine.rateSpan)
-                    : (wordEl ?? phoneCaption ?? kind)}
+              <div data-pane-title="" data-prov-exempt="">
+                {whole ? wholeTitle(whole.words, props.slots.spine.rateSpan) : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>

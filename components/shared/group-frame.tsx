@@ -12,7 +12,6 @@ import {
 } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { GroupHideContext } from "@/components/shared/event-card-menu";
-import { useEventPane } from "@/components/shared/event-pane";
 import { useRowColumns } from "@/components/shared/event-number-pill";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
@@ -111,22 +110,6 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
 /** True inside an open group's head: the head states no end numbers (its
  *  members state theirs) and its ⋮ offers no "Show" (`EventCard`). */
 export const GroupHeadOpenContext = createContext(false);
-
-/** Beside a pane (event-pane.tsx) a run draws its first and last event as
- *  rows, and between them one row for the rest, which opens them in place.
- *  The timeline provides it around the run's card, which still sums the whole
- *  run. */
-export interface RunBetween {
-  /** The hidden events: how many, their numbers, and their word. */
-  count: number;
-  range: [number, number];
-  word: string;
-  /** The whole run's numbers, which the card's totals cover. */
-  whole: [number, number];
-}
-export const RunBetweenContext = createContext<RunBetween | null>(null);
-/** The same, with its state, for the card `GroupFrame` draws as that row. */
-export const BetweenRowContext = createContext<(RunBetween & { open: boolean; toggle: () => void }) | null>(null);
 
 /** Beside a pane with "Group like events" on: a run is this one row, which
  *  nothing opens. Its words are its count and what its events are. */
@@ -278,47 +261,7 @@ export function GroupFrame({
     frame.addEventListener("group-open", onOpen);
     return () => frame.removeEventListener("group-open", onOpen);
   }, []);
-  const between = useContext(RunBetweenContext);
-  const pane = useEventPane();
   const whole = useContext(WholeRunContext);
-  if (whole)
-    return (
-      <div ref={frameRef} data-group-frame="whole" className="group-frame relative rounded-xl">
-        {closed}
-      </div>
-    );
-  if (between) {
-    const inner = groupMenuWords(between.count, groupRangeText(between.range)).hide;
-    return (
-      <div
-        ref={frameRef}
-        data-group-frame={open ? "open" : "closed"}
-        className="group-frame relative flex flex-col gap-2 rounded-xl"
-      >
-        <BetweenRowContext.Provider value={{ ...between, open, toggle: open ? hide.hide : show }}>
-          {closed}
-        </BetweenRowContext.Provider>
-        {open && (
-          <GroupHideContext.Provider
-            value={{
-              ...inner,
-              hide: () => {
-                hide.hide();
-                // Closed from a member, the page goes to the row they went
-                // into.
-                const id = frameRef.current?.querySelector<HTMLElement>("[data-pane-card]")?.dataset.paneCard;
-                if (id) requestAnimationFrame(() => requestAnimationFrame(() => pane?.seekCard(id)));
-              },
-            }}
-          >
-            <RunBetweenContext.Provider value={null}>
-              <WindowedMembers id={membersId} members={flatMembers(members).slice(1, -1)} />
-            </RunBetweenContext.Provider>
-          </GroupHideContext.Provider>
-        )}
-      </div>
-    );
-  }
   const ends: [number, number] | null = range ? (range[0] <= range[1] ? range : [range[1], range[0]]) : null;
   const words = groupMenuWords(count, groupRangeText(ends));
   const spoken = (w: { title: string }) => (ends ? `${w.title}, ${groupRangeText(ends)}` : w.title);
@@ -330,6 +273,12 @@ export function GroupFrame({
     pressed.current = false;
     frameRef.current?.querySelector<HTMLButtonElement>("[data-group-pill]")?.focus();
   }, [open]);
+  if (whole)
+    return (
+      <div ref={frameRef} data-group-frame="whole" className="group-frame relative rounded-xl">
+        {closed}
+      </div>
+    );
   const pill = (state: boolean) => (
     <GroupPill
       open={state}

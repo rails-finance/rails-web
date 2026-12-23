@@ -3395,14 +3395,53 @@ html[data-header-fixed] [data-profile-frame] {
 [data-event-pane] {
   position: sticky;
   top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
-  max-height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem));
+  height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - var(--pane-foot-h));
   overflow-y: auto;
   overscroll-behavior: auto;
   scrollbar-width: thin;
 }
+/* The pane's foot stands at the bottom of the window, or of the open sheet. */
+[data-pane-foot] {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  container-type: inline-size;
+  height: var(--pane-foot-h);
+  margin-top: auto;
+  border-top: 1px solid var(--edge-raised);
+  background-color: var(--pane-ground, var(--background));
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+[data-pane-sheet] [data-pane-foot] {
+  box-sizing: content-box;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@container (min-width: 22rem) {
+  [data-pane-foot] [data-place-event-page]:not(:first-child) {
+    margin-left: 0.5rem;
+  }
+  [data-pane-foot] [data-foot-word="narrow"] {
+    display: none;
+  }
+}
+@container (max-width: 21.99rem) {
+  [data-pane-foot] [data-foot-word="wide"] {
+    display: none;
+  }
+}
+body:has([data-pane-foot]) [data-feedback-button] {
+  bottom: calc(var(--pane-foot-h) + 0.75rem);
+}
 /* Shut, the sheet shows its handle and its tabs. It keeps its height, so the
    charts in it are never resized. */
 :root {
+  --pane-foot-h: 3rem;
   --pane-peek: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
 [data-event-pane][data-pane-sheet] {
@@ -3412,8 +3451,10 @@ html[data-header-fixed] [data-profile-frame] {
   z-index: 45;
   height: 50vh;
   height: 50dvh;
-  max-height: none;
-  padding: 0 1rem max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  padding: 0 1rem;
+  scroll-padding-bottom: var(--pane-foot-h);
   overscroll-behavior: contain;
   border-top: 1px solid var(--edge-raised);
   border-radius: 1rem 1rem 0 0;
@@ -3530,10 +3571,6 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--pane-quiet);
-}
-/* It has no ⋮. */
-[data-pane-title="between"] {
-  padding-right: 0;
 }
 /* The spine carries the tone; the word's ink says which row is the place. */
 [data-pane-title] [data-t1-word] {

@@ -30,6 +30,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 
 const PANE_QUERY = "(min-width: 768px)";
@@ -67,7 +70,7 @@ interface PaneState {
   at: PanePlace | null;
   /** How many events the timeline holds. */
   total: number;
-  /** Whether the strip's line states the transaction (Display). */
+  /** Whether the pane's foot states the transaction (Display). */
   showTx: boolean;
   /** The Activity tab's word ("Redemptions"), where the page has a series. */
   activity: string | null;
@@ -236,7 +239,16 @@ export function PaneSplit({ children, map }: { children: ReactNode; map?: ReactN
       <div className="min-w-0" {...(pane ? { "data-pane-list": "" } : {})}>
         {children}
       </div>
-      {pane && <Pane pane={pane} map={map} />}
+      {pane &&
+        (side ? (
+          // The foot sticks to the bottom of the window, under every tab.
+          <div className="flex min-w-0 flex-col self-stretch">
+            <Pane pane={pane} map={map} />
+            <PaneFoot />
+          </div>
+        ) : (
+          <Pane pane={pane} map={map} />
+        ))}
     </div>
   );
 }
@@ -317,6 +329,46 @@ function Pane({ pane, map }: { pane: EventPane; map?: ReactNode }) {
         <Slot name="figures" pane={pane} hidden={show("figures")} />
         {tab === "map" && map}
       </div>
+      {sheet && <PaneFoot inert={shut} />}
+    </div>
+  );
+}
+
+/** The event at the line by its number, "40 of 68", or a run's first and last. */
+export function PlaceCount({ className }: { className?: string }) {
+  const at = useEventPaneState((s) => s.at);
+  const total = useEventPaneState((s) => s.total);
+  if (!at || at.lo <= 0 || total <= 0) return null;
+  const n = (v: number) => v.toLocaleString("en-US");
+  return (
+    <span className={`whitespace-nowrap text-rb-500 ${className ?? ""}`} data-place-count="">
+      <span className="font-semibold text-foreground">{at.lo === at.hi ? n(at.lo) : `${n(at.lo)}–${n(at.hi)}`}</span> of{" "}
+      {n(total)}
+    </span>
+  );
+}
+
+/** The pane's foot, the same under every tab: the event's transaction and its
+ *  page at the left, which a run has none of, and its number at the right. */
+function PaneFoot({ inert }: { inert?: boolean }) {
+  const at = useEventPaneState((s) => s.at);
+  const showTx = useEventPaneState((s) => s.showTx);
+  return (
+    <div data-pane-foot="" data-prov-exempt="" inert={inert}>
+      {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
+      {at?.href && (
+        <Link
+          href={at.href}
+          className="focus-ring relative inline-flex items-center gap-1 whitespace-nowrap rounded-sm text-rb-500 after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] hover:text-foreground"
+          aria-label="Open event page"
+          data-place-event-page=""
+        >
+          <span data-foot-word="wide">Open event page</span>
+          <span data-foot-word="narrow">Event page</span>
+          <ArrowUpRight size={14} aria-hidden />
+        </Link>
+      )}
+      <PlaceCount className="ml-auto" />
     </div>
   );
 }

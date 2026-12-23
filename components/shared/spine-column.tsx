@@ -14,11 +14,9 @@ import {
   Layers,
   ListPlus,
   LogOut,
-  Minus,
   Pause,
   Play,
   Plug,
-  Plus,
   RadioTower,
   ScrollText,
   Settings2,
@@ -123,16 +121,7 @@ export interface SpinePill {
 
 /** The setting marks: a rate or fee, a delegate's join or leave, an e-mode
  *  switch, a reserve's collateral switch. */
-export type SpineMark =
-  | "rate"
-  | "delegate-join"
-  | "delegate-leave"
-  | "emode"
-  | "collateral-on"
-  | "collateral-off"
-  // A run's hidden events, shut and open (group-frame.tsx, `RunBetween`).
-  | "more"
-  | "less";
+export type SpineMark = "rate" | "delegate-join" | "delegate-leave" | "emode" | "collateral-on" | "collateral-off";
 
 /** The setting mark's size: a disc on the timeline's ground, centred on the
  *  pill column's anchor. */
@@ -550,10 +539,6 @@ function SettingGlyph({ mark }: { mark: SpineMark }) {
       return <Shield {...g} />;
     case "collateral-off":
       return <ShieldOff {...g} />;
-    case "more":
-      return <Plus {...g} strokeWidth={2.5} color="#fff" />;
-    case "less":
-      return <Minus {...g} strokeWidth={2.5} color="#fff" />;
   }
 }
 
@@ -1517,8 +1502,6 @@ export function SpineColumn({
           style={{
             width: MARK_DISC,
             height: MARK_DISC,
-            // A run's hidden events: the disc filled in the run's tone.
-            ...(mark === "more" || mark === "less" ? { backgroundColor: spineRgb, borderColor: spineRgb } : {}),
           }}
           data-spine-mark={mark}
         >
