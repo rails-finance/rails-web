@@ -3,13 +3,14 @@
 // What a reader of a fork Trove is warned of, from the branch's record and the
 // page's live reads: the branch shut down, the Trove dormant after a
 // redemption, the branch under its critical ratio, a price that did not
-// refresh, and a liquidation's collateral still waiting for its owner. Each
+// refresh, redistribution not yet recorded, and a liquidation's collateral still waiting for its owner. Each
 // statement is a function, so the position page's notice and the card's
 // Explanation (Basedollar) say it once.
 
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
+import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
 import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
 import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bullet";
 import type { LiquityTroveSurplus, LiquityTroveView } from "@/components/protocol/liquity-family/types";
@@ -17,7 +18,7 @@ import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { H } from "@/lib/shared/explainer-prose";
-import { FORK_DEBT_SYMBOL } from "@/lib/shared/liquity-fork-live-provenance";
+import { FORK_DEBT_SYMBOL, forkLiveVocab, forkReadBy } from "@/lib/shared/liquity-fork-live-provenance";
 import { forkLiquidationReserve } from "@/lib/shared/liquity-fork-ops";
 
 type Chain = LiquityForkTroveChainResponse;
@@ -103,6 +104,23 @@ export function forkStalePriceStatement(chain: Chain): ReactNode {
   );
 }
 
+/** What other Troves' liquidations added since the last event. */
+function forkRedistributionStatement(chain: Chain): ReactNode[] {
+  const { troveStateProv } = forkLiveVocab(chain.protocol, forkReadBy(chain));
+  return redistributionWaiting(
+    {
+      amount: chain.redistCollGain,
+      symbol: chain.symbol,
+      read: troveStateProv("Collateral", "redistCollGain", chain.symbol),
+    },
+    {
+      amount: chain.redistDebtGain,
+      symbol: FORK_DEBT_SYMBOL[chain.protocol] ?? "",
+      read: troveStateProv("Debt", "redistBoldDebtGain", chain.symbol),
+    },
+  );
+}
+
 /** The position page's notice; nothing where nothing is to be said. */
 export function LiquityForkPositionNotice({
   protocol,
@@ -121,7 +139,7 @@ export function LiquityForkPositionNotice({
 }) {
   const live = chain && !chain.chainStale ? chain : null;
   // A shut-down branch takes no borrowing and no queued redemption, so its
-  // record stands alone.
+  // record takes the place of the live read's warnings.
   const waiting = surplusWaiting(surplus, v.collateralType);
   const said = waiting.length
     ? waiting
@@ -136,12 +154,14 @@ export function LiquityForkPositionNotice({
             coll={live?.entireColl ?? v.collateral}
             debt={live?.entireDebt ?? v.debt}
           />,
+          ...(live ? forkRedistributionStatement(live) : []),
         ]
       : live
         ? [
             forkDormantStatement(live),
             forkBranchUnderCritical(live) ? forkBranchRatioStatement(live) : null,
             forkStalePriceStatement(live),
+            ...forkRedistributionStatement(live),
           ].filter(Boolean)
         : [];
   return <PositionNoticeBox said={said} />;

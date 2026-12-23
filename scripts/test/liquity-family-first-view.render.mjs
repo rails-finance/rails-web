@@ -21,6 +21,9 @@ Module._extensions[".yaml"] = (m, filename) => {
 };
 const { LiquityForkFirstView } = await import("@/components/protocol/liquity-fork/liquity-fork-first-view");
 const { LiquityForkPositionNotice } = await import("@/components/protocol/liquity-fork/liquity-fork-position-notice");
+const { PositionNoticeBox } = await import("@/components/protocol/liquity-family/position-notice-box");
+const { redistributionWaiting } = await import("@/components/protocol/liquity-family/redistribution-waiting");
+const { liquityV2Redistribution } = await import("@/lib/liquity-v2/redistribution");
 const { LiquityV1PositionNotice } = await import("@/components/protocol/liquity-v1/liquity-v1-position-notice");
 const { LiquityV1FirstView } = await import("@/components/protocol/liquity-v1/liquity-v1-first-view");
 const { viewFromForkSummary, liveFromForkChain } = await import(
@@ -255,6 +258,12 @@ function v1Notice(over, surplus = null) {
   return { text: text(el), html: markup(el) };
 }
 
+function v2Redistribution(coll, debt) {
+  const state = { collateral: { redistGain: coll }, debt: { redistGain: debt } };
+  const el = h(PositionNoticeBox, { said: redistributionWaiting(...liquityV2Redistribution(state, "wstETH")) });
+  return { text: text(el), html: markup(el) };
+}
+
 // Each draw's receipt read, with its borrowing fee.
 const v1Flow = (rows) =>
   liquityV1FlowEvents({
@@ -335,6 +344,13 @@ process.stdout.write(
       EBISU_NO_OP_OPEN,
     ),
     v1Live: v1({}, null, V1_REOPENED, V1_CHAIN),
+    noticeRedist: notice("asymmetry", { collateralType: "tBTC" }, 18, {
+      redistCollGain: 0.0021,
+      redistDebtGain: 140.5,
+    }),
+    v1NoticeRedist: v1Notice({ pendingEthReward: 0.31, pendingLusdReward: 512.25 }),
+    v2Redist: v2Redistribution(0.31, 512.25),
+    v2RedistNone: v2Redistribution(0, 0),
     v1NoticeNone: v1Notice({}),
     v1NoticeRecovery: v1Notice({ recoveryMode: true, tcr: 1.42, icr: 1.45 }),
     v1NoticeBand: v1Notice({ recoveryMode: true, tcr: 1.42, icr: 1.3 }),

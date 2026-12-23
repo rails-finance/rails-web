@@ -155,10 +155,16 @@ test("a fork Trove's notice says what the reader is warned of, and is off with n
     "0.004 LBTC is left over from the liquidation, claimable with claimCollateral() by the wallet that owned the Trove.",
   );
   assert.equal(got.noticeClaimed.text, "");
+  has("noticeRedist", "0.002 tBTC of collateral and 140.5 USDaf of debt reached this Trove");
+  has("noticeRedist", "the contract records them at the Trove’s next change");
 });
 
 test("a Liquity V1 Trove's notice: Recovery Mode, a liquidation open now, a Trove the chain has closed", () => {
   assert.equal(got.v1NoticeNone.text, "");
+  has(
+    "v1NoticeRedist",
+    "0.31 ETH of collateral and 512.25 LUSD of debt reached this Trove from other Troves’ liquidations",
+  );
   has("v1NoticeRecovery", "142");
   has("v1NoticeRecovery", "145.0%");
   has("v1NoticeBand", "lets anyone liquidate the Trove");

@@ -404,7 +404,7 @@ position_words:
     The closing event joins the timeline once it is recorded.
   # ── A life whose ending left ETH for its owner ──
   surplus_waiting: |-
-    {surplus} ETH is left over in the surplus pool. The wallet that held the Trove can claim it with claimCollateral(). Read at block {block}.
+    {surplus} ETH is left over, claimable with claimCollateral() by the wallet that held the Trove.
 
 # ── Sentences more than one template says ──
 shared_sentences:

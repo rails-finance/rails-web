@@ -2,7 +2,8 @@
 
 // What a reader of a Liquity V1 Trove is warned of: a Trove the chain has
 // closed and the index has open, Recovery Mode, a Trove that can be liquidated
-// now or once the system's ratio rises over its own, and ETH an ending left
+// now or once the system's ratio rises over its own, redistribution not yet
+// recorded, and ETH an ending left
 // waiting for its owner. The words are content/liquity-v1/event-prose.yaml's
 // `position_words`.
 
@@ -10,6 +11,7 @@ import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { Prov } from "@/components/shared/provenance";
+import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { pct } from "@/components/shared/ratio-bar";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
@@ -17,7 +19,7 @@ import { LIQUITY_V1_COLL_COMPENSATION, LIQUITY_V1_RESERVE } from "@/lib/liquity-
 import { recoveryRatioProv, surplusClaimableProv } from "@/lib/liquity-v1/event-provenance";
 import { liquityV1Modal } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
-import { icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
+import { entireCollateralProv, entireDebtProv, icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { H } from "@/lib/shared/explainer-prose";
 import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
@@ -122,13 +124,26 @@ export function LiquityV1PositionNotice({
                 </H>
               </Prov>
             ),
-            block: surplus.blockNumber.toLocaleString("en-US"),
           }),
         ]
       : chain == null || chain.chainStale
         ? []
         : chain.troveStatus === "active"
-          ? riskStatements(chain)
+          ? [
+              ...riskStatements(chain),
+              ...redistributionWaiting(
+                {
+                  amount: chain.pendingEthReward,
+                  symbol: "ETH",
+                  read: entireCollateralProv(chain.blockNumber, serverReadOf(chain)),
+                },
+                {
+                  amount: chain.pendingLusdReward,
+                  symbol: "LUSD",
+                  read: entireDebtProv(chain.blockNumber, serverReadOf(chain)),
+                },
+              ),
+            ]
           : supersededStatements(chain);
   return <PositionNoticeBox said={said} />;
 }

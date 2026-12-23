@@ -2598,11 +2598,14 @@ async function checkV1Level(page, tag, pg) {
     const card = await page
       .locator('[data-first-view-figure="Liquidates at"]')
       .evaluateAll((els) => els[0]?.lastElementChild?.textContent ?? "");
-    const m = card.replace(/,/g, "").match(/\$(\d+(?:\.\d+)?)(K?)/);
-    const cardV = m ? Number(m[1]) * (m[2] ? 1000 : 1) : NaN;
+    const m = card.replace(/,/g, "").match(/\$(\d+(?:\.(\d+))?)(K?)/);
+    const k = m?.[3] ? 1000 : 1;
+    const cardV = m ? Number(m[1]) * k : NaN;
+    // Half the figure's last printed place.
+    const tol = m ? (0.5 * k) / 10 ** (m[2]?.length ?? 0) + 1e-9 : 0;
     check(
       `${tag}: today's level is the overview's "Liquidates at"`,
-      end.line != null && Math.abs(end.line - cardV) <= (m?.[2] ? 50 : 0.006),
+      end.line != null && Math.abs(end.line - cardV) <= tol,
       `chart ${end.line}, overview ${card}`,
     );
   } else {
