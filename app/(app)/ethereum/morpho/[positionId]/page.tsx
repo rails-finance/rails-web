@@ -1,11 +1,14 @@
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadMorphoPositionTail } from "@/lib/morpho/position-page-data";
+import { morphoPageFixturePath, readMorphoPageFixture } from "@/lib/morpho/position-page-fixture";
 import MorphoPositionView from "./position-view";
 
 interface Props {
@@ -36,10 +39,18 @@ const POSITION_ID = /^(0x)?[a-fA-F0-9]{64}-0x[a-fA-F0-9]{40}$/;
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { positionId } = await params;
   const user = positionId.slice(positionId.indexOf("-") + 1);
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  const tail = POSITION_ID.test(positionId)
-    ? await loadMorphoPositionTail(positionId, grouped).catch(() => null)
-    : null;
+  const sp = await searchParams;
+  const grouped = servedFoldersFromParam(sp.folders);
+  // A fixture page reads nothing live, for its title either.
+  const fixture = morphoPageFixturePath(
+    Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture,
+    process.env,
+    process.cwd(),
+  );
+  const tail =
+    POSITION_ID.test(positionId) && !fixture
+      ? await loadMorphoPositionTail(positionId, grouped).catch(() => null)
+      : null;
   return positionMetadata({
     session: "morpho",
     subject: user,
@@ -57,28 +68,49 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
   if (!POSITION_ID.test(positionId)) notFound();
 
   // Rows by default; `?folders=0` reads the flat window.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  // The index head beside the tail: the block the card states (ui-jobs 512).
-  const [tail, read] = await Promise.all([loadMorphoPositionTail(positionId, grouped), indexReadAt(MAINNET_CHAIN_ID)]);
+  const sp = await searchParams;
+  const grouped = servedFoldersFromParam(sp.folders);
+  // `?fixture=<name>`: on a preview or in local dev, the tail and the client's
+  // live reads from scripts/fixtures/morpho-position-page.
+  const fixtureName = Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture;
+  const fixtureFile = morphoPageFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readMorphoPageFixture(fixtureFile, positionId) : null;
+  // A fixture made for another position is a 404: a fixture page never falls
+  // through to live reads.
+  if (fixtureFile && !fixture) notFound();
+  // The index head beside the tail: the block the page states. A fixture page
+  // states its newest event's block.
+  const [tail, read] = await Promise.all([
+    fixture
+      ? { ...fixture, opening: null, grouped: null, positionsFailed: false }
+      : loadMorphoPositionTail(positionId, grouped),
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
+  ]);
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
 
   return (
-    <PositionReadProvider
-      focus={{ source: tail.position }}
-      key={`${positionId}:${grouped ? "rows" : "events"}`}
-      read={tail.position ? read : null}
-    >
-      <MorphoPositionView
-        // Keyed on the pair so a client-side navigation to another position
-        // remounts with that position's server tail as its initial state.
+    // Under the page's fixture the client reads nothing keyed on the page's
+    // address (components/shared/page-fixture.tsx).
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.position }}
         key={`${positionId}:${grouped ? "rows" : "events"}`}
-        positionId={positionId}
-        initialPosition={tail.position}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialGrouped={tail.grouped}
-        initialPositionsFailed={tail.positionsFailed}
-      />
-    </PositionReadProvider>
+        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+      >
+        <MorphoPositionView
+          // Keyed on the pair so a client-side navigation to another position
+          // remounts with that position's server tail as its initial state.
+          key={`${positionId}:${grouped ? "rows" : "events"}`}
+          positionId={positionId}
+          initialPosition={tail.position}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+          initialGrouped={tail.grouped}
+          initialPositionsFailed={tail.positionsFailed}
+          fixture={fixture ? { chain: fixture.chain, prices: fixture.prices } : undefined}
+        />
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }

@@ -209,20 +209,17 @@ const ROSTER = [
      *  events, so nothing can be stale against them. Fluid needs that exclusion
      *  because its served status comes from a stamped overlay. */
     servedFresh: () => true,
-    /** The open pane takes the oracle price and the health verdict from the live
-     *  read and renders nothing without it (position-view.tsx: `chain ? \u2026 :
-     *  undefined`). Declining is the charter-correct answer \u2014 there is no second
-     *  lane holding those facts \u2014 so the held mode asserts that the page does not
-     *  say CLOSED rather than that it says open, and check 2's badge, which IS
-     *  server-rendered, carries the positive half. */
-    narratesWithoutLive: false,
+    /** The overview's summary states what the position holds from the row, and
+     *  the live read adds the health factor to it. */
+    narratesWithoutLive: true,
     liveRoute: "**/api/chain/morpho/position**",
     liveMatch: "/api/chain/morpho/position",
-    /** The open pane's two leads, and the terminal pane's two. */
+    /** The overview's summary: what an open position holds, or the day a
+     *  finished one was closed or liquidated. */
     said: (t) =>
-      t.includes("ran its course and closed") || t.includes("was emptied by liquidation")
+      /This position on Morpho Blue \(.+?\) was (closed|liquidated) on/.test(t)
         ? "closed"
-        : t.includes("This position owes") || t.includes("This position holds")
+        : /This position on Morpho Blue \(.+?\) holds /.test(t)
           ? "open"
           : null,
     /** "Closed" only, as Fluid's: the liquidation RECORD is drawn on open cards
