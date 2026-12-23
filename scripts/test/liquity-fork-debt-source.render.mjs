@@ -203,7 +203,7 @@ const servedNotes = (netCount) => {
     decimals: (k) => (k === "debt" ? 18 : 8),
   });
   // The fork register's `legNote` (lib/shared/liquity-fork-timeline-runs.tsx).
-  return folderAggregates(folder, forkFolderLegNote).map((a) => ({
+  return folderAggregates(folder, { legNote: forkFolderLegNote }).map((a) => ({
     verb: a.verb,
     value: a.value,
     provNote: a.provNote ?? null,

@@ -246,10 +246,16 @@ function activityAggregates(buckets: Map<MoonwellEventType, BaseActivityEvent[]>
   ];
 }
 
-/** What a mixed folder's sums add to its liquidations: a repayment or a
- *  transfer a third party made outside them is in the same run. */
-const OUTSIDE_NOTE = "Any event here outside those liquidations counts too.";
-const outsideNote = ({ verb }: { verb: string }): string | undefined => (verb === "Seized" ? undefined : OUTSIDE_NOTE);
+/** In a folder that counts its liquidations, only Seized sums them alone: a
+ *  repayment or a transfer a third party made outside them is in the same run.
+ *  A liquidation's repayment and its seizure transfers are rows of their own,
+ *  which Repaid takes once and Sent leaves out. */
+const overRows = ({ verb }: { verb: string }): boolean => verb !== "Seized";
+const LEG_NOTES: Record<string, string> = {
+  Repaid: "A liquidation and its repayment are two events, and the debt counts once.",
+  Sent: "A liquidation's seizure transfers count under Seized.",
+};
+const legNote = ({ verb }: { verb: string }): string | undefined => LEG_NOTES[verb];
 
 /** One folder: the run, rendered as its own top-level timeline row, header
  *  scoped to its members. A folder of ONE
@@ -277,7 +283,9 @@ function folderCard(events: BaseActivityEvent[], folder: RunFolderMeta): ReactNo
       aggregates={
         solo
           ? solo.aggregatesOf(events)
-          : activityAggregates(buckets).map((a) => (hasLiquidation ? { ...a, provNote: outsideNote(a) } : a))
+          : activityAggregates(buckets).map((a) =>
+              hasLiquidation ? { ...a, provNote: legNote(a), overRows: overRows(a) } : a,
+            )
       }
       tone={solo ? solo.tone : hasLiquidation ? "critical" : "neutral"}
       spineIcon={solo ? solo.spineIcon : hasLiquidation ? "warning" : "custody"}
@@ -335,7 +343,8 @@ export const MOONWELL_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFol
           ...MIXED_FOLDER,
           memberNoun: LIQUIDATION_SPEC.memberNoun,
           countKey: LIQUIDATION_SPEC.eventType,
-          legNote: outsideNote,
+          legNote,
+          legOverRows: overRows,
           tone: "critical",
           spineIcon: "warning",
           kindWord: "Liquidation",

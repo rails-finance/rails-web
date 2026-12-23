@@ -104,6 +104,9 @@ export interface RunAggregate {
   /** A sentence the Σ receipt adds after its own: what each member counts,
    *  where the family's figure has a rule the reader needs. */
   provNote?: string;
+  /** The Σ runs over every row of the group, where the group counts one kind
+   *  of its rows (`TimelineRunCardProps.rows`): the receipt names the rows. */
+  overRows?: boolean;
   /** How many member events feed this verb group, rendered as a mini muted
    *  pill after the pair in the summary card: a mixed folder carries its
    *  per-kind counts this way.
@@ -313,27 +316,30 @@ export function TimelineRunCard({
   // scale-then-sum. It NEVER quotes the folder's id: that id is scoped to the
   // response it came in, and a receipt is a thing readers copy. The folder is
   // identified by its span and its count, which are durable facts.
-  const runProv = ({ provWhat: what, provNote }: RunAggregate): Provenance => ({
-    kind: "chain-derived",
-    summary: `${
-      folder
-        ? `${what} across this folder. The total over the ${count} ${memberPlural} it holds.`
-        : `${what} across this run. The total over the ${count} ${memberPlural} in this row.`
-    }${provNote ? ` ${provNote}` : ""} ${
-      folder
-        ? "Opening the folder shows each event with its receipt."
-        : "Expanding the run shows each event with its receipt."
-    }`,
-    formula: `Σ ${what.toLowerCase()} over ${rows} events`,
-    inputs: [
-      {
-        label: "member events",
-        value: `${count} ${memberPlural}, ${range}`,
-        kind: "chain",
-        note: summedByIndex ? "each has a receipt; opening the folder loads them" : "each has a receipt",
-      },
-    ],
-  });
+  const runProv = ({ provWhat: what, provNote, overRows }: RunAggregate): Provenance => {
+    const summed = overRows ? `${rows} events` : `${count} ${memberPlural}`;
+    return {
+      kind: "chain-derived",
+      summary: `${
+        folder
+          ? `${what} across this folder. The total over the ${summed} it holds.`
+          : `${what} across this run. The total over the ${summed} in this row.`
+      }${provNote ? ` ${provNote}` : ""} ${
+        folder
+          ? "Opening the folder shows each event with its receipt."
+          : "Expanding the run shows each event with its receipt."
+      }`,
+      formula: `Σ ${what.toLowerCase()} over ${rows} events`,
+      inputs: [
+        {
+          label: "member events",
+          value: `${summed}, ${range}`,
+          kind: "chain",
+          note: summedByIndex ? "each has a receipt; opening the folder loads them" : "each has a receipt",
+        },
+      ],
+    };
+  };
   const fullNum = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 6 });
   // A leg in a token whose decimals did not load (the timeline provides the
   // run's members' tokens) states no sum.

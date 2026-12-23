@@ -159,6 +159,10 @@ test("a folder holding liquidations counts them, and opens to every row", () => 
   });
   assert.equal(mixed.countKey, "liquidation");
   assert.equal(mixed.memberNoun, "liquidation");
-  assert.match(mixed.legNote({ verb: "Repaid" }), /outside those liquidations counts too/);
-  assert.equal(mixed.legNote({ verb: "Seized" }), undefined);
+  assert.deepEqual(
+    ["Repaid", "Seized", "Sent", "Received"].map((verb) => mixed.legOverRows({ verb })),
+    [true, false, true, true],
+  );
+  assert.match(mixed.legNote({ verb: "Sent" }), /seizure transfers count under Seized/);
+  assert.equal(mixed.legNote({ verb: "Received" }), undefined);
 });
