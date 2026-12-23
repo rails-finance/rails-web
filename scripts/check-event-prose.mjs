@@ -503,13 +503,16 @@ const FAMILIES = {
       "lib/frankencoin/event-prose.ts",
       "lib/frankencoin/event-templates.ts",
       "components/protocol/frankencoin/frankencoin-event-explainer.tsx",
-      "components/protocol/frankencoin/frankencoin-position-explanation.tsx",
       "components/protocol/frankencoin/frankencoin-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/frankencoin/frankencoin-position-explanation.tsx"],
+      readers: [
+        "components/protocol/frankencoin/frankencoin-overview-note.tsx",
+        "components/protocol/frankencoin/frankencoin-position-notice.tsx",
+        "components/protocol/frankencoin/frankencoin-terms.tsx",
+      ],
     },
     faq: null,
     noProse: [

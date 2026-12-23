@@ -670,6 +670,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x6377…a3f",
       path: "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
+      pane: true,
       // 15 Jul 2026, Close Position.
       event: "minting_update:807177d0a82fcc6d334f645792264052d59164a85f52f6c0d2db116a11afb93d:143",
       second: "minting_update:16f31cae70b1f9075899e79c312bc96675f7ee062331622f3dc8d8d908e7a801:101",
@@ -2242,6 +2243,7 @@ await verifySheet("fluid");
 await verifyFamily("frankencoin", {
   listingPath: "/ethereum/frankencoin",
   rowHrefRe: /^\/ethereum\/frankencoin\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("frankencoin");
 

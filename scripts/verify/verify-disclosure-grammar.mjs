@@ -993,6 +993,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Frankencoin",
     path: "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
+    pane: true,
     id: "minting_update:807177d0a82fcc6d334f645792264052d59164a85f52f6c0d2db116a11afb93d:143",
     risk: ["Liquidation price", "Price headroom"],
     limits: ["Expiry", "Interest"],

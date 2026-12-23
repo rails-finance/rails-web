@@ -107,6 +107,11 @@ const MOVED = {
     component: "FxPositionPage",
     fixture: "/ethereum/fx/wsteth-243?fixture=sample",
   },
+  "ethereum/frankencoin/[position]": {
+    file: "components/protocol/frankencoin/position-page.tsx",
+    component: "FrankencoinPositionPage",
+    fixture: "/ethereum/frankencoin/0x2f687af797203d8f88f2a3b1a5083c29077eca3e?fixture=sample",
+  },
   "ethereum/lido-lend/[positionId]": {
     file: "components/protocol/lido-lend/position-page.tsx",
     component: "LidoLendPositionPage",
@@ -141,6 +146,7 @@ const NOT_YET = [
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
   "ethereum/frankencoin/[position]",
+  "ethereum/fx/[position]",
   "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
