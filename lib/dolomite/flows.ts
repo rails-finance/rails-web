@@ -231,6 +231,9 @@ export const dolomiteFlowBuckets = (): FlowBucket[] => BUCKETS;
 
 const LIQ_KINDS = new Set<DolomiteEventType>(["liquidation", "seize_out", "vaporize"]);
 
+/** A row of the account's liquidation, a vaporization included. */
+export const isDolomiteLiquidation = (kind: DolomiteEventType): boolean => LIQ_KINDS.has(kind);
+
 /** One row as the replay reads it: token amounts in whole tokens, signed
  *  (below zero is debt). */
 export interface DolomiteFlowRow {

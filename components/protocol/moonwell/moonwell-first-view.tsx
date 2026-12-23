@@ -22,7 +22,7 @@ import {
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { MoonwellCardCaptions } from "@/lib/moonwell/economics";
 import { MOONWELL_FIRST_VIEW as W } from "@/lib/moonwell/first-view-words";
-import { ctokenLife, type CTokenFlows } from "@/lib/shared/ctoken-life";
+import { ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -96,7 +96,7 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
           figures: FIGURES,
           lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
-          closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, "Moonwell"),
+          closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Moonwell")),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
           priceAssets,

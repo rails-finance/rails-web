@@ -112,6 +112,11 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
   const { words, chain } = p;
   const coll = chain?.totalCollateralUsd ?? null;
   const debt = chain?.totalDebtUsd ?? null;
+  const closedHeads = p.closedHeadlines ?? (["peak-supplied", "peak-debt"] as const);
+  // A closed side whose assets have no price leads with their icons and no
+  // amount, which a sentence cannot say.
+  const unnamed = p.card.heads.some((h) => closedHeads.includes(h.id) && h.list != null && h.state == null);
+  const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
   return cardFirstViewSlots({
     card: p.card,
@@ -130,7 +135,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
       share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
       mark: lt,
     },
-    headlines: { open: ["collateral", "debt"], closed: p.closedHeadlines ?? ["peak-supplied", "peak-debt"] },
+    headlines: { open: ["collateral", "debt"], closed: closedHeads },
     // The supplies that back no borrowing open under Collateral.
     besides: { collateral: ["not-collateral"] },
     figures: p.figures,
@@ -139,11 +144,13 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
     liquidated: p.liquidated,
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
-        liquidated
-          ? words.ended.liquidated
-          : p.borrowedAtPeak === false && words.ended.closedNoDebt
-            ? words.ended.closedNoDebt
-            : words.ended.closed,
+        unnamed && bare
+          ? bare
+          : liquidated
+            ? words.ended.liquidated
+            : p.borrowedAtPeak === false && words.ended.closedNoDebt
+              ? words.ended.closedNoDebt
+              : words.ended.closed,
         { ended: ended ?? "—", supplied: coll, debt },
         "the Aave family overview's summary",
       ),

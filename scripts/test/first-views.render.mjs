@@ -908,6 +908,111 @@ const mw = (v, live, flows = V2_UNREAD) =>
   );
 const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
 
+// Dolomite: the recorded accounts of scripts/verify/fixtures/dolomite-flows.json.
+const { DolomiteFirstView } = await import("@/components/protocol/dolomite/dolomite-first-view");
+const { dolomiteFlowRows, dolomiteFlowReplay, dolomiteFlowTimeline } = await import("@/lib/dolomite/flows");
+const { dolomiteLifeOf, dolomiteLives } = await import("@/lib/dolomite/life");
+const { dolomiteLiquidationStories, withTokenPeaks } = await import("@/lib/dolomite/closed-record");
+const { fromTimelineWire } = await import("@/lib/shared/timeline-wire");
+const DL_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/dolomite-flows.json", "utf8"));
+const dlFixture = (name) => DL_FLOWS.fixtures.find((x) => x.name === name);
+const dlEvents = (name) => fromTimelineWire(dlFixture(name).timeline).events;
+const dlRows = (name) => dolomiteFlowRows(dlEvents(name), dlFixture(name).owner);
+function dlFlowsOf(rows, price = 1) {
+  const priced = rows.map((r) => ({ ...r, price }));
+  const o = { now: DL_FLOWS.capturedAt, live: null };
+  return { read: "done", timeline: dolomiteFlowTimeline(priced, o), replay: dolomiteFlowReplay(priced, o) };
+}
+/** The rows again, `days` after their last, as a second life. */
+const dlLater = (rows, days) => {
+  const by = rows.at(-1).ts - rows[0].ts + days * 86400;
+  return rows.map((r) => ({
+    ...r,
+    id: r.id.replace(/^(\w+:)/, "$1b"),
+    tx: `${r.tx}b`,
+    ts: r.ts + by,
+    block: r.block + 1e7,
+  }));
+};
+const dlLine = (marketId, symbol, decimals, amount) => ({
+  marketId,
+  symbol,
+  decimals,
+  token: undefined,
+  par: amount,
+  parRaw: String(Math.round(amount * 10 ** 6)).padEnd(1, "0"),
+  current: amount,
+  currentRaw: BigInt(Math.round(amount * 10 ** 6)).toString() + "0".repeat(decimals - 6),
+});
+function dlView(name, o = {}) {
+  const f = dlFixture(name);
+  return {
+    owner: f.owner,
+    accountNumber: f.accountNumber,
+    accountLabel: "Borrow Position #0x1234",
+    isDolomiteBalance: false,
+    status: "open",
+    everLiquidated: false,
+    supplies: [dlLine(17, "USDC", 6, 4331.991491)],
+    borrows: [dlLine(3, "USDT", 6, 2046.887458)],
+    peakSupplies: [],
+    peakBorrows: [],
+    liquidationCount: 0,
+    txCount: 9,
+    lastActivityAt: dlEvents(name).at(-1).timestamp,
+    priceByMarket: { 17: 1, 3: 1 },
+    ...o,
+  };
+}
+/** A closed account's view, its peaks from its rows as the page builds them. */
+function dlEnded(name, o = {}) {
+  const events = dlEvents(name);
+  const markets = new Map(events.map((e) => [e.context.data.marketId, e.context.data]));
+  const lines = [...markets.values()].map((d) => ({
+    marketId: d.marketId,
+    symbol: d.marketSymbol,
+    decimals: d.decimals,
+    amount: 0,
+    amountRaw: "0",
+    tokens: false,
+  }));
+  const liquidations = dolomiteLiquidationStories(events);
+  return dlView(name, {
+    status: "closed",
+    supplies: [],
+    borrows: [],
+    priceByMarket: Object.fromEntries([...markets.keys()].map((m) => [m, 1])),
+    peakSupplies: withTokenPeaks(lines, events, "supply").filter((l) => l.tokens),
+    peakBorrows: withTokenPeaks(lines, events, "debt").filter((l) => l.tokens),
+    everLiquidated: liquidations.length > 0,
+    liquidationCount: liquidations.length,
+    ...o,
+  });
+}
+const DL_UNREAD = { read: "reading", timeline: null, replay: null };
+const dl = (v, live, flows = DL_UNREAD) =>
+  draw(
+    h(DolomiteFirstView, {
+      v,
+      live,
+      captions: { borrowRate: { pct: 5.4, avg: false, symbol: "USDT" } },
+      flows,
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+const dlLiqRows = dlRows("liquidated-closed");
+const dlRepaidRows = dlRows("closed-repaid");
+const dlSay = (x) => ({ text: JSON.stringify(x), html: "" });
+// Two rows of one log, the sale before the purchase.
+const dlSwap = [
+  { id: "deposit:a:1:self", ts: 10, market: "1", after: 5 },
+  { id: "sell:b:2:taker", ts: 20, market: "1", after: 0 },
+  { id: "sell:b:2:maker", ts: 20, market: "2", after: 7 },
+  { id: "withdraw:c:3:self", ts: 30, market: "2", after: 1e-18 },
+  { id: "withdraw:d:3:self", ts: 40, market: "2", after: 0 },
+];
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -972,6 +1077,47 @@ process.stdout.write(
     waits,
     liveStates,
     compoundThrown: compound(compoundView(), "failed"),
+    dlLive: dl(dlView("crossings"), dlFixture("crossings").chain),
+    dlReading: dl(dlView("crossings"), null),
+    dlFailed: dl(dlView("crossings"), "failed"),
+    dlSupplier: dl(dlView("crossings", { borrows: [] }), null),
+    dlSurvivor: dl(
+      dlView("open-liquidated", { everLiquidated: true, liquidationCount: 3 }),
+      dlFixture("open-liquidated").chain,
+      dlFlowsOf(dlRows("open-liquidated")),
+    ),
+    dlRepaid: dl(dlEnded("closed-repaid"), null, dlFlowsOf(dlRepaidRows)),
+    dlRepaidNoPrices: dl(dlEnded("closed-repaid", { priceByMarket: {} }), null, dlFlowsOf(dlRepaidRows)),
+    dlRepaidReading: dl(dlEnded("closed-repaid"), null),
+    dlRepaidUnread: dl(dlEnded("closed-repaid"), null, { ...DL_UNREAD, read: "failed" }),
+    dlUnpriced: dl(dlEnded("closed-repaid"), null, dlFlowsOf(dlRepaidRows, null)),
+    dlLiquidated: dl(dlEnded("liquidated-closed", { status: "liquidated" }), null, dlFlowsOf(dlLiqRows)),
+    // Liquidated and emptied, then filled again and closed by its owner; the
+    // index's word before and after migration 564.
+    ...Object.fromEntries(
+      ["liquidated", "closed"].map((status) => [
+        `dlReopened_${status}`,
+        dl(
+          dlEnded("liquidated-closed", { status }),
+          null,
+          dlFlowsOf([...dlLiqRows, ...dlLater(dlRepaidRows, 200).map((r) => ({ ...r, ts: r.ts + 20_000_000 }))]),
+        ),
+      ]),
+    ),
+    // The index says closed and the history leaves a balance.
+    dlUnended: dl(
+      dlEnded("liquidated-closed", { status: "liquidated" }),
+      null,
+      dlFlowsOf([...dlLiqRows, { ...dlLiqRows[0], id: "deposit:z:1:self", ts: dlLiqRows.at(-1).ts + 86400 }]),
+    ),
+    dlLives: dlSay({
+      swap: dolomiteLives(dlSwap),
+      trade: dolomiteLives(dlRows("trade")).length,
+      liquidator: dolomiteLives(dlRows("liquidator")).length,
+      counted: dolomiteLifeOf(dlFlowsOf(dlLiqRows)).life.liquidations,
+      span: [dlLiqRows[0].ts, dlLiqRows.at(-1).ts],
+      liquidated: dolomiteLifeOf(dlFlowsOf(dlRows("open-liquidated"))).liquidations.length,
+    }),
     mwLive: mw(mwView(), mwChain),
     mwReading: mw(mwView(), null),
     mwFailed: mw(mwView(), "failed"),

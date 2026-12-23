@@ -805,3 +805,60 @@ test("Moonwell: a closed account whose history read failed names no peak", () =>
   has("mwClosedUnread", "This account on Moonwell was closed on 21 Jan 2026.");
   lacks("mwClosedUnread", "At its peak");
 });
+
+test("Dolomite: the open overview draws the core's adjusted values against the account's own line", () => {
+  assert.match(got.dlLive.html, /data-dolomite-first-view=""/);
+  // Required 111.11%: a debt of 1 ÷ 1.1111 = 90% of the supplies is the line.
+  has("dlLive", "a debt worth 90% of the supplies");
+  has("dlLive", "Its margin ratio is 211.63% and its borrow rate is 5.40%");
+  has("dlLive", "111.11% (account override)");
+  // The read out: the ratio, the line and the drop wait; failed, a dash in each.
+  assert.equal((got.dlReading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
+  assert.doesNotMatch(got.dlFailed.html, /data-first-view-pending/);
+  assert.equal((got.dlFailed.text.match(/ —/g) ?? []).length, 3);
+  // No debt: no ratio and no glance.
+  lacks("dlSupplier", "Margin ratio");
+  lacks("dlSupplier", "At a glance");
+  has("dlSurvivor", "It was last liquidated on 8 Apr 2026.");
+});
+
+test("Dolomite: a closed account states its last life", () => {
+  has("dlRepaid", "This account on Dolomite was closed on 11 Apr 2026. At its peak it supplied ");
+  has("dlRepaid", "to the event that emptied it. 30 days");
+  has("dlRepaid", "Interest paid");
+  lacks("dlRepaid", "Collateral seized");
+  // Liquidated on 10 Oct and emptied on 5 Nov 2025: one life.
+  has("dlLiquidated", "This account on Dolomite was liquidated on 10 Oct 2025. At its peak it supplied ");
+  has("dlLiquidated", "Collateral seized");
+  has("dlLiquidated", "to the event that emptied it. 26 days");
+  // Before the index's word follows the latest life, and after.
+  for (const k of ["dlReopened_liquidated", "dlReopened_closed"]) {
+    has(k, "after it last started again from nothing.");
+    has(k, "It was liquidated on 10 Oct 2025, before it last started from nothing.");
+    for (const w of ["Outcome Liquidated", "Collateral seized", "Peak collateral", "At its peak"]) lacks(k, w);
+  }
+  // A last life no event ended: the index's word, and no note.
+  has("dlUnended", "Outcome Liquidated 10 Oct 2025");
+  has("dlUnended", "so no event emptied it. —");
+  assert.doesNotMatch(got.dlUnended.html, /data-first-view-note/);
+});
+
+test("Dolomite: a closed account waits for its history, and names no peak it cannot state", () => {
+  lacks("dlRepaidReading", "At its peak");
+  assert.ok((got.dlRepaidReading.html.match(/data-first-view-pending=""/g) ?? []).length >= 5);
+  for (const k of ["dlRepaidUnread", "dlRepaidNoPrices"]) {
+    has(k, "This account on Dolomite was closed on 11 Apr 2026.");
+    lacks(k, "At its peak");
+  }
+  has("dlUnpriced", "has no oracle price, so it is not shown. —");
+});
+
+test("a Dolomite life ends when every market is at zero, a log's legs counted together", () => {
+  const said = JSON.parse(got.dlLives.text);
+  // The swap's sale empties nothing, and a balance of one unit holds the life open.
+  assert.deepEqual(said.swap, [{ from: 10, to: 40, first: 0, last: 4 }]);
+  assert.equal(said.trade, 1);
+  assert.equal(said.liquidator, 3);
+  assert.equal(said.counted, 1);
+  assert.equal(said.liquidated, 3);
+});

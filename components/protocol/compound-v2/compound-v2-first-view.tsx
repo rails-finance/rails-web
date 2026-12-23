@@ -24,7 +24,7 @@ import {
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
-import { ctokenLife, type CTokenFlows } from "@/lib/shared/ctoken-life";
+import { ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -99,7 +99,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           figures: FIGURES,
           lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
-          closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, "Compound"),
+          closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Compound")),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
           priceAssets,
