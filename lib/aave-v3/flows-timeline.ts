@@ -51,10 +51,10 @@ import {
   type ReserveFlows,
 } from "./chain-truth-tower";
 
-/** Every bucket an Aave-family position can fill, in drawing order. */
 /** The headline words: the supply side counts every supply, collateral or not. */
 export const AAVE_V3_FLOW_LABELS: FlowTimeline["labels"] = { collateral: "Supplied", debt: "Debt" };
 
+/** Every bucket an Aave-family position can fill, in drawing order. */
 export const AAVE_V3_FLOW_BUCKETS: FlowBucket[] = [
   { key: "deposited", label: "Supplied", event: "Supply", side: "collateral", dir: "in" },
   {
