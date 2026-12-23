@@ -411,6 +411,8 @@ position_words:
     The owner kept the {kept} LUSD received over the Trove's life.
   kept_none: |-
     The owner received and repaid {kept} LUSD over the Trove's life.
+  kept_less: |-
+    The owner repaid {repaid} LUSD over the Trove's life, {extra} more than it received.
   surplus_claimed_on: |-
     {surplus} ETH was left over, and the owner claimed it on {claimed}.
   surplus_claimed: |-

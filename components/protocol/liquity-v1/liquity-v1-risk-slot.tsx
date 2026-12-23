@@ -134,7 +134,9 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
                       liquidationPriceProv({
                         debt: chain.debt,
                         coll: chain.coll,
-                        ...(fall ? { fall: { price: fmtPrice(chain.price), drop: fall } } : {}),
+                        ...(fall
+                          ? { fall: { price: fmtPrice(chain.price), drop: fall, stale: chain.priceStale } }
+                          : {}),
                       }),
                       serverReadOf(chain),
                     )}

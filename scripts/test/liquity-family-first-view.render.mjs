@@ -428,6 +428,12 @@ process.stdout.write(
     v1KeptAll: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
       ownerOutcome: { lusdReceived: 10750, lusdRepaid: 0 },
     }),
+    v1KeptLess: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 2000, lusdRepaid: 2100 },
+    }),
+    v1KeptNone: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 2000, lusdRepaid: 2000.004 },
+    }),
     carried: Object.fromEntries(
       [
         ["v1", "ETH", "LUSD"],

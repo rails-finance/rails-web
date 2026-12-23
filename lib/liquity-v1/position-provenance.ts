@@ -132,19 +132,46 @@ export function ratioConstantProv(what: string, getter: string): Provenance {
   };
 }
 
-/** What a liquidated Trove's owner kept, or the whole it received where that
- *  is what the sentence prints. */
-export const ownerKeptProv = (received: string, repaid: string, net: boolean): Provenance => ({
+/** The figure a sentence on a liquidated Trove's owner prints: the LUSD
+ *  received, repaid, kept, or repaid beyond what was received. */
+export type OwnerFigure = "received" | "repaid" | "kept" | "extra";
+
+const OWNER_FIGURE: Record<OwnerFigure, { summary: string; formula: string }> = {
+  received: {
+    summary: "LUSD received. The LUSD the Trove's opening and borrows minted to its owner.",
+    formula: "Σ LUSD minted to the owner",
+  },
+  repaid: { summary: "LUSD repaid. The LUSD repaid to the Trove over its life.", formula: "Σ LUSD repaid" },
+  kept: {
+    summary: "LUSD kept. The LUSD the Trove's opening and borrows minted to its owner, less the LUSD repaid to it.",
+    formula: "LUSD received − LUSD repaid",
+  },
+  extra: {
+    summary:
+      "LUSD repaid beyond what was received. The LUSD repaid to the Trove, less the LUSD its opening and borrows minted to its owner.",
+    formula: "LUSD repaid − LUSD received",
+  },
+};
+
+export const ownerKeptProv = (what: OwnerFigure, received: string, repaid: string): Provenance => ({
   kind: "derived",
   via: "added up across the Trove's events",
-  summary: net
-    ? "LUSD kept. The LUSD the Trove's opening and borrows minted to its owner, less the LUSD repaid to it."
-    : "LUSD received. The LUSD the Trove's opening and borrows minted to its owner.",
-  formula: net ? "LUSD received − LUSD repaid" : "Σ LUSD minted to the owner",
+  ...OWNER_FIGURE[what],
   inputs: [
-    { label: "LUSD received", value: received, kind: "chain", pclass: "indexed", note: "LUSD Transfer logs" },
-    ...(net
-      ? [
+    ...(what === "repaid"
+      ? []
+      : [
+          {
+            label: "LUSD received",
+            value: received,
+            kind: "chain" as const,
+            pclass: "indexed" as const,
+            note: "LUSD Transfer logs",
+          },
+        ]),
+    ...(what === "received"
+      ? []
+      : [
           {
             label: "LUSD repaid",
             value: repaid,
@@ -152,8 +179,7 @@ export const ownerKeptProv = (received: string, repaid: string, net: boolean): P
             pclass: "indexed" as const,
             note: "TroveUpdated",
           },
-        ]
-      : []),
+        ]),
   ],
 });
 
@@ -164,7 +190,7 @@ export function liquidationPriceProv(ops?: {
   debt?: number;
   coll?: number;
   /** How far the price can fall to it, as the figure's tip states it. */
-  fall?: { price: string; drop: string };
+  fall?: { price: string; drop: string; stale: boolean };
 }): Provenance {
   return {
     kind: "chain-derived",
@@ -198,7 +224,9 @@ export function liquidationPriceProv(ops?: {
               value: ops.fall.price,
               kind: "chain" as const,
               pclass: "oracle" as const,
-              note: "PriceFeed.fetchPrice @ head",
+              note: ops.fall.stale
+                ? "PriceFeed.lastGoodPrice, the last fetchPrice result @ head"
+                : "PriceFeed.fetchPrice @ head",
             },
             {
               label: "1 − liquidation price ÷ ETH price",

@@ -12,7 +12,7 @@ import { surplusClaimableProv } from "@/lib/liquity-v1/event-provenance";
 import type { LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
-import { ownerKeptProv } from "@/lib/liquity-v1/position-provenance";
+import { ownerKeptProv, type OwnerFigure } from "@/lib/liquity-v1/position-provenance";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 
 /** Under half a cent of LUSD. */
@@ -26,15 +26,18 @@ export function liquityV1OwnerKept(o: {
   if (o.outcome) {
     const { lusdReceived: got, lusdRepaid: paid } = o.outcome;
     const kept = got - paid;
-    const net = kept > DUST && paid > DUST;
-    const shown = net ? kept : got;
-    return positionNodes(net ? "kept_net" : kept > DUST ? "kept_all" : "kept_none", {
-      kept: (
-        <Prov info={ownerKeptProv(fmtLusd(got), fmtLusd(paid), net)} value={fmtLusd(shown)}>
-          {fmtLusd(shown)}
-        </Prov>
-      ),
-    });
+    const figure = (what: OwnerFigure, v: number) => (
+      <Prov info={ownerKeptProv(what, fmtLusd(got), fmtLusd(paid))} value={fmtLusd(v)}>
+        {fmtLusd(v)}
+      </Prov>
+    );
+    // The fees are in the debt, so an owner can repay more than was minted.
+    if (kept < -DUST)
+      return positionNodes("kept_less", { repaid: figure("repaid", paid), extra: figure("extra", -kept) });
+    if (kept <= DUST) return positionNodes("kept_none", { kept: figure("received", got) });
+    return paid > DUST
+      ? positionNodes("kept_net", { kept: figure("kept", kept) })
+      : positionNodes("kept_all", { kept: figure("received", got) });
   }
   const { surplus } = o;
   if (o.endedBy !== "redemption" || !surplus?.claimed) return null;

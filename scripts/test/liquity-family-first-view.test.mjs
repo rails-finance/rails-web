@@ -202,6 +202,8 @@ test("a Liquity V1 Trove's tips say what its debt holds and how far ETH can fall
 test("an ended Liquity V1 Trove says what its owner kept or claimed", () => {
   has("v1Kept", "The owner kept 9,750.00 LUSD: what it received less what it repaid.");
   has("v1KeptAll", "The owner kept the 10,750.00 LUSD received over the Trove's life.");
+  has("v1KeptLess", "The owner repaid 2,100.00 LUSD over the Trove's life, 100.00 more than it received.");
+  has("v1KeptNone", "The owner received and repaid 2,000.00 LUSD over the Trove's life.");
   has("v1RedeemedClaimed", "5.2 ETH was left over, and the owner claimed it on 27 Jan 2026.");
   lacks("v1Redeemed", "left over");
 });
