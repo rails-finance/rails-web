@@ -1,14 +1,7 @@
-// The states llamalend-last-loan.test.mjs reads: the Explanation and the
-// export over composed rows. Run through tsx, because the components import
-// through `@/`.
-import * as React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-
-// The app's .tsx compiles to `React.createElement` under tsx.
-globalThis.React = React;
+// The states llamalend-last-loan.test.mjs reads: the latest loan and the export
+// over composed rows. Run through tsx, because the modules import through `@/`.
 const { llamalendLastLoan, llamalendLoans } = await import("@/lib/llamalend/event-figures");
 const { llamalendPositionToMarkdown } = await import("@/lib/llamalend/position-to-markdown");
-const { LlamalendPositionExplanation } = await import("@/components/protocol/llamalend/llamalend-position-explanation");
 
 const DAY = 86_400;
 const T0 = 1_750_000_000;
@@ -40,22 +33,12 @@ const self = (day) =>
     debtAfter: "0",
   });
 
-const chain = {
-  chainStale: false,
-  hasLoan: true,
-  collateral: 10,
-  debt: 1000,
-  converted: 0,
-  collateralSymbol: "WETH",
-  borrowedSymbol: "crvUSD",
-  borrowedIsCrvusd: true,
-};
-const read = (events, status, { whole = true, liquidationCount } = {}) => {
+const read = (events, status) => {
   const open = status === "open";
-  const lastLoan = whole ? llamalendLastLoan(events, open) : null;
-  const count =
-    liquidationCount ??
-    events.filter((e) => e.context.data.eventType === "liquidation" && e.context.data.role === "borrower").length;
+  const lastLoan = llamalendLastLoan(events, open);
+  const count = events.filter(
+    (e) => e.context.data.eventType === "liquidation" && e.context.data.role === "borrower",
+  ).length;
   const view = {
     status,
     collateralSymbol: "WETH",
@@ -69,21 +52,7 @@ const read = (events, status, { whole = true, liquidationCount } = {}) => {
     collateral: 0,
     debt: 0,
   };
-  const says = renderToStaticMarkup(
-    React.createElement(LlamalendPositionExplanation, {
-      chain: open ? chain : null,
-      closed: !open && whole ? { view, events } : null,
-      lastLoan,
-      liquidationCount: count,
-    }),
-  )
-    .replace(/<\/(p|li)>/g, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/•/g, " ")
-    .replace(/&#x27;/g, "'")
-    .replace(/\s+/g, " ");
   return {
-    says,
     lastLoan: lastLoan && {
       rows: lastLoan.rows.length,
       liquidations: lastLoan.liquidations.length,
@@ -125,8 +94,5 @@ process.stdout.write(
     undatedOne: read([borrow(0), undated(seize(10)), borrow(20)], "open"),
     undatedSeveral: read([borrow(0), part(5), undated(seize(10)), borrow(20), repay(30)], "closed"),
     undatedLatest: read([borrow(0), undated(part(5)), seize(10)], "liquidated"),
-    windowed: read([borrow(20)], "open", { whole: false, liquidationCount: 1 }),
-    // The liquidation is counted and its rows are not here.
-    missing: read([borrow(20), repay(30)], "liquidated", { liquidationCount: 1 }),
   }),
 );

@@ -6,8 +6,9 @@
 // closed position's figures, status and summary are its latest loan's
 // (lib/llamalend/life.ts), and an earlier loan's liquidations are the note's.
 
-import { Fragment, useMemo, type ReactNode } from "react";
-import { LlamalendOwnerOutcomeLine } from "@/components/protocol/llamalend/llamalend-loans-line";
+import { Fragment, useMemo, type ComponentProps, type ReactNode } from "react";
+import { Check, Hash } from "lucide-react";
+import { LlamalendOwnerOutcomeLine } from "@/components/protocol/llamalend/llamalend-owner-outcome";
 import {
   useLlamalendCardSlots,
   type LlamalendPositionView,
@@ -29,7 +30,9 @@ import {
   type FirstViewGlance,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
+import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
@@ -44,6 +47,7 @@ import { earlierTimes } from "@/lib/shared/latest-life";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { shortAddr } from "@/lib/shared/format-event";
 import { formatExact } from "@/lib/utils/format";
 
 // check:prov reads this.
@@ -185,6 +189,41 @@ function closedFigures(
   ];
 }
 
+/** The rows of the page's ⋯ menu (`FirstViewMenuRows`): the status is the
+ *  overview's, and the market's Controller, half of what names the position,
+ *  can be copied. */
+export function LlamalendHeadingMenuRows({
+  v,
+  events,
+  historyComplete,
+  ...rest
+}: Pick<LlamalendFirstViewProps, "v" | "events" | "historyComplete"> &
+  Pick<ComponentProps<typeof FirstViewMenuRows>, "noun" | "wallet" | "pagePath" | "identityText" | "name">) {
+  const [copied, copy] = useCopied();
+  const open = v.status === "open";
+  const { life } = useMemo(() => llamalendLifeOf(events, historyComplete, open), [events, historyComplete, open]);
+  const status = open
+    ? ({ key: "open", word: "Open", tone: "live" } as const)
+    : endedLiquidated(v, life)
+      ? ({ key: "liquidated", word: "Liquidated", tone: "danger" } as const)
+      : ({ key: "closed", word: "Closed", tone: "muted" } as const);
+  return (
+    <FirstViewMenuRows {...rest} id={null} status={status}>
+      <ToolsMenuItem
+        icon={copied === "controller" ? <Check size={16} /> : <Hash size={16} />}
+        title={copied === "controller" ? "Copied" : "Copy the market's Controller"}
+        subtitle={shortAddr(v.controller)}
+        onClick={() => copy("controller", v.controller)}
+      />
+    </FirstViewMenuRows>
+  );
+}
+
+/** Whether a closed position's latest loan was liquidated: its rows' word
+ *  where they end it, else the index's. */
+const endedLiquidated = (v: LlamalendPositionView, life: LlamalendLife | null): boolean =>
+  v.status !== "open" && (life?.to != null ? life.liquidations.length > 0 : v.status === "liquidated");
+
 export interface LlamalendFirstViewProps {
   /** The page's card view, its balances the live read's where it landed. */
   v: LlamalendPositionView;
@@ -210,7 +249,7 @@ export function LlamalendFirstView({
   menu,
 }: LlamalendFirstViewProps) {
   const chain = read && llamalendHasRisk(read) ? read : null;
-  const card = useLlamalendCardSlots({ v, surface: "detail", chain, chainPending, exports: null });
+  const card = useLlamalendCardSlots({ v, surface: "detail", chain, chainPending });
   const open = v.status === "open";
   const { life, before } = useMemo(
     () => llamalendLifeOf(events, historyComplete, open),
@@ -219,7 +258,7 @@ export function LlamalendFirstView({
   // A closed position whose rows do not end its loan tells its status and
   // date from the index alone.
   const told = open || life?.to != null ? life : null;
-  const liquidated = !open && (told ? told.liquidations.length > 0 : v.status === "liquidated");
+  const liquidated = endedLiquidated(v, life);
   // A row whose block has no time is stated without a date.
   const lastLiquidation = told?.liquidations.at(-1)?.at || null;
   const missing = historyComplete ? W.unended : W.unread;
@@ -245,7 +284,13 @@ export function LlamalendFirstView({
     endedSummary: ({ ended }) => {
       if (!told)
         return fillNodes(
-          ended == null ? W.ended.closedUndated : liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
+          ended == null
+            ? liquidated
+              ? W.ended.liquidatedUndated
+              : W.ended.closedUndated
+            : liquidated
+              ? W.ended.liquidatedUnread
+              : W.ended.closedUnread,
           { market: v.marketLabel, ended: ended ?? "—" },
           NAME,
         );
