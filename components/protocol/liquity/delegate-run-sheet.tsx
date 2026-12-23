@@ -20,7 +20,7 @@ import { troveWords } from "@/lib/liquity/event-templates";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 
 /** The Trove's chronologically previous event, by event id: the first
- *  member's accrual runs from the event before the run (TroveBody). */
+ *  member's accrual runs from the event before the run (position-page.tsx). */
 export const PreviousEventContext = createContext<((id: string) => BaseActivityEvent | undefined) | null>(null);
 
 /** One adjustment of the run, oldest first: its rate before and after, and

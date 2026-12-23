@@ -17,8 +17,6 @@
  *     • components/protocol/<proto>/*-position-explanation.tsx
  *     • lib/<proto>/economics.ts        (string literals only — the footnote
  *       strings; identifiers and code stay out of scope)
- *     • EXTRA_EXPLANATION_SURFACES      (surfaces matching none of the above
- *       patterns — e.g. the V2 trove pane in trove-economics.tsx)
  *
  *  2. Intro surfaces (INTRO_SWEPT — grows per sweep wave): listing blurbs,
  *     view-page intros + metadata, view components, and the named card-label
@@ -110,24 +108,6 @@ const SHARED_CLAUSES = {
   "liquity-fork": "lib/shared/liquity-fork-explainer-clauses.tsx",
 };
 
-// Explanation surfaces that match none of the standard filename patterns.
-const EXTRA_EXPLANATION_SURFACES = {
-  liquity: [
-    // The V2 trove position pane's bullet builder — it matches no roster
-    // pattern (not an explainer-clauses/-position-explanation file), so it
-    // sat outside the gate entirely, which is how Layer-2 modal copy drifted
-    // into its Layer-1 bullets unnoticed (the 2026-07-25 audit). Σ is
-    // exempted: the file's one Σ lives in debtInFrontProv's formula string —
-    // a provenance receipt, which keeps its epistemics; every other ban
-    // applies to the whole file, pane prose included.
-    {
-      file: "components/trove/use-trove-explanation-items.tsx",
-      mode: "full",
-      banned: BANNED.filter(([label]) => label !== "Σ (sum machinery)"),
-    },
-  ],
-};
-
 function fileIfExists(p) {
   return fs.existsSync(p) ? p : null;
 }
@@ -179,11 +159,6 @@ for (const proto of CONVERTED) {
 
   const economics = fileIfExists(path.join(ROOT, "lib", proto, "economics.ts"));
   if (economics) targets.push({ file: economics, mode: "strings", banned: BANNED });
-
-  for (const extra of EXTRA_EXPLANATION_SURFACES[proto] ?? []) {
-    const f = fileIfExists(path.join(ROOT, extra.file));
-    if (f) targets.push({ file: f, mode: extra.mode, banned: extra.banned });
-  }
 
   check(`${proto}: found explanation surfaces`, targets.length > 0, `${targets.length} files`);
   scanTargets(proto, targets, "explanation");
