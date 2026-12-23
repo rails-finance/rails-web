@@ -1851,6 +1851,17 @@ function ChainTruthTimelineBody({
             : { lo: row.folder.ordinalFirst, hi: row.folder.ordinalFirst + row.folder.count - 1, ...several };
       if (row.kind === "event")
         return { top, bottom, ids, place, find: () => document.getElementById(`event-${row.event.id}`) };
+      // One transaction drawn as one card: its row stands as its first event's.
+      if (row.kind === "run" && row.spec.asOneEvent) {
+        const lead = row.events[0];
+        return {
+          top,
+          bottom,
+          ids,
+          place: { ...placeOf(lead), ...numberSpan(row.events) },
+          find: () => document.getElementById(`event-${lead.id}`),
+        };
+      }
       const sel =
         row.kind === "run"
           ? `[data-flow-run="${CSS.escape(row.events[0].id)}"]`
@@ -2101,8 +2112,8 @@ function ChainTruthTimelineBody({
     return { n: Math.min(...ns), nLast: Math.max(...ns) };
   };
   const wrapRunRow = (row: TimelineRow & { kind: "run" }, node: ReactNode, marked = false): ReactNode => {
-    // Under day marks a run holding a day's last event is found by this, to
-    // open it (the rewind's top).
+    // A run holding a day's last event is found by this under day marks, to
+    // open it (the rewind's top), and a run beside a pane, to be its place.
     if (!row.spec.asOneEvent) {
       // A group's ⋮ hides its members' type (each member's row re-provides
       // its own). The group's newest moment stamps it as a row, so the
@@ -2110,7 +2121,7 @@ function ChainTruthTimelineBody({
       const grouped = (
         <div
           data-row-at={row.events[newestOf(row.events)].timestamp}
-          {...(dayMarks ? { "data-flow-run": row.events[0].id } : {})}
+          {...(dayMarks || pane ? { "data-flow-run": row.events[0].id } : {})}
         >
           {row.sealed ? (
             <WholeRunContext.Provider
@@ -2578,7 +2589,7 @@ function ChainTruthTimelineBody({
                             {/* The folder's newest moment (see `data-row-at`). */}
                             <div
                               data-row-at={row.folder.lastAt}
-                              data-flow-folder={dayMarks ? row.folder.responseId : undefined}
+                              data-flow-folder={dayMarks || pane ? row.folder.responseId : undefined}
                             >
                               <ServedFolderRow
                                 folder={row.folder}
