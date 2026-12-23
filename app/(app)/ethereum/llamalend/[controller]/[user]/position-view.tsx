@@ -22,7 +22,6 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { serverReadOf } from "@/lib/shared/server-head-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { llamalendExplorer } from "@/lib/llamalend/explorer";
@@ -51,7 +50,6 @@ import { LlamalendEventCard } from "@/components/protocol/llamalend/llamalend-ev
 import {
   LlamalendPositionCard,
   viewFromSummary,
-  viewFromChain,
   type LlamalendPositionView,
 } from "@/components/protocol/llamalend/llamalend-position-card";
 import { LlamalendPositionExplanation } from "@/components/protocol/llamalend/llamalend-position-explanation";
@@ -76,13 +74,13 @@ import {
   llamalendNextRowMap,
   llamalendPreviousStatedMap,
 } from "@/lib/llamalend/event-figures";
+import { llamalendLiveView } from "@/lib/llamalend/live-view";
 import { LlamalendLoansLine, LlamalendOwnerOutcomeLine } from "@/components/protocol/llamalend/llamalend-loans-line";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { llamalendOraclePriceProv } from "@/lib/llamalend/live-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { shownUsd } from "@/lib/shared/shown-usd";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
@@ -266,37 +264,16 @@ export default function LlamalendPositionView({
     };
   }, [controller, user]);
 
-  // Upgrade the card's state legs to the live user_state read when it landed —
-  // the same slots at one head, converted amount included. When the INDEX has
-  // no row (backend down / not yet caught up) but the chain read shows a live
-  // loan, the card renders from the chain alone — chain-state-first, with
-  // empty history metadata rather than a blank page.
-  const liveView = useMemo<LlamalendPositionView | null>(() => {
-    if (!view && chain && chain.hasLoan) return viewFromChain(chain);
-    if (!view || !chain || view.status !== "open" || !chain.hasLoan) return view;
-    return {
-      ...view,
-      collateral: chain.collateral ?? view.collateral,
-      collateralRaw: chain.collateralRaw ?? view.collateralRaw,
-      debt: chain.debt ?? view.debt,
-      debtRaw: chain.debtRaw ?? view.debtRaw,
-      converted: chain.converted,
-      convertedRaw: chain.convertedRaw,
-      inSoftLiq: chain.inSoftLiq,
-      healthFull: chain.healthFull,
-      healthFullRaw: chain.healthFullRaw,
-      liquidatable: chain.healthFull != null ? chain.healthFull < 0 : null,
-      convertedCrossCheckExact: chain.convertedCrossCheckExact,
-      priceOracle: chain.priceOracle ?? view.priceOracle,
-      stateBasis: "chain",
-      readBy: serverReadOf(chain),
-      collateralUsd:
-        chain.borrowedIsCrvusd && chain.priceOracle != null && chain.collateral != null
-          ? shownUsd(chain.collateral, chain.priceOracle)
-          : view.collateralUsd,
-      debtUsd: chain.borrowedIsCrvusd && chain.debt != null ? chain.debt : view.debtUsd,
-    };
-  }, [view, chain]);
+  // The card's view on the live read (lib/llamalend/live-view.ts).
+  const liveView = useMemo<LlamalendPositionView | null>(
+    () =>
+      llamalendLiveView(
+        view,
+        chain,
+        events.reduce((newest, e) => Math.max(newest, e.blockNumber), 0),
+      ),
+    [view, chain, events],
+  );
 
   const llamalendEvents = useMemo(() => events.filter(isLlamalendEvent), [events]);
   const previousStated = useMemo(() => llamalendPreviousStatedMap(llamalendEvents), [llamalendEvents]);

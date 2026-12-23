@@ -32,6 +32,9 @@ export interface FxPositionSummary {
   openedBy: string | null;
   status: FxPositionStatus;
   everLiquidated: boolean;
+  /** The served status calls the last loan liquidated; absent from a server
+   *  before it. */
+  lastLoanLiquidated?: boolean;
   liquidationCount: number;
   /** The settled lane — fx_position_chain (getPosition at the sweep's head block). */
   settled: {
@@ -43,8 +46,11 @@ export interface FxPositionSummary {
     debtsRaw: string | null;
     /** getPositionDebtRatio scaled to 0–1 (null pre-sweep). */
     debtRatio: number | null;
-    /** Head block the sweep read at. */
+    /** Head block the sweep read at, or the event's. */
     block: number | null;
+    /** The figures are the newest event's getPosition, later than the sweep
+     *  (lib/fx/latest-view.ts); absent on the sweep's. */
+    basis?: "event";
     /** colls × the pool oracle price (null when either side is missing). */
     collUsd: number | null;
   };
@@ -87,6 +93,9 @@ export interface RawFxPositionRow {
    *  that reached the position, less the calls that moved nothing (rails-server
    *  services/fx-liquidation-counts.ts). Absent from a server before it. */
   liquidation_count?: number;
+  /** Liquidated where the last loan holds a liquidation; null where nothing
+   *  has settled the position. Absent from a server before it. */
+  status?: "open" | "closed" | "liquidated" | null;
   /** Includes a pool-wide liquidation. */
   ever_liquidated: boolean;
   implied_debt: string;
@@ -138,6 +147,7 @@ export function toFxSummary(r: RawFxPositionRow): FxPositionSummary {
     openedBy: r.opened_by,
     status: statusOf(r),
     everLiquidated: r.ever_liquidated,
+    ...(r.status != null ? { lastLoanLiquidated: r.status === "liquidated" } : {}),
     liquidationCount,
     settled: {
       colls: settledColls,

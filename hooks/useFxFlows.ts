@@ -29,6 +29,7 @@ import {
   replayFx,
   type FxLive,
   type FxPriceFrom,
+  type FxReplayed,
 } from "@/lib/fx/flows";
 import {
   FX_COLL_KEY,
@@ -104,6 +105,8 @@ export function useFxFlows(p: FxFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: FxFlowsNoteFacts | null;
+  /** The replay's rows, null while it is out and where it stopped. */
+  replayed: FxReplayed[] | null;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -274,5 +277,5 @@ export function useFxFlows(p: FxFlowsInput): {
             ? "failed"
             : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed, read);
-  return { timeline: changed, read, focus, facts };
+  return { timeline: changed, read, focus, facts, replayed: replay?.replayed ?? null };
 }

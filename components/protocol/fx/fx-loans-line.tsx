@@ -15,16 +15,23 @@ function span(l: FxLoan): string {
   return `${sameYear ? formatDayMonth(l.openedAt) : formatDate(l.openedAt)} – ${formatDate(l.closedAt)}`;
 }
 
+/** What a liquidated loan's owner came out with; `on` names the loan. */
+export function FxOwnerOutcomeLine({ kept, on }: { kept: number; on: string }) {
+  return (
+    <p className="text-xs text-rb-500" data-fx-owner-outcome="">
+      For the owner: kept the {formatNumber(kept)} fxUSD borrowed on {on} and not repaid; the liquidation took the
+      collateral.
+    </p>
+  );
+}
+
 export function FxLoansLine({ loans }: { loans: FxLoan[] }) {
   if (loans.length === 0) return null;
   const last = loans[loans.length - 1];
   const kept = last.borrowed - last.repaid;
   const owner =
     last.ending === "liquidated" && kept > 0 ? (
-      <p className="text-xs text-rb-500" data-fx-owner-outcome="">
-        For the owner: kept the {formatNumber(kept)} fxUSD borrowed on {loans.length > 1 ? `loan ${last.number}` : "it"}{" "}
-        and not repaid; the liquidation took the collateral.
-      </p>
+      <FxOwnerOutcomeLine kept={kept} on={loans.length > 1 ? `loan ${last.number}` : "it"} />
     ) : null;
   if (loans.length < 2) return owner;
   return (
