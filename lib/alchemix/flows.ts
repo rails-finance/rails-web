@@ -34,6 +34,7 @@
 
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline, FlowUnsure } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { repayTakenRaw } from "@/lib/alchemix/repay-credit";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import type { BaseActivityEvent, AlchemixV3EventType } from "@/lib/shared/types/event-shape";
@@ -301,7 +302,7 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
           add(AX.burned, num(raw.amount));
           break;
         case "repay": {
-          outsideShares = num(raw.amount);
+          outsideShares = num(repayTakenRaw(raw));
           const credit = c.resolvedAtCapture?.debtCredit ?? null;
           if (credit == null)
             unstated.push({ side: "debt", why: "a repay's cleared debt was not resolved when its log was captured." });

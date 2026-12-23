@@ -38,6 +38,7 @@ import {
   readAlchemixTimeline,
 } from "@/lib/sources/api/alchemix-position-backend";
 import { isLineOnChain } from "@/lib/alchemix/lines";
+import { repaysAsRun } from "@/lib/alchemix/repay-credit";
 import type { ChainId } from "@/lib/shared/chains";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
@@ -128,7 +129,7 @@ export const loadAlchemistPositionTail = cache(
 
       return {
         position: positionRead.result.data,
-        events: timelineRead.result.data.events ?? [],
+        events: repaysAsRun(timelineRead.result.data.events ?? []),
         totalEvents: timelineRead.result.pagination?.total ?? null,
         hasMore: timelineRead.result.pagination?.hasMore === true,
         lineScopedNote: timelineRead.result.notes?.lineScopedEvents ?? null,

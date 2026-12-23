@@ -32,6 +32,7 @@
 // for any of them would attribute a movement the event does not state.
 
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
+import { repayTakenRaw } from "@/lib/alchemix/repay-credit";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { gasPrice } from "@/components/shared/event-price-row";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
@@ -121,7 +122,7 @@ function legTokens(leg: AlchemistEvent, mytSymbol: string): SpineTokenRow[] {
     case "repay":
       // The shares only. The debt this bought is a credit against the
       // position, not a token this wallet moved, so it has no flank.
-      return [{ symbol: mytSymbol, direction: "right", value: scaled(raw.amount), side: "collateral" }];
+      return [{ symbol: mytSymbol, direction: "right", value: scaled(repayTakenRaw(raw)), side: "collateral" }];
     default:
       return [];
   }
