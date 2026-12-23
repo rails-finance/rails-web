@@ -1324,13 +1324,22 @@ process.stdout.write(
       const { chain } = dlFixture("crossings");
       const behind = dlEnded("crossings");
       const at = (newest, c = chain) => dolomiteLiveView(behind, c, newest);
+      const trace = {
+        ...chain,
+        balances: chain.balances.map((b, i) => ({ ...b, parRaw: "0", weiRaw: i === 0 ? "1" : "0", wei: 0 })),
+      };
+      const liq = dlEnded("liquidated-closed", { status: "liquidated" });
       const none = { ...chain, balances: chain.balances.map((b) => ({ ...b, parRaw: "0", weiRaw: "0", wei: 0 })) };
       return {
         dlIndexBehind: dl(at(chain.blockNumber), chain),
+        // Its listed events end in the emptying; the core says it holds again.
+        dlRefilled: dl(dolomiteLiveView(liq, chain, chain.blockNumber), chain, dlFlowsOf(dlLiqRows)),
         dlIndexBehindSays: dlSay({
           holds: at(chain.blockNumber).status,
           olderRead: at(chain.blockNumber + 1).status,
           empty: at(0, none).status,
+          // The index's test is the stored par: a wei balance with none is nothing held.
+          noPar: at(0, trace).status,
           failed: at(0, { ...chain, chainStale: true }).status,
         }),
       };

@@ -140,15 +140,16 @@ function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number
   return { text, ended: lastEventAt, liquidated };
 }
 
+/** Whether a closed side leads with its assets' icons and no amount, having no
+ *  price for them: a sentence cannot say it. */
+export const headUnpriced = (card: PositionCardSlots, heads: readonly string[]): boolean =>
+  card.heads.some((h) => heads.includes(h.id) && h.list != null && h.state == null);
+
 export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamilySlotsProps): FirstViewSlots | null {
   const { words, chain } = p;
   const coll = chain?.totalCollateralUsd ?? null;
   const debt = chain?.totalDebtUsd ?? null;
   const closedHeads = p.closedHeadlines ?? (["peak-supplied", "peak-debt"] as const);
-  // A closed side whose assets have no price leads with their icons and no
-  // amount, which a sentence cannot say.
-  const unnamed =
-    p.peakUnpriced || p.card.heads.some((h) => closedHeads.includes(h.id) && h.list != null && h.state == null);
   const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
   return cardFirstViewSlots({
@@ -181,7 +182,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       const day = (at: number | undefined) => (at ? formatDate(at) : "—");
       return fillNodes(
         how?.text ??
-          (unnamed && bare
+          (p.peakUnpriced && bare
             ? bare
             : liquidated
               ? words.ended.liquidated
