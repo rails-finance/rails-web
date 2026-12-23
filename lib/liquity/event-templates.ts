@@ -14,7 +14,7 @@ import { FAQ_URLS } from "@/lib/shared/faq-urls";
 import { fmtMaxLtv, LIQUITY_FAMILY_TERMS } from "@/lib/liquity/ltv";
 import { liquityShutdownConcept } from "@/lib/shared/learn-more-content";
 import { eventProseEngine, fillWords } from "@/lib/shared/event-prose/engine";
-import type { EventTemplate as SharedTemplate, ModalData, ProseFile, Words } from "@/lib/shared/event-prose/types";
+import type { ModalData, ProseFile, Words } from "@/lib/shared/event-prose/types";
 import type { EchoKey } from "@/lib/liquity/event-prose";
 import raw from "@/content/liquity-v2/event-prose.yaml";
 
@@ -28,8 +28,6 @@ export type L5Key =
   | "liquidation"
   | "transfer"
   | "fallback";
-
-export type EventTemplate = SharedTemplate<L5Key>;
 
 /** The file's sections beyond the ones every family has. */
 interface LiquityProseFile extends ProseFile<L5Key> {
