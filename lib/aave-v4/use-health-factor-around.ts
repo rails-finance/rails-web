@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { healthFactorFromWad } from "@/lib/aave-family/health";
 
 /** One end of an event's health-factor read: the spoke's figure at the end of a
  *  block, as a WAD string, or null when the position held no debt there. */
@@ -108,7 +109,7 @@ export function useHealthFactorAround(
   return state;
 }
 
-export const hfOf = (wad: string | null): number | null => (wad == null ? null : Number(wad) / 1e18);
+export const hfOf = (wad: string | null): number | null => (wad == null ? null : healthFactorFromWad(BigInt(wad)));
 
 /** The position's premium at one end of the read, for a debt receipt: its risk
  *  premium and, where the reserve was found, its premium debt there. Undefined
