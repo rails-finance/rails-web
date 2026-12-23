@@ -101,6 +101,20 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       assert.match(src("app/(app)/ethereum/moonwell/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
       continue;
     }
+    // Dolomite's event route draws the account's page, which mounts the context.
+    if (/return DolomitePositionPage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/dolomite/[owner]/[accountNumber]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
+    // Lido Lend's event route draws the position's page, which mounts the context.
+    if (/return LidoLendPositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/lido-lend/[positionId]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
     // LlamaLend's event route draws the position's page, which mounts the context.
     if (/return LlamalendPositionPage\(/.test(s)) {
       assert.match(

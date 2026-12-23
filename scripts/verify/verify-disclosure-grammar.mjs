@@ -932,6 +932,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Dolomite",
     path: "/ethereum/dolomite/0xe6705fccaf951870ef24463c88a81f31610efba4/53264333596970428064010753932179380014364720754547549633613121572245119207273",
+    pane: true,
     id: "deposit:7a188131629ca1733dfe5b2068842a9ee5df52eca7b522f905352f42c96bf7f6:8:self",
     risk: ["Margin ratio", "Collateral can fall"],
     limits: ["Borrowing limit used", "Still borrowable"],

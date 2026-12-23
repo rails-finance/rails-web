@@ -23,7 +23,13 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
-import type { FirstViewFigure, FirstViewGlance, FirstViewSlots } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewGlance,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -105,15 +111,17 @@ function overviewCard(
  *  times 1 + health. */
 function glanceOf(chain: LlamalendChainResponse | null, borrowed: string): FirstViewGlance {
   const { collateral, converted, debt, priceOracle, healthFull } = chain ?? {};
-  const value =
-    collateral != null && converted != null && priceOracle != null ? collateral * priceOracle + converted : 0;
-  if (debt == null || !(value > 0)) return { label: W.glance, tip: W.glanceTip(borrowed), share: null, mark: null };
+  const blank = { label: W.glance, tip: W.glanceTip(borrowed), mark: null };
+  if (collateral == null || converted == null || debt == null) return { ...blank, ...GLANCE_NOT_READ };
+  // Collateral the AMM has wholly converted needs no price.
+  const value = collateral === 0 ? converted : priceOracle != null ? collateral * priceOracle + converted : null;
+  if (!value) return { ...blank, ...glanceShare(value, debt) };
   const share = debt / value;
   const mark = healthFull != null ? Math.min(1, Math.max(0, share * (1 + healthFull))) : null;
   return {
     label: W.glance,
     tip: mark != null ? W.glanceTipMark(borrowed) : W.glanceTip(borrowed),
-    share: Math.min(1, share),
+    ...glanceShare(value, debt),
     mark,
   };
 }

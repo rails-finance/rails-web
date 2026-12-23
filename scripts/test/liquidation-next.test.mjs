@@ -48,7 +48,7 @@ try {
         'export { MoonwellPositionExplanation } from "@/components/protocol/moonwell/moonwell-position-explanation";',
         'export { CompoundPositionExplanation } from "@/components/protocol/compound/compound-position-explanation";',
         'export { LiquityV1PositionNotice } from "@/components/protocol/liquity-v1/liquity-v1-position-notice";',
-        'export { DolomitePositionExplanation } from "@/components/protocol/dolomite/dolomite-position-explanation";',
+        'export { DolomiteAccountNotice } from "@/components/protocol/dolomite/dolomite-account-notice";',
         'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
         'export { AaveV4DeploymentProvider, BASE_AAVE_V4 } from "@/lib/aave-v4/deployment";',
         'export { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";',
@@ -499,30 +499,30 @@ const dolomite = (c) => ({
   chainStale: false,
 });
 
+const dolomiteNotice = (live) =>
+  h(panes.DolomiteAccountNotice, {
+    view: { status: "open", supplies: [], borrows: [] },
+    live,
+    actedByOther: false,
+  });
+
 test("908 dolomite: under its requirement, only approved liquidators act, at least the spread, half-or-all said once", () => {
-  const past = text(h(panes.DolomitePositionExplanation, { chain: dolomite(1.1) }));
-  // Dolomite's flat pane ran past eight before 908 (nine in this fixture);
-  // past the line the two bullets replace the drop and mechanics bullets.
-  const n = (c) => groupCounts(h(panes.DolomitePositionExplanation, { chain: dolomite(c) }))[""];
-  assert.equal(n(1.1), n(1.4));
+  const past = text(dolomiteNotice(dolomite(1.1)));
   assert.match(
     past,
-    /A liquidation repays half the debt at a health factor of 0\.95 or above where the market allows, otherwise all\./,
+    /They repay half the debt at a health factor of 0\.95 or above where the market allows, otherwise all of it\./,
   );
   assert.match(
     past,
-    /Only liquidators Dolomite has approved can liquidate the account, taking collateral worth the repayment plus at least 5%\./,
+    /Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus at least 5%\./,
   );
-  assert.doesNotMatch(past, /half or all|four balances/);
-  const under = text(h(panes.DolomitePositionExplanation, { chain: dolomite(1.4) }));
-  assert.doesNotMatch(under, /Only liquidators/);
-  assert.match(under, /A liquidation here repays half or all of the debt/);
+  assert.equal(text(dolomiteNotice(dolomite(1.4))), "");
 });
 
 test("908 dolomite: under the account's risk override the spread is exact", () => {
   const chain = { ...dolomite(1.05), override: { active: true, marginRatio: 0.11, liquidationSpread: 0.04 } };
-  const past = text(h(panes.DolomitePositionExplanation, { chain }));
-  assert.match(past, /can liquidate the account, taking collateral worth the repayment plus 4%\./);
+  const past = text(dolomiteNotice(chain));
+  assert.match(past, /taking collateral worth the repayment plus 4%\./);
   assert.doesNotMatch(past, /at least/);
 });
 

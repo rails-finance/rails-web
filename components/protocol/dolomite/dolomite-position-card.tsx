@@ -33,7 +33,6 @@ import type { ServerRead } from "@/lib/shared/server-head-read";
 import { ListingTag } from "@/components/shared/listing-tag";
 import {
   PositionCard,
-  type PositionCardExports,
   type PositionCardHead,
   type PositionCardOutcome,
   type PositionCardSlots,
@@ -58,7 +57,6 @@ import {
 } from "@/lib/dolomite/event-provenance";
 import type { DolomiteCardCaptions } from "@/lib/dolomite/economics";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
-import { dolomitePositionContent } from "@/lib/dolomite/position-content";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type {
   DolomitePositionSummary,
@@ -68,9 +66,8 @@ import type {
 import type { DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
 import { ExactSpan } from "@/components/shared/amount-text";
 import { RevealTip } from "@/components/shared/reveal-tip";
-import { accountLabelTip, accountNumberId, dolomiteNameParts } from "@/lib/dolomite/asset-catalog";
+import { accountNumberId, dolomiteNameParts } from "@/lib/dolomite/asset-catalog";
 import { splitDust, useDustLines } from "@/components/shared/dust-reserves";
-import { DolomiteMenuRows } from "@/components/protocol/dolomite/dolomite-menu-rows";
 import {
   DolomiteMarginRatio,
   dolomiteHasRisk,
@@ -215,45 +212,23 @@ function UsdFigure({ usd, info }: { usd: number; info: Provenance }) {
   );
 }
 
-/** An account's name that explains the account number on hover or tap, in
- *  the card header. The tip is a paragraph, so it wraps at a fixed width. */
-export function DolomiteAccountLabel({ text, accountNumber }: { text: string; accountNumber: string }) {
-  const tip = accountLabelTip(accountNumber);
-  return (
-    <RevealTip
-      tip={<span className="block w-72 whitespace-normal text-left font-normal normal-nums leading-snug">{tip}</span>}
-      label={`${text}: ${tip}`}
-      focusable
-      className="focus-ring rounded-sm"
-    >
-      <span className="tip-underline">{text}</span>
-    </RevealTip>
-  );
-}
-
 /** The account-grain identity on a listing: the owner's wallet. The position
- *  page names the owner in its wallet row above the card (ui-jobs 228), and
- *  both surfaces carry the account as the tag. */
+ *  page's heading names it. */
 function AccountIdentity({ v }: { v: DolomitePositionView }) {
   return <WalletPill wallet={v.owner} ensName={null} filterProtocol="dolomite" bookmark />;
 }
 
 export interface DolomitePositionCardProps {
   v: DolomitePositionView;
-  /** `detail` on the account page (receipts, panel, (i)); `listing` in a row. */
+  /** The position page's figures (`detail`) or a listing row. */
   surface: "detail" | "listing";
   /** The page's live core read. Its margin ratio is the third headline, and its
    *  liquidation line and drop are panel rows. */
   chain?: DolomiteChainResponse | null;
   /** The core read is still in flight: the margin ratio waits behind a pulsing bar. */
   chainPending?: boolean;
-  /** The card's Explanation section (narration describing the account NOW). */
-  explanation?: React.ReactNode;
   /** Detail-page captions (borrow rate), from the market-state read. */
   captions?: DolomiteCardCaptions;
-  /** The ⋮'s export shapes. `null`: the ⋮ holds the account's rows and the
-   *  provenance row alone. */
-  exports?: PositionCardExports | null;
   /** The page's Lifetime flows timeline and its read: a closed card's peak
    *  value per side (components/shared/closed-peak.tsx). */
   flows?: ClosedPeakFlows;
@@ -267,9 +242,7 @@ export function useDolomiteCardSlots({
   surface,
   chain,
   chainPending = false,
-  explanation,
   captions,
-  exports,
   flows,
 }: DolomitePositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
@@ -313,12 +286,10 @@ export function useDolomiteCardSlots({
     id: accountNumberId(v.accountNumber),
   });
   const borrowId = /^Borrow Position #(.+)$/.test(v.accountLabel) ? accountNumberId(v.accountNumber) : undefined;
-  // The account as the tag on both surfaces (ui-jobs 807): a borrow
-  // position's number, else the account's name. The position page explains
-  // the account number on hover or tap.
+  // The account as the tag (ui-jobs 807): a borrow position's number, else
+  // the account's name.
   const tagText = borrowId ? listingTagId(borrowId) : wlfi ? "WLFI" : v.accountLabel;
-  const tagNode = detail ? <DolomiteAccountLabel text={tagText} accountNumber={v.accountNumber} /> : tagText;
-  const tag = borrowId ? <ListingTag id={tagNode} /> : <ListingTag market={tagNode} />;
+  const tag = borrowId ? <ListingTag id={tagText} /> : <ListingTag market={tagText} />;
   const common = { status, identity: detail ? undefined : <AccountIdentity v={v} />, tag, counters, name };
 
   // Closed / liquidated: every par is back at zero, so each side states the
@@ -469,25 +440,9 @@ export function useDolomiteCardSlots({
     ...common,
     heads,
     surface: "detail" as const,
-    explainer: { body: explanation ?? null },
-    learnMore:
-      v.status === "open"
-        ? dolomitePositionContent({ status: v.status, hasDebt: v.borrows.length > 0 })
-        : dolomitePositionContent({
-            status: v.status,
-            peaksInTokens: [...v.peakSupplies, ...v.peakBorrows].every((r) => r.tokens),
-            liquidations: v.liquidations,
-            liquidationCount: v.liquidationCount,
-          }),
-    menu: {
-      leading: () => (
-        <DolomiteMenuRows
-          accountNumber={v.accountNumber}
-          pagePath={`/ethereum/dolomite/${v.owner}/${v.accountNumber}`}
-        />
-      ),
-      exports: exports ?? undefined,
-    },
+    explainer: { body: null },
+    learnMore: undefined,
+    menu: null,
   };
   if (outcome)
     return {
@@ -528,7 +483,7 @@ export function useDolomiteCardSlots({
                   </Prov>
                 ),
                 tip: rate.avg
-                  ? "The borrow rates of the markets this account owes in, averaged and weighted by each debt's oracle value. Each is read from the Dolomite core and annualised."
+                  ? `The borrow rates of the markets this account owes in, averaged and weighted by each debt's oracle value: ${borrowRatesWords(v)}. Each is read from the Dolomite core and annualised.`
                   : `The current borrow rate on the ${rate.symbol} market, read from the Dolomite core and annualised.`,
               },
             ]
@@ -584,6 +539,15 @@ function marketBreakdown(
 export function DolomitePositionCard(props: DolomitePositionCardProps) {
   return <PositionCard slots={useDolomiteCardSlots(props)} />;
 }
+
+/** Each borrowed market's rate, "USDC 5.10%, USD1 3.20%". */
+const borrowRatesWords = (v: DolomitePositionView): string =>
+  v.borrows
+    .flatMap((r) => {
+      const pct = v.ratesByMarket?.[String(r.marketId)]?.borrowAprPct;
+      return pct != null ? [`${r.symbol} ${pct.toFixed(2)}%`] : [];
+    })
+    .join(", ");
 
 /** Why the transaction count and the event count differ. The index counts
  *  the account's transactions with its liquidations left out (each is the

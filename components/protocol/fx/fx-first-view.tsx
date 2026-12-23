@@ -24,7 +24,13 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
-import type { FirstViewFigure, FirstViewGlance, FirstViewSlots } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewGlance,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -144,8 +150,17 @@ function overviewCard(
 /** Both sides at the anchor price, as the LTV is; the mark is the debt that
  *  reaches the liquidation line, which the pool judges at the min price. */
 function glanceOf(v: FxPositionView, reads: FxCardReads): FirstViewGlance {
-  const share = v.settled.debtRatio;
-  if (share == null || !(share > 0)) return { label: W.glance, tip: W.glanceTip, share: null, mark: null };
+  const { colls, debts, debtRatio: share } = v.settled;
+  if (share == null || !(share > 0))
+    return {
+      label: W.glance,
+      tip: W.glanceTip,
+      // Collateral and a debt with no ratio: the price read failed, or landed without one.
+      ...(colls == null || debts == null || (colls > 0 && debts > 0 && !reads.prices.value)
+        ? GLANCE_NOT_READ
+        : glanceShare(colls > 0 ? null : 0, debts)),
+      mark: null,
+    };
   const lines = linesOf(v, reads);
   const mark = lines ? Math.min(1, (lines.liquidate.line * lines.px.min) / lines.px.anchor) : null;
   return { label: W.glance, tip: mark != null ? W.glanceTipMark : W.glanceTip, share: Math.min(1, share), mark };

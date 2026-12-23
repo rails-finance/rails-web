@@ -12,6 +12,7 @@
 // SERVER-ONLY: the index and the series read use the bearer token.
 
 import { loadVaultIndex } from "@/lib/vaults/index-read";
+import { indexGapLines } from "@/lib/vaults/index-gap-words";
 import { chainName, vaultIndexHref } from "@/lib/vaults/index-rosters";
 import { VAULT_FAMILIES } from "@/lib/vaults/families";
 import { vaultDisplayName, type VaultSummary } from "@/lib/vaults/summary";
@@ -52,6 +53,10 @@ export interface AssetDoorRead {
   cards: AssetCard[];
   /** Vaults hidden by default that hold something. */
   hiddenCount: number;
+  /** What the index is missing, as lines; none when it answered whole. */
+  gapLines: string[];
+  /** A roster is unread: vaults may be missing, so no count is stated. */
+  partial: boolean;
 }
 
 const held = (v: VaultSummary) => (v.totalAssets?.value ?? 0) - (v.lostAssets?.value ?? 0);
@@ -72,7 +77,8 @@ function withdrawalsText(v: VaultSummary): AssetCard["withdrawals"] {
 }
 
 export async function readAssetDoor(symbol: string): Promise<AssetDoorRead> {
-  const { vaults } = await loadVaultIndex();
+  const index = await loadVaultIndex();
+  const { vaults } = index;
   const mine = vaults.filter((v) => v.asset.named && v.asset.symbol.toLowerCase() === symbol.toLowerCase());
   const funded = mine.filter((v) => held(v) > 0).sort((a, b) => held(b) - held(a));
   const shown = funded.filter((v) => !hiddenByDefault(v));
@@ -116,5 +122,7 @@ export async function readAssetDoor(symbol: string): Promise<AssetDoorRead> {
     symbol: mine[0]?.asset.symbol ?? symbol,
     cards,
     hiddenCount: funded.length - shown.length,
+    gapLines: indexGapLines(index.gaps, "vaults"),
+    partial: index.gaps.rosters.length > 0,
   };
 }

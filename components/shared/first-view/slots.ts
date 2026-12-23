@@ -54,12 +54,34 @@ export interface FirstViewHeading {
 export interface FirstViewGlance {
   label: string;
   tip?: string;
-  /** The second side as a share of the first, 0 to 1; `null` dims the
-   *  track and draws no bar. */
+  /** The second side as a share of the first, 0 to 1; `null` draws the track
+   *  with no bar on it, since a first side alone reads as no debt. */
   share: number | null;
+  /** The share waits on a read: a placeholder on each side's track.
+   *  `firstViewFromCard` sets it while the card has a figure still waiting. */
+  pending?: boolean;
+  /** Why there is no share, as `PositionCardHead.unavailable`: `true` reads
+   *  "price unavailable" under the empty track. */
+  unavailable?: true | string;
   /** The mark's place on the track, 0 to 1; `null` draws none. */
   mark: number | null;
 }
+
+/** The glance's share from its two sides' values, `null` for a side whose
+ *  total leaves an asset with no price out. With nothing owed the first side
+ *  is whole whatever it is worth; with nothing held there is no share. */
+export function glanceShare(held: number | null, owed: number | null): Pick<FirstViewGlance, "share" | "unavailable"> {
+  if (held === 0) return { share: null };
+  if (owed === 0) return { share: 0 };
+  if (held == null || owed == null) return { share: null, unavailable: true };
+  return { share: Math.min(1, Math.max(0, owed / held)) };
+}
+
+/** What a figure says where the read it needs ended with no answer. */
+export const NOT_READ = "not read";
+
+/** The glance where the live read its sides come from ended with no answer. */
+export const GLANCE_NOT_READ: Pick<FirstViewGlance, "share" | "unavailable"> = { share: null, unavailable: NOT_READ };
 
 /** A closed position's outcome, in the glance's place (Miles, 17 Dec 2026):
  *  how it ended, large, and the day under it. The tone is the position
@@ -93,6 +115,9 @@ export interface FirstViewHeadline {
   /** The amount waits on a read: a placeholder bar stands in its place
    *  until the read ends (the card's `PositionCardHead.pending`). */
   pending?: boolean;
+  /** The read ended without it: `value` says why, and the summary takes
+   *  `said` alone. */
+  unavailable?: true;
   /** A small line under the amount: a closed side's other assets. */
   below?: ReactNode;
   /** The assets behind the amount, opened by a press on it. */
@@ -144,6 +169,9 @@ export interface FirstViewFigure {
   /** The value waits on a read: a placeholder bar until the read ends, and
    *  the summary leaves it out. */
   pending?: boolean;
+  /** The read ended without it: `value` says why, and the summary takes
+   *  `said` alone. */
+  unavailable?: true;
 }
 
 /** One fact of a position's history, for the summary. */
@@ -231,8 +259,12 @@ const shown = (v: ReactNode | null, unavailable?: true | string): ReactNode =>
   unavailable ? unavailableWords(unavailable) : (v ?? "—");
 
 /** A head or row still waiting on its read carries the wait over: the
- *  shell draws the card's bar for it, and "—" only once the read ends. */
-const waits = (x: { pending?: boolean }): { pending?: true } => (x.pending ? { pending: true } : {});
+ *  shell draws the card's bar for it, and "—" only once the read ends. One
+ *  whose read ended without it says why (`unavailable`). */
+const waits = (x: { pending?: boolean; unavailable?: true | string }): { pending?: true; unavailable?: true } => ({
+  ...(x.pending ? { pending: true as const } : {}),
+  ...(x.unavailable ? { unavailable: true as const } : {}),
+});
 
 /** A headline's assets part, where the side holds two or more assets or
  *  rows of the card belong to it; none while its figure waits on a read or
@@ -295,8 +327,10 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
     ? figureIds.flatMap((id) => pool.filter((p) => p.id === id).map((p) => p.figure))
     : pool.map((p) => p.figure);
   const { extra: _extra, ...counters } = card.counters ?? {};
+  const reading = card.heads.some((h) => h.pending) || (card.panel ?? []).flat().some((r) => r.pending);
   return {
     ...own,
+    ...(own.glance?.unavailable && reading ? { glance: { ...own.glance, unavailable: undefined, pending: true } } : {}),
     heading: { name: card.name, ...heading, status: card.status },
     headlines: lead.map((h) => ({
       hook: h.id,
