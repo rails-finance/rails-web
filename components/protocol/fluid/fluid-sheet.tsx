@@ -13,7 +13,7 @@
 // event's move, the total. Risk: the position ratio (the debt over the
 // collateral at the vault oracle's price at this block) and how far that
 // price can fall before the ratio reaches the liquidation threshold. Limits:
-// what the position can still borrow and the borrow rate. The breakdown holds
+// what the position can still borrow. The breakdown holds
 // the vault's collateral factor, liquidation threshold and liquidation
 // penalty. Each Risk and Limits value swaps to its change since the previous
 // event on the page.
@@ -151,7 +151,6 @@ const WORDS = {
   fall: "Collateral can fall",
   fall_caption: (debt: string) => `Before liquidation, with the collateral priced in ${debt}.`,
   borrowable: "Still borrowable",
-  rate: "Borrow rate",
   factor: "Collateral factor",
   threshold: "Liquidation threshold",
   penalty: "Liquidation penalty",
@@ -187,7 +186,6 @@ const TIPS = {
     `How far the ${col} price in ${debt} can fall before the debt to collateral ratio reaches the vault's liquidation threshold: one less the ratio over the threshold.`,
   borrowable: (debt: string) =>
     `What the position could still borrow, in ${debt}: the collateral's value at this block's oracle price times the vault's collateral factor, less the debt.`,
-  rate: "The vault's yearly borrow rate at this event's block, which floats with how much of the vault is borrowed.",
   factor:
     "The share of the collateral's value the vault lends against, from the vault's configuration as the page reads it at the latest block.",
   threshold:
@@ -592,9 +590,6 @@ export function fluidSheet({
           }
         : null,
   };
-  // The borrow rate at the event's block is on no row the page reads.
-  const rateStat: SheetStat = { key: "borrow-rate", label: WORDS.rate, tip: TIPS.rate, value: { none: WORDS.unread } };
-
   const atBlockPenalty = ctx.oraclePriceAtBlock?.liquidationPenaltyPct;
   const breakdown: SheetStat[] = [
     {
@@ -637,7 +632,7 @@ export function fluidSheet({
     sides: [col, debt],
     panels: [
       { panel: "risk", rows: [ratioStat, fallStat], caption: fall != null ? WORDS.fall_caption(debtSym) : undefined },
-      { panel: "limits", rows: [borrowStat, rateStat], breakdown },
+      { panel: "limits", rows: [borrowStat], breakdown },
     ],
   };
 }
