@@ -33,25 +33,46 @@ const HUBS_AND_SPOKES = (
 
 const SORT = "The listing sorts by recent activity, debt, supply or health factor.";
 
-function listing(extra?: ReactNode): InfoView {
+/** The Base listing draws cards, the Ethereum one a table. */
+function listing(rows: "table" | "cards", extra?: ReactNode): InfoView {
   return {
     heading: "Listing",
     section: "positions",
     body: (
       <>
         <ul className={UL}>
-          <li>
-            Each card shows one wallet's position on one spoke, with its collateral, its debt, its health factor and the
-            hubs it uses.
-          </li>
-          <li>
-            A position with no debt shows what it supplied. A position whose health factor is below 1.0 is marked
-            liquidatable, which means anyone may repay part of its debt and take collateral at a bonus.
-          </li>
-          <li>
-            A closed position shows the largest balances Rails recorded in its history and how it ended, either Closed
-            or Liquidated.
-          </li>
+          {rows === "table" ? (
+            <>
+              <li>
+                Each row shows one wallet&apos;s position on one spoke, with what it supplied, its debt and its status.
+                Dollar values use the oracle price last stored for each asset.
+              </li>
+              <li>
+                The health factor and the hubs a position uses are on its position page. A position whose health factor
+                is below 1.0 is liquidatable, which means anyone may repay part of its debt and take collateral at a
+                bonus; the Liquidatable filter finds these.
+              </li>
+              <li>
+                A position that has ended is Closed or Liquidated. The largest balances Rails recorded for it are on its
+                position page.
+              </li>
+            </>
+          ) : (
+            <>
+              <li>
+                Each card shows one wallet&apos;s position on one spoke, with its collateral, its debt, its health
+                factor and the hubs it uses.
+              </li>
+              <li>
+                A position with no debt shows what it supplied. A position whose health factor is below 1.0 is marked
+                liquidatable, which means anyone may repay part of its debt and take collateral at a bonus.
+              </li>
+              <li>
+                A closed position shows the largest balances Rails recorded in its history and how it ended, either
+                Closed or Liquidated.
+              </li>
+            </>
+          )}
           <li>Open positions show by default. Searching a wallet shows positions of every status.</li>
         </ul>
         {extra}
@@ -114,6 +135,7 @@ export function AaveV4InfoPage({ deployment }: { deployment: "ethereum" | "base"
         search={`You can search by wallet address. The listing filters by status, liquidatable, liquidated before (positions that were liquidated at least once), supplying and borrowing (positions holding a chosen asset), debt size (the position's debt in dollars), supply size (its supplied value in dollars), number of transactions, and hiding dust, which removes positions with tiny leftover balances. ${SORT}`}
         views={[
           listing(
+            "cards",
             <BaseLendingCoverageNote
               route="/api/aave-v4-base/coverage"
               unreadListed={false}
@@ -188,7 +210,7 @@ export function AaveV4InfoPage({ deployment }: { deployment: "ethereum" | "base"
       ]}
       search={`You can search by wallet address or by ENS name, a readable wallet name such as name.eth. The listing filters by status, liquidatable, liquidated before (positions that were liquidated at least once), hub, spoke, supplying and borrowing (positions holding a chosen asset), debt size (the position's debt in dollars), supply size (its supplied value in dollars), number of transactions, and hiding dust, which removes positions with tiny leftover balances. ${SORT}`}
       views={[
-        listing(),
+        listing("table"),
         POSITION_PAGE,
         {
           heading: "Spokes",

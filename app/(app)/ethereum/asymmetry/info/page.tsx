@@ -85,8 +85,8 @@ const views: readonly [InfoView, ...InfoView[]] = [
       <ul className={UL}>
         <li>Each row is one Trove.</li>
         <li>
-          A row shows the Trove&apos;s collateral, its USDaf debt, its LTV, its dollar value, its interest rate and its
-          status.
+          A row shows the Trove&apos;s collateral, its USDaf debt and the dollar value of each, with the collateral at
+          its last stored price, then its interest rate and its status. The LTV is on the Trove&apos;s page.
         </li>
         <li>
           The owner sets the interest rate, or the delegate sets it when the owner has delegated it. A status is Open,

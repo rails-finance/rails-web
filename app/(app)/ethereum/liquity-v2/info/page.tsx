@@ -159,10 +159,10 @@ const views: readonly [InfoView, ...InfoView[]] = [
     body: (
       <ul className={UL}>
         <li>
-          Each card shows one Trove with its collateral, debt, interest rate and LTV. The card also shows the
-          liquidation price, the collateral price at which the Trove would be liquidated.
+          Each row shows one Trove with its collateral, debt, interest rate and status. The LTV, the liquidation price
+          (the collateral price at which the Trove would be liquidated) and the manager of a Trove in a batch are on the
+          Trove&apos;s page.
         </li>
-        <li>A Trove in a batch shows the manager&apos;s name where Rails knows it.</li>
         <li>
           A dormant Trove is still open, and the listing marks it Dormant. The listing without a search shows the Open
           and Dormant Troves, and a search shows Troves of every status.

@@ -135,7 +135,10 @@ const views: readonly [InfoView, ...InfoView[]] = [
     body: (
       <ul className={UL}>
         <li>Each row is one wallet&apos;s full history in the protocol, open or closed.</li>
-        <li>A row shows what the wallet supplied, what it borrowed across every market, and where it stands now.</li>
+        <li>
+          A row shows what the wallet supplied, what it borrowed across every market, and where it stands now. Dollar
+          values are from the listing&apos;s last refresh.
+        </li>
         <li>
           A closed wallet that was liquidated is marked Liquidated. An open wallet that was liquidated stays open, and
           the row shows how many liquidations it has had.
