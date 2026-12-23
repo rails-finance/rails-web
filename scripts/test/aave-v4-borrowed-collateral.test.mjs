@@ -174,6 +174,10 @@ test("one collateral owed beside another debt: no price, no drop, and the card s
     /Liquidation price:\*\* none for the whole position — some of the collateral is also borrowed/,
   );
   assert.doesNotMatch(markdown(c), /Liquidation buffer|drop reaches/);
+  // The asset's price with both sides moving: 10 × LT × p = 2 × p + 4,000.
+  const [weth] = c.assetLiqPrices;
+  near(weth.liqPrice, 4000 / (10 * LT.WETH - 2));
+  assert.match(markdown(c), /### Collateral liquidation prices\n- \*\*WETH:\*\* \$/);
 });
 
 test("one token on both sides: only interest moves it", () => {
@@ -181,6 +185,7 @@ test("one token on both sides: only interest moves it", () => {
   assert.deepEqual(P.liquidationBuffer(c).sameAsset, { symbol: "WETH" });
   assert.match(card(c), /on both sides: only interest moves it/);
   assert.match(markdown(c), /Liquidation price:\*\* none — collateral and debt are both WETH/);
+  assert.doesNotMatch(markdown(c), /Collateral liquidation prices/);
 });
 
 test("a supply that backs no borrowing may be owed: the collateral's price stands", () => {

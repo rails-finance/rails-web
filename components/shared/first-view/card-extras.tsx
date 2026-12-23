@@ -217,6 +217,10 @@ export function liquidationNote(
     everLiquidated: boolean;
     liquidationCount: number;
     liquidations?: readonly { at: number }[];
+    /** Whether the outcome reads Liquidated. Given, a closed position whose
+     *  lives are not known has its liquidations told here where the outcome
+     *  does not tell them. */
+    outcomeLiquidated?: boolean;
   },
   life: { from: number } | null,
   words: {
@@ -234,7 +238,7 @@ export function liquidationNote(
     return p.owes ? words.liquidatedOn(formatDate(last)) : words.endedBorrowing(formatDate(last));
   }
   // Closed: a liquidation inside the last life is the outcome's.
-  if (!life) return null;
+  if (!life) return p.outcomeLiquidated === false ? words.liquidatedTimes(Math.max(1, p.liquidationCount)) : null;
   const earlier = dates.filter((at) => at < life.from).at(-1);
   return earlier != null ? words.liquidatedBefore(formatDate(earlier)) : null;
 }
