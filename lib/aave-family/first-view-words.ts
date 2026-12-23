@@ -20,6 +20,8 @@ export interface AaveFamilyFirstViewWords {
   glanceLimit?: string;
   /** An account none of whose supplies back borrowing, `{supplied}` standing
    *  for its value. */
+  /** An open debt with nothing behind it. */
+  noCollateral?: string;
   suppliedOnly: string;
   outcome: string;
   /** A closed account's summary, `{name}` standing for a value
@@ -86,6 +88,7 @@ export function aaveFamilyFirstViewWords(
     glanceTip: (lt) =>
       lt ? `${glance} The orange mark is the ${lt} liquidation threshold: a health factor of 1.` : glance,
     glanceLimit: AAVE_FAMILY_LIMIT,
+    noCollateral: `This account on ${protocol} has no collateral left, and {debt} of debt remains.`,
     suppliedOnly: `This account on ${protocol} supplies {supplied}, which backs no borrowing.`,
     outcome: "Outcome",
     ended: {

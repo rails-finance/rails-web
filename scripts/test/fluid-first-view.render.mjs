@@ -148,11 +148,14 @@ const SHARES = {
   },
 };
 const { fluidRoomProv } = await import("@/lib/fluid/live-provenance");
+const { FLUID_FIRST_VIEW } = await import("@/lib/fluid/first-view-words");
+const { fluidRoom } = await import("@/lib/fluid/room");
 const liveOf = (name) => fixture(name).live;
 const life = (name, open = false) => fluidLifeOf(events(name), true, open);
 
 process.stdout.write(
   JSON.stringify({
+    marketTip: FLUID_FIRST_VIEW.marketTip("ETH / GHO"),
     roomFormula: fluidRoomProv("WBTC", "USDC", "0x" + "b".repeat(40)).formula,
     open: draw("liquidated-open"),
     never: draw("open-interest"),
@@ -178,6 +181,16 @@ process.stdout.write(
           : e,
       ),
     }),
+    // The oracle's price for a borrow, a tenth under its price for a liquidation.
+    twoPrices: draw("liquidated-open", {
+      c: { chain: { oraclePriceDebtPerCol: liveOf("liquidated-open").price * 0.9 } },
+    }),
+    noBorrowPrice: draw("liquidated-open", { c: { chain: { oraclePriceDebtPerCol: null } } }),
+    rooms: (() => {
+      const { coll, debt, price } = liveOf("liquidated-open");
+      const at = (p) => fluidRoom({ supply: coll, borrow: debt, collateralFactor: 0.87, oraclePriceDebtPerCol: p });
+      return { debt, coll, price, low: at(price * 0.9), none: at(null), past: at(1e-12) };
+    })(),
     noLiqPrice: draw("liquidated-open", { c: { chain: { liqPriceDebtPerCol: null } } }),
     noPrice: draw("liquidated-open", {
       c: {

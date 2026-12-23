@@ -239,7 +239,8 @@ export default function FluidPositionView({
     () =>
       chain && !chain.chainStale
         ? {
-            price: chain.oraclePriceDebtPerCol,
+            // The price the stored rows carry too (getExchangeRateLiquidate).
+            price: chain.oraclePriceLiquidateDebtPerCol,
             coll: Number(chain.supplyExact),
             debt: Number(chain.borrowExact),
             supplyApr: chain.supplyRatePct != null ? chain.supplyRatePct / 100 : null,
@@ -300,22 +301,22 @@ export default function FluidPositionView({
       !chain.chainStale &&
       !chain.isSmartCol &&
       !chain.isSmartDebt &&
-      chain.oraclePriceDebtPerCol != null &&
-      chain.oraclePriceDebtPerCol > 0
-        ? chain.oraclePriceDebtPerCol
+      chain.oraclePriceLiquidateDebtPerCol != null &&
+      chain.oraclePriceLiquidateDebtPerCol > 0
+        ? chain.oraclePriceLiquidateDebtPerCol
         : undefined;
     const priceInfo: Provenance | undefined =
       debtPerCol != null && chain
         ? {
             kind: "chain",
             pclass: "oracle",
-            summary: `${supply} priced in ${borrow}. What the vault's oracle reports at this block.`,
+            summary: `${supply} priced in ${borrow}. The price the vault's oracle gives liquidations at this block, which the position's ratio divides by.`,
             contract: { name: "Fluid oracle", address: chain.oracle },
             via: `VaultResolver.positionByNftId(${chain.nftId}) at block ${chain.blockNumber}`,
             source: { block: chain.blockNumber },
             verify: { kind: "recompute", text: `Call VaultResolver.positionByNftId(${chain.nftId}) yourself` },
             scaling: {
-              raw: chain.oraclePriceOperateRaw,
+              raw: chain.oraclePriceLiquidateRaw,
               from: "call",
               places: 27 + chain.borrowDecimals - chain.supplyDecimals,
               why: `The oracle states a fixed-point price scaled by 10^27, adjusted for ${supply}'s ${chain.supplyDecimals} decimals and ${borrow}'s ${chain.borrowDecimals} decimals`,

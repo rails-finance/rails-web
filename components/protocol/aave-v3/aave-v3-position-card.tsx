@@ -72,7 +72,7 @@ import {
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
-import { noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
+import { noCollateralLeft, noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
   AaveV3CardDeploymentProvider,
   useAaveV3CardDeployment,
@@ -715,6 +715,9 @@ export function useAaveV3CardSlots({
   // An account none of whose supplies back borrowing heads them "Supplied",
   // with the not-collateral tip, and draws no stat row for them (ui-jobs 806).
   const othersHead = collSupplies.length === 0 && otherSupplies.length > 0;
+  // The live read finds a debt and no collateral: its head says None, since
+  // the index's balances can trail the read.
+  const bare = hfRead && noCollateralLeft(chain);
   const heads = [
     othersHead
       ? {
@@ -730,26 +733,35 @@ export function useAaveV3CardSlots({
           ),
           labelTip: detail ? NOT_COLLATERAL_TIP : undefined,
         }
-      : sideHead(
-          "collateral",
-          CARD_VOCAB.collateral,
-          collSupplies,
-          suppliesSplit.shown,
-          collUsd,
-          collPending,
-          "Collateral",
-          "supply",
-        ),
+      : bare
+        ? {
+            id: "collateral",
+            label: CARD_VOCAB.collateral,
+            labelTip: detail ? sideTip("supply") : undefined,
+            tier: "amount" as const,
+            value: "None",
+          }
+        : sideHead(
+            "collateral",
+            CARD_VOCAB.collateral,
+            collSupplies,
+            suppliesSplit.shown,
+            collUsd,
+            collPending,
+            "Collateral",
+            "supply",
+          ),
     sideHead("debt", CARD_VOCAB.debt, v.borrows, borrowsSplit.shown, debtUsd, debtPending, "Borrowed", "debt"),
     ...(hfHead ? [hfHead] : []),
   ];
 
   // No Borrowing or Supply only tag (270): the figures say which it is. A
-  // health factor below 1 is the one live state the tag names.
+  // health factor below 1, with collateral to take, is the one live state the
+  // tag names.
   const status: PositionCardStatus | null =
     v.status === "unread"
       ? { word: "Not loaded", tone: "muted" }
-      : hfRead && v.borrows.length > 0 && v.healthFactor != null && v.healthFactor < 1
+      : hfRead && v.borrows.length > 0 && v.healthFactor != null && v.healthFactor < 1 && !bare
         ? { word: "Liquidatable", tone: "caution" }
         : null;
 
@@ -883,7 +895,7 @@ export function useAaveV3CardSlots({
       : chain.pool
     : null;
   const roomRow: PositionPanelRow | null =
-    chain && chainPool && chain.totalDebtUsd > 0 && chain.totalCollateralUsd > 0
+    chain && chainPool && chain.totalDebtUsd > 0 && (chain.totalCollateralUsd > 0 || bare)
       ? {
           id: "borrow-room",
           label: "Room to borrow",
@@ -1042,7 +1054,8 @@ export function useAaveV3CardSlots({
   // that the one reserve that passes it whatever its price; until the
   // collateral split lands, every supply is taken for collateral. Once the
   // reads settle, a liquidation row the read leaves empty keeps its cell with
-  // words in it, so the row does not vanish: "liquidatable now" at a health
+  // words in it, so the row does not vanish: "no collateral left" where the
+  // debt has nothing behind it, "liquidatable now" at any other health
   // factor under 1 (Aave liquidates below 1; at 1 the position is at the
   // line), "no liquidation price" at 100 or over, "health factor
   // unavailable" when the Pool read is missing. A Pool read of no debt
@@ -1060,7 +1073,7 @@ export function useAaveV3CardSlots({
   const hfNow = hfRead ? v.healthFactor : null;
   const liqSettled = (id: string, label: string): PositionPanelRow =>
     pastLiquidationLine(hfNow)
-      ? { id, label, value: "liquidatable now" }
+      ? { id, label, value: noFigureWords(hfNow, liq, notCollateral ?? null, bare) }
       : { id, label, value: null, unavailable: noFigureWords(hfNow, liq, notCollateral ?? null) };
   const heldOf: [id: string, label: string, hold: boolean][] = [
     [
@@ -1069,7 +1082,7 @@ export function useAaveV3CardSlots({
       rateRow == null && (readPending || (pricePending && v.borrows.length > 1)),
     ],
     ["borrow-room", "Room to borrow", roomRow == null && readPending],
-    sameAsset
+    sameAsset || bare
       ? ["liquidation", "Liquidation", readPending]
       : anchored
         ? ["liquidates-at", "Liquidates at", readPending || pricePending]
@@ -1085,7 +1098,7 @@ export function useAaveV3CardSlots({
   // Each side's reserves open under its headline (the chevron by the icons);
   // the panel keeps the additive values.
   const withRows = heads.map((h) =>
-    h.id === "collateral" && collSupplies.length > 1
+    h.id === "collateral" && !bare && collSupplies.length > 1
       ? { ...h, breakdown: reserveBreakdown("supply", suppliesSplit) }
       : h.id === "debt" && v.borrows.length > 1
         ? { ...h, breakdown: reserveBreakdown("debt", borrowsSplit) }

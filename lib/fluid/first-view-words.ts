@@ -6,7 +6,7 @@ export const FLUID_FIRST_VIEW = {
   protocolTip:
     "Fluid lends from vaults, each with one collateral and one debt. A position is an NFT: closing it leaves the NFT with its owner, who can fund it again.",
   marketTip: (pair: string) =>
-    `Each Fluid vault has one pair, with its limits and rates. This position is in a ${pair} vault, whose oracle prices the collateral in the debt.`,
+    `Each Fluid vault has one pair, with its limits and rates. This position's vault is ${pair}, and its oracle prices the collateral in the debt.`,
   idLabel: "Position number",
   idTip: "The id of the NFT Fluid minted for this position. All its vaults share one numbering.",
   glance: "At a glance",
@@ -16,7 +16,7 @@ export const FLUID_FIRST_VIEW = {
     "What the position holds in blue and its debt in green, on one scale, at the price the vault's oracle gives liquidations. The orange mark is the vault's liquidation threshold: past it, anyone may liquidate the position.",
   ratio: "Debt to collateral ratio",
   ratioTip:
-    "The debt as a share of the collateral's value, at the price the vault's oracle gives liquidations. The vault reads its limits against it.",
+    "The debt as a share of the collateral's value, at the price the vault's oracle gives liquidations. The vault reads its liquidation limits against it.",
   limitsTip: (l: { borrow: string; liquidate: string; max: string; penalty: string }) =>
     `The owner can borrow up to ${l.borrow}. Past ${l.liquidate} a liquidation can take enough to bring it back there, at a ${l.penalty} penalty, and past ${l.max} the vault can take all of it.`,
   tickTip: (tick: string) =>
@@ -29,7 +29,7 @@ export const FLUID_FIRST_VIEW = {
   pastLine: "past the line now",
   room: "Room to borrow",
   roomTip: (limit: string) =>
-    `How much more the owner can borrow before the ratio reaches ${limit}, the vault's limit.`,
+    `How much more the owner can borrow before the ratio reaches ${limit}, the vault's limit, at the price its oracle gives for a borrow. That price can differ from the one it gives liquidations.`,
   /** After the shared summary: how far the threshold is. */
   fall: "{coll} would have to fall {fall} against {debt} for anyone to be able to liquidate it.",
   past: "It is past the vault's liquidation threshold.",

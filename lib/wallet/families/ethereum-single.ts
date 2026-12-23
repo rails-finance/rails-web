@@ -268,7 +268,7 @@ export const makerdao: FamilyModule = {
           ...historyBase(r),
           size: parts.length ? parts.join(" / ") : undefined,
           sizeNote: parts.length ? "peak" : undefined,
-          result: s.everLiquidated ? "liquidated by auction" : undefined,
+          result: s.status === "liquidated" ? "liquidated by auction" : undefined,
         },
       };
     });

@@ -5,6 +5,7 @@
 
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { fxEndedLiquidated } from "@/lib/fx/loans";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
@@ -50,7 +51,7 @@ export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
       ? POSITION_STATUS.open
       : r.status === "unknown"
         ? POSITION_STATUS.unsettled
-        : r.everLiquidated
+        : fxEndedLiquidated(r)
           ? POSITION_STATUS.liquidated
           : POSITION_STATUS.closed,
   pastLiquidations: (r) => r.liquidationCount,
