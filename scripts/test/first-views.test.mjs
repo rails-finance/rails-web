@@ -125,3 +125,32 @@ test("Maker: a closed vault's figures come from the flows replay and end at the 
   // Unread, each figure keeps its place with a dash and says why.
   assert.equal((got.makerClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 2);
 });
+
+test("A side of several assets opens them from its headline; a side of one does not", () => {
+  // Open: the collateral's two assets and the supply that backs no borrowing.
+  assert.match(
+    got.sparkSeveral.html,
+    /aria-label="Collateral \$37,200\.00, 2 assets, show breakdown"[^>]*data-first-view-assets-toggle="collateral"/,
+  );
+  assert.doesNotMatch(got.sparkSeveral.html, /data-first-view-assets-toggle="debt"/);
+  assert.doesNotMatch(got.sparkLive.html, /data-first-view-assets-toggle/);
+  // Closed: the two peaks.
+  assert.match(
+    got.sparkClosedPeaks.html,
+    /aria-label="Peak supplied, 2 assets, show breakdown"[^>]*data-first-view-assets-toggle="peak-supplied"/,
+  );
+  // The part as the card's heads give it: the rows named for a side follow
+  // its assets; a side of one asset and no rows has none.
+  assert.deepEqual(got.assetsParts, [
+    {
+      hook: "collateral",
+      label: "Collateral",
+      side: "collateral",
+      count: 2,
+      total: 37200,
+      breakdown: true,
+      besides: [["not-collateral", "Supplied, not collateral", "$5,000"]],
+    },
+    { hook: "debt", none: true },
+  ]);
+});

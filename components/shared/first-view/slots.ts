@@ -12,6 +12,9 @@ import type { PositionCardDetailSlots, PositionCardHead, PositionCardStatus } fr
 import type { PositionName } from "@/lib/shared/position-name";
 import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
 import type { FirstViewHistoryKind } from "@/lib/shared/ui-grammar";
+import type { AssetBreakdown, BreakdownSide } from "@/components/shared/asset-donut";
+import type { PeakHeadFigure } from "@/components/shared/closed-peak";
+import type { Provenance } from "@/components/shared/provenance";
 
 /** The headline row is the glance and a two-column pair of headlines; a
  *  family with no glance still draws two. */
@@ -87,6 +90,26 @@ export interface FirstViewHeadline {
   said?: ReactNode;
   /** Drawn in the muted ink: a closed position's peak, a past amount. */
   muted?: boolean;
+  /** The assets behind the amount, opened by a press on it. */
+  assetsPart?: FirstViewAssetsPart;
+}
+
+/** The assets behind a headline made of several (the card's C19 dropdown):
+ *  an open side's breakdown, each asset's amount and value with its receipt
+ *  and the dust behind "Show dust", or a closed side's peaks per asset; then
+ *  the card's rows that belong to the side under their own labels. */
+export interface FirstViewAssetsPart {
+  /** The dropdown's heading: the side's label, a closed side's peak label. */
+  label: string;
+  side: BreakdownSide;
+  /** The assets the press opens, for its name. */
+  count: number;
+  /** The side's dollar total and its receipt, exact in the heading. */
+  total?: { usd: number; info: Provenance };
+  breakdown?: AssetBreakdown;
+  list?: ReactNode;
+  peak?: PeakHeadFigure;
+  besides: { id: string; label: string; body: ReactNode }[];
 }
 
 /** One of the figures beside the summary. */
@@ -168,6 +191,9 @@ export interface FirstViewFromCard extends Omit<FirstViewSlots, "headlines" | "f
   /** The figures, by head or panel-row id, in order. Absent, the heads
    *  that do not lead, then the panel's rows, column by column. */
   figures?: string[];
+  /** Panel rows that belong to a leading head's side, by the head's id:
+   *  drawn after its assets in the dropdown its press opens. */
+  besides?: Partial<Record<string, readonly string[]>>;
 }
 
 const tipText = (t: ReactNode): string | undefined => (typeof t === "string" ? t : undefined);
@@ -180,11 +206,38 @@ const isAmount = (h: PositionCardHead) =>
 const shown = (v: ReactNode | null, unavailable?: true | string): ReactNode =>
   unavailable ? unavailableWords(unavailable) : (v ?? "—");
 
+/** A headline's assets part, where the side holds two or more assets or
+ *  rows of the card belong to it. */
+function partOf(
+  card: PositionCardDetailSlots,
+  h: PositionCardHead,
+  rowIds: readonly string[],
+): { assetsPart?: FirstViewAssetsPart } {
+  const rows = (card.panel ?? []).flat().filter((r) => rowIds.includes(r.id));
+  const count = h.list?.count ?? h.breakdown?.assets.length ?? 0;
+  if (count < 2 && rows.length === 0) return {};
+  return {
+    assetsPart: {
+      label: h.list?.label ?? h.label,
+      side: h.id === "debt" ? "debt" : "collateral",
+      count,
+      ...(h.total ? { total: h.total } : {}),
+      ...(h.list ? { list: h.list.panel, ...(h.peak ? { peak: h.peak } : {}) } : {}),
+      ...(!h.list && h.breakdown ? { breakdown: h.breakdown } : {}),
+      besides: rows.map((r) => ({
+        id: r.id,
+        label: r.label,
+        body: r.breakdown ? r.breakdown.panel : shown(r.value, r.unavailable),
+      })),
+    },
+  };
+}
+
 /** A first view from the family's position card: its heads lead, its
  *  measures and panel rows become the figures, its status heads the menu
  *  and its counters end the info bar. */
 export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstViewFromCard): FirstViewSlots {
-  const { headlines: leadIds, figures: figureIds, heading, foot, ...own } = rest;
+  const { headlines: leadIds, figures: figureIds, besides, heading, foot, ...own } = rest;
   const lead = (leadIds ? card.heads.filter((h) => leadIds.includes(h.id)) : card.heads.filter(isAmount)).slice(
     0,
     FIRST_VIEW_MAX_HEADLINES,
@@ -215,6 +268,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       value: shown(h.value, h.unavailable),
       assets: h.assets,
       usd: h.usd,
+      ...partOf(card, h, besides?.[h.id] ?? []),
     })),
     figures: figures.slice(0, FIRST_VIEW_MAX_FIGURES),
     foot: { ...foot, counters: card.counters ? counters : null },
