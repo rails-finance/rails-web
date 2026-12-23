@@ -1,6 +1,6 @@
 "use client";
 
-// Plain-language, data-driven explanation of an Ebisu / Asymmetry Trove — a
+// Plain-language, data-driven explanation of a Basedollar Trove — a
 // subject-first status lead over a short bulleted enumeration (the position form
 // of the explanation-copy charter): composition and the live-vs-recorded caveat
 // lead, then one bullet each for the interest split, redistribution gains, the
@@ -29,12 +29,17 @@ import {
   forkReadBy,
 } from "@/lib/shared/liquity-fork-live-provenance";
 import { Prov } from "@/components/shared/provenance";
-import { forkAmount, forkCollAmount, forkLiquidationReserve } from "@/lib/shared/liquity-fork-ops";
+import { forkAmount, forkCollAmount } from "@/lib/shared/liquity-fork-ops";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { AmountText } from "@/components/shared/amount-text";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import {
+  forkBranchRatioStatement,
+  forkDormantStatement,
+  forkStalePriceStatement,
+} from "@/components/protocol/liquity-fork/liquity-fork-position-notice";
 import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
 
 /** Past-tense narration for a closed or liquidated fork Trove — the card's own
@@ -51,7 +56,6 @@ export function LiquityForkClosedExplanation({
   peakCollateral,
   peakDebt,
   seizure,
-  redemptionSource,
   surplus,
   redist,
 }: {
@@ -72,12 +76,6 @@ export function LiquityForkClosedExplanation({
   /** Redistributions from liquidated Troves this life received, over its
    *  whole history; absent when the history is not all loaded. */
   redist?: ForkRedistTally | null;
-  /** Named only where a branch's redemption balances are emitted by a
-   *  DIFFERENT contract than the one that emits its opens/adjusts/closes/
-   *  liquidations. Ebisu redeems through each branch's EbisuBranchManager,
-   *  not its TroveManager (server sql/migrations 291/292); Asymmetry and
-   *  Basedollar redeem through the TroveManager itself, so they omit this. */
-  redemptionSource?: string;
   /** The liquidation's collateral surplus, read at the head. */
   surplus?: LiquityTroveSurplus | null;
 }) {
@@ -149,18 +147,8 @@ export function LiquityForkClosedExplanation({
   }
   bullets.push(
     <span key="record">
-      {redemptionSource ? (
-        <>
-          The timeline below is the life&rsquo;s complete record: every balance the branch emitted for this Trove
-          &mdash; its TroveManager for opens, adjusts, closes and liquidations, its {redemptionSource} for redemptions
-          &mdash; from its opening to this ending.
-        </>
-      ) : (
-        <>
-          The timeline below is the life&rsquo;s complete record: every balance the branch&rsquo;s TroveManager emitted
-          for this Trove, from its opening to this ending.
-        </>
-      )}
+      The timeline below is the life&rsquo;s complete record: every balance the branch&rsquo;s TroveManager emitted for
+      this Trove, from its opening to this ending.
     </span>,
   );
 
@@ -210,7 +198,6 @@ export function LiquityForkPositionExplanation({
   if (chain.chainStale || (chain.status !== "active" && chain.status !== "zombie")) return null;
   const debtSymbol = FORK_DEBT_SYMBOL[chain.protocol] ?? "debt";
   const terms = liquityFamilyTerms(chain.protocol);
-  const reserve = forkLiquidationReserve(chain.protocol);
   // The card's receipts, one per figure (the shared fork vocabulary).
   const vocab = forkLiveVocab(chain.protocol, forkReadBy(chain));
   const sym = chain.symbol;
@@ -400,40 +387,7 @@ export function LiquityForkPositionExplanation({
   }
 
   if (chain.status === "zombie") {
-    // The TroveManager points its next redemption at one dormant Trove, lastZombieTroveId, while
-    // that Trove owes debt; no redemption reaches any other.
-    bullets.push(
-      hasDebt ? (
-        <span key="zombie">
-          A partial redemption left this Trove below the branch&rsquo;s minimum debt, which makes it{" "}
-          <H>{terms.dormantText}</H>: out of the rate-ordered redemption queue.{" "}
-          {chain.redeemedFirst ? (
-            <>
-              The TroveManager holds it as the branch&rsquo;s last {terms.dormantNoun} (lastZombieTroveId), so the next
-              redemption on the branch takes it first.
-            </>
-          ) : (
-            <>
-              A redemption reaches only the {terms.dormantNoun} the TroveManager holds as lastZombieTroveId, and that is
-              another Trove, so no redemption reaches this one.
-            </>
-          )}{" "}
-          The owner can close it to take back the collateral
-          {reserve ? <> and the {reserve} liquidation reserve</> : null}, or borrow back above the minimum to rejoin the
-          queue.
-        </span>
-      ) : (
-        <span key="zombie">
-          Redemption cancelled all of its debt, which leaves it <H>{terms.dormantText}</H>: outside the redemption
-          queue. With no debt, a redemption cannot reach it and there is nothing to liquidate. Closing the Trove returns
-          the{" "}
-          <H>
-            <AmountText value={chain.entireColl} /> {chain.symbol}
-          </H>
-          {reserve ? <> and the {reserve} liquidation reserve</> : null} to the owner.
-        </span>
-      ),
-    );
+    bullets.push(forkDormantStatement(chain));
   } else if (hasDebt && chain.debtInFront != null && chain.debtInFront < 0.01 && !chain.trovesAhead) {
     bullets.push(
       <span key="queue">
@@ -454,32 +408,7 @@ export function LiquityForkPositionExplanation({
   }
 
   if (chain.branchTcr != null) {
-    bullets.push(
-      terms.ltv ? (
-        // The docs name the branch ratios TCR and CCR (decision 0065).
-        <span key="branch">
-          The {chain.symbol} branch&rsquo;s Total Collateral Ratio (TCR) is <H>{(chain.branchTcr * 100).toFixed(0)}%</H>
-          {chain.branchTcr < chain.ccr ? (
-            <>
-              : below its {(chain.ccr * 100).toFixed(0)}% Critical Collateral Ratio (CCR), so new borrowing is paused
-              until it recovers
-            </>
-          ) : null}
-          .
-        </span>
-      ) : (
-        <span key="branch">
-          The {chain.symbol} branch as a whole is <H>{(chain.branchTcr * 100).toFixed(0)}%</H> collateralised
-          {chain.branchTcr < chain.ccr ? (
-            <>
-              {" "}
-              : below its {(chain.ccr * 100).toFixed(0)}% critical ratio, so new borrowing is paused until it recovers
-            </>
-          ) : null}
-          .
-        </span>
-      ),
-    );
+    bullets.push(forkBranchRatioStatement(chain));
   } else if (chain.branchDebt != null && chain.branchDebt < 1) {
     // A wound-down branch keeps dust in its aggregate interest bookkeeping, so
     // a ratio over it would read in the quintillions — the lane declines to
@@ -492,14 +421,8 @@ export function LiquityForkPositionExplanation({
     );
   }
 
-  if (chain.priceStale) {
-    bullets.push(
-      <span key="stale">
-        The branch&rsquo;s price didn&rsquo;t refresh on this load, so the price shown is its last recorded value. It
-        updates when someone acts on the branch and can lag on a quiet one.
-      </span>,
-    );
-  }
+  const stale = forkStalePriceStatement(chain);
+  if (stale) bullets.push(stale);
 
   return <ProseExplainer paragraph={lead} items={bullets} />;
 }

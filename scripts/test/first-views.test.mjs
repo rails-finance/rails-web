@@ -170,3 +170,51 @@ test("Maker: a closed vault's figures come from the flows replay and end at the 
   // Unread, each figure keeps its place with a dash and says why.
   assert.equal((got.makerClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 2);
 });
+
+test("A side of several assets opens them from its headline; a side of one does not", () => {
+  // Open: the collateral's two assets and the supply that backs no borrowing.
+  assert.match(
+    got.sparkSeveral.html,
+    /aria-label="Collateral \$37,200\.00, 2 assets, show breakdown"[^>]*data-first-view-assets-toggle="collateral"/,
+  );
+  assert.doesNotMatch(got.sparkSeveral.html, /data-first-view-assets-toggle="debt"/);
+  assert.doesNotMatch(got.sparkLive.html, /data-first-view-assets-toggle/);
+  // Closed: the two peaks.
+  assert.match(
+    got.sparkClosedPeaks.html,
+    /aria-label="Peak supplied, 12\.00 WETH, largest by value at the oracle price, 2 assets, show breakdown"[^>]*data-first-view-assets-toggle="peak-supplied"/,
+  );
+  // The other peak's icon under the leading one, as on the card.
+  const peakButton = got.sparkClosedPeaks.html.match(
+    /data-first-view-assets-toggle="peak-supplied"[\s\S]*?<\/button>/,
+  )[0];
+  assert.match(peakButton, /wsteth/i);
+  // The part as the card's heads give it: the rows named for a side follow
+  // its assets; a side of one asset and no rows has none.
+  assert.deepEqual(got.assetsParts, [
+    {
+      hook: "collateral",
+      label: "Collateral",
+      side: "collateral",
+      count: 2,
+      total: 37200,
+      breakdown: true,
+      besides: [["not-collateral", "Supplied, not collateral", "$5,000"]],
+    },
+    { hook: "debt", none: true },
+  ]);
+});
+
+test("The cards' own rows reach the part: Spark's and Aave V3's supplies that back no borrowing", () => {
+  // Two collateral assets open their breakdown; the row follows.
+  assert.equal(got.sparkParts[0].besides[0][0], "not-collateral");
+  assert.equal(got.sparkParts[0].breakdown, true);
+  // One collateral: the dropdown leads with it, then the row.
+  for (const parts of [got.sparkOneCollParts, got.aaveOneCollParts]) {
+    assert.equal(parts[0].count, 1);
+    assert.equal(parts[0].lead, "1.50 1.5 WETH");
+    assert.equal(parts[0].besides[0][0], "not-collateral");
+    assert.match(parts[0].besides[0][1], /5,000 USDC/);
+    assert.deepEqual(parts[1], { hook: "debt", none: true });
+  }
+});

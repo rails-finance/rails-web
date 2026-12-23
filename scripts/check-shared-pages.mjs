@@ -39,6 +39,18 @@ const BY_THE_PAGE = [
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "ethereum/ebisu/[collateralType]/[troveId]": {
+    file: "components/protocol/liquity-fork/position-page.tsx",
+    component: "LiquityForkPositionPage",
+    fixture:
+      "/ethereum/ebisu/weETH/50000000000000000000000000000000000000000000000000000000000000000000000000001?fixture=sample",
+  },
+  "ethereum/asymmetry/[collateralType]/[troveId]": {
+    file: "components/protocol/liquity-fork/position-page.tsx",
+    component: "LiquityForkPositionPage",
+    fixture:
+      "/ethereum/asymmetry/tBTC/50000000000000000000000000000000000000000000000000000000000000000000000000003?fixture=sample",
+  },
   "ethereum/sky-savings/[holder]": {
     file: "components/protocol/sky-savings/position-page.tsx",
     component: "SkySavingsPositionPage",
@@ -68,12 +80,10 @@ const NOT_YET = [
   "ethereum/alchemix/[lineKey]/[tokenId]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
-  "ethereum/asymmetry/[collateralType]/[troveId]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
   "ethereum/compound-v2/[wallet]",
   "ethereum/compound-v3/[market]/[wallet]",
   "ethereum/dolomite/[owner]/[accountNumber]",
-  "ethereum/ebisu/[collateralType]/[troveId]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
   "ethereum/frankencoin/[position]",

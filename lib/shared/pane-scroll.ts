@@ -21,6 +21,8 @@ export interface PaneMap {
   rows: PaneRow[];
 }
 
+/** A scroll stops on a whole device pixel, up to one past the place asked. */
+const ROUNDING = 1;
 /** The share of the gap to the next row over which a row holds its day. */
 const HOLD = 0.15;
 
@@ -56,7 +58,7 @@ function stretch(m: PaneMap, i: number) {
  *  over its first row. */
 export function paneAt(m: PaneMap, y: number): { day: number; row: number } | null {
   const n = m.rows.length;
-  if (n === 0 || y <= m.y0) return null;
+  if (n === 0 || y <= m.y0 + ROUNDING) return null;
   for (let i = 0; i < n; i++) {
     const s = stretch(m, i);
     if (y < s.close) {

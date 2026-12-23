@@ -14,7 +14,7 @@ import type { AaveV3FlowSeries } from "../api/fetch-aave-v3-flow-series";
 import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
-export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
+export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed"]);
 
 /** The rail-map fixture beside each page fixture: its account's answer
  *  (scripts/fixtures/aave-v3-rail-map/<name>.json). */
@@ -23,6 +23,13 @@ const MAP_FIXTURES: Record<string, string> = { sample: "position-page" };
 /** The map fixture the page fixture `name` pairs with, or null. */
 export function aaveV3PageMapFixture(name: string | null | undefined): string | null {
   return name ? (MAP_FIXTURES[name] ?? null) : null;
+}
+
+/** Whether the first view draws the account's map strip: always on a live
+ *  page; on a fixture page only where its fixture pairs with a map fixture,
+ *  so a fixture page never reads the rail live. */
+export function aaveV3FirstMapDrawn(name: string | null | undefined, fixture: boolean): boolean {
+  return !fixture || aaveV3PageMapFixture(name) != null;
 }
 
 /** The fixture file `name` names, or null. */

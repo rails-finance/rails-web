@@ -122,6 +122,8 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
       mark: lt,
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-supplied", "peak-debt"] },
+    // The supplies that back no borrowing open under Collateral.
+    besides: { collateral: ["not-collateral"] },
     figures: p.figures,
     closedFigures: closedFigures(p),
     outcomeLabel: words.outcome,
