@@ -204,3 +204,36 @@ export function FirstViewWithReceipts({ slots }: { slots: FirstViewSlots | null 
     </ProvReceiptsScope>
   );
 }
+
+/** A position's liquidations as one line under the summary, where the
+ *  figures do not tell them: an open position's, and a closed one's before
+ *  its last life (`life.from`; the overview's status and figures are the last
+ *  life's). Null where there is nothing to say. */
+export function liquidationNote(
+  p: {
+    open: boolean;
+    owes: boolean;
+    everLiquidated: boolean;
+    liquidationCount: number;
+    liquidations?: readonly { at: number }[];
+  },
+  life: { from: number } | null,
+  words: {
+    endedBorrowing: (date: string) => string;
+    liquidatedOn: (date: string) => string;
+    liquidatedTimes: (n: number) => string;
+    liquidatedBefore: (date: string) => string;
+  },
+): string | null {
+  if (!p.everLiquidated) return null;
+  const dates = (p.liquidations ?? []).map((l) => l.at);
+  const last = dates.at(-1);
+  if (p.open) {
+    if (last == null) return words.liquidatedTimes(Math.max(1, p.liquidationCount));
+    return p.owes ? words.liquidatedOn(formatDate(last)) : words.endedBorrowing(formatDate(last));
+  }
+  // Closed: a liquidation inside the last life is the outcome's.
+  if (!life) return null;
+  const earlier = dates.filter((at) => at < life.from).at(-1);
+  return earlier != null ? words.liquidatedBefore(formatDate(earlier)) : null;
+}

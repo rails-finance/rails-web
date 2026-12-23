@@ -315,21 +315,38 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   assert.doesNotMatch(got.v2Lender.html, /data-first-view-figure=/);
 });
 
-test("Compound V2: a closed account states its peaks, how long it was open and its lifetime interest", () => {
-  // closed-repaid-transfers: 10 days in June 2021, then September 2021 to March 2022.
+test("Compound V2: a closed account states its peaks and its last life's figures", () => {
+  // closed-repaid-transfers: 10 days in June 2021, then 17 Sep 2021 to 20 Mar
+  // 2022; the figures are the last life's (the whole history's interest is
+  // $4.9K paid and $866.40 earned).
   has("v2Closed", "This account on Compound V2 was closed on 20 Mar 2022. At its peak it supplied 714.07");
-  has("v2Closed", "over each time it was open. 6 months");
-  has("v2Closed", "$4.9K");
-  has("v2Closed", "$866.40");
+  has("v2Closed", "to the event that emptied it. 6 months");
+  has("v2Closed", "$4.8K");
+  has("v2Closed", "$714.51");
+  lacks("v2Closed", "$866.40");
   lacks("v2Closed", "Collateral seized");
-  // liquidated-protocol-share: its markets keep more than a cent, so no event emptied it.
-  has("v2Liquidated", "was liquidated on");
-  has("v2Liquidated", "so no event emptied it. —");
-  has("v2Liquidated", "Collateral seized");
-  has("v2Liquidated", "$30.87");
+  // liquidated-protocol-share: the liquidation left dust debt and 29.77 DAI,
+  // so it reads open with no debt, and the note says how the borrowing ended.
+  assert.doesNotMatch(got.v2Survivor.html, /data-first-view-outcome/);
+  has("v2Survivor", "of supplied assets.");
+  lacks("v2Survivor", "of debt");
+  assert.match(
+    got.v2Survivor.html,
+    /data-first-view-note=""[^>]*><p[^>]*>Its borrowing ended in a liquidation on 19 Mar 2026\.<\/p>/,
+  );
   // The history not read: "—" with why; a never-borrowed account names no debt.
   has("v2ClosedUnread", "At its peak it supplied 10.00 10 ETH .");
   lacks("v2ClosedUnread", "owed");
   lacks("v2ClosedUnread", "Interest paid");
   assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 2);
+});
+
+test("Compound V3: an account an absorb left lending reads open, its note says how the borrowing ended", () => {
+  assert.doesNotMatch(got.compoundSurvivor.html, /data-first-view-outcome/);
+  has("compoundSurvivor", "supplies 50.0K 50,000 USDC , which earns interest");
+  assert.match(
+    got.compoundSurvivor.html,
+    /data-first-view-note=""[^>]*><p[^>]*>Its borrowing ended in a liquidation on 22 Dec 2025\.<\/p>/,
+  );
+  assert.doesNotMatch(got.compoundLender.html, /data-first-view-note/);
 });

@@ -1,0 +1,105 @@
+// A cToken-family account's last life as its overview tells it (Compound V2,
+// Moonwell), from the page's Lifetime flows replay (lib/shared/ctoken-flows.ts):
+// when it last started from nothing and when that ended
+// (lib/aave-family/account-lives.ts), and the interest it paid and earned
+// and what liquidations seized within it, in dollars at each event's oracle
+// price. A market under a cent at its last price counts as empty, as the
+// card's dust split does.
+//
+// Client-safe.
+
+import type { Provenance } from "@/components/shared/provenance";
+import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
+import { accountLives, type AccountLife } from "@/lib/aave-family/account-lives";
+import { CT, type CTokenFlowReplay, type CTokenReplayed } from "@/lib/shared/ctoken-flows";
+
+/** Under a cent, a balance is dust. */
+const DUST_USD = 0.01;
+/** A balance in a market no row priced is held above this many tokens. */
+const DUST_TOKENS = 1e-9;
+
+/** The page's Lifetime flows, as the family's flows hook gives them. */
+export interface CTokenFlows {
+  read: FlowsRead;
+  replay: CTokenFlowReplay | null;
+}
+
+/** A total in dollars, or "unpriced" where an event behind it has no price. */
+export type CTokenTotal = number | "unpriced";
+
+export interface CTokenLife extends AccountLife {
+  /** Earlier lives, oldest first. */
+  before: AccountLife[];
+  /** A market moved debt within the life. */
+  borrowed: boolean;
+  paid: CTokenTotal;
+  earned: CTokenTotal;
+  seized: CTokenTotal;
+  /** Liquidation rows within the life. */
+  liquidations: number;
+}
+
+/** Each life, from every market's balances after each row. */
+export function ctokenLives(replay: CTokenFlowReplay): AccountLife[] {
+  const held = new Map<string, { supply: number; debt: number; price: number }>();
+  return accountLives(
+    replay.replayed.map((r) => {
+      const m = r.ev.market;
+      const last = held.get(m);
+      held.set(m, { supply: r.supply, debt: r.debt, price: r.price > 0 ? r.price : (last?.price ?? 0) });
+      const holds = [...held.values()].some((b) =>
+        b.price > 0 ? (b.supply + b.debt) * b.price >= DUST_USD : b.supply + b.debt > DUST_TOKENS,
+      );
+      return { timestamp: r.ev.ts, holds };
+    }),
+  );
+}
+
+/** The last life; null until the whole history is read, or where no row
+ *  left the account holding anything. */
+export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
+  const { replay } = flows;
+  if (flows.read !== "done" || !replay) return null;
+  const lives = ctokenLives(replay);
+  const last = lives.at(-1);
+  if (!last) return null;
+  const rows = replay.replayed.filter((r) => r.ev.ts >= last.from && (last.to == null || r.ev.ts <= last.to));
+  const total = (bucket: string): CTokenTotal => {
+    const legs = (r: CTokenReplayed) => r.legs.filter((l) => l.bucket === bucket);
+    if (rows.some((r) => !(r.price > 0) && legs(r).length > 0)) return "unpriced";
+    return rows.reduce((t, r) => t + legs(r).reduce((a, l) => a + l.amount * r.price, 0), 0);
+  };
+  return {
+    ...last,
+    before: lives.slice(0, -1),
+    borrowed: rows.some((r) => r.ev.debtAfter != null),
+    paid: total(CT.accrued),
+    earned: total(CT.earned),
+    seized: total(CT.seized),
+    liquidations: rows.filter((r) => r.ev.kind === "liquidation").length,
+  };
+}
+
+/** The overview's lifetime figures' receipts, in the family's words. */
+export function ctokenLifeProv(brand: string): { paid: Provenance; earned: Provenance; seized: Provenance } {
+  const prov = (summary: string, formula: string): Provenance => ({
+    kind: "derived",
+    via: "added up across the account's Lifetime flows replay, from its last start from nothing",
+    summary,
+    formula,
+  });
+  return {
+    paid: prov(
+      `Interest paid. Each debt's growth between the account's events beyond what they moved, in dollars at ${brand}'s oracle price at each event, over every market, since the account last started from nothing.`,
+      "Σ interest accrued × price at the event",
+    ),
+    earned: prov(
+      `Interest earned. Each supply's growth between the account's events beyond what they moved, from its market's exchange rate, in dollars at ${brand}'s oracle price at each event, over every market, since the account last started from nothing.`,
+      "Σ interest earned × price at the event",
+    ),
+    seized: prov(
+      `Collateral seized. The supplies the account's liquidations took, in dollars at ${brand}'s oracle price at each liquidation, over every market, since the account last started from nothing.`,
+      "Σ seized × price at the liquidation",
+    ),
+  };
+}

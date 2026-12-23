@@ -24,7 +24,7 @@ export const COMPOUND_V2_FIRST_VIEW = {
       "This account on Compound V2 was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.",
   },
   openFor: "Open for",
-  openForTip: "From the account's first event to the event that left it holding nothing, over each time it was open.",
+  openForTip: "From the event that last left the account holding something to the event that emptied it.",
   firstToLast: "First to last event",
   firstToLastTip: "From the account's first event to its last. Any time it stood empty in between is included.",
   lives: "Times opened",
@@ -35,12 +35,16 @@ export const COMPOUND_V2_FIRST_VIEW = {
   suppliedTerm: "supplied assets",
   paid: "Interest paid",
   paidTip:
-    "The interest the account's debts built between its events, in dollars at Compound's oracle price at each event, added up over every market.",
+    "The interest the account's debts built between its events since it last started from nothing, in dollars at Compound's oracle price at each event, added up over every market.",
   earned: "Interest earned",
   earnedTip:
-    "The interest the account's supplies earned between its events, in dollars at Compound's oracle price at each event, added up over every market.",
+    "The interest the account's supplies earned between its events since it last started from nothing, in dollars at Compound's oracle price at each event, added up over every market.",
   seized: "Collateral seized",
   seizedTip:
-    "The supplies the account's liquidations took, in dollars at Compound's oracle price at each liquidation, added up over every market.",
+    "The supplies the account's liquidations took since it last started from nothing, in dollars at Compound's oracle price at each liquidation, added up over every market.",
+  endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
+  liquidatedOn: (date: string) => `It was last liquidated on ${date}.`,
+  liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
+  liquidatedBefore: (date: string) => `It was liquidated on ${date}, before it last started from nothing.`,
   unpriced: "An event behind this figure has no oracle price, so it is not shown.",
 } as const satisfies AaveFamilyFirstViewWords & Record<string, unknown>;

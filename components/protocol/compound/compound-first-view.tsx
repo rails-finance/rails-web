@@ -11,7 +11,12 @@ import type { ReactNode } from "react";
 import { Fragment, useMemo } from "react";
 import { useCompoundCardSlots, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
-import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import {
+  cardFirstViewSlots,
+  FirstViewWithReceipts,
+  liquidationNote,
+  openForFigure,
+} from "@/components/shared/first-view/card-extras";
 import type { FirstViewFigure, FirstViewGlance } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -130,6 +135,19 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   const chain = compoundLiveAnswer(live);
   const noun = POSITION_NOUN.compound;
   const borrowedAtPeak = v.peak.borrowedBase > 0;
+  // The status is the last life's: an absorb before it is the note's.
+  const liquidated = v.status === "liquidated" && (life == null || life.absorbs > 0);
+  const note = liquidationNote(
+    {
+      open: v.status === "open",
+      owes: v.side === "borrow",
+      everLiquidated: v.everLiquidated,
+      liquidationCount: v.liquidationCount,
+      ...(v.lastLiquidationAt != null ? { liquidations: [{ at: v.lastLiquidationAt }] } : {}),
+    },
+    life,
+    W,
+  );
   const slots = cardFirstViewSlots({
     card,
     hook: "compound-first-view",
@@ -146,7 +164,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     figures: FIGURES,
     closedFigures: closedFigures(v, life),
     outcomeLabel: W.outcome,
-    liquidated: v.status === "liquidated",
+    liquidated,
     ...(life?.to != null ? { endedAt: life.to } : {}),
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
@@ -159,19 +177,29 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   // A lender's one headline is what it supplies; the shared sentence would
   // read "of supplied".
   const lending = slots && !slots.outcome && v.side === "lend" && v.collateral.length === 0 ? slots.headlines[0] : null;
+  // An account the index calls liquidated whose last life ended without an
+  // absorb reads closed.
+  const outcome =
+    slots?.outcome && v.status === "liquidated" && !liquidated
+      ? { ...slots.outcome, word: "Closed", tone: "muted" as const }
+      : slots?.outcome;
   return (
     <FirstViewWithReceipts
       slots={
-        slots && lending
-          ? {
-              ...slots,
-              summary: fillNodes(
-                W.lending,
-                { market: v.marketLabel, supplied: lending.said ?? lending.value },
-                "the Compound V3 overview's lending summary",
-              ),
-            }
-          : slots
+        slots && {
+          ...slots,
+          outcome,
+          ...(lending
+            ? {
+                summary: fillNodes(
+                  W.lending,
+                  { market: v.marketLabel, supplied: lending.said ?? lending.value },
+                  "the Compound V3 overview's lending summary",
+                ),
+              }
+            : {}),
+          ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+        }
       }
     />
   );

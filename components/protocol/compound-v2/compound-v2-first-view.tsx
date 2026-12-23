@@ -15,22 +15,27 @@ import {
   type CompoundV2PositionView,
 } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
-import { FirstViewWithReceipts, openForFigure, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  FirstViewWithReceipts,
+  liquidationNote,
+  openForFigure,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewFigure } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
+import { formatDate } from "@/lib/date";
 import {
-  compoundV2Life,
-  V2_EARNED_PROV,
-  V2_PAID_PROV,
-  V2_SEIZED_PROV,
-  type CompoundV2Flows,
-  type CompoundV2Life,
-  type CompoundV2Total,
-} from "@/lib/compound-v2/life";
+  ctokenLife,
+  ctokenLifeProv,
+  type CTokenFlows,
+  type CTokenLife,
+  type CTokenTotal,
+} from "@/lib/shared/ctoken-life";
+import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -48,12 +53,12 @@ const FIGURES: CardFigure[] = [
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
 
-/** A closed account's lifetime figures from the flows: how long it was open,
- *  the interest it paid and earned, and what liquidations seized. "—" with
- *  why while the history is not read or an event behind a figure has no
- *  price. */
-function closedFigures(v: CompoundV2PositionView, life: CompoundV2Life | null): FirstViewFigure[] {
-  const figure = (label: string, tip: string, usd: CompoundV2Total | undefined, info: Provenance): FirstViewFigure =>
+/** A closed account's figures from its last life: how long it was open, the
+ *  interest it paid and earned, and what liquidations seized. "—" with why
+ *  while the history is not read or an event behind a figure has no price. */
+function closedFigures(life: CTokenLife | null, borrowedEver: boolean): FirstViewFigure[] {
+  const prov = ctokenLifeProv("Compound");
+  const figure = (label: string, tip: string, usd: CTokenTotal | undefined, info: Provenance): FirstViewFigure =>
     usd === undefined
       ? { label, value: "—", tip: W.unread }
       : usd === "unpriced"
@@ -67,14 +72,20 @@ function closedFigures(v: CompoundV2PositionView, life: CompoundV2Life | null): 
               </Prov>
             ),
           };
+  if (!life)
+    return [
+      { label: W.openFor, value: "—", tip: W.unread },
+      ...(borrowedEver ? [{ label: W.paid, value: "—", tip: W.unread }] : []),
+      { label: W.earned, value: "—", tip: W.unread },
+    ];
   return [
     // No event emptied the account: a market keeps a cent or more.
-    life && life.lives.at(-1)?.to === null
+    life.to == null
       ? { label: W.openFor, value: "—", tip: W.dustLeft }
-      : openForFigure(life?.lives ?? null, { label: W.openFor, tip: W.openForTip, unread: W.unread }),
-    ...(v.peakBorrows.length > 0 ? [figure(W.paid, W.paidTip, life?.paid, V2_PAID_PROV)] : []),
-    figure(W.earned, W.earnedTip, life?.earned, V2_EARNED_PROV),
-    ...(v.everLiquidated ? [figure(W.seized, W.seizedTip, life?.seized, V2_SEIZED_PROV)] : []),
+      : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
+    ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid)] : []),
+    figure(W.earned, W.earnedTip, life.earned, prov.earned),
+    ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized)] : []),
   ];
 }
 
@@ -87,7 +98,7 @@ export interface CompoundV2FirstViewProps {
   /** The card's borrow rate (`computeCompoundV2CardCaptions`). */
   captions?: CompoundV2CardCaptions;
   /** The page's Lifetime flows (`useCompoundV2Flows`'s result). */
-  flows: CompoundV2Flows;
+  flows: CTokenFlows & ClosedPeakFlows;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
@@ -102,8 +113,21 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
     flows: { read: flows.read, timeline: flows.timeline },
   });
   const chain = compoundV2LiveAnswer(live);
-  const life = useMemo(() => compoundV2Life(flows), [flows]);
-  const closed = closedFigures(v, life);
+  const life = useMemo(() => ctokenLife(flows), [flows]);
+  const open = v.status === "open";
+  // The status is the last life's: a liquidation before it is the note's.
+  const liquidated = v.status === "liquidated" && (life == null || life.liquidations > 0);
+  const note = liquidationNote(
+    {
+      open,
+      owes: v.borrows.length > 0,
+      everLiquidated: v.everLiquidated,
+      liquidationCount: v.liquidationCount,
+      liquidations: v.liquidations,
+    },
+    life,
+    W,
+  );
   const noun = POSITION_NOUN["compound-v2"];
   const slots =
     card.surface === "detail"
@@ -125,9 +149,9 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           figures: FIGURES,
           lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
-          closedFigures: closed,
+          closedFigures: closedFigures(life, v.peakBorrows.length > 0),
           borrowedAtPeak: v.peakBorrows.length > 0,
-          liquidated: v.status === "liquidated",
+          liquidated,
           priceAssets,
           menu,
         })
@@ -140,7 +164,22 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           headlines: slots.headlines.map((h) => (h.hook === "collateral" ? { ...h, label: W.suppliedTerm } : h)),
         }
       : null;
+  // A wallet the index calls liquidated whose last life ended without one
+  // reads closed, on the day that life ended.
+  const outcome =
+    slots?.outcome && v.status === "liquidated" && !liquidated && life?.to != null
+      ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(life.to) }
+      : slots?.outcome;
   return (
-    <FirstViewWithReceipts slots={slots && named ? { ...slots, summary: <FirstViewSummary slots={named} /> } : slots} />
+    <FirstViewWithReceipts
+      slots={
+        slots && {
+          ...slots,
+          outcome,
+          ...(named ? { summary: <FirstViewSummary slots={named} /> } : {}),
+          ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+        }
+      }
+    />
   );
 }

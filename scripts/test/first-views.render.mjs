@@ -683,16 +683,28 @@ process.stdout.write(
       null,
       v2Flows("closed-repaid-transfers"),
     ),
-    v2Liquidated: v2(
-      v2Ended({
-        status: "liquidated",
+    // liquidated-protocol-share: the liquidation left its USDT debt at dust
+    // and 29.77 DAI supplied, so it is open with no debt.
+    v2Survivor: v2(
+      v2View({
         everLiquidated: true,
         liquidationCount: 1,
+        supplies: [v2Supply("dai", "DAI", 18, 29.767412112123754)],
+        borrows: [],
         peakSupplies: [v2Peak("dai", "DAI", 18, 1000)],
         peakBorrows: [v2Peak("usdt", "USDT", 6, 600)],
-        priceByMarket: { dai: 1, usdt: 1 },
+        liquidations: [{ at: 1_773_920_831, symbol: "USDT", repaid: 0, debtBefore: null }],
+        priceByMarket: { dai: 0.99990116, usdt: 0.99964 },
       }),
-      null,
+      {
+        ...v2Chain,
+        markets: [v2Market("dai", "DAI", 18, 29.767412112123754, 0, 0.99990116, 0.77, true)],
+        collateralValueUsd: 29.76,
+        collateralCapacityUsd: 22.92,
+        debtValueUsd: 0,
+        liquidityUsd: 22.92,
+        healthReplica: null,
+      },
       v2Flows("liquidated-protocol-share"),
     ),
     v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
@@ -703,6 +715,19 @@ process.stdout.write(
     compoundLive: compound(compoundView(), compoundLive()),
     compoundLender: compound(
       compoundView({ baseAmount: 50000, collateral: [], peak: { collateral: [], lentBase: 50000, borrowedBase: 0 } }),
+      compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+    ),
+    // An absorb left the account lending: open, no debt, the note says how
+    // its borrowing ended.
+    compoundSurvivor: compound(
+      compoundView({
+        baseAmount: 50000,
+        collateral: [],
+        everLiquidated: true,
+        liquidationCount: 1,
+        lastLiquidationAt: T0 - 86400 * 30,
+        peak: { collateral: [cv3Weth(20)], lentBase: 50000, borrowedBase: 40000 },
+      }),
       compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
     ),
     compoundPastPoint: compound(compoundView({ baseAmount: -27000 }), compoundLive({ borrow: 27000 })),

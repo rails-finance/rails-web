@@ -39,5 +39,9 @@ export const COMPOUND_FIRST_VIEW = {
   seizedTip: "The collateral the account's absorptions took.",
   cleared: "Debt cleared",
   clearedTip: "The borrow balance the account's absorptions cleared.",
+  endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
+  liquidatedOn: (date: string) => `It was last liquidated on ${date}.`,
+  liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
+  liquidatedBefore: (date: string) => `It was liquidated on ${date}, before it last started from nothing.`,
   unread: "The page has not read the account's whole history, so this figure is not shown.",
 } as const;
