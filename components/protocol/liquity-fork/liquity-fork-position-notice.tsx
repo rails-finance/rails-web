@@ -3,15 +3,15 @@
 // What a reader of a fork Trove is warned of, from the branch's record and the
 // page's live reads: the branch shut down, the Trove dormant after a
 // redemption, the branch under its critical ratio, a price that did not
-// refresh, and a liquidation's collateral still waiting for its owner. Each statement is a function, so the position page's notice and
-// the card's Explanation (Basedollar) say it once.
+// refresh, and a liquidation's collateral still waiting for its owner. Each
+// statement is a function, so the position page's notice and the card's
+// Explanation (Basedollar) say it once.
 
 import type { ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
 import { AmountText } from "@/components/shared/amount-text";
-import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
-import { SurplusBullet } from "@/components/protocol/liquity-family/surplus-bullet";
+import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bullet";
 import type { LiquityTroveSurplus, LiquityTroveView } from "@/components/protocol/liquity-family/types";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
@@ -119,13 +119,12 @@ export function LiquityForkPositionNotice({
   /** What a liquidation left in the surplus pool, on a liquidated Trove. */
   surplus: LiquityTroveSurplus | null;
 }) {
-  const registry = useReceiptRegistry();
   const live = chain && !chain.chainStale ? chain : null;
   // A shut-down branch takes no borrowing and no queued redemption, so its
   // record stands alone.
-  const waiting = surplus != null && surplus.claimable > 0;
-  const said = waiting
-    ? [<SurplusBullet key="surplus" surplus={surplus} symbol={v.collateralType} />]
+  const waiting = surplusWaiting(surplus, v.collateralType);
+  const said = waiting.length
+    ? waiting
     : shutdown
       ? [
           <ShutdownBullet
@@ -145,20 +144,5 @@ export function LiquityForkPositionNotice({
             forkStalePriceStatement(live),
           ].filter(Boolean)
         : [];
-  if (said.length === 0) return null;
-  return (
-    <ProvReceiptsScope registry={registry} bounds={false}>
-      <div
-        className="notice-caution flex items-start gap-2 p-3 text-sm leading-relaxed text-caution-700 dark:text-caution-400"
-        data-fork-position-notice=""
-      >
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <div className="min-w-0 flex-1 space-y-1">
-          {said.map((s, i) => (
-            <p key={i}>{s}</p>
-          ))}
-        </div>
-      </div>
-    </ProvReceiptsScope>
-  );
+  return <PositionNoticeBox said={said} />;
 }

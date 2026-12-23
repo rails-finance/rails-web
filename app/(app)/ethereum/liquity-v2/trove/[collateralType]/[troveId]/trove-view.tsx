@@ -58,6 +58,8 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import type { PositionRead } from "@/lib/shared/position-read";
 import { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { useDebtInFront } from "@/hooks/useDebtInFront";
+import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
+import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bullet";
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";
 import { useLiquityV2BranchCcr } from "@/hooks/useLiquityV2BranchCcr";
@@ -391,7 +393,9 @@ export default function TroveView({
           figures: liveState ? { collRaw: liveState.collateral.entireRaw, debtRaw: liveState.debt.entireRaw } : null,
         }}
       />
-    ) : null;
+    ) : (
+      <PositionNoticeBox said={surplusWaiting(surplus, troveData?.collateralType ?? collateralType)} />
+    );
 
   // The claim that paid the surplus out, as its own row (the index has none).
   const claimEvent = useMemo(
