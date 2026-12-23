@@ -21,7 +21,7 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
+import { eventTokenSum, focusEventOf, focusIndexOf } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
@@ -34,7 +34,7 @@ export function usePwnLedgerSides(
 ): Record<FlowSide, { before: number; after: number; symbol: string }> | null {
   const focus = useFlowFocus();
   return useMemo(() => {
-    const ev = focus?.model ? focus.events.find((e) => e.id === eventId) : null;
+    const ev = focus?.model ? focusEventOf(focus.events, eventId) : null;
     if (!ev?.sides) return null;
     const side = (s: FlowSide) => ({
       before: Math.max(0, ev.sides![s].held - ev.sides![s].amount),
@@ -62,7 +62,7 @@ export function usePwnSheetSides(eventId: string): Record<FlowSide, PwnSheetSide
   const focus = useFlowFocus();
   return useMemo(() => {
     if (!focus?.model) return null;
-    const i = focus.events.findIndex((e) => e.id === eventId);
+    const i = focusIndexOf(focus.events, eventId);
     const ev = i >= 0 ? focus.events[i] : null;
     if (!ev?.sides) return null;
     const prev = i > 0 ? focus.events[i - 1] : null;

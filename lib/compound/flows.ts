@@ -1088,7 +1088,7 @@ export function compoundFocusEvents(rp: CompoundFlowReplay): FocusEvent[] {
   return replayed.map((r, i) => {
     const tx = byTx.get(r.ev.tx ?? r.ev.id) ?? [r];
     const lastOf = tx[tx.length - 1];
-    const firstIdx = replayed.indexOf(tx[0]);
+    const firstIdx = replayedIndex(replayed, tx[0].ev.id);
     const prior = firstIdx > 0 ? replayed[firstIdx - 1] : null;
     const usdOf = (assets: { amount: number; price: number | null }[]) => sideCents(assets);
     const side = (s: FlowSide) => {

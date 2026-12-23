@@ -70,7 +70,7 @@ export interface FlowCursorAt {
 }
 
 // ── The history's running sums, built once ──────────────────────────────────
-// Every card of a page states a sum as of its own event. The sums below are
+// Every card of a page states a sum as of its event. The sums below are
 // built once for a model and its events and shared by the cards, so a card
 // looks its figures up. Each adds in the events' order from the same start as
 // a walk to that event would, so the figures are the walk's to the last digit.

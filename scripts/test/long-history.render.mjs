@@ -22,7 +22,7 @@ const h = React.createElement;
 const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
 const { assetsMovedTo, createFlowFocusStore, eventAssetSum, eventCum, eventTokenSum, focusIndexOf, txEventsOf } =
   await import("@/lib/shared/flow-focus");
-const { addCents, buildFlowModel, hasParts } = await import("@/lib/shared/flows-timeline");
+const { addCents, bucketLegs, buildFlowModel, hasParts, rowLegs } = await import("@/lib/shared/flows-timeline");
 const { EventCellGrid } = await import("@/components/shared/event-cells");
 const { LedgerOpenContext } = await import("@/components/shared/event-ledger");
 const { CTokenLedgerContext } = await import("@/components/shared/ctoken-event-ledger");
@@ -425,6 +425,56 @@ function compareLookups(replay, timeline, events) {
   }
   return out;
 }
+/** The legs behind each card's totals against the lists added up row by row,
+ *  over days that add up and days with an unpriced leg, which take the day's
+ *  close. */
+function compareParts(rows) {
+  const replay = ctokenFlowReplay(rows, v2Opts);
+  const model = buildFlowModel(ctokenFlowTimeline(rows, v2Opts));
+  const start = model.start / 86_400_000;
+  const events = ctokenFocusEvents(replay);
+  const step = Math.max(1, Math.floor(events.length / 60));
+  // Every other day the cards stand on: legs with no price, in its events and its row.
+  const days = new Set(
+    events.filter((_, i) => (events.length - 1 - i) % step === 0).map((e) => Math.floor(e.ts / 86_400)),
+  );
+  const unread = new Set([...days].filter((_, i) => i % 2 === 0));
+  const bare = (l) => ({ ...l, usd: null, price: null });
+  for (const day of unread) {
+    const e = events.findIndex((x) => Math.floor(x.ts / 86_400) === day && x.legs.some((l) => !l.accrual));
+    events[e] = { ...events[e], legs: events[e].legs.map((l) => (l.accrual ? l : bare(l))) };
+    const row = model.rows.find((r) => r.day + start === day);
+    const at = row.legs.findIndex((l) => !l.accrual);
+    row.legs = row.legs.map((l, i) => (i === at ? bare(l) : l));
+  }
+  const out = [];
+  for (let i = events.length - 1; i >= 0; i -= step) {
+    const { id, ts, tx } = events[i];
+    const cum = eventCum(model, events, id);
+    const day = Math.floor(ts / 86_400);
+    const row = model.rows.findIndex((r) => r.day + start === day);
+    let last = i;
+    while (tx && events[last + 1]?.tx === tx) last++;
+    const today = events
+      .slice(0, last + 1)
+      .filter((e) => Math.floor(e.ts / 86_400) === day)
+      .flatMap((e) => e.legs.map((l) => ({ ...l, ts: e.ts })));
+    const exact = !unread.has(day);
+    out.push({
+      id,
+      exact: cum.exact,
+      got: { exact: cum.exact, parts: cum.parts, ...(exact ? {} : { usd: cum.after }) },
+      want: {
+        exact,
+        parts: bucketLegs(exact ? [...rowLegs(model, row - 1), ...today] : rowLegs(model, row)),
+        ...(exact
+          ? {}
+          : { usd: Object.fromEntries(model.buckets.map((b) => [b.key, model.rows[row].cum[b.key] ?? 0])) }),
+      },
+    });
+  }
+  return out;
+}
 const v3Lookups = (rows) => {
   const replay = compoundFlowReplay(rows, v3Opts);
   return compareLookups(replay, compoundFlowTimeline(rows, v3Opts), compoundFocusEvents(replay));
@@ -444,6 +494,8 @@ process.stdout.write(
     figures: {
       byAssetLong: verdict(compare(v2Rows)),
       byAssetShort: verdict(compare(v2Rows.slice(0, 30))),
+      partsLong: verdict(compareParts(v2Rows)),
+      partsShort: verdict(compareParts(v2Rows.slice(0, 30))),
       lookupsV2Long: verdict(v2Lookups(v2Rows)),
       lookupsV2Short: verdict(v2Lookups(v2Rows.slice(0, 30))),
       lookupsV3Long: verdict(v3Lookups(v3Rows)),
