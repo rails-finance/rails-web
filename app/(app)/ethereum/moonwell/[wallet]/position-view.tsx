@@ -21,6 +21,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { useParams } from "next/navigation";
 import { moonwellExplorer } from "@/lib/moonwell/explorer";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -220,27 +221,17 @@ export default function MoonwellPositionView({
     return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
   }, [cutoffBlock, opening, openingFailed]);
 
-  // The live per-account read (Comptroller verdict / balances / rates) — off
-  // the critical path. Its wait ends on an answer, on a stale one and on a
-  // throw: the figures it feeds then draw a dash while the index-derived
-  // layer still renders.
+  // The live per-account read (Comptroller verdict / balances / rates), off
+  // the critical path (lib/shared/live-read.ts): its wait ends on an answer,
+  // on a stale one and on a throw, and the figures it feeds then draw a dash
+  // while the index-derived layer still renders.
   useEffect(() => {
     if (!wallet) return;
-    let cancelled = false;
     setChainSettled(false);
-    (async () => {
-      try {
-        const data = await fetchMoonwellChainPosition({ wallet });
-        if (!cancelled && !data.chainStale) setChain(data);
-      } catch {
-        // The indexed figures stand.
-      } finally {
-        if (!cancelled) setChainSettled(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    return startLiveRead(() => fetchMoonwellChainPosition({ wallet }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
   }, [wallet]);
   const live: MoonwellLiveRead = chain ?? (chainSettled ? "failed" : null);
 
