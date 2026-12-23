@@ -683,6 +683,7 @@ const SHEET_SUBJECTS = {
     {
       label: "wsteth-249",
       path: "/ethereum/fx/wsteth-249",
+      pane: true,
       // 28 Feb 2025, Withdraw and Repay.
       event: "0x8766352d623d50606f8a6929ee945523619b5e9c81a83d5dcf740f3c15a0f795:21",
       second: "0xe6dab53fd66f31cdea1bb1f7ec776bfb292e7b1adabc5063c5aba213bce9aea1:18",
@@ -2244,6 +2245,7 @@ await verifyFamily("fx", {
   // The slug is `<pool>-<id>` (parseFxPositionSlug) — anchored so it doesn't
   // also catch the listing's own `/ethereum/fx/pools` and `/info` links.
   rowHrefRe: /^\/ethereum\/fx\/(wsteth|wbtc)-\d+$/,
+  linkFrom: "pane",
 });
 await verifySheet("fx");
 await verifyFamily("dolomite", {

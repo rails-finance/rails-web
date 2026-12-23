@@ -82,6 +82,11 @@ const MOVED = {
     component: "CompoundV3PositionPage",
     fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/fx/[position]": {
+    file: "components/protocol/fx/position-page.tsx",
+    component: "FxPositionPage",
+    fixture: "/ethereum/fx/wsteth-243?fixture=sample",
+  },
   "ethereum/spark/[wallet]": {
     file: "components/protocol/spark/position-page.tsx",
     component: "SparkPositionPage",
@@ -107,7 +112,6 @@ const NOT_YET = [
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
   "ethereum/frankencoin/[position]",
-  "ethereum/fx/[position]",
   "ethereum/lido-lend/[positionId]",
   "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",

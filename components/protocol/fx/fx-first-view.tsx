@@ -25,7 +25,7 @@ import {
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewFigure, FirstViewGlance, FirstViewSlots } from "@/components/shared/first-view/slots";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
@@ -148,6 +148,23 @@ function glanceOf(v: FxPositionView, reads: FxCardReads): FirstViewGlance {
   return { label: W.glance, tip: mark != null ? W.glanceTipMark : W.glanceTip, share: Math.min(1, share), mark };
 }
 
+/** The LTV's tip: what it is, the LTV the pool's lines are judged at, the tick
+ *  the position sits in and whether fxUSD can be redeemed, as they are read. */
+function ltvTip(v: FxPositionView, reads: FxCardReads): string {
+  const px = fxCardPrices(v, reads.prices.value);
+  const { colls, debts } = v.settled;
+  const min = px && colls && debts != null && px.min > 0 ? debts / (colls * px.min) : null;
+  const terms = reads.terms.value;
+  return [
+    W.ltvTip,
+    min != null ? W.ltvMinTip(`${(min * 100).toFixed(1)}%`) : null,
+    px?.tick != null ? W.tickTip(px.tick, px.ticksAbove) : null,
+    px?.tick != null && terms ? W.redeemTip(terms.redeemAllowed) : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** How far the pool's two lines are, in words. */
 function linesSentence(v: FxPositionView, reads: FxCardReads): ReactNode {
   const lines = linesOf(v, reads);
@@ -208,6 +225,10 @@ export interface FxFirstViewProps {
   /** That read is still out. */
   flowsPending: boolean;
   priceAssets: LatestPriceAsset[];
+  /** A closed position's closing row, whose price `priceAssets` then is. */
+  pricesAt?: PricesAt;
+  /** Lines after the overview's notes. */
+  moreNotes?: ReactNode;
   menu: ReactNode;
 }
 
@@ -225,6 +246,8 @@ export function FxOverview({
   flowRows,
   flowsPending,
   priceAssets,
+  pricesAt,
+  moreNotes,
   menu,
   reads,
 }: FxFirstViewProps & { reads: FxCardReads }) {
@@ -290,7 +313,7 @@ export function FxOverview({
     },
     foot: {
       readBlock: closed ? null : v.settled.block,
-      prices: { assets: priceAssets, subject: POSITION_NOUN.fx },
+      prices: { assets: priceAssets, subject: POSITION_NOUN.fx, ...(pricesAt ? { at: pricesAt } : {}) },
     },
   });
   if (!slots) return null;
@@ -314,10 +337,11 @@ export function FxOverview({
   if (!life && v.everLiquidated && !liquidated) notes.push(W.liquidatedTimes(Math.max(1, v.liquidationCount)));
   const kept = told?.endedByLiquidation && told.kept > 0 ? told.kept : null;
   const note =
-    notes.length > 0 || kept != null ? (
+    notes.length > 0 || kept != null || moreNotes ? (
       <div className="space-y-1">
         {notes.length > 0 && <p className="text-sm text-rb-500">{notes.join(" ")}</p>}
         {kept != null && <FxOwnerOutcomeLine kept={kept} on={told?.reopened ? "its last loan" : "it"} />}
+        {moreNotes}
       </div>
     ) : null;
 
@@ -329,6 +353,7 @@ export function FxOverview({
       }
     : {
         ...slots,
+        figures: slots.figures.map((f) => (f.label === "LTV" ? { ...f, tip: ltvTip(v, reads) } : f)),
         headlines: slots.headlines.map((h) => {
           const [n, sym] = h.hook === "debt" ? [debts, DEBT] : [colls, v.normalizedSymbol];
           return n == null ? h : { ...h, said: said(n, sym) };

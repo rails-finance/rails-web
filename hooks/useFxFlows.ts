@@ -12,7 +12,7 @@
 // nothing else is read. It also gives the page the value that ties the panel
 // to the timeline (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -20,6 +20,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { useFxPositionReads } from "@/lib/fx/use-event-state";
 import {
   FXF,
+  fxFlowMarks,
   fxFlowReadBlocks,
   fxFlowReplay,
   fxFlowRows,
@@ -40,6 +41,7 @@ import {
   fxLinesRead,
 } from "@/lib/fx/flows-health";
 import { fxMergedReads, fxRatioChangeReads, fxRatioChanges, type FxRatioLog } from "@/lib/fx/ratio-log";
+import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { changesByDay, withChanges } from "@/lib/shared/flows-changes";
@@ -107,7 +109,11 @@ export function useFxFlows(p: FxFlowsInput): {
   facts: FxFlowsNoteFacts | null;
   /** The replay's rows, null while it is out and where it stopped. */
   replayed: FxReplayed[] | null;
+  /** The same history over some of its events, by id. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
+  // A fixture page's reads are its file's.
+  const fixture = useFxFixtureReads();
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
@@ -181,12 +187,16 @@ export function useFxFlows(p: FxFlowsInput): {
   );
   useEffect(() => {
     if (!logPool) return;
+    if (fixture) {
+      setRatioLogs({ key: logPool, log: fixture.ratioLog ?? null, unavailable: false });
+      return;
+    }
     const ac = new AbortController();
     fetchChangeLog<FxRatioLog>(`/api/chain/fx/ratio-log?pool=${logPool}`, ac.signal)
       .then((read) => setRatioLogs({ key: logPool, ...read }))
       .catch(() => {});
     return () => ac.abort();
-  }, [logPool]);
+  }, [logPool, fixture]);
   const ratioLogSettled = logPool == null || ratioLogs?.key === logPool;
   const ratioLog = logPool != null && ratioLogs?.key === logPool ? ratioLogs.log : null;
   const ratioLogUnavailable = logPool != null && ratioLogs?.key === logPool && ratioLogs.unavailable;
@@ -277,5 +287,10 @@ export function useFxFlows(p: FxFlowsInput): {
             ? "failed"
             : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed, read);
-  return { timeline: changed, read, focus, facts, replayed: replay?.replayed ?? null };
+  const { collSymbol } = p;
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && collSymbol ? fxFlowMarks(replay, only, collSymbol) : null),
+    [replay, collSymbol],
+  );
+  return { timeline: changed, read, focus, facts, replayed: replay?.replayed ?? null, over };
 }

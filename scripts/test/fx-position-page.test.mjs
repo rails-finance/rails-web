@@ -1,0 +1,104 @@
+// The f(x) position page's parts beyond its overview: what the pool moved with
+// no transaction of the owner's (lib/fx/pool-moved.ts), the lines that state
+// it, the strip's marks under a filter, the LTV's tip and the fixture switch.
+// The states are drawn in scripts/test/fx-position-page.render.mjs.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/fx-position-page.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  ),
+);
+
+test("what the pool moved equals the reads at the ends of every quiet stretch", () => {
+  const names = Object.keys(got.totals);
+  assert.equal(names.length, 8);
+  for (const name of names) {
+    const { replay, stretches } = got.totals[name];
+    assert.ok(Math.abs(replay.collateral - stretches.collateral) < 1e-8, `${name}: collateral`);
+    // On a 1.19M fxUSD debt, the replay takes a rise of 0.0009 fxUSD before
+    // the liquidation at block 21,763,518 as the reads' rounding.
+    const slack = name === "liquidated-many" ? 1e-3 : 1e-6;
+    assert.ok(Math.abs(replay.added - replay.cleared - stretches.debt) < slack, `${name}: debt`);
+  }
+});
+
+test("the latest loan's part and the earlier loans' add to the whole history's", () => {
+  const [whole, latest, before] = got.marks.life;
+  for (const k of ["collateral", "cleared", "added"]) {
+    assert.ok(Math.abs(whole[k] - latest[k] - before[k]) < 1e-9, k);
+  }
+  assert.ok(before.cleared > 0 && latest.cleared > 0);
+});
+
+test("the note's line names each move once, and says what it covers", () => {
+  assert.equal(
+    got.lines.all,
+    "With no transaction from its owner, the pool took 0.73 stETH of its collateral, cleared 1.7K fxUSD of its debt and added 5.75 fxUSD of other positions' bad debt.",
+  );
+  assert.match(got.lines.last, /bad debt since the position was last opened\.$/);
+  assert.match(got.lines.whole, /collateral and cleared 1\.7K fxUSD of its debt over the position's whole history\.$/);
+  assert.match(got.lines.one, /the pool took 0\.73 stETH of its collateral\.$/);
+  assert.equal(got.lines.none, "");
+});
+
+test("without the pool's readings the line says so and gives no total", () => {
+  assert.match(got.lines.failed, /is not shown, because its figures at the position's events could not be read\./);
+  assert.match(got.lines.unsettled, /is not shown until its figures for the position now have been read\./);
+  for (const k of ["failed", "unsettled", "reading"]) assert.doesNotMatch(got.lines[k], /\d/);
+  assert.equal(got.lines.reading, "");
+});
+
+test("funding is stated while the pool charges it; the holder with who opened the position", () => {
+  assert.equal(
+    got.lines.funding,
+    "Funding takes collateral at 4.34% a year now, about 0.09 stETH a year on this position.",
+  );
+  assert.equal(got.lines.noFunding, "");
+  assert.equal(got.lines.held, "Held by 0xaaaa…aaaa since 15 Jun 2025.");
+  assert.equal(got.lines.heldOpened, "Held by 0xaaaa…aaaa since 15 Jun 2025, opened by 0xbbbb…bbbb.");
+});
+
+test("the strip marks the days of the rows left, at the whole history's balances", () => {
+  assert.deepEqual(got.marks.days, got.marks.ownDays);
+  assert.equal(got.marks.count[0], got.marks.count[1]);
+  assert.deepEqual(got.marks.balances[0], got.marks.balances[1]);
+  assert.equal(got.marks.none, null);
+});
+
+test("the LTV's tip names the tick and the ticks above it, and neither without the read", () => {
+  assert.match(got.overview.above, /The position sits in the pool's tick #4718\..*: 12 such ticks are above it\./);
+  assert.match(got.overview.top, /the highest one with debt, which is this one\./);
+  assert.match(got.overview.above, /Redemption is closed now/);
+  assert.doesNotMatch(got.overview.unread, /tick #|Redemption is/);
+  assert.match(got.overview.unread, /A line of the page's\./);
+});
+
+test("the export states the collateral the pool took, and nothing of it unread", () => {
+  assert.match(got.markdown.read, /\*\*Moved by the pool on collateral:\*\* took 0\.728 stETH/);
+  assert.doesNotMatch(got.markdown.unread, /Moved by the pool on collateral/);
+});
+
+test("the fixtures are read for their position alone, and never in production", () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(got.fixtures).map(([k, f]) => [k, f.status])), {
+    sample: "open",
+    open: "open",
+    liquidated: "closed",
+    "pool-liquidation": "closed",
+  });
+  for (const f of Object.values(got.fixtures)) assert.ok(f.events > 0 && f.other === null);
+  assert.deepEqual(got.off, [null, null]);
+});

@@ -50,7 +50,7 @@
 //   sky-savings 0xef42…           the app/** position-view's scope, which check:prov did not scan before 874 (verify-anatomy-codes)
 //   alchemix eth-alusd/1221       alchemist-position-view's scope (verify-no-blank-spine)
 //   maple 0xd2f8…                 the Maple pool position (verify-event-share)
-//   fx wsteth-249                 the f(x) position with its drift panel's scope (verify-event-share)
+//   fx wsteth-249                 the f(x) position page (verify-event-share)
 //   polaris usdp/166              the Polaris position page (verify-event-share)
 //   pETH 0x38d7…                  the pETH account, whose map and places draw their scopes (saved answer: scripts/fixtures/polaris-peth/map-38d7.json)
 //   pETH 0xc513…                  the second test wallet's pETH account (saved answer: map-c513.json)

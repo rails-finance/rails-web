@@ -31,11 +31,8 @@ test("liquidated, funded again and closed by its owner, a position ended closed"
   assert.equal(s.image, "Closed");
   // The count beside the outcome is the whole record's.
   assert.match(s.card, /OutcomeClosed.*Liquidated 1 time/);
-  assert.match(s.says, /This position is closed\. The pool/);
-  assert.match(
-    s.says,
-    /An earlier loan on this NFT was liquidated on 15 Jun 2025\. The NFT has been funded again since\./,
-  );
+  assert.match(s.says, /OutcomeClosed15 Jun 2025.*was closed on 15 Jun 2025\./);
+  assert.match(s.says, /An earlier loan on this position was liquidated on 15 Jun 2025\./);
   assert.match(s.export, /\*\*Status:\*\* Closed\n- \*\*Earlier loans on this NFT:\*\* liquidated once, on /);
   assert.match(s.export, /the position is closed on the pool's own books/);
 });
@@ -44,8 +41,8 @@ test("open again after a liquidation, its earlier loan alone was liquidated", ()
   const s = got.reopenedOpen;
   assert.deepEqual(s.lastLoan, { liquidations: 0, before: once });
   assert.equal(s.image, "Open");
-  assert.doesNotMatch(s.says, /has been liquidated/);
-  assert.match(s.says, /An earlier loan on this NFT was liquidated on/);
+  assert.doesNotMatch(s.says, /was liquidated in part|has been liquidated/);
+  assert.match(s.says, /An earlier loan on this position was liquidated on/);
 });
 
 test("funded again and then liquidated, it ended liquidated", () => {
@@ -53,7 +50,7 @@ test("funded again and then liquidated, it ended liquidated", () => {
   assert.deepEqual(s.lastLoan, { liquidations: 1, before: null });
   assert.equal(s.image, "Liquidated");
   assert.match(s.card, /OutcomeLiquidated/);
-  assert.match(s.says, /This position is closed after 1 liquidation\. The pool/);
+  assert.match(s.says, /was liquidated on 15 Jun 2025\./);
   assert.match(s.export, /\*\*Status:\*\* Closed · has been liquidated\n/);
 });
 
@@ -78,13 +75,13 @@ test("a keeper's call on an emptied position changes neither the ending nor the 
 test("several earlier loans are counted together, with the last one's date", () => {
   const s = got.severalEarlier;
   assert.deepEqual(s.lastLoan.before, { loans: 2, liquidations: 2, last: T0 + 48 });
-  assert.match(s.says, /Earlier loans on this NFT were liquidated 2 times, last on 15 Jun 2025\. The NFT/);
+  assert.match(s.says, /Earlier loans on this position were liquidated 2 times, last on 15 Jun 2025\./);
   assert.match(s.export, /\*\*Earlier loans on this NFT:\*\* liquidated 2×, last on /);
 });
 
 test("a liquidation with no block time is told with no date", () => {
   assert.equal(got.undated.lastLoan.before.last, null);
-  assert.match(got.undated.says, /An earlier loan on this NFT was liquidated\. The NFT has been funded again since/);
+  assert.match(got.undated.says, /An earlier loan on this position was liquidated once\./);
   assert.match(got.undated.export, /liquidated once\n/);
 });
 
@@ -110,7 +107,7 @@ test("where the last loan is not known the whole record decides on every surface
   for (const s of [got.windowed, got.emptyingUnread, got.emptyingUnreadThenKeeper]) {
     assert.deepEqual([s.lastLoan, s.image], [null, "Liquidated"]);
     assert.match(s.card, /OutcomeLiquidated/);
-    assert.match(s.says, /This position is closed after 1 liquidation\. The pool/);
+    assert.match(s.says, /Liquidated.*This position on f\(x\) \(wstETH\) (is closed|ended)/);
     assert.doesNotMatch(s.says, /arlier loan/);
     assert.match(s.export, /\*\*Status:\*\* Closed · has been liquidated\n/);
     assert.doesNotMatch(s.export, /Earlier loans/);
@@ -118,6 +115,6 @@ test("where the last loan is not known the whole record decides on every surface
   // The pool holds an open position the rows have not reopened yet.
   const s = got.reopeningUnlisted;
   assert.deepEqual([s.lastLoan, s.image], [null, "Open"]);
-  assert.match(s.says, /has been liquidated 1 time and remains open/);
+  assert.match(s.says, /It has been liquidated once\./);
   assert.match(s.export, /\*\*Status:\*\* Open · has been liquidated\n/);
 });

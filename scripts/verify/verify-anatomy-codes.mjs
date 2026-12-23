@@ -156,6 +156,7 @@ const NA = {
   "sky-savings": IN_PANE,
   morpho: IN_PANE,
   makerdao: IN_PANE,
+  fx: IN_PANE,
   // The pinned positions' first (newest) cards are rows that move no position
   // flow; the family draws ledgers on its flow rows.
   pwn: {

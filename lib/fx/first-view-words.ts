@@ -20,6 +20,19 @@ export const FX_FIRST_VIEW = {
   pastRebalance: "At the oracle's min price it is past the pool's rebalance line, so a keeper can rebalance it.",
   pastLiquidate: "At the oracle's min price it is past the pool's liquidation line, so a keeper can liquidate it.",
   pastLine: "at or past the line now",
+  ltvTip: "The debt as a share of the collateral's value at the oracle's anchor price.",
+  ltvMinTip: (ratio: string) => `The pool judges its lines at the oracle's min price, where the LTV is ${ratio}.`,
+  /** The tick the position sits in and the ticks with debt above it. */
+  tickTip: (tick: number, above: number | null) =>
+    `The position sits in the pool's tick #${tick}. A rebalance moves a whole tick, and a redemption starts from the highest one with debt${
+      above == null
+        ? "."
+        : above === 0
+          ? ", which is this one."
+          : `: ${above.toLocaleString("en-US")} such ${above === 1 ? "tick is" : "ticks are"} above it.`
+    }`,
+  redeemTip: (open: boolean) =>
+    open ? "Redemption is open now." : "Redemption is closed now: it opens only while fxUSD trades below its peg.",
   unsettled: "The pool's figures for this position on f(x) ({market}) have not been read yet.",
   unstated: "an unstated amount",
   outcome: "Outcome",
@@ -58,6 +71,30 @@ export const FX_FIRST_VIEW = {
   liquidatedOften: (n: number, date: string) => `It has been liquidated in part ${n} times, last on ${date}.`,
   endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
   liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
+  /** What the pool moved without the owner (components/protocol/fx/fx-pool-moved-line.tsx). */
+  poolTook: "took {taken} of its collateral",
+  poolCleared: "cleared {cleared} of its debt",
+  poolAdded: "added {added} of other positions' bad debt",
+  poolMoved: "With no transaction from its owner, the pool {moves}{span}.",
+  poolMovedReopened: " since the position was last opened",
+  poolMovedWhole: " over the position's whole history",
+  poolMovedUnsettled:
+    "What the pool moved with no transaction from the owner is not shown until its figures for the position now have been read.",
+  poolMovedFailed:
+    "What the pool moved with no transaction from the owner is not shown, because its figures at the position's events could not be read.",
+  fundingNow: "Funding takes collateral at {rate} a year now, about {amount} a year on this position.",
+  heldBy: "Held by {holder} since {since}.",
+  heldAndOpened: "Held by {holder} since {since}, opened by {opener}.",
+  /** The timeline's line where the position has no event. */
+  eventless:
+    "This position has no recorded events: it was created by a path that logs nothing, so only the pool's current figures describe it.",
+  statusWord: { open: "Open", closed: "Closed", liquidated: "Liquidated", unknown: "Not read yet" },
+  menu: {
+    pool: "The pool's page",
+    tick: "The position's tick on the pool's page",
+    nft: "Position NFT",
+    nftSub: "Open it on OpenSea",
+  },
   /** An earlier loan's liquidations; `when` as `earlierTimes` words them. */
   before: (loans: number, when: string) =>
     loans === 1
