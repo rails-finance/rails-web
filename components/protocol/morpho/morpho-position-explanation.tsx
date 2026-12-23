@@ -147,7 +147,7 @@ export function MorphoPositionExplanation({
   const hasColl = chain.collateral > 0;
   const hf = chain.healthFactor;
   // Under 0.05% the fall would print as 0.0%.
-  const drop = hf != null && 1 - 1 / hf >= 0.0005 ? fallTextTenths(1 - 1 / hf) : null;
+  const drop = hf != null && hf > 1 ? fallTextTenths(1 - 1 / hf) : null;
   const loan = chain.loanSymbol;
   const coll = chain.collateralSymbol;
 

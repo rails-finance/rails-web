@@ -622,8 +622,7 @@ export function useMorphoCardSlots({
       // The right column: the distance to liquidation.
       if (ltvUsable) {
         const hf = ltvUsable.healthFactor;
-        // A fall under 0.05% would read "0.0%": no row, as in the Explanation.
-        if (hf != null && 1 - 1 / hf >= 0.0005) {
+        if (hf != null && hf > 1) {
           right.push({
             id: "liquidation-drop",
             label: "Liquidates on a drop of",
