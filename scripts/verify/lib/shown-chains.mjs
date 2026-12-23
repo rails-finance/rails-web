@@ -61,5 +61,19 @@ export function shownRoute(pathOrUrl) {
   return !PAUSED_SLUGS.includes(slug);
 }
 
+/** Names the parts a verifier leaves unread because their only example is on a paused chain. The run
+ *  then ends through `passExit`, which run-all reads as SKIP (run-outcome.mjs) and never as a PASS. */
+const unread = [];
+export function notChecked(parts) {
+  unread.push(parts);
+  console.log(`NOT CHECKED — no live example, its chain is paused (PAUSED_CHAINS, lib/shared/chains.ts): ${parts}`);
+}
+/** The exit code of a run with no failure: 2, with its INCOMPLETE line, where a part went unchecked. */
+export function passExit(checked) {
+  if (unread.length === 0) return 0;
+  console.log(`INCOMPLETE — not checked, no live example: ${unread.join("; ")}. The other ${checked} checks pass`);
+  return 2;
+}
+
 /** The reason a verifier prints when it skips a check on a paused chain. */
 export const pausedReason = (what) => `${what}: chain paused (PAUSED_CHAINS, lib/shared/chains.ts)`;

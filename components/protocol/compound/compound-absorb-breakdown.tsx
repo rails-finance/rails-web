@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from "react";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { Prov } from "@/components/shared/provenance";
 import { StatCard } from "@/components/shared/state-transition";
 import { AtBlockPriceFootnote, type AtBlockPricePill } from "@/components/shared/liquidation-forensics";
@@ -111,8 +112,13 @@ export function CompoundAbsorbBreakdown({
   const addrs = legs.map((l) => l.address).filter((a): a is string => !!a);
   const addrKey = addrs.join(",");
 
+  const fixture = usePageFixture() != null;
   useEffect(() => {
     if (!coords.blockNumber || !addrKey) return;
+    if (fixture) {
+      setFactorsState("failed");
+      return;
+    }
     const ac = new AbortController();
     const deployment = compoundDeploymentOfChain(coords.chainId);
     const prev = previous?.blockNumber ? `&prev=${previous.blockNumber}` : "";
@@ -138,7 +144,7 @@ export function CompoundAbsorbBreakdown({
         });
     void attempt(1);
     return () => ac.abort();
-  }, [coords.blockNumber, coords.chainId, marketKey, addrKey, previous?.blockNumber]);
+  }, [fixture, coords.blockNumber, coords.chainId, marketKey, addrKey, previous?.blockNumber]);
 
   // A swept row's balance is short of its interest, so the split would be too.
   if (ctx.baseUnsettled) return null;

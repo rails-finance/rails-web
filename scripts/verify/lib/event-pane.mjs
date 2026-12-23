@@ -14,6 +14,41 @@
 //     await paneBody(page, "figures", id).locator("[data-sheet]").count();
 
 export const PANE = "[data-event-pane]";
+/** Whether an address opens on the shared page with a pane: a Liquity V2,
+ *  Ebisu or Asymmetry Trove, a Liquity V1, Aave V3, SparkLend, Compound V2 or
+ *  Dolomite account, an Aave V4 account on one spoke, a Compound V3 account in
+ *  one market, a LlamaLend position, a Sky Savings holder, a Lido Lend or
+ *  Morpho market position, a Maker vault or an f(x) position on Ethereum.
+ *  An event's address (one card, no pane) and the Aave and Morpho vaults do not. */
+export const drawsPane = (path) => {
+  const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
+  return /^\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(liquity-v1|aave-v3|spark|compound-v2|sky-savings)\/0x[0-9a-f]{40}|compound-v3\/[^/]+\/0x[0-9a-f]{40}|aave-v4\/spoke\/[^/]+\/0x[0-9a-f]{40}|dolomite\/0x[0-9a-f]{40}\/\d+|llamalend\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|(morpho|lido-lend)\/(0x)?[0-9a-f]{64}-0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40})|fx\/(wsteth|wbtc)-\d+)$/i.test(
+    at,
+  );
+};
+/** Beside a pane, draw each event as its own row: "Group like events" makes a
+ *  run one row there, which nothing opens and which holds no event's id. Any
+ *  other page keeps its own groups. A served folder is a row either way.
+ *  `target` is a context or a page, before it opens anything. */
+export const ungroupBesidePane = (target) =>
+  target.addInitScript(`try {
+    const drawsPane = ${drawsPane};
+    const key = "timeline-display-v3";
+    const kept = JSON.parse(localStorage.getItem(key) || "{}");
+    if (drawsPane(location.pathname)) kept.groupEvents = false;
+    else delete kept.groupEvents;
+    localStorage.setItem(key, JSON.stringify(kept));
+  } catch {}`);
+/** Whether the page stands one pane beside its timeline. The pane draws after
+ *  hydration, so its first draw is waited for. */
+export async function standsPane(page, timeout = 60_000) {
+  await page
+    .locator(PANE)
+    .first()
+    .waitFor({ state: "attached", timeout })
+    .catch(() => {});
+  return (await page.locator(PANE).count()) === 1;
+}
 /** The parts of Lifetime flows, wherever the page stands them: the panel
  *  holds them all on a page with no pane, the pane its charts and bars. */
 export const FLOWS = ":is([data-flows-combined], [data-event-pane])";
@@ -59,7 +94,11 @@ export async function selectRow(page, id, { tries = 8, timeout = 60_000 } = {}) 
     .waitFor({ state: "attached", timeout })
     .then(() => true)
     .catch(() => false);
-  if (!there) return false;
+  return there && pressRow(page, row, () => isSelected(page, id), tries);
+}
+
+/** Press `row` until `selected` answers true. */
+async function pressRow(page, row, selected, tries) {
   const phone = (page.viewportSize()?.width ?? 1280) < 640;
   const press = row.locator(phone ? "[data-spine-toggle]" : "[data-pane-title]").first();
   for (let i = 0; i < tries; i++) {
@@ -75,7 +114,7 @@ export async function selectRow(page, id, { tries = 8, timeout = 60_000 } = {}) 
     await press.click({ timeout: 5000 }).catch(() => {});
     const until = Date.now() + 3000;
     while (Date.now() < until) {
-      if (await isSelected(page, id).catch(() => false)) return true;
+      if (await selected().catch(() => false)) return true;
       await page.waitForTimeout(100);
     }
   }
@@ -127,6 +166,31 @@ export async function firstPaneRow(page, timeout = 240_000) {
     )
     .then((h) => h.jsonValue())
     .catch(() => null);
+}
+
+/** The numbers of the first and the last row drawn. A row beside a pane states
+ *  no number: the pane's foot states the selected one's, "40 of 68", or a
+ *  group's first and last, "97–144 of 168". Each row is pressed and the foot
+ *  read: `{ first, last }`, each `{ lo, hi, total }`, or null where the page
+ *  draws no such row or states no number for it. */
+export async function paneEndNumbers(page) {
+  const out = { first: null, last: null };
+  for (const end of ["first", "last"]) {
+    const card = page.locator(PANE_ROW)[end]();
+    if ((await card.count()) === 0) continue;
+    const handle = await card.elementHandle();
+    const marked = () => handle.evaluate((el) => el.isConnected && el.hasAttribute("data-pane-selected"));
+    if (!(await pressRow(page, card, marked, 8))) continue;
+    const said = await page
+      .locator("[data-pane-foot] [data-place-count]")
+      .first()
+      .textContent({ timeout: 5000 })
+      .catch(() => null);
+    const m = /^\s*([\d,]+)(?:–([\d,]+))? of ([\d,]+)\s*$/.exec(said ?? "");
+    const n = (v) => Number(v.replace(/,/g, ""));
+    if (m) out[end] = { lo: n(m[1]), hi: n(m[2] ?? m[1]), total: n(m[3]) };
+  }
+  return out;
 }
 
 /** The strip's date once the list has come to rest: a step scrolls the list

@@ -123,7 +123,6 @@ export function useMapleFlows(p: MapleFlowsInput): {
     [replay, cat, now, live],
   );
   const focusEvents = useMemo(() => (replay && cat ? mapleFocusEvents(replay, cat.assetSymbol) : []), [replay, cat]);
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo<MapleFlowsNoteFacts | null>(() => {
     if (!replay || !cat) return null;
     const kinds = replay.replayed.map((r) => r.row.kind);
@@ -141,5 +140,6 @@ export function useMapleFlows(p: MapleFlowsInput): {
   }, [replay, cat, live]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done" ? fetched.read : now == null ? "reading" : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return { timeline, read, focus, facts, pools, pool, setPool };
 }

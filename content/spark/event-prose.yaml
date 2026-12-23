@@ -1,9 +1,8 @@
-# SparkLend prose: every string an event's explanation, the position card's
-# explanation and the "?" modals print on a SparkLend account. The page reads
+# SparkLend prose: every string an event's explanation, the position page's
+# notice and the "?" modals print on a SparkLend account. The page reads
 # this file and nothing else; the code chooses which strings to say and fills
 # their figures (lib/spark/event-prose.ts for an event,
-# components/protocol/spark/spark-position-explanation.tsx for the position
-# card).
+# components/protocol/spark/spark-account-notice.tsx for the notice).
 #
 # How to edit
 #   Each string sits on the line below its `|-`, indented. Write it as it should
@@ -270,34 +269,6 @@ words:
     The health factor before and after this transaction was not read. Reload to try again.
   and: |-
     and
-  was: |-
-    was
-  were: |-
-    were
-  tx_one: |-
-    transaction
-  tx_many: |-
-    transactions
-  time_one: |-
-    time
-  time_many: |-
-    times
-  repay_one: |-
-    repay
-  repay_many: |-
-    repays
-  withdrawal_one: |-
-    withdrawal
-  withdrawal_many: |-
-    withdrawals
-  more_one: |-
-    more reserve
-  more_many: |-
-    more reserves
-  operator_where: |-
-    on this account's timeline
-  verb_sent: |-
-    Sent
   # The timeline head (rails-ops decision 0045, TO-DO-ui-jobs 367): the kind
   # as a past participle, then at most one clause for what the spine cannot
   # show, each after the middle dot. Read through the loader's head table by
@@ -377,53 +348,36 @@ page_words:
   description: |-
     One transaction from the SparkLend account {account}, on {day}.
 
-# ── The position card's explanation (zone Z1): an unheaded lead, then bullets
-# under Holdings, Risk, Rate and History when two of them hold two or more
-# bullets. Risk holds at most four: borrowing against the limit, the fall to
-# liquidation, the room to borrow and the E-mode category. The health factor
-# stands in the lead. A closed account carries the lead and History.
-# Read by positionWords / positionNodes (lib/spark/event-templates.ts). ──
+# ── What the position page states above its strip
+# (components/protocol/spark/spark-account-notice.tsx). ──
 position_words:
-  heading_holdings: |-
-    Holdings
-  heading_risk: |-
-    Risk
-  heading_rate: |-
-    Rate
-  heading_history: |-
-    History
-  # ── The pane before the Pool read lands ──
-  reading: |-
-    Reading the account from the Pool…
   unread: |-
     The account was not read from the Pool. Reload to try again.
-  # ── An open account ──
-  lead_debt: |-
-    The account borrows against its supplied collateral, held at a {hf} health factor.
-  lead_debt_unread: |-
-    The account borrows against its supplied collateral.
-  lead_no_debt: |-
-    The account supplies collateral only and owes nothing, so none of it can be liquidated.
-  coll: |-
-    The collateral is worth {coll_usd}, held in {coll_syms}.
-  coll_many: |-
-    The collateral is worth {coll_usd}, spread across {coll_count} assets.
-  debt: |-
-    The debt is {debt_usd}, owed in {debt_syms}.
-  debt_many: |-
-    The debt is {debt_usd}, owed across {debt_count} assets.
+  no_debt_read: |-
+    The Pool reads no debt at block {block}; the balances shown predate the account's latest events.
+  no_debt: |-
+    This account owes nothing, so it has no health factor and cannot be liquidated.
+  # How a closed account's balances left, where no withdrawal took them.
+  ended_transfer_out: |-
+    Its last supplied balance moved to another account as an spToken transfer.
+  ended_transfers: |-
+    Its balances arrived and left as spToken transfers, with no Pool transaction.
+  # The tip on a closed account's "Peak supplied" and "Peak debt".
+  peak_one: |-
+    The largest balance it reached at any event, interest to then included.
+  peak_several: |-
+    Each reserve's largest balance at any event, interest to then included. Peaks of different reserves need not coincide.
+  # The same where the account was emptied and opened again.
+  peak_one_since: |-
+    The largest balance it reached at any event since the account was last opened, interest to then included.
+  peak_several_since: |-
+    Each reserve's largest balance at any event since the account last opened, interest included. Peaks need not coincide.
   ltv: |-
-    Borrowing stands at {ltv} of the collateral's value, against a {max_ltv} Max LTV.
+    Borrowing stands at {ltv} of the collateral's value, against a Max LTV of {max_ltv}.
   ltv_emode: |-
-    Borrowing stands at {ltv} of the collateral's value, against the {emode} E-mode category's {max_ltv} Max LTV.
+    Borrowing stands at {ltv} of the collateral's value, against the {emode} E-mode category's Max LTV of {max_ltv}.
   ltv_zero: |-
     Borrowing stands at {ltv} of the collateral's value, and the Max LTV is 0%, so nothing more can be borrowed.
-  drop: |-
-    A fall of about {drop} in the collateral's value against the debt would make the account liquidatable.
-  drop_single: |-
-    A fall of about {drop} in {symbol}, to {liq_price}, would make the account liquidatable.
-  capacity: |-
-    About {room} more could be borrowed at current prices.
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
   # on SparkLend's close rule (sparklend-v1-core: half of one debt asset, or
   # all of it at 0.95 or below; anyone can act).
@@ -451,49 +405,6 @@ position_words:
     The {paused_syms} reserves are inactive, which stops any liquidation that uses them.
   stopped_some: |-
     The {paused_syms} reserves are paused or inactive, which stops any liquidation that uses them.
-  rate: |-
-    The debt accrues at a {rate} borrow APY.
-  rate_avg: |-
-    The debts accrue at a {rate} average borrow APY.
-  history_cycling: |-
-    Most of its {tx_count} transactions were repeated borrowing and repaying.
-  history_flows: |-
-    Most of its {tx_count} transactions were supplying and withdrawing.
-  operators: |-
-    {lead}{external} {were} executed by an address other than the owner's.
-  # ── A closed or liquidated account ──
-  closed_lead_transfers: |-
-    This account's record has no Pool transaction: its balances arrived and left as spToken transfers.
-  closed_lead_transfer_out: |-
-    This account's record ended with its supplied balance moving to another account as an spToken transfer.
-  closed_lead_seized: |-
-    A liquidation took the last of this account's collateral to cover its debt.
-  closed_lead_liquidated: |-
-    This account closed with its debt repaid and its balances withdrawn, after at least one liquidation.
-  closed_lead_borrowed: |-
-    This account closed with its debt repaid and its collateral withdrawn.
-  closed_lead_supplied: |-
-    This account closed with its supplied balances withdrawn and nothing ever borrowed.
-  peaks_both: |-
-    At its height it held {peak_supply} supplied and owed {peak_debt}.
-  peaks_supply: |-
-    At its height it held {peak_supply} supplied.
-  peaks_debt: |-
-    At its height it owed {peak_debt} and held no lasting supply.
-  liquidated_times: |-
-    It was liquidated {liq_count} {time_word}, which is why its outcome reads Liquidated.
-  wind_both: |-
-    Afterwards the owner closed the account with {repays} {repay_word} and {withdrawals} {withdrawal_word}.
-  wind_repays: |-
-    Afterwards the owner closed the account with {repays} {repay_word}.
-  wind_withdrawals: |-
-    Afterwards the owner closed the account with {withdrawals} {withdrawal_word}.
-  closure_tx: |-
-    Its record closed on {closed_on}, after {tx_count} {tx_word}.
-  closure_liq_only: |-
-    Its record closed on {closed_on}; the liquidation calls are its only recorded events.
-  closure: |-
-    Its record closed on {closed_on}.
 
 # ── Sentences more than one template says ──
 shared_sentences:

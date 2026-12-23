@@ -122,7 +122,6 @@ const SHEET_FAMILIES = new Set([
   "asymmetry",
   "basedollar",
   "polaris",
-  "spark",
   "makerdao",
   "fx",
   "frankencoin",
@@ -140,13 +139,28 @@ const SHEET_FAMILIES = new Set([
   "fluid",
   "alchemix-v3",
 ]);
+/** A family whose page has a pane beside its timeline (PANE_FAMILIES). */
+const IN_PANE = {
+  T2: "a row opens no card in place: its figures are the pane's Figures tab (Z3.1)",
+  "T2.1": NO_LEDGER_SHEET,
+  T5: "a row opens no card in place, so it has no chevron: a press selects it",
+};
 const NA = {
-  "liquity-v2": {
-    T2: "a row opens no card in place: its figures are the pane's Figures tab (Z3.1)",
-    "T2.1": NO_LEDGER_SHEET,
-    T5: "a row opens no card in place, so it has no chevron: a press selects it",
-  },
-  "aave-v3": { "T2.1": NO_LEDGER_SHEET },
+  "liquity-v2": IN_PANE,
+  "liquity-v1": IN_PANE,
+  ebisu: IN_PANE,
+  asymmetry: IN_PANE,
+  "aave-v3": IN_PANE,
+  "aave-v4": IN_PANE,
+  spark: IN_PANE,
+  "compound-v2": IN_PANE,
+  "compound-v3": IN_PANE,
+  dolomite: IN_PANE,
+  llamalend: IN_PANE,
+  "sky-savings": IN_PANE,
+  morpho: IN_PANE,
+  makerdao: IN_PANE,
+  fx: IN_PANE,
   // The pinned positions' first (newest) cards are rows that move no position
   // flow; the family draws ledgers on its flow rows.
   pwn: {
@@ -157,14 +171,12 @@ const NA = {
     "T2.1":
       "the first card is a Challenge Started row, whose cells are stat cells (collateral challenged); the ledgers stand on mint, deposit, withdraw and sale rows",
   },
-  "aave-v4": { "T2.1": NO_LEDGER },
   "alchemix-v3": {
     "T2.1":
       "the Alchemist's cells carry no ledger (`ledgers: { none }`): the page has the Lifetime flows panel, and no ledger is built for its cells",
   },
   "alchemix-v2": { "T2.1": NO_LEDGER },
   "alchemix-transmuter": { "T2.1": NO_LEDGER },
-  "sky-savings": { "T2.1": NO_LEDGER },
   "morpho-base-vaults": { "T2.1": NO_LEDGER },
   "yearn-vaults": { "T2.1": NO_LEDGER },
   "aave-vaults": { "T2.1": NO_LEDGER },
@@ -173,7 +185,22 @@ const NA = {
 /** The families whose page has a pane beside its timeline, and the codes it
  *  draws there: Z1 page, Z2 docked strip, Z3 pane, Z3.1 its tabs, Z3.2 its
  *  foot, Z4 a row's title, and under 768px Z3.3, the sheet's handle. */
-const PANE_FAMILIES = new Set(["liquity-v2"]);
+const PANE_FAMILIES = new Set([
+  "liquity-v2",
+  "liquity-v1",
+  "ebisu",
+  "asymmetry",
+  "aave-v3",
+  "aave-v4",
+  "spark",
+  "sky-savings",
+  "morpho",
+  "makerdao",
+  "llamalend",
+  "compound-v2",
+  "compound-v3",
+  "dolomite",
+]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 
 // ── the walk ─────────────────────────────────────────────────────────────────

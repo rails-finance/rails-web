@@ -25,6 +25,7 @@
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { armInspector } from "./lib/prov-inspector.mjs";
+import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 
 // Section A needs SpineColumn rendered in states no live position reaches, so it
@@ -258,6 +259,14 @@ async function probeLive(page) {
   await page.waitForSelector(CARD_ROOT, { timeout: 90_000 });
   await page.waitForTimeout(2500); // let ENS resolve + the window settle
 
+  // Beside a pane a third party's row draws no badge: its dotted line in the
+  // party ink says who acted.
+  const pane = drawsPane(FIXTURE);
+  if (pane && !(await standsPane(page))) {
+    bad("no pane stands beside the timeline");
+    return;
+  }
+
   const cards = await page.$$(CARD_ROOT);
   console.log(`   ${cards.length} event cards in the window`);
 
@@ -281,23 +290,28 @@ async function probeLive(page) {
       const h = el.querySelector('[data-anatomy~="T1"]');
       return h ? h.innerText || "" : "";
     });
-    const flank = (s.flankText.match(/[\d,]+\.?\d*/) || [])[0];
+    // Beside a pane the node is a dot, and the row's spine cell holds the amount.
+    const flankText = pane
+      ? await card.evaluate((el) => el.querySelector(".spine-cell")?.innerText ?? "")
+      : s.flankText;
+    const flank = (flankText.match(/[\d,]+\.?\d*/) || [])[0];
     // The hand-off: with the flank drawn, the header must NOT also paint the
     // same magnitude at this width.
     const headerHasSameNumber = flank && headerText.includes(flank);
-    if (s.externalBadge) {
+    if (pane ? s.dottedInk === "party" && flank : s.externalBadge) {
       badged++;
       if (headerHasSameNumber) dupes++;
       if (samples.length < 3) samples.push({ flank, dotted: s.dotted, headerText: headerText.slice(0, 90) });
-    } else if (s.standaloneGlyph) glyphOnly++;
+    } else if (s.standaloneGlyph || (pane && s.dottedInk === "party")) glyphOnly++;
     else plain++;
   }
 
   console.log(`   badged=${badged} standalone-glyph=${glyphOnly} plain=${plain}`);
   for (const s of samples) console.log(`   sample: flank=${s.flank} dotted=${s.dotted} header="${s.headerText}"`);
 
-  if (badged > 0) ok(`${badged} third-party rows render token flow + pink badge (was: a lone glyph, no flow)`);
-  else bad("no badged rows found — the external badge is not reaching the live page");
+  const mark = pane ? "a line in the party ink" : "pink badge";
+  if (badged > 0) ok(`${badged} third-party rows render token flow + ${mark} (was: a lone glyph, no flow)`);
+  else bad(`no third-party rows found — ${mark} is not reaching the live page`);
 
   if (glyphOnly === 0) ok("no third-party row fell back to the bare glyph (all have a flow to draw)");
   else console.log(`   note: ${glyphOnly} row(s) used the standalone-glyph fallback`);
@@ -305,7 +319,7 @@ async function probeLive(page) {
   if (dupes === 0) ok("no row paints its amount twice (header hand-off intact after dropping isPassive)");
   else bad(`${dupes} row(s) show the same magnitude in BOTH header and spine flank`);
 
-  if (plain > 0) ok(`${plain} owner-acted row(s) on the same page render unbadged — the two treatments differ`);
+  if (plain > 0) ok(`${plain} owner-acted row(s) on the same page render without it — the two treatments differ`);
   else console.log("   note: no owner-acted row in the first 25 cards to compare against");
 
   // The actor chip, ENS-resolved: the name lands after the page, so it is
@@ -324,15 +338,14 @@ async function probeLive(page) {
   if (chip && chip.endsWith(".eth")) ok(`actor chip reverse-resolved: "${chip}"`);
   else bad(`actor chip did not resolve to a name — got ${JSON.stringify(chip)}`);
 
-  // The Explanation's operator bullet. The Explanation is drawn once the
-  // position's chain read lands, so it is waited for, not read at once.
+  // The overview's line on who else ran the position.
   await page
     .waitForFunction(() => /run by another account/.test(document.body.textContent || ""), null, { timeout: 90_000 })
     .catch(() => {});
   await page.waitForTimeout(2000); // the operator's ENS name, behind the bullet
   const bodyText = await page.evaluate(() => document.body.textContent || "");
   if (/run by another account/.test(bodyText)) {
-    ok("position Explanation states the third-party execution fact");
+    ok("position overview states the third-party execution fact");
     const m = bodyText.match(/[^.]{0,120}run by another account[^.]{0,200}/);
     if (m) console.log(`   → ${m[0].replace(/\s+/g, " ").slice(0, 320)}`);
     // The bullet names the leading POOL CALLER (the account Morpho saw); the
@@ -341,7 +354,7 @@ async function probeLive(page) {
     // bullet stating no name is right; it is noted, not held.
     if (/through \S+\.eth/.test(bodyText)) ok("…and names the leading operator where ENS resolves it");
     else console.log("   note: the bullet names no operator (the leading pool caller has no ENS name)");
-  } else bad("position Explanation does not mention third-party execution");
+  } else bad("position overview does not mention third-party execution");
 
   await page.screenshot({ path: "/tmp/external-spine-live.png", fullPage: false });
 }
@@ -385,6 +398,8 @@ async function probeLiquidation(page) {
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: VIEWPORT, extraHTTPHeaders: bypassHeaders() });
+// Beside a pane a grouped run is one row: each event is read as its own.
+await ungroupBesidePane(context);
 const page = await context.newPage();
 try {
   await probeStructural(page);

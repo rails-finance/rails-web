@@ -23,8 +23,8 @@ import type { EventCardLedgers } from "@/components/shared/event-card";
 import type { EventLedgerCellSpec } from "@/components/shared/event-cells";
 import type { EventPriceChip } from "@/components/shared/event-price-row";
 import type { AtBlockPricePill } from "@/components/shared/liquidation-forensics";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
-import { LEDGER_PENDING, type EventLedgerSource } from "@/components/shared/event-ledger-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
+import { LEDGER_PENDING, ROW_CELLS, type EventLedgerSource } from "@/components/shared/event-ledger-context";
 import {
   AssetLedgers,
   usdAt,
@@ -40,6 +40,7 @@ import { assetTokenSum, eventAssetSum, eventSideSumByAsset, fmtTokens, type Asse
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { unreadBalanceTip } from "@/lib/shared/flows-read";
 
 /** Each event's account, by event id, from the page's replay; the family's
  *  brand for the receipts. */
@@ -262,8 +263,9 @@ function sideCell(
 
 /** The card's Collateral and Debt ledger cells, for the head of its `cells`
  *  slot, and the ledgers they open into. None on a page that does not tie its
- *  timeline to the Lifetime flows panel; placeholder rows until the flows
- *  model lands. */
+ *  timeline to the Lifetime flows panel; placeholder rows while the flows
+ *  model is on its way, and "—" where the read ends without it or it does not
+ *  hold this event: the account's balances come from the replay alone. */
 export function useCTokenLedgerCells(
   eventId: string,
   eventTs: number,
@@ -280,6 +282,7 @@ export function useCTokenLedgerCells(
     return { collateral: of("collateral"), debt: of("debt") };
   }, [model, state, cum, focus, eventId]);
   const ready = model != null && state != null;
+  const pending = useFlowModelPending();
   const src = useMemo<EventLedgerSource>(
     () =>
       ready && sums
@@ -292,8 +295,10 @@ export function useCTokenLedgerCells(
               ) : null;
             },
           }
-        : LEDGER_PENDING,
-    [ready, sums, eventId, eventTs, state],
+        : pending
+          ? LEDGER_PENDING
+          : ROW_CELLS,
+    [ready, pending, sums, eventId, eventTs, state],
   );
   if (!focus || !data)
     return {
@@ -303,7 +308,6 @@ export function useCTokenLedgerCells(
   const ledgers: EventCardLedgers = {
     provider: (children) => <EventLedgerContext.Provider value={src}>{children}</EventLedgerContext.Provider>,
   };
-  // The flows model has not landed: the cells stand as placeholder rows.
   if (!ready)
     return {
       cells: (["collateral", "debt"] as const).map((side) => ({
@@ -311,8 +315,8 @@ export function useCTokenLedgerCells(
         side,
         key: side,
         label: SIDE_NAME[side],
-        changed: true,
-        value: {},
+        changed: pending,
+        value: pending ? {} : { unread: unreadBalanceTip(model ? "done" : focus.read) },
       })),
       ledgers,
     };

@@ -146,13 +146,16 @@ const FAMILIES = {
       "lib/liquity-v1/event-prose.ts",
       "lib/liquity-v1/event-templates.ts",
       "components/protocol/liquity-v1/liquity-v1-event-explainer.tsx",
-      "components/protocol/liquity-v1/liquity-v1-position-explanation.tsx",
+      "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
       "components/protocol/liquity-v1/liquity-v1-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/liquity-v1/liquity-v1-position-explanation.tsx"],
+      readers: [
+        "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
+        "components/protocol/liquity-v1/liquity-v1-owner-kept.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -179,12 +182,16 @@ const FAMILIES = {
       "lib/compound/event-templates.ts",
       "components/protocol/compound/compound-event-explainer.tsx",
       "components/protocol/compound/compound-position-explanation.tsx",
+      "components/protocol/compound/compound-account-notice.tsx",
       "components/protocol/compound/compound-event-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/compound/compound-position-explanation.tsx"],
+      readers: [
+        "components/protocol/compound/compound-position-explanation.tsx",
+        "components/protocol/compound/compound-account-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -209,13 +216,13 @@ const FAMILIES = {
       "lib/compound-v2/event-prose.ts",
       "lib/compound-v2/event-templates.ts",
       "components/protocol/compound-v2/compound-v2-event-explainer.tsx",
-      "components/protocol/compound-v2/compound-v2-position-explanation.tsx",
+      "components/protocol/compound-v2/compound-v2-account-notice.tsx",
       "components/protocol/compound-v2/compound-v2-event-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/compound-v2/compound-v2-position-explanation.tsx"],
+      calls: ["positionNodes"],
+      readers: ["components/protocol/compound-v2/compound-v2-account-notice.tsx"],
     },
     faq: null,
     noProse: [
@@ -240,14 +247,14 @@ const FAMILIES = {
       "lib/spark/event-prose.ts",
       "lib/spark/event-templates.ts",
       "components/protocol/spark/spark-event-explainer.tsx",
-      "components/protocol/spark/spark-position-explanation.tsx",
+      "components/protocol/spark/spark-account-notice.tsx",
       "lib/spark/explorer.ts",
       "components/protocol/spark/spark-event-header.tsx",
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/spark/spark-position-explanation.tsx"],
+      calls: ["positionWords", "positionNodes", "positionText"],
+      readers: ["components/protocol/spark/spark-account-notice.tsx", "lib/spark/ending.ts"],
     },
     faq: null,
     noProse: [
@@ -360,14 +367,14 @@ const FAMILIES = {
       "lib/makerdao/event-prose.ts",
       "lib/makerdao/event-templates.ts",
       "components/protocol/makerdao/makerdao-event-explainer.tsx",
-      "components/protocol/makerdao/makerdao-position-explanation.tsx",
+      "components/protocol/makerdao/makerdao-vault-lines.tsx",
       "components/protocol/makerdao/makerdao-sheet.tsx",
       "lib/makerdao/head-words.ts",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/makerdao/makerdao-position-explanation.tsx", "lib/makerdao/auctions-off.ts"],
+      readers: ["components/protocol/makerdao/makerdao-vault-lines.tsx", "lib/makerdao/auctions-off.ts"],
     },
     faq: null,
     noProse: [
@@ -394,11 +401,17 @@ const FAMILIES = {
       "lib/aave-v4/event-templates.ts",
       "components/protocol/aave-v4/aave-v4-event-explainer.tsx",
       "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+      "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+      "components/protocol/aave-v4/aave-v4-position-notice.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/aave-v4/aave-v4-position-explanation.tsx"],
+      readers: [
+        "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+        "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+        "components/protocol/aave-v4/aave-v4-position-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [

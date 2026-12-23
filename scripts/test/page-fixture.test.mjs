@@ -65,20 +65,71 @@ function pageFiles() {
   return [...out, "components/protocol/lido/lido-stake-page.tsx", "components/protocol/lido/lido-event-page.tsx"];
 }
 
-// A page whose `?fixture=` filters a live position's rows (out of scope: a real wallet, read live).
-const LIVE_WITH_FILTER = new Set([
-  "app/(app)/ethereum/aave-v3/[wallet]/page.tsx",
-  "app/(app)/ethereum/spark/[wallet]/page.tsx",
-]);
-
 test("pages: every page that draws a fixture's answer mounts the fixture context", () => {
   const reads = /\bfromFixture\b|FixturePath\(|readLidoHistoryFixture\(|loadLidoEvent\(/;
-  const drawing = pageFiles().filter((p) => reads.test(src(p)) && !LIVE_WITH_FILTER.has(p));
+  const drawing = pageFiles().filter((p) => reads.test(src(p)));
   assert.ok(drawing.length >= 11, `found ${drawing.length}`);
   for (const p of drawing) {
     const s = src(p);
     // The Lido event route hands its fixture name to LidoEventPage, which mounts the context.
     if (/<LidoEventPage\b/.test(s)) continue;
+    // Morpho's event route draws the position's page, which mounts the context.
+    if (/return MorphoPositionPage\(/.test(s)) continue;
+    // Maker's event route draws the vault's page, which mounts the context.
+    if (/return MakerVaultPage\(/.test(s)) continue;
+    // Aave V3's event page draws the position's page, which mounts the context.
+    if (/import AaveV3PositionPage from "\.\.\/\.\.\/page"/.test(s)) {
+      assert.match(src("app/(app)/ethereum/aave-v3/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
+    // Compound V3's event route hands the account's page to compoundEventToPosition, which draws it.
+    if (/return compoundEventToPosition\(CompoundPositionPage, props\)/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/compound-v3/[market]/[wallet]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
+    // Compound V2's event route draws the account's page, which mounts the context.
+    if (/return CompoundV2PositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/compound-v2/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
+    // Dolomite's event route draws the account's page, which mounts the context.
+    if (/return DolomitePositionPage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/dolomite/[owner]/[accountNumber]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
+    // Aave V4's event route draws the position's page, which mounts the context.
+    if (/return AaveV4SpokePage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/aave-v4/spoke/[spoke]/[wallet]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
+    // Lido Lend's event route draws the position's page, which mounts the context.
+    if (/return LidoLendPositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/lido-lend/[positionId]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
+    // LlamaLend's event route draws the position's page, which mounts the context.
+    if (/return LlamalendPositionPage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/llamalend/[controller]/[user]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
+    // SparkLend's event route draws the account's page, which mounts the context.
+    if (/return SparkPositionPage\(/.test(s)) continue;
     assert.match(s, /<PageFixtureProvider value=\{/, p);
   }
   assert.match(src("app/(app)/ethereum/lido-lend/layout.tsx"), /<PageFixtureProvider value=\{lidoLendFixtures\(\)/);

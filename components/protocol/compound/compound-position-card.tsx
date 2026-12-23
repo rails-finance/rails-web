@@ -61,7 +61,11 @@ import { compoundPositionModal, type CompoundPositionDeployment } from "@/lib/co
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { CARD_VOCAB, notRecordedNote } from "@/lib/shared/card-vocab";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
-import { compoundRiskSlots } from "@/components/protocol/compound/compound-risk-slot";
+import {
+  compoundRateRow,
+  compoundRiskSlots,
+  type CompoundLiveRead,
+} from "@/components/protocol/compound/compound-risk-slot";
 import type {
   CompoundPositionSummary,
   CompoundAssetAmount,
@@ -332,9 +336,9 @@ const COUNT_TIP =
 interface CompoundPositionCardBase {
   v: CompoundPositionView;
   /** The page's live Comet read for an open position: null while it is out
-   *  (the risk headline waits), absent where the page has none to give (a
-   *  stale read, the listing). */
-  live?: CompoundMarketChainResponse | null;
+   *  (the risk headline waits), "failed" where it ended with no answer (a
+   *  dash), absent where the page has none to give (the listing). */
+  live?: CompoundLiveRead;
   /** The receipts behind the base and collateral figures. The default names
    *  the rails-server index and its replay; the Base explorer passes the
    *  swept-lane vocabulary, whose figures are pinned Comet reads. */
@@ -676,7 +680,10 @@ export function useCompoundCardSlots({
       sub: borrowing ? (noFigure(receipts.borrow, v.priceBlock ?? v.atBlock) ?? borrowBasis) : undefined,
     };
     // The risk headline and its rows from the live read: a borrower only.
-    const risk = borrowing && live !== undefined ? compoundRiskSlots(live, v.base.address) : null;
+    // Ethereum's server read alone ends its wait and names the rate's receipt;
+    // the swept lanes draw as before.
+    const ethereum = deployment === "compound";
+    const risk = borrowing && live !== undefined ? compoundRiskSlots(live, v.base.address, ethereum) : null;
     heads = [supplyHead, debtHead, ...(risk ? [risk.head] : [])];
 
     // The supply lines, the donut's breakdown (asset-donut.tsx) where the side
@@ -711,9 +718,12 @@ export function useCompoundCardSlots({
       }),
       dust: dustControl ?? undefined,
     };
-    // Panel, right: the borrower's room and the liquidation point, then the block
+    // Panel, right: the borrower's room and the liquidation point, the rate, then the block
     // the live balance was read at (interest accrues every second).
     const right: PositionPanelRow[] = [...(risk?.rows ?? [])];
+    // The market's rate on the account's side, where Ethereum's page has the read.
+    if (ethereum && live !== undefined && eff.side !== "flat")
+      right.push(compoundRateRow(borrowing ? "borrow" : "supply", live));
     if (eff.isChain && v.current?.block)
       right.push({
         id: "read-at-block",

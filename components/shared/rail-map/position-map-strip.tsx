@@ -34,18 +34,6 @@ import {
   type RailStripFocus,
 } from "@/lib/shared/rail-map/strip";
 
-/** Where a position page draws the strip: above its card, above Lifetime
- *  flows, or above the timeline. The one line to change to move it on every
- *  family's page. */
-export type PositionMapStripSlot = "above-card" | "above-flows" | "above-timeline";
-export const POSITION_MAP_STRIP_AT: PositionMapStripSlot = "above-flows";
-
-/** The strip where the page's slot is the strip's place, else nothing.
- *  Each page puts one at each slot. */
-export function PositionMapStripSlotAt({ at, strip }: { at: PositionMapStripSlot; strip?: ReactNode }) {
-  return at === POSITION_MAP_STRIP_AT && strip ? <>{strip}</> : null;
-}
-
 /** The strip's heading, over the map and outside its link. */
 const TITLE = "Position map";
 

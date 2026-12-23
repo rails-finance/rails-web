@@ -20,6 +20,11 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
 const { LiquityForkFirstView } = await import("@/components/protocol/liquity-fork/liquity-fork-first-view");
+const { LiquityForkPositionNotice } = await import("@/components/protocol/liquity-fork/liquity-fork-position-notice");
+const { PositionNoticeBox } = await import("@/components/protocol/liquity-family/position-notice-box");
+const { redistributionWaiting } = await import("@/components/protocol/liquity-family/redistribution-waiting");
+const { liquityV2Redistribution } = await import("@/lib/liquity-v2/redistribution");
+const { LiquityV1PositionNotice } = await import("@/components/protocol/liquity-v1/liquity-v1-position-notice");
 const { LiquityV1FirstView } = await import("@/components/protocol/liquity-v1/liquity-v1-first-view");
 const { viewFromForkSummary, liveFromForkChain } = await import(
   "@/components/protocol/liquity-family/liquity-position-card"
@@ -27,6 +32,7 @@ const { viewFromForkSummary, liveFromForkChain } = await import(
 const { liquityForkPanelColumns } = await import("@/components/protocol/liquity-fork/liquity-fork-risk-slot");
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
+const { liquityFlowTimeline } = await import("@/lib/shared/liquity-flows");
 const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
 const IS = { asymmetry: isAsymmetryEvent, basedollar: isBasedollarEvent, ebisu: isEbisuEvent };
 const h = React.createElement;
@@ -120,7 +126,7 @@ function fe(protocol, i, eventType, o) {
         debtAfter: String(o.da ?? 0),
         collDelta: String((o.ca ?? 0) - (o.cb ?? 0)),
         debtDelta: String((o.da ?? 0) - (o.db ?? 0)),
-        interestRate: o.rate ?? "0.05",
+        interestRate: o.rate ?? "5",
         isBatched: false,
         ...(o.op
           ? {
@@ -148,7 +154,7 @@ const ASYM_LIFE = [
     ca: 0.08,
     db: 3010,
     da: 3290,
-    rate: "0.06",
+    rate: "6",
     op: { debt: 0 },
   }),
   fe("asymmetry", 2, "redeemCollateral", { cb: 0.08, ca: 0.05988588, db: 3300, da: 3200, op: { debt: -100 } }),
@@ -211,6 +217,19 @@ const V1_LIFE = [
   v1e(4, "redemption", { cb: 6, ca: 5.2, db: 2000, da: 0 }),
 ];
 
+const V1_LIQUIDATED = [
+  v1e(0, "openTrove", { ca: 14, da: 11000, fee: 50 }),
+  v1e(4, "liquidation", { cb: 14, ca: 0, db: 11000, da: 0 }),
+];
+const V1_CLAIMED = {
+  pool: "0x3D32e8b97Ed5881324241Cf03b2DA5E2EBcE5521",
+  blockNumber: 24_400_000,
+  surplus: 5.2,
+  claimable: 0,
+  claimableRaw: "0",
+  claimed: { block: 24_400_100, txHash: null, timestamp: T0 + 6 * 86400 },
+};
+
 const assets = [{ symbol: "BTC", price: 98000 }];
 const text = (el) =>
   renderToStaticMarkup(el)
@@ -221,7 +240,7 @@ const text = (el) =>
     .trim();
 const markup = (el) => renderToStaticMarkup(el);
 
-function fork(protocol, s, live, history = null) {
+function fork(protocol, s, live, history = null, more = {}) {
   const v = viewFromForkSummary(protocol, summary(s));
   const c = live ? chain(protocol, v.collateralType, live) : null;
   const el = h(LiquityForkFirstView, {
@@ -233,7 +252,30 @@ function fork(protocol, s, live, history = null) {
     readBlock: c?.blockNumber ?? null,
     menu: null,
     flowEvents: history ? liquityForkFlowEvents(history, IS[protocol]) : null,
+    ...more,
   });
+  return { text: text(el), html: markup(el) };
+}
+
+// The position page's notice under the overview.
+function notice(protocol, s, live, over = {}, surplus = null) {
+  const v = viewFromForkSummary(protocol, summary(s));
+  const c = live ? { ...chain(protocol, v.collateralType, live), ...over } : null;
+  const el = h(LiquityForkPositionNotice, { protocol, v, chain: c, shutdown: null, surplus });
+  return { text: text(el), html: markup(el) };
+}
+
+const V1_CHAIN = JSON.parse(
+  readFileSync(new URL("../fixtures/liquity-v1-trove-page/sample.json", import.meta.url), "utf8"),
+).chain;
+function v1Notice(over, surplus = null) {
+  const el = h(LiquityV1PositionNotice, { chain: over ? { ...V1_CHAIN, ...over } : null, surplus });
+  return { text: text(el), html: markup(el) };
+}
+
+function v2Redistribution(coll, debt) {
+  const state = { collateral: { redistGain: coll }, debt: { redistGain: debt } };
+  const el = h(PositionNoticeBox, { said: redistributionWaiting(...liquityV2Redistribution(state, "wstETH")) });
   return { text: text(el), html: markup(el) };
 }
 
@@ -248,7 +290,7 @@ const v1Flow = (rows) =>
     surplus: null,
   });
 
-function v1(o, endedBy, history = null) {
+function v1(o, endedBy, history = null, live = null, more = {}) {
   const v = {
     wallet: "0x0000000000000000000000000000000000000002",
     status: "open",
@@ -265,19 +307,40 @@ function v1(o, endedBy, history = null) {
   const el = h(LiquityV1FirstView, {
     v,
     priceUsd: 3000,
+    ...(live ? { live: true, chain: live } : {}),
     endedBy,
     priceAssets: [{ symbol: "ETH", price: 3000 }],
     readBlock: null,
     menu: null,
     flow: history ? v1Flow(history) : null,
+    ...more,
   });
   return { text: text(el), html: markup(el) };
 }
+
+const UNPRICED = { priceUsd: null, collateralUsd: null, collateralRatio: null };
 
 process.stdout.write(
   JSON.stringify({
     // Asymmetry's tBTC branch at 18 decimals, read live.
     asymmetryLive: fork("asymmetry", { collateralType: "tBTC" }, 18, ASYM_LIFE),
+    // The live read still out, with the listing's price and without one; then
+    // the read ended with no answer.
+    asymmetryWaiting: fork("asymmetry", { collateralType: "tBTC" }, 0, null, { livePending: true }),
+    asymmetryWaitingUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0, null, {
+      livePending: true,
+    }),
+    asymmetryFailedUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0),
+    asymmetryNoDebt: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED, debt: 0 }, 0),
+    // Read live, its branch's price missing and not.
+    v1Waiting: v1({}, null, null, null, { riskPending: true }),
+    v1Unpriced: v1({}, null, null, V1_CHAIN, { priceUsd: null }),
+    ebisuFailedUnpriced: fork("ebisu", UNPRICED, 0),
+    // The live read answered, its branch's price missing.
+    asymmetryUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 18, null, {
+      live: { ...liveFromForkChain(chain("asymmetry", "tBTC", 18)), priceUsd: null, icrPct: null },
+    }),
+    ebisuWaiting: fork("ebisu", {}, 0, null, { livePending: true }),
     // Every Ebisu branch is shut down (lib/ebisu/asset-catalog.ts).
     ebisuShut: fork("ebisu", {}, 8),
     basedollarUnread: fork(
@@ -315,8 +378,99 @@ process.stdout.write(
       0,
       EBISU_NO_OP_OPEN,
     ),
+    v1Live: v1({}, null, V1_REOPENED, V1_CHAIN),
+    noticeRedist: notice("asymmetry", { collateralType: "tBTC" }, 18, {
+      redistCollGain: 0.0021,
+      redistDebtGain: 140.5,
+    }),
+    v1NoticeRedist: v1Notice({ pendingEthReward: 0.31, pendingLusdReward: 512.25 }),
+    v2Redist: v2Redistribution(0.31, 512.25),
+    v2RedistNone: v2Redistribution(0, 0),
+    v1NoticeNone: v1Notice({}),
+    v1NoticeRecovery: v1Notice({ recoveryMode: true, tcr: 1.42, icr: 1.45 }),
+    v1NoticeBand: v1Notice({ recoveryMode: true, tcr: 1.42, icr: 1.3 }),
+    v1NoticeSuperseded: v1Notice({ troveStatus: "closedByRedemption" }),
+    noticeNone: notice("asymmetry", { collateralType: "tBTC" }, 18),
+    noticeWarned: notice("asymmetry", { collateralType: "tBTC" }, 18, {
+      status: "zombie",
+      redeemedFirst: true,
+      branchTcr: 1.42,
+      priceStale: true,
+    }),
+    noticeSurplus: notice(
+      "ebisu",
+      { status: "liquidated", collateral: 0, debt: 0 },
+      0,
+      {},
+      {
+        surplus: 0.004,
+        surplusRaw: "400000",
+        claimable: 0.004,
+        claimableRaw: "400000",
+        decimals: 8,
+        pool: "0x0000000000000000000000000000000000000003",
+        blockNumber: 1,
+        claimed: null,
+      },
+    ),
+    noticeClaimed: notice(
+      "ebisu",
+      { status: "liquidated", collateral: 0, debt: 0 },
+      0,
+      {},
+      {
+        surplus: 0.004,
+        surplusRaw: "400000",
+        claimable: 0.004,
+        claimableRaw: "400000",
+        decimals: 8,
+        pool: "0x0000000000000000000000000000000000000003",
+        blockNumber: 1,
+        claimed: { timestamp: 1, blockNumber: 1, txHash: "0x1" },
+      },
+    ),
     v1Open: v1({}),
+    // The live read ended with nothing fresh.
+    asymmetryUnread: fork("asymmetry", { collateralType: "tBTC" }),
+    v1Unread: v1({}, null, null, null, { priceUsd: null, chain: null, riskPending: false }),
     v1Reopened: v1({}, null, V1_REOPENED),
     v1Redeemed: v1({ status: "closed", collateral: 0, debt: 0, redemptionCount: 3 }, "redemption", V1_LIFE),
+    v1RedeemedClaimed: v1(
+      { status: "closed", collateral: 0, debt: 0, redemptionCount: 3 },
+      "redemption",
+      V1_LIFE,
+      null,
+      { surplus: V1_CLAIMED },
+    ),
+    v1Kept: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 10750, lusdRepaid: 1000 },
+    }),
+    v1KeptAll: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 10750, lusdRepaid: 0 },
+    }),
+    v1KeptLess: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 2000, lusdRepaid: 2100 },
+    }),
+    v1KeptNone: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
+      ownerOutcome: { lusdReceived: 2000, lusdRepaid: 2000.004 },
+    }),
+    carried: Object.fromEntries(
+      [
+        ["v1", "ETH", "LUSD"],
+        ["v2", "WETH", "BOLD"],
+      ].map(([family, collSymbol, debtSymbol]) => {
+        const t = liquityFlowTimeline(v1Flow(V1_LIFE).events, {
+          collSymbol,
+          debtSymbol,
+          family,
+          now: T0 + 9 * 86400,
+          dailyColl: [[Math.floor(T0 / 86400), 3000, 24_400_000]],
+          live: null,
+        });
+        return [family, [Object.values(t.carriedWhy)[0], t.priceSource]];
+      }),
+    ),
+    v1LiveBand: v1({}, null, null, { ...V1_CHAIN, recoveryMode: true, tcr: V1_CHAIN.icr + 0.05 }),
+    noticeDebtAlone: v1Notice({ pendingEthReward: 0, pendingLusdReward: 512.25 }),
   }),
 );

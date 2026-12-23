@@ -41,6 +41,7 @@ import {
 } from "@/lib/shared/flows-timeline";
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
+import { accountLives, type AccountLife } from "../aave-family/account-lives";
 import { AAVE_V3_SERVED_NOTE, aaveV3PriceNote } from "./price-notes";
 import {
   aaveV3EventLegs,
@@ -49,6 +50,9 @@ import {
   type FlowLeg,
   type ReserveFlows,
 } from "./chain-truth-tower";
+
+/** The headline words: the supply side counts every supply, collateral or not. */
+export const AAVE_V3_FLOW_LABELS: FlowTimeline["labels"] = { collateral: "Supplied", debt: "Debt" };
 
 /** Every bucket an Aave-family position can fill, in drawing order. */
 export const AAVE_V3_FLOW_BUCKETS: FlowBucket[] = [
@@ -282,7 +286,57 @@ export function aaveV3FlowTimeline(
     live: aaveV3FlowLive(tower),
     todayPrices,
     totalEvents: flows.events.length,
+    labels: AAVE_V3_FLOW_LABELS,
   };
+}
+
+/** A price of 1 for every asset the legs name: what reads no value counts a
+ *  leg whether it is priced or not. */
+export function unitPrices(legs: readonly FlowEventLeg[]): Record<string, number> {
+  const one: Record<string, number> = {};
+  for (const l of legs) if (l.address) one[l.address.toLowerCase()] = 1;
+  return one;
+}
+
+/** The events with every leg counted, priced or not: for what reads no value. */
+function aaveV3UnvaluedEvents(events: BaseActivityEvent[]): FlowEvent[] {
+  const legs = events.filter(isAaveV3Event).flatMap((e) => aaveV3FlowLegs(e, new Set()));
+  return aaveV3FlowEvents(events, unitPrices(legs))?.events ?? [];
+}
+
+/** The days these events fall on and the side each moved: the strip's marks
+ *  under a filter. Its values are not read. */
+export const aaveV3FlowMarks = (events: BaseActivityEvent[]): FlowTimeline | null =>
+  flowMarks(aaveV3UnvaluedEvents(events));
+
+/** The strip's marks for a family on Aave V3's buckets. */
+export function flowMarks(flows: FlowEvent[]): FlowTimeline | null {
+  if (flows.length === 0) return null;
+  return {
+    buckets: AAVE_V3_FLOW_BUCKETS,
+    days: daysFromEvents(
+      AAVE_V3_FLOW_BUCKETS.map((b) => b.key),
+      flows,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: flows.length,
+    labels: AAVE_V3_FLOW_LABELS,
+  };
+}
+
+/** What a withdrawal in full can leave behind in rounding. */
+const DUST = 1e-9;
+
+/** The account's lives, from the balances each event states. `events` must be
+ *  the whole history. */
+export function aaveV3Lives(events: BaseActivityEvent[]): AccountLife[] {
+  const held = new Map<string, number>();
+  return accountLives(
+    aaveV3UnvaluedEvents(events).map((e) => {
+      for (const b of e.balances) held.set(`${b.side}:${b.asset}`, b.amount);
+      return { timestamp: e.ts, holds: [...held.values()].some((a) => a > DUST) };
+    }),
+  );
 }
 
 /** Each event's legs in USD, the balances it states and the prices it
@@ -610,13 +664,14 @@ export function aaveV3FlowSeriesTimeline(
   tower: ChainTruthTowerData | null,
   todayPrices: Record<string, number> | undefined,
 ): FlowTimeline | null {
-  return flowSeriesTimeline(
+  const t = flowSeriesTimeline(
     series,
     AAVE_V3_FLOW_BUCKETS,
     tower?.valued === true ? aaveV3FlowLive(tower) : null,
     todayPrices,
     AAVE_V3_SERVED_NOTE,
   );
+  return t && { ...t, labels: AAVE_V3_FLOW_LABELS };
 }
 
 /** Any family's day rows as the scrubber's timeline. `live` is the ledger's

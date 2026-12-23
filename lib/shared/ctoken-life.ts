@@ -1,0 +1,140 @@
+// A cToken-family account's last life as its overview tells it (Compound V2,
+// Moonwell), from the page's Lifetime flows replay (lib/shared/ctoken-flows.ts):
+// when it last started from nothing and when that ended
+// (lib/aave-family/account-lives.ts), and the interest it paid and earned
+// and what liquidations seized within it, in dollars at each event's oracle
+// price. A market under a cent at its last price counts as empty, as the
+// card's dust split does.
+//
+// Client-safe.
+
+import type { Provenance } from "@/components/shared/provenance";
+import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
+import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
+import { CT, type CTokenFlowReplay } from "@/lib/shared/ctoken-flows";
+import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
+
+/** Under a cent, a balance is dust. */
+const DUST_USD = 0.01;
+/** A balance in a market no row priced is held above this many tokens. */
+const DUST_TOKENS = 1e-9;
+
+/** The page's Lifetime flows, as the family's flows hook gives them. */
+export interface CTokenFlows {
+  read: FlowsRead;
+  replay: CTokenFlowReplay | null;
+}
+
+/** A total in dollars, or "unpriced" where an event behind it has no price. */
+export type CTokenTotal = number | "unpriced";
+
+export interface CTokenLife extends AccountLife {
+  /** The account emptied and started again before this life. */
+  reopened: boolean;
+  /** A market moved debt within the life. */
+  borrowed: boolean;
+  paid: CTokenTotal;
+  earned: CTokenTotal;
+  seized: CTokenTotal;
+  /** Liquidations within the life, one per transaction. */
+  liquidations: number;
+}
+
+/** Each life, from every market's balances after each row, with its rows'
+ *  positions in `replay.replayed`. A life ends when the account empties,
+ *  however soon it starts again (rails-ops
+ *  reference/events-and-liquidations-across-protocols.md). */
+export function ctokenLives(replay: CTokenFlowReplay): AccountLifeRows[] {
+  const held = new Map<string, { supply: number; debt: number; price: number }>();
+  return accountLifeRows(
+    replay.replayed.map((r) => {
+      const m = r.ev.market;
+      const last = held.get(m);
+      held.set(m, { supply: r.supply, debt: r.debt, price: r.price > 0 ? r.price : (last?.price ?? 0) });
+      const holds = [...held.values()].some((b) =>
+        b.price > 0 ? (b.supply + b.debt) * b.price >= DUST_USD : b.supply + b.debt > DUST_TOKENS,
+      );
+      return { timestamp: r.ev.ts, holds };
+    }),
+    0,
+  );
+}
+
+/** What the life's rows paid, earned and lost to liquidations, by the family's
+ *  bucket keys. */
+export function lifeTotals(
+  rows: readonly { price: number; legs: readonly { bucket: string; amount: number }[] }[],
+  keys: { paid: string; earned: string; seized: string },
+): { paid: CTokenTotal; earned: CTokenTotal; seized: CTokenTotal } {
+  const total = (bucket: string): CTokenTotal => {
+    let sum = 0;
+    for (const r of rows)
+      for (const l of r.legs) {
+        if (l.bucket !== bucket) continue;
+        if (!(r.price > 0)) return "unpriced";
+        sum += l.amount * r.price;
+      }
+    return sum;
+  };
+  return { paid: total(keys.paid), earned: total(keys.earned), seized: total(keys.seized) };
+}
+
+/** Whether the account's borrowing ended in a liquidation; false until the
+ *  whole history is read. */
+export const ctokenEndedInLiquidation = ({ read, replay }: CTokenFlows): boolean =>
+  read === "done" &&
+  replay != null &&
+  endedInLiquidation(
+    replay.replayed,
+    (r) => r.ev.debtAfter != null,
+    (r) => r.ev.kind === "liquidation",
+  );
+
+/** The last life; null until the whole history is read, or where no row
+ *  left the account holding anything. */
+export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
+  const { replay } = flows;
+  if (flows.read !== "done" || !replay) return null;
+  const lives = ctokenLives(replay);
+  const last = lives.at(-1);
+  if (!last) return null;
+  // By row: a seizure in the block a restart shares stays with the life it ended.
+  const rows = replay.replayed.slice(last.first, last.last + 1);
+  return {
+    from: last.from,
+    to: last.to,
+    reopened: lives.length > 1,
+    borrowed: rows.some((r) => r.ev.debtAfter != null),
+    ...lifeTotals(rows, { paid: CT.accrued, earned: CT.earned, seized: CT.seized }),
+    // A liquidation's debt leg and its seized supply are two rows of one
+    // transaction. A row with no hash (a recorded fixture's) goes by its
+    // block, where two liquidations would count as one.
+    liquidations: new Set(rows.filter((r) => r.ev.kind === "liquidation").map((r) => r.ev.tx ?? r.ev.block)).size,
+  };
+}
+
+export type LifeProv = Record<"paid" | "earned" | "seized", Provenance>;
+
+/** The overview's lifetime figures' receipts, in the family's words. */
+export function ctokenLifeProv(brand: string): LifeProv {
+  const prov = (summary: string, formula: string): Provenance => ({
+    kind: "derived",
+    via: "added up across the account's Lifetime flows replay, from its last start from nothing",
+    summary,
+    formula,
+  });
+  return {
+    paid: prov(
+      `Interest paid. Each debt's growth between the account's events beyond what they moved, in dollars at ${brand}'s oracle price at each event, over every market, since the account last started from nothing.`,
+      "Σ interest accrued × price at the event",
+    ),
+    earned: prov(
+      `Interest earned. Each supply's growth between the account's events beyond what they moved, from its market's exchange rate, in dollars at ${brand}'s oracle price at each event, over every market, since the account last started from nothing.`,
+      "Σ interest earned × price at the event",
+    ),
+    seized: prov(
+      `Collateral seized. The supplies the account's liquidations took, in dollars at ${brand}'s oracle price at each liquidation, over every market, since the account last started from nothing.`,
+      "Σ seized × price at the liquidation",
+    ),
+  };
+}

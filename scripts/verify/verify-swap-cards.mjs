@@ -51,7 +51,7 @@ import { chromium } from "playwright";
 import { PRESS_SHOW_MORE } from "../lib/timeline-draw.mjs";
 
 import { BASE, bypassHeaders } from "./lib/host.mjs";
-import { waitOnFigures } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, PANE, selectRow } from "./lib/event-pane.mjs";
 // CoW's chip draws its mono glyph (data-party-icon="glyph:cow"), no image.
 const COW_ICON = "glyph:cow";
 const COW_VENUE = { text: "via CoW", icon: COW_ICON };
@@ -376,30 +376,30 @@ for (const fx of FIXTURES) {
       .filter({ hasText: wantVenue.text.replace(/^via /, "") });
     const n = Math.min(await candidates.count(), 5);
     const opened = [];
-    for (let i = 0; i < n; i++) {
-      const card = candidates.nth(i);
-      // The row's own control: a token chip is a `role="button"` too.
-      await card
-        .locator('[data-anatomy~="T1"] [data-row-control][role="button"], [data-spine-toggle]')
-        .locator("visible=true")
+    const ids = await candidates.evaluateAll((els) => els.map((e) => e.getAttribute("data-event-id") ?? ""));
+    for (const id of ids.slice(0, n)) {
+      // The event's sheet stands in the pane's Figures tab, drawn for the row
+      // selected, the switch on the pane's strip.
+      if (!(await selectRow(page, id)) || !(await openPaneTab(page, "figures"))) continue;
+      const body = paneBody(page, "figures", id);
+      // The balances are read when the tab opens: wait for that answer, not for
+      // text the pane draws before it.
+      await body
+        .locator('[data-position-state="ready"], [data-position-state="unavailable"]')
         .first()
-        .evaluate((el) => el.click())
+        .waitFor({ state: "attached", timeout: 60000 })
         .catch(() => {});
-      // The balances are read when the card opens: wait for that answer, not for
-      // text the card draws before it. They stand under the Figures tab
-      // (rails-ops TO-DO-ui-jobs 370), the switch on its strip.
-      await waitOnFigures(card, '[data-position-state="ready"], [data-position-state="unavailable"]', 60000);
-      const textOf = async () => ((await card.innerText().catch(() => "")) || "").replace(/\s+/g, " ");
+      const textOf = async () => ((await body.innerText().catch(() => "")) || "").replace(/\s+/g, " ");
       // A swap's gross legs stand only with the breakdown on (decision 0042,
-      // the 15 Oct ruling): read the card off, then on.
+      // the 15 Oct ruling): read the sheet off, then on.
       if (fx.grossLegs) {
         const off = await textOf();
         const shown = fx.grossLegs.filter((g) => off.includes(g));
         if (shown.length === 0) ok(`${fx.label}: with the breakdown off, no gross leg stands`);
         else bad(`${fx.label}: with the breakdown off, ${shown.join(" and ")} stand`);
       }
-      await card
-        .locator("[data-sheet-switch]")
+      await page
+        .locator(`${PANE} [data-sheet-switch]`)
         .first()
         .evaluate((el) => el.click())
         .catch(() => {});

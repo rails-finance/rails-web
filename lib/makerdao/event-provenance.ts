@@ -385,6 +385,8 @@ export const liquidationPriceProv = (
   inkHuman: string,
   /** The result as the inputs above make it (ui-jobs 743). */
   result?: string,
+  /** How far Maker's price can fall to it, as the figure's tip states it. */
+  fall?: { price: string; drop: string },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -397,6 +399,17 @@ export const liquidationPriceProv = (
     { label: "mat", value: matPct, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat — liquidation ratio" },
     { label: "ink", value: inkHuman, kind: "chain", pclass: "state", note: "urn.ink collateral" },
     ...(result ? [{ label: "debt × mat ÷ ink", value: result, kind: "derived" as const, step: true as const }] : []),
+    ...(fall
+      ? [
+          { label: "Maker's price", value: fall.price, kind: "chain" as const, note: "spot × par × mat" },
+          {
+            label: "1 − liquidation price ÷ Maker's price",
+            value: fall.drop,
+            kind: "derived" as const,
+            step: true as const,
+          },
+        ]
+      : []),
   ],
 });
 
@@ -413,13 +426,31 @@ export const matProv = (ilk: string): Provenance => ({
  *  (Jug base + duty) is the chain's own parameter; the yearly figure only
  *  compounds it over a year's seconds — the same restatement every rate UI
  *  makes, with the formula on its face. */
-export const stabilityFeeAprProv = (ilk: string): Provenance => ({
+export const stabilityFeeAprProv = (
+  ilk: string,
+  /** The vault's debt and the fee on it over a year, as shown. */
+  onDebt?: { debt: string; yearly: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `The stability fee ${ilk} debt accrues — Maker's own per-second rate (Jug.base + Jug.ilks(ilk).duty, ray) compounded over a year's seconds. The per-second rate is a live chain read; the APR restates it at the familiar grain. Governance can change the duty at any time, so this is the CURRENT rate.`,
   contract: { name: "Jug", address: MAKER_ADDRESSES.JUG },
   via: "Jug.base + Jug.ilks(ilk).duty · compounded",
   formula: "((base + duty) ÷ RAY) ^ 31,536,000 − 1",
+  ...(onDebt
+    ? {
+        inputs: [
+          { label: "debt", value: onDebt.debt, kind: "chain-derived", pclass: "state", note: "art × rate" },
+          {
+            label: "debt × fee",
+            value: onDebt.yearly,
+            kind: "chain-derived",
+            note: "a year's fee, today's debt and rate held",
+            step: true,
+          },
+        ],
+      }
+    : {}),
 });
 
 /** Borrow headroom to the mat line — how much more DAI the vault could draw
@@ -642,10 +673,10 @@ export const collateralRatioProv = (collUsdHuman: string, daiDebtHuman: string):
 /** Peak collateral on a terminal card — the peak ink over the
  *  vault's life. Exact at recorded events: ink is a Vat slot that only moves
  *  when a frob / grab / fork touches it, so the replayed maximum IS the peak. */
-export const peakInkProv = (collSym: string, coords?: MakerCoords): Provenance => ({
+export const peakInkProv = (collSym: string, coords?: MakerCoords, lastLife = false): Provenance => ({
   kind: "derived",
   pclass: "indexed",
-  summary: `The highest ${collSym} collateral this vault ever recorded — the maximum of the running ink balance after each captured event (frobs, liquidation seizures, vault-to-vault moves), from open to close. Ink only moves when an event touches it, so the recorded maximum is the vault's true peak. A token amount in the vault's own collateral.`,
+  summary: `The highest ${collSym} collateral this vault ${lastLife ? "recorded since it was last opened" : "ever recorded"} — the maximum of the running ink balance after each captured event (frobs, liquidation seizures, vault-to-vault moves), from open to close. Ink only moves when an event touches it, so the recorded maximum is the vault's true peak. A token amount in the vault's own collateral.`,
   contract: VAT,
   via: `${MAKER_VIA} · max(ink after each event) · open → close${coords?.ilk ? ` · ${coords.ilk}` : ""}`,
 });
@@ -653,10 +684,10 @@ export const peakInkProv = (collSym: string, coords?: MakerCoords): Provenance =
 /** Peak DAI/USDS debt on a terminal card — each event's normalized art repriced
  *  at the Vat rate accumulator in force AT that event (mig 051), so it is the
  *  debt actually owed at each on-chain touch, not a head-rate approximation. */
-export const peakDebtProv = (symbol: string, coords?: MakerCoords): Provenance => ({
+export const peakDebtProv = (symbol: string, coords?: MakerCoords, lastLife = false): Provenance => ({
   kind: "derived",
   pclass: "indexed",
-  summary: `The most ${symbol} this vault owed at any of its events, stability fee accrued to that event included — the larger of each event's normalized art before and after it, repriced at the Vat rate accumulator in force at that event. A liquidation's debt before is what it seized against. Measured at recorded events: the fee also accrues between events with no log of its own.`,
+  summary: `The most ${symbol} this vault owed at any of its events${lastLife ? " since it was last opened" : ""}, stability fee accrued to that event included — the larger of each event's normalized art before and after it, repriced at the Vat rate accumulator in force at that event. A liquidation's debt before is what it seized against. Measured at recorded events: the fee also accrues between events with no log of its own.`,
   contract: VAT,
   via: `${MAKER_VIA} · max(max(art before, art after) × rate-at-block) · open → close${coords?.ilk ? ` · ${coords.ilk}` : ""}`,
 });
@@ -772,7 +803,7 @@ export const auctionProv = (
       via: "last Take.lot where Take.tab = 0",
     },
     shortfall: {
-      summary: `Debt the auction did not cover — the tab left when the lot ran out${where}; the protocol absorbs it.`,
+      summary: `The part of the debt and penalty the auction did not raise — the tab left when the lot ran out${where}.`,
       via: "last Take.tab where Take.lot = 0",
     },
   };

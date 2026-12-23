@@ -59,6 +59,7 @@
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { RECENT_QS } from "./_timeline-window.mjs";
+import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -407,12 +408,17 @@ async function loadPage(p) {
 
 const SELECTOR = '[data-market-note^="rate-step:"]';
 
+/** The toolbar's count line. An overview states the count too, in a tip. */
+const countLine = (page) =>
+  page
+    .locator('[data-anatomy~="L1.2"]')
+    .filter({ hasText: /^(?:Showing )?[\d,]+(?: of [\d,]+)? (?:events?|listed)/ })
+    .first();
+
 async function open(context, url) {
   const page = await context.newPage();
   await page.goto(`${BASE}${url}`, { waitUntil: "domcontentloaded", timeout: 240000 });
-  await page
-    .getByText(/^(?:Showing )?[\d,]+(?: of [\d,]+)? (?:events?|listed)/)
-    .first()
+  await countLine(page)
     .waitFor({ state: "visible", timeout: 180000 })
     .catch(() => {});
   // The notes ride a POST the page issues after the rows land — a 400KB
@@ -426,6 +432,11 @@ async function open(context, url) {
     await page.waitForTimeout(1000);
   }
   await page.waitForTimeout(600);
+  if (drawsPane(url))
+    check(
+      `${url.split("?")[0].split("/").pop().slice(0, 10)}…: a pane stands beside the timeline`,
+      await standsPane(page),
+    );
   return page;
 }
 
@@ -663,6 +674,8 @@ const context = await browser.newContext({
 });
 // Every note draws its row, as at rest before the markers (lib/market-notes.mjs).
 await showNoteRows(context);
+// Beside a pane a grouped run is one row: a note stands by each event it ends at.
+await ungroupBesidePane(context);
 
 // ── 2–4. each fixture page ─────────────────────────────────────────────────
 
@@ -870,13 +883,13 @@ for (const p of PAGES) {
 // ── 5. the control ─────────────────────────────────────────────────────────
 {
   const page = await open(context, CONTROL.url);
-  await loadEveryRow(page);
+  const drawn = await loadEveryRow(page);
   const ids = await noteIdsOn(page);
   const head = ids.filter((i) => i.endsWith("-head"));
   check(
     "5. the closed control has NO head row (a closed account holds nothing to read a live rate against)",
-    head.length === 0,
-    `${ids.length} note(s), ${head.length} head`,
+    drawn > 0 && head.length === 0,
+    `${drawn} event(s), ${ids.length} note(s), ${head.length} head`,
   );
   await page.close();
 }
@@ -914,26 +927,18 @@ for (const p of PAGES) {
   const whale = PAGES[0];
   const page = pages[whale.key];
   const rowsBefore = await page.locator("[data-event-id]").count();
-  const countBefore = (
-    await page
-      .getByText(/^(?:Showing )?[\d,]+(?: of [\d,]+)? (?:events?|listed)/)
-      .first()
-      .textContent()
-  )?.trim();
+  const countBefore = (await countLine(page).textContent())?.trim();
+  const NOTES = "[data-market-note], [data-note-marker]";
+  const notesBefore = await page.locator(NOTES).count();
   const offered = await setMarketNotes(page, false);
   await page.waitForTimeout(400);
-  const notesAfter = await page.locator("[data-market-note], [data-note-marker]").count();
+  const notesAfter = await page.locator(NOTES).count();
   const rowsAfter = await page.locator("[data-event-id]").count();
-  const countAfter = (
-    await page
-      .getByText(/^(?:Showing )?[\d,]+(?: of [\d,]+)? (?:events?|listed)/)
-      .first()
-      .textContent()
-  )?.trim();
+  const countAfter = (await countLine(page).textContent())?.trim();
   check(
     '7. Display\'s "Market-note markers" off hides every note, row and marker',
-    offered && notesAfter === 0,
-    `${offered ? "offered" : "not offered"}, ${notesAfter} note(s) left`,
+    offered && notesBefore > 0 && notesAfter === 0,
+    `${offered ? "offered" : "not offered"}, ${notesBefore} note(s) before, ${notesAfter} left`,
   );
   check(
     "7a. every count on the page is identical with notes on and off (a note is never counted)",
@@ -953,10 +958,10 @@ for (const p of PAGES) {
   const data = loaded[whale.key];
   const exp = data.expected;
   const total = exp.historical.length + exp.above.length;
-  await page
-    .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
-    .first()
-    .click();
+  // The position's menu, by its heading: read from the page's top.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(400);
+  await page.locator("[data-export-menu] button").first().click();
   await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(700);
   const md = await page.evaluate(() => navigator.clipboard.readText());

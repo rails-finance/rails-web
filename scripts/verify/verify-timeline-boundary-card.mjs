@@ -177,7 +177,7 @@
 //   ONLY=rewind               the rewind run alone (below)
 //
 // ── THE REWIND RUN (ui-jobs 305) ───────────────────────────────────────────
-//   On an open Ebisu Trove, the cut the Lifetime flows chart puts on
+//   On an open Compound V3 account, the cut the Lifetime flows chart puts on
 //   the timeline through the toolbar's sync button beside Display
 //   (`[data-flow-sync]`; locked, `[data-flow-follow="on"]`, stored as
 //   `followChart` in timeline-display-v3):
@@ -240,7 +240,8 @@
 import { chromium } from "playwright";
 import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
-import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
+import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
+import { drawsPane, paneEndNumbers, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
@@ -573,15 +574,12 @@ const RETIRED = [
   "This list is capped",
 ];
 
-/** Light theme — set before any script of the page runs. */
+/** Light theme, set before any script of the page runs. Beside a pane each
+ *  event is its own row (`ungroupBesidePane`), so the rows can be counted;
+ *  every other page keeps its groups, whose numbers the reads below take off
+ *  their bracket ends. */
 const INIT = `
   try {
-    const k = "timeline-display-v3";
-    const cur = JSON.parse(localStorage.getItem(k) || "{}");
-    // No collapseRuns: 81662167 (12 Oct 2026) dropped the switch, and like
-    // events always settle into groups; the reads below take a group's
-    // numbers off its bracket ends.
-    localStorage.setItem(k, JSON.stringify(cur));
     localStorage.setItem("theme", "light");
   } catch {}
 `;
@@ -601,12 +599,14 @@ async function settle(page) {
   );
   // HYDRATION, not just paint: the count line is server-rendered, and a press
   // before React has attached its handlers is lost (the pre-hydration click
-  // window). A row-number pill (or the card itself, on a list with no rows)
-  // is the sign the rows have drawn; the `data-ctrl-waking` wait below is the
+  // window). A row-number pill (or a row beside a pane, which draws none, or
+  // the card itself, on a list with no rows) is the sign the rows have drawn;
+  // the `data-ctrl-waking` wait below is the
   // hydration gate.
   await page.waitForFunction(
     () =>
       document.querySelector("[data-event-number]") != null ||
+      document.querySelector("[data-pane-card]") != null ||
       document.querySelector('[data-figure="timeline-boundary"]') != null ||
       document.querySelector('[data-boundary-row="cut"]') != null,
     { timeout: 180_000 },
@@ -786,7 +786,7 @@ async function readPage(page) {
 }
 
 async function readPageTab(page) {
-  return page.evaluate(() => {
+  return page.evaluate((headerInGroup) => {
     // Scoped to the FIRST timeline on the page: a wallet on two Comets draws
     // one timeline per market, each with its own toolbar, pills and card.
     //
@@ -830,7 +830,7 @@ async function readPageTab(page) {
     // supplies, …"), and its bracket ends carry its first and last numbers.
     const closedGroups = [...root.querySelectorAll('[data-group-frame="closed"]')];
     const groupSize = (g) => {
-      const label = g.querySelector('[role="button"][aria-expanded][aria-label]')?.getAttribute("aria-label") ?? "";
+      const label = g.querySelector(headerInGroup)?.getAttribute("aria-label") ?? "";
       return Number((/^([\d,]+) /.exec(label)?.[1] ?? "0").replace(/,/g, ""));
     };
     const groupEvents = closedGroups.reduce((a, g) => a + groupSize(g), 0);
@@ -1021,7 +1021,7 @@ async function readPageTab(page) {
           }
         : null,
     };
-  });
+  }, HEADER_IN_GROUP);
 }
 
 /** Non-zero numeric `*Before` values of the oldest served event, from a
@@ -1168,6 +1168,8 @@ const selected = FIXTURES.filter((f) => !ONLY || ONLY.has(f.id));
 const paused = selected.filter((f) => !onShownChain(f));
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.id).join(", ")})`));
+/** An open position on a page with "Sync to chart", which no page with a pane draws. */
+const REWIND_PATH = "/ethereum/moonwell/0x33a7ec1055edd4cc35ef289156c7a7a078043474";
 const runsRewind = !ONLY || ONLY.has("rewind");
 if (selected.length === paused.length && !runsRewind) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
@@ -1182,6 +1184,7 @@ const ctx = await browser.newContext({
   colorScheme: "light",
 });
 await ctx.addInitScript(INIT);
+await ungroupBesidePane(ctx);
 
 for (const f of FIXTURES) {
   if (ONLY && !ONLY.has(f.id)) continue;
@@ -1199,6 +1202,18 @@ for (const f of FIXTURES) {
     await page.goto(`${BASE}${f.path}`, { waitUntil: "domcontentloaded" });
     const presses = await settle(page);
     const r = await readPage(page);
+    // Beside a pane no row draws its number: the pane states the one selected,
+    // so the two ends of the list are selected and read. A grouped page's
+    // folders keep their pills, which are read above.
+    if (drawsPane(f.path) && r.rowCount > 0) {
+      const ends = await paneEndNumbers(page);
+      check(
+        `2  ${f.id}: the pane states the number of the list's first row and of its last`,
+        ends.first != null && ends.last != null,
+        JSON.stringify(ends),
+      );
+      for (const e of [ends.first, ends.last]) if (e) r.pills.push(e.lo, e.hi);
+    }
     // The grouped arm counts the rows its route served (check 3); every other
     // arm counts events, a client group's members included.
     const counts = readCounts(r.line, r.marker, f.arm === "grouped");
@@ -1760,8 +1775,6 @@ for (const f of FIXTURES) {
 }
 
 // ── The rewind run (ui-jobs 305) ───────────────────────────────────────────
-const REWIND_PATH =
-  "/ethereum/ebisu/stcusd/6774201543947923016744174294482881587816035374101342731108014726689376691497";
 /** The rewind's state as the page draws it. */
 const rewindRead = (page) =>
   page.evaluate(() => {
@@ -1794,7 +1807,7 @@ const dayOfWord = (w) => {
     Date.UTC(2000 + Number(m[3]), "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[2]) / 3, Number(m[1])) / 86_400_000
   );
 };
-for (const follow of ONLY && !ONLY.has("rewind") ? [] : [false, true]) {
+for (const follow of runsRewind ? [false, true] : []) {
   const mode = follow ? "on" : "off";
   const rctx = await browser.newContext({
     extraHTTPHeaders: bypassHeaders(),
@@ -1802,6 +1815,7 @@ for (const follow of ONLY && !ONLY.has("rewind") ? [] : [false, true]) {
     colorScheme: "light",
   });
   await rctx.addInitScript(INIT);
+  await ungroupBesidePane(rctx);
   await rctx.addInitScript(`
     try {
       const k = "timeline-display-v3";

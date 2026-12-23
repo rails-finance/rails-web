@@ -4,11 +4,14 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
+import { FxRebalanceCostLine } from "@/components/protocol/fx/fx-rebalance-cost-line";
+import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 
 const DOCS = "https://fxprotocol.gitbook.io/fx-docs";
 
 export interface FxFlowsNoteProps {
   facts: FxFlowsNoteFacts | null;
+  pool: FxPoolKey;
   /** The normalized unit (stETH, WBTC) and the token deposited (wstETH, WBTC). */
   collSymbol: string;
   tokenSymbol: string;
@@ -16,7 +19,7 @@ export interface FxFlowsNoteProps {
 
 const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
 
-export function FxFlowsNote({ facts, collSymbol, tokenSymbol }: FxFlowsNoteProps): ReactNode {
+export function FxFlowsNote({ facts, pool: poolKey, collSymbol, tokenSymbol }: FxFlowsNoteProps): ReactNode {
   const p = facts?.pricing;
   const pool = facts ? facts.rebalances + facts.redemptions + facts.poolLiquidations : 0;
   return (
@@ -52,6 +55,7 @@ export function FxFlowsNote({ facts, collSymbol, tokenSymbol }: FxFlowsNoteProps
             "Each rebalance, redemption and pool-wide liquidation is the position's change across its block, read from the pool; where several share a block, the change is on the block's last row."}
         </p>
       )}
+      {facts?.rebalanceCost && <FxRebalanceCostLine cost={facts.rebalanceCost} pool={poolKey} />}
       {facts && facts.unrecorded > 0 && (
         <p>
           {facts.unrecorded === 1 ? "Once" : `${facts.unrecorded.toLocaleString("en-US")} times`}, the debt stood lower

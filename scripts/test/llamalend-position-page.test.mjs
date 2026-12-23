@@ -1,0 +1,257 @@
+/* The LlamaLend position page: what its strip marks under a filter
+ * (lib/llamalend/flows.ts), its fixtures (lib/llamalend/position-page-fixture.ts),
+ * what the AMM's trades cost the latest loan (lib/llamalend/economics.ts) and
+ * what its notice says of each live read. */
+import fs from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { register } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = pathToFileURL(REPO + "/").href;
+const hook = `
+import { existsSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const ROOT = ${JSON.stringify(ROOT)};
+export async function resolve(spec, ctx, next) {
+  let url = null;
+  if (spec.startsWith("@/")) url = ROOT + spec.slice(2);
+  else if (spec.startsWith("./") || spec.startsWith("../")) url = new URL(spec, ctx.parentURL).href;
+  if (url) {
+    if (!existsSync(fileURLToPath(url)) || statSync(fileURLToPath(url)).isDirectory()) {
+      for (const ext of [".ts", ".tsx", "/index.ts"]) {
+        if (existsSync(fileURLToPath(url + ext))) { url += ext; break; }
+      }
+    }
+    return next(url, ctx);
+  }
+  return next(spec, ctx);
+}
+`;
+register("data:text/javascript," + encodeURIComponent(hook));
+
+const { llamalendFlowEvents, llamalendFlowMarks, llamalendFlowReplay, llamalendFlowTimeline } = await import(
+  ROOT + "lib/llamalend/flows.ts"
+);
+const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
+const { LLAMALEND_PAGE_FIXTURE_NAMES, llamalendPageFixturePath, readLlamalendPageFixture } = await import(
+  ROOT + "lib/llamalend/position-page-fixture.ts"
+);
+const { llamalendSoftLiq } = await import(ROOT + "lib/llamalend/economics.ts");
+const { llamalendLastLoan } = await import(ROOT + "lib/llamalend/event-figures.ts");
+const { bandPrices } = await import(ROOT + "lib/llamalend/band-math.ts");
+
+const DAY = 86_400;
+const file = (name) => path.join(REPO, "scripts/fixtures/llamalend-position-page", `${name}.json`);
+const load = (name) => JSON.parse(fs.readFileSync(file(name), "utf8"));
+const sample = load("sample");
+const { chain, position } = sample;
+const events = sample.timeline.events;
+const rows = llamalendFlowEvents(events);
+const opts = {
+  collSymbol: "WETH",
+  debtSymbol: "crvUSD",
+  now: events.at(-1).timestamp + 20 * DAY,
+  open: true,
+  live: { price: chain.priceOracle, coll: chain.collateral, debt: chain.debt, converted: chain.converted },
+};
+const replay = llamalendFlowReplay(rows, opts);
+/** The marks as the page places them: each with its calendar day. */
+const ticks = (t) => {
+  const m = buildFlowModel(t);
+  return m.ticks.map((x) => ({ ...x, day: x.day + m.start / (DAY * 1000) }));
+};
+const marks = (list) => llamalendFlowMarks(replay, opts, new Set(list.map((r) => r.id)));
+const whole = ticks(llamalendFlowTimeline(rows, opts));
+
+test("over every event the marks are the whole history's", () => {
+  assert.deepEqual(ticks(marks(rows)), whole);
+});
+
+test("over some events the marks are those events' days and sides, as in the whole history", () => {
+  const some = rows.filter((r) => r.kind === "repay" || r.kind === "liquidation");
+  assert.equal(some.length, 2);
+  const days = new Set(some.map((r) => Math.floor(r.ts / DAY)));
+  assert.deepEqual(
+    ticks(marks(some)),
+    whole.filter((t) => days.has(t.day)),
+  );
+});
+
+test("over nothing there is no history", () => {
+  assert.equal(marks([]), null);
+});
+
+test("a fixture answers for its own borrower and market alone", async () => {
+  assert.equal(llamalendPageFixturePath("sample", { NODE_ENV: "production" }, REPO), null);
+  assert.equal(llamalendPageFixturePath("other", { NODE_ENV: "development" }, REPO), null);
+  const other = `0x${"9".repeat(40)}`;
+  for (const name of LLAMALEND_PAGE_FIXTURE_NAMES) {
+    assert.equal(llamalendPageFixturePath(name, { NODE_ENV: "development" }, REPO), file(name));
+    const { controller, user } = load(name);
+    assert.ok(await readLlamalendPageFixture(file(name), controller, user));
+    assert.equal(await readLlamalendPageFixture(file(name), other, user), null);
+    assert.equal(await readLlamalendPageFixture(file(name), controller, other), null);
+  }
+});
+
+test("a fixture answers every read the page makes at a block", () => {
+  for (const name of LLAMALEND_PAGE_FIXTURE_NAMES) {
+    const { timeline, reads } = load(name);
+    for (const e of timeline.events) {
+      const at = reads.states[e.blockNumber];
+      assert.equal(at?.block, e.blockNumber, `${name} ${e.id}`);
+      assert.equal(at.priceOracleRaw, e.context.data.raw.priceAtBlock);
+    }
+  }
+});
+
+test("the sample is in the producer's units: its band edges are the AMM's formula and its ratios the reader's", () => {
+  const near = (a, b) => assert.ok(Math.abs(Number(a) / Number(b) - 1) < 1e-6, `${a} vs ${b}`);
+  const band = bandPrices(...[chain.A, chain.basePriceRaw, chain.n1, chain.n2].map(BigInt));
+  near(chain.pUpRaw, band.pUpRaw);
+  near(chain.pDownRaw, band.pDownRaw);
+  near(chain.health, chain.priceOracle / chain.pUp);
+  assert.ok(chain.priceOracle < chain.pUp && chain.priceOracle > chain.pDown);
+});
+
+test("what the AMM sold is the latest loan's, though a liquidation ended the one before", () => {
+  const loan = llamalendLastLoan(events, true);
+  assert.equal(loan.before.liquidations, 1);
+  const windowed = { events, opening: null };
+  // 20 + 2 deposited in the loan, 17.5 held.
+  const soft = llamalendSoftLiq(position, loan.rows, windowed);
+  assert.deepEqual(soft, { lost: null, sold: 4.5, over: "loan" });
+  // Nothing converted now: the same gap is a loss.
+  const back = llamalendSoftLiq({ ...position, converted: 0 }, loan.rows, windowed);
+  assert.deepEqual(back, { lost: 4.5, sold: null, over: "loan" });
+});
+
+test("a loan a liquidator took part of states neither figure", () => {
+  const loan = llamalendLastLoan(events, true);
+  const part = {
+    ...events[1],
+    context: {
+      protocol: "llamalend",
+      data: { ...events[1].context.data, collateralAfter: undefined, debtAfter: undefined },
+    },
+  };
+  assert.deepEqual(llamalendSoftLiq(position, [...loan.rows, part], { events, opening: null }), {
+    lost: null,
+    sold: null,
+    over: "loan",
+  });
+});
+
+test("without the whole history the figures wait for the opening balance, and the liquidations it counts end them", () => {
+  const later = events.slice(-1);
+  assert.deepEqual(llamalendSoftLiq(position, null, { events: later, opening: null }), {
+    lost: null,
+    sold: null,
+    over: "position",
+  });
+  const opening = {
+    flows: [{ legs: { collateralAdded: "22000000000000000000", collateralWithdrawn: "0", collateralTaken: "0" } }],
+  };
+  const whole = { events: later, opening };
+  assert.equal(llamalendSoftLiq({ ...position, liquidationCount: 0 }, null, whole).sold, 4.5);
+  assert.equal(llamalendSoftLiq(position, null, whole).sold, null);
+});
+
+let rendered = null;
+const NOTICE = () =>
+  (rendered ??= JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+        "--tsconfig",
+        "tsconfig.json",
+        "scripts/test/llamalend-position-page.render.mjs",
+      ],
+      { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    ),
+  ));
+const ids = (html) => [...html.matchAll(/data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
+const text = (html) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, " ");
+const cautions = (html) => /data-notice-caution/.test(html);
+
+test("the notice says nothing over a loan above its bands, a read still out or a closed position", () => {
+  for (const name of ["above", "waiting", "closed"]) assert.equal(NOTICE()[name], "", name);
+});
+
+test("a failed read, a health not read and a loan the read did not find are named, in the plain tone", () => {
+  const n = NOTICE();
+  assert.deepEqual(ids(n.failed), ["unread"]);
+  assert.deepEqual(ids(n.stale), ["unread"]);
+  assert.deepEqual(ids(n.noHealth), ["health-unread"]);
+  assert.deepEqual(ids(n.noLoan), ["no-loan"]);
+  for (const name of ["failed", "stale", "noHealth", "noLoan"]) assert.equal(cautions(n[name]), false, name);
+});
+
+test("inside and below its bands a loan is warned of what the AMM's trades cost it", () => {
+  const n = NOTICE();
+  assert.deepEqual(ids(n.inside), ["inside", "sold"]);
+  assert.match(text(n.inside), /The AMM has sold 4\.5 WETH from this loan and not bought it back\./);
+  assert.match(
+    text(n.insideWindowed),
+    /Over this position’s loans the AMM has sold 4\.5 WETH and not bought it back\./,
+  );
+  assert.deepEqual(ids(n.untraded), ["inside"]);
+  assert.deepEqual(ids(n.below), ["below", "sold"]);
+  for (const name of ["inside", "untraded", "below"]) assert.equal(cautions(n[name]), true, name);
+});
+
+test("health close to 0 is said beside what lowers it, and plainly above the bands", () => {
+  const n = NOTICE();
+  assert.deepEqual(ids(n.nearInside), ["near-zero", "inside", "sold"]);
+  assert.equal(cautions(n.nearInside), true);
+  assert.deepEqual(ids(n.near), ["near-zero"]);
+  assert.equal(cautions(n.near), false);
+});
+
+test("health below 0 comes first, with the shortfall where there is one and its lenders in a lend market", () => {
+  const n = NOTICE();
+  assert.deepEqual(ids(n.liquidatable), ["liquidatable", "inside", "sold"]);
+  assert.deepEqual(ids(n.short), ["liquidatable", "shortfall", "inside", "sold"]);
+  assert.deepEqual(ids(n.shortLend), ["liquidatable", "shortfall", "bad-debt", "inside", "sold"]);
+  assert.equal(cautions(n.short), true);
+});
+
+test("trades that are over are stated plainly: what is still converted, or what was lost and over which history", () => {
+  const n = NOTICE();
+  assert.deepEqual(ids(n.stillConverted), ["still-converted"]);
+  assert.match(
+    text(n.stillConverted),
+    /holds [\d.,K]+ crvUSD for 4\.5 WETH it sold from this loan and has not bought back\./,
+  );
+  assert.match(
+    text(n.stillConvertedWindowed),
+    /for 4\.5 WETH it sold over this position’s loans and has not bought back\./,
+  );
+  assert.deepEqual(ids(n.lost), ["lost"]);
+  assert.match(text(n.lost), /This loan has lost 0\.8 WETH/);
+  assert.match(text(n.lostWindowed), /This position has lost 0\.8 WETH/);
+  for (const name of ["stillConverted", "lost"]) assert.equal(cautions(n[name]), false, name);
+});
+
+test("the Explanation says who the interest goes to by the market's kind, and nothing where it is not known", () => {
+  const n = NOTICE();
+  assert.match(n.noteMint, /scrvUSD savers and veCRV lockers/);
+  assert.doesNotMatch(n.noteMint, /market&#x27;s lenders/);
+  assert.match(n.noteLend, /market&#x27;s lenders/);
+  assert.doesNotMatch(n.noteUnknown, /interest goes to/);
+});
+
+test("each figure the notice states carries its receipt", () => {
+  const n = NOTICE();
+  const receipts = (html) => (html.match(/data-prov-covered=/g) ?? []).length;
+  assert.deepEqual([n.inside, n.stillConverted, n.lost, n.short, n.near].map(receipts), [1, 2, 1, 3, 0]);
+});

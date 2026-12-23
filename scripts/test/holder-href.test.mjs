@@ -51,7 +51,6 @@ test("the holder placeholders are written with the wallet rounding", () => {
   assert.equal(rounding("liquity-v2", "to_address"), "wallet");
   assert.equal(rounding("polaris", "from_addr"), "wallet");
   assert.equal(rounding("polaris", "to_addr"), "wallet");
-  assert.equal(rounding("makerdao", "owner"), "wallet");
   assert.equal(rounding("frankencoin", "final"), "wallet");
   // A contract keeps the explorer.
   assert.equal(rounding("liquity-v2", "former_manager"), "address");

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { liquityForkEventHeading, liquityForkEventPageDescription } from "@/lib/liquity-fork/explorer";
+import { readForkTroveFixture } from "@/lib/liquity-fork/trove-page-fixture";
 import { loadAsymmetryTroveTail } from "@/lib/asymmetry/trove-page-data";
 import AsymmetryTrovePage from "../../page";
 import { resolveBranch } from "@/lib/asymmetry/asset-catalog";
@@ -29,9 +30,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // The same test the page decides on, so both reach one `cache()` entry. A
   // grouped answer names only the ungrouped events, so an event inside a
   // folder falls back to the generic metadata.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  const tail = await loadAsymmetryTroveTail(collateralType, troveId, grouped);
-  const event = tail.events?.find((e) => e.id === decoded) ?? null;
+  const query = await searchParams;
+  const grouped = servedFoldersFromParam(query.folders);
+  // A fixture page reads nothing live, for its title either.
+  const fixture = await readForkTroveFixture("asymmetry", query.fixture, collateralType, troveId);
+  const tail = fixture ? fixture.tail : await loadAsymmetryTroveTail(collateralType, troveId, grouped);
+  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "asymmetry",
     subject: troveId,
@@ -45,10 +49,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
           deployment: "asymmetry",
           collateralType,
           troveId,
-          owner: tail.trove?.owner ?? null,
-          lastOwner: tail.trove?.lastOwner ?? null,
-          ownerEns: tail.trove?.ownerEns ?? null,
-          changedHands: tail.trove?.changedHands,
+          owner: tail?.trove?.owner ?? null,
+          lastOwner: tail?.trove?.lastOwner ?? null,
+          ownerEns: tail?.trove?.ownerEns ?? null,
+          changedHands: tail?.trove?.changedHands,
           timestamp: event.timestamp,
         })
       : undefined,

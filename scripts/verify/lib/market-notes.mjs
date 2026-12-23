@@ -20,9 +20,14 @@
 export async function showNoteRows(context) {}
 
 /** The timeline's own Display trigger; the page chrome has a Display control
- *  of its own with the same accessible name. */
+ *  of its own with the same accessible name. Beside a pane its title names the
+ *  timeline, elsewhere each row. */
 const displayTrigger = (page) =>
-  page.locator('button[aria-label="Display"][title="Choose what each timeline row shows"]').first();
+  page
+    .locator(
+      'button[aria-label="Display"]:is([title="Choose what each timeline row shows"], [title="Choose what the timeline shows"])',
+    )
+    .first();
 
 export async function setMarketNotes(page, wantOn) {
   const trigger = displayTrigger(page);

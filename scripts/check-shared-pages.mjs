@@ -40,11 +40,90 @@ const BY_THE_PAGE = [
   "EventPaneRoot",
   "PaneStrip",
   "PaneSplit",
-  "PositionMapStripSlotAt",
 ];
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "ethereum/liquity-v1/[wallet]": {
+    file: "components/protocol/liquity-v1/position-page.tsx",
+    component: "LiquityV1PositionPage",
+    fixture: "/ethereum/liquity-v1/0x5a7e000000000000000000000000000000000001?fixture=sample",
+  },
+  "ethereum/ebisu/[collateralType]/[troveId]": {
+    file: "components/protocol/liquity-fork/position-page.tsx",
+    component: "LiquityForkPositionPage",
+    fixture:
+      "/ethereum/ebisu/weETH/50000000000000000000000000000000000000000000000000000000000000000000000000001?fixture=sample",
+  },
+  "ethereum/asymmetry/[collateralType]/[troveId]": {
+    file: "components/protocol/liquity-fork/position-page.tsx",
+    component: "LiquityForkPositionPage",
+    fixture:
+      "/ethereum/asymmetry/tBTC/50000000000000000000000000000000000000000000000000000000000000000000000000003?fixture=sample",
+  },
+  "ethereum/sky-savings/[holder]": {
+    file: "components/protocol/sky-savings/position-page.tsx",
+    component: "SkySavingsPositionPage",
+    fixture: "/ethereum/sky-savings/0x5a7e00000000000000000000000000000000c0de?fixture=sample",
+  },
+  "ethereum/aave-v3/[wallet]": {
+    file: "components/protocol/aave-v3/position-page.tsx",
+    component: "AaveV3PositionPage",
+    fixture: "/ethereum/aave-v3/0x1111111111111111111111111111111111111111?market=prime&fixture=sample",
+  },
+  "ethereum/morpho/[positionId]": {
+    file: "components/protocol/morpho/position-page.tsx",
+    component: "MorphoPositionPage",
+    fixture:
+      "/ethereum/morpho/f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7-0x2222222222222222222222222222222222222222?fixture=sample",
+  },
+  "ethereum/makerdao/[vault]": {
+    file: "components/protocol/makerdao/position-page.tsx",
+    component: "MakerdaoPositionPage",
+    fixture: "/ethereum/makerdao/99999999?fixture=sample",
+  },
+  "ethereum/compound-v2/[wallet]": {
+    file: "components/protocol/compound-v2/position-page.tsx",
+    component: "CompoundV2PositionPage",
+    fixture: "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
+  "ethereum/aave-v4/spoke/[spoke]/[wallet]": {
+    file: "components/protocol/aave-v4/position-page.tsx",
+    component: "AaveV4PositionPage",
+    fixture: "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
+  "ethereum/dolomite/[owner]/[accountNumber]": {
+    file: "components/protocol/dolomite/position-page.tsx",
+    component: "DolomitePositionPage",
+    fixture: "/ethereum/dolomite/0x1111111111111111111111111111111111111111/101?fixture=sample",
+  },
+  "ethereum/compound-v3/[market]/[wallet]": {
+    file: "components/protocol/compound/position-page.tsx",
+    component: "CompoundV3PositionPage",
+    fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
+  "ethereum/fx/[position]": {
+    file: "components/protocol/fx/position-page.tsx",
+    component: "FxPositionPage",
+    fixture: "/ethereum/fx/wsteth-243?fixture=sample",
+  },
+  "ethereum/lido-lend/[positionId]": {
+    file: "components/protocol/lido-lend/position-page.tsx",
+    component: "LidoLendPositionPage",
+    fixture:
+      "/ethereum/lido-lend/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29-0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1?fixture=sample",
+  },
+  "ethereum/llamalend/[controller]/[user]": {
+    file: "components/protocol/llamalend/position-page.tsx",
+    component: "LlamalendPositionPage",
+    fixture:
+      "/ethereum/llamalend/0x5a7e00000000000000000000000000000000c0de/0x2222222222222222222222222222222222222222?fixture=sample",
+  },
+  "ethereum/spark/[wallet]": {
+    file: "components/protocol/spark/position-page.tsx",
+    component: "SparkPositionPage",
+    fixture: "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample",
+  },
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]": {
     file: "components/protocol/liquity/position-page.tsx",
     component: "LiquityV2PositionPage",
@@ -54,37 +133,22 @@ const MOVED = {
 };
 
 const NOT_YET = [
-  "ethereum/aave-v3/[wallet]",
   "ethereum/aave-v3/vaults/[vault]/[holder]",
-  "ethereum/aave-v4/spoke/[spoke]/[wallet]",
   "ethereum/alchemix/[lineKey]/[tokenId]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
-  "ethereum/asymmetry/[collateralType]/[troveId]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
-  "ethereum/compound-v2/[wallet]",
-  "ethereum/compound-v3/[market]/[wallet]",
-  "ethereum/dolomite/[owner]/[accountNumber]",
-  "ethereum/ebisu/[collateralType]/[troveId]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
   "ethereum/frankencoin/[position]",
-  "ethereum/fx/[position]",
-  "ethereum/lido-lend/[positionId]",
   "ethereum/lido/[wallet]",
-  "ethereum/liquity-v1/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
-  "ethereum/llamalend/[controller]/[user]",
-  "ethereum/makerdao/[vault]",
   "ethereum/maple/[wallet]",
   "ethereum/moonwell/[wallet]",
-  "ethereum/morpho/[positionId]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
-  "ethereum/sky-savings/[holder]",
-  "ethereum/spark/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/[market]/[id]",
   "sepolia/polaris/peth/[address]",

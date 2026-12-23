@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: made by hand for layout review of the Aave V3 position page's first view (ui-jobs 1033), never read from the api or a chain. Shaped on the api types so a real capture can replace it file for file: `positions` is the positions read's answer (AaveV3PositionRow, lib/api/fetch-aave-v3-positions.ts), `timeline` the flat timeline read's (AaveV3TimelineResponse, lib/api/fetch-aave-v3-timeline.ts), `chain` the live Pool read's (AaveV3PositionChainResponse, lib/api/fetch-aave-v3-position.ts). A real capture makes these GETs: /api/aave-v3/positions?wallet=<w>&market=<m>&limit=1, /api/aave-v3/timeline?wallet=<w>&market=<m>&recent=<TIMELINE_WINDOW_ROWS> (the tail's flat read; `?group=1` for the grouped one), and /api/chain/aave-v3/position?wallet=<w>&market=<m>. Hashes, blocks, prices and the PT-sUSDE-27NOV2025 address are made up; the other reserve addresses are the mainnet tokens'. Its map is scripts/fixtures/aave-v3-rail-map/position-page.json.",
+  "_note": "SYNTHETIC: made by hand for layout review of the Aave V3 position page's first view (ui-jobs 1033), never read from the api or a chain. Shaped on the api types so a real capture can replace it file for file: `positions` is the positions read's answer (AaveV3PositionRow, lib/api/fetch-aave-v3-positions.ts), `timeline` the flat timeline read's (AaveV3TimelineResponse, lib/api/fetch-aave-v3-timeline.ts), `chain` the live Pool read's (AaveV3PositionChainResponse, lib/api/fetch-aave-v3-position.ts), `flows` the day rows' (AaveV3FlowSeries, lib/api/fetch-aave-v3-flow-series.ts). A real capture makes these GETs: /api/aave-v3/positions?wallet=<w>&market=<m>&limit=1, /api/aave-v3/timeline?wallet=<w>&market=<m>&recent=<TIMELINE_WINDOW_ROWS> (the tail's flat read; `?group=1` for the grouped one), /api/chain/aave-v3/position?wallet=<w>&market=<m> and /api/aave-v3/flows?wallet=<w>&market=<m>. Hashes, blocks, prices and the PT-sUSDE-27NOV2025 address are made up; the other reserve addresses are the mainnet tokens'. Its map is scripts/fixtures/aave-v3-rail-map/position-page.json. The supplies that back no borrowing (2.5 WETH, 2,000 USDT and 0.001 DAI, worth under a cent) and the LINK supply worth under a cent (0.0001 LINK) were added by hand for the overview's assets part.",
   "wallet": "0x1111111111111111111111111111111111111111",
   "market": "prime",
   "positions": {
@@ -8,7 +8,7 @@
         "wallet": "0x1111111111111111111111111111111111111111",
         "market": "prime",
         "chainHfStale": false,
-        "supplyAssetCount": 2,
+        "supplyAssetCount": 6,
         "debtAssetCount": 2,
         "dominantSupplySymbol": "wstETH",
         "dominantSupplyAddress": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
@@ -69,6 +69,50 @@
             "lt": 0.78,
             "usdPrice": 97250.4,
             "balanceSource": "reduced"
+          },
+          {
+            "symbol": "WETH",
+            "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "decimals": 18,
+            "supplyBalanceRaw": "2500000000000000000",
+            "debtBalanceRaw": "0",
+            "isCollateral": false,
+            "lt": 0.83,
+            "usdPrice": 3650.12,
+            "balanceSource": "reduced"
+          },
+          {
+            "symbol": "LINK",
+            "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+            "decimals": 18,
+            "supplyBalanceRaw": "100000000000000",
+            "debtBalanceRaw": "0",
+            "isCollateral": true,
+            "lt": 0.68,
+            "usdPrice": 14.02,
+            "balanceSource": "reduced"
+          },
+          {
+            "symbol": "USDT",
+            "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "decimals": 6,
+            "supplyBalanceRaw": "2000000000",
+            "debtBalanceRaw": "0",
+            "isCollateral": false,
+            "lt": 0.78,
+            "usdPrice": 0.9998,
+            "balanceSource": "reduced"
+          },
+          {
+            "symbol": "DAI",
+            "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "decimals": 18,
+            "supplyBalanceRaw": "1000000000000000",
+            "debtBalanceRaw": "0",
+            "isCollateral": false,
+            "lt": 0.77,
+            "usdPrice": 0.9999,
+            "balanceSource": "reduced"
           }
         ],
         "peakReserves": [],
@@ -76,10 +120,18 @@
           "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4112.37,
           "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27": 0.9712,
           "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1.0001,
-          "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": 97250.4
+          "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": 97250.4,
+          "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3650.12,
+          "0x514910771af9ca656af840dff83e8264ecf986ca": 14.02,
+          "0xdac17f958d2ee523a2206206994597c13d831ec7": 0.9998,
+          "0x6b175474e89094c44da98b954eedeac495271d0f": 0.9999
         },
         "priceBlock": 26635960,
-        "notCollateral": []
+        "notCollateral": [
+          "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "0xdac17f958d2ee523a2206206994597c13d831ec7",
+          "0x6b175474e89094c44da98b954eedeac495271d0f"
+        ]
       }
     ],
     "total": 1,
@@ -119,19 +171,8 @@
             "balanceBasis": "chain",
             "supplyBefore": "0",
             "supplyAfter": "30",
-            "raw": {
-              "amount": "30000000000000000000",
-              "supplyBefore": "0",
-              "supplyAfter": "30000000000000000000"
-            },
-            "origin": {
-              "amount": {
-                "event": "Supply",
-                "param": "amount",
-                "raw": "30000000000000000000",
-                "scale": 18
-              }
-            }
+            "raw": { "amount": "30000000000000000000", "supplyBefore": "0", "supplyAfter": "30000000000000000000" },
+            "origin": { "amount": { "event": "Supply", "param": "amount", "raw": "30000000000000000000", "scale": 18 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0xc20bb0276f7b391cf888e7ca4f2d9cb0ce89ab39f90e398ccd82d3d7d5953ddb#eventlog"
@@ -168,19 +209,8 @@
             "debtAfter": "60000",
             "interestRateMode": 2,
             "borrowRate": "51200000000000000000000000",
-            "raw": {
-              "amount": "60000000000",
-              "debtBefore": "0",
-              "debtAfter": "60000000000"
-            },
-            "origin": {
-              "amount": {
-                "event": "Borrow",
-                "param": "amount",
-                "raw": "60000000000",
-                "scale": 6
-              }
-            }
+            "raw": { "amount": "60000000000", "debtBefore": "0", "debtAfter": "60000000000" },
+            "origin": { "amount": { "event": "Borrow", "param": "amount", "raw": "60000000000", "scale": 6 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0xf74b1d2f51ee1e7cf082fd73da14fafb89c834d8b4570140f2b8f35ad6a5a400#eventlog"
@@ -221,12 +251,7 @@
               "supplyAfter": "120000000000000000000000"
             },
             "origin": {
-              "amount": {
-                "event": "Supply",
-                "param": "amount",
-                "raw": "120000000000000000000000",
-                "scale": 18
-              }
+              "amount": { "event": "Supply", "param": "amount", "raw": "120000000000000000000000", "scale": 18 }
             }
           }
         },
@@ -264,19 +289,8 @@
             "debtAfter": "110000",
             "interestRateMode": 2,
             "borrowRate": "51200000000000000000000000",
-            "raw": {
-              "amount": "50000000000",
-              "debtBefore": "60000000000",
-              "debtAfter": "110000000000"
-            },
-            "origin": {
-              "amount": {
-                "event": "Borrow",
-                "param": "amount",
-                "raw": "50000000000",
-                "scale": 6
-              }
-            }
+            "raw": { "amount": "50000000000", "debtBefore": "60000000000", "debtAfter": "110000000000" },
+            "origin": { "amount": { "event": "Borrow", "param": "amount", "raw": "50000000000", "scale": 6 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0x2d6f7104196226f9f72dd4e298d4d9c38c027e24d31c370cc7c95f0671e334f4#eventlog"
@@ -316,14 +330,7 @@
               "supplyBefore": "30000000000000000000",
               "supplyAfter": "42500000000000000000"
             },
-            "origin": {
-              "amount": {
-                "event": "Supply",
-                "param": "amount",
-                "raw": "12500000000000000000",
-                "scale": 18
-              }
-            }
+            "origin": { "amount": { "event": "Supply", "param": "amount", "raw": "12500000000000000000", "scale": 18 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0x426d208662f8007287c686b41e158590c73d3914b39aa29ed674ea570bb431f1#eventlog"
@@ -360,19 +367,8 @@
             "debtAfter": "0.05",
             "interestRateMode": 2,
             "borrowRate": "7400000000000000000000000",
-            "raw": {
-              "amount": "5000000",
-              "debtBefore": "0",
-              "debtAfter": "5000000"
-            },
-            "origin": {
-              "amount": {
-                "event": "Borrow",
-                "param": "amount",
-                "raw": "5000000",
-                "scale": 8
-              }
-            }
+            "raw": { "amount": "5000000", "debtBefore": "0", "debtAfter": "5000000" },
+            "origin": { "amount": { "event": "Borrow", "param": "amount", "raw": "5000000", "scale": 8 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0xfd12a7dc56bc10baa02875bf3a8afbd64d20e82695a04978b59b3667e121e0c8#eventlog"
@@ -407,19 +403,8 @@
             "balanceBasis": "chain",
             "debtBefore": "0.05",
             "debtAfter": "0.0000312",
-            "raw": {
-              "amount": "4996880",
-              "debtBefore": "5000000",
-              "debtAfter": "3120"
-            },
-            "origin": {
-              "amount": {
-                "event": "Repay",
-                "param": "amount",
-                "raw": "4996880",
-                "scale": 8
-              }
-            }
+            "raw": { "amount": "4996880", "debtBefore": "5000000", "debtAfter": "3120" },
+            "origin": { "amount": { "event": "Repay", "param": "amount", "raw": "4996880", "scale": 8 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0xb9927bbc06a24781bbf2adf66fd34a4d10af847c510f785c7942a587e4006be5#eventlog"
@@ -456,19 +441,8 @@
             "debtAfter": "135000",
             "interestRateMode": 2,
             "borrowRate": "51200000000000000000000000",
-            "raw": {
-              "amount": "25000000000",
-              "debtBefore": "110000000000",
-              "debtAfter": "135000000000"
-            },
-            "origin": {
-              "amount": {
-                "event": "Borrow",
-                "param": "amount",
-                "raw": "25000000000",
-                "scale": 6
-              }
-            }
+            "raw": { "amount": "25000000000", "debtBefore": "110000000000", "debtAfter": "135000000000" },
+            "origin": { "amount": { "event": "Borrow", "param": "amount", "raw": "25000000000", "scale": 6 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0xb578f7c1626076e453e9bfad19d090bd2e536f227148e48641f6b9cc5b2eb981#eventlog"
@@ -503,19 +477,8 @@
             "balanceBasis": "chain",
             "debtBefore": "135000",
             "debtAfter": "125000",
-            "raw": {
-              "amount": "10000000000",
-              "debtBefore": "135000000000",
-              "debtAfter": "125000000000"
-            },
-            "origin": {
-              "amount": {
-                "event": "Repay",
-                "param": "amount",
-                "raw": "10000000000",
-                "scale": 6
-              }
-            }
+            "raw": { "amount": "10000000000", "debtBefore": "135000000000", "debtAfter": "125000000000" },
+            "origin": { "amount": { "event": "Repay", "param": "amount", "raw": "10000000000", "scale": 6 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0x63f1a4ba32ae6d2e1b1a72dd5fd1d3e55f8be9e8a8be44e539f8dcaa623c9784#eventlog"
@@ -555,14 +518,7 @@
               "supplyBefore": "42500000000000000000",
               "supplyAfter": "42250000000000000000"
             },
-            "origin": {
-              "amount": {
-                "event": "Withdraw",
-                "param": "amount",
-                "raw": "250000000000000000",
-                "scale": 18
-              }
-            }
+            "origin": { "amount": { "event": "Withdraw", "param": "amount", "raw": "250000000000000000", "scale": 18 } }
           }
         },
         "etherscanUrl": "https://etherscan.io/tx/0x52fcf4cf6091a8ea5e4e9c034dee6d9f4ddce9373a789822550e8d535f6a22d8#eventlog"
@@ -583,7 +539,7 @@
     "totalCollateralUsd": 290342.67934881,
     "totalDebtUsd": 126858.93699095,
     "availableBorrowsUsd": 106887.26629786,
-    "supplyAssetCount": 2,
+    "supplyAssetCount": 6,
     "debtAssetCount": 2,
     "emode": null,
     "chainStale": false,
@@ -659,7 +615,432 @@
         "liquidationBonusBps": 10450,
         "active": true,
         "paused": false
+      },
+      {
+        "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "symbol": "WETH",
+        "decimals": 18,
+        "supplyBalanceRaw": "2500000000000000000",
+        "debtBalanceRaw": "0",
+        "isCollateral": false,
+        "hasBorrow": false,
+        "lt": 0.83,
+        "supplyApr": 0.0011,
+        "borrowApr": 0.0031,
+        "reserveFactor": 0.05,
+        "utilization": 0.21,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10500,
+        "active": true,
+        "paused": false
+      },
+      {
+        "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+        "symbol": "LINK",
+        "decimals": 18,
+        "supplyBalanceRaw": "100000000000000",
+        "debtBalanceRaw": "0",
+        "isCollateral": true,
+        "hasBorrow": false,
+        "lt": 0.68,
+        "supplyApr": 0.0011,
+        "borrowApr": 0.0031,
+        "reserveFactor": 0.05,
+        "utilization": 0.21,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10500,
+        "active": true,
+        "paused": false
+      },
+      {
+        "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "symbol": "USDT",
+        "decimals": 6,
+        "supplyBalanceRaw": "2000000000",
+        "debtBalanceRaw": "0",
+        "isCollateral": false,
+        "hasBorrow": false,
+        "lt": 0.78,
+        "supplyApr": 0.0011,
+        "borrowApr": 0.0031,
+        "reserveFactor": 0.05,
+        "utilization": 0.21,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10500,
+        "active": true,
+        "paused": false
+      },
+      {
+        "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+        "symbol": "DAI",
+        "decimals": 18,
+        "supplyBalanceRaw": "1000000000000000",
+        "debtBalanceRaw": "0",
+        "isCollateral": false,
+        "hasBorrow": false,
+        "lt": 0.77,
+        "supplyApr": 0.0011,
+        "borrowApr": 0.0031,
+        "reserveFactor": 0.05,
+        "utilization": 0.21,
+        "emodeCollateral": false,
+        "liquidationBonusBps": 10500,
+        "active": true,
+        "paused": false
       }
     ]
+  },
+  "flows": {
+    "wallet": "0x1111111111111111111111111111111111111111",
+    "market": "prime",
+    "buckets": ["deposited", "withdrawn", "borrowed", "repaid"],
+    "today": 20802,
+    "totalEvents": 10,
+    "totalTxs": 10,
+    "days": [
+      [
+        20669,
+        2,
+        null,
+        [118805.7, 0, 59994.0, 0],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 30.0],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 60000.0]
+        ],
+        [
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 0.9999, 1785835200],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 3960.19, 1785835200]
+        ],
+        2,
+        [
+          [0, "wstETH", 118805.7],
+          [2, "USDC", 59994.0]
+        ],
+        118805.7
+      ],
+      [
+        20684,
+        3,
+        null,
+        [235541.7, 0, 59994.0, 0],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 30.0],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 60000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0]
+        ],
+        [
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 1.0002, 1787148300],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 4282.96, 1787148300],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.9728, 1787148300]
+        ],
+        3,
+        [[0, "PT-sUSDE-27NOV2025", 116736.0]],
+        245224.8
+      ],
+      [
+        20698,
+        4,
+        null,
+        [235541.7, 0, 110004.0, 0],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 30.0],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 110000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0]
+        ],
+        [
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 1.0002, 1788370860],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 4304.0, 1788370860],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.973, 1788370860]
+        ],
+        4,
+        [[2, "USDC", 110004.0]],
+        245880.0
+      ],
+      [
+        20716,
+        5,
+        null,
+        [290919.95, 0, 110004.0, 0],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 42.5],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 110000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0]
+        ],
+        [
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 1.0003, 1789891380],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 4430.26, 1789891380],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.9742, 1789891380]
+        ],
+        5,
+        [[0, "wstETH", 174183.95]],
+        305190.05
+      ],
+      [
+        20732,
+        6,
+        null,
+        [290919.95, 0, 114738.89, 0],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 42.5],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 110000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0],
+          ["debt", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 0.05]
+        ],
+        [
+          ["0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 94697.79, 1791322200],
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 0.9999, 1791322200],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 4032.32, 1791322200],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.9704, 1791322200]
+        ],
+        6,
+        [[2, "cbBTC", 4734.89]],
+        287821.6
+      ],
+      [
+        20747,
+        7,
+        null,
+        [290919.95, 0, 114738.89, 4679.02],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 42.5],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 110000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0],
+          ["debt", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 3.12e-5]
+        ],
+        [
+          ["0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 93638.81, 1792581360],
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 0.9999, 1792581360],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 3967.52, 1792581360],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.9698, 1792581360]
+        ],
+        7,
+        [[3, "cbBTC", 4679.02]],
+        284995.6
+      ],
+      [
+        20765,
+        8,
+        null,
+        [290919.95, 0, 139726.39, 4679.02],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 42.5],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 135000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0],
+          ["debt", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 3.12e-5]
+        ],
+        [
+          ["0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 87269.24, 1794153120],
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 0.9995, 1794153120],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 3577.76, 1794153120],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.9662, 1794153120]
+        ],
+        8,
+        [[2, "USDC", 134991.5]],
+        267998.8
+      ],
+      [
+        20782,
+        9,
+        null,
+        [290919.95, 0, 139726.39, 14676.02],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 42.5],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 125000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0],
+          ["debt", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 3.12e-5]
+        ],
+        [
+          ["0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 91578.01, 1795602420],
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 0.9997, 1795602420],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 3841.42, 1795602420],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.9686, 1795602420]
+        ],
+        9,
+        [[3, "USDC", 9997.0]],
+        279492.35
+      ],
+      [
+        20796,
+        10,
+        null,
+        [290919.95, 964.91, 139726.39, 14676.02],
+        [
+          ["collateral", "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 42.25],
+          ["debt", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 125000.0],
+          ["collateral", "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 120000.0],
+          ["debt", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 3.12e-5]
+        ],
+        [
+          ["0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 91875.96, 1796817600],
+          ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", 0.9998, 1796817600],
+          ["0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", 3859.65, 1796817600],
+          ["0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27", 0.9688, 1796817600]
+        ],
+        10,
+        [[1, "wstETH", 964.91]],
+        279326.21
+      ]
+    ],
+    "assets": {
+      "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": { "symbol": "cbBTC", "decimals": 8 },
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": { "symbol": "USDC", "decimals": 6 },
+      "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": { "symbol": "wstETH", "decimals": 18 },
+      "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27": { "symbol": "PT-sUSDE-27NOV2025", "decimals": 18 }
+    },
+    "prices": {
+      "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": {
+        "obs": [
+          [20669, 93519.04],
+          [20683, 98934.0],
+          [20684, 98793.83],
+          [20697, 98750.85],
+          [20698, 99137.69],
+          [20711, 103052.23],
+          [20716, 101201.07],
+          [20725, 95900.61],
+          [20732, 94697.79],
+          [20739, 95471.42],
+          [20747, 93638.81],
+          [20753, 89897.75],
+          [20765, 87269.24],
+          [20767, 87981.68],
+          [20781, 91713.25],
+          [20782, 91578.01],
+          [20795, 91404.79],
+          [20796, 91875.96],
+          [20802, 96000]
+        ],
+        "maxGapDays": 13
+      },
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": {
+        "obs": [
+          [20669, 0.9999],
+          [20683, 1.0002],
+          [20684, 1.0002],
+          [20697, 1.0002],
+          [20698, 1.0002],
+          [20711, 1.0004],
+          [20716, 1.0003],
+          [20725, 1.0],
+          [20732, 0.9999],
+          [20739, 1.0],
+          [20747, 0.9999],
+          [20753, 0.9996],
+          [20765, 0.9995],
+          [20767, 0.9995],
+          [20781, 0.9997],
+          [20782, 0.9997],
+          [20795, 0.9997],
+          [20796, 0.9998],
+          [20802, 1.0]
+        ],
+        "maxGapDays": 13
+      },
+      "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+        "obs": [
+          [20669, 3960.19],
+          [20671, 4053.99],
+          [20673, 4139.45],
+          [20675, 4209.96],
+          [20677, 4260.94],
+          [20679, 4290.47],
+          [20681, 4299.46],
+          [20683, 4291.53],
+          [20684, 4282.96],
+          [20685, 4272.43],
+          [20687, 4249.18],
+          [20689, 4229.09],
+          [20691, 4218.66],
+          [20693, 4222.65],
+          [20695, 4243.36],
+          [20697, 4280.33],
+          [20698, 4304.0],
+          [20699, 4330.33],
+          [20701, 4387.85],
+          [20703, 4445.82],
+          [20705, 4496.63],
+          [20707, 4533.19],
+          [20709, 4549.91],
+          [20711, 4543.53],
+          [20713, 4513.55],
+          [20715, 4462.36],
+          [20716, 4430.26],
+          [20717, 4394.86],
+          [20719, 4317.88],
+          [20721, 4239.16],
+          [20723, 4166.34],
+          [20725, 4105.92],
+          [20727, 4062.35],
+          [20729, 4037.48],
+          [20731, 4030.31],
+          [20732, 4032.32],
+          [20733, 4037.2],
+          [20735, 4052.41],
+          [20737, 4068.96],
+          [20739, 4079.66],
+          [20741, 4078.15],
+          [20743, 4059.88],
+          [20745, 4022.76],
+          [20747, 3967.52],
+          [20749, 3897.63],
+          [20751, 3818.89],
+          [20753, 3738.6],
+          [20755, 3664.62],
+          [20757, 3604.28],
+          [20759, 3563.35],
+          [20761, 3545.31],
+          [20763, 3550.84],
+          [20765, 3577.76],
+          [20767, 3621.36],
+          [20769, 3675.04],
+          [20771, 3731.31],
+          [20773, 3782.76],
+          [20775, 3823.19],
+          [20777, 3848.4],
+          [20779, 3856.82],
+          [20781, 3849.69],
+          [20782, 3841.42],
+          [20783, 3830.88],
+          [20785, 3806.32],
+          [20787, 3783.12],
+          [20789, 3768.56],
+          [20791, 3769.04],
+          [20793, 3789.11],
+          [20795, 3830.82],
+          [20796, 3859.65],
+          [20797, 3893.37],
+          [20799, 3973.19],
+          [20801, 4064.4],
+          [20802, 4112]
+        ],
+        "maxGapDays": 1
+      },
+      "0x5e0d1f2a3b4c5d6e7f8091a2b3c4d5e6f7080a27": {
+        "obs": [
+          [20669, 0.9698],
+          [20683, 0.9729],
+          [20684, 0.9728],
+          [20697, 0.9728],
+          [20698, 0.973],
+          [20711, 0.9753],
+          [20716, 0.9742],
+          [20725, 0.9711],
+          [20732, 0.9704],
+          [20739, 0.9709],
+          [20747, 0.9698],
+          [20753, 0.9677],
+          [20765, 0.9662],
+          [20767, 0.9666],
+          [20781, 0.9687],
+          [20782, 0.9686],
+          [20795, 0.9685],
+          [20796, 0.9688],
+          [20802, 0.9712]
+        ],
+        "maxGapDays": 13
+      }
+    },
+    "live": { "collateralUsd": 290342.67934881, "debtUsd": 126858.93699095 },
+    "unpricedLegs": 0
   }
 }

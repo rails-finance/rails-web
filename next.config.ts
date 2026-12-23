@@ -227,6 +227,9 @@ const nextConfig: NextConfig = {
             "./scripts/fixtures/aave-v3-position-page/**",
           ],
           "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
+          "/ethereum/liquity-v1/[wallet]": ["./scripts/fixtures/liquity-v1-trove-page/**"],
+          "/ethereum/ebisu/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],
+          "/ethereum/asymmetry/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],
           // A first view's map layer, under its page's `?fixture=`.
           "/api/aave-v3/map-layer": [
             "./scripts/fixtures/aave-v3-rail-map/**",
@@ -236,8 +239,23 @@ const nextConfig: NextConfig = {
             "./scripts/fixtures/liquity-v2-rail-map/**",
             "./scripts/fixtures/wallet-positions/**",
           ],
-          "/ethereum/spark/[wallet]": ["./scripts/fixtures/spark-rail-map/**"],
-          "/ethereum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-rail-map/**"],
+          // Each key covers the page's event pages too.
+          "/ethereum/spark/[wallet]": [
+            "./scripts/fixtures/spark-rail-map/**",
+            "./scripts/fixtures/spark-position-page/**",
+          ],
+          "/ethereum/lido-lend/[positionId]": ["./scripts/fixtures/lido-lend-position-page/**"],
+          "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
+          "/ethereum/fx/[position]": ["./scripts/fixtures/fx-position-page/**"],
+          "/ethereum/llamalend/[controller]/[user]": ["./scripts/fixtures/llamalend-position-page/**"],
+          "/ethereum/makerdao/[vault]": ["./scripts/fixtures/makerdao-position-page/**"],
+          "/ethereum/compound-v2/[wallet]": ["./scripts/fixtures/compound-v2-position-page/**"],
+          "/ethereum/dolomite/[owner]/[accountNumber]": ["./scripts/fixtures/dolomite-position-page/**"],
+          "/ethereum/aave-v4/spoke/[spoke]/[wallet]": ["./scripts/fixtures/aave-v4-position-page/**"],
+          "/ethereum/compound-v3/[market]/[wallet]": [
+            "./scripts/fixtures/compound-v3-rail-map/**",
+            "./scripts/fixtures/compound-v3-position-page/**",
+          ],
           "/base/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-base-rail-map/**"],
           "/arbitrum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-arbitrum-rail-map/**"],
           // The Lido wallet page's `?fixture=`, a dev aid (lib/lido/history-fixture.ts).

@@ -451,7 +451,9 @@ export interface AaveV4Context {
   balanceBasis?: "chain";
   /** Interest the moved reserve accrued since the position's previous event
    *  on it (this row's before less that row's after, both chain figures), in
-   *  the reserve's token. Absent when zero or not both chain figures. */
+   *  the reserve's token. Absent when zero or not both chain figures. On a
+   *  liquidation the supply figure is the collateral's, the debt figure the
+   *  debt's. */
   supplyInterestSincePrevious?: string;
   debtInterestSincePrevious?: string;
   /** All non-zero supply positions in this spoke after the event. Each item
@@ -1027,6 +1029,9 @@ export type LidoLendEventType =
   | "vault_withdraw"
   | "vault_transfer_in"
   | "vault_transfer_out"
+  // the two legs of one transfer to oneself, drawn as one row
+  // (lib/lido-lend/self-transfer.ts); the server sends no such kind
+  | "vault_transfer_self"
   | "fallback_exit"
   | "vault_settle"
   // the market

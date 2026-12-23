@@ -8,8 +8,9 @@
 //
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V2, whose rows have no
-//      menu, the pane's foot, "Open event page" for the row selected); the
+//      menu's "Copy link to event page"; on Liquity V1 and V2, Ebisu,
+//      Asymmetry, Aave V3, SparkLend, Compound V2 and V3, LlamaLend and Dolomite, whose
+//      rows have no menu, the pane's foot, "Open event page" for the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
@@ -21,8 +22,9 @@
 //      `cache-control` containing `immutable`. The same route with a
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
-//      its detail open, and `at` gone from `location.search`. On Liquity V2
-//      the row is the one selected and its explanation stands in the pane.
+//      its detail open, and `at` gone from `location.search`. On Liquity V1
+//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Compound V2 and V3, LlamaLend and
+//      Dolomite the row is the one selected and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
 //   6. Check 2 still holds at 390px width.
@@ -518,6 +520,7 @@ const SHEET_SUBJECTS = {
         "transfer_out:0x4d5f47fa6a74757f35c14fd3a6ef8e3c9bc514e8:0x7e796baa18541a2018cb7c06f7079bcea2b9591f0ffd00232bad7cc847c4da2e:28",
       second:
         "withdraw:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x790a10a9b287a9ad6ee5ed4582bcd1dde5a129e7784bd6b412c540683de7ed04:4",
+      pane: true,
     },
     {
       label: "0x9ff6…0de5",
@@ -528,6 +531,7 @@ const SHEET_SUBJECTS = {
       // The account's first event.
       first:
         "supply:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x1e69dafd5a2ca3310edf6fa7f9e39cf48edd998396fdb40063b16935c21ac222:6",
+      pane: true,
     },
   ],
   // ── The families that followed (330's overnight sprint). A flag set false
@@ -540,6 +544,7 @@ const SHEET_SUBJECTS = {
       // 13 Oct 2026, a Withdraw with a Market move; Spark draws through aaveFamilySheet.
       event: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
       second: "supply:0x448f90f08cdb9b214c4db8774342f71f80eb76f0dee831405ebce2e57c666a3f:31",
+      pane: true,
     },
   ],
   moonwell: [
@@ -557,6 +562,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x1a6b…9910",
       path: "/ethereum/compound-v2/0x1a6bae20f70691ce1755a003c4560879b7798910",
+      pane: true,
       // 29 Dec 2021, a Repay with a Market move.
       event: "repay:6db9b0118adb0763a140babff113b07c206215d112d7b0365c6aca31f77b3105:0",
       second: "redeem:7096b7359ba8b7eb5fe17f18111d7dd58b8d8d850c2e62d205c6db840f3d9cd5:1",
@@ -571,6 +577,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0xe670…7273",
       path: "/ethereum/dolomite/0xe6705fccaf951870ef24463c88a81f31610efba4/53264333596970428064010753932179380014364720754547549633613121572245119207273",
+      pane: true,
       // 9 Aug 2026, a Repay (a deposit of the owed asset).
       event: "deposit:7a188131629ca1733dfe5b2068842a9ee5df52eca7b522f905352f42c96bf7f6:8:self",
       second: "withdraw:c635006b74581a9f7a1f85880578a63dbe9e437a720e4eec6b73793e52db8ee5:6:self",
@@ -591,6 +598,7 @@ const SHEET_SUBJECTS = {
       // The open, 28 Aug 2021.
       first: "0x6f54fef7f4a201edd128d9224910678961d2279042a232b941e58c1647ceb0b1-139",
       sides: ["collateral", "debt", "reserve"],
+      pane: true,
     },
   ],
   ebisu: [
@@ -601,6 +609,7 @@ const SHEET_SUBJECTS = {
       event: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
       second: "0x56f402df843e775def041e3096fbef00dcebc3873d309b8d52629b204f7f0c32-2",
       notes: ["escrow"],
+      pane: true,
     },
   ],
   basedollar: [
@@ -618,6 +627,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x226e…eb4",
       path: "/ethereum/makerdao/0x226ede73e2efae6a1acf4f162b8e28caee3aaeb4",
+      pane: true,
       // 8 Oct 2026, a Withdraw (frob).
       event: "frob:0xb23e4a4d2a5dc6a25010c0c123f3a680e892ed16ec9e347ee1fdf39f918a7e35:498",
       second: "frob:0x12405480368425ba378ac66172a1c9103de29f8713967897614083b27ca6520a:683",
@@ -675,6 +685,7 @@ const SHEET_SUBJECTS = {
     {
       label: "wsteth-249",
       path: "/ethereum/fx/wsteth-249",
+      pane: true,
       // 28 Feb 2025, Withdraw and Repay.
       event: "0x8766352d623d50606f8a6929ee945523619b5e9c81a83d5dcf740f3c15a0f795:21",
       second: "0xe6dab53fd66f31cdea1bb1f7ec776bfb292e7b1adabc5063c5aba213bce9aea1:18",
@@ -706,6 +717,7 @@ const SHEET_SUBJECTS = {
     {
       label: "usdc 0xd51c…f519c",
       path: "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c",
+      pane: true,
       // 26 Sep 2026, Withdraw Collateral.
       event: "0x1b24d1761a9ca435f2b63b76ed2f6b7b119c9474b37e2fc2c60e7266b9e55fec-1",
       second: "0x1b24d1761a9ca435f2b63b76ed2f6b7b119c9474b37e2fc2c60e7266b9e55fec-3",
@@ -742,6 +754,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x100d…/0xe32a…",
       path: "/ethereum/llamalend/0x100daa78fc509db39ef7d04de0c1abd299f4c6ce/0xe32a8cf93af8661ec4708ef627b255801184ad2f",
+      pane: true,
       // 29 Jul 2026, a Repay.
       event: "repay:8acd69cf7e9ec31a63b7a6f3c93f7642826a266dc60b578707d0d072a69697b4:732:self",
       second: "borrow:73d5f7a54ab2338d01859dbf7f175d64ffebe95f1896c37bc962da3a85f5abec:384:self",
@@ -1960,11 +1973,15 @@ await verifyServedFolders("aave-v3-folders", {
 await verifyFamily("aave-v3", {
   listingPath: "/ethereum/aave-v3",
   rowHrefRe: /^\/ethereum\/aave-v3\/0x[0-9a-fA-F]{40}/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("aave-v3");
 await verifyFamily("spark", {
   listingPath: "/ethereum/spark",
   rowHrefRe: /^\/ethereum\/spark\/0x[0-9a-fA-F]{40}/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("spark");
 const liquityV2Subject = await verifyFamily("liquity-v2", {
@@ -2189,11 +2206,14 @@ async function verifyLiquityMarkdown(subject) {
 await verifyFamily("compound-v3", {
   listingPath: "/ethereum/compound-v3",
   rowHrefRe: /^\/ethereum\/compound-v3\/[^/]+\/0x[0-9a-fA-F]{40}/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("compound-v3");
 await verifyFamily("compound-v2", {
   listingPath: "/ethereum/compound-v2",
   rowHrefRe: /^\/ethereum\/compound-v2\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("compound-v2");
 await verifyFamily("moonwell", {
@@ -2209,6 +2229,7 @@ await verifySheet("maple");
 await verifyFamily("makerdao", {
   listingPath: "/ethereum/makerdao",
   rowHrefRe: /^\/ethereum\/makerdao\/(\d+|0x[0-9a-fA-F]{40})$/,
+  linkFrom: "pane",
 });
 await verifySheet("makerdao");
 await verifyFamily("fluid", {
@@ -2228,16 +2249,19 @@ await verifyFamily("fx", {
   // The slug is `<pool>-<id>` (parseFxPositionSlug) — anchored so it doesn't
   // also catch the listing's own `/ethereum/fx/pools` and `/info` links.
   rowHrefRe: /^\/ethereum\/fx\/(wsteth|wbtc)-\d+$/,
+  linkFrom: "pane",
 });
 await verifySheet("fx");
 await verifyFamily("dolomite", {
   listingPath: "/ethereum/dolomite",
   rowHrefRe: /^\/ethereum\/dolomite\/0x[0-9a-fA-F]{40}\//,
+  linkFrom: "pane",
 });
 await verifySheet("dolomite");
 await verifyFamily("llamalend", {
   listingPath: "/ethereum/llamalend",
   rowHrefRe: /^\/ethereum\/llamalend\/0x[0-9a-fA-F]{40}\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("llamalend");
 /** A closed account's position path, read off the family's own listing API
@@ -2250,10 +2274,8 @@ async function closedSubject(name, apiPath, toHref) {
   const row = (body?.data ?? []).find((r) => r.status === "closed" && (r.eventCount ?? 0) > 0);
   return row ? toHref(row) : null;
 }
-// A closed Dolomite or LlamaLend account has no Explanation of its own to
-// narrate; the card still receives one (narrating nothing) so the copy-view
-// link draws. Pinned to a closed account so the listing's open rows cannot
-// stand in for it.
+// Both families are pinned to a closed account, so the listing's open rows
+// cannot stand in for it.
 const dolomiteClosed = await closedSubject(
   "dolomite-closed",
   "/api/dolomite/positions",
@@ -2261,6 +2283,7 @@ const dolomiteClosed = await closedSubject(
 );
 await verifyFamily("dolomite-closed", {
   subjectHref: dolomiteClosed,
+  linkFrom: "pane",
   skip: dolomiteClosed ? undefined : "no closed account answered /api/dolomite/positions?status=closed",
 });
 const llamalendClosed = await closedSubject(
@@ -2270,6 +2293,7 @@ const llamalendClosed = await closedSubject(
 );
 await verifyFamily("llamalend-closed", {
   subjectHref: llamalendClosed,
+  linkFrom: "pane",
   skip: llamalendClosed ? undefined : "no closed account answered /api/llamalend/positions?status=closed",
 });
 await verifyFamily("pwn", {
@@ -2280,6 +2304,7 @@ await verifySheet("pwn");
 await verifyFamily("liquity-v1", {
   listingPath: "/ethereum/liquity-v1",
   rowHrefRe: /^\/ethereum\/liquity-v1\/0x[0-9a-fA-F]{40}\?epoch=/,
+  linkFrom: "pane",
 });
 await verifySheet("liquity-v1");
 await verifyFamily("morpho", {
@@ -2291,6 +2316,7 @@ await verifyFamily("morpho", {
 await verifyFamily("aave-v4", {
   listingPath: "/ethereum/aave-v4",
   rowHrefRe: /^\/ethereum\/aave-v4\/spoke\//,
+  linkFrom: "pane",
 });
 await verifySheet("aave-v4");
 
@@ -2298,11 +2324,14 @@ await verifySheet("aave-v4");
 await verifyFamily("ebisu", {
   listingPath: "/ethereum/ebisu",
   rowHrefRe: /^\/ethereum\/ebisu\/[^/]+\/[^/]+$/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("ebisu");
 await verifyFamily("asymmetry", {
   listingPath: "/ethereum/asymmetry",
   rowHrefRe: /^\/ethereum\/asymmetry\/[^/]+\/[^/]+$/,
+  linkFrom: "pane",
 });
 await verifyFamily("basedollar", {
   listingPath: "/base/basedollar",

@@ -948,11 +948,6 @@ trove_words:
     Interest and management fee added {amount} {symbol} to the debt.
   run_explain_interest_upfront: |-
     Interest and management fee added {amount} {symbol} to the debt, and upfront fees {upfront} {symbol}.
-  # ── The position card's explanation: the lead and bullets under the stats ──
-  # A {name} is a figure or a linked value the hook draws in its receipt; the rest is the sentence.
-  # The bullets sit under the four headings below (rails-ops standards/prose-limits-and-zones.md
-  # 3.3) when two or more of them hold two or more bullets; otherwise they stand as one list.
-  # ── The explanation's receipts: summary, formula, inputs ──
   # ── The Trove page's first view: its headings, and
   # the tip each one opens ──
   first_view_tip_protocol: |-

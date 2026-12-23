@@ -55,8 +55,8 @@
 // NO EVIDENCE and exits non-zero rather than reading as a pass.
 //
 // FIXTURES ARE SEEDS, NOT PINS. A position only renders the bullet while a
-// third party has acted on it, and that moves: the spark subject pinned in
-// July has since closed (a closed account renders the terminal explainer, which
+// third party has acted on it, and that moves: a subject pinned in
+// July 2026 has since closed (a closed account renders the terminal explainer, which
 // carries no operator bullet by design). So a seed that comes up empty is not
 // the verdict — the protocol's listing is walked for a subject that does carry
 // one, and the run reports which subject actually answered.
@@ -66,38 +66,20 @@
 
 import { chromium } from "playwright";
 import { openPositionCards } from "./lib/position-card.mjs";
+import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
 
 // Seeded 2026-07-27, re-measured 2026-09-01. `listing` is the explorer's
 // chain-scoped roster, walked only when the seed renders no operator bullet.
 const FIXTURES = [
+  // Aave V3's and V4's Ethereum pages, SparkLend's, Maker's, Compound V3's and V2's draw
+  // no position explanation and so no operator bullet; Aave V3's Base page draws the family's.
   {
-    proto: "aave-v3",
-    listing: "/ethereum/aave-v3",
-    path: "/ethereum/aave-v3/0x572372831a9d6b2e3ee8fa284505599e6125fea9?market=core",
-  },
-  // Re-seeded 2026-09-12. The previous seed, `0xf20b…0704`, still has 466
-  // third-party-acted events but has CLOSED, and a terminal position carries no
-  // operator bullet by design — so the run walked the listing, and the first 20
-  // open positions it reached had no third-party action. This one is open and
-  // renders "Of the 42 events … 16 were executed not by the owner", measured
-  // with folders on AND off (the bullet is identical — grouping is not a factor).
-  { proto: "spark", listing: "/ethereum/spark", path: "/ethereum/spark/0xf84c9f6d59be057f60b484ceda185449848044e1" },
-  {
-    proto: "aave-v4",
-    listing: "/ethereum/aave-v4",
-    path: "/ethereum/aave-v4/spoke/main/0x7eac02864fbae93de38394a3e7b72a22e9b5fa09",
-  },
-  {
-    proto: "compound",
-    listing: "/ethereum/compound-v3",
-    path: "/ethereum/compound-v3/usdc/0x52a3cdf2ef6b17e6ffdaceb38ef30a8c42e6a366",
-  },
-  {
-    proto: "compound-v2",
-    listing: "/ethereum/compound-v2",
-    path: "/ethereum/compound-v2/0xe08d97e151473a848c3d9ca3f323cb720472d015",
+    proto: "aave-v3-base",
+    listing: "/base/aave-v3",
+    path: "/base/aave-v3/0x7ac2887e026e4239416aac6483c15df05a04a92e",
   },
   {
     proto: "moonwell",
@@ -105,12 +87,6 @@ const FIXTURES = [
     path: "/ethereum/moonwell/0xcc2f8a9725aa6682478ccb62d9f0dcbed34daad3",
   },
   { proto: "fluid", listing: "/ethereum/fluid", path: "/ethereum/fluid/4456" },
-  { proto: "fx", listing: "/ethereum/fx", path: "/ethereum/fx/wsteth-780" },
-  {
-    proto: "makerdao",
-    listing: "/ethereum/makerdao",
-    path: "/ethereum/makerdao/0x226ede73e2efae6a1acf4f162b8e28caee3aaeb4",
-  },
   // ⚠️ A maple pane renders only while the position is OPEN, and only for a
   // lender. Re-seeded 2026-09-19: the previous seed, `0x0000…8a90`, is Uniswap
   // V4's PoolManager, which `0767b1d8` (2026-09-14) entered in
@@ -138,7 +114,6 @@ const OPERATOR =
 // "Of the 45 events …, 3 were …", or Aave V3's "3 of the 45 events were …".
 const SELF_ANCHORED = /(?:Of|[\d,]+ of) the ([\d,]+) events\b/;
 const CHAINED = /^Of those, /;
-// fx says "The timeline RECORDS n events"; the rest say "has RECORDED n".
 const COUNT_BULLET = /\brecords?\b|\brecorded\b/;
 
 const SHOW = '[aria-label^="Show"][aria-label$="explanation"]';
@@ -166,6 +141,8 @@ const bad = (m) => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+// Beside a pane a grouped run is one row, which draws no chip of its events'.
+await ungroupBesidePane(page);
 
 /** The page's rendered prose, one entry per visible line.
  *
@@ -248,10 +225,30 @@ const actorChips = () =>
         .filter((s) => s === "by").length,
   );
 
+/** A page with a pane beside its timeline has no Explanation to open: its
+ *  overview states the operators under the summary (`data-morpho-note`), and
+ *  an outcome where the position has ended. */
+async function inspectOverview() {
+  if (!(await standsPane(page))) return { kind: "closed-pane", opened: 0, added: 0, chips: 0, terminal: false };
+  await page
+    .locator('[data-morpho-note="operators"]')
+    .first()
+    .waitFor({ state: "visible", timeout: 25_000 })
+    .catch(() => {});
+  const lines = await page.locator("[data-first-view-summary], [data-morpho-note]").allInnerTexts();
+  const bullets = lines.map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const idx = bullets.findIndex((b) => OPERATOR.test(b));
+  const terminal = (await page.locator("[data-first-view-outcome]").count()) > 0;
+  const base = { opened: 1, added: bullets.length, chips: await actorChips(), terminal };
+  if (bullets.length === 0) return { kind: "empty-pane", ...base };
+  return idx === -1 ? { kind: "no-bullet", ...base } : { kind: "bullet", ...base, bullets, idx };
+}
+
 /** Judge one subject's open pane. Returns a verdict object; the caller decides
  *  whether an absent bullet is a failure or a cue to keep looking. */
 async function inspect(path) {
   await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 90_000 });
+  if (drawsPane(path)) return inspectOverview();
   await page.locator(SHOW).first().waitFor({ state: "visible", timeout: 60_000 });
   const { opened, added, bullets, idx } = await openAndRead();
   const chips = await actorChips();
@@ -366,7 +363,20 @@ function judge(proto, subject, { bullets, idx }) {
 // red alone, which this repo's verify sweeps require before a failure is
 // believed. With none named the whole roster runs.
 const only = new Set(process.argv.slice(2));
-const subjects = only.size ? FIXTURES.filter((f) => only.has(f.proto)) : FIXTURES;
+const selected = only.size ? FIXTURES.filter((f) => only.has(f.proto)) : FIXTURES;
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is
+// skipped. The run exits 2, incomplete, only when every selected fixture is
+// paused; one that skipped some takes its verdict from the rest, and its last
+// line names those it did not check.
+const paused = selected.filter((f) => !shownRoute(f.path));
+const subjects = selected.filter((f) => shownRoute(f.path));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.proto).join(", ")})`));
+if (selected.length && subjects.length === 0) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  await browser.close();
+  process.exit(2);
+}
 
 for (const { proto, path, listing } of subjects) {
   console.log(`\n── ${proto} ${path}`);
@@ -429,19 +439,27 @@ for (const { proto, path, listing } of subjects) {
 
 await browser.close();
 
+/** The run's last line, where paused fixtures were left out. */
+const nameUnchecked = () => {
+  if (paused.length)
+    console.log(`NOT CHECKED: ${paused.map((f) => f.proto).join(", ")} (on a paused chain, PAUSED_CHAINS)`);
+};
+
 // The run-level control. Every denominator assertion above is conditional on
 // finding a bullet, so a run that found none asserted nothing about a
 // denominator — that must not read as a pass.
 if (withBullet === 0) {
   console.log(
-    `\nNO EVIDENCE — not one of the ${FIXTURES.length} explorers rendered an operator bullet, ` +
+    `\nNO EVIDENCE — not one of the ${subjects.length} explorers rendered an operator bullet, ` +
       `so no denominator was ever judged.`,
   );
+  nameUnchecked();
   process.exit(1);
 }
 
 console.log(
-  `\n=== SUMMARY ===\nPASS=${pass} FAIL=${fail} across ${FIXTURES.length} fixtures` +
+  `\n=== SUMMARY ===\nPASS=${pass} FAIL=${fail} across ${subjects.length} fixtures` +
     ` · ${withBullet} rendered an operator bullet (the control)`,
 );
+nameUnchecked();
 process.exit(fail === 0 ? 0 : 1);

@@ -59,7 +59,7 @@ import { formatMonthDayYear } from "@/lib/date";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { troveCardTips } from "@/lib/liquity/trove-card-tips";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
-import type { PositionPanelRow } from "@/components/shared/position-card-panel";
+import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
 import { formatExactFromString, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { getTokenAddress } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
@@ -491,7 +491,7 @@ const FORK_TROVE_NFT_URL: Record<ForkProtocol, (collateralType: string, troveId:
 
 /** The subset of a fork's TroveSummary row `viewFromForkSummary` reads —
  *  every fork's summary type is structurally this shape. */
-interface LiquityForkTroveSummaryLike {
+export interface LiquityForkTroveSummaryLike {
   id: string;
   status: "open" | "closed" | "liquidated";
   /** The served zombie flag, where the fork's route serves one (Ebisu). */
@@ -696,9 +696,9 @@ export function useLiquityCardSlots({
   const liqPrice = debt > 0 && coll > 0 && mcrPct != null ? (debt * (mcrPct / 100)) / coll : null;
   const animate = detail; // FadeNumber animateOnMount
   // While a detail-page price is expected its figures hold placeholder bars;
-  // once the read has failed they say so (TO-DO-position-card 313).
-  const priceFailed = detail && !!v.priceUnavailable;
-  const pending = detail && !!v.pricePending && !priceFailed;
+  // once the read has ended without one they say why (TO-DO-position-card 313).
+  const priceless = detail ? v.priceUnavailable : undefined;
+  const pending = detail && !!v.pricePending && !priceless;
 
   const fp = ops.faceProv({ v, live: lv, coll, debt, rate, priceUsd, collUsd, crPct, liqPrice, mcrPct });
   // An open Trove on a shut-down branch (ui-jobs 612): the page's state, else
@@ -943,8 +943,8 @@ export function useLiquityCardSlots({
             </Prov>
           ) : pending && coll > 0 ? (
             <SkeletonBar width={64} />
-          ) : priceFailed && coll > 0 ? (
-            <span className="text-rb-500">price unavailable</span>
+          ) : priceless && coll > 0 ? (
+            <span className="text-rb-500">{unavailableWords(priceless)}</span>
           ) : null,
       },
       {
@@ -984,7 +984,7 @@ export function useLiquityCardSlots({
               <span data-ltv-none="no-debt">—</span>
             ) : null,
             pending: !handedShut && ltvPct(crPct) == null && pending && debt > 0,
-            unavailable: !handedShut && ltvPct(crPct) == null && priceFailed && debt > 0 ? true : undefined,
+            unavailable: !handedShut && ltvPct(crPct) == null && debt > 0 ? priceless : undefined,
           }
         : {
             id: "collateral-ratio",
@@ -1003,7 +1003,7 @@ export function useLiquityCardSlots({
                 </Prov>
               ) : null,
             pending: !handedShut && !(crPct != null && crPct > 0) && pending && debt > 0,
-            unavailable: !handedShut && !(crPct != null && crPct > 0) && priceFailed && debt > 0 ? true : undefined,
+            unavailable: !handedShut && !(crPct != null && crPct > 0) && debt > 0 ? priceless : undefined,
           },
       {
         id: "interest-rate",
@@ -1122,8 +1122,8 @@ export function useLiquityCardSlots({
         ...(panel?.[1] ?? []),
         ...(liqValue
           ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: liqValue }]
-          : priceFailed && debt > 0 && coll > 0
-            ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: null, unavailable: true as const }]
+          : priceless && debt > 0 && coll > 0
+            ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: null, unavailable: priceless }]
             : []),
       ].map(tipRow),
     ],

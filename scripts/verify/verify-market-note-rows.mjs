@@ -20,6 +20,7 @@
 
 import { axisOptions, closeAxis, openAxis } from "./lib/timeline-pills.mjs";
 import { chromium } from "playwright";
+import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { marketNoteCount } from "./lib/market-notes.mjs";
 
@@ -64,7 +65,11 @@ const rowNotes = (page) =>
       ),
   );
 const displayTrigger = (page) =>
-  page.locator('button[aria-label="Display"][title="Choose what each timeline row shows"]').first();
+  page
+    .locator(
+      'button[aria-label="Display"]:is([title="Choose what each timeline row shows"], [title="Choose what the timeline shows"])',
+    )
+    .first();
 const menuItem = (page, text) => page.locator("button.overlay-item", { hasText: new RegExp(`^${text}$`, "i") }).first();
 const isTicked = async (item) => (await item.locator(".bg-rb-500").count()) > 0;
 
@@ -73,6 +78,7 @@ console.log(`Market notes — against ${BASE}\n`);
 // ── Desktop ────────────────────────────────────────────────────────────────
 {
   const { ctx, page } = await open(1280);
+  if (drawsPane(URL_A)) check("0a. the vault's page stands a pane beside its timeline", await standsPane(page));
   const total = await marketNoteCount(page);
   if (!check("0. the vault has notes to draw", total > 0, `data-market-notes ${total}`)) {
     await browser.close();
@@ -225,6 +231,7 @@ for (const width of [1280, 390]) {
     .first()
     .waitFor({ state: "attached", timeout: 60000 })
     .catch(() => {});
+  if (drawsPane(URL_GROUP)) check(`8. (${width}) the page stands a pane beside its timeline`, await standsPane(page));
   const lines = card.locator('[data-market-note$="-head"]');
   const n = await lines.count();
   const headRows = await page.locator('[data-market-note$="-head"]').count();

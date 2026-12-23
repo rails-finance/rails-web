@@ -46,8 +46,6 @@ const leg = (r: LiquityReplayed, bucket: string) => r.legs.find((l) => l.bucket 
 export interface FamilyLifeOptions {
   /** Draws whose borrowing fee was not read (Liquity V1's flow events). */
   feesUnread?: number;
-  /** The events' rate as a percent: the forks state a fraction. */
-  ratePct?: (rate: number) => number;
 }
 
 /** A Trove's last life from its whole history, in the flows' event shape;
@@ -63,7 +61,6 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
   if (!span) return null;
   const { start, end, emptied } = span;
   const life = replayed.slice(start, end + 1);
-  const pct = o.ratePct ?? ((r: number) => r);
   let interest = 0;
   let fees = 0;
   let unsplit = false;
@@ -82,7 +79,7 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     // opening's included.
     if (e.debtOp == null && Math.abs(e.debtAfter - prevDebt) > DUST) unsplit = true;
     prevDebt = e.debtAfter;
-    if (e.rate > 0) lastRate = { rate: pct(e.rate), event: e };
+    if (e.rate > 0) lastRate = { rate: e.rate, event: e };
     if (e.rateBy === "owner") rateChanges += 1;
     if (e.joinsBatch) delegateJoins += 1;
     const cleared = e.debtOp != null ? Math.max(0, -e.debtOp) : null;

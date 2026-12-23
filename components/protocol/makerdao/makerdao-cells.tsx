@@ -47,7 +47,7 @@ import {
 import { formatExactDecimal, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useMakerLedgerCells } from "./makerdao-ledger";
 import { useMakerFlowPrice } from "@/lib/makerdao/flow-prices";
 import { makerCollateralUsd, makerFlowUsd } from "@/lib/makerdao/usd-receipt";
@@ -173,7 +173,7 @@ function useMakerStats(
   // no ledger.
   const cells = useMakerLedgerCells();
   const focus = useFlowFocus();
-  const flowsPending = !!focus && !focus.model;
+  const flowsPending = useFlowModelPending();
   const flowRow = isFrob || isGrab || ctx.eventType === "fork-in" || ctx.eventType === "fork-out";
   const owes = (Number(ctx.debtAfter ?? "0") || 0) > 0 || debtMove !== 0;
   // The price the Lifetime flows replay took for this row, and its read.
@@ -515,11 +515,11 @@ function MakerAuctionNotes({
         );
       else if (short > 0)
         lines.push(
-          <NoteLine key="short" label="Left unpaid">
+          <NoteLine key="short" label="Left unpaid by the auction">
             <Prov info={auctionProv("shortfall", coords, { ...vals, value: a.shortfallDai })} value={fmtDai(short)}>
               {fmtDai(short)} {debtSym}
             </Prov>
-            <span className="font-normal text-rb-500"> the protocol absorbed it</span>
+            <span className="font-normal text-rb-500"> of the debt and penalty</span>
           </NoteLine>,
         );
     }

@@ -54,6 +54,11 @@ export function morphoHasDebt(borrowSharesRaw: string | null | undefined): boole
   return morphoRawAbove(borrowSharesRaw, MORPHO_SHARE_DUST);
 }
 
+/** Does the position still supply? The dust line is the borrow leg's (mig 554's
+ *  `status`). */
+export const morphoHasSupply = (supplySharesRaw: string | null | undefined): boolean =>
+  morphoRawAbove(supplySharesRaw, MORPHO_SHARE_DUST);
+
 /** Whether a slot read holds a position: collateral, or borrow shares above
  *  the dust line. The server's open rule (mig 515's `chain_open`). */
 export function morphoOpenRaw(collateralRaw: string | null | undefined, borrowSharesRaw: string | null | undefined) {

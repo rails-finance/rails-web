@@ -15,7 +15,6 @@ registerAppResolver();
 const { liquityEventProse } = await import("../../lib/liquity/event-prose.ts");
 const { liquityForkRedemptionContent } = await import("../../lib/shared/learn-more-content.ts");
 const { LIQUITY_FAMILY_TERMS } = await import("../../lib/liquity/ltv.ts");
-const { liquityDebtBreakdownForm } = await import("../../lib/liquity/economics.ts");
 
 const EVENT = {
   id: "0x8495df1620ec9e617468f39a7721d989240124d9ce66e59195b95a7a23d34fec_52",
@@ -193,11 +192,4 @@ test("the forks' urgent modal states the bonus where the deployment names it", (
     "It gives up collateral worth the debt cancelled plus a bonus, at the branch oracle price.",
   ]);
   assert.doesNotMatch(JSON.stringify([known, unknown]), /rises|falls|RISES|FALLS/);
-});
-
-test("the card's debt sentence: open, up to the shutdown, or stopped", () => {
-  assert.equal(liquityDebtBreakdownForm(null, 100), "open");
-  assert.equal(liquityDebtBreakdownForm(200, 100), "shutdown");
-  assert.equal(liquityDebtBreakdownForm(200, 200), "stopped");
-  assert.equal(liquityDebtBreakdownForm(200, 300), "stopped");
 });

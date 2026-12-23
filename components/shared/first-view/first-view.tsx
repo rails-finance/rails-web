@@ -9,7 +9,7 @@
 // lib/shared/ui-grammar.ts); the family's `FirstViewSlots` (./slots.ts)
 // carry the figures and words.
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Box } from "lucide-react";
 import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
@@ -19,7 +19,15 @@ import { PlainSectionsContext, usePositionCardIdentity } from "@/components/shar
 import { usePublishProtocolRowWords } from "@/components/shared/position-card-strip";
 import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/first-view/hue";
 import { hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
+import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
+import { PeakLine } from "@/components/shared/closed-peak";
+import { Prov, ProvInert } from "@/components/shared/provenance";
+import { QuietTipsContext } from "@/components/shared/reveal-tip";
+import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
+import { formatUsdValue } from "@/lib/utils/format";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type {
+  FirstViewAssetsPart,
   FirstViewFigure,
   FirstViewGlance,
   FirstViewOutcome,
@@ -27,6 +35,7 @@ import type {
   FirstViewHistory,
   FirstViewSlots,
 } from "@/components/shared/first-view/slots";
+import { unavailableWords } from "@/components/shared/position-card-panel";
 import { historySentences } from "@/components/shared/first-view/history";
 import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 
@@ -66,17 +75,25 @@ export function Tipped({
 /** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
  *  scale, the first the whole track, and a mark on the second's row. */
 function Glance({ glance }: { glance: FirstViewGlance }) {
-  const { share, mark } = glance;
+  const { share, mark, pending, unavailable } = glance;
+  const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (
-    <div data-first-view-eyeball="">
+    <div data-first-view-eyeball="" data-anatomy="Z1.2">
       <div className="text-sm text-rb-500">
         <Tipped tip={glance.tip} label={glance.label}>
           {glance.label}
         </Tipped>
       </div>
-      <div className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`} aria-hidden>
-        <div className="h-3 rounded-sm bg-blue-500" style={{ opacity: share == null ? 0.3 : 1 }} />
-        <div className="relative h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60">
+      <div
+        className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`}
+        aria-hidden
+        {...(pending ? { "data-first-view-pending": "" } : {})}
+      >
+        <div className={share != null ? "h-3 rounded-sm bg-blue-500" : track} data-glance-track="">
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
+        </div>
+        <div className={`relative ${track}`} data-glance-track="">
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
           {share != null && (
             <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
           )}
@@ -89,6 +106,11 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
           )}
         </div>
       </div>
+      {unavailable && !pending && (
+        <div className="mt-1.5 text-sm text-rb-500" data-first-view-eyeball-unavailable="">
+          {unavailableWords(unavailable)}
+        </div>
+      )}
     </div>
   );
 }
@@ -116,8 +138,34 @@ function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
 }
 
 /** A headline (Miles, 14 Dec 2026): the amount large with its asset, its
- *  dollar value under it. */
-function Headline({ headline: h }: { headline: FirstViewHeadline }) {
+ *  dollar value under it. A side of several assets is a button (C19) that
+ *  opens them (`toggle`). */
+function Headline({
+  headline: h,
+  toggle,
+}: {
+  headline: FirstViewHeadline;
+  toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
+}) {
+  const amount = h.pending ? (
+    <span className="flex h-9 items-center sm:h-10" data-first-view-pending="">
+      <SkeletonBar width={96} figure />
+    </span>
+  ) : (
+    <span className="flex flex-col items-start">
+      <span className="flex items-center gap-2.5">
+        <span
+          className={`text-3xl font-bold tabular-nums sm:text-4xl ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
+        >
+          {h.value}
+        </span>
+        {h.assets}
+      </span>
+      {/* A closed side's other assets, small, under its leading one. */}
+      {h.below != null && <span className="mt-0.5 text-xs font-normal text-rb-500">{h.below}</span>}
+    </span>
+  );
+  const part = h.assetsPart;
   return (
     <div className="min-w-0" data-first-view-headline={h.hook}>
       <div className="text-sm text-rb-500">
@@ -125,18 +173,133 @@ function Headline({ headline: h }: { headline: FirstViewHeadline }) {
           {h.label}
         </Tipped>
       </div>
-      <div className="mt-1 flex items-center gap-2.5">
-        <span
-          className={`text-3xl font-bold tabular-nums sm:text-4xl ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
+      {part && toggle ? (
+        <button
+          ref={toggle.buttonRef}
+          type="button"
+          onClick={toggle.onToggle}
+          aria-haspopup="dialog"
+          aria-expanded={toggle.open}
+          aria-controls={toggle.open ? toggle.panelId : undefined}
+          aria-label={[
+            // A closed side's name leads with its peak label and, where it
+            // has no total, why its figure leads, as the card's does.
+            part.total ? `${part.label} ${formatUsdValue(part.total.usd)}` : part.label,
+            part.total ? null : (part.state ?? null),
+            part.count > 1 ? assetsWords(part.count) : null,
+            "show breakdown",
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          className={`-mx-1.5 mt-0.5 flex cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-0.5 text-left transition-colors hover:bg-rb-200/70 focus-ring dark:hover:bg-rb-700/60 ${toggle.open ? "bg-rb-200/70 dark:bg-rb-700/60" : ""}`}
+          data-first-view-assets-toggle={h.hook}
+          data-anatomy="C19"
         >
-          {h.value}
-        </span>
-        {h.assets}
-      </div>
-      {h.usd != null && (
+          {/* The figures inside keep their receipts but take no press: the
+          dropdown's heading carries the total's. */}
+          <QuietTipsContext.Provider value={true}>
+            <ProvInert>{amount}</ProvInert>
+          </QuietTipsContext.Provider>
+        </button>
+      ) : (
+        <div className="mt-1">{amount}</div>
+      )}
+      {h.usd != null && !h.pending && (
         <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
       )}
     </div>
+  );
+}
+
+/** The dropdown's body: the side's assets, then its rows under their
+ *  labels with their figures. */
+function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart }) {
+  return (
+    <div className="flex flex-col gap-4" data-first-view-assets-part="">
+      {part.list ? (
+        <div>
+          {part.peak && <PeakLine peak={part.peak} />}
+          {part.list}
+        </div>
+      ) : part.breakdown ? (
+        <AssetBreakdownPanel id={`${id}-body`} name={part.label} side={part.side} breakdown={part.breakdown} />
+      ) : part.lead ? (
+        <div data-first-view-assets-lead="">
+          {/* The headline's figure at the dropdown's size, its icon with it. */}
+          <div className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground [&_img]:!size-4">
+            {part.lead.value}
+            {part.lead.assets}
+          </div>
+          {part.lead.usd != null && <div className="mt-0.5 text-xs tabular-nums">{part.lead.usd}</div>}
+        </div>
+      ) : null}
+      {part.besides.map((b) => (
+        <div key={b.id} data-first-view-assets-besides={b.id}>
+          <div className="mb-1 flex items-baseline gap-2 text-xs text-rb-500">
+            {b.label}
+            {b.total && (
+              <Prov info={b.total.info}>
+                <span className="font-semibold tabular-nums text-foreground">{formatUsdValue(b.total.usd)}</span>
+              </Prov>
+            )}
+          </div>
+          {b.pending ? (
+            <span className="flex h-5 items-center" data-first-view-pending="">
+              <SkeletonBar width={72} />
+            </span>
+          ) : (
+            b.body
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The headlines, one side's dropdown open at a time, anchored to its
+ *  button; closing it gives the button back its focus. */
+function Headlines({ headlines }: { headlines: FirstViewHeadline[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const panelId = useId();
+  const openHead = headlines.find((h) => h.hook === open && h.assetsPart);
+  const close = () => {
+    const hook = open;
+    setOpen(null);
+    if (hook) buttons.current[hook]?.focus();
+  };
+  return (
+    <>
+      {headlines.map((h) => (
+        <Headline
+          key={h.hook}
+          headline={h}
+          toggle={
+            h.assetsPart
+              ? {
+                  open: open === h.hook,
+                  panelId: `${panelId}-${h.hook}`,
+                  onToggle: () => setOpen((o) => (o === h.hook ? null : h.hook)),
+                  buttonRef: (el) => {
+                    buttons.current[h.hook] = el;
+                  },
+                }
+              : undefined
+          }
+        />
+      ))}
+      {openHead?.assetsPart && (
+        <BreakdownOverlay
+          id={`${panelId}-${openHead.hook}`}
+          label={openHead.assetsPart.label}
+          total={openHead.assetsPart.total}
+          anchor={() => buttons.current[openHead.hook] ?? null}
+          onClose={close}
+        >
+          <AssetsPartBody id={`${panelId}-${openHead.hook}`} part={openHead.assetsPart} />
+        </BreakdownOverlay>
+      )}
+    </>
   );
 }
 
@@ -148,7 +311,13 @@ function Figure({ figure: f }: { figure: FirstViewFigure }) {
           {f.label}
         </Tipped>
       </div>
-      <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+      {f.pending ? (
+        <div className="mt-1.5 flex h-7 items-center" data-first-view-pending="">
+          <SkeletonBar width={64} figure />
+        </div>
+      ) : (
+        <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+      )}
     </div>
   );
 }
@@ -174,13 +343,18 @@ function listed(parts: ReactNode[]): ReactNode {
 export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; following?: boolean }) {
   const { heading, headlines, figures, noun } = slots;
   const unit = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
-  const held = headlines.map((h) => (
-    <Fragment key={h.hook}>
-      {h.said ?? h.value} of {inSentence(h.label)}
-    </Fragment>
-  ));
-  // A figure not read is left out, and none is promoted into its place.
+  // An amount or figure still being read waits for its read; the summary
+  // says what has come.
+  const held = headlines
+    .filter((h) => !h.pending && (!h.unavailable || h.said != null))
+    .map((h) => (
+      <Fragment key={h.hook}>
+        {h.said ?? h.value} of {inSentence(h.label)}
+      </Fragment>
+    ));
+  // A figure not read or unavailable is left out, and none is promoted into its place.
   const read = figures.slice(0, 2).filter((f) => {
+    if (f.pending || (f.unavailable && f.said == null)) return false;
     const v = f.said ?? f.value;
     return v != null && v !== "" && v !== "—";
   });
@@ -248,9 +422,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
             <div className="space-y-10">
               <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
                 <div className={FIRST_VIEW.headlinePair}>
-                  {headlines.map((h) => (
-                    <Headline key={h.hook} headline={h} />
-                  ))}
+                  <Headlines headlines={headlines} />
                 </div>
                 {(outcome || glance) && (
                   <div className={FIRST_VIEW.glanceCell}>

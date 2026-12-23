@@ -231,6 +231,9 @@ export const dolomiteFlowBuckets = (): FlowBucket[] => BUCKETS;
 
 const LIQ_KINDS = new Set<DolomiteEventType>(["liquidation", "seize_out", "vaporize"]);
 
+/** A row of the account's liquidation, a vaporization included. */
+export const isDolomiteLiquidation = (kind: DolomiteEventType): boolean => LIQ_KINDS.has(kind);
+
 /** One row as the replay reads it: token amounts in whole tokens, signed
  *  (below zero is debt). */
 export interface DolomiteFlowRow {
@@ -243,6 +246,8 @@ export interface DolomiteFlowRow {
   /** The market id, the asset of the model. */
   market: string;
   symbol: string;
+  /** The market's token, for its icon. */
+  token?: string;
   decimals: number;
   /** The market's balance just before and after the row, signed. */
   before: number;
@@ -297,6 +302,7 @@ export function dolomiteFlowRows(events: readonly BaseActivityEvent[], owner: st
       kind: c.eventType,
       market: String(c.marketId),
       symbol: c.marketSymbol,
+      ...(c.marketToken ? { token: c.marketToken } : {}),
       decimals: c.decimals,
       before,
       after,
@@ -658,20 +664,19 @@ function nowBalances(rp: DolomiteFlowReplay, o: DolomiteFlowOptions) {
   return out;
 }
 
-/** The account's rows as the Lifetime flows panel's timeline, in USD. Null
- *  with no rows. */
-export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOptions): FlowTimeline | null {
-  if (rows.length === 0) return null;
-  const rp = dolomiteFlowReplay(rows, o);
-  const { replayed } = rp;
-  const used = new Set(replayed.flatMap((r) => r.legs.map((l) => l.bucket)));
+/** The panel's lines for an account's replay. */
+function bucketsOf(rp: DolomiteFlowReplay): FlowBucket[] {
+  const used = new Set(rp.replayed.flatMap((r) => r.legs.map((l) => l.bucket)));
   // Deposited, withdrawn and the interest earned always; the debt's four
   // where the account borrowed; every other line where a row filled it.
   const base = new Set<string>([DL.deposited, DL.withdrawn, DL.earned]);
   if (rp.borrower) for (const k of [DL.borrowed, DL.accrued, DL.repaid]) base.add(k);
-  const buckets = BUCKETS.filter((b) => base.has(b.key) || used.has(b.key));
+  return BUCKETS.filter((b) => base.has(b.key) || used.has(b.key));
+}
 
-  const flowEvents: FlowEvent[] = replayed.map((r) => {
+/** The replay's rows as the panel's events. */
+function flowRows(rp: DolomiteFlowReplay): FlowEvent[] {
+  return rp.replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (ACCRUAL_KEYS.has(l.bucket)) continue;
@@ -721,6 +726,34 @@ export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOpt
       ...(unsure.length ? { unsure } : {}),
     };
   });
+}
+
+/** The strip's marks for the rows a filter leaves: the whole history's lines,
+ *  with the days, their legs and the count from those rows alone. Null when
+ *  none is left. */
+export function dolomiteFlowMarks(rp: DolomiteFlowReplay, only: ReadonlySet<string>): FlowTimeline | null {
+  const left = flowRows(rp).filter((r) => only.has(r.id));
+  if (left.length === 0) return null;
+  const buckets = bucketsOf(rp);
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: left.length,
+  };
+}
+
+/** The account's rows as the Lifetime flows panel's timeline, in USD. Null
+ *  with no rows. */
+export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOptions): FlowTimeline | null {
+  if (rows.length === 0) return null;
+  const rp = dolomiteFlowReplay(rows, o);
+  const { replayed } = rp;
+  const buckets = bucketsOf(rp);
+  const flowEvents = flowRows(rp);
   const days = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,
@@ -822,9 +855,11 @@ export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOpt
     if (p != null && p > 0) todayPrices[m] = p;
   }
 
+  const addresses = Object.fromEntries(rows.flatMap((r) => (r.token ? [[r.symbol, r.token]] : [])));
   return {
     buckets,
     days,
+    ...(Object.keys(addresses).length > 0 ? { addresses } : {}),
     live: { collateralUsd, debtUsd, assets },
     todayPrices,
     dailyPrices,

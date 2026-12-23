@@ -17,6 +17,7 @@ import {
 } from "@/components/shared/first-view/slots";
 import { FirstView } from "@/components/shared/first-view/first-view";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
 
 /** A figure the overview states: the card's head or panel row by its id,
@@ -99,6 +100,26 @@ export function openForFigure(
   return { label: words.label, value: <Prov info={openForProv}>{spanWords(open)}</Prov>, tip: words.tip };
 }
 
+const firstToLastProv: Provenance = {
+  kind: "derived",
+  via: "from the dates of the position's first and last events",
+  summary:
+    "First to last event. The time from the position's first event to its last. Any time it stood empty in between is included.",
+  formula: "last event − first event",
+};
+
+/** The first event to the last, where a closed position's lives are not known. */
+export function firstToLastFigure(
+  span: { from: number; to: number },
+  words: { label: string; tip: string },
+): FirstViewFigure {
+  return {
+    label: words.label,
+    value: <Prov info={firstToLastProv}>{spanWords(span.to - span.from)}</Prov>,
+    tip: words.tip,
+  };
+}
+
 /** What a family hands `cardFirstViewSlots` beside its card. */
 export interface CardFirstViewSpec {
   card: PositionCardSlots;
@@ -113,6 +134,10 @@ export interface CardFirstViewSpec {
   headlines: { open: readonly [string, string]; closed: readonly [string, string] };
   /** The open position's figures, in order. */
   figures: readonly CardFigure[];
+  /** The card's panel rows that belong to a headline's side, by the head's
+   *  id, drawn after its assets in the dropdown its press opens ("Supplied,
+   *  not collateral" under Collateral). */
+  besides?: FirstViewFromCard["besides"];
   /** The position owes nothing, where the card states a zero debt; unset,
    *  a debt head with no value says so. */
   noDebt?: boolean;
@@ -150,6 +175,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
     outcome: ended ? outcomeFromCard(card, spec.outcomeLabel, spec.endedAt) : null,
     headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
     figures: ended ? [] : cardFigureIds(figures),
+    ...(spec.besides && !ended ? { besides: spec.besides } : {}),
     map: null,
     foot: spec.foot,
   });
@@ -178,4 +204,71 @@ export function FirstViewWithReceipts({ slots }: { slots: FirstViewSlots | null 
       <FirstView slots={slots} />
     </ProvReceiptsScope>
   );
+}
+
+/** A position's liquidations as one line under the summary, where the
+ *  figures do not tell them: an open position's, and a closed one's before
+ *  its last life (`life.from`; the overview's status and figures are the last
+ *  life's). Null where there is nothing to say. */
+export function liquidationNote(
+  p: {
+    open: boolean;
+    owes: boolean;
+    everLiquidated: boolean;
+    liquidationCount: number;
+    liquidations?: readonly { at: number }[];
+    /** Whether the outcome reads Liquidated. Given, a closed position whose
+     *  lives are not known has its liquidations told here where the outcome
+     *  does not tell them. */
+    outcomeLiquidated?: boolean;
+  },
+  life: { from: number } | null,
+  words: {
+    endedBorrowing: (date: string) => string;
+    liquidatedOn: (date: string) => string;
+    liquidatedTimes: (n: number) => string;
+    liquidatedBefore: (date: string) => string;
+  },
+): string | null {
+  if (!p.everLiquidated) return null;
+  const dates = (p.liquidations ?? []).map((l) => l.at);
+  const last = dates.at(-1);
+  if (p.open) {
+    if (last == null) return words.liquidatedTimes(Math.max(1, p.liquidationCount));
+    return p.owes ? words.liquidatedOn(formatDate(last)) : words.endedBorrowing(formatDate(last));
+  }
+  // Closed: a liquidation inside the last life is the outcome's.
+  if (!life) return p.outcomeLiquidated === false ? words.liquidatedTimes(Math.max(1, p.liquidationCount)) : null;
+  const earlier = dates.filter((at) => at < life.from).at(-1);
+  return earlier != null ? words.liquidatedBefore(formatDate(earlier)) : null;
+}
+
+/** A closed overview's peaks and summary while the life they are told by is
+ *  still being read: bars in their places (the summary's two lines, as a
+ *  closed summary wraps), so whole-history peaks never stand in for a last
+ *  life's, and little moves when the life lands. */
+export function lifePending(slots: FirstViewSlots): Pick<FirstViewSlots, "headlines" | "summary"> {
+  return {
+    headlines: slots.headlines.map((h) => ({ ...h, value: null, pending: true })),
+    summary: (
+      <span className="block" data-first-view-pending="">
+        <SkeletonBar width="100%" height={28} className="flex" />
+        <SkeletonBar width="60%" height={28} className="flex" />
+      </span>
+    ),
+  };
+}
+
+/** A closed overview's peaks and summary where the read ended without its
+ *  history: whether the account emptied and started again is not known, so
+ *  each peak is "—" with `tip` and `summary` names none. */
+export function lifeUnread(
+  slots: FirstViewSlots,
+  summary: ReactNode,
+  tip: string,
+): Pick<FirstViewSlots, "headlines" | "summary"> {
+  return {
+    headlines: slots.headlines.map(({ hook, label }) => ({ hook, label, value: "—", tip, muted: true })),
+    summary,
+  };
 }

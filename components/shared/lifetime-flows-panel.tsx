@@ -17,6 +17,7 @@
 // TO-DO-ui-jobs §206).
 
 import { useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { FLOWS_PARTS, type PaneParts } from "@/lib/shared/pane-tabs";
 import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { usePathname } from "next/navigation";
 import {
@@ -59,14 +60,9 @@ import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { createPortal } from "react-dom";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import type { FlowsRead } from "@/lib/shared/flows-read";
 
-/** Where the scrubber's timeline read stands. `withheld`: the page made no
- *  read, because the history it holds is not whole (a capped sweep, a horizon,
- *  rows cut below the newest), and a replay of part of a history would state
- *  the wrong lifetime; the panel draws nothing, and the timeline's coverage
- *  line says the history is capped (rails-ops TO-DO-ui-jobs.md item 415).
- *  `failed` is a read that was made and failed. */
-export type FlowsRead = "reading" | "failed" | "withheld" | "done";
+export type { FlowsRead };
 
 export interface LifetimeFlowsPanelProps {
   /** `<LifetimeFlowsScrubber>`, or null while its timeline is not in hand. */
@@ -104,6 +100,25 @@ export interface LifetimeFlowsPanelProps {
 }
 
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
+
+/** What the pane's Chart and Flows tabs have, by the life and by the read. */
+const LIFE_PARTS: Record<FlowsLife, PaneParts> = {
+  full: { chart: "drawn", flows: "drawn" },
+  price: { chart: "drawn", flows: { why: "Every event is on one day, so no flows are drawn." } },
+  none: {
+    chart: { why: "Every event is on one day, so no chart is drawn." },
+    flows: { why: "Every event is on one day, so no flows are drawn." },
+  },
+};
+const READ_PARTS: Record<FlowsRead, PaneParts> = {
+  reading: FLOWS_PARTS.reading,
+  failed: FLOWS_PARTS.failed,
+  withheld: {
+    chart: { why: "No chart is drawn, because part of the history is not loaded." },
+    flows: { why: "No flows are drawn, because part of the history is not loaded." },
+  },
+  done: FLOWS_PARTS.none,
+};
 
 const BARS_HELP = lifetimeFlowsBarsContent();
 
@@ -204,10 +219,13 @@ export function LifetimeFlowsPanel({
   // Explanation stands under the pane's charts (event-pane.tsx).
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
+  const parts = scrubber == null ? READ_PARTS[read] : LIFE_PARTS[life];
+  const paneSide = useEventPaneState((s) => s.place === "side");
+  useLayoutEffect(() => {
+    pane?.set({ parts });
+  }, [pane, parts]);
   const reportChartsShown = useContext(FlowsChartsShownContext);
-  const paneCharts = useEventPaneState((s) => s.tab === "chart" && (s.place === "side" || s.open));
-  const chartsShown = pane ? paneCharts : !compact;
-  useEffect(() => reportChartsShown?.(chartsShown), [reportChartsShown, chartsShown]);
+  useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
   // The line against holding goes with the figures; the Explanation's bullet
   // stands in both views.
   const figuresHidden = compact && sections && life === "full";
@@ -276,7 +294,7 @@ export function LifetimeFlowsPanel({
           data-flows-life={scrubber != null ? life : undefined}
           hidden={none || undefined}
           aria-label={title}
-          className="min-h-[8.5rem]"
+          className={paneSide ? "min-h-[4.75rem]" : "min-h-[8.5rem]"}
         >
           {scrubber != null ? (
             drawn

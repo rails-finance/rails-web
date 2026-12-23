@@ -187,20 +187,27 @@ test("a run's header sums are added once per member list", () => {
   assert.equal(adds, 1);
 });
 
-test("timing: an open 1,000-member group against an open 50-member one (server render)", () => {
-  const time = (draw: () => string, reps = 20) => {
-    draw();
-    const t0 = performance.now();
-    for (let r = 0; r < reps; r++) draw();
-    return (performance.now() - t0) / reps;
-  };
-  // What an open group drew before the window: every member.
-  const all1000 = time(() => renderToString(h("div", { className: "flex flex-col gap-2" }, memberRows(1000, 40))));
-  const window1000 = time(() => openFrame(memberRows(1000, 40)));
-  const window50 = time(() => openFrame(memberRows(50, 40)));
-  console.log(
-    `  every member drawn: ${all1000.toFixed(2)} ms · windowed, 1,000 members: ${window1000.toFixed(2)} ms · 50 members: ${window50.toFixed(2)} ms`,
-  );
-  // The window costs about what a batch costs: within a few times, not twenty.
-  assert.ok(window1000 < all1000 / 5, "the windowed open costs well under drawing every member");
-});
+// A clock on a busy machine measures the machine, so this one is asked for: TIMING=1.
+test(
+  "timing: an open 1,000-member group against an open 50-member one (server render)",
+  {
+    skip: !process.env.TIMING && "TIMING=1 runs it",
+  },
+  () => {
+    const time = (draw: () => string, reps = 20) => {
+      draw();
+      const t0 = performance.now();
+      for (let r = 0; r < reps; r++) draw();
+      return (performance.now() - t0) / reps;
+    };
+    // What an open group drew before the window: every member.
+    const all1000 = time(() => renderToString(h("div", { className: "flex flex-col gap-2" }, memberRows(1000, 40))));
+    const window1000 = time(() => openFrame(memberRows(1000, 40)));
+    const window50 = time(() => openFrame(memberRows(50, 40)));
+    console.log(
+      `  every member drawn: ${all1000.toFixed(2)} ms · windowed, 1,000 members: ${window1000.toFixed(2)} ms · 50 members: ${window50.toFixed(2)} ms`,
+    );
+    // The window costs about what a batch costs: within a few times, not twenty.
+    assert.ok(window1000 < all1000 / 5, "the windowed open costs well under drawing every member");
+  },
+);

@@ -34,6 +34,7 @@
 //   BASE=http://localhost:3000 node scripts/verify/verify-known-contract-chips.mjs
 
 import { chromium } from "playwright";
+import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
@@ -109,6 +110,8 @@ if (selected.length && selected.length === paused.length) {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+// Beside a pane a grouped run is one row, which draws no chip of its events'.
+await ungroupBesidePane(page);
 
 for (const fx of FIXTURES) {
   if (only && !only.test(fx.label)) continue;
@@ -120,7 +123,8 @@ for (const fx of FIXTURES) {
     // parent is the chip. A served timeline may hold the transfer rows in a
     // folder ("Sent ×4" on 0xfe28, two CoW swaps ten blocks apart), and a
     // folder header carries no chip. So wait for either, then open every
-    // closed folder the way a reader does, from its ⋮, one folder read each.
+    // closed folder the way a reader does, from its ⋮ or, beside a pane, its
+    // pill, one folder read each.
     await page.waitForFunction(
       (folderHeader) =>
         document.querySelector(folderHeader) ||
@@ -145,6 +149,10 @@ for (const fx of FIXTURES) {
       null,
       { timeout: 60000 },
     );
+    if (drawsPane(fx.path) && !(await standsPane(page))) {
+      bad(`${fx.label}: no pane stands beside the timeline`);
+      continue;
+    }
     // Let ENS settle so the control reads its final label.
     await page.waitForTimeout(2500);
     chips = await page.evaluate(() =>

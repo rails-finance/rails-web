@@ -12,7 +12,7 @@
 
 import { forkMcrChanges } from "@/lib/shared/liquity-fork-changes";
 import { withChanges } from "@/lib/shared/flows-changes";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import {
@@ -26,7 +26,7 @@ import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/comp
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { PaceSource } from "@/lib/liquity-v2/redemption-pace";
-import { useRedemptionPace } from "@/hooks/useRedemptionPace";
+import { useRedemptionPaceRead } from "@/hooks/useRedemptionPace";
 
 export interface LiquityForkFlowsInput {
   /** The page's events, when they are the whole history; null otherwise. */
@@ -58,6 +58,11 @@ export function useLiquityForkFlows(p: LiquityForkFlowsInput): {
   /** `events` once the whole history is held, null until then: the
    *  overview's history and lifetime figures read it. */
   flowEvents: LiquityFlowEvent[] | null;
+  /** The replay with these events alone marked, for the position page's strip
+   *  (`PositionFlows.over`). */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** Where the read of `pace` stands. */
+  paceRead: "reading" | "failed" | "done";
   focus: FlowFocusValue;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
@@ -122,22 +127,33 @@ export function useLiquityForkFlows(p: LiquityForkFlowsInput): {
   const changed = useMemo(() => withChanges(baseTimeline, changes), [baseTimeline, changes]);
   // The branch's redemptions over the life: to today, or to the close.
   const lifeDays = changed?.days;
-  const pace = useRedemptionPace(
+  const { pace, read: paceRead } = useRedemptionPaceRead(
     p.pace ?? null,
     lifeDays?.length ? lifeDays[0].day : null,
     lifeDays?.length && now != null ? (p.open ? Math.floor(now / 86_400) : lifeDays[lifeDays.length - 1].day) : null,
   );
   const timeline = useMemo(() => (changed && pace ? { ...changed, activity: pace } : changed), [changed, pace]);
+  const { collSymbol, debtSymbol, surplusClaimed } = p;
+  const over = useCallback(
+    (only: ReadonlySet<string>) =>
+      now == null || !collSymbol
+        ? null
+        : liquityFlowTimeline(events, { collSymbol, debtSymbol, surplusClaimed, now, live: null, only }),
+    [events, collSymbol, debtSymbol, surplusClaimed, now],
+  );
   const focusEvents = useMemo(
     () => (p.collSymbol ? liquityFocusEvents(events, p.collSymbol, p.debtSymbol) : []),
     [events, p.collSymbol, p.debtSymbol],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
+  const read: FlowsRead = now == null ? "reading" : p.wholeEvents != null ? "done" : fetched.read;
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return {
     timeline,
-    read: now == null ? "reading" : p.wholeEvents != null ? "done" : fetched.read,
+    read,
     events,
     flowEvents: source ? events : null,
+    over,
+    paceRead,
     focus,
   };
 }

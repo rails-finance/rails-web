@@ -28,8 +28,10 @@ export const OPEN_GROUP = '[data-group-frame="open"]';
 export const GROUP_PILL = `${CLOSED_GROUP} [data-group-pill="closed"]`;
 /** An open group's pills, at the top and foot of its members: each closes it. */
 export const OPEN_GROUP_PILL = `${OPEN_GROUP} [data-group-pill="open"]`;
-/** The header inside a closed group's frame: the control named by the group's label. */
-export const HEADER_IN_GROUP = '[role="button"][aria-expanded][aria-label]';
+/** The header inside a closed group's frame: the control named by the group's
+ *  label. Beside a pane it selects the group and expands nothing, so it states
+ *  no `aria-expanded` and names the pane it controls. */
+export const HEADER_IN_GROUP = '[role="button"][aria-label]:is([aria-expanded], [aria-controls="event-pane-panel"])';
 /** A closed group's header, from the page. */
 export const GROUP_HEADER = `${CLOSED_GROUP} ${HEADER_IN_GROUP}`;
 
@@ -66,19 +68,32 @@ export async function drawAllMembers(page, frameHandle, { max = 200 } = {}) {
   return false;
 }
 
-/** Open a closed group from its ⋮: `frame` is a Locator on a closed
- *  `[data-group-frame]`. Retries the trigger, since a press before hydration is
- *  lost. Resolves true once the frame reads "open", with every member drawn
- *  unless `allMembers` is false. */
+/** Open a closed group from its ⋮, or from its pill where its row draws no ⋮,
+ *  as beside a pane: `frame` is a Locator on a closed `[data-group-frame]`.
+ *  Retries the trigger, since a press before hydration is lost. Resolves true
+ *  once the frame reads "open", with every member drawn unless `allMembers` is
+ *  false. */
 export async function openGroup(page, frame, { tries = 6, allMembers = true } = {}) {
   const handle = await frame.elementHandle();
   if (!handle) return false;
+  const opened = () =>
+    page
+      .waitForFunction((el) => el.getAttribute("data-group-frame") === "open", handle, { timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
   for (let attempt = 0; attempt < tries; attempt++) {
-    await frame
-      .locator('[data-event-head-menu] button[aria-haspopup="menu"]')
-      .first()
-      .click()
-      .catch(() => {});
+    const menu = frame.locator('[data-event-head-menu] button[aria-haspopup="menu"]').first();
+    if ((await menu.count()) === 0) {
+      const pill = await handle.$('[data-group-pill="closed"]');
+      await pill?.click({ timeout: 5000 }).catch(() => {});
+      if (pill && (await opened())) {
+        if (allMembers) await drawAllMembers(page, handle);
+        return true;
+      }
+      await page.waitForTimeout(700);
+      continue;
+    }
+    await menu.click().catch(() => {});
     const item = page.locator('[data-menu-item="show-group"]:visible').first();
     const shown = await item
       .waitFor({ state: "visible", timeout: 2500 })
@@ -86,11 +101,7 @@ export async function openGroup(page, frame, { tries = 6, allMembers = true } = 
       .catch(() => false);
     if (shown) {
       await item.click().catch(() => {});
-      const open = await page
-        .waitForFunction((el) => el.getAttribute("data-group-frame") === "open", handle, { timeout: 5000 })
-        .then(() => true)
-        .catch(() => false);
-      if (open) {
+      if (await opened()) {
         if (allMembers) await drawAllMembers(page, handle);
         return true;
       }

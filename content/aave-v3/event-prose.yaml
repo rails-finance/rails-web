@@ -558,18 +558,12 @@ position_words:
   # the tip each one opens ──
   first_view_protocol: |-
     Aave V3
-  first_view_tip_protocol: |-
-    Aave V3 lends from shared pools: an account supplies assets as collateral and borrows others against them.
-  first_view_market_label: |-
-    {market} market
-  first_view_tip_market: |-
-    Each Aave V3 market is a separate Pool with a separate health factor. This account is in {market}.
-  first_view_glance: |-
-    At a glance
-  first_view_tip_glance: |-
-    The collateral's value in blue and the debt in green, on one scale.
-  first_view_tip_glance_threshold: |-
-    Collateral value in blue, debt in green. The orange mark is the {liq_threshold} liquidation threshold: a health factor of 1.
+  first_view_borrow_rate: |-
+    Borrow rate
+  first_view_borrow_room: |-
+    Room to borrow
+  first_view_liquidates_at: |-
+    Liquidates at
   first_view_map_tip: |-
     A map of this account's activity: from the wallet into the {market} market's Pool and back.
   first_view_full_map: |-
@@ -592,14 +586,6 @@ position_words:
     The full activity timeline
   first_view_map_label: |-
     {protocol} rail map
-  first_view_status_open: |-
-    Open
-  first_view_status_closed: |-
-    Closed
-  first_view_status_liquidated: |-
-    Liquidated
-  first_view_status_unread: |-
-    Not loaded
 
 # Sentences more than one template says.
 shared_sentences:
@@ -628,6 +614,11 @@ shared_sentences:
       the health factor after is under 1.1, the one collateral is also the one debt
     text: |-
       At {hf_after} the account is close to liquidation, and with {coll_symbol} on both sides only interest moves it.
+  hf.close_owed:
+    when: |-
+      the health factor after is under 1.1, more than dust of the collateral is also owed beside another debt
+    text: |-
+      At {hf_after} the account is close to liquidation.
   hf.near:
     when: |-
       the health factor after is from 1.1 to 1.2, one collateral asset
@@ -643,6 +634,11 @@ shared_sentences:
       the health factor after is from 1.1 to 1.2, the one collateral is also the one debt
     text: |-
       With {coll_symbol} on both sides, its price leaves the health factor where it is.
+  hf.near_owed:
+    when: |-
+      the health factor after is from 1.1 to 1.2, more than dust of the collateral is also owed beside another debt
+    text: |-
+      At {hf_after} the account is near the liquidation line at 1.
   hf.started_close:
     when: |-
       the account started the transaction under 1.1 and ended at 1.2 or above
@@ -790,9 +786,11 @@ templates:
         hf.close,
         hf.close_basket,
         hf.close_same,
+        hf.close_owed,
         hf.near,
         hf.near_basket,
         hf.near_same,
+        hf.near_owed,
         hf.started_close,
         prior.price,
         prior.prices,
@@ -824,9 +822,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           prior.price,
           prior.prices,
@@ -841,7 +841,18 @@ templates:
     alternates:
       - [supply.what, supply.by, supply.via, supply.by_via, supply.migrated, supply.by_migrated]
       - [coll.on, coll.was_on, coll.zero_ltv, coll.stays_off]
-      - [hf.under, hf.close, hf.close_basket, hf.close_same, hf.near, hf.near_basket, hf.near_same, hf.started_close]
+      - [
+          hf.under,
+          hf.close,
+          hf.close_basket,
+          hf.close_same,
+          hf.close_owed,
+          hf.near,
+          hf.near_basket,
+          hf.near_same,
+          hf.near_owed,
+          hf.started_close,
+        ]
       - [prior.price, prior.prices, prior.interest, prior.threshold, prior.emode, prior.plain]
       - [rate.avg, rate.moved, rate.held]
 
@@ -890,9 +901,11 @@ templates:
         hf.close,
         hf.close_basket,
         hf.close_same,
+        hf.close_owed,
         hf.near,
         hf.near_basket,
         hf.near_same,
+        hf.near_owed,
         hf.started_close,
         hf.cleared,
         hf.closed,
@@ -914,9 +927,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,
@@ -937,9 +952,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,
@@ -1003,9 +1020,11 @@ templates:
         hf.close,
         hf.close_basket,
         hf.close_same,
+        hf.close_owed,
         hf.near,
         hf.near_basket,
         hf.near_same,
+        hf.near_owed,
         hf.started_close,
         prior.price,
         prior.prices,
@@ -1026,9 +1045,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           prior.price,
           prior.prices,
@@ -1043,7 +1064,18 @@ templates:
         ]
     alternates:
       - [borrow.what, borrow.by, borrow.via, borrow.by_via, borrow.migrated, borrow.by_migrated]
-      - [hf.under, hf.close, hf.close_basket, hf.close_same, hf.near, hf.near_basket, hf.near_same, hf.started_close]
+      - [
+          hf.under,
+          hf.close,
+          hf.close_basket,
+          hf.close_same,
+          hf.close_owed,
+          hf.near,
+          hf.near_basket,
+          hf.near_same,
+          hf.near_owed,
+          hf.started_close,
+        ]
       - [prior.price, prior.prices, prior.interest, prior.threshold, prior.emode, prior.plain]
       - [rate.avg, rate.moved, rate.held, rate.at]
 
@@ -1131,9 +1163,11 @@ templates:
         hf.close,
         hf.close_basket,
         hf.close_same,
+        hf.close_owed,
         hf.near,
         hf.near_basket,
         hf.near_same,
+        hf.near_owed,
         hf.started_close,
         hf.cleared,
         hf.closed,
@@ -1168,9 +1202,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,
@@ -1202,9 +1238,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,
@@ -1308,9 +1346,11 @@ templates:
         hf.close,
         hf.close_basket,
         hf.close_same,
+        hf.close_owed,
         hf.near,
         hf.near_basket,
         hf.near_same,
+        hf.near_owed,
         hf.started_close,
         hf.cleared,
         hf.closed,
@@ -1342,9 +1382,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,
@@ -1362,9 +1404,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,
@@ -1465,9 +1509,11 @@ templates:
         hf.close,
         hf.close_basket,
         hf.close_same,
+        hf.close_owed,
         hf.near,
         hf.near_basket,
         hf.near_same,
+        hf.near_owed,
         hf.started_close,
         hf.cleared,
         hf.closed,
@@ -1486,9 +1532,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,
@@ -1507,9 +1555,11 @@ templates:
           hf.close,
           hf.close_basket,
           hf.close_same,
+          hf.close_owed,
           hf.near,
           hf.near_basket,
           hf.near_same,
+          hf.near_owed,
           hf.started_close,
           hf.cleared,
           hf.closed,

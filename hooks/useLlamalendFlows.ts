@@ -21,7 +21,7 @@
 // page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -38,6 +38,7 @@ import {
   llamalendStateBlocks,
   llamalendFlowEvents,
   llamalendFlowFacts,
+  llamalendFlowMarks,
   llamalendFlowReplay,
   llamalendFlowTimeline,
   llamalendFocusEvents,
@@ -53,6 +54,7 @@ import {
   type LlamalendConfigLog,
 } from "@/lib/llamalend/config-log";
 import { loadLlamalendEventState } from "@/lib/llamalend/use-event-state";
+import type { LlamalendStateAt } from "@/lib/sources/chain/llamalend-event-state";
 import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { scale1e18 } from "@/lib/llamalend/band-math";
@@ -70,10 +72,17 @@ interface StateAt {
 }
 
 /** The position at the end of one block, from the read the event cards share
- *  (lib/llamalend/use-event-state.ts). */
-async function loadStateAt(controller: string, user: string, block: number): Promise<StateAt | null> {
+ *  (lib/llamalend/use-event-state.ts), or a page fixture's. */
+async function loadStateAt(
+  controller: string,
+  user: string,
+  block: number,
+  fixture: LlamalendFixtureReads | undefined,
+): Promise<StateAt | null> {
   const q = `controller=${controller.toLowerCase()}&user=${user.toLowerCase()}&block=${block}`;
-  const a = (await loadLlamalendEventState(`/api/chain/llamalend/event-state?${q}`))?.after;
+  const a = fixture
+    ? fixture.states[block]
+    : (await loadLlamalendEventState(`/api/chain/llamalend/event-state?${q}`))?.after;
   if (!a) return null;
   const state = !a.hasLoan
     ? { coll: BigInt(0), debt: BigInt(0) }
@@ -82,12 +91,6 @@ async function loadStateAt(controller: string, user: string, block: number): Pro
       : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
   const raw = typeof a.priceOracleRaw === "string" && /^\d+$/.test(a.priceOracleRaw) ? BigInt(a.priceOracleRaw) : null;
   return { state, band: llamalendBandRead(a), price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
-}
-
-/** The AMM's oracle price at one block, from the same read; null where it
- *  failed or states none. */
-function loadPriceAt(controller: string, user: string, block: number): Promise<number | null> {
-  return loadStateAt(controller, user, block).then((v) => v?.price ?? null);
 }
 
 /** Runs `load` over `items`, six at a time. */
@@ -126,6 +129,17 @@ export interface LlamalendFlowsInput {
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
+  /** A page fixture's reads: its rows carry what the server stores at their
+   *  blocks, and what they do not is a read that gave nothing. */
+  fixture?: LlamalendFixtureReads;
+}
+
+/** The reads a page fixture answers in place of the routes. */
+export interface LlamalendFixtureReads {
+  /** The position at the end of a block, by the block. */
+  states: Record<string, LlamalendStateAt>;
+  /** The market's setter logs; null where the file has none. */
+  configLog: LlamalendConfigLog | null;
 }
 
 export function useLlamalendFlows(p: LlamalendFlowsInput): {
@@ -133,7 +147,12 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: LlamalendFlowFacts | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** The band and health reads are in, or there are none to make. */
+  levelsRead: boolean;
 } {
+  const { fixture } = p;
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
@@ -194,8 +213,8 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     let live = true;
     const alive = () => live;
     Promise.all([
-      sixAtATime(blocks, (b) => loadPriceAt(p.controller, p.user, b), alive),
-      sixAtATime(stateBlocks, (b) => loadStateAt(p.controller, p.user, b), alive),
+      sixAtATime(blocks, async (b) => (await loadStateAt(p.controller, p.user, b, fixture))?.price ?? null, alive),
+      sixAtATime(stateBlocks, (b) => loadStateAt(p.controller, p.user, b, fixture), alive),
     ]).then(([prices, at]) => {
       if (!live) return;
       const states = new Map<number, LlamalendStateRead>();
@@ -225,12 +244,16 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (!logController) return;
+    if (fixture) {
+      setConfigLogs({ key: logController, log: fixture.configLog, unavailable: false });
+      return;
+    }
     const ac = new AbortController();
     fetchChangeLog<LlamalendConfigLog>(`/api/chain/llamalend/config-log?controller=${logController}`, ac.signal)
       .then((read) => setConfigLogs({ key: logController, ...read }))
       .catch(() => {});
     return () => ac.abort();
-  }, [logController]);
+  }, [logController, fixture]);
   const configLogSettled = logController == null || configLogs?.key === logController;
   const configLog = logController != null && configLogs?.key === logController ? configLogs.log : null;
   const configLogUnavailable = logController != null && configLogs?.key === logController && configLogs.unavailable;
@@ -248,6 +271,10 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   const replay = useMemo(
     () => (rows && opts && rows.length > 0 ? llamalendFlowReplay(rows, opts) : null),
     [rows, opts],
+  );
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? llamalendFlowMarks(replay, opts, only) : null),
+    [replay, opts],
   );
   const plain = useMemo(() => (rows && opts ? llamalendFlowTimeline(rows, opts) : null), [rows, opts]);
   // The band and health reads, after the timeline's own and once the price
@@ -268,7 +295,7 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     let live = true;
     sixAtATime(
       bandBlocks,
-      (b) => loadStateAt(p.controller, p.user, b),
+      (b) => loadStateAt(p.controller, p.user, b, fixture),
       () => live,
     ).then((at) => {
       if (!live) return;
@@ -335,7 +362,6 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
       replay && changed && p.collSymbol && p.debtSymbol ? llamalendFocusEvents(replay, p.collSymbol, p.debtSymbol) : [],
     [replay, changed, p.collSymbol, p.debtSymbol],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed);
   const facts = useMemo(() => (replay ? llamalendFlowFacts(replay, changed) : null), [replay, changed]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
@@ -347,5 +373,6 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
           rows.length > 0 && changed == null
           ? "failed"
           : "done";
-  return { timeline: changed, read, focus, facts };
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed, read);
+  return { timeline: changed, read, focus, facts, over, levelsRead: bands != null || bandBlocks?.length === 0 };
 }

@@ -387,8 +387,6 @@ const BANNED_RE = BANNED_TERMS.flatMap(([kind, terms]) =>
 /** Strings-file hits held for the family's sweep job: listed, not failed.
  *  "file id term" per entry; a stale entry fails. */
 const BANNED_LISTED = new Set([
-  "content/compound-v2/event-prose.yaml position_words.lead_borrowing healthy",
-  "content/compound-v2/event-prose.yaml position_words.lead_debt_free safe",
   "content/frankencoin/event-prose.yaml position_words.denied good",
   "content/frankencoin/event-prose.yaml position_words.disabled good",
   "content/frankencoin/event-prose.yaml frankencoin.denied/denied.next good",
@@ -739,6 +737,10 @@ function checkStringsFile({ family, rel }) {
   const sec = Z1_FAMILIES.has(family) ? "position_words" : null;
   for (const id of z1Ids(family, d)) {
     const text = d[sec]?.[id];
+    if (typeof text !== "string") {
+      fail({ file: rel, id: `${sec}.${id}`, zone: "Z1", rule: "Z1 entry that is not a string", count: 0, limit: 0 });
+      continue;
+    }
     out.z1++;
     const w = { src, file: rel, id: `${sec}.${id}`, zone: "Z1", path: [sec, id] };
     checkBullet(w, text, "Z1", { lead: Z1_LEAD_KEY.test(id), isFig: figName });

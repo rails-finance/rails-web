@@ -4,13 +4,11 @@
 // from the page's chain read and inside the card's receipts scope, so every
 // figure here is inspectable:
 //
-//   • the third headline: the protocol's own health; below 0 anyone may
-//     liquidate, and the line under it says so in CRITICAL red (the line is
-//     the protocol's);
+//   • the protocol's own health; below 0 anyone may liquidate, which the
+//     page's notice says (llamalend-position-notice.tsx);
 //   • the panel's rows: what the AMM holds converted from the collateral (a
 //     zero is worth stating: it is a positive claim about the chain, and this
-//     explorer's signature figure), the collateral the AMM has sold net or
-//     lost to soft-liquidation, and the band figures: where the price stands
+//     explorer's signature figure), and the band figures: where the price stands
 //     against the position's bands (its tip carries the soft-liquidation
 //     multiple), the bands' range, the oracle price.
 //
@@ -18,8 +16,6 @@
 // state is words: "Converting now" and "Fully converted" are the protocol's
 // state machine, on the house CAUTION → CRITICAL ladder (2026-07-27).
 
-import type { ReactNode } from "react";
-import { Icon } from "@/components/icons/icon";
 import { Prov } from "@/components/shared/provenance";
 import type { PositionPanelColumns, PositionPanelRow } from "@/components/shared/position-card";
 import {
@@ -31,19 +27,14 @@ import {
   llamalendHealthProv,
   llamalendOraclePriceProv,
 } from "@/lib/llamalend/live-provenance";
-import { llamalendLostProv, llamalendSoldProv } from "@/lib/llamalend/event-provenance";
 import { fmtHealth } from "@/lib/llamalend/event-figures";
 import { formatExact, formatUnitsExact } from "@/lib/utils/format";
-import { formatCompact } from "@/lib/shared/format-compact";
 import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { AmountText } from "@/components/shared/amount-text";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 import { PanelFigure } from "@/components/shared/position-card-panel";
-
-/** Health under this (5%) and above 0 carries the near-0 line. */
-const HEALTH_NEAR_ZERO = 0.05;
 
 /** Whether the read describes a live loan. */
 export function llamalendHasRisk(chain: LlamalendChainResponse): boolean {
@@ -60,39 +51,9 @@ export function LlamalendHealth({ chain }: { chain: LlamalendChainResponse }) {
   );
 }
 
-/** Under Health: below 0 the line says anyone may liquidate it now, in
- *  CRITICAL red; near 0 the figure alone reads as small, so one plain line
- *  says how close liquidation is. */
-export function llamalendHealthSub(chain: LlamalendChainResponse): ReactNode {
-  if (!llamalendHasRisk(chain) || chain.healthFull == null) return undefined;
-  if (chain.healthFull < 0)
-    return (
-      <span data-llamalend-liquidatable="" className="inline-flex items-center gap-1 font-semibold text-red-500">
-        <Icon name="triangle" size={12} />
-        health below 0: anyone may liquidate it now
-      </span>
-    );
-  if (chain.healthFull > 0 && chain.healthFull < HEALTH_NEAR_ZERO)
-    return <span className="text-tone-caution">close to 0; below 0 anyone may liquidate it</span>;
-  return undefined;
-}
-
-/** The panel's rows from the live read: the converted amount and what the
- *  AMM sold or lost on the left; the band figures on the right. */
-export function llamalendRiskRows(
-  chain: LlamalendChainResponse,
-  {
-    lost,
-    sold,
-  }: {
-    /** Collateral lost to soft-liquidation over the position's life, where it
-     *  can be stated (llamalendLostToSoftLiq). */
-    lost?: number | null;
-    /** Collateral the AMM has sold net of buy-backs, on a position in its bands
-     *  now (llamalendSoldInBands). */
-    sold?: number | null;
-  },
-): PositionPanelColumns {
+/** The panel's rows from the live read: the converted amount on the left, the
+ *  band figures on the right. */
+export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelColumns {
   if (!llamalendHasRisk(chain)) return [[], []];
   const left: PositionPanelRow[] = [];
   const right: PositionPanelRow[] = [];
@@ -149,33 +110,6 @@ export function llamalendRiskRows(
     ),
     tip: `The ${chain.borrowedSymbol} the AMM holds for this position from collateral it has sold, read from the Controller and checked against the AMM's figure; 0 means no soft-liquidation.`,
   });
-
-  if (sold != null && sold > 0)
-    left.push({
-      id: "sold-net",
-      label: "Sold by the AMM, net",
-      value: (
-        <Prov info={stampServerRead(llamalendSoldProv(chain.collateralSymbol, chain.controller), serverReadOf(chain))}>
-          {formatCompact(sold)}
-        </Prov>
-      ),
-      asset: { symbol: chain.collateralSymbol, figure: `${formatExact(sold)} ${chain.collateralSymbol}` },
-      tip: `${chain.collateralSymbol} the AMM has sold from this position and not bought back: everything deposited, less everything withdrawn, less what the position holds now.`,
-    });
-  // Lost is stated only with nothing converted, sold only with something
-  // converted (lib/llamalend/economics.ts): one of the two at most.
-  else if (lost != null && lost > 0)
-    left.push({
-      id: "lost-to-soft-liquidation",
-      label: "Lost to soft-liquidation",
-      value: (
-        <Prov info={stampServerRead(llamalendLostProv(chain.collateralSymbol, chain.controller), serverReadOf(chain))}>
-          {formatCompact(lost)}
-        </Prov>
-      ),
-      asset: { symbol: chain.collateralSymbol, figure: `${formatExact(lost)} ${chain.collateralSymbol}` },
-      tip: `${chain.collateralSymbol} the AMM sold while the price sat in this position's bands and did not buy back, with nothing converted at the latest block and nothing liquidated: deposited, less withdrawn, less held now.`,
-    });
 
   const { pUp, pDown, priceOracle: price } = chain;
   if (pUp != null && pDown != null && price != null && pUp > 0) {

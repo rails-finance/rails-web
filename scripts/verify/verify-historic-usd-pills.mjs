@@ -5,7 +5,7 @@
 // wallet's timeline API payload and checks the rendered DOM agrees, on both
 // protocols: the event sheet's Collateral total, the price row's chip,
 // liquidation forensics (both legs + premium), and the total's receipt
-// formula, read on the event's page (no "Untraced input" caution anywhere on
+// formula, read in the pane beside the timeline (no "Untraced input" caution anywhere on
 // the card).
 //
 // NO ROW NUMBER IS PINNED HERE. Event numbers renumber whenever a backfill
@@ -18,7 +18,7 @@
 
 import { chromium } from "playwright";
 import { receiptIn } from "./lib/prov-inspector.mjs";
-import { showCardTab } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
 
@@ -178,37 +178,31 @@ async function showAll(page) {
   }
 }
 
-/** Locator for the card containing event number N's badge — scoped to the
- *  card's own `data-event-id` element so assertions never leak into a
- *  neighboring card. It used to climb
- *  to the nearest `items-start relative` ancestor, which since 7778cf09 is the
- *  header row (`.evt-has-chev`), not the card: every chip and forensics check
- *  below then read an open card as empty. */
-function cardFor(page, n) {
-  const badge = page.locator(`[data-event-number="${n}"]`);
-  return badge.locator("xpath=ancestor::*[@data-event-id][1]");
-}
-
-/** Expand event N's card by clicking its header's click-to-toggle area. The
- *  number stands in the row's number column since ui-jobs 250, outside the
- *  header's `role=button`, so the header is found from the card. */
-async function expandCard(page, n) {
-  const badge = page.locator(`[data-event-number="${n}"]`);
-  await badge.waitFor({ state: "visible", timeout: 20000 });
-  const card = cardFor(page, n);
-  const clickable = card.locator('[data-anatomy="T1"] [role="button"]').first();
-  // A click that lands before React has attached the handler is swallowed, so
-  // click again until the header reads open; a click is only sent while it
-  // reads closed, so a late first open is never closed again.
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    if ((await clickable.getAttribute("aria-expanded")) === "true") return;
-    await clickable.click();
-    await page
-      .waitForFunction((el) => el.getAttribute("aria-expanded") === "true", await clickable.elementHandle(), {
-        timeout: 3000,
-      })
-      .catch(() => {});
-  }
+/** The event's figures: its body in the pane's Figures tab once its row is
+ *  selected, the pane stating its number. Null
+ *  where the pane never drew it. */
+async function openEvent(proto, page, { num, id }) {
+  const drawn = !!id && (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
+  const body = drawn ? paneBody(page, "figures", id) : null;
+  const there =
+    body != null &&
+    (await body.waitFor({ state: "visible", timeout: 20000 }).then(
+      () => true,
+      () => false,
+    ));
+  check(`${proto}: the pane draws the figures of event #${num}`, there, id ?? "no such event in the answer");
+  if (!there) return null;
+  const said = await page
+    .locator("[data-pane-foot] [data-place-count]")
+    .first()
+    .innerText({ timeout: 5000 })
+    .catch(() => "");
+  check(
+    `${proto}: the pane numbers it #${num}`,
+    said.replace(/,/g, "").startsWith(`${num} of `),
+    said || "no number stated",
+  );
+  return body;
 }
 
 /** The side's dollars after the transaction: the event sheet's total for
@@ -234,15 +228,13 @@ async function eventRowUsd(card, side) {
   );
 }
 
-/** An Aave V3 Ethereum card reads its balances when it opens (rails-ops
- *  TO-DO-ui-jobs §19), and its USD chips arrive with that answer: wait for it
- *  before reading them. The sheet and the position state are drawn on the
- *  card's Figures tab (ui-jobs 370), so that tab is shown first. */
+/** An Aave V3 Ethereum event reads its balances when its figures are drawn
+ *  (rails-ops TO-DO-ui-jobs §19), and its USD chips arrive with that answer:
+ *  wait for it before reading them. */
 async function positionStateSettled(proto, card) {
-  await showCardTab(card, "figures");
   if (proto === "spark") {
-    // Spark reads the account when the card first opens (ui-jobs 309 step 6,
-    // `onOpen`); its sheet stands as a skeleton until the read lands.
+    // Spark reads the account when the event is selected; its sheet stands as
+    // a skeleton until the read lands.
     await card
       .locator('[data-sheet] [data-sheet-row="total"]', { hasText: "$" })
       .first()
@@ -250,7 +242,6 @@ async function positionStateSettled(proto, card) {
       .catch(() => {});
     return;
   }
-  if (proto !== "aave-v3") return;
   await card
     .locator('[data-position-state="ready"], [data-position-state="unavailable"]')
     .first()
@@ -299,98 +290,100 @@ async function runProtocol(proto, wallet, cases) {
   // locator timeout on top of the finding.
   if (cases.pricedOrdinary?.num != null) {
     const { num, symbol, priceText, expectedUsd, block } = cases.pricedOrdinary;
-    await expandCard(page, num);
-    const card = cardFor(page, num);
-    await positionStateSettled(proto, card);
+    const card = await openEvent(proto, page, cases.pricedOrdinary);
+    if (card) {
+      await positionStateSettled(proto, card);
 
-    const text = await sideUsdText(card, "collateral");
-    check(`${proto}: priced ordinary (#${num}, block ${block}) USD figure renders`, text !== "");
-    if (text) {
+      const text = await sideUsdText(card, "collateral");
+      check(`${proto}: priced ordinary (#${num}, block ${block}) USD figure renders`, text !== "");
+      if (text) {
+        check(
+          `${proto}: priced ordinary chip amount ≈ expected`,
+          expectedUsd != null && Math.abs(usdOf(text) - expectedUsd) <= 1,
+          `${text} against ${expectedUsd == null ? "(no position state)" : usdText(expectedUsd)}`,
+        );
+      }
+
+      // Since ui-jobs 309 step 6 the price at the block stands in the card's
+      // price row as a then/today chip, its source ("oracle at block") in the
+      // chip's tip.
+      const footnote = card.locator(`[data-price-row] [title*="oracle at block"][title^="${symbol} "]`).first();
+      check(`${proto}: priced ordinary price-row chip renders`, (await footnote.count()) > 0);
+      if ((await footnote.count()) > 0) {
+        const text = await footnote.innerText();
+        check(
+          `${proto}: the chip reads "${priceText}", its tip "${symbol} … oracle at block"`,
+          text.includes(priceText),
+          `${text.replace(/\s+/g, " ").trim()} · tip "${await footnote.getAttribute("title")}"`,
+        );
+      }
+
+      // Receipt: formula + valued operands, no "Untraced input" anywhere.
+      const panelText = text ? await openReceiptFor(proto, wallet, card, text) : null;
       check(
-        `${proto}: priced ordinary chip amount ≈ expected`,
-        expectedUsd != null && Math.abs(usdOf(text) - expectedUsd) <= 1,
-        `${text} against ${expectedUsd == null ? "(no position state)" : usdText(expectedUsd)}`,
+        `${proto}: USD chip receipt states the total collateral after, valued at the oracle's price at this block`,
+        !!panelText &&
+          panelText.includes("Total collateral after this transaction") &&
+          panelText.includes("price at this block"),
       );
+      check(`${proto}: card has no "Untraced input" caution`, !(await card.innerText()).includes("Untraced input"));
     }
-
-    // Since ui-jobs 309 step 6 the price at the block stands in the card's
-    // price row as a then/today chip, its source ("oracle at block") in the
-    // chip's tip.
-    const footnote = card.locator(`[data-price-row] [title*="oracle at block"][title^="${symbol} "]`).first();
-    check(`${proto}: priced ordinary price-row chip renders`, (await footnote.count()) > 0);
-    if ((await footnote.count()) > 0) {
-      const text = await footnote.innerText();
-      check(
-        `${proto}: the chip reads "${priceText}", its tip "${symbol} … oracle at block"`,
-        text.includes(priceText),
-        `${text.replace(/\s+/g, " ").trim()} · tip "${await footnote.getAttribute("title")}"`,
-      );
-    }
-
-    // Receipt: formula + valued operands, no "Untraced input" anywhere.
-    const panelText = text ? await openReceiptFor(proto, wallet, card, text) : null;
-    check(
-      `${proto}: USD chip receipt states the total collateral after, valued at the oracle's price at this block`,
-      !!panelText &&
-        panelText.includes("Total collateral after this transaction") &&
-        panelText.includes("price at this block"),
-    );
-    check(`${proto}: card has no "Untraced input" caution`, !(await card.innerText()).includes("Untraced input"));
   }
 
   // ── Priced liquidation: both legs + forensics ───────────────────────
   if (cases.liquidation?.num != null) {
     const { num, block, premiumPct, seizedUsd, clearedUsd, collSymbol, collPrice, debtSymbol, debtPrice, captions } =
       cases.liquidation;
-    await expandCard(page, num);
-    const card = cardFor(page, num);
-    await positionStateSettled(proto, card);
+    const card = await openEvent(proto, page, cases.liquidation);
+    if (card) {
+      await positionStateSettled(proto, card);
 
-    const legs = [];
-    for (const side of ["collateral", "debt"]) if ((await eventRowUsd(card, side)).length > 0) legs.push(side);
-    check(
-      `${proto}: liquidation (#${num}, block ${block}) has dollars on BOTH sides' event rows`,
-      legs.length === 2,
-      `${legs.join(" + ") || "none"}`,
-    );
+      const legs = [];
+      for (const side of ["collateral", "debt"]) if ((await eventRowUsd(card, side)).length > 0) legs.push(side);
+      check(
+        `${proto}: liquidation (#${num}, block ${block}) has dollars on BOTH sides' event rows`,
+        legs.length === 2,
+        `${legs.join(" + ") || "none"}`,
+      );
 
-    // LiquidationForensics draws the three captions its adapter passes
-    // (`captions` below), not the shared defaults "Seized, at liquidation" /
-    // "Cleared, at liquidation" / "Realized premium".
-    check(
-      `${proto}: LiquidationForensics seized-leg caption ${captions.seized} renders`,
-      (await card.getByText(captions.seized).count()) > 0,
-    );
-    check(
-      `${proto}: LiquidationForensics cleared-leg caption ${captions.cleared} renders`,
-      (await card.getByText(captions.cleared).count()) > 0,
-    );
-    check(
-      `${proto}: LiquidationForensics premium caption ${captions.premium} renders`,
-      (await card.getByText(captions.premium).count()) > 0,
-    );
+      // LiquidationForensics draws the three captions its adapter passes
+      // (`captions` below), not the shared defaults "Seized, at liquidation" /
+      // "Cleared, at liquidation" / "Realized premium".
+      check(
+        `${proto}: LiquidationForensics seized-leg caption ${captions.seized} renders`,
+        (await card.getByText(captions.seized).count()) > 0,
+      );
+      check(
+        `${proto}: LiquidationForensics cleared-leg caption ${captions.cleared} renders`,
+        (await card.getByText(captions.cleared).count()) > 0,
+      );
+      check(
+        `${proto}: LiquidationForensics premium caption ${captions.premium} renders`,
+        (await card.getByText(captions.premium).count()) > 0,
+      );
 
-    const bodyText = await card.innerText();
-    check(`${proto}: seized-leg value ≈ ${seizedUsd}`, bodyText.includes(seizedUsd));
-    check(`${proto}: cleared-leg value ≈ ${clearedUsd}`, bodyText.includes(clearedUsd));
-    check(
-      `${proto}: realized premium ${premiumPct} (near the market's liquidation bonus)`,
-      bodyText.includes(premiumPct),
-      bodyText.match(/[+−-]\d+\.\d{2}%/)?.[0] ?? "no percent found",
-    );
-    const priceRow = (await card.locator("[data-price-row]").allInnerTexts()).join(" ");
-    check(
-      `${proto}: the price row prices both legs (${collSymbol} ${collPrice}, ${debtSymbol} ${debtPrice})`,
-      priceRow.includes(collPrice) && priceRow.includes(debtPrice),
-      priceRow.replace(/\s+/g, " ").trim().slice(0, 160),
-    );
+      const bodyText = await card.innerText();
+      check(`${proto}: seized-leg value ≈ ${seizedUsd}`, bodyText.includes(seizedUsd));
+      check(`${proto}: cleared-leg value ≈ ${clearedUsd}`, bodyText.includes(clearedUsd));
+      check(
+        `${proto}: realized premium ${premiumPct} (near the market's liquidation bonus)`,
+        bodyText.includes(premiumPct),
+        bodyText.match(/[+−-]\d+\.\d{2}%/)?.[0] ?? "no percent found",
+      );
+      const priceRow = (await card.locator("[data-price-row]").allInnerTexts()).join(" ");
+      check(
+        `${proto}: the price row prices both legs (${collSymbol} ${collPrice}, ${debtSymbol} ${debtPrice})`,
+        priceRow.includes(collPrice) && priceRow.includes(debtPrice),
+        priceRow.replace(/\s+/g, " ").trim().slice(0, 160),
+      );
 
-    const panelText = await openReceiptFor(proto, wallet, card, seizedUsd);
-    check(`${proto}: liquidation card has no "Untraced input" caution`, !bodyText.includes("Untraced input"));
-    check(
-      `${proto}: liquidation receipts include amount × price at block`,
-      !!panelText && panelText.includes("amount × price at block"),
-    );
+      const panelText = await openReceiptFor(proto, wallet, card, seizedUsd);
+      check(`${proto}: liquidation card has no "Untraced input" caution`, !bodyText.includes("Untraced input"));
+      check(
+        `${proto}: liquidation receipts include amount × price at block`,
+        !!panelText && panelText.includes("amount × price at block"),
+      );
+    }
   }
 
   await page.close();
@@ -410,7 +403,9 @@ check(`spark: fixture timeline is non-empty`, sparkEvents.length > 0, `${sparkEv
 // position-state answer for that event, the answer the card itself reads, and
 // not pinned.
 const AAVE_SUPPLY = { block: 24655255, eventType: "supply", symbol: "AAVE" };
+const AAVE_LIQUIDATION = { block: 21919039, eventType: "liquidation" };
 const SPARK_SUPPLY = { block: 21319438, eventType: "supply", symbol: "WETH" };
+const SPARK_LIQUIDATION = { block: 21615423, eventType: "liquidation" };
 const aaveTotal = await collateralAfterUsd(
   AAVE_V3_WALLET,
   "core",
@@ -430,13 +425,15 @@ console.log(`\n=== Aave V3 — ${AAVE_V3_WALLET} ===`);
 await runProtocol("aave-v3", AAVE_V3_WALLET, {
   pricedOrdinary: {
     num: resolveEventNumber(aaveEvents, AAVE_SUPPLY, "aave-v3"),
+    id: findEvent(aaveEvents, AAVE_SUPPLY)?.id,
     block: AAVE_SUPPLY.block,
     symbol: "AAVE",
     priceText: "110.01",
     expectedUsd: aaveTotal,
   },
   liquidation: {
-    num: resolveEventNumber(aaveEvents, { block: 21919039, eventType: "liquidation" }, "aave-v3"),
+    num: resolveEventNumber(aaveEvents, AAVE_LIQUIDATION, "aave-v3"),
+    id: findEvent(aaveEvents, AAVE_LIQUIDATION)?.id,
     block: 21919039,
     premiumPct: "6.75%",
     seizedUsd: "$4,130.27",
@@ -458,15 +455,17 @@ await runProtocol("aave-v3", AAVE_V3_WALLET, {
 console.log(`\n=== Spark — ${SPARK_WALLET} ===`);
 await runProtocol("spark", SPARK_WALLET, {
   pricedOrdinary: {
-    num: resolveEventNumber(sparkEvents, { block: 21319438, eventType: "supply", symbol: "WETH" }, "spark"),
-    block: 21319438,
+    num: resolveEventNumber(sparkEvents, SPARK_SUPPLY, "spark"),
+    id: findEvent(sparkEvents, SPARK_SUPPLY)?.id,
+    block: SPARK_SUPPLY.block,
     symbol: "WETH",
     priceText: "3,651.25",
     expectedUsd: sparkTotal,
   },
   liquidation: {
-    num: resolveEventNumber(sparkEvents, { block: 21615423, eventType: "liquidation" }, "spark"),
-    block: 21615423,
+    num: resolveEventNumber(sparkEvents, SPARK_LIQUIDATION, "spark"),
+    id: findEvent(sparkEvents, SPARK_LIQUIDATION)?.id,
+    block: SPARK_LIQUIDATION.block,
     premiumPct: "6.30%",
     seizedUsd: "$3,767.35",
     clearedUsd: "$3,544.07",

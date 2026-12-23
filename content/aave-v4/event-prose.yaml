@@ -50,6 +50,10 @@ placeholders:
     rounding: address
     means: |-
       The position manager or gateway that called the spoke for the owner.
+  position_owner:
+    rounding: address
+    means: |-
+      The position's owner, on a row the page's wallet sent for another account.
   manager_name:
     rounding: text
     means: |-
@@ -211,6 +215,10 @@ placeholders:
     rounding: count
     means: |-
       The liquidations in the record.
+  liq_times:
+    rounding: text
+    means: |-
+      How many times it was liquidated before its latest life, and the last date.
   external:
     rounding: count
     means: |-
@@ -392,6 +400,14 @@ position_words:
     This position holds {coll_usd} of collateral in {coll_assets} against {debt_usd} of debt in {debt_assets}.
   lead_bare: |-
     This position holds {coll_usd} of collateral against {debt_usd} of debt.
+  # Its prices are out or failed: the headlines say which.
+  lead_unpriced: |-
+    This position supplies {supply_assets} and owes {debt_assets}.
+  # Its events show no supply: collateral received as shares has no Supply event.
+  lead_debt_only: |-
+    This position owes {debt_assets}.
+  lead_supply_unpriced: |-
+    This position supplies {supply_assets} with no debt drawn.
   interest_both: |-
     Interest so far: {earned_usd} earned on the supply and {paid_usd} paid on the debt.
   interest_paid: |-
@@ -447,6 +463,10 @@ position_words:
     At the liquidation line: a small fall in {liq_symbol} against {against_symbol} or added interest takes it below 1.
   at_line_basket: |-
     At the liquidation line: a small fall in the collateral's value or added interest takes it below 1.
+  at_line_same: |-
+    At the liquidation line: added interest alone can take it below 1.
+  at_line_borrowed: |-
+    At the liquidation line: a small move in the collateral's price or added interest can take it below 1.
   liq_single: |-
     If {liq_symbol} falls about {drop} to {liq_price}, the position can be liquidated.
   liq_against: |-
@@ -483,6 +503,13 @@ position_words:
     Of the {total} events here, {external} came from an address other than the owner's, all through position managers.
   operators_one: |-
     Of the {total} events here, {external} came from an address other than the owner's, position manager {actor}.
+  # ── The Ethereum page's notice ──
+  unread: |-
+    The position was not read from the spoke. Reload to try again.
+  unread_debt: |-
+    The spoke was not read, so Rails cannot say whether this position can be liquidated. Reload to try again.
+  no_position: |-
+    This wallet holds no position on the {spoke} spoke. It sent the transactions below for other accounts.
   # ── A closed position ──
   closed_lead_seized: |-
     Liquidation ended this position on the {spoke} spoke, and no balances remain.
@@ -490,16 +517,20 @@ position_words:
     This position on the {spoke} spoke closed after liquidations, its last balances withdrawn.
   closed_lead_owner: |-
     The owner closed this position on the {spoke} spoke, repaying the debt and withdrawing the collateral.
+  closed_lead_owner_last_supply: |-
+    The owner closed this position on the {spoke} spoke, withdrawing its last supply.
   closed_lead_owner_supply: |-
     The owner closed this supply-only position on the {spoke} spoke.
   seizures: |-
     Liquidators seized its collateral {liq_count} times.
   seizure_one: |-
     Liquidators seized its collateral once.
-  cf_then: |-
-    While it was open, {coll_symbol} counted at {cf} of its value here.
-  cf_then_many: |-
-    While it was open, its collateral counted at these shares of its value: {cf_list}.
+  seizures_last: |-
+    Liquidators seized its collateral {liq_count} times since it last started from nothing.
+  seizure_one_last: |-
+    Liquidators seized its collateral once since it last started from nothing.
+  liquidated_before: |-
+    It was liquidated {liq_times}, before it last started from nothing.
   cf_now: |-
     Today {coll_symbol} counts at {cf} of its value here; the share while it was open could not be read.
   cf_item: |-
@@ -549,6 +580,11 @@ shared_sentences:
       as signed.other, and the transaction holds other supplies, withdrawals, borrows or repayments for the owner
     text: |-
       Another account sent the transaction, which also {sibling_acts}; the owner had approved the manager.
+  for_account:
+    when: |-
+      the page's wallet called the spoke for another owner's position; said in place of the lines on who sent it
+    text: |-
+      This page's wallet called the spoke for the position of another account, {position_owner}.
   sibling:
     when: |-
       the transaction holds other supplies, withdrawals, borrows or repayments for the owner, and the owner called the spoke
@@ -627,6 +663,7 @@ templates:
         by_manager_tx,
         by_manager_alone_tx,
         sibling,
+        for_account,
         coll.on,
         coll.was_on,
         coll.off,
@@ -634,11 +671,21 @@ templates:
         hf.close,
       ]
     groups:
-      happened: [supply.what, supply.enabled, by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      happened:
+        [
+          supply.what,
+          supply.enabled,
+          by_manager,
+          by_manager_alone,
+          by_manager_tx,
+          by_manager_alone_tx,
+          sibling,
+          for_account,
+        ]
       leaves: [coll.on, coll.was_on, coll.off, hf.at_line, hf.close]
     alternates:
       - [supply.what, supply.enabled]
-      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       - [coll.on, coll.was_on, coll.off]
       - [hf.at_line, hf.close]
 
@@ -676,6 +723,7 @@ templates:
         signed.owner_tx,
         signed.other_tx,
         sibling,
+        for_account,
         withdraw.all,
         closed,
         hf.at_line,
@@ -691,12 +739,13 @@ templates:
           signed.owner_tx,
           signed.other_tx,
           sibling,
+          for_account,
           withdraw.all,
         ]
       leaves: [closed, hf.at_line, hf.close]
     alternates:
       - [withdraw.what, withdraw.via]
-      - [signed.owner, signed.other, signed.owner_tx, signed.other_tx, sibling]
+      - [signed.owner, signed.other, signed.owner_tx, signed.other_tx, sibling, for_account]
       - [closed, hf.at_line, hf.close]
 
   - id: aave4.borrow
@@ -742,6 +791,7 @@ templates:
         by_manager_tx,
         by_manager_alone_tx,
         sibling,
+        for_account,
         hf.at_line,
         hf.close,
         rate.moved,
@@ -758,11 +808,12 @@ templates:
           by_manager_tx,
           by_manager_alone_tx,
           sibling,
+          for_account,
         ]
       leaves: [hf.at_line, hf.close, rate.moved]
     alternates:
       - [borrow.what, borrow.what_hub, borrow.first, borrow.first_hub]
-      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       - [hf.at_line, hf.close]
 
   - id: aave4.repay
@@ -830,6 +881,7 @@ templates:
         by_manager_tx,
         by_manager_alone_tx,
         sibling,
+        for_account,
         repay.dust,
         repay.life,
         repay.other,
@@ -852,13 +904,14 @@ templates:
           by_manager_tx,
           by_manager_alone_tx,
           sibling,
+          for_account,
           repay.dust,
         ]
       adds_up: [repay.life]
       leaves: [repay.other, repay.after_tx, closed, hf.cleared, hf.at_line, hf.close, rate.moved]
     alternates:
       - [repay.what, repay.what_hub, repay.all, repay.all_hub]
-      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       - [repay.dust, repay.life, rate.moved]
       - [repay.other, repay.after_tx]
       - [closed, hf.cleared, hf.at_line, hf.close]
@@ -970,13 +1023,13 @@ templates:
           disabled
         text: |-
           {symbol} no longer backs the borrows: it cannot be seized, and the room to borrow falls.
-    order: [toggle.on, toggle.off, by_manager, by_manager_alone, toggle.backs, toggle.freed]
+    order: [toggle.on, toggle.off, by_manager, by_manager_alone, for_account, toggle.backs, toggle.freed]
     groups:
-      happened: [toggle.on, toggle.off, by_manager, by_manager_alone]
+      happened: [toggle.on, toggle.off, by_manager, by_manager_alone, for_account]
       leaves: [toggle.backs, toggle.freed]
     alternates:
       - [toggle.on, toggle.off]
-      - [by_manager, by_manager_alone]
+      - [by_manager, by_manager_alone, for_account]
       - [toggle.backs, toggle.freed]
 
   - id: aave4.swap

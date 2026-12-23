@@ -6,10 +6,14 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { loadFxPositionTail } from "@/lib/fx/position-page-data";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { FxFixtureReadsProvider } from "@/lib/fx/fixture-reads";
+import { fxFixturePath, readFxFixture } from "@/lib/fx/position-page-fixture";
 import FxPositionView from "./position-view";
 
 interface Props {
   params: Promise<{ position: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // The position's numbers are stated as current, so the route renders per request
@@ -34,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function FxPositionPage({ params }: Props) {
+export default async function FxPositionPage({ params, searchParams }: Props) {
   const { position: slug } = await params;
   // A slug that does not name a pool and an id names nothing the protocol could
   // answer to. The client half used to render a "unrecognized position" line
@@ -42,6 +46,31 @@ export default async function FxPositionPage({ params }: Props) {
   // words.
   const parsed = parseFxPositionSlug(slug ?? "");
   if (!parsed) notFound();
+
+  // `?fixture=<name>`: on a preview or in local dev, every read from
+  // scripts/fixtures/fx-position-page. One recorded for another position is a
+  // 404: a fixture page never falls through to live reads.
+  const asked = (await searchParams).fixture;
+  const fixtureName = Array.isArray(asked) ? asked[0] : asked;
+  const fixtureFile = fxFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readFxFixture(fixtureFile, slug) : null;
+  if (fixtureFile && !fixture) notFound();
+  if (fixture && fixtureName)
+    return (
+      <PageFixtureProvider value={{ name: fixtureName }}>
+        <FxFixtureReadsProvider value={fixture.reads}>
+          <PositionReadProvider focus={{ source: fixture.position }} read={null}>
+            <FxPositionView
+              slug={slug}
+              initialPosition={fixture.position}
+              initialEvents={fixture.events}
+              initialCutoffBlock={null}
+              initialOpening={null}
+            />
+          </PositionReadProvider>
+        </FxFixtureReadsProvider>
+      </PageFixtureProvider>
+    );
 
   // The index head beside the tail: the block the card states (ui-jobs 512).
   const [tail, read] = await Promise.all([

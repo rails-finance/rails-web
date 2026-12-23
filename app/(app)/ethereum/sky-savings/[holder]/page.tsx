@@ -17,7 +17,6 @@ import { timedRead } from "@/lib/shared/position-read-server";
 //
 // `?fixture=<name>`: on a preview or in local dev, the page's answers from
 // scripts/fixtures/sky-savings-position-page (lib/sky-savings/position-page-fixture.ts).
-// `?view=first`: the position first view, in review.
 
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
@@ -33,8 +32,6 @@ import { skyDaysFromEvents } from "@/lib/sky-savings/flows";
 import { gateRefusal } from "@/lib/sky-savings/types";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
 import SkySavingsPositionView from "./position-view";
-import { positionView } from "@/lib/shared/position-view";
-import { PositionViewScope } from "@/components/shared/first-view/default";
 import { SkyGateRefusal } from "@/components/protocol/sky-savings/sky-savings-gate-refusal";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +40,7 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 interface Props {
   params: Promise<{ holder: string }>;
-  searchParams?: Promise<{ fixture?: string | string[]; view?: string | string[] }>;
+  searchParams?: Promise<{ fixture?: string | string[] }>;
 }
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -80,11 +77,6 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
   if (fixtureFile && !fixture) notFound();
   const data = fixture ?? (await loadSkyPosition(holder));
   if (!data) notFound();
-  const view = positionView(query?.view, false);
-  const firstView = !view.detail;
-  // The full page, from the first view's ↓: the same answers, the fixture kept.
-  const detailHref =
-    fixture && fixtureName ? `${skyPositionHref(holder)}?fixture=${fixtureName}` : skyPositionHref(holder);
 
   const refusal = gateRefusal(data.position);
   if (refusal) return <SkyGateRefusal reason={refusal} gate={data.position.gate} holder={holder} />;
@@ -103,22 +95,18 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
             : await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)
         }
       >
-        <PositionViewScope view={view}>
-          <SkySavingsPositionView
-            key={holder}
-            position={data.position.data}
-            asOf={data.asOf}
-            gate={data.position.gate!}
-            events={data.timeline.events}
-            totalEvents={data.timeline.total}
-            rateNotes={data.timeline.marketNotes}
-            days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
-            rates={data.rates}
-            firstAt={data.position.data.activity.firstTimestamp ?? data.firstAt}
-            todayDay={Math.floor(Date.now() / 86_400_000)}
-            firstView={firstView ? { detailHref } : undefined}
-          />
-        </PositionViewScope>
+        <SkySavingsPositionView
+          key={holder}
+          position={data.position.data}
+          asOf={data.asOf}
+          gate={data.position.gate!}
+          events={data.timeline.events}
+          totalEvents={data.timeline.total}
+          rateNotes={data.timeline.marketNotes}
+          days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
+          rates={data.rates}
+          todayDay={Math.floor(Date.now() / 86_400_000)}
+        />
       </PositionReadProvider>
     </PageFixtureProvider>
   );

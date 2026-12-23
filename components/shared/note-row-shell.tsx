@@ -28,6 +28,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { useTimelineScale } from "@/components/shared/activity-timeline";
 import { DiscChevron, ExpandChevron } from "@/components/shared/expand-chevron";
+import { useEventPane } from "@/components/shared/event-pane";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { SpineColumn, type SpineColumnProps, type SpineIcon } from "@/components/shared/spine-column";
 import { disclosureProps } from "@/components/shared/disclosure";
@@ -78,6 +79,8 @@ export function NoteRowShell({
   const registry = useReceiptRegistry();
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  // Beside a pane the words start where an event row's do.
+  const pane = useEventPane() != null;
   const toggle = () => setOpen((o) => !o);
   const rowClick = useRowTarget(toggle);
 
@@ -114,7 +117,9 @@ export function NoteRowShell({
                 // (note-gap.tsx). Under it: the caption, centred on the spine
                 // on the page's ground — the date alone, as an event row's
                 // phone caption carries no words.
-                <div className="flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 sm:pr-[52px]">
+                <div
+                  className={`flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 ${pane ? "sm:pl-3 sm:pr-3" : "sm:pr-[52px]"}`}
+                >
                   <span
                     className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs leading-5 max-sm:flex-wrap max-sm:justify-center max-sm:px-2 sm:contents"
                     style={{ backgroundColor: "var(--spine-ground, var(--background))" }}

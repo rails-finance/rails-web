@@ -86,11 +86,17 @@ export function AssetDoorCards({
   symbol,
   cards,
   hiddenCount,
+  gapLines,
+  partial,
   pool,
 }: {
   symbol: string;
   cards: AssetCard[];
   hiddenCount: number;
+  /** What the vault index is missing, said above the cards. */
+  gapLines: string[];
+  /** A roster is unread: no count of vaults is stated. */
+  partial: boolean;
   /** How many of the largest the other orders rank among. */
   pool: number;
 }) {
@@ -122,11 +128,18 @@ export function AssetDoorCards({
           </button>
         ))}
       </div>
-      <p className={`mb-4 text-sm ${MUTED}`} data-asset-intro="">
-        {ASSET_DOOR.intro(o, Math.min(SHOWN, drawn.length), Math.min(pool, shown.length))}
-      </p>
+      {drawn.length > 0 && (
+        <p className={`mb-4 text-sm ${MUTED}`} data-asset-intro="">
+          {ASSET_DOOR.intro(o, Math.min(SHOWN, drawn.length), Math.min(pool, shown.length), partial)}
+        </p>
+      )}
+      {gapLines.map((line) => (
+        <p key={line} className={`mb-4 text-sm ${MUTED}`} data-index-gap="">
+          {line}
+        </p>
+      ))}
       {drawn.length === 0 ? (
-        <p className={`text-sm ${MUTED}`}>{ASSET_DOOR.none(symbol)}</p>
+        !partial && <p className={`text-sm ${MUTED}`}>{ASSET_DOOR.none(symbol)}</p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {drawn.map((c) => (
@@ -137,8 +150,14 @@ export function AssetDoorCards({
         </ul>
       )}
       {hiddenCount > 0 && (
-        <p className={`mt-5 text-sm ${MUTED}`} data-asset-hidden={hiddenCount}>
-          {all ? ASSET_DOOR.showing(hiddenCount) : ASSET_DOOR.hidden(hiddenCount)}{" "}
+        <p className={`mt-5 text-sm ${MUTED}`} data-asset-hidden={partial ? "" : hiddenCount}>
+          {partial
+            ? all
+              ? ASSET_DOOR.showingSome
+              : ASSET_DOOR.hiddenSome
+            : all
+              ? ASSET_DOOR.showing(hiddenCount)
+              : ASSET_DOOR.hidden(hiddenCount)}{" "}
           <button type="button" className={TEAL_PRESS} onClick={() => setAll(!all)} aria-pressed={all}>
             {all ? ASSET_DOOR.hide : ASSET_DOOR.showAll}
           </button>

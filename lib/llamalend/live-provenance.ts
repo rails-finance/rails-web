@@ -171,6 +171,27 @@ export function llamalendHealthFullProv(controller?: string, raw?: string | null
   };
 }
 
+/** What taking everything in the position's bands returns, at the oracle price. */
+export function llamalendSeizableProv(
+  collateralSymbol: string,
+  borrowedSymbol: string,
+  controller?: string,
+): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    verify: recompute("Re-run user_state(user) and price_oracle at the same block and multiply."),
+    summary: `What a liquidation of the whole loan returns. The ${collateralSymbol} in its bands at the AMM's oracle price, plus the ${borrowedSymbol} the AMM holds for it.`,
+    formula: "collateral × price_oracle + converted",
+    contract: controllerOf(controller),
+    via: `${LANE_VIA} · user_state · price_oracle @ head`,
+    inputs: [
+      { label: "user_state collateral and converted legs", kind: "chain", pclass: "state" },
+      { label: "price_oracle", kind: "chain", pclass: "oracle" },
+    ],
+  };
+}
+
 /** Band count N — how many bands the collateral is spread across. */
 export function llamalendBandCountProv(controller?: string): Provenance {
   return {

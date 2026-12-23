@@ -788,6 +788,7 @@ const LIDO_LEND_OP_LABELS: Record<string, string> = {
   vault_withdraw: "Vault withdrawal",
   vault_transfer_in: "Vault shares received",
   vault_transfer_out: "Vault shares sent",
+  vault_transfer_self: "Vault shares sent to itself",
   vault_settle: "Vault settlement",
 };
 

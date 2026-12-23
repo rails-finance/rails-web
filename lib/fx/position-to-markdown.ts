@@ -23,10 +23,8 @@
 //      what the WHOLE TICK gave up. The position's own change is the pool's
 //      getPosition read at the block before the row and at the row's block
 //      (lib/fx/socialized-reads.tsx), stated on the row where the page has
-//      the read; the per-stretch table carries the quiet stretches between
-//      the position's own events, and the reconciliation the lifetime total.
+//      the read; the lines under Collateral and Debt carry the lifetime total.
 //
-// The words are the position page's (the card's debt line, lib/fx/no-tx-parts.ts).
 // Debt is fxUSD token units — fxUSD is not $1-pinned (chain-truth charter §S3
 // forbids convenience pins), so it is never restated as USD. A PURE function
 // of the data already in scope on the detail page — no fetching.
@@ -35,10 +33,11 @@ import { FX_NO_ANCHOR } from "@/lib/fx/price-notes";
 import { fxPositionCollUsd } from "@/lib/fx/usd-receipt";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
+import { fxEndedLiquidated } from "@/lib/fx/loans";
 import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import { FX_POOLS } from "@/lib/fx/asset-catalog";
-import { summariseFxDrift, type FxDriftResult } from "@/lib/sources/api/fx-drift";
+import type { FxPoolMoved } from "@/lib/fx/pool-moved";
 import { fxBlockChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
@@ -54,15 +53,15 @@ export interface FxPositionMarkdownArgs {
   anchor?: { anchor: number; block: number } | null;
   /** Chronologically sorted (oldest → newest) f(x) event list. */
   events: BaseActivityEvent[];
-  /** The per-stretch reads the page has in hand (the newest suffix of the
-   *  position's stretches), or null before they answered. */
-  drift?: FxDriftResult | null;
+  /** What the pool moved over the whole history with no transaction of the
+   *  owner's (lib/fx/pool-moved.ts); null where it was not read. */
+  moved?: FxPoolMoved | null;
   /** The position read at each rebalance, redemption and pool-wide
    *  liquidation row's block and the block before (the page's reads), where
    *  the page holds the whole history. */
   reads?: Record<string, FxStateAt> | null;
-  /** What moved the debt without a transaction, part by part — the card's
-   *  debt line (lib/fx/no-tx-parts.ts). */
+  /** What moved the debt without a transaction, part by part
+   *  (lib/fx/no-tx-parts.ts). */
   parts?: FxNoTxParts | null;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
@@ -86,7 +85,7 @@ const dateSpan = (a: number, b: number): string => {
 
 export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   const { view, events, generatedAt } = args;
-  const drift = args.drift ?? null;
+  const moved = args.moved ?? null;
   const reads = args.reads ?? null;
   const parts = args.parts ?? null;
   const pool = FX_POOLS[view.pool];
@@ -128,9 +127,15 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     view.status === "unknown"
       ? "Unsettled (the sweep has not landed)"
       : view.status[0].toUpperCase() + view.status.slice(1);
+  const liquidations = view.lastLoan?.liquidations ?? view.liquidationCount;
+  const earlier = view.lastLoan?.before;
   lines.push(
-    `- **Status:** ${statusWord}${view.everLiquidated ? ` · has been liquidated${view.liquidationCount > 1 ? ` (${view.liquidationCount}×)` : ""}` : ""}`,
+    `- **Status:** ${statusWord}${fxEndedLiquidated(view) ? ` · has been liquidated${liquidations > 1 ? ` (${liquidations}×)` : ""}` : ""}`,
   );
+  if (earlier)
+    lines.push(
+      `- **Earlier loans on this NFT:** liquidated ${earlier.liquidations > 1 ? `${earlier.liquidations}×` : "once"}${earlier.last != null ? `, ${earlier.liquidations > 1 ? "last " : ""}on ${fmtUtc(earlier.last)}` : ""}`,
+    );
   // The tick only means something while the position still holds shares.
   if (view.lastTick != null && view.status === "open")
     lines.push(
@@ -156,9 +161,9 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
       // Nothing left to value: pricing a zero balance would be noise, and the
       // reconciliation below is the whole story of how it emptied.
       lines.push(
-        `- Both legs settle to **zero** — the position is ${view.everLiquidated ? "empty after liquidation" : "closed on the pool's own books"}. Its history is below, and the reconciliation that follows is how it got here.`,
+        `- Both legs settle to **zero** — the position is ${fxEndedLiquidated(view) ? "empty after liquidation" : "closed on the pool's own books"}. Its history is below, and the reconciliation that follows is how it got here.`,
       );
-      const collDrift = collateralDriftLine(drift, colSym);
+      const collDrift = collateralMovedLine(moved, colSym);
       if (collDrift) lines.push(collDrift);
     } else {
       if (settled.colls != null) {
@@ -173,7 +178,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
         lines.push(
           `- **Collateral:** ${amt(settled.colls)} ${colSym}${valued} — ${rateDiffers ? `normalized units, not the ${tokenSym} deposited` : `normalized to 18dp (the ${tokenSym} deposited is ${pool.tokenDecimals}dp)`}`,
         );
-        const collDrift = collateralDriftLine(drift, colSym);
+        const collDrift = collateralMovedLine(moved, colSym);
         if (collDrift) lines.push(collDrift);
       }
       if (settled.debts != null) {
@@ -196,7 +201,6 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     // ── Debt moved by the pool — f(x)'s unique lane ──
     if (settled.debts != null && view.activity.eventCount > 0) {
       lines.push(...debtMovedSection(view, settled.debts, parts));
-      lines.push(...driftTable(drift, colSym));
     } else if (view.activity.eventCount === 0) {
       lines.push(
         `- **No indexed events:** this position was minted via a path that emits no \`Operate\`, so there is nothing to ` +
@@ -235,7 +239,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   return lines.join("\n");
 }
 
-/** The card's debt line: what the transactions add up to, the pool's own
+/** The debt's lines: what the transactions add up to, the pool's own
  *  figure, and what moved the debt between them, part by part where the page
  *  has read each row's block, else the net. */
 function debtMovedSection(view: FxPositionView, settledDebts: number, parts: FxNoTxParts | null): string[] {
@@ -305,73 +309,16 @@ function debtMovedSection(view: FxPositionView, settledDebts: number, parts: FxN
   return out;
 }
 
-/** The card's collateral-side line: what funding and the pool's rows moved on
- *  collateral with no transaction of the owner's, summed over the stretches in
- *  hand and qualified when that is not yet the whole life. Null before the
- *  reads answered or while they have no stretch. */
-function collateralDriftLine(drift: FxDriftResult | null, colSym: string): string | null {
-  if (!drift || drift.intervals.length === 0) return null;
-  const s = summariseFxDrift(drift);
-  const scope = s.complete
-    ? `without a transaction (every stretch of the position's life read, ending at the settled sweep's block ${drift.headBlock})`
-    : `over the latest ${s.intervals} stretch${s.intervals === 1 ? "" : "es"} read so far — not yet the whole life`;
-  if (Math.abs(s.collsDrift) <= DUST) return `- **Moved by the pool on collateral:** 0 ${colSym} of movement ${scope}`;
+/** What the pool took from the collateral with no transaction of the owner's;
+ *  null where the position's history was not read. */
+function collateralMovedLine(moved: FxPoolMoved | null, colSym: string): string | null {
+  if (!moved) return null;
+  if (moved.collateral <= DUST)
+    return `- **Moved by the pool on collateral:** 0 ${colSym} over the position's whole history`;
   return (
-    `- **Moved by the pool on collateral:** ${s.collsDrift < 0 ? "took" : "added"} ${amt(Math.abs(s.collsDrift))} ${colSym} ${scope}. ` +
-    `Funding is charged on collateral through the pool's collateral index, never on debt — this line is where it shows, with what rebalances and redemptions took.`
+    `- **Moved by the pool on collateral:** took ${amt(moved.collateral)} ${colSym} without a transaction of the owner's, over the position's whole history. ` +
+    `Funding is charged on collateral through the pool's collateral index, never on debt: this line is where it shows, with what rebalances, redemptions and pool-wide liquidations took.`
   );
-}
-
-/** The per-stretch table: one row per quiet stretch between the position's
- *  own events, each the pool's own getPosition read at the stretch's start
- *  and end blocks and their difference. Empty before the reads answered. */
-function driftTable(drift: FxDriftResult | null, colSym: string): string[] {
-  if (!drift) return [];
-  const out: string[] = [];
-  out.push(`## Moved without a transaction, by stretch`);
-  out.push("");
-  if (drift.intervals.length === 0) {
-    out.push(
-      drift.headPending
-        ? `- The position was touched after the last settled sweep; its stretches are stated once the next sweep lands.`
-        : drift.headBlock == null
-          ? `- No settled sweep for this position yet; the stretches are stated once it lands.`
-          : `- No quiet stretches: every block gap between the position's events is empty.`,
-    );
-    out.push("");
-    return out;
-  }
-  out.push(
-    `Each row is one quiet stretch between this position's own events: the pool's own \`getPosition\` read at the ` +
-      `stretch's start block (post-event) and end block (the block before the next event, or the settled sweep's block ` +
-      `for the last row), and their difference. Negative = the pool took from the position. Collateral moved is funding ` +
-      `plus what any rebalance or redemption in the stretch took; debt moved is what rebalances, redemptions and ` +
-      `pool-wide liquidations cleared (down) and other positions' bad debt added (up). The timeline below states each ` +
-      `such row's own change at its block.`,
-  );
-  out.push("");
-  out.push(`| From block | To block | Collateral moved | Debt moved |`);
-  out.push("|------------|----------|------------------|------------|");
-  for (const iv of drift.intervals) {
-    out.push(
-      `| ${iv.fromBlock} | ${iv.toHead ? `${iv.toBlock} (settled sweep)` : iv.toBlock} | ${changeCell(iv.collsDrift, colSym)} | ${changeCell(iv.debtsDrift, "fxUSD")} |`,
-    );
-  }
-  out.push("");
-  const notes: string[] = [];
-  if (drift.headPending)
-    notes.push(
-      `the latest stretch is not shown: the position was touched after the last settled sweep, and it is stated once the next sweep lands`,
-    );
-  if (drift.unread > 0)
-    notes.push(
-      `${drift.unread} older stretch${drift.unread === 1 ? "" : "es"} ${drift.unread === 1 ? "was" : "were"} not read at snapshot time${drift.stalled ? ` (${drift.stalled})` : ""}, so the rows above are the newest suffix of the position's life, not all of it`,
-    );
-  if (notes.length > 0) {
-    out.push(`_${notes.map((n) => n[0].toUpperCase() + n.slice(1)).join(". ")}._`);
-    out.push("");
-  }
-  return out;
 }
 
 function timelineTable(

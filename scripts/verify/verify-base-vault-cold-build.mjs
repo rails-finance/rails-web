@@ -388,15 +388,16 @@ const unpriced = (t) => (t ? t.rows.filter((r) => !priced(r)).length : 0);
 
 // 1 — a quiet lane. Two transfer sweeps, three note sweeps, finalized,
 // balanceOf, the head block's timestamp, the two asset-leg sweeps, and one
-// timestamp and one price per block of the first chunk.
+// timestamp and one price per block of the first chunk. The process's first
+// visit also asks the endpoint its chain id, once (chain-guard.ts).
 const EXPECTED_QUIET_CALLS = 2 + 3 + 1 + 1 + 1 + 2 + 2 * 1500;
 reset();
 {
   const r = await load();
   check(
     "1 a quiet lane: one cold visit makes the calls it always made",
-    lane.calls === EXPECTED_QUIET_CALLS && r.store?.rows.length === 1500,
-    `${lane.calls} calls (pinned ${EXPECTED_QUIET_CALLS}), ${r.store?.rows.length ?? 0} rows offered`,
+    lane.calls === EXPECTED_QUIET_CALLS + 1 && r.store?.rows.length === 1500,
+    `${lane.calls} calls (pinned ${EXPECTED_QUIET_CALLS + 1}), ${r.store?.rows.length ?? 0} rows offered`,
   );
 }
 

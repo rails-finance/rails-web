@@ -60,6 +60,8 @@ export interface EventCellValue {
   closed?: string;
   /** The word in place of an after that does not apply. */
   none?: string;
+  /** A figure the card has no reading of: "—", with this as its tip. */
+  unread?: string;
   /** The token whose icon follows the after. */
   icon?: string;
   /** The token's address, where the family names it (the icon resolves a mark
@@ -247,6 +249,12 @@ function CellValue({ cell }: { cell: EventCellSpec }) {
           <ClosedLabel text={v.closed} />
           {icon}
         </>
+      ) : v.unread != null ? (
+        <RevealTip tip={v.unread} label={v.unread} focusable wrap align="end">
+          <span className="text-sm font-semibold text-rb-500" data-cell-unread="">
+            —
+          </span>
+        </RevealTip>
       ) : v.none != null ? (
         <span className="text-sm font-semibold text-rb-500">{v.none}</span>
       ) : (

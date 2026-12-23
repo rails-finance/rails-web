@@ -12,7 +12,7 @@
 // nothing else is read. It also gives the page the value that ties the panel
 // to the timeline (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -20,6 +20,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { useFxPositionReads } from "@/lib/fx/use-event-state";
 import {
   FXF,
+  fxFlowMarks,
   fxFlowReadBlocks,
   fxFlowReplay,
   fxFlowRows,
@@ -29,6 +30,7 @@ import {
   replayFx,
   type FxLive,
   type FxPriceFrom,
+  type FxReplayed,
 } from "@/lib/fx/flows";
 import {
   FX_COLL_KEY,
@@ -39,7 +41,9 @@ import {
   fxLinesRead,
 } from "@/lib/fx/flows-health";
 import { fxMergedReads, fxRatioChangeReads, fxRatioChanges, type FxRatioLog } from "@/lib/fx/ratio-log";
+import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
+import { fxRebalanceCost, type FxRebalanceCost } from "@/lib/fx/rebalance-cost";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { changesByDay, withChanges } from "@/lib/shared/flows-changes";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
@@ -95,6 +99,8 @@ export interface FxFlowsNoteFacts {
   badDebtRows: number;
   /** Debt falls between rows with no row of their own. */
   unrecorded: number;
+  /** What rebalances cost the owner; null with none, or a read missing. */
+  rebalanceCost: FxRebalanceCost | null;
 }
 
 const leg = (ls: { bucket: string }[], k: string) => ls.some((l) => l.bucket === k);
@@ -104,7 +110,16 @@ export function useFxFlows(p: FxFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: FxFlowsNoteFacts | null;
+  /** The replay's rows, null while it is out and where it stopped. They stand
+   *  whether or not a price was found to draw them at. */
+  replayed: FxReplayed[] | null;
+  /** Why the replay stopped (`FxReplayResult`). */
+  stopped: "reads" | "mismatch" | null;
+  /** The same history over some of its events, by id. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
+  // A fixture page's reads are its file's.
+  const fixture = useFxFixtureReads();
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
@@ -178,12 +193,16 @@ export function useFxFlows(p: FxFlowsInput): {
   );
   useEffect(() => {
     if (!logPool) return;
+    if (fixture) {
+      setRatioLogs({ key: logPool, log: fixture.ratioLog ?? null, unavailable: false });
+      return;
+    }
     const ac = new AbortController();
     fetchChangeLog<FxRatioLog>(`/api/chain/fx/ratio-log?pool=${logPool}`, ac.signal)
       .then((read) => setRatioLogs({ key: logPool, ...read }))
       .catch(() => {});
     return () => ac.abort();
-  }, [logPool]);
+  }, [logPool, fixture]);
   const ratioLogSettled = logPool == null || ratioLogs?.key === logPool;
   const ratioLog = logPool != null && ratioLogs?.key === logPool ? ratioLogs.log : null;
   const ratioLogUnavailable = logPool != null && ratioLogs?.key === logPool && ratioLogs.unavailable;
@@ -246,7 +265,6 @@ export function useFxFlows(p: FxFlowsInput): {
     () => withChanges(healthTimeline, changes, ratioLogUnavailable),
     [healthTimeline, changes, ratioLogUnavailable],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed);
   const facts = useMemo<FxFlowsNoteFacts | null>(() => {
     if (!replay) return null;
     const r = replay.replayed;
@@ -261,8 +279,9 @@ export function useFxFlows(p: FxFlowsInput): {
       fundingRows: r.filter((x) => leg(x.legs, FXF.funding)).length,
       badDebtRows: r.filter((x) => leg(x.legs, FXF.badDebt)).length,
       unrecorded: r.filter((x) => x.unrecorded).length,
+      rebalanceCost: reads ? fxRebalanceCost(r, reads) : null,
     };
-  }, [replay]);
+  }, [replay, reads]);
   const read: FlowsRead = !p.enabled
     ? "failed"
     : p.wholeEvents == null && fetched.read !== "done"
@@ -274,5 +293,19 @@ export function useFxFlows(p: FxFlowsInput): {
           : !result.ok || timeline == null
             ? "failed"
             : "done";
-  return { timeline: changed, read, focus, facts };
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed, read);
+  const { collSymbol } = p;
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && collSymbol ? fxFlowMarks(replay, only, collSymbol) : null),
+    [replay, collSymbol],
+  );
+  return {
+    timeline: changed,
+    read,
+    focus,
+    facts,
+    replayed: replay?.replayed ?? null,
+    stopped: result && !result.ok ? result.reason : null,
+    over,
+  };
 }

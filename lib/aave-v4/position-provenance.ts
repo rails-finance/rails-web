@@ -231,6 +231,19 @@ export function externalActorProv(
   };
 }
 
+/** Whose position the event moved, on a row the page's wallet sent for another account. */
+export function positionOwnerProv(detail: EventProvDetail | undefined, owner: string): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "emitted",
+    verify: txVerify(detail),
+    summary: "The position's owner, the event's user param. This page's wallet called the spoke for it.",
+    contract: spokeContract(detail),
+    via: `${INDEX_VIA} · user param`,
+    inputs: [{ label: "position owner", value: owner, kind: "chain", note: "whose position this event moved (user)" }],
+  };
+}
+
 /** The running supply/debt balance carried on an event (`supplyAfter` /
  *  `debtAfter`). Unlike eventLogProv this is NOT a single log field — it is
  *  replayed: the signed sum of every amount the position's logs moved on this
@@ -493,6 +506,30 @@ export const BLENDED_LT_PROV: Provenance = {
     },
     { label: "asset price", kind: "chain", pclass: "oracle", note: "Aave's oracle (getReservePrice)" },
   ],
+};
+
+/** What the position could still borrow before its health factor reaches 1. */
+export const BORROW_ROOM_PROV = calcProv("Room to borrow", {
+  formula: "Σ(collateral × price × collateral factor) − Σ(debt × price)",
+  inputs: [
+    {
+      label: "collateral factor",
+      kind: "chain",
+      pclass: "state",
+      note: "the collateral factor the spoke reports per asset",
+    },
+  ],
+});
+
+/** The most a liquidation of this position can pay over the debt it repays,
+ *  per collateral asset. */
+export const LIQ_BONUS_PROV: Provenance = {
+  kind: "chain",
+  pclass: "state",
+  summary:
+    "The maximum liquidation bonus. It is read from the spoke's reserve settings for each collateral asset, at the settings this position holds.",
+  contract: { name: "Aave V4 spoke" },
+  via: `${SPOKE_POSITION_VIA} · each reserve's maximum liquidation bonus − 1`,
 };
 
 export const LIQ_DROP_PROV = calcProv("The drop to liquidation", {

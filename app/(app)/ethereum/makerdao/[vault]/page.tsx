@@ -6,7 +6,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { MakerFixtureReadsProvider } from "@/lib/makerdao/fixture-reads";
 import { loadMakerVaultTail } from "@/lib/makerdao/position-page-data";
+import { makerFixturePath, readMakerFixture } from "@/lib/makerdao/position-page-fixture";
 import { resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
 import { SEARCHED_NAME_PARAM } from "@/lib/wallet/searched-name";
 import {
@@ -33,6 +36,8 @@ export const dynamic = "force-dynamic";
 const CDP_ID = /^\d{1,20}$/;
 const URN_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
+const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+
 // Moved down from the layout: the page is the segment that fetches, so it is the
 // segment that can describe what it fetched.
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -40,9 +45,14 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // The ilk names the market, as the card's listing tag does. The same
   // `cache()`-wrapped read the page body makes, so it costs no second request.
   const valid = CDP_ID.test(vault) || URN_ADDRESS.test(vault);
-  const tail = valid
-    ? await loadMakerVaultTail(vault, servedFoldersFromParam((await searchParams).folders)).catch(() => null)
-    : null;
+  const query = await searchParams;
+  // A fixture page's title reads its file, as its body does.
+  const file = makerFixturePath(one(query.fixture), process.env, process.cwd());
+  const tail = !valid
+    ? null
+    : file
+      ? await readMakerFixture(file, vault)
+      : await loadMakerVaultTail(vault, servedFoldersFromParam(query.folders)).catch(() => null);
   return positionMetadata({
     session: "makerdao",
     subject: vault,
@@ -59,6 +69,31 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
   if (!CDP_ID.test(vault) && !URN_ADDRESS.test(vault)) notFound();
 
   const query = await searchParams;
+  // `?fixture=<name>`: on a preview or in local dev, every read from
+  // scripts/fixtures/makerdao-position-page. One composed for another vault is
+  // a 404: a fixture page never falls through to live reads.
+  const fixtureName = one(query.fixture);
+  const fixtureFile = makerFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readMakerFixture(fixtureFile, vault) : null;
+  if (fixtureFile && !fixture) notFound();
+  if (fixture && fixtureName)
+    return (
+      <PageFixtureProvider value={{ name: fixtureName }}>
+        <MakerFixtureReadsProvider value={fixture.reads}>
+          <PositionReadProvider focus={{ source: fixture.summary }} read={readOfHeadAnswer(fixture.chain)}>
+            <MakerVaultDetailView
+              vault={vault}
+              initialSummary={fixture.summary}
+              initialChain={fixture.chain}
+              initialEvents={fixture.events}
+              initialCutoffBlock={null}
+              initialOpening={null}
+              initialGrouped={null}
+            />
+          </PositionReadProvider>
+        </MakerFixtureReadsProvider>
+      </PageFixtureProvider>
+    );
   // Rows by default; `?folders=0` reads the flat window.
   const grouped = servedFoldersFromParam(query.folders);
   // `?ens=`: the name the reader searched on the wallet page, resolved here; the

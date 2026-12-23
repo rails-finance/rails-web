@@ -64,16 +64,6 @@ export interface FxInTxFunding {
   reads: number;
 }
 
-/** The position's own operate rows, in blocks that hold one of them each; the
- *  blocks that need reading. */
-export function fxOperateBlocks(events: BaseActivityEvent[]): number[] {
-  const perBlock = new Map<number, number>();
-  for (const e of events.filter(isFxEvent)) {
-    if (e.context.data.eventType === "operate") perBlock.set(e.blockNumber, (perBlock.get(e.blockNumber) ?? 0) + 1);
-  }
-  return [...perBlock.keys()].sort((a, b) => a - b);
-}
-
 /** Funding booked inside the position's own operate rows, from the reads at
  *  their blocks. Null until every block has read, or where the position has a
  *  liquidation of its own (whose read would mix with it). */

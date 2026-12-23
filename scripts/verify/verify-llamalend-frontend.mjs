@@ -14,8 +14,7 @@
 
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { openPositionCards } from "./lib/position-card.mjs";
-import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { firstPaneRow, openPaneTab, PANE, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
 // The chain-scoped explorer route (rails-ops decision 0016). `/llamalend` is a
@@ -48,10 +47,7 @@ const ADDCOLL = {
 // found as an unstaged deletion).
 const WIRE = {};
 
-/** Open every collapsed disclosure on the page (the event rows' (i) panes,
- *  the card's explanation), then read what a reader sees. */
-/** The visible text, then the whole text without scripts: an opened card
- *  keeps its Explanation and Figures in the DOM behind its tabs (ui-jobs 370). */
+/** The visible text, then the whole text without scripts. */
 const wholeText = (pg) =>
   pg.evaluate(() => {
     const body = document.body.cloneNode(true);
@@ -59,24 +55,74 @@ const wholeText = (pg) =>
     return `${document.body.innerText}\n${body.textContent}`;
   });
 
-/** The Band state stat's tip, opened from its heading: it carries the
+/** A figure of the overview by its label: its value's text, "" where the
+ *  overview states none. */
+const figureText = (pg, label) =>
+  pg.$eval(`[data-first-view-figure="${label}"] > :last-child`, (el) => el.textContent ?? "").catch(() => "");
+/** The notice's sentences, by id. */
+const noticeOf = (pg) =>
+  pg.$$eval("[data-notice-line]", (els) =>
+    Object.fromEntries(els.map((e) => [e.getAttribute("data-notice-line"), e.textContent ?? ""])),
+  );
+/** The Band state figure's tip, opened from its label: it carries the
  *  soft-liquidation multiple ("1.128×"). */
 async function bandStateTip(page) {
-  await page.click('[data-panel-row="band-state"] [data-heading-tip]').catch(() => {});
+  await page.click('[data-first-view-figure="Band state"] [data-reveal-tip]').catch(() => {});
   const text = await page
     .waitForSelector('[role="tooltip"]', { timeout: 10000 })
     .then((el) => el.textContent())
     .catch(() => "");
   await page.keyboard.press("Escape").catch(() => {});
-  return { text, test: /[\d.,]+×[\s\S]{0,60}the price where this position/.test(text ?? "") };
+  return /[\d.,]+×[\s\S]{0,60}the price where this position/.test(text ?? "");
 }
-async function openAllAndRead(pg) {
-  for (const b of await pg.$$('button[aria-expanded="false"]')) {
-    try {
-      await b.click({ timeout: 1000 });
-    } catch {}
+/** The rows' ids, newest first as the page lists them. */
+const rowIds = (pg) => pg.$$eval("[data-event-id]", (rows) => rows.map((r) => r.getAttribute("data-event-id")));
+/** What a row says: its line on the timeline, then its Explanation and its
+ *  Figures in the pane, each once `ready` holds or the wait is out (a row's
+ *  chain reads land after it is selected). */
+async function readRow(pg, id, { ready = () => true, wait = 30000 } = {}) {
+  if (!(await selectRow(pg, id))) return "";
+  const row = (await rowById(pg, id).textContent()) ?? "";
+  const tabs = {};
+  for (const tab of ["explanation", "figures"]) {
+    if (!(await openPaneTab(pg, tab))) continue;
+    const body = paneBody(pg, tab, id);
+    const until = Date.now() + wait;
+    do {
+      await pg.waitForTimeout(400);
+      tabs[tab] = (await body.textContent().catch(() => "")) ?? "";
+    } while (!ready(tabs[tab], tab) && Date.now() < until);
   }
-  await pg.waitForTimeout(2500);
+  return `${row}\n${tabs.explanation ?? ""}\n${tabs.figures ?? ""}`;
+}
+/** Every row's words, or those of `ids`. */
+async function readRows(pg, ids, opts) {
+  const out = [];
+  for (const id of ids ?? (await rowIds(pg))) out.push(await readRow(pg, id, opts));
+  return out.join("\n");
+}
+/** The Flows tab with its explanation and every part of it open. */
+async function readFlows(pg) {
+  await openPaneTab(pg, "flows");
+  await pg
+    .locator(`${PANE} [aria-label="Show Lifetime flows explanation"]`)
+    .first()
+    .click({ timeout: 5000 })
+    .catch(() => {});
+  await pg.waitForSelector("[data-llamalend-flows-note]", { timeout: 30000 }).catch(() => {});
+  for (const b of await pg.$$('[data-llamalend-flows-note] button[aria-expanded="false"]'))
+    await b.click({ timeout: 1000 }).catch(() => {});
+  await pg.waitForTimeout(400);
+  return pg.$$eval('[data-event-pane] [data-prov-scope="flows"]', (els) => els.map((e) => e.textContent).join("\n"));
+}
+/** The overview and the notice, once the live read has answered. */
+async function readOverview(pg) {
+  await pg.waitForSelector("[data-first-view-headlines], [data-first-view-outcome]", {
+    timeout: 120000,
+  });
+  await pg
+    .waitForFunction(() => document.querySelector("[data-first-view-pending]") == null, null, { timeout: 60000 })
+    .catch(() => {});
   return wholeText(pg);
 }
 
@@ -147,7 +193,7 @@ async function findSoftLiq(want = "soft", pages = 12, perPage = 100) {
     const rows = j.data ?? [];
     if (rows.length === 0) break;
     for (const row of rows) {
-      // "soft": in the bands and not liquidatable (the card's "In
+      // "soft": in the bands and not liquidatable (the listing row's "In
       // soft-liquidation"); "liquidatable": health(user, true) below 0.
       if (want === "soft" ? !row.inSoftLiq || row.liquidatable !== false : !row.liquidatable) continue;
       const cRes = await hostFetch(
@@ -340,6 +386,7 @@ try {
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  await ungroupBesidePane(page);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(String(e)));
 
@@ -439,49 +486,43 @@ try {
     waitUntil: "networkidle",
     timeout: 180000,
   });
-  // Gate on the card's "Band state" stat label — a chrome label every band
-  // state keeps (llamalend-risk-slot.tsx). This gate has rotted THREE times on
-  // retired copy ("converted by the AMM", "soft-liquidation begins", then the
-  // risk strip's "Soft-liquidation:" caption, gone with the stats panel of
-  // ui-jobs 322). Gate on chrome labels, not explanatory prose.
-  // The card draws closed (ui-jobs 209); the risk lines and the converted
-  // figure are in its opened layer.
-  await openPositionCards(page);
-  await page.waitForSelector("text=Band state", { timeout: 120000 });
+  // Gate on the overview's "Band state" figure: its label stands in every band
+  // state.
+  await page.waitForSelector('[data-first-view-figure="Band state"]', { timeout: 120000 });
+  await readOverview(page);
   body = await page.textContent("body");
   check(
-    `detail: card renders (index + chain merged) — ${sl.collateralSymbol} / ${sl.borrowedSymbol}`,
+    `detail: overview renders (index + chain merged) — ${sl.collateralSymbol} / ${sl.borrowedSymbol}`,
     body.includes(`${sl.collateralSymbol} / ${sl.borrowedSymbol}`),
   );
-  // The wei-exact cross-check is no longer card prose: it moved into the
-  // converted figure's RECEIPT (llamalendConvertedProv — "matched to the wei at
-  // this block"), with only the plain-words caution for the mismatch case left on
-  // the card. That is the charter's register split working, so asserting "to the
-  // wei" against the page body was asserting a defect. What the card owes the
-  // reader is the figure and its soft-liq state.
+  // The figure's receipt states the cross-check to the wei; the overview owes
+  // the reader the figure and its soft-liquidation state.
+  const bandState = await figureText(page, "Band state");
+  const convertedNow = await figureText(page, "Converted");
   check(
     `detail: converted amount renders with its soft-liq state (${converted})`,
-    // The figure is not always adjacent to its unit — the card renders the
-    // compact form against a separate label, the bullet the exact
-    // "1,158.711886859685 crvUSD". Match the figure itself, not one layout of
-    // it, and take the expected value from the chain read rather than a pin.
-    body.includes(converted) && /fully converted|In soft-liquidation/i.test(body),
+    convertedNow.includes(converted) && /Fully converted|Converting now/.test(bandState),
+    `${convertedNow}; ${bandState}`,
   );
-  // The redrawn axis (4f8e08e) carries the band count + edge prices in its
-  // caption strip and the onset multiple in the strip label; the tick pair
-  // moved into event-detail receipts and no longer renders on the card. The
-  // count is the chain read's `bands`, so a caption that renders some other
-  // number of bands is a red rather than a match on any digit at all.
+  // The count is the chain read's `bands`; the multiple is the Band state's tip.
+  const bandsNow = await figureText(page, "Bands");
   check(
-    `detail: band axis caption (${sl.bands} bands + onset multiple)`,
-    // `body` is textContent, which carries no line breaks, so `\b` is useless
-    // here — the caption follows "Converting now" and a word boundary between
-    // "w" and "4" does not exist. A negative lookbehind on a digit says what is
-    // actually meant: this count, not the tail of a longer number.
-    // The onset multiple is in the Band state stat's tip (TO-DO-position-card
-    // 341): open it and read the multiple there.
-    new RegExp(`(?<!\\d)${sl.bands} bands:`).test(body) && (await bandStateTip(page)).test,
+    `detail: the overview's bands (${sl.bands} bands + onset multiple)`,
+    new RegExp(`^${sl.bands} bands?:`).test(bandsNow.trim()) && (await bandStateTip(page)),
+    bandsNow,
   );
+  {
+    const said = await noticeOf(page);
+    check(
+      "detail: the notice says what the AMM's trades do to the position now",
+      ("inside" in said || "below" in said) &&
+        /is not returned/.test(said.inside ?? said.below) &&
+        (await page.locator("[data-notice-caution]").count()) === 1,
+      Object.keys(said).join(","),
+    );
+  }
+  await firstPaneRow(page);
+  body = await page.textContent("body");
   check(
     "detail: REAL timeline events render (borrow rows)",
     /Borrow/.test(body) && !/No transaction history/.test(body),
@@ -489,8 +530,8 @@ try {
   check("detail: no page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
   // ── 3b. liquidatable — health(user, true) below 0 ──────────────────────────
-  // Found at run time like the soft-liq subject. The card's mode pill and its
-  // opened layer must say "Liquidatable", never "In soft-liquidation".
+  // Found at run time like the soft-liq subject. The page's notice says it
+  // first and the overview states the chain read's health.
   const LIQNOW = await findSoftLiq("liquidatable");
   if (!LIQNOW) {
     console.log("NO EVIDENCE  liquidatable: no open position reads health below 0 right now");
@@ -508,24 +549,20 @@ try {
       waitUntil: "networkidle",
       timeout: 180000,
     });
-    await openPositionCards(page);
-    await page.waitForSelector("[data-llamalend-liquidatable]", { timeout: 120000 }).catch(() => {});
-    // A detail card says it under its Health headline, in the critical red,
-    // and states the chain read's health.
-    const row = await page
-      .$eval("[data-llamalend-liquidatable]", (el) => ({ text: el.textContent, cls: el.className }))
-      .catch(() => null);
-    body = await page.textContent("body");
+    await page.waitForSelector('[data-notice-line="liquidatable"]', { timeout: 120000 }).catch(() => {});
+    const said = await noticeOf(page);
+    const health = await figureText(page, "Health");
     check(
-      `detail: liquidatable card's Health line says anyone may liquidate it, on the critical red, at ${healthText}`,
-      /anyone may liquidate it now/.test(row?.text ?? "") &&
-        /text-red-500/.test(row?.cls ?? "") &&
-        body.includes(healthText),
-      row ? row.text : "no liquidatable line under Health",
+      `detail: the notice says anyone may liquidate it, in the caution tone, and Health reads ${healthText}`,
+      /anyone may liquidate this loan now/.test(said.liquidatable ?? "") &&
+        (await page.locator('[data-notice-caution] [data-notice-line="liquidatable"]').count()) === 1 &&
+        health.includes(healthText),
+      `${said.liquidatable ?? "no liquidatable line"}; Health ${health}`,
     );
     check(
-      "detail: the card's explanation leads with the liquidatable line, not soft-liquidation",
-      /and anyone may liquidate it now/.test(body) && !/is in soft-liquidation right now/.test(body),
+      "detail: the notice leads with the liquidatable line",
+      Object.keys(said)[0] === "liquidatable",
+      Object.keys(said).join(","),
     );
     check("detail (liquidatable): no page errors", pageErrors.length === 0, pageErrors.join(" | "));
   }
@@ -536,65 +573,40 @@ try {
     waitUntil: "networkidle",
     timeout: 180000,
   });
-  // ⚠️ Gate on the timeline's liquidation ROW HEADER, not on `text=Liquidation`.
-  // The bare text locator resolves to nine nodes on this page and picks the
-  // first — an explanatory span inside a collapsed pane, which never becomes
-  // visible — so the gate spent its whole 120s waiting on prose that was never
-  // going to paint. It is the same trap the soft-liq gate above already carries
-  // a warning about: gate on chrome, not on explanation. The header button is
-  // the row itself and is the thing the checks below are about.
-  await page
-    .getByRole("button", { name: /^(Liquidated|(Closed loan|Repaid) · Self-liquidation)/ })
-    .first()
-    .waitFor({ timeout: 120000 });
-  body = await page.textContent("body");
-  check("liq detail: closed/liquidated card renders (no false OPEN)", /Outcome\s*(Liquidated|Closed)/.test(body));
-  check("liq detail: hard-liquidation row reads Liquidated with the 'by' chip", /Liquidated\s*by\s*0x/.test(body));
+  await firstPaneRow(page);
+  body = await readOverview(page);
+  check(
+    "liq detail: the ended overview states an outcome (no false OPEN)",
+    /^(Liquidated|Closed)$/.test(
+      await page.$eval("[data-first-view-outcome] > :nth-child(2)", (e) => e.textContent.trim()).catch(() => ""),
+    ),
+  );
+  check("liq detail: hard-liquidation row reads Liquidated", /Liquidated/.test(body));
   check("liq detail: SELF-liquidation renders as its own label", /Self-liquidation/.test(body));
-  // Assert absence of the caption open cards DO render — "soft-liquidation
-  // begins" no longer renders anywhere, so testing for it was vacuously green.
-  check("liq detail: no band figures on a closed position (stale ticks withheld)", !/\d+ bands:/.test(body));
+  check("liq detail: no band figures on a closed position", (await figureText(page, "Bands")) === "");
 
-  // Every liquidation-family row opened: an opened card shows its
-  // Explanation (ui-jobs 370), so the bullets are read first, then each row is
-  // switched to Figures for its collateral after.
-  const liqRows = page.locator("[data-event-id]").filter({ hasText: /Liquidated|Self-liquidation/ });
-  const nLiq = await liqRows.count();
-  for (let i = 0; i < nLiq; i++) {
-    const header = liqRows.nth(i).locator('[data-anatomy="T1"] [role="button"]').first();
-    if ((await liqRows.nth(i).locator("[data-card-tab-open]").count()) === 0) await header.click().catch(() => {});
-    await page.waitForTimeout(200);
-  }
-  await page.waitForTimeout(600);
-  body = await page.textContent("body");
   // A partial liquidation logs no after-state. The row states what the
   // position held from the chain read at its block (event-state), so every
   // liquidation row's Figures carry the collateral after.
   {
-    const perRow = [];
-    for (let i = 0; i < nLiq; i++) {
-      await openCardOnFigures(liqRows.nth(i));
-      // The read is two archive calls per row; give it time to land.
-      await liqRows
-        .nth(i)
-        .getByText("Collateral total, explain")
-        .first()
-        .waitFor({ timeout: 30000 })
-        .catch(() => {});
-      const t =
-        (await liqRows
-          .nth(i)
-          .textContent()
-          .catch(() => "")) ?? "";
-      perRow.push(/After this event\s*Collateral total(, explain)?\s*[<$\d]/.test(t));
-    }
+    const ids = await page.$$eval("[data-event-id]", (rows) =>
+      rows
+        .filter((r) => /Liquidated|Self-liquidation/.test(r.textContent ?? ""))
+        .map((r) => r.getAttribute("data-event-id")),
+    );
+    const after = /After this event\s*Collateral total(, explain)?\s*[<$\d]/;
+    const said = [];
+    for (const id of ids) said.push(await readRow(page, id, { ready: (t, tab) => tab !== "figures" || after.test(t) }));
     check(
-      "liq detail: every opened liquidation row states its collateral after (log or chain read)",
-      perRow.length > 0 && perRow.every(Boolean),
-      `${perRow.filter(Boolean).length} of ${perRow.length} rows (wire ${WIRE.liqRows}, ${WIRE.liqNoAfterImage} with no after-image)`,
+      "liq detail: every liquidation row states its collateral after (log or chain read)",
+      said.length > 0 && said.every((t) => after.test(t)),
+      `${said.filter((t) => after.test(t)).length} of ${said.length} rows (wire ${WIRE.liqRows}, ${WIRE.liqNoAfterImage} with no after-image)`,
+    );
+    check(
+      "liq detail: converted-taken stated (both AMM legs seized)",
+      said.some((t) => /converted/i.test(t)),
     );
   }
-  check("liq detail: converted-taken stated (both AMM legs seized)", /the AMM had converted/.test(body));
   check("liq detail: no page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
   // ── 5. detail — add-collateral rendering (borrow with loan=0) ───────────────
@@ -645,9 +657,7 @@ try {
       repayIn.after?.healthRaw === "50844625291548962",
   );
   // The position was liquidated on 29 Oct 2026, so the live read has no loan
-  // and the card is the liquidated card: the open card's health, its stored
-  // discount and its "Lost to soft-liquidation" line are gone with the loan.
-  // What the closed card states instead is the owner's outcome.
+  // and the overview is the ended one: how it ended, and the owner's outcome.
   const live = await (
     await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${NR.controller}&user=${NR.user}`)
   ).json();
@@ -657,123 +667,92 @@ try {
     `hasLoan ${live.hasLoan}, healthFull ${live.healthFull}`,
   );
   await page.goto(`${BASE}${EXPLORER}/${NR.controller}/${NR.user}`, { waitUntil: "networkidle", timeout: 180000 });
-  await page
-    .locator('[data-event-id*=":187:"]')
-    .first()
-    .waitFor({ timeout: 120000 })
-    .catch(() => {});
-  body = await page.textContent("body");
+  await firstPaneRow(page);
+  body = await readOverview(page);
   check(
-    "nr: the liquidated card states the owner's outcome",
-    /Outcome\s*Liquidated\s*29 Oct 2026/.test(body) &&
+    "nr: the liquidated overview states the owner's outcome",
+    /Outcome[\s\S]{0,40}Liquidated\s*29 Oct 2026/.test(body) &&
       /kept the 15,916\.479 crvUSD borrowed and not repaid; lost the 7\.6141 WETH deposited/.test(body),
   );
   {
     // The 13 Jun add-collateral row: its before is the chain's read at the
     // block before (health 2.63%, event-state above).
-    const row = page.locator('[data-event-id*=":187:"]').first();
-    await row
-      .locator('[data-anatomy="T1"] [role="button"]')
-      .first()
-      .click()
-      .catch(() => {});
-    await page.waitForTimeout(800);
-    const t = (await row.textContent().catch(() => "")) ?? "";
+    const id = (await rowIds(page)).find((i) => i.includes(":187:"));
+    const rose = /Health rose from 2\.63% to 109\.48%/;
+    const t = id ? await readRow(page, id, { ready: (x, tab) => tab !== "explanation" || rose.test(x) }) : "";
     check(
       "nr: the add-collateral row reads its before from the chain",
-      /Added 1\.001 WETH of collateral without changing the debt/.test(t) &&
-        /Health rose from 2\.63% to 109\.48%/.test(t),
+      /Added 1\.001 WETH of collateral without changing the debt/.test(t) && rose.test(t),
       t.slice(0, 160),
+    );
+    check(
+      "nr: the add-collateral row says the direction in price",
+      /moved the bands 46 down in price, to 122…125/.test(t) && !/placed the bands/.test(t),
     );
   }
   check("nr: no 'reversibly' in the page copy", !/reversibl/i.test(body));
-  body = await openAllAndRead(page);
-  check(
-    "nr: the add-collateral row says the direction in price",
-    /moved the bands 46 down in price, to 122…125/.test(body) && !/placed the bands/.test(body),
-  );
 
   // ── 7. round 2: a position in its bands now, and a closed-and-reopened one ─
   const INBAND = {
     controller: "0x4e59541306910ad6dc1dac0ac9dfb29bd9f15c67",
     user: "0xfd4b674df85d12f63efd4093dd0c30dd6de60645",
     open: "borrow:96ab9822058bad72ec9b1f7780b5fd38f33cbbc0dd1c5e2436c6469e1fe6fef1:785:self",
-    repay: "repay:e253c80b92e0fb286e3c77f1eff18f479f8b29fc20f5d63021c6d15b74d1af1f:727:self",
   };
   const inbandLive = await (
     await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${INBAND.controller}&user=${INBAND.user}`)
   ).json();
   const p2 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
-  await p2.addInitScript(
-    (keys) => {
-      try {
-        const o = {};
-        for (const k of keys) o[`llamalend:${k}`] = true;
-        localStorage.setItem("rails-open-cards-v1", JSON.stringify(o));
-      } catch {}
-    },
-    [INBAND.open, INBAND.repay],
-  );
+  await ungroupBesidePane(p2);
   await p2.goto(`${BASE}${EXPLORER}/${INBAND.controller}/${INBAND.user}`, {
     waitUntil: "networkidle",
     timeout: 180000,
   });
   // The opening row's Figures name the price to its first band, a closed
-  // block's read (exact forever); the card's band top is today's, higher by
+  // block's read (exact forever); the overview's band top is today's, higher by
   // the interest multiplier since. (Since the 7 Oct 2026 liquidation and the
   // full conversion after it, the position is liquidatable, no longer in its
   // bands: its live lines read as such below.)
-  const openRow = p2.locator(`[data-event-id="${INBAND.open}"]`).first();
-  await openRow.waitFor({ timeout: 120000 });
-  await openCardOnFigures(openRow);
-  const openText = (await openRow.textContent().catch(() => "")) ?? "";
-  await openPositionCards(p2);
-  await p2.waitForSelector("text=Band state", { timeout: 120000 });
-  body = await openAllAndRead(p2);
-  const top = body.match(/10 bands:\s*([\d,.]+)(K?)/);
+  await firstPaneRow(p2);
+  await readOverview(p2);
+  const firstBand = /Price to the first band(, explain)?\s*83,966\.3 crvUSD/;
+  const openText = await readRow(p2, INBAND.open, { ready: (t, tab) => tab !== "figures" || firstBand.test(t) });
+  const bandsText = await figureText(p2, "Bands");
+  const flowsText = await readFlows(p2);
+  const inSaid = await noticeOf(p2);
+  const top = bandsText.match(/bands?:\s*([\d,.]+)(K?)/);
   const nowTop = top ? Number(top[1].replace(/,/g, "")) * (top[2] ? 1000 : 1) : NaN;
   check(
-    "inband: opening row prices its first band at 83,966.3; the card prices the bands higher now",
-    /Price to the first band(, explain)?\s*83,966\.3 crvUSD/.test(openText) && nowTop > 83966.3,
+    "inband: opening row prices its first band at 83,966.3; the overview prices the bands higher now",
+    firstBand.test(openText) && nowTop > 83966.3,
     `now ${top?.[0]}`,
   );
   check(
-    "inband: the card says band prices rise with interest",
-    /Band prices rise over time with the market/.test(body),
+    "inband: the Flows explanation says band prices rise with interest",
+    /Band prices rise with the market's interest/.test(flowsText),
   );
   check(
-    "inband: converted tile is named Converted, with no method note",
-    // The panel row states the balance and where it came from ("Converted
-    // 0.07 from sold WBTC").
-    /Converted(\s*Converted, explain)?\s*[\d.,]+K?\s*(crvUSD )?from sold WBTC/.test(body) &&
-      !/read live, cross-checked/.test(body),
+    "inband: the Converted figure states the balance and where it came from",
+    /[\d.,]+K?[\s\S]*from sold WBTC/.test(await figureText(p2, "Converted")),
   );
-  if (inbandLive.healthFull != null && inbandLive.healthFull > 0 && inbandLive.healthFull < 0.05) {
-    check("inband: health near 0 carries its plain line", /close to 0; below 0 anyone may liquidate it/.test(body));
+  if (inbandLive.healthFull != null && inbandLive.healthFull >= 0 && inbandLive.healthFull < 0.05) {
+    check("inband: health near 0 carries its plain line", /close to 0/.test(inSaid["near-zero"] ?? ""));
   } else {
     console.log(`SKIP  inband: near-0 health line — health is ${inbandLive.healthFull} now`);
   }
   if (inbandLive.fullyConverted) {
     check(
-      "inband: a fully converted position says none remains as WBTC",
-      /Collateral\s*fully converted/.test(body) && /Nothing remains as WBTC/.test(body),
+      "inband: a fully converted position says so",
+      /Fully converted/.test(await figureText(p2, "Band state")) && "below" in inSaid,
     );
   } else {
-    check(
-      "inband: net sold WBTC stated on the card",
-      /Sold by the AMM, net(Sold by the AMM, net, explain)?\s*[<\d.,]+/.test(body),
-    );
+    check("inband: net sold WBTC stated in the notice", /The AMM has sold [<\d.,]+ WBTC/.test(inSaid.sold ?? ""));
   }
   check(
     "inband: flows put the converted balance on the collateral bar",
-    /from those sales is on the collateral bar: received, spent, withdrawn or seized/.test(body),
+    /from those sales is on the collateral bar: received, spent, withdrawn or seized/.test(flowsText),
   );
-  check("inband: mint market line on the card", /This is a mint market/.test(body));
-  check("inband: opening row reads Opened loan", /Opened loan/.test(body));
-  check(
-    "inband: heading states the start date, no freshness",
-    /Active since \d{1,2} [A-Z][a-z]{2} '\d\d/.test(body) && !/last activity \d+ days ago/.test(body),
-  );
+  check("inband: mint market line in the Flows explanation", /This is a mint market/.test(flowsText));
+  check("inband: opening row reads Opened loan", /Opened loan/.test(openText));
   await p2.close();
 
   const REOPEN = {
@@ -787,29 +766,29 @@ try {
     ],
   };
   const p3 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
-  await p3.addInitScript((keys) => {
-    try {
-      const o = {};
-      for (const k of keys) o[`llamalend:${k}`] = true;
-      localStorage.setItem("rails-open-cards-v1", JSON.stringify(o));
-    } catch {}
-  }, REOPEN.ids);
+  await ungroupBesidePane(p3);
   await p3.goto(`${BASE}${EXPLORER}/${REOPEN.controller}/${REOPEN.user}`, {
     waitUntil: "networkidle",
     timeout: 180000,
   });
-  await p3.waitForSelector("text=Loan 2 of 2", { timeout: 120000 });
-  await p3.locator(`[data-event-id="${REOPEN.ids[1]}"]`).first().waitFor({ timeout: 120000 });
-  body = await openAllAndRead(p3);
-  check("reopen: first borrow of each loan opens it", /Opened loan 1,/.test(body) && /Opened loan 2,/.test(body));
+  await firstPaneRow(p3);
+  await readOverview(p3);
+  const [, openedAgain, closedFirst] = REOPEN.ids;
+  body = await readRows(p3, REOPEN.ids, { ready: (t, tab) => tab !== "explanation" || t.trim() !== "", wait: 15000 });
+  {
+    const opens = [];
+    for (const id of [REOPEN.ids[0], openedAgain, REOPEN.ids[3]])
+      opens.push(/Opened loan/.test((await rowById(p3, id).textContent()) ?? ""));
+    check("reopen: the first borrow of each loan opens it", opens.filter(Boolean).length === 2, opens.join(","));
+  }
   check("reopen: no top-up wording on loan 2's first borrow", !/Borrowed another 9,000/.test(body));
   check("reopen: band move said in price", /moved the bands 2 up in price, to 74…83/.test(body));
   check(
     "reopen: the full repay reads Closed loan and clears the debt",
-    /Closed loan, 12 Jul 2025/.test(body) && /Repaid 18,701\.005 crvUSD of the position’s debt, clearing/.test(body),
+    /Closed loan/.test((await rowById(p3, closedFirst).textContent()) ?? "") &&
+      /Repaid 18,701\.005 crvUSD of the position’s debt, clearing/.test(body),
   );
-  check("reopen: open again, then first opened", /Open again since[\s\S]{0,40}first opened/.test(body));
-  check("reopen: lend market line on the card", /This is a lend market/.test(body));
+  check("reopen: lend market line in the Flows explanation", /This is a lend market/.test(await readFlows(p3)));
   await p3.close();
 
   const SPOT = {
@@ -817,56 +796,19 @@ try {
     user: "0x1d737e0122c270c5fa476dab9038d05363ad3a3c",
   };
   await page.goto(`${BASE}${EXPLORER}/${SPOT.controller}/${SPOT.user}`, { waitUntil: "networkidle", timeout: 180000 });
-  await page
-    .locator("[data-event-id]")
-    .filter({ hasText: /Liquidated\s*by/ })
-    .first()
-    .waitFor({ timeout: 120000 });
-  body = await page.textContent("body");
-  check("spot: 4 transactions (two borrows, two liquidations)", /4 transactions/.test(body));
+  await firstPaneRow(page);
+  body = `${await readOverview(page)}\n${await readRows(page, null, {
+    ready: (t, tab) => tab !== "explanation" || /Health|before the bands/.test(t),
+  })}`;
+  check(
+    "spot: 4 rows (two borrows, two liquidations)",
+    (await rowIds(page)).length === 4,
+    `${(await rowIds(page)).length}`,
+  );
   check(
     "spot: liquidation row states the converted leg and the debt apart",
     /converted/.test(body) && /debt/.test(body),
   );
-  // Round 3: open every row and its explanation, wait for the reads.
-  {
-    // The card is its `data-event-id` row and its header the T1 tier's
-    // `role=button` (event-card.tsx).
-    const cards = page.locator("[data-event-id]");
-    const nc = await cards.count();
-    for (let i = 0; i < nc; i++) {
-      await cards
-        .nth(i)
-        .locator('[data-anatomy="T1"] [role="button"]')
-        .first()
-        .click({ timeout: 3000 })
-        .catch(() => {});
-      await page.waitForTimeout(200);
-    }
-    for (let pass = 0; pass < 20; pass++) {
-      const tab = page.locator("[aria-label^='Show'][aria-label$='explanation']").first();
-      if ((await tab.count().catch(() => 0)) === 0) break;
-      const ok = await tab
-        .click({ timeout: 5000, force: true })
-        .then(() => true)
-        .catch(() => false);
-      if (!ok) break;
-      await page.waitForTimeout(250);
-    }
-    await page
-      .waitForFunction(() => /before the bands/.test(document.body.innerText), null, { timeout: 60000 })
-      .catch(() => {});
-    await page.waitForTimeout(2000);
-  }
-  body = await wholeText(page);
-  {
-    // The liquidation rows' Figures: the health at the start of the block and
-    // the collateral ledger.
-    const liq = page.locator("[data-event-id]").filter({ hasText: /Liquidated\s*by/ });
-    for (let i = 0; i < (await liq.count()); i++) await openCardOnFigures(liq.nth(i));
-    await page.waitForTimeout(1500);
-    body += `\n${await wholeText(page)}`;
-  }
   check("spot N1: a positive health near 0 keeps its digits", /0\.0019%/.test(body) && !/Health\s*0\.00%/.test(body));
   check(
     "spot N1: liquidation 1 states why it was eligible",
@@ -876,15 +818,13 @@ try {
   );
   check("spot N1: the grid states health at the start of the block", /−0\.0058% at the start of this block/.test(body));
   check(
-    "spot N2: the owner's outcome on the card and in the row",
+    "spot N2: the owner's outcome in the overview and in the row",
     /For the owner: kept the 95,000 crvUSD borrowed; lost the 36\.4374 WETH deposited\./.test(body) &&
       /The owner receives nothing from a hard liquidation and keeps the crvUSD they borrowed\./.test(body) &&
       /the liquidator paid the other 39,794\.17\d? crvUSD and received the 16\.323\d? WETH/.test(body),
   );
   // N3: the row's Figures carry the collateral side as its own lines, the
-  // WETH seized and the converted crvUSD apart (the Deposited / Sold / This
-  // liquidation ledger went with the card's tabs, ui-jobs 370, and no surface
-  // states the WETH sold, so the deposited − sold − taken sum is not read).
+  // WETH seized and the converted crvUSD apart.
   check(
     "spot N3: the WETH seized and the converted crvUSD are their own lines on the row",
     /Seized in liquidation(, explain)?[\s\S]{0,80}−16\.3232[\s\S]{0,80}Converted crvUSD(, explain)?[\s\S]{0,20}−56,527\.083/.test(
@@ -911,24 +851,28 @@ try {
       body,
     ) && /The debt is cleared and the loan closed\./.test(body),
   );
-  // The pair is the card's tag and the kind its identity since ui-jobs 807.
-  check("spot N11: market kind beside the pair", /WETH \/ crvUSD\s*mint market/.test(body));
+  check("spot N11: the Flows explanation names a mint market", /This is a mint market/.test(await readFlows(page)));
 
   const CRVSPOT = "/0xeda215b7666936ded834f76f3fbc6f323295110a/0xcbce52b5576771c7c8f5c21e29640d29e9636a8f";
   await page.goto(`${BASE}${EXPLORER}${CRVSPOT}`, { waitUntil: "networkidle", timeout: 180000 });
-  await page.waitForSelector('text="Health"', { timeout: 120000 });
-  body = await openAllAndRead(page);
+  await page.waitForSelector('[data-first-view-figure="Health"]', { timeout: 120000 });
+  await readOverview(page);
   check(
     "spot N7: a price under 1 keeps its digits",
-    /oracle price stands at 0\.\d{3,4} crvUSD/.test(body) && !/oracle price stands at 0 crvUSD/.test(body),
+    /bands?:\s*0\.\d{3,}/.test(await figureText(page, "Bands")),
+    await figureText(page, "Bands"),
   );
-  check(
-    "spot N9: an underwater position states what a liquidator would lose",
-    /A liquidator taking the whole position would repay [\d,.]+ crvUSD of debt and receive the [\d,.]+ crvUSD the AMM holds and 0 CRV: [\d,.]+ crvUSD less than it pays\. The contract obliges no one to liquidate: any address may, and a liquidator acts when it gains\. Curve’s docs call a shortfall like this bad debt/.test(
-      body,
-    ),
-  );
-  check("spot N11: lend market beside the pair", /CRV \/ crvUSD\s*lend market/.test(body));
+  {
+    const said = await noticeOf(page);
+    check(
+      "spot N9: an underwater position states what a liquidator would lose, and whose loss it is",
+      /Taking all of it would cost [\d,.]+K? crvUSD and return [\d,.]+K? crvUSD[\s\S]*obliges no one to liquidate at a loss/.test(
+        said.shortfall ?? "",
+      ) && /bad debt/.test(said["bad-debt"] ?? ""),
+      said.shortfall ?? "no shortfall line",
+    );
+  }
+  check("spot N11: the Flows explanation names a lend market", /This is a lend market/.test(await readFlows(page)));
 
   // ── 8. round 4 ────────────────────────────────────────────────────────────
   const R4 = {
@@ -950,55 +894,26 @@ try {
       `${hb} → ${ha}`,
     );
     const p4 = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
-    await p4.addInitScript(() => {
-      try {
-        localStorage.setItem(
-          "rails-open-cards-v1",
-          JSON.stringify({
-            "llamalend:borrow:c8302568cbf34ea126a3df7a52df0785d219ade32d19d5c8a7743211a378fce4:175:self": true,
-          }),
-        );
-      } catch {}
-    });
+    await ungroupBesidePane(p4);
     await p4.goto(`${BASE}${EXPLORER}/${R4.controller}/${R4.user}`, { waitUntil: "networkidle", timeout: 180000 });
-    await p4.waitForSelector("text=LIFETIME FLOWS", { timeout: 120000 });
-    body = await openAllAndRead(p4);
-    for (let pass = 0; pass < 12; pass++) {
-      const tab = p4.locator("[aria-label^='Show'][aria-label$='explanation']").first();
-      if ((await tab.count().catch(() => 0)) === 0) break;
-      const ok = await tab
-        .click({ timeout: 5000, force: true })
-        .then(() => true)
-        .catch(() => false);
-      if (!ok) break;
-      await p4.waitForTimeout(250);
-    }
-    await p4
-      .waitForFunction(() => /Health fell from/.test(document.body.innerText), null, { timeout: 60000 })
-      .catch(() => {});
-    body = await wholeText(p4);
-    // The before → after tile went with the card's tabs (ui-jobs 370): the
-    // Figures state the health after, the Explanation the move.
-    check("r4 P1: the row says which way health went", /Health fell from 29\.18% to 16\.01%\./.test(body));
-    // The Lifetime flows panel replaced the tower (2fd4a07): the interest tile,
-    // the wrapped flow labels and the per-bar tips went with it, and the
-    // interest legs are covered offline by verify-llamalend-flows.ts. A closed
-    // loan's panel states the position at its close.
+    await firstPaneRow(p4);
+    const p4Overview = await readOverview(p4);
+    const fell = /Health fell from 29\.18% to 16\.01%\./;
+    const p4Row = await readRow(
+      p4,
+      "borrow:c8302568cbf34ea126a3df7a52df0785d219ade32d19d5c8a7743211a378fce4:175:self",
+      { ready: (t, tab) => tab !== "explanation" || fell.test(t), wait: 60000 },
+    );
+    check("r4 P1: the row says which way health went", fell.test(p4Row));
     check(
-      "r4 P4: a closed loan's Lifetime flows stand at its close",
-      /At close, 10 Mar '24/.test(body) && /Bars: all 4 days with events, from 20 Dec 2023/.test(body),
+      "r4 P7: a closed, never-liquidated position's overview says it closed and its debt was repaid",
+      /was closed on 10 Mar 2024, its debt repaid/.test(p4Overview),
     );
     check(
-      "r4 P7: a closed, never-liquidated card says so and where the AMM sold",
-      /It was never hard-liquidated\./.test(body) &&
-        /Between 2 Jan 2024 and 26 Jan 2024 the AMM sold 0\.02398 WETH while the price sat in the bands/.test(body),
-    );
-    // P4: the panel's how-to-read names the soft-liquidation sales on the
-    // collateral bar (its segment key went with the tower).
-    check(
-      "r4 P4: the how-to-read names the AMM's sales on the collateral bar",
-      /The AMM sells WETH as its price falls and buys it back as it rises/.test(body) &&
-        /the collateral bar shows them as sold or bought back/.test(body),
+      "r4 P4: the Flows explanation names the AMM's sales on the collateral bar",
+      ((t) =>
+        /The AMM sells WETH as its price falls and buys it back as it rises/.test(t) &&
+        /the collateral bar shows them as sold or bought back/.test(t))(await readFlows(p4)),
     );
     await p4.close();
 
@@ -1007,28 +922,16 @@ try {
       `${BASE}${EXPLORER}/0xad444663c6c92b497225c6ce65fee2e7f78bfb86/0xe08d97e151473a848c3d9ca3f323cb720472d015`,
       { waitUntil: "networkidle", timeout: 180000 },
     );
-    await p5.waitForSelector("text=LIFETIME FLOWS", { timeout: 120000 });
-    body = await openAllAndRead(p5);
-    for (let pass = 0; pass < 12; pass++) {
-      const tab = p5.locator("[aria-label^='Show'][aria-label$='explanation']").first();
-      if ((await tab.count().catch(() => 0)) === 0) break;
-      const ok = await tab
-        .click({ timeout: 5000, force: true })
-        .then(() => true)
-        .catch(() => false);
-      if (!ok) break;
-      await p5.waitForTimeout(250);
+    await readOverview(p5);
+    {
+      const said = await noticeOf(p5);
+      check(
+        "r4 P4: the shortfall line states the cost and the return, and that nobody is obliged to liquidate",
+        /return [\d,.]+K? crvUSD/.test(said.shortfall ?? "") &&
+          /The contract obliges no one to liquidate at a loss/.test(said.shortfall ?? ""),
+        said.shortfall ?? "no shortfall line",
+      );
     }
-    body = await wholeText(p5);
-    check(
-      "r4 P4: the shortfall line names the converted crvUSD apart from the collateral left",
-      /receive the [\d,.]+ crvUSD the AMM holds and [\d,.]+ sDOLA/.test(body),
-      /receive the [^.]{0,80}/.exec(body)?.[0] ?? "no shortfall line",
-    );
-    check(
-      "r4 P3: the shortfall line says nobody is obliged to liquidate",
-      /The contract obliges no one to liquidate: any address may, and a liquidator acts when it gains\./.test(body),
-    );
     await p5.close();
 
     // P5: the V2 market says so beside the pair.
@@ -1056,7 +959,8 @@ try {
     }
     await p6.close();
 
-    // P6: an open position above its bands relates health to the price cushion.
+    // P6: an open position above its bands: the overview states the fall left,
+    // and the Flows explanation what lowers its health.
     const list = await (await hostFetch(`${BASE}/api/llamalend/positions?status=open&limit=25`)).json();
     let cushion = null;
     for (const r of list.data ?? []) {
@@ -1075,11 +979,14 @@ try {
         waitUntil: "networkidle",
         timeout: 180000,
       });
-      await p7.waitForSelector('text="Health"', { timeout: 120000 });
-      body = await openAllAndRead(p7);
+      body = await readOverview(p7);
       check(
-        "r4 P6: the card relates the price cushion to health",
-        /That distance runs to the start of soft-liquidation; health reaches 0 further down/.test(body),
+        "r4 P6: the overview states the fall left before the bands",
+        /would have to fall \d+% for the AMM to start converting/.test(body),
+      );
+      check(
+        "r4 P6: the Flows explanation says what lowers health",
+        /Health falls as the price moves down through the bands/.test(await readFlows(p7)),
       );
       await p7.close();
     } else {

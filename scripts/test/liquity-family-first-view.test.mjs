@@ -34,7 +34,8 @@ test("each fork's overview carries its own hook and draws no map row", () => {
   assert.match(got.ebisuShut.html, /data-ebisu-first-view=""/);
   assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
   assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
-  for (const s of Object.values(got)) assert.doesNotMatch(s.html, /data-first-view-map/);
+  const { carried: _, ...drawn } = got;
+  for (const s of Object.values(drawn)) assert.doesNotMatch(s.html, /data-first-view-map/);
 });
 
 test("an open Trove read live: the card's amounts lead and four figures follow", () => {
@@ -64,6 +65,51 @@ test("a figure the page has not read keeps its place with a dash", () => {
   // A shut-down Ebisu branch accrues no interest: no costs row either.
   has("ebisuShut", "Costs per year —");
   has("v1Open", "Collateral ratio — Room to borrow — Liquidates at — Debt in front —");
+});
+
+test("a fork's figures hold a bar while its live read is out, and none once it has ended", () => {
+  const bars = (name) => (got[name].html.match(/data-first-view-pending=""/g) ?? []).length;
+  // The listing's price stands: the costs alone wait.
+  assert.equal(bars("asymmetryWaiting"), 1);
+  has("asymmetryWaiting", "Its LTV is 54.5 % and its interest rate");
+  lacks("asymmetryWaiting", "—");
+  // No price yet: the LTV and the glance wait too, and nothing says it is unavailable.
+  assert.equal(bars("asymmetryWaitingUnpriced"), 3);
+  lacks("asymmetryWaitingUnpriced", "unavailable");
+  // The read ended without an answer.
+  assert.equal(bars("asymmetryFailedUnpriced"), 0);
+  // The collateral's dollars, the glance and the ratio give one reason.
+  const says = (name, words) => {
+    assert.match(got[name].html, new RegExp(`data-first-view-eyeball-unavailable="">${words}<`), name);
+    assert.match(got[name].html, new RegExp(`<span class="text-rb-500">${words}</span>`), name);
+  };
+  says("asymmetryFailedUnpriced", "not read");
+  lacks("asymmetryFailedUnpriced", "price unavailable");
+  // Ebisu's emptied pools have no dollars line: the glance alone says it.
+  assert.match(got.ebisuFailedUnpriced.html, /data-first-view-eyeball-unavailable="">not read</);
+  says("asymmetryUnpriced", "price unavailable");
+  assert.doesNotMatch(got.asymmetryFailedUnpriced.html, /bg-blue-500/);
+  // Nothing owed: the collateral's bar stands whole with no price needed.
+  assert.match(got.asymmetryNoDebt.html, /bg-blue-500" data-glance-track/);
+  assert.doesNotMatch(got.asymmetryNoDebt.html, /data-first-view-eyeball-unavailable/);
+  has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
+  has("asymmetryFailedUnpriced", "Costs per year —");
+  // A shut-down branch has no costs to wait for.
+  assert.equal(bars("ebisuWaiting"), 0);
+});
+
+test("Liquity V1's glance waits on its read, then says whether the read or the price is missing", () => {
+  const glance = (name) => {
+    const { html } = got[name];
+    return [
+      /bg-blue-500" data-glance-track/.test(html),
+      /<div class="mt-3[^>]*data-first-view-pending=""/.test(html),
+      html.match(/data-first-view-eyeball-unavailable="">([^<]*)</)?.[1] ?? null,
+    ];
+  };
+  assert.deepEqual(glance("v1Waiting"), [false, true, null]);
+  assert.deepEqual(glance("v1Open"), [false, false, "not read"]);
+  assert.deepEqual(glance("v1Unpriced"), [false, false, "price unavailable"]);
 });
 
 test("a closed Trove: outcome in the glance's place and its peaks", () => {
@@ -143,4 +189,78 @@ test("the history is told from the events, with how much of it the page holds", 
   has("basedollarUnread", "Its history is not read yet, so this tells today's figures alone.");
   has("basedollarClosedUnread", "was closed on 17 Nov 2026. At its peak it held 0.08 WETH against 4.1K BD of debt.");
   has("basedollarClosedUnread", "Its history is not read yet, so the figures that need it wait for it.");
+});
+
+test("a fork Trove's notice says what the reader is warned of, and is off with nothing to say", () => {
+  assert.equal(got.noticeNone.text, "");
+  has("noticeWarned", "so the next redemption on the branch takes it first");
+  has("noticeWarned", "below its 150% Critical Collateral Ratio (CCR)");
+  has("noticeWarned", "didn’t refresh on this load");
+  has(
+    "noticeSurplus",
+    "0.004 LBTC is left over from the liquidation, claimable with claimCollateral() by the wallet that owned the Trove.",
+  );
+  assert.equal(got.noticeClaimed.text, "");
+  has(
+    "noticeRedist",
+    "0.002 tBTC of collateral and 140.5 USDaf of debt from other Troves’ liquidations have reached this Trove",
+  );
+  has("noticeRedist", "the contract records them at the Trove’s next change");
+});
+
+test("a Liquity V1 Trove's notice: Recovery Mode, a liquidation open now, a Trove the chain has closed", () => {
+  assert.equal(got.v1NoticeNone.text, "");
+  has(
+    "v1NoticeRedist",
+    "0.31 ETH of collateral and 512.25 LUSD of debt from other Troves’ liquidations have reached this Trove",
+  );
+  has("v1NoticeRecovery", "142");
+  has("v1NoticeRecovery", "145.0%");
+  has("v1NoticeBand", "lets anyone liquidate the Trove");
+  lacks("v1NoticeBand", "130.0%");
+  assert.match(got.v1NoticeSuperseded.html, /data-trove-position-notice=""/);
+});
+
+test("a live Liquity V1 Trove's summary names both assets and holds no block element", () => {
+  has("v1Live", "ETH of collateral");
+  has("v1Live", "LUSD of debt; its collateral ratio is 640.4 % and its room to borrow is 799.8K LUSD");
+  const summary = /<p[^>]*data-first-view-summary[^>]*>(.*?)<\/p>/s.exec(got.v1Live.html)?.[1] ?? "";
+  assert.ok(summary.length > 0);
+  assert.doesNotMatch(summary, /<div/);
+});
+
+test("a Liquity V1 or fork Trove whose live read failed leaves no figure waiting", () => {
+  for (const label of ["Collateral ratio", "Room to borrow", "Liquidates at", "Debt in front"])
+    has("v1Unread", `${label} —`);
+  has("asymmetryUnread", "Costs per year —");
+  for (const k of ["v1Unread", "asymmetryUnread"])
+    assert.doesNotMatch(got[k].html, /data-skel-bar|data-card-pending/, k);
+});
+
+test("a Liquity V1 Trove's tips say what its debt holds and how far ETH can fall", () => {
+  assert.match(got.v1Live.html, /including the 200 LUSD liquidation reserve and the one-time borrowing fees/);
+  has("v1Live", "ETH can fall 83% before liquidation.");
+  // Recovery Mode with the Trove under the total ratio: it can be liquidated now.
+  lacks("v1LiveBand", "before liquidation");
+});
+
+test("an ended Liquity V1 Trove says what its owner kept or claimed", () => {
+  has("v1Kept", "The owner kept 9,750.00 LUSD: what it received less what it repaid.");
+  has("v1KeptAll", "The owner kept the 10,750.00 LUSD received over the Trove's life.");
+  has("v1KeptLess", "The owner repaid 2,100.00 LUSD over the Trove's life, 100.00 more than it received.");
+  has("v1KeptNone", "The owner received and repaid 2,000.00 LUSD over the Trove's life.");
+  has("v1RedeemedClaimed", "5.2 ETH was left over, and the owner claimed it on 27 Jan 2026.");
+  lacks("v1Redeemed", "left over");
+});
+
+test("a redistribution of one side names that side alone", () => {
+  has("noticeDebtAlone", "512.25 LUSD of debt from other Troves’ liquidations has reached this Trove.");
+  lacks("noticeDebtAlone", "of collateral");
+});
+
+test("a day with no recorded price names whose price it would have been", () => {
+  const { v1, v2 } = got.carried;
+  assert.match(v1[0], /^Liquity V2's WETH branch has none for this day/);
+  assert.match(v1[1], /^Liquity V2 WETH branch PriceFeed/);
+  assert.match(v2[0], /^the branch's daily price has none for this day/);
 });

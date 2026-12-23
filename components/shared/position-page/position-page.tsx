@@ -17,13 +17,14 @@ import { useMemo, type ReactNode } from "react";
 import { ChainTruthTimeline, type ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
 import { EventPaneRoot, PaneSplit, PaneStrip, type PaneActivity } from "@/components/shared/event-pane";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
+import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
-import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
 import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 
 /** What the strip and the Chart and Flows tabs draw. */
 export interface PositionFlows
@@ -38,8 +39,8 @@ export interface PositionFlows
   over: (events: ReadonlySet<string>) => FlowTimeline | null;
   /** The route a day's legs are read from, where the history holds sums. */
   series?: FlowSeriesSource;
-  /** Told when the charts can be seen, for reads that wait on them. */
-  onChartsShown?: (shown: boolean) => void;
+  /** The liquidation prices, where the page reads them once asked. */
+  levels?: FlowsLevelsAsk;
 }
 
 /** The timeline, less what this page decides. */
@@ -100,6 +101,10 @@ export function PositionPage({
   }, [isFiltered, drawn, over, displayedEvents]);
 
   const list = <ChainTruthTimeline {...timeline} still={still} />;
+  // A position with no event has nothing to filter, scrub or select: the page
+  // says why in the timeline's place, with no strip and no pane. A picked month
+  // counts its own events, and its controls undo the pick.
+  const empty = timeline.tl.totalCount === 0 && timeline.segments?.month == null;
   return (
     <FlowFocusContext.Provider value={focus}>
       <EventPaneRoot still={still}>
@@ -109,32 +114,64 @@ export function PositionPage({
             {heading}
             {overview}
             {notice}
-            <PaneStrip>
-              {flows && (
-                <FlowsChartsShownContext.Provider value={flows.onChartsShown ?? null}>
-                  <LifetimeFlowsPanel
-                    read={flows.read}
-                    building={flows.building}
-                    explanation={flows.explanation}
-                    learnMore={flows.learnMore}
-                    outcome={flows.outcome}
-                    againstHolding={flows.againstHolding}
-                    scrubber={
-                      flows.timeline ? (
-                        <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} marks={marks} />
-                      ) : null
-                    }
-                  />
-                </FlowsChartsShownContext.Provider>
-              )}
-            </PaneStrip>
-            <PaneSplit map={featureOn(map)} activity={featureOn(activity)}>
-              {around ? around(list) : list}
-            </PaneSplit>
+            {empty ? (
+              <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
+                {timeline.emptyLabel ?? "No transaction history available."}
+              </div>
+            ) : (
+              <>
+                <PaneStrip>
+                  {flows && (
+                    <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
+                      <LifetimeFlowsPanel
+                        read={flows.read}
+                        building={flows.building}
+                        explanation={flows.explanation}
+                        learnMore={flows.learnMore}
+                        outcome={flows.outcome}
+                        againstHolding={flows.againstHolding}
+                        scrubber={
+                          flows.timeline ? (
+                            <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} marks={marks} />
+                          ) : null
+                        }
+                      />
+                    </FlowsLevelsAskContext.Provider>
+                  )}
+                </PaneStrip>
+                <PaneSplit
+                  flows={flows ? null : isOff(flowsPart) ? FLOWS_PARTS.none : FLOWS_PARTS.unread}
+                  map={featureOn(map)}
+                  activity={featureOn(activity)}
+                >
+                  {around ? around(list) : list}
+                </PaneSplit>
+              </>
+            )}
           </div>
           {!still && <ProvInspectorLayer />}
         </WalletToolsInShare.Provider>
       </EventPaneRoot>
+    </FlowFocusContext.Provider>
+  );
+}
+
+/** One event of the position at its address: its card, opened, under the
+ *  position's heading. */
+export function PositionEventPage({
+  heading,
+  timeline,
+  around,
+  focus,
+}: Pick<PositionParts, "heading" | "timeline" | "around" | "focus">) {
+  const card = <ChainTruthTimeline {...timeline} />;
+  return (
+    <FlowFocusContext.Provider value={focus}>
+      <div className="space-y-6 py-8">
+        {heading}
+        {around ? around(card) : card}
+        <ProvInspectorLayer />
+      </div>
     </FlowFocusContext.Provider>
   );
 }

@@ -126,6 +126,7 @@ export function patchSpokeCardWithChain(
       .filter((r) => scaleChainBalance(r.supplyBalanceRaw, r.decimals) > 0)
       .map((r) => ({
         symbol: r.symbol,
+        address: r.address,
         amount: scaleChainBalance(r.supplyBalanceRaw, r.decimals),
         price: resolvePrice(r.symbol, prices) ?? 0,
         lt: r.lt ?? 0,
@@ -135,6 +136,7 @@ export function patchSpokeCardWithChain(
       .filter((r) => scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0)
       .map((r) => ({
         symbol: r.symbol,
+        address: r.address,
         amount: scaleChainBalance(r.debtBalanceRaw, r.decimals),
         price: resolvePrice(r.symbol, prices) ?? 0,
       })),
@@ -267,5 +269,7 @@ export function patchSpokeCardWithChain(
       .filter((r) => r.collateral || r.debt),
     // The shared lifecycle rule (holdsNothingOnChain): the listing card reads it too.
     isClosed: holdsNothingOnChain(chain.reserves),
+    openUnknown: undefined,
+    owes: chain.reserves.some((r) => scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0),
   };
 }
