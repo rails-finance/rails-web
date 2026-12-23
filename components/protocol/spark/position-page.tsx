@@ -5,6 +5,7 @@
 // the page has read; and one event of it at the event's address.
 
 import { useCallback, type ReactNode } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3TowerData } from "@/lib/aave-v3/chain-truth-tower";
@@ -85,6 +86,7 @@ export function SparkPositionPage({
   levels,
   ...served
 }: SparkPositionPageProps) {
+  const fixture = usePageFixture() != null;
   const over = useCallback(
     (only: ReadonlySet<string>) => sparkFlowMarks(events.filter((e) => only.has(e.id))),
     [events],
@@ -106,7 +108,8 @@ export function SparkPositionPage({
     folderRegister: SPARK_FOLDER_REGISTER,
     renderCard: (event, meta) => {
       if (!isSparkEvent(event)) return null;
-      const market = sharedBlocks.has(event.blockNumber) ? undefined : "spark";
+      // A fixture page makes no account read, so its cards state their rows.
+      const market = fixture || sharedBlocks.has(event.blockNumber) ? undefined : "spark";
       const sw = event.context.data.emodeSwitch;
       return sw ? (
         <AaveFamilyEmodeSwitchCard

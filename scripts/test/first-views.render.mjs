@@ -17,6 +17,8 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
+const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
+const { positionSegments } = await import("@/lib/shared/position-name");
 const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
 const { sparkClosedLives } = await import("@/lib/spark/lives");
@@ -265,6 +267,18 @@ const sparkRow = (i, held, ts) => ({
     data: { eventType: "supply", allSupplies: held ? [{ symbol: "WETH" }] : [], allDebts: [] },
   },
 });
+/** The words the position heading reads off the card: without them it draws
+ *  no heading and no ⋯. */
+function sparkHeading() {
+  let said = null;
+  const Read = () => {
+    const card = useSparkCardSlots({ v: sparkView(), chain: sparkChain, surface: "detail" });
+    said = card.name ? positionSegments(card.name, sparkView().wallet, "Ethereum") : null;
+    return null;
+  };
+  renderToStaticMarkup(h(Read));
+  return said;
+}
 const sparkTrailing = sparkClosedLives([
   sparkRow(0, true, T0 - 86400 * 30),
   sparkRow(1, false, T0),
@@ -274,6 +288,7 @@ const sparkTrailing = sparkClosedLives([
 process.stdout.write(
   JSON.stringify({
     sparkTrailing,
+    sparkHeading: sparkHeading(),
     makerLive: maker(makerView()),
     makerClosed: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),

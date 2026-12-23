@@ -56,6 +56,8 @@ import { sparkPositionModal } from "@/lib/spark/event-templates";
 import { formatUsd } from "@/lib/shared/format-event";
 import { fmtLiqPrice, hfLabelV4 } from "@/lib/aave-v4/format";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
+import { positionName } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { SparkPositionSummary, SparkReserveAmount } from "@/lib/sources/api/spark-positions";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { ExactSpan } from "@/components/shared/amount-text";
@@ -617,6 +619,8 @@ export function useSparkCardSlots({
   const detailCommon = {
     ...common,
     surface: "detail" as const,
+    // The position heading reads it: no name, no heading and no ⋯.
+    name: positionName({ noun: POSITION_NOUN.spark, id: v.wallet }),
     explainer: { body: null },
     learnMore: ended ? sparkPositionModal(v.status) : sparkPositionModal(v.status, v.borrows.length > 0),
     menu: null,

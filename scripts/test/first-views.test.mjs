@@ -88,6 +88,10 @@ test("SparkLend: what backs no borrowing stands under the summary, or leads alon
   lacks("sparkSuppliedOnly", "Supplied, not collateral");
 });
 
+test("SparkLend: the card names the account, so the heading and its menu are drawn", () => {
+  assert.deepEqual(got.sparkHeading, ["Ethereum"]);
+});
+
 test("SparkLend: a closed account with grouped rows reads its first event to its last", () => {
   has("sparkClosedUnread", "First to last event");
 });
