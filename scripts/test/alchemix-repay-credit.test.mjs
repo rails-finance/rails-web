@@ -1,0 +1,113 @@
+/* What an Alchemix V3 repay cleared and paid (lib/alchemix/repay-credit.ts),
+ * a balance the routes round to 0 (lib/alchemix/amount.ts), and the vault
+ * yield's row in a group's sheet. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = pathToFileURL(REPO + "/").href;
+const { repaysAsRun, repayTakenRaw, repayOverOffered } = await import(ROOT + "lib/alchemix/repay-credit.ts");
+const { amountOf } = await import(ROOT + "lib/alchemix/amount.ts");
+
+const wad = (s) => {
+  const [i, f = ""] = s.split(".");
+  return BigInt(i + f.padEnd(18, "0")).toString();
+};
+const row = (block, index, eventType, data = {}, debt = null) => ({
+  id: `0x${block}:${index}`,
+  txHash: `0x${block}`,
+  blockNumber: block,
+  timestamp: block,
+  flows: data.flows ?? [],
+  protocol: "alchemix-v3",
+  context: {
+    protocol: "alchemix-v3",
+    data: {
+      eventType,
+      scope: "position",
+      positionKind: "alchemist",
+      tokenId: "1",
+      raw: data.raw ?? {},
+      resolvedAtCapture: data.captured,
+      debtClearedFromReadings: data.cleared,
+      stateAtBlockFromReading: debt == null ? undefined : { status: "stated", blockNumber: block, debtRaw: wad(debt) },
+    },
+  },
+});
+const repay = (block, index, credit, debt) =>
+  row(block, index, "repay", { raw: { amount: "1" }, captured: { debtCredit: wad(credit), collateralFee: "0" } }, debt);
+const burn = (block, index, amount, debt) => row(block, index, "burn", { raw: { amount: wad(amount) } }, debt);
+const creditOf = (events, id) => events.find((e) => e.id === id).context.data.resolvedAtCapture.debtCredit;
+
+// eth-aleth/136's close: 45.1279 owed, 38.4912 burned, then shares worth 7.0284.
+const close = (credit = "7.0284") => [
+  repay(20, 9, credit, "0"),
+  burn(20, 8, "38.4912", "0"),
+  row(10, 1, "mint", {}, "45.1279"),
+];
+
+test("a repay clears no more than the burn before it left", () => {
+  const out = repaysAsRun(close());
+  assert.equal(creditOf(out, "0x20:9"), wad("6.6367"));
+  assert.equal(out[0].context.data.resolvedAtCapture.offeredRaw, wad("7.0284"));
+});
+
+test("a figure already held, by the api or by a first pass, stays as it is", () => {
+  const once = repaysAsRun(close());
+  assert.deepEqual(repaysAsRun(once), once);
+  const served = close("6.6367");
+  assert.equal(repaysAsRun(served), served);
+});
+
+test("logs run in their own order, whatever order the rows stand in", () => {
+  const events = [burn(20, 10, "2", "0"), repay(20, 9, "9", "0"), row(10, 1, "mint", {}, "5")];
+  assert.equal(creditOf(repaysAsRun(events), "0x20:9"), wad("5"));
+});
+
+test("two repays in a block share the debt left, and a mint between them adds to it", () => {
+  const events = [
+    repay(20, 9, "4", "0"),
+    row(20, 8, "mint", { raw: { amount: wad("1") } }, "0"),
+    repay(20, 7, "3", "0"),
+    row(10, 1, "mint", {}, "5"),
+  ];
+  const out = repaysAsRun(events);
+  assert.equal(creditOf(out, "0x20:7"), wad("3"));
+  assert.equal(creditOf(out, "0x20:9"), wad("3"));
+});
+
+test("with no reading before the block, or a liquidation ahead of it, the figure stands", () => {
+  const first = [repay(20, 9, "9", "0")];
+  assert.equal(repaysAsRun(first), first);
+  const after = [repay(20, 9, "9", "0"), row(20, 8, "liquidated", {}, "0"), row(10, 1, "mint", {}, "5")];
+  assert.equal(repaysAsRun(after), after);
+});
+
+test("a repay's flow is the shares it took; a rounding apart is no larger offer", () => {
+  const raw = { amount: wad("6.9522"), credit_to_yield: wad("6.5647") };
+  const events = close();
+  events[0].context.data.raw = raw;
+  events[0].flows = [{ amount: raw.amount, amountFormatted: 6.9522, tokenDecimals: 18 }];
+  assert.equal(repaysAsRun(events)[0].flows[0].amount, raw.credit_to_yield);
+  assert.equal(repayTakenRaw(raw), raw.credit_to_yield);
+  assert.ok(repayOverOffered(raw));
+  assert.ok(!repayOverOffered({ amount: "1000000000000000000", credit_to_yield: "999999999999000000" }));
+  assert.equal(repayTakenRaw({ amount: "5" }), "5");
+});
+
+test("a balance the route rounds to 0 is read from its raw", () => {
+  assert.equal(amountOf({ raw: "37100000000", formatted: 0 }), 3.71e-8);
+  assert.equal(amountOf({ raw: "0", formatted: 0 }), 0);
+  assert.equal(amountOf({ raw: "1500000", formatted: 1.5, decimals: 6 }), 1.5);
+});
+
+test("the vault's yield names its unit and is not called interest", () => {
+  const sheet = fs.readFileSync(path.join(REPO, "components/protocol/alchemix/alchemix-event-sheet.ts"), "utf8");
+  assert.match(sheet, /key: "yield",\s+label: WORDS\.yield\(unit\.symbol\)/);
+  assert.ok(!sheet.includes("SHEET_WORDS.interest"));
+});

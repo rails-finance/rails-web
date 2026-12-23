@@ -23,6 +23,7 @@ const { alchemixLifeOf } = await import("../../lib/alchemix/life.ts");
 const { alchemixFlowEvents, alchemixFlowMarks, alchemixFlowReplay, alchemixFlowTimeline } = await import(
   "../../lib/alchemix/flows.ts"
 );
+const { repaysAsRun } = await import("../../lib/alchemix/repay-credit.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
 const { ALCHEMIX_ETHEREUM } = await import("../../lib/alchemix/lines.ts");
 
@@ -198,8 +199,24 @@ const at = (live, ltv) => ({
   health: { ...live.health, collateralizationRaw: String(BigInt(Math.round(1e9 / ltv)) * BigInt(1e9)) },
 });
 
-const files = { sample: load("sample"), closed: load("closed"), reopened: load("reopened") };
-const { sample, closed, reopened } = files;
+const files = { sample: load("sample"), closed: load("closed"), reopened: load("reopened"), repaid: load("repaid") };
+const { sample, closed, reopened, repaid } = files;
+/** The open fixture with a balance the route rounds to 0. */
+const nearEmpty = {
+  ...sample.live,
+  collateral: {
+    ...sample.live.collateral,
+    raw: "36000000000",
+    formatted: 0,
+    underlying: {
+      ...sample.live.collateral.underlying,
+      symbol: "WETH",
+      decimals: 18,
+      raw: "37100000000",
+      formatted: 0,
+    },
+  },
+};
 const debtless = { ...sample.live, debt: { raw: "0", formatted: 0 } };
 debtless.health = { ...sample.live.health, collateralizationRaw: null };
 
@@ -241,6 +258,8 @@ process.stdout.write(
       sample: alchemixLifeOf(replayOf(sample), true).life,
       closed: alchemixLifeOf(replayOf(closed), false).life,
       reopened: alchemixLifeOf(replayOf(reopened), true).life,
+      repaid: alchemixLifeOf(replayOf({ ...repaid, timeline: { events: repaysAsRun(repaid.timeline.events) } }), false)
+        .life,
       unreadRows: alchemixLifeOf(null, true).life,
       batched: alchemixLifeOf(replayOf(batched(closed)), false).life,
       batchedBefore: alchemixLifeOf(replayOf(batched(reopened)), true),
@@ -256,6 +275,8 @@ process.stdout.write(
       unread: overview(sample, { live: null }),
       closed: overview(closed),
       reopened: overview(reopened),
+      repaid: overview(repaid),
+      nearEmpty: overview(sample, { live: nearEmpty }),
       liquidated: overview(forced(closed)),
       batched: overview(batched(closed)),
       redeemed: overview(redeemed(closed)),

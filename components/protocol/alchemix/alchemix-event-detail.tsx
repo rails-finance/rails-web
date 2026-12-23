@@ -34,6 +34,7 @@ import { Prov } from "@/components/shared/provenance";
 import { formatExact, formatExactFromString, formatNumber, formatUnitsExact } from "@/lib/utils/format";
 import { OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
+import { repayOverOffered } from "@/lib/alchemix/repay-credit";
 import { useAlchemixReadingCells } from "./alchemix-state-at-block";
 import { alchemixSheet } from "./alchemix-event-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
@@ -126,6 +127,7 @@ function legStats(
       break;
     case "repay": {
       stat("Vault shares offered", "amount", mytSymbol);
+      if (repayOverOffered(raw)) stat("Vault shares taken", "credit_to_yield", mytSymbol);
       const credit = ctx.resolvedAtCapture?.debtCredit ?? null;
       stats.push({
         label: "Debt cleared",
@@ -133,7 +135,7 @@ function legStats(
         symbol: sym,
         display: credit != null ? undefined : "Not stated",
         changed: credit != null,
-        prov: resolvedAtCaptureProv("debt credit", sym, credit, coords),
+        prov: resolvedAtCaptureProv("debt credit", sym, credit, coords, ctx.resolvedAtCapture?.offeredRaw),
       });
       // A logged zero (Base at 0 bps) is no fee: the card states none either.
       const fee = ctx.resolvedAtCapture?.collateralFee ?? null;

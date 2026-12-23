@@ -33,6 +33,7 @@
 import type { RedemptionNet } from "@/lib/alchemix/redemption-net";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { ltvExact, ltvOfCollateralization } from "@/lib/alchemix/ltv";
 
 /** Where the figures on this page were captured from, in custody terms. */
@@ -116,14 +117,20 @@ export function resolvedAtCaptureProv(
   symbol: string,
   raw: string | null,
   coords: AlchemixCoords,
+  /** What the offered shares were worth in debt, where more than was owed. */
+  offeredRaw?: string | null,
 ): Provenance {
   const debt = what === "debt credit";
   return {
     kind: "chain-derived",
     pclass: "indexed",
-    summary: `${symbol} — the ${what} this event carried, resolved when the log was captured`,
+    summary: offeredRaw
+      ? `${symbol} — the debt this repay cleared: all that was still owed when it ran, less than its shares were worth`
+      : `${symbol} — the ${what} this event carried, resolved when the log was captured`,
     contract: alchemistContract(coords),
-    via: `${ALCHEMIX_VIA} · ${debt ? "debt_credit" : "collateral_fee"}${raw ? `: ${raw}` : ""}`,
+    via: offeredRaw
+      ? `getCDP(${coords.tokenId}) at the reading before this block, less what its earlier logs cleared`
+      : `${ALCHEMIX_VIA} · ${debt ? "debt_credit" : "collateral_fee"}${raw ? `: ${raw}` : ""}`,
     formula: debt
       ? "min(the offered amount converted to debt at this block, the position's debt, the market's total debt)"
       : "the redemption fee leg of the same transaction's share transfer",
@@ -133,13 +140,23 @@ export function resolvedAtCaptureProv(
     },
     source: { block: coords.blockNumber, txHash: coords.txHash },
     inputs: coordInputs(coords, [
+      ...(offeredRaw
+        ? [
+            {
+              label: "the offered shares in debt",
+              value: `${formatUnitsExact(offeredRaw, 18)} ${symbol}`,
+              kind: "chain" as const,
+              note: "converted at this block",
+            },
+          ]
+        : []),
       {
         label: "why it is not in the log",
         value: debt ? "Repay states what was offered, not what it cleared" : "the fee rides a separate transfer",
         kind: "offchain",
       },
     ]),
-    scaling: raw ? { raw, from: "log", places: 18, why: `${symbol} carries 18 decimals` } : undefined,
+    scaling: raw && !offeredRaw ? { raw, from: "log", places: 18, why: `${symbol} carries 18 decimals` } : undefined,
   };
 }
 

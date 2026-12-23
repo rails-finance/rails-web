@@ -3438,6 +3438,9 @@ export interface AlchemixV3Context {
   resolvedAtCapture?: {
     debtCredit: string | null;
     collateralFee: string | null;
+    /** What the offered shares were worth in debt, where the debt left was
+     *  less and `debtCredit` is that (lib/alchemix/repay-credit.ts). */
+    offeredRaw?: string | null;
   };
   /** Set on ERC-721 Transfer rows — custody, moving no axis. */
   transfer?: TransferDetail;

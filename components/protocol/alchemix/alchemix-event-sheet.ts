@@ -65,6 +65,8 @@ const WORDS = {
   max_ltv: "Max LTV",
   liq_threshold: "Liquidation threshold",
   earmarked: "Earmarked",
+  /** A group sums it under the same words. */
+  yield: (under: string) => `Vault yield, in ${under}`,
   block_events: "This block’s events",
   no_debt: "No debt",
   closed: "Closed",
@@ -399,8 +401,8 @@ export function alchemixSheet({
     // Left out where the share price did not move between the two readings.
     if (earned != null && spThen != null && sp != null && earned !== 0 && unit) {
       collCarry.push({
-        key: "interest",
-        label: SHEET_WORDS.interest,
+        key: "yield",
+        label: WORDS.yield(unit.symbol),
         amount: {
           text: fmtPositionAmount(earned),
           symbol: unit.symbol,

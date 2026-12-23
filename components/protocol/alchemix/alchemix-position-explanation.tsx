@@ -20,6 +20,7 @@ import type { SelfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { formatDate } from "@/lib/date";
 import { formatSharePrice } from "@/components/protocol/alchemix/alchemix-position-card";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
+import { amountOf } from "@/lib/alchemix/amount";
 import { ltvPct } from "@/lib/alchemix/ltv";
 
 const compact = (n: number) => formatCompactTitled(n).display;
@@ -160,15 +161,15 @@ function explanationParts({
   const hasCollateral = live.collateral.raw !== "0";
 
   const lead =
-    live.debt && live.debt.formatted > 0 ? (
+    live.debt && amountOf(live.debt) > 0 ? (
       <>
         This position holds{" "}
         <H>
-          {under ? compact(under.formatted) : compact(live.collateral.formatted)} {under ? underSym : mytSymbol}
+          {under ? compact(amountOf(under)) : compact(amountOf(live.collateral))} {under ? underSym : mytSymbol}
         </H>{" "}
         of collateral against{" "}
         <H>
-          {compact(live.debt.formatted)} {sym}
+          {compact(amountOf(live.debt))} {sym}
         </H>{" "}
         of debt.
       </>
@@ -184,8 +185,8 @@ function explanationParts({
 
   // What clearing all the earmarked debt would take at this reading's share
   // price: shares worth the debt, and the line's fee on top of them.
-  const earmarked = live.earmarked && live.earmarked.formatted > 0 ? live.earmarked : null;
-  const takeShares = earmarked && sharePrice ? earmarked.formatted / sharePrice : null;
+  const earmarked = live.earmarked && amountOf(live.earmarked) > 0 ? live.earmarked : null;
+  const takeShares = earmarked && sharePrice ? amountOf(earmarked) / sharePrice : null;
   const takeFee = takeShares != null && feeBps ? (takeShares * feeBps) / 10000 : null;
 
   // A summed fee of zero shares (every redemption at 0 bps) states nothing.
@@ -200,7 +201,7 @@ function explanationParts({
       <>
         The collateral is{" "}
         <H>
-          {compact(live.collateral.formatted)} {mytSymbol}
+          {compact(amountOf(live.collateral))} {mytSymbol}
         </H>
         , shares in {vault}
         {priceText ? (
@@ -227,7 +228,7 @@ function explanationParts({
         <>This position is at or above its liquidation threshold, so anyone can liquidate it.</>
       )
     ) : null,
-    lineLiquidations && live.debt && live.debt.formatted > 0 ? (
+    lineLiquidations && live.debt && amountOf(live.debt) > 0 ? (
       lineLiquidations.count > 0 ? (
         <>
           The {sym} market has had{" "}
@@ -248,7 +249,7 @@ function explanationParts({
     earmarked ? (
       <>
         <H>
-          {compact(earmarked.formatted)} {sym}
+          {compact(amountOf(earmarked))} {sym}
         </H>{" "}
         of the debt is earmarked: set aside to be repaid by redemptions. A redemption clears it, and so does a repayment
         in vault shares or a close.

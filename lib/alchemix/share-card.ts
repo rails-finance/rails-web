@@ -15,6 +15,7 @@ import { formatNumber } from "@/lib/utils/format";
 import type { AlchemistPositionTail } from "@/lib/alchemix/position-page-data";
 import type { AlchemixDeployment } from "@/lib/alchemix/lines";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { amountOf } from "@/lib/alchemix/amount";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 
 const STATUS_WORD: Record<string, string> = {
@@ -39,7 +40,7 @@ export function alchemixShareCardModel(
   const collateral = p.figures.collateral;
 
   if (debt && debt.asOfBlock != null) {
-    stats.push({ label: CARD_VOCAB.debt, value: `${formatNumber(debt.formatted)} ${p.syntheticSymbol}` });
+    stats.push({ label: CARD_VOCAB.debt, value: `${formatNumber(amountOf(debt))} ${p.syntheticSymbol}` });
   }
   // The asset underneath leads here too, so the card and the page state the
   // collateral in the same order. The share price lives only on a reading of
@@ -50,8 +51,8 @@ export function alchemixShareCardModel(
     stats.push({
       label: CARD_VOCAB.collateral,
       value: underlying
-        ? `${formatNumber(underlying.formatted)} ${underlying.symbol ?? "underlying"}`
-        : `${formatNumber(collateral.formatted)} ${collateral.mytSymbol ?? "shares"}`,
+        ? `${formatNumber(amountOf(underlying))} ${underlying.symbol ?? "underlying"}`
+        : `${formatNumber(amountOf(collateral))} ${collateral.mytSymbol ?? "shares"}`,
     });
   }
   // The block both figures are true at. An Alchemix figure without its block is
