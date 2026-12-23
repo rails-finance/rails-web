@@ -1,30 +1,28 @@
 "use client";
 
-// Moonwell position detail — reference depth, chain-state-first, the 3-section
-// anatomy (card → economics → timeline). Every value is chain-direct or
-// chain-derived: position state + timeline replayed from the captured mToken
-// events, and the risk surfaces (credit remaining, runway, borrow capacity,
-// market rates, the position narration) read live from the protocol's own
-// contracts via /api/chain/moonwell/position — per-market balances +
+// An Ethereum Moonwell account's reads, handed to its page
+// (components/protocol/moonwell/position-page.tsx). Every value is chain-direct
+// or chain-derived: position state and timeline replayed from the captured
+// mToken events, and the risk figures (credit remaining, the credit limit,
+// market rates, the notice) read live from the protocol's own contracts via /api/chain/moonwell/position — per-market balances +
 // borrowBalanceStored, the Comptroller's oracle prices and collateral factors,
 // and the Comptroller's OWN getAccountLiquidity verdict (the client replica is
 // proven EXACT against it by scripts/verify-moonwell-chain.mjs).
 //
 // Moonwell cross-collateralises its four markets through one Comptroller, so
 // ONE chain fetch covers the whole account. It rides its own effect + state so
-// the first paint (card + timeline from the index) never waits on RPC
-// round-trips; the risk surfaces stream in when the read lands, a chainStale
-// response simply leaves them unrendered, and the debt rows upgrade from the
+// the first paint (overview + timeline from the index) never waits on RPC
+// round-trips; the risk figures stream in when the read lands, a chainStale
+// response draws them as dashes, and the debt rows upgrade from the
 // last event's emitted accountBorrows to the live borrowBalanceStored (each
 // row's `live` flag carries the basis into the provenance).
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { startLiveRead } from "@/lib/shared/live-read";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { moonwellExplorer } from "@/lib/moonwell/explorer";
-import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
@@ -40,46 +38,35 @@ import {
   type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { fetchMoonwellChainPosition, type MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { MOONWELL_ACTIVITY_RUNS } from "@/lib/moonwell/timeline-runs";
 import { MOONWELL_MARKET_BY_KEY } from "@/lib/moonwell/asset-catalog";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { MoonwellEventCard } from "@/components/protocol/moonwell/moonwell-event-card";
-import {
-  MoonwellPositionCard,
-  viewFromSummary,
-  type MoonwellPositionView,
-} from "@/components/protocol/moonwell/moonwell-position-card";
+import { viewFromSummary, type MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
+import { MoonwellAccountNotice } from "@/components/protocol/moonwell/moonwell-account-notice";
+import { MoonwellFirstView, MoonwellHeadingMenuRows } from "@/components/protocol/moonwell/moonwell-first-view";
+import { MoonwellPositionPage } from "@/components/protocol/moonwell/position-page";
+import { DetailMenu } from "@/components/shared/position-card";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { shortAddr } from "@/lib/shared/format-event";
 import type { MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
-import {
-  MoonwellPositionExplanation,
-  MoonwellClosedPositionExplanation,
-} from "@/components/protocol/moonwell/moonwell-position-explanation";
 import { moonwellExports } from "@/components/protocol/moonwell/moonwell-export-menu";
 import { computeMoonwellCardCaptions, moonwellLifetimeWithOpening } from "@/lib/moonwell/economics";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
-import { MoonwellFlowsNote, moonwellFlowsContent } from "@/components/protocol/moonwell/moonwell-flows-note";
-import { useMoonwellFlows } from "@/hooks/useMoonwellFlows";
+import { useMoonwellFlows, type MoonwellFixturePrices } from "@/hooks/useMoonwellFlows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { moonwellPriceProv } from "@/lib/moonwell/position-provenance";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { externalActor, summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
+import { externalActor } from "@/lib/shared/external-actor";
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
-// check:prov reads this (ui-jobs 874).
+// check:prov reads this.
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MoonwellPositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside the overview, the pane and the timeline's cards, which hold the receipts scopes";
 
 /** An Ethereum market key's mToken address. */
 const mtokenOf = (market: string) => MOONWELL_MARKET_BY_KEY[market]?.mtoken ?? market;
@@ -99,6 +86,11 @@ interface MoonwellPositionViewProps {
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
   initialPositionsFailed?: boolean;
+  /** A page fixture's live account read (`?fixture=`), in place of the
+   *  client's; null where the fixture has none. */
+  fixtureChain?: MoonwellChainResponse | null;
+  /** The same fixture's oracle prices. */
+  fixturePrices?: MoonwellFixturePrices;
 }
 
 export default function MoonwellPositionView({
@@ -108,9 +100,11 @@ export default function MoonwellPositionView({
   initialCutoffBlock,
   initialOpening,
   initialPositionsFailed = false,
+  fixtureChain,
+  fixturePrices,
 }: MoonwellPositionViewProps) {
-  // The event route (rails-ops TO-DO-ui-jobs 236): the sub-nav and the event's
-  // card in page mode with the shared column; no position card, no flows panel.
+  // The event route draws the heading and the event's card in page mode with
+  // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   // Seeded by leg. The timeline is keyed on its events; the row on the
   // timeline too, since an unseen key is a real answer the server can seed
@@ -140,12 +134,12 @@ export default function MoonwellPositionView({
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<MoonwellChainResponse | null>(null);
-  const [chainSettled, setChainSettled] = useState(false);
+  const [chain, setChain] = useState<MoonwellChainResponse | null>(fixtureChain ?? null);
+  // A page fixture's read stands in for the live one, answered.
+  const fixtured = fixtureChain !== undefined;
+  const [chainSettled, setChainSettled] = useState(fixtured);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // Standing display framing (risk view) — a global preference, so the
-  // reader's choice on one position carries to the next.
 
   // Mount. Each leg the server did not seed is read on its own, so one
   // failing does not drop the other; a seeded view leaves this alone. A
@@ -226,14 +220,14 @@ export default function MoonwellPositionView({
   // on a stale one and on a throw, and the figures it feeds then draw a dash
   // while the index-derived layer still renders.
   useEffect(() => {
-    if (!wallet) return;
+    if (!wallet || fixtured) return;
     setChain(null);
     setChainSettled(false);
     return startLiveRead(() => fetchMoonwellChainPosition({ wallet }), {
       answer: setChain,
       settled: () => setChainSettled(true),
     });
-  }, [wallet]);
+  }, [wallet, fixtured]);
   const live: MoonwellLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   // Upgrade the debt rows to the live borrowBalanceStored when the chain read
@@ -277,33 +271,6 @@ export default function MoonwellPositionView({
     window: historyWindow,
   });
 
-  // Who executed this account's events — the SAME externalActor() verdict each
-  // event card renders on its spine, reduced over the whole history so the
-  // Explanation can state it once. Derived from the events already on the page;
-  // no new field on the position response. Moonwell's party param is the
-  // event's own emitted minter/redeemer/payer (`caller`), so a router-proxied
-  // mint keeps the owner as signer and does not mark.
-  //
-  // On a windowed page the opening balance's own split is added: rails-server
-  // reconstructs the same tx_from/caller split from the base tables that
-  // /timeline does, so both halves judge on the same fact. The two never count
-  // one event twice — they are the two sides of an exclusive cut.
-  const externalActivity = useMemo(
-    () =>
-      withOpeningActors(
-        summariseExternalActors(
-          moonwellEvents.map((e) => ({
-            txFrom: e.context.data.txFrom,
-            poolCaller: e.context.data.caller,
-            wallet: e.wallet,
-          })),
-        ),
-        opening?.actors,
-        opening?.totalEvents ?? 0,
-      ),
-    [moonwellEvents, opening],
-  );
-
   // ⚠️ On a windowed page these must read the MERGED lifetime, not the
   // window's. `lifetimeEvents` is undefined until the opening balance is
   // known, and both reducers below treat an absent event list as "no lifetime
@@ -321,8 +288,9 @@ export default function MoonwellPositionView({
   // (lib/shared/ctoken-flows.ts through lib/moonwell/flows.ts): the page's
   // rows where they are all of it, else the flat history read once (the
   // CSV's read); a read the row ceiling cut short is a failed read.
-  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
-  const [flowChartsShown, setFlowChartsShown] = useState(false);
+  // The health view's reads wait until the reader asks for the liquidation
+  // prices (lib/shared/health-read-gate.ts).
+  const [levelsAsked, setLevelsAsked] = useState(false);
   const flows = useMoonwellFlows({
     chainId: 1,
     wholeEvents: historyWindow.state === "whole" ? moonwellEvents : null,
@@ -330,9 +298,18 @@ export default function MoonwellPositionView({
     chain,
     mtokenOf,
     wallet,
-    chartsShown: flowChartsShown,
+    chartsShown: levelsAsked,
+    fixturePrices,
   });
-  const ledgerData = useMemo(() => ({ states: flows.states, brand: "Moonwell", receipt: "mToken" }), [flows.states]);
+  // The reads are in once the replay carries their view, or says they gave none.
+  const levelsSettled =
+    levelsAsked &&
+    flows.read !== "reading" &&
+    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
+  const levels = useMemo(
+    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
+    [levelsAsked, levelsSettled],
+  );
 
   // What each liquidation did, and a closed card's peaks as each row's balance
   // before and after it (interest included), where the page holds every row.
@@ -404,7 +381,6 @@ export default function MoonwellPositionView({
     return out;
   }, [view]);
 
-  // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports = liveView
     ? moonwellExports({
         wallet,
@@ -418,130 +394,98 @@ export default function MoonwellPositionView({
       })
     : null;
 
-  return (
-    <FlowFocusContext.Provider value={flows.focus}>
-      <CTokenLedgerContext.Provider value={ledgerData}>
-        <div className="py-8 space-y-6">
-          <DetailTopRow
-            closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-            session="moonwell"
-            wallet={wallet}
-            owner={{ wallet }}
-            assets={stripAssets}
-            closed={liveView != null && liveView.status !== "open"}
-            // The card's ⋮ carries the menu; an event page draws no Tools.
-            tools={false}
-          />
+  const noun = POSITION_NOUN.moonwell;
+  const named = { noun, id: wallet };
+  const identityText = () => positionTitle("Moonwell", named);
+  const name = positionName(named).text;
+  const closed = liveView ? liveView.status !== "open" : undefined;
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="moonwell"
+      wallet={wallet}
+      owner={{ wallet }}
+      assets={stripAssets}
+      closed={closed ?? false}
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  // A page with no position to draw: its heading over what the reads said.
+  const bare = (body: ReactNode) => (
+    <div className="space-y-6 py-8">
+      {topRow}
+      {body}
+    </div>
+  );
 
-          {loading ? (
-            <DetailBodySkeleton />
-          ) : (
-            <>
-              {!onEventPage && !(liveView && cardView) && (
-                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-              )}
-              {!onEventPage && liveView && cardView && (
-                <MoonwellPositionCard
-                  // A closed card's peak value per side reads the panel's timeline.
-                  flows={{ read: flows.read, timeline: flows.timeline }}
-                  v={cardView}
-                  surface="detail"
-                  captions={captions ?? undefined}
-                  // Credit remaining and the credit limit come from the live
-                  // Comptroller read, inside the card's receipts scope: a bar
-                  // while it is out, a dash where it failed.
-                  live={live}
-                  exports={exports}
-                  // The Explanation is now pure layman prose about those same face
-                  // figures — no secondary figure-strips. The borrow-capacity strip
-                  // is absorbed into the risk slot above; the market rates live on
-                  // the market view (where pool-wide rate context belongs). A
-                  // terminal account narrates from the index alone (peaks, closure)
-                  // — it has no live state to read, so the closed mood never waits
-                  // on the chain lane.
-                  explanation={
-                    liveView.status !== "open" ? (
-                      <MoonwellClosedPositionExplanation v={cardView} />
-                    ) : (
-                      // Passed before the chain read lands (the Fluid treatment):
-                      // the pane, and the copy-view link at its foot, mount with
-                      // the card rather than with the read.
-                      <MoonwellPositionExplanation
-                        chain={chain}
-                        captions={captions}
-                        liquidationCount={liveView.liquidationCount}
-                        externalActivity={externalActivity}
-                      />
-                    )
-                  }
-                />
-              )}
-              {/* Lifetime flows: the bars and the line over the account's replay
-              (lib/shared/ctoken-flows.ts), in place of the tower
-              (TO-DO-ui-jobs 206). */}
-              {!onEventPage && liveView && (
-                <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
-                  <LifetimeFlowsPanel
-                    againstHolding={{
-                      off: "No against-holding line is stated for this position yet.",
-                      standard: "S86",
-                    }}
-                    scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                    read={flows.read}
-                    explanation={
-                      <div className="space-y-2 text-sm text-rb-500">
-                        <MoonwellFlowsNote facts={flows.facts} />
-                      </div>
-                    }
-                    learnMore={moonwellFlowsContent()}
-                  />
-                </FlowsChartsShownContext.Provider>
-              )}
-              <ChainTruthTimeline
-                liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
-                csvExportCeiling={INDEX_ROW_CEILING}
-                // Matches `MoonwellEventCard`'s own `persistKey={`moonwell:${event.id}`}` —
-                // lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="moonwell"
-                eventPage={(slot) => moonwellExplorer.eventPage({ ...slot, wallet, deployment: "ethereum" })}
-                closed={liveView ? liveView.status !== "open" : undefined}
-                tl={tl}
-                runs={MOONWELL_ACTIVITY_RUNS}
-                // Tenure-first header: when the account started, how long it has
-                // run, how fresh the latest activity is.
-                toolbarLeading={
-                  liveView ? (
-                    <TimelineActivityHeader
-                      events={moonwellEvents}
-                      closed={liveView.status !== "open"}
-                      // When the position actually opened, not when the window
-                      // does — otherwise a deep wallet reads as days old because
-                      // its oldest loaded card is.
-                      firstAt={opening?.firstTimestamp}
-                      tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                    />
-                  ) : undefined
-                }
-                renderCard={(event, meta) =>
-                  isMoonwellEvent(event) ? (
-                    <MoonwellEventCard event={event} eventNumber={meta.eventNumber} isLast={meta.isLast} />
-                  ) : null
-                }
-              />
-              {/* Ambient oracle-price pill, fixed bottom-right. */}
-              <ProvInspectorLayer />
-            </>
-          )}
+  if (loading) return bare(<DetailBodySkeleton />);
+  // The timeline stands under the overview, or under the position's slot while
+  // the positions leg is read or failed; the "has no position" line is for a
+  // positions read that answered with no row beside an empty timeline.
+  if (!liveView && positionsLeg === "ready" && events.length === 0)
+    return bare(
+      tailFailed ? (
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+      ) : (
+        <div className="py-12 text-center">
+          <p className="mb-3 text-lg text-foreground">
+            <span className="font-mono">{shortAddr(wallet)}</span> has no Moonwell position
+          </p>
+          <p className="text-sm text-rb-500">
+            <Link href="/ethereum/moonwell" className={FOOT_LINK}>
+              Browse Moonwell positions
+            </Link>
+          </p>
         </div>
-      </CTokenLedgerContext.Provider>
-    </FlowFocusContext.Provider>
+      ),
+    );
+  return (
+    <MoonwellPositionPage
+      wallet={wallet}
+      heading={topRow}
+      overview={
+        cardView ? (
+          <MoonwellFirstView
+            v={cardView}
+            live={live}
+            captions={captions ?? undefined}
+            flows={flows}
+            priceAssets={stripAssets}
+            menu={
+              <DetailMenu
+                pill={{ noun }}
+                menu={{
+                  leading: () => (
+                    <MoonwellHeadingMenuRows
+                      v={cardView}
+                      flows={flows}
+                      noun={noun}
+                      wallet={wallet}
+                      pagePath={`/ethereum/moonwell/${wallet}`}
+                      identityText={identityText}
+                      name={name}
+                    />
+                  ),
+                  exports: exports ?? undefined,
+                }}
+                identityText={identityText}
+                name={name}
+              />
+            }
+          />
+        ) : (
+          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+        )
+      }
+      accountNotice={cardView && <MoonwellAccountNotice view={cardView} live={live} />}
+      onEventPage={onEventPage}
+      read={liveView != null}
+      flows={flows}
+      levels={levels}
+      tl={tl}
+      closed={closed}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+    />
   );
 }

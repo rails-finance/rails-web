@@ -9,7 +9,7 @@
 import { viewFromChain, type LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import { serverReadOf } from "@/lib/shared/server-head-read";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { llamalendHeldUsd } from "@/lib/llamalend/held-usd";
 
 /** `newestBlock`: the newest listed event's block, 0 where none is listed. */
 export function llamalendLiveView(
@@ -38,9 +38,8 @@ export function llamalendLiveView(
     stateBasis: "chain",
     readBy: serverReadOf(chain),
     collateralUsd:
-      chain.borrowedIsCrvusd && chain.priceOracle != null && chain.collateral != null
-        ? shownUsd(chain.collateral, chain.priceOracle)
-        : view.collateralUsd,
+      (chain.borrowedIsCrvusd ? llamalendHeldUsd(chain.collateral, chain.priceOracle, chain.converted) : null) ??
+      view.collateralUsd,
     debtUsd: chain.borrowedIsCrvusd && chain.debt != null ? chain.debt : view.debtUsd,
   };
 }

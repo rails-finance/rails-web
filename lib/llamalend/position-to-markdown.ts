@@ -11,6 +11,7 @@
 // function of the data already in scope on the detail page — no fetching.
 
 import { fmtHealth, type LlamalendLastLoan } from "@/lib/llamalend/event-figures";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import type { LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
@@ -90,7 +91,9 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
     lines.push(
       view.collateral != null
         ? `- **Collateral:** ${amt(view.collateral)} ${view.collateralSymbol}${
-            view.collateralUsd != null ? ` (${usd(view.collateralUsd)})` : ""
+            view.collateralUsd != null && llamalendConverted(view.converted) === 0
+              ? ` (${usd(view.collateralUsd)})`
+              : ""
           } (${basis})`
         : `- **Collateral:** unstated — the last emitted UserState carried the contract's sentinel here (the chain did not state the figure); the live read carries the current one when available`,
     );
@@ -100,10 +103,12 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
     if (view.converted != null) {
       lines.push(
         `- **Converted by the AMM (soft-liquidation):** ${amt(view.converted)} ${view.borrowedSymbol} — ` +
-          (view.converted > 0
+          (llamalendConverted(view.converted) > 0
             ? `the position IS in soft-liquidation: this much collateral has already been converted (read live from user_state.stablecoin; it appears in no event)`
             : `nothing converted`),
       );
+      if (llamalendConverted(view.converted) > 0 && view.collateralUsd != null)
+        lines.push(`- **Collateral and converted together:** ${usd(view.collateralUsd)}`);
     }
     lines.push("");
 

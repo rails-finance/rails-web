@@ -478,15 +478,20 @@ try {
   );
 
   // The subject's row must say it is soft-liquidating (the O(page) user_state
-  // overlay on an open row). Since the listing card is the position page's
-  // headlines alone (ui-jobs 324) the converted figure is not on the row; the
-  // detail section below checks it against the single-position multicall.
+  // overlay on an open row) and name the converted amount beside its collateral;
+  // the detail section below checks it against the single-position multicall.
   await page.goto(`${BASE}${EXPLORER}?q=${SOFTLIQ.user}`, { waitUntil: "networkidle", timeout: 180000 });
   body = await page.textContent("body");
   check(
     `listing: soft-liq overlay lands on the searched row (${converted} converted)`,
     /In soft-liquidation/i.test(body) && !/Liquidatable/.test(body),
     /In soft-liquidation/i.test(body) ? "the row states it" : "no soft-liquidation state on the row",
+  );
+  const rowConverted = await page.locator("[data-llamalend-converted]").allTextContents();
+  check(
+    `listing: the row's collateral names the converted amount (${converted})`,
+    rowConverted.some((t) => t.includes(converted) || /all converted from/.test(t)),
+    rowConverted.join("; ") || "no converted amount on the row",
   );
 
   // ── 3. detail — index + chain, the full soft-liq surface ────────────────────

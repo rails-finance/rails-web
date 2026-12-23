@@ -41,6 +41,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { llamalendMarketOf } from "@/lib/sources/api/llamalend-roster";
 import { scaleRaw } from "./erc20-meta";
 import { bandPrices, scale1e18 } from "@/lib/llamalend/band-math";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 
 const ZERO = BigInt(0);
@@ -200,8 +201,8 @@ export async function loadLlamalendPositionFromChain(
     base.debt = scaleRaw(debtRaw, market.borrowedDecimals);
     base.debtRaw = debtRaw.toString();
     base.bands = Number(bandsRaw);
-    base.inSoftLiq = convertedRaw > ZERO;
-    base.fullyConverted = convertedRaw > ZERO && collateralRaw === ZERO;
+    base.inSoftLiq = llamalendConverted(base.converted) > 0;
+    base.fullyConverted = base.inSoftLiq && collateralRaw === ZERO;
 
     const healthRaw = ok<bigint>(reads[6]);
     if (healthRaw != null) {

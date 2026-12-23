@@ -8,6 +8,7 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { formatUsd } from "@/lib/shared/format-event";
 import { shortSubject } from "@/lib/shared/page-metadata";
 import { fmtHealth } from "@/lib/llamalend/event-figures";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import type { PositionCardModel } from "@/lib/share/position-card";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -30,18 +31,24 @@ export function llamalendShareCardModel(
   if (position.status === "open") {
     // USD only on crvUSD-borrowed markets, same gate the detail card's own
     // headline applies; every other market states its own token stack.
-    if (position.collateralUsd != null && position.collateral != null && position.collateral > 0) {
+    // The dollars count what the AMM converted from the collateral too.
+    const converted = llamalendConverted(position.converted);
+    const holds = position.collateral != null && (position.collateral > 0 || converted > 0);
+    if (position.collateralUsd != null && holds) {
       stats.push({ label: CARD_VOCAB.collateral, value: formatUsd(position.collateralUsd) });
-    } else if (position.collateral != null && position.collateral > 0) {
+    } else if (holds) {
       stats.push({
         label: CARD_VOCAB.collateral,
-        value: `${formatCompact(position.collateral)} ${position.collateralSymbol}`,
+        value: [
+          position.collateral ? `${formatCompact(position.collateral)} ${position.collateralSymbol}` : null,
+          converted > 0 ? `${formatCompact(converted)} ${position.borrowedSymbol}` : null,
+        ]
+          .filter(Boolean)
+          .join(" + "),
       });
     }
-    // `collateral == null` (the controller's unstated sentinel) and a fully
-    // converted holding (0 left as collateral) both draw non-numeric text on
-    // the detail card — this card asserts no number there, so it omits the
-    // stat rather than restating that text as if it were a figure.
+    // `collateral == null` (the controller's unstated sentinel) draws text on
+    // the detail card, so this card states no figure for it.
 
     if (position.debtUsd != null && position.debt > 0) {
       stats.push({ label: CARD_VOCAB.debt, value: formatUsd(position.debtUsd) });
@@ -53,10 +60,10 @@ export function llamalendShareCardModel(
     // liquidate it, else the amount the AMM has converted while that is live.
     if (position.liquidatable && position.healthFull != null) {
       stats.push({ label: "Liquidatable", value: `health ${fmtHealth(position.healthFull)}` });
-    } else if (position.inSoftLiq && position.converted != null && position.converted > 0) {
+    } else if (position.inSoftLiq && converted > 0) {
       stats.push({
         label: "In soft-liquidation",
-        value: `${formatCompact(position.converted)} ${position.borrowedSymbol}`,
+        value: `${formatCompact(converted)} ${position.borrowedSymbol}`,
       });
     }
   } else {

@@ -10,7 +10,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import { scaleBaseUnits, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 
-const DUST = 1e-12;
+export const DUST = 1e-12;
 
 export interface LifetimeFlows {
   collateralAdded: number;

@@ -112,7 +112,7 @@ function useLidoLendOpened(
           {
             kind: "stat",
             key: "ltv",
-            label: `LTV (liquidation at ${Math.round(m.lltv * 100)}%)`,
+            label: "LTV",
             changed: false,
             value: {
               after: {
@@ -126,6 +126,7 @@ function useLidoLendOpened(
               },
             },
             sub: [
+              { content: `liquidation at ${Math.round(m.lltv * 100)}%` },
               {
                 content: <span data-anatomy="T12·lido-lend">after the event, at the oracle&rsquo;s price then</span>,
               },
