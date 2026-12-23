@@ -27,6 +27,7 @@
 // liquidations PARTIAL: an open, ever-liquidated survivor is `status: "open"`
 // with `everLiquidated: true` — never rendered as terminal.
 
+import type { StoredValues } from "@/lib/shared/stored-listing";
 import { COMPOUND_V2_MARKET_BY_KEY, CTOKEN_DECIMALS, type CompoundV2Market } from "@/lib/compound-v2/asset-catalog";
 import {
   resolveCompoundV2MarketState,
@@ -56,6 +57,8 @@ export interface CompoundV2SupplyAmount {
   /** cTokens × exchangeRateStored — current underlying value INCLUDING accrued
    *  interest (chain-derived). Null when RPC is down. */
   current: number | null;
+  /** The block of the stored rate behind `current`, on a stored-values row. */
+  rateBlock?: number | null;
 }
 
 /** One market the wallet borrows (the emitted-accountBorrows lane). */
@@ -122,6 +125,8 @@ export interface CompoundV2PositionSummary {
   /** The block the market state above (exchange rates, prices, rates) was
    *  read at and who answered; absent when it was not read. */
   marketRead?: CompoundV2MarketRead;
+  /** The dollars the index stored, where the listing asked for stored values. */
+  stored?: StoredValues;
 }
 
 /** One open (wallet, market) row as returned by the rails route. */
@@ -129,6 +134,9 @@ export interface RawCompoundV2MarketRow {
   market: string;
   supplyPrincipalRaw: string;
   ctokenBalanceRaw: string;
+  /** The supply at the market's stored exchange rate, and that rate's block. */
+  supplyRaw?: string | null;
+  rateBlock?: number | null;
   debtBalanceRaw: string;
 }
 
@@ -175,14 +183,18 @@ function statusOf(s: string): CompoundV2PositionStatus {
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side — order is preserved.
  *  `given`: a market state already read (the wallet page reads it once for its
- *  open rows, and passes an empty map for rows that need none). */
+ *  open rows, and passes an empty map for rows that need none), or "stored" for
+ *  the listing's stored values, with no chain read. */
 export async function buildCompoundV2PositionRows(
   raw: RawCompoundV2WalletRow[],
-  given?: CompoundV2MarketStateMap,
+  given?: CompoundV2MarketStateMap | "stored",
 ): Promise<CompoundV2PositionSummary[]> {
   // Batched multicalls for the twenty markets' exchange rates + oracle prices
   // (with feed config) + rates; empty map when RPC is down (amounts-only).
-  const state: CompoundV2MarketStateMap = given ?? (raw.length > 0 ? await resolveCompoundV2MarketState() : new Map());
+  const stored = given === "stored";
+  const state: CompoundV2MarketStateMap = stored
+    ? new Map()
+    : (given ?? (raw.length > 0 ? await resolveCompoundV2MarketState() : new Map()));
 
   const priceByMarket: Record<string, number> = {};
   const priceFixedByMarket: Record<string, boolean> = {};
@@ -220,7 +232,9 @@ export async function buildCompoundV2PositionRows(
           cTokens,
           cTokensRaw: cTokensRaw.toString(),
           principal: scale(bigintOf(r.supplyPrincipalRaw), m.decimals),
-          current: st != null ? cTokens * st.exchangeRate : null,
+          ...(stored
+            ? { current: r.supplyRaw ? scale(bigintOf(r.supplyRaw), m.decimals) : null, rateBlock: r.rateBlock }
+            : { current: st != null ? cTokens * st.exchangeRate : null }),
         });
       }
       if (debtRaw > ZERO) {

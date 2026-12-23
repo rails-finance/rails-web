@@ -20,8 +20,9 @@
 // seams replace them.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AaveV4PositionListingCard } from "@/components/aave-v4/AaveV4PositionListingCard";
+import { AAVE_V4_POSITIONS_TABLE } from "@/components/protocol/aave-v4/positions-table";
 import { useWalletContext } from "@/components/nav/wallet-context";
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { type AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
 import { fetchAaveV4Page, countAaveV4 } from "@/lib/aave-v4/list-fetch";
@@ -33,7 +34,6 @@ import {
   reconcileAaveV4Assets,
   AAVE_V4_LIST_DEFAULTS,
   AAVE_V4_SORT_OPTIONS,
-  AAVE_V4_ITEMS_PER_PAGE,
   type AaveV4ListFilters,
 } from "@/lib/aave-v4/list-filter-dimensions";
 import { resolvedEnsAddress } from "@/lib/shared/ens-owner-search";
@@ -114,7 +114,7 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
       defaults={AAVE_V4_LIST_DEFAULTS}
       sortOptions={AAVE_V4_SORT_OPTIONS}
       searchPlaceholder="Wallet address or ENS"
-      renderCard={(row) => <AaveV4PositionListingCard row={row} />}
+      table={AAVE_V4_POSITIONS_TABLE}
       hrefFor={(row) =>
         `/ethereum/aave-v4/spoke/${slugifySpoke(row.spokeName) ?? encodeURIComponent(row.spokeName)}/${row.wallet}`
       }
@@ -123,7 +123,7 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
         dimensions: (filters, universe) => aaveV4ListDimensions(filters, universe),
         useExternalState: useAaveV4AssetUniverse,
         reconcile: reconcileAaveV4Assets,
-        itemsPerPage: AAVE_V4_ITEMS_PER_PAGE,
+        itemsPerPage: POSITIONS_TABLE_ROWS,
         fetchPage: (filters, page) => fetchAaveV4Page(filters, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
         countDraft: countAaveV4,

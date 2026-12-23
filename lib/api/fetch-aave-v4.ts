@@ -23,6 +23,8 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { settleFetchMark } from "@/lib/perf/settle-marks";
 
+export type AaveV4ServedStatus = "open" | "closed" | "liquidated";
+
 export interface FetchAaveV4TimelineResult {
   wallet: string;
   /** What this answer CARRIES: the whole history, or the newest window of it. */
@@ -38,6 +40,9 @@ export interface FetchAaveV4TimelineResult {
    *  onward. Null when no window was asked for, and when the wallet holds
    *  fewer events than the window — then the events ARE the history. */
   cutoffBlock?: number | null;
+  /** The index's status of the wallet's position on each spoke, keyed as
+   *  `eventsBySpoke`, the listing's word. Absent from an api before the field. */
+  statusBySpoke?: Record<string, AaveV4ServedStatus>;
   /** Under `swaps=1`: the wallet's paired position swaps and how many were
    *  merged into one event each. Absent when the server could not read the
    *  pairs, and the legs are then two events as before. */

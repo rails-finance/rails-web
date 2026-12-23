@@ -327,17 +327,16 @@ export function flowMarks(flows: FlowEvent[]): FlowTimeline | null {
 /** What a withdrawal in full can leave behind in rounding. */
 const DUST = 1e-9;
 
-/** A closed account's lives, from the balances each event states; null where
- *  they do not end empty. `events` must be the whole history. */
-export function aaveV3ClosedLives(events: BaseActivityEvent[]): AccountLife[] | null {
+/** The account's lives, from the balances each event states. `events` must be
+ *  the whole history. */
+export function aaveV3Lives(events: BaseActivityEvent[]): AccountLife[] {
   const held = new Map<string, number>();
-  const lives = accountLives(
+  return accountLives(
     aaveV3UnvaluedEvents(events).map((e) => {
       for (const b of e.balances) held.set(`${b.side}:${b.asset}`, b.amount);
       return { timestamp: e.ts, holds: [...held.values()].some((a) => a > DUST) };
     }),
   );
-  return lives.length > 0 && lives[lives.length - 1].to != null ? lives : null;
 }
 
 /** Each event's legs in USD, the balances it states and the prices it

@@ -7,12 +7,15 @@
 import type { FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import {
   AaveFamilyFirstView,
+  aaveFamilyUnpriced,
   type AaveFamilyFirstViewProps,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { useAaveV3CardSlots } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
-import { aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
 import { MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
+import { useV3Pool } from "@/lib/aave-v3/pool-context";
+import { accountDataProv } from "@/lib/aave-v3/position-provenance";
 import { positionWords } from "@/lib/aave-v3/event-templates";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -58,8 +61,15 @@ export function AaveV3FirstView({
   market: string;
   /** The live Pool read: the glance's sides and its threshold mark. */
   chain: AaveV3PositionChainResponse | null;
-} & Pick<AaveFamilyFirstViewProps, "lives" | "openedAt" | "priceAssets" | "menu" | "map">) {
+} & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
   const slots = useAaveV3CardSlots(card);
+  // The Pool the read hit, as the card's room-to-borrow receipt names it.
+  const marketPool = useV3Pool();
+  const pool = chain
+    ? marketPool.positionRoute
+      ? { ...marketPool, address: chain.pool || marketPool.address }
+      : chain.pool
+    : null;
   return (
     <AaveFamilyFirstView
       card={slots}
@@ -68,8 +78,16 @@ export function AaveV3FirstView({
       noun={NOUN}
       protocol={{ icon: "aave-v3", name: PROTOCOL }}
       chain={chain}
+      unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
+      {...(pool
+        ? {
+            limitInfo: accountDataProv(AAVE_FAMILY_LIMIT, "currentLiquidationThreshold", pool, card.v.readBy),
+          }
+        : {})}
       figures={FIGURES}
       liquidated={card.v.status === "liquidated"}
+      liquidationCount={card.v.liquidationCount}
+      lastEventAt={card.v.lastActivityAt}
       {...rest}
     />
   );

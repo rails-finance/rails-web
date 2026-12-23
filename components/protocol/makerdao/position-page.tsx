@@ -19,7 +19,7 @@ import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vau
 import type { MakerFlowsFacts } from "@/hooks/useMakerFlows";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { makerdaoExplorer } from "@/lib/makerdao/explorer";
-import { MakerFlowPricesContext, MakerFlowsSettledContext, type MakerFlowPrices } from "@/lib/makerdao/flow-prices";
+import { MakerFlowPricesContext, type MakerFlowPrices } from "@/lib/makerdao/flow-prices";
 import { MAKERDAO_FOLDER_REGISTER, MAKERDAO_LIQUIDATION_RUNS } from "@/lib/makerdao/timeline-runs";
 import { MakerVaultHistoryProvider, type MakerVaultHistory } from "@/lib/makerdao/vault-history";
 import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
@@ -91,9 +91,7 @@ export function MakerdaoPositionPage({
   };
   const around = (list: ReactNode) => (
     <MakerFlowPricesContext.Provider value={prices}>
-      <MakerFlowsSettledContext.Provider value={flows.read !== "reading"}>
-        <MakerVaultHistoryProvider value={history}>{list}</MakerVaultHistoryProvider>
-      </MakerFlowsSettledContext.Provider>
+      <MakerVaultHistoryProvider value={history}>{list}</MakerVaultHistoryProvider>
     </MakerFlowPricesContext.Provider>
   );
   if (onEventPage) return <PositionEventPage heading={heading} timeline={timeline} around={around} focus={focus} />;

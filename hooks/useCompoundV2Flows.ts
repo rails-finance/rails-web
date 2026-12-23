@@ -16,7 +16,7 @@
 // (components/shared/flow-focus-context.tsx) and each event's account for its
 // card's ledgers.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -29,6 +29,7 @@ import { compoundV2DailyPrices, compoundV2SeriesKey, storedV2Prices } from "@/li
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import {
   ctokenEventStates,
+  ctokenFlowMarks,
   ctokenFlowReplay,
   ctokenFlowTimeline,
   ctokenFocusEvents,
@@ -36,6 +37,7 @@ import {
   CT,
   type CTokenEventState,
   type CTokenFlowOptions,
+  type CTokenFlowReplay,
   type CTokenLiveMarket,
 } from "@/lib/shared/ctoken-flows";
 import {
@@ -70,7 +72,19 @@ export interface CompoundV2FlowsInput {
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
+  /** A page fixture's prices, in place of every read this hook makes. */
+  fixturePrices?: CompoundV2FixturePrices;
 }
+
+/** A page fixture's oracle prices in USD: at each row's block, keyed
+ *  "block:market" as the price read keys them, and each market's by UTC day. */
+export interface CompoundV2FixturePrices {
+  atBlock: Record<string, number>;
+  daily: Record<string, [day: number, usd: number][]>;
+}
+
+/** No market to ask the factor log about: under a page fixture. */
+const NO_MARKETS: ReadonlyMap<string, { asset: string; symbol: string }> = new Map();
 
 export interface CompoundV2FlowsFacts {
   borrower: boolean;
@@ -124,13 +138,19 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   states: Map<string, CTokenEventState> | null;
   /** Each (block, market) price read, keyed "block:market", in USD. */
   prices: ReadonlyMap<string, number> | null;
+  /** The replay behind the timeline: the overview's lives. */
+  replay: CTokenFlowReplay | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** The health view makes no read: a page fixture stands in. */
+  noReader: boolean;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
   });
   const needRead = p.wholeEvents == null;
-  const { fetchAll } = p;
+  const { fetchAll, fixturePrices } = p;
   useEffect(() => {
     if (!needRead) return;
     let cancelled = false;
@@ -158,6 +178,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   const [read, setRead] = useState<{ key: string; map: Map<string, number> } | null>(null);
   useEffect(() => {
     if (source == null) return;
+    if (fixturePrices) {
+      setRead({ key: pairsKey, map: new Map(Object.entries(fixturePrices.atBlock)) });
+      return;
+    }
     if (pairs.length === 0) {
       setRead({ key: pairsKey, map: new Map() });
       return;
@@ -196,6 +220,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (!want) return;
+    if (fixturePrices) {
+      setDaily({ key: want.key, prices: fixturePrices.daily });
+      return;
+    }
     const ac = new AbortController();
     const keys = [...new Set([...want.markets, "usdc"])].map((m) =>
       compoundV2SeriesKey(COMPOUND_V2_MARKET_BY_KEY[m].ctoken),
@@ -256,6 +284,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     [now, live, p.todayPrices, dailyPrices, dailyBlocks],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? ctokenFlowReplay(rows, opts) : null), [rows, opts]);
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? ctokenFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
   const replayed = useMemo(
     () => (rows && opts && (dailySettled || rows.length === 0) ? ctokenFlowTimeline(rows, opts) : null),
     [rows, opts, dailySettled],
@@ -265,8 +297,8 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   const healthEvents = useMemo(() => (rows ?? []).map((r) => ({ blockNumber: r.block, timestamp: r.ts })), [rows]);
   const marketsKey = want?.key ?? "";
   const reader = useMemo(
-    () => ctokenHealthReader("compound-v2", p.wallet, marketsKey ? marketsKey.split(",") : []),
-    [p.wallet, marketsKey],
+    () => (fixturePrices ? null : ctokenHealthReader("compound-v2", p.wallet, marketsKey ? marketsKey.split(",") : [])),
+    [p.wallet, marketsKey, fixturePrices],
   );
   const chainNow = p.chain && !p.chain.chainStale ? p.chain : null;
   const todayRead = useMemo(() => (chainNow && now != null ? ctokenTodayRead(chainNow, now) : null), [chainNow, now]);
@@ -286,7 +318,11 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     }
     return out;
   }, [rows]);
-  const { changes, unavailable: changesUnavailable } = useCTokenFactorChanges("compound-v2", marketSymbols, replayed);
+  const { changes, unavailable: changesUnavailable } = useCTokenFactorChanges(
+    "compound-v2",
+    fixturePrices ? NO_MARKETS : marketSymbols,
+    replayed,
+  );
   const also = useMemo(() => factorChangePicks(changes, replayed), [changes, replayed]);
   const healthTimeline = useFlowsHealth(replayed, {
     reader,
@@ -331,5 +367,5 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
         ? "reading"
         : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
-  return { timeline, read: state, focus, facts, states, prices };
+  return { timeline, read: state, focus, facts, states, prices, replay, over, noReader: fixturePrices != null };
 }

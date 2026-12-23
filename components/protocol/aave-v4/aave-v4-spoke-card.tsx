@@ -42,9 +42,8 @@ import { type AaveSpokeCardInfo, liquidationBuffer, rateSymbolLabel, yearlyDebtC
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
-import type { ClosedCollateralFactors } from "@/lib/aave-v4/use-closed-collateral-factors";
 import { fmtUsd, hfLabelV4, fmtLiqPrice } from "@/lib/aave-v4/format";
-import { formatCompact } from "@/lib/shared/format-compact";
+import { formatCompact, factorText } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { TokenFigure } from "@/components/shared/token-figure";
@@ -260,6 +259,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
   if (buf.borrowedCollateral)
     return { id: "liquidation", label: "Liquidation", value: null, unavailable: "collateral also borrowed" };
   if (buf.dropPct == null) return null;
+  const fall = `From today's price that is a fall of about ${buf.dropPct.toFixed(0)}%.`;
   if (buf.single?.against) {
     const a = buf.single.against;
     const coll = aaveV4DisplaySymbol(buf.single.symbol);
@@ -267,7 +267,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     return {
       id: "liquidates-at",
       label: "Liquidation price",
-      tip: `The ${coll} price, in ${debt}, at which the health factor reaches 1; below it the position can be liquidated. The debt moves with the collateral, so the price between the two is the one that matters.`,
+      tip: `The ${coll} price, in ${debt}, at which the health factor reaches 1; below it the position can be liquidated. The debt moves with the collateral, so the price between the two is the one that matters. ${fall}`,
       value: (
         <span className="inline-flex items-center gap-1">
           <TokenChipIcon symbol={buf.single.symbol} size={14} filterable={false} />
@@ -284,7 +284,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     return {
       id: "liquidates-at",
       label: "Liquidation price",
-      tip: `The ${aaveV4DisplaySymbol(buf.single.symbol)} price at which the health factor reaches 1, below which the position can be liquidated: its market price divided by the health factor.`,
+      tip: `The ${aaveV4DisplaySymbol(buf.single.symbol)} price at which the health factor reaches 1, below which the position can be liquidated: its market price divided by the health factor. ${fall}`,
       value: (
         <span className="inline-flex items-center gap-1">
           <TokenChipIcon symbol={buf.single.symbol} size={14} filterable={false} />
@@ -313,11 +313,12 @@ export interface AaveV4SpokeCardProps {
   /** Who executed this spoke position's events, reduced over the page's
    *  spoke-scoped history: the explanation's operator bullet. */
   externalActivity?: ExternalActorSummary;
-  /** A closed position's collateral factors while it was open. */
-  closedFactors?: ClosedCollateralFactors;
   /** The risk premium the spoke charges this position, as a fraction; a row
    *  only when it is above zero. */
   riskPremium?: number | null;
+  /** The position's transactions over its whole life where the page holds a
+   *  window of its events, null until read; absent, the card's count. */
+  txCount?: number | null;
   /** The position page's path, for the ⋮'s link. */
   pagePath?: string;
   /** The ⋮'s export shapes (`aaveV4Exports`); `{ off }` where the card has
@@ -336,19 +337,19 @@ export function useAaveV4SpokeCardSlots({
   owner = wallet,
   ensName,
   externalActivity,
-  closedFactors,
   riskPremium,
+  txCount = spoke.txCount,
   pagePath,
   exports,
   foot,
 }: AaveV4SpokeCardProps): PositionCardSlots {
   const { session } = useAaveV4Deployment();
-  const { isClosed } = spoke;
+  const { isClosed, openUnknown } = spoke;
   // Supply-only draws one head, Supplied. A closed card asks whether the
   // position ever borrowed, in tokens (`debtReserveHistory`); an open card
   // counts any live debt, so a sub-dollar leftover borrow keeps its Debt and
   // Health factor heads.
-  const supplyOnly = isClosed ? spoke.debtReserveHistory.length === 0 : spoke.totalDebtUsd <= 0;
+  const supplyOnly = isClosed || openUnknown ? spoke.debtReserveHistory.length === 0 : !spoke.owes;
 
   const identity = (
     <span className="flex items-center gap-2">
@@ -365,19 +366,20 @@ export function useAaveV4SpokeCardSlots({
   // tip also gives the events behind them.
   const counters = {
     lastActivityAt: spoke.lastActivityAt,
-    eventCount: spoke.txCount,
+    eventCount: txCount,
     ...(isClosed ? { eventTotal: spoke.eventCount } : {}),
     liquidationCount: spoke.liquidationCount,
     order: "age-last" as const,
   };
   const explainer = {
-    body: showInfo ? (
-      isClosed ? (
-        <AaveV4ClosedExplanation spoke={spoke} embedded factorsThen={closedFactors} />
-      ) : (
-        <AaveV4PositionExplanation spoke={spoke} embedded externalActivity={externalActivity} />
-      )
-    ) : null,
+    body:
+      showInfo && !openUnknown ? (
+        isClosed ? (
+          <AaveV4ClosedExplanation spoke={spoke} embedded />
+        ) : (
+          <AaveV4PositionExplanation spoke={spoke} embedded externalActivity={externalActivity} />
+        )
+      ) : null,
   };
   // Past the line on Base, the "?" carries the liquidation rules the pane
   // leaves out (ui-jobs 908).
@@ -388,11 +390,10 @@ export function useAaveV4SpokeCardSlots({
     exports: exports ?? undefined,
   };
 
-  if (isClosed) {
-    // Any liquidation in the record marks the outcome Liquidated, whether or
-    // not a later owner transaction emptied the position (Aave V3's
-    // `everLiquidated` rule; rails-ops TO-DO-ui-jobs 97).
-    const liquidated = spoke.wasLiquidated;
+  if (isClosed || openUnknown) {
+    // A liquidation in the position's latest life marks the outcome
+    // Liquidated, whether or not a later owner transaction emptied it.
+    const liquidated = spoke.ending.liquidated;
     const status: PositionCardStatus = liquidated
       ? { word: "Liquidated", tone: "danger" }
       : { word: "Closed", tone: "muted" };
@@ -412,10 +413,9 @@ export function useAaveV4SpokeCardSlots({
             },
           ]),
     ];
-    return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
-      surface: "detail",
-      status,
+    const common = {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" } as const,
+      surface: "detail" as const,
       heads,
       identity,
       tag,
@@ -425,15 +425,16 @@ export function useAaveV4SpokeCardSlots({
       learnMore,
       menu,
       foot,
+    };
+    // Open or closed is not known: the peaks alone, with no word for either.
+    if (openUnknown) return { ...common, status: null, lifecycle: false as const, panel: [[], []] };
+    return {
+      ...common,
+      status,
       outcome: { word: liquidated ? "Liquidated" : "Closed" },
     };
   }
 
-  // Collateral USD lags while the supplied asset's price resolves: hold the
-  // figure's place until it lands rather than flash "< $0.01". A collateral
-  // position is never worth under a cent, so that reading means a price still
-  // loading.
-  const supplyUsdPending = spoke.supplyingSymbols.length > 0 && spoke.totalSupplyUsd < 0.01;
   // The spoke's rows name their reserves by symbol alone.
   const cluster = (symbols: string[]) =>
     symbols.length > 0 ? <InlineAssetCluster assets={symbols.map(symbolOnly)} /> : undefined;
@@ -486,7 +487,7 @@ export function useAaveV4SpokeCardSlots({
           ...(oneSupply
             ? oneAssetHead(oneSupply, "Currently supplied", chainBalances, supplyR)
             : {
-                pending: supplyUsdPending || isPending(supplyR),
+                pending: isPending(supplyR),
                 assets: cluster(spoke.supplyingSymbols),
                 value: <HeadlineUsd r={supplyR} />,
               }),
@@ -503,7 +504,7 @@ export function useAaveV4SpokeCardSlots({
           ...(oneColl
             ? oneAssetHead(oneColl, "Current collateral", chainBalances, collR)
             : {
-                pending: supplyUsdPending || isPending(collR),
+                pending: isPending(collR),
                 assets: cluster(spoke.supplyBreakdown.collateralSymbols),
                 value: <HeadlineUsd r={collR} />,
               }),
@@ -540,7 +541,7 @@ export function useAaveV4SpokeCardSlots({
 
   // The collateral factor the health factor weighs the collateral at: one
   // asset's, or the dollar-weighted blend of several.
-  const ltPct = spoke.blendedLt != null && spoke.blendedLt > 0 ? Math.round(spoke.blendedLt * 100) : null;
+  const ltPct = spoke.blendedLt != null && spoke.blendedLt > 0 ? factorText(spoke.blendedLt) : null;
   const blended = spoke.supplyBreakdown.collateralSymbols.length > 1;
   const ltRow: PositionPanelRow | null =
     !supplyOnly && ltPct != null
@@ -550,7 +551,7 @@ export function useAaveV4SpokeCardSlots({
           tip: blended
             ? "Each collateral asset's collateral factor weighted by its dollar share, as the spoke reports them: the part of the collateral's value the health factor counts."
             : "The collateral factor the spoke reports for the collateral: the part of its value the health factor counts.",
-          value: <Prov info={BLENDED_LT_PROV}>{ltPct}%</Prov>,
+          value: <Prov info={BLENDED_LT_PROV}>{ltPct}</Prov>,
         }
       : null;
 
@@ -627,7 +628,6 @@ export function AaveV4SpokeCardSelector({
   selected,
   onSelect,
   externalActivity,
-  closedFactors,
   riskPremium,
   exports,
   pagePath,
@@ -650,8 +650,8 @@ export function AaveV4SpokeCardSelector({
         })
       }
       renderCard={(item, props) => {
-        // The page-scoped parts (the operator summary, the factors then, the
-        // premium, the exports, the foot) belong to the selected spoke only.
+        // The page-scoped parts (the operator summary, the premium, the
+        // exports, the foot) belong to the selected spoke only.
         const mine = item.name === selected;
         return (
           <div
@@ -666,7 +666,6 @@ export function AaveV4SpokeCardSelector({
               spoke={item}
               showInfo={(props.noHover && !props.isSelected) || props.staticCard}
               externalActivity={mine ? externalActivity : undefined}
-              closedFactors={mine ? closedFactors : undefined}
               riskPremium={mine ? riskPremium : undefined}
               exports={
                 mine ? exports : { none: "Only the selected spoke's card carries the exports.", standard: "S57" }

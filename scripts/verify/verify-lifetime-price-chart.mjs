@@ -45,7 +45,7 @@
 //     on the close day, and the price line draws no day after it (ruling 14);
 //   - at 390 a tap on a row selects it, raises the pane's sheet and moves the
 //     cursor to the event's day; Escape on the how-to-read leaves the sheet up.
-// On a Compound V3 account, whose rows keep a ⋮: at 390 it holds "View on chart",
+// On a Maple account, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
 // the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
 // on Liquity V2.
@@ -138,7 +138,7 @@
 import { chromium } from "playwright";
 import { BASE as HOST_BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { drawsPane, FLOWS, openPaneTab, PANE } from "./lib/event-pane.mjs";
+import { drawsPane, FLOWS, openPaneTab, PANE, settledDate } from "./lib/event-pane.mjs";
 
 const BASE = (process.env.BASE_URL ?? HOST_BASE).replace(/\/$/, "");
 /** Morpho's view (step 6): the card's LTV and LLTV, on the line under its
@@ -396,6 +396,7 @@ const PAGES = [
     id: "moonwell 0x33a7",
     noChanges: true,
     path: "/ethereum/moonwell/0x33a7ec1055edd4cc35ef289156c7a7a078043474",
+    creditShare: true,
     lwOnly: true,
     health: true,
     timeline: "/api/moonwell/timeline?wallet=0x33a7ec1055edd4cc35ef289156c7a7a078043474&limit=1000",
@@ -436,8 +437,6 @@ const PAGES = [
     id: "compound-v3 usdc 0x8279",
     noChanges: true,
     path: "/ethereum/compound-v3/usdc/0x8279b19fbd91a651d811d233c2de8562d6ed30a7",
-    // Its rows hold "View on chart" in their ⋮.
-    phoneMenu: true,
     lwOnly: true,
     health: true,
     healthView: COMET_HEALTH,
@@ -498,6 +497,7 @@ const PAGES = [
     id: "compound-v2 0x6217",
     changes: { day: 19430, name: "WBTC collateral factor", from: "70 %", to: "60 %", block: 16826903 },
     path: "/ethereum/compound-v2/0x6217c008da6ea46b6db500695287d77d03f79a42",
+    lineShare: true,
     lwOnly: true,
     health: true,
     timeline: "/api/compound-v2/timeline?wallet=0x6217c008da6ea46b6db500695287d77d03f79a42&limit=1000",
@@ -511,6 +511,7 @@ const PAGES = [
     id: "compound-v2 0xb074",
     changes: { day: 19948, name: "USDC collateral factor", from: "85.50 %", to: "84.50 %", block: 20519734 },
     path: "/ethereum/compound-v2/0xb07421eecdb730794b3a7e76e54e7683c3687d8b",
+    lineShare: true,
     lwOnly: true,
     health: true,
     timeline: "/api/compound-v2/timeline?wallet=0xb07421eecdb730794b3a7e76e54e7683c3687d8b&limit=1000",
@@ -1147,6 +1148,8 @@ const PAGES = [
   {
     id: "maple 0xc4ec",
     path: "/ethereum/maple/0xc4ec216635491a6d08cfe4537ed4dd767212d8c1",
+    // Its rows hold "View on chart" in their ⋮.
+    phoneMenu: true,
     lwOnly: true,
     family: { kind: "pool" },
     unit: "token",
@@ -1481,7 +1484,11 @@ async function checkHealth(page, tag, pg, listedAll) {
       ? `${tag}: ${opens} ${name}, on a close day with no debt`
       : `${tag}: ${opens} ${name}, its line at ${hv.inverse ? "100%" : "1"}`,
     heading.includes(hv.label) &&
-      (pg.endsClosed ? heading.includes("No health factor") : pane ? /^1(\.0+)?$/.test(line) : hv.line.test(heading)),
+      (pg.endsClosed
+        ? heading.includes("No health factor")
+        : pane
+          ? (hv.inverse ? /^100(\.0+)?%?$/ : /^1(\.0+)?$/).test(line)
+          : hv.line.test(heading)),
     pane ? `${heading}; line ${line || "none"}` : heading,
   );
   const u = new URL(`${BASE}${pg.path}`);
@@ -1517,7 +1524,10 @@ async function checkHealth(page, tag, pg, listedAll) {
     )
     .catch(() => "");
   const card = cardText.match(/\d+\.\d+/g)?.pop() ?? null;
-  if (pane && !pg.endsClosed) check(`${tag}: the overview states the health factor`, card != null, cardText || "none");
+  // An overview that states the line's share (`inverse`, `lineShare`) or the
+  // credit remaining (`creditShare`) has no health factor.
+  if (pane && !pg.endsClosed && !hv.inverse && !pg.lineShare && !pg.creditShare)
+    check(`${tag}: the overview states the health factor`, card != null, cardText || "none");
   // The chart prints four places under 1.1; a card that prints two (Moonwell)
   // agrees at its places.
   const places = card?.split(".")[1]?.length ?? 0;
@@ -1728,7 +1738,16 @@ async function checkRatio(page, tag, pg) {
       return "";
     };
     const lineCard = pane
-      ? await page.$eval("[data-first-view-eyeball]", (e) => e.textContent ?? "").catch(() => "")
+      ? await page
+          .$$eval(
+            "[data-first-view-eyeball], [data-reveal-tip] > .sr-only",
+            (es, fluid) =>
+              es
+                .map((e) => e.textContent ?? "")
+                .find((t) => (fluid ? /Past \S+% a liquidation can/ : /minimum, /).test(t)) ?? "",
+            !!r.fluid,
+          )
+          .catch(() => "")
       : r.lineTipRows
         ? await rowTip(r.lineTipRows)
         : r.lineFromHeadText
@@ -1749,7 +1768,7 @@ async function checkRatio(page, tag, pg) {
               })()
             : await page.$eval(`[data-panel-row="${r.lineRow}"] dd`, (d) => d.textContent ?? "").catch(() => "");
     const cardLine = pane
-      ? Number(lineCard.match(/minimum, (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
+      ? Number(lineCard.match(/(?:minimum,|Past) (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
       : r.linePattern
         ? Number(lineCard.match(r.linePattern)?.[1] ?? NaN)
         : pct(lineCard);
@@ -1985,6 +2004,25 @@ async function checkBand(page, tag, pg, width) {
   const u = new URL(`${BASE}${pg.path}`);
   const [, , , controller, user] = u.pathname.split("/");
   const picker = page.locator("button[data-price-picker]");
+  // Beside a pane the health and the bands are read once the reader asks, and
+  // the bands' edges at a day are the drawn runs': there is no tip.
+  const pane = await inPane(page);
+  if (pane) {
+    const ask = page.locator(`${PANE} [data-flow-level-toggle="ask"]`);
+    if ((await ask.count()) > 0) {
+      check(
+        `${tag}: no band is drawn until the reader asks`,
+        (await page.locator("[data-band-run]").count()) === 0 && /bands/i.test((await ask.textContent()) ?? ""),
+      );
+      await ask.click();
+    }
+    await page.waitForSelector(`${PANE} [data-flow-band-name]`, { timeout: 120000 }).catch(() => {});
+    check(
+      `${tag}: the chart's heading names the bands it draws`,
+      (await page.locator(`${PANE} [data-flow-band-name]`).count()) === 1 &&
+        (await page.locator(`${PANE} [data-flow-level-none]`).count()) === 0,
+    );
+  }
   await picker.click();
   await page.waitForSelector('[role="listbox"] [data-price-asset]', { timeout: 5000 }).catch(() => {});
   const listed = await page.$$eval("[data-price-asset]", (bs) => bs.map((b) => b.dataset.priceAsset));
@@ -1996,7 +2034,7 @@ async function checkBand(page, tag, pg, width) {
   );
   const sl = page.locator(PRICE_STRIP).first();
   const tip = () =>
-    page.$eval("[data-price-heading]", (h) => {
+    page.$eval(pane ? PANE : "[data-price-heading]", (h) => {
       const ro = h.querySelector("[data-price-readout]");
       const bv = h.querySelector("[data-band-readout]");
       return {
@@ -2016,7 +2054,9 @@ async function checkBand(page, tag, pg, width) {
   const at = async (key) => {
     await sl.focus();
     await page.keyboard.press(key);
-    await page.waitForTimeout(250);
+    // Beside a pane the cursor follows the list there.
+    if (pane) await settledDate(page);
+    else await page.waitForTimeout(250);
     return tip();
   };
   const pct = (t) =>
@@ -2029,17 +2069,32 @@ async function checkBand(page, tag, pg, width) {
   const toggle = page.locator("[data-flow-level-toggle]");
   if ((await toggle.getAttribute("aria-pressed").catch(() => null)) !== "true") await toggle.click().catch(() => {});
   await page.waitForTimeout(150);
+  if (pane) {
+    await picker.click();
+    await page.locator('[role="listbox"] [data-price-asset="Health"]').first().click();
+    await page.waitForTimeout(400);
+  }
   const end = await at("End");
-  const headTip = await page.$eval("[data-price-heading]", headingText).catch(() => "");
+  const headTip = await page
+    .$eval(pane ? `${PANE} [data-price-lines]` : "[data-price-heading]", headingText)
+    .catch(() => "");
+  const line0 = await page.$eval(`${PANE} [data-liq-readout]`, (e) => e.textContent?.trim() ?? "").catch(() => "");
+  // A closed life's last day has no loan, and no line there.
   check(
-    `${tag}: the chart opens on Health, its line "Liquidates below" at 0`,
-    /Health/.test(headTip) && /Liquidates below(, explain)?\s*0\.00%/.test(headTip),
+    `${tag}: ${pane ? "the health chart's" : "the chart opens on Health, its"} line "Liquidates below" at 0`,
+    /Health/.test(headTip) &&
+      (pane ? want.closed || /^0(\.0+)?%?$/.test(line0) : /Liquidates below(, explain)?\s*0\.00%/.test(headTip)),
     headTip,
   );
   const live = await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${controller}&user=${user}`)
     .then((r) => r.json())
     .catch(() => null);
-  const card = await page.$eval('[data-card-head="health"]', (h) => h.textContent ?? "").catch(() => null);
+  const card = await page
+    .$eval(
+      pane ? '[data-first-view-figure="Health"] > :last-child' : '[data-card-head="health"]',
+      (h) => h.textContent ?? "",
+    )
+    .catch(() => null);
   if (!want.closed) {
     check(
       `${tag}: today's health is the card's`,
@@ -2098,6 +2153,7 @@ async function checkBand(page, tag, pg, width) {
       `ends ${last?.to}, last event ${lastEventDay}`,
     );
   const lv = await at("End");
+  if (pane && last) Object.assign(lv, { hi: last.hi, lo: last.lo, bandBlock: "" });
   if (!want.closed) {
     const pUp = live?.pUp;
     const pDown = live?.pDown;
@@ -2106,7 +2162,12 @@ async function checkBand(page, tag, pg, width) {
       lv.bandBlock === "" && pUp > 0 && Math.abs(lv.hi - pUp) <= 1e-6 * pUp && Math.abs(lv.lo - pDown) <= 1e-6 * pDown,
       `chart ${lv.hi} → ${lv.lo} (block ${lv.bandBlock}), read ${pUp} → ${pDown}`,
     );
-    const bandsRow = await page.$eval('[data-panel-row="bands"] dd', (d) => d.textContent ?? "").catch(() => "");
+    const bandsRow = await page
+      .$eval(
+        pane ? '[data-first-view-figure="Bands"] > :last-child' : '[data-panel-row="bands"] dd',
+        (d) => d.textContent ?? "",
+      )
+      .catch(() => "");
     const f = (v) => formatLiquidationPrice(v).replace("$", "");
     check(
       `${tag}: today's band is the card's Bands`,
@@ -2121,28 +2182,29 @@ async function checkBand(page, tag, pg, width) {
     const half = 0.5 * 10 ** -(String(lv.text).match(/\.(\d+)/)?.[1].length ?? 0);
     const placeAt = (p) => (p < lv.lo ? "below" : p <= lv.hi ? "inside" : null);
     const places = new Set([placeAt(lv.price - half), placeAt(lv.price), placeAt(lv.price + half)]);
-    if (lv.place !== (want.place ?? null))
+    if (!pane && lv.place !== (want.place ?? null))
       console.log(
         `NOTE  ${tag}: today's price is ${lv.place ?? "above the band"}, not ${want.place ?? "above"} as picked`,
       );
-    check(
-      `${tag}: the tip's band words at today (${want.place ?? "above the band: none"})`,
-      places.has(lv.place) && (lv.place !== "inside" || /soft liquidation/.test(lv.placeText)),
-      `place ${lv.place} "${lv.placeText}", price ${lv.price}, band ${lv.hi} → ${lv.lo}`,
-    );
+    if (!pane)
+      check(
+        `${tag}: the tip's band words at today (${want.place ?? "above the band: none"})`,
+        places.has(lv.place) && (lv.place !== "inside" || /soft liquidation/.test(lv.placeText)),
+        `place ${lv.place} "${lv.placeText}", price ${lv.price}, band ${lv.hi} → ${lv.lo}`,
+      );
   }
   // The drawn rectangles against the scales' placing, at All, zoomed, panned.
   const drawnVsPlaced = () =>
-    page.evaluate(() => {
-      const box = document.querySelector("[data-flows-combined] [data-flow-lw-box]");
-      const hook = document.querySelector("[data-flows-combined] [data-flow-band-drawn]");
+    page.evaluate((flows) => {
+      const box = document.querySelector(`${flows} [data-flow-lw-box]`);
+      const hook = document.querySelector(`${flows} [data-flow-band-drawn]`);
       const drawn = (hook?.getAttribute("data-flow-band-drawn") ?? "")
         .split(",")
         .filter(Boolean)
         .map((t) => t.split(":").map(Number));
       const placed = box?.flowBandPlace ? box.flowBandPlace() : [];
       return { drawn, placed };
-    });
+    }, FLOWS);
   const agree = (d) => {
     if (d.drawn.length === 0) return false;
     return d.drawn.every(([day, x0, x1, yHi, yLo]) => {
@@ -2152,7 +2214,7 @@ async function checkBand(page, tag, pg, width) {
   };
   const sig = (d) => d.drawn.map((r) => r.join(":")).join(",");
   await page
-    .locator('[data-flows-combined] [data-flow-range="All"]')
+    .locator(`${FLOWS} [data-flow-range="All"]`)
     .first()
     .click()
     .catch(() => {});
@@ -2163,12 +2225,12 @@ async function checkBand(page, tag, pg, width) {
     agree(all),
     `${all.drawn.length} drawn`,
   );
-  const ranges = await page.$$eval("[data-flows-combined] [data-flow-range]", (bs) =>
+  const ranges = await page.$$eval(`${FLOWS} [data-flow-range]`, (bs) =>
     bs.map((b) => b.getAttribute("data-flow-range")),
   );
   const zoom = ranges.find((r) => r !== "All");
   if (zoom) {
-    await page.locator(`[data-flows-combined] [data-flow-range="${zoom}"]`).first().click();
+    await page.locator(`${FLOWS} [data-flow-range="${zoom}"]`).first().click();
     await page.waitForTimeout(900);
     const z = await drawnVsPlaced();
     check(
@@ -2177,7 +2239,7 @@ async function checkBand(page, tag, pg, width) {
       `${z.drawn.length} drawn`,
     );
     if (width >= 640) {
-      const box = page.locator("[data-flows-combined] [data-flow-lw-box]").first();
+      const box = page.locator(`${FLOWS} [data-flow-lw-box]`).first();
       await box.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 160));
       await page.waitForTimeout(300);
       const b = await box.boundingBox();
@@ -2194,7 +2256,7 @@ async function checkBand(page, tag, pg, width) {
         `${pz.drawn.length} drawn`,
       );
     }
-    await page.locator('[data-flows-combined] [data-flow-range="All"]').first().click();
+    await page.locator(`${FLOWS} [data-flow-range="All"]`).first().click();
     await page.waitForTimeout(600);
   }
   const help = await howToRead(page);
@@ -2632,8 +2694,8 @@ async function checkNoChanges(page, tag) {
 }
 
 /** Liquity V1 (ui-jobs 328 step 5): Liquity V2's view, the ETH price with the
- *  Trove's level at 110 %. On an open Trove today's level is the card's
- *  "Liquidates at"; on a liquidated life the level ends on the liquidation's
+ *  Trove's level at 110 %. On an open Trove today's level is the
+ *  overview's "Liquidates at"; on a liquidated life the level ends on the liquidation's
  *  day; every level day is debt × 1.1 ÷ coll of a row, so it lies under the
  *  price where the Trove stood above 110 %; the how-to-read names Recovery
  *  Mode as not drawn. */
@@ -2646,11 +2708,12 @@ async function checkV1Level(page, tag, pg) {
   await sl.focus();
   await page.keyboard.press("End");
   await page.waitForTimeout(250);
-  const end = await page.$eval("[data-price-heading]", (h) => {
-    const lv = h.querySelector("[data-liq-readout]");
+  check(`${tag}: End takes the cursor to the last day`, await atLastStop(page, sl));
+  const end = await page.$eval(PANE, (p) => {
+    const lv = p.querySelector("[data-pane-charts] [data-liq-readout]");
     return {
       line: lv ? Number(lv.getAttribute("data-liq-value")) : null,
-      asset: h.querySelector("[data-price-asset]")?.getAttribute("data-price-asset"),
+      asset: p.querySelector("[data-price-lines] [data-price-asset]")?.getAttribute("data-price-asset"),
     };
   });
   check(`${tag}: the price is ETH's`, end.asset === "ETH", end.asset);
@@ -2659,13 +2722,18 @@ async function checkV1Level(page, tag, pg) {
   );
   check(`${tag}: the level is drawn`, days.length > 0, `${days.length} days`);
   if (pg.v1 === "open") {
-    const card = await page.$eval('[data-panel-row="liquidates-at"] dd', (d) => d.textContent ?? "").catch(() => "");
-    const m = card.replace(/,/g, "").match(/\$(\d+(?:\.\d+)?)(K?)/);
-    const cardV = m ? Number(m[1]) * (m[2] ? 1000 : 1) : NaN;
+    const card = await page
+      .locator('[data-first-view-figure="Liquidates at"]')
+      .evaluateAll((els) => els[0]?.lastElementChild?.textContent ?? "");
+    const m = card.replace(/,/g, "").match(/\$(\d+(?:\.(\d+))?)(K?)/);
+    const k = m?.[3] ? 1000 : 1;
+    const cardV = m ? Number(m[1]) * k : NaN;
+    // Half the figure's last printed place.
+    const tol = m ? (0.5 * k) / 10 ** (m[2]?.length ?? 0) + 1e-9 : 0;
     check(
-      `${tag}: today's level is the card's "Liquidates at"`,
-      end.line != null && Math.abs(end.line - cardV) <= (m?.[2] ? 50 : 0.006),
-      `chart ${end.line}, card ${card}`,
+      `${tag}: today's level is the overview's "Liquidates at"`,
+      end.line != null && Math.abs(end.line - cardV) <= tol,
+      `chart ${end.line}, overview ${card}`,
     );
   } else {
     // The liquidation's day, from the listing's last activity of the life.
@@ -3014,6 +3082,10 @@ const fmtNative = (v, unit) =>
  *  moved it); today's is the card's; the how-to-read names the source. */
 async function checkFamilyLine(page, tag, pg) {
   const kind = pg.family.kind;
+  // Beside a pane the figures stand by the chart, the cursor follows the list
+  // and a step is a row, so a day can take several.
+  const pane = await inPane(page);
+  const settle = (ms) => (pane ? settledDate(page) : page.waitForTimeout(ms));
   const KEY = {
     vault: /^vault:0x[0-9a-f]+:share-price$/,
     pool: /^maple:.+:pool-rate$/,
@@ -3032,9 +3104,9 @@ async function checkFamilyLine(page, tag, pg) {
   const sl = page.locator(PRICE_STRIP).first();
   await sl.focus();
   await page.keyboard.press("End");
-  await page.waitForTimeout(300);
+  await settle(300);
   const readout = () =>
-    page.$eval("[data-price-heading]", (h) => {
+    page.$eval(pane ? PANE : "[data-price-heading]", (h) => {
       const r = h.querySelector("[data-price-readout]");
       return {
         text: r?.textContent ?? "",
@@ -3101,13 +3173,16 @@ async function checkFamilyLine(page, tag, pg) {
   // Back over the days with events: each figure rests on a block.
   const PREV = 'button[aria-label="Previous event"]';
   const steps = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < (pane ? 24 : 12); i++) {
     const prev = page.locator(PREV).first();
     if ((await prev.count()) === 0 || (await prev.isDisabled())) break;
     await prev.click();
-    await page.waitForTimeout(250);
+    await settle(250);
     const r = await readout();
-    if (steps.length && steps[steps.length - 1].day === r.day) break;
+    if (steps.length && steps[steps.length - 1].day === r.day) {
+      if (pane) continue;
+      break;
+    }
     steps.push(r);
   }
   const bad = steps.filter((r) => r.none || r.carried || !/^\d+$/.test(r.block));
@@ -4431,8 +4506,16 @@ async function checkLwWheel(page, tag) {
   await page.waitForTimeout(600);
   const box = page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-box]").first();
   // The chart in the viewport's upper half, so the page has room to scroll.
+  // In a pane it stands where the page docks: scrolled further down a short
+  // list, the strip covers its top.
   const place = async () => {
-    await box.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 160));
+    await box.evaluate((el) => {
+      const dock = el.closest("[data-event-pane]") && document.querySelector("[data-pane-dock]");
+      window.scrollTo(
+        0,
+        window.scrollY + (dock ? dock.getBoundingClientRect().top : el.getBoundingClientRect().top - 160),
+      );
+    });
     await page.waitForTimeout(300);
     // Beside a pane the docked strip covers the chart's top at the foot of a
     // short list: back up until the point the pointer takes is the chart's.
@@ -4609,12 +4692,14 @@ const paneRow = (page) =>
  *  the row below; a press on the chart moves the cursor, freezing nothing. */
 async function checkPaneSteps(page, tag, touch) {
   const settled = async () => {
-    // The list glides to the row: read once two reads agree.
+    // The list glides to the row, and a busy machine leaves gaps of over
+    // 200 ms between its frames: read once the page has stood still for 600 ms.
     let last = "";
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0, same = 0; i < 40 && same < 3; i++) {
       await page.waitForTimeout(200);
-      const now = JSON.stringify([await lwState(page), await paneRow(page)]);
-      if (now === last) break;
+      const y = await page.evaluate(() => Math.round(window.scrollY));
+      const now = JSON.stringify([await lwState(page), await paneRow(page), y]);
+      same = now === last ? same + 1 : 0;
       last = now;
     }
     return { ...(await lwState(page)), row: await paneRow(page), y: await page.evaluate(() => window.scrollY) };
@@ -4839,7 +4924,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     const asks = !!pg.health && (await inPane(page));
     if (pg.health && !asks) await waitForHealth(page, healthView(pg).label);
     if (pg.ratio) await waitForHealth(page, pg.ratio.label);
-    if (pg.band) await waitForHealth(page, "Health");
+    if (pg.band && !(await inPane(page))) await waitForHealth(page, "Health");
     // The protocol activity panel lands with its own read; beside a pane it
     // is read once its tab is chosen (checkPace).
     if (pg.pace && !(await inPane(page)))

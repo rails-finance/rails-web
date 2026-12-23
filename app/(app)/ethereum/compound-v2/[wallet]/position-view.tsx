@@ -1,27 +1,24 @@
 "use client";
 
-// Compound V2 position detail — reference depth, chain-state-first, the
-// 3-section anatomy (card → economics → timeline). Every value is chain-direct
-// or chain-derived: position state + timeline replayed from the captured
-// cToken events, and the risk surfaces (runway, borrow capacity, market rates,
-// the position narration) read live from the protocol's own contracts via
-// /api/chain/compound-v2/position — per-market balances + borrowBalanceStored,
-// the Comptroller's oracle prices and collateral factors, and the
-// Comptroller's OWN getAccountLiquidity verdict. The tuple (liquidity,
-// shortfall) is the chain fact; the HF-style ratio beside it is an
-// explicitly-labeled replica.
-//
-// Compound V2 cross-collateralises its twenty markets through one Comptroller,
-// so ONE chain fetch covers the whole account. It rides its own effect + state
-// so the first paint (card + timeline from the index) never waits on
-// RPC round-trips; the risk surfaces stream in when the read lands, a
-// chainStale response simply leaves them unrendered, and the debt rows upgrade
-// from the last event's emitted accountBorrows to the live borrowBalanceStored
-// (each row's `live` flag carries the basis into the provenance).
+// Compound V2 position detail: one account across the Comptroller's markets.
+// Every value is chain-direct or chain-derived: position state and timeline
+// replayed from the captured cToken events, and the risk figures (the share of
+// the liquidation line, the account liquidity, the rates, the notice) read live
+// from the protocol's own contracts via /api/chain/compound-v2/position:
+// per-market balances and borrowBalanceStored, the Comptroller's oracle prices
+// and collateral factors, and its getAccountLiquidity verdict. The tuple
+// (liquidity, shortfall) is the chain fact; the ratio beside it is a labelled
+// replica. One read covers the account's twenty markets, off the critical path:
+// the overview and the timeline draw from the index first, and the debts
+// upgrade from the last event's emitted accountBorrows to the live
+// borrowBalanceStored where it lands (each row's `live` flag carries the basis
+// into the receipts). The page's parts are drawn by
+// components/protocol/compound-v2/position-page.tsx.
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
@@ -42,49 +39,44 @@ import {
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { compoundV2Explorer } from "@/lib/compound-v2/explorer";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { COMPOUND_V2_FOLDER_REGISTER, COMPOUND_V2_LIQUIDATION_RUNS } from "@/lib/compound-v2/timeline-runs";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
-import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { CompoundV2EventCard } from "@/components/protocol/compound-v2/compound-v2-event-card";
 import {
-  CompoundV2PositionCard,
   viewFromSummary,
   type CompoundV2PositionView,
 } from "@/components/protocol/compound-v2/compound-v2-position-card";
+import { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";
 import {
-  CompoundV2PositionExplanation,
-  CompoundV2ClosedPositionExplanation,
-} from "@/components/protocol/compound-v2/compound-v2-position-explanation";
+  CompoundV2FirstView,
+  CompoundV2HeadingMenuRows,
+} from "@/components/protocol/compound-v2/compound-v2-first-view";
+import { CompoundV2PositionPage } from "@/components/protocol/compound-v2/position-page";
+import { DetailMenu } from "@/components/shared/position-card";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { shortAddr } from "@/lib/shared/format-event";
+import type { CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
-import { CompoundV2FlowsNote, compoundV2FlowsContent } from "@/components/protocol/compound-v2/compound-v2-flows-note";
-import { useCompoundV2Flows } from "@/hooks/useCompoundV2Flows";
+import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { compoundV2PriceProv } from "@/lib/compound-v2/event-provenance";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { externalActor, summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
+import { externalActor } from "@/lib/shared/external-actor";
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
-// check:prov reads this (ui-jobs 874).
+// check:prov reads this.
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, CompoundV2PositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside the overview, the pane and the timeline's cards, which hold the receipts scopes";
 
 interface CompoundV2PositionViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
@@ -106,6 +98,11 @@ interface CompoundV2PositionViewProps {
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
   initialPositionsFailed?: boolean;
+  /** A page fixture's live account read (`?fixture=`), in place of the
+   *  client's; null where the fixture has none. */
+  fixtureChain?: CompoundV2ChainResponse | null;
+  /** The same fixture's oracle prices. */
+  fixturePrices?: CompoundV2FixturePrices;
 }
 
 export default function CompoundV2PositionView({
@@ -116,6 +113,8 @@ export default function CompoundV2PositionView({
   initialOpening,
   initialGrouped,
   initialPositionsFailed = false,
+  fixtureChain,
+  fixturePrices,
 }: CompoundV2PositionViewProps) {
   // Seeded by leg. The timeline is keyed on its events; the row on the
   // timeline too, since an account Compound V2 has never seen is a real answer
@@ -125,8 +124,8 @@ export default function CompoundV2PositionView({
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   // The card slot while the positions leg alone is read or failed.
   const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; no position card, no flows panel.
+  // The event route draws the heading and the event's card in page mode with
+  // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<CompoundV2PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
@@ -154,11 +153,12 @@ export default function CompoundV2PositionView({
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<CompoundV2ChainResponse | null>(null);
+  const [chain, setChain] = useState<CompoundV2ChainResponse | null>(fixtureChain ?? null);
+  // A page fixture's read stands in for the live one, answered.
+  const fixtured = fixtureChain !== undefined;
+  const [chainSettled, setChainSettled] = useState(fixtured);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // Standing display framing (risk view) — a global preference, so the
-  // reader's choice on one position carries to the next.
 
   // Mount. Each leg the server did not seed is read on its own, so one
   // failing does not drop the other; a seeded view leaves this alone. A retry
@@ -244,24 +244,20 @@ export default function CompoundV2PositionView({
     return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
   }, [cutoffBlock, opening, openingFailed]);
 
-  // The live per-account read (Comptroller verdict / balances / rates) — off
-  // the critical path; a failure returns chainStale and the risk surfaces
-  // simply stay unrendered.
+  // The live per-account read (Comptroller verdict / balances / rates), off
+  // the critical path (lib/shared/live-read.ts): its wait ends on an answer,
+  // on a stale one and on a throw, and the figures it feeds then draw a dash
+  // while the index-derived layer still renders.
   useEffect(() => {
-    if (!wallet) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchCompoundV2ChainPosition({ wallet });
-        if (!cancelled && !data.chainStale) setChain(data);
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [wallet]);
+    if (!wallet || fixtured) return;
+    setChain(null);
+    setChainSettled(false);
+    return startLiveRead(() => fetchCompoundV2ChainPosition({ wallet }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
+  }, [wallet, fixtured]);
+  const live: CompoundV2LiveRead = chain ?? (chainSettled ? "failed" : null);
 
   // Upgrade the debt rows to the live borrowBalanceStored when the chain read
   // landed — the `live` flag routes each row (and the interest split) onto the
@@ -297,17 +293,6 @@ export default function CompoundV2PositionView({
     () => (servedRows ? servedRows.flatMap((row) => (row.kind === "folder" ? [row.folder] : [])) : null),
     [servedRows],
   );
-  /** The oldest member any folder stands for, so a page whose oldest row is a
-   *  folder still dates the position from inside it. */
-  const oldestFolderAt = useMemo(
-    () =>
-      servedFolders?.reduce<number | undefined>(
-        (min, f) => (min == null || f.firstAt < min ? f.firstAt : min),
-        undefined,
-      ),
-    [servedFolders],
-  );
-
   // ── ONE SEGMENT OF TIME, navigated by month ─────────────────────────────
   // Decision 0019, amendments 2026-09-24 and 2026-09-25: a month the loaded
   // rows do not hold is read from the index as its segment
@@ -357,60 +342,6 @@ export default function CompoundV2PositionView({
     };
   }, [wallet]);
 
-  // Who executed this account's events — the SAME externalActor() verdict each
-  // event card renders on its spine, reduced over the whole history so the
-  // Explanation can state it once. Derived from the events already on the page;
-  // no new field on the position response. V2's party param is the event's own
-  // emitted payer/counterparty (`caller`).
-  //
-  // Liquidations and the seize legs are excluded, exactly as the card excludes
-  // them from the external glyph: those carry their own critical treatment and
-  // name a LIQUIDATOR — a different party from the third-party actor this
-  // counts, on a different kind of event.
-  const externalActivity = useMemo(
-    () =>
-      summariseExternalActors(
-        v2Events
-          .filter(
-            (e) =>
-              e.context.data.eventType !== "liquidation" &&
-              e.context.data.eventType !== "seize_out" &&
-              e.context.data.eventType !== "seize_burn" &&
-              e.context.data.eventType !== "seize_in",
-          )
-          .map((e) => ({ txFrom: e.context.data.txFrom, poolCaller: e.context.data.caller, wallet: e.wallet })),
-      ),
-    [v2Events],
-  );
-
-  // On a windowed page the opening balance's own split is added: rails-server
-  // reconstructs the same verdict from the base tables with the same
-  // exclusions, so both halves judge on the same fact and never count one
-  // event twice. The opening total subtracts the excluded actions (the
-  // liquidation row and the three seize legs) from the summarised count, so
-  // the proportion divides the same quantity the loaded half counts.
-  //
-  // The folders add theirs the same way: rails-server judges a member with the
-  // same exclusions, and their excluded members leave the total as the
-  // opening's do.
-  const externalActivityWithOpening = useMemo(() => {
-    const excluded = new Set(["liquidation", "seize_out", "seize_in", "seize_burn"]);
-    const withOpening = opening
-      ? withOpeningActors(
-          externalActivity,
-          opening.actors,
-          opening.totalEvents - opening.byAction.reduce((n, b) => n + (excluded.has(b.key) ? b.count : 0), 0),
-        )
-      : externalActivity;
-    if (!servedFolders || servedFolders.length === 0) return withOpening;
-    const merged = withFolderActors(withOpening, servedFolders);
-    const folderExcluded = servedFolders.reduce(
-      (n, f) => n + f.counts.reduce((m, c) => m + (excluded.has(c.key) ? c.count : 0), 0),
-      0,
-    );
-    return { ...merged, total: merged.total - folderExcluded };
-  }, [externalActivity, opening, servedFolders]);
-
   // Stat captions (accrued interest, borrow rate) — the event stream feeds the
   // interest splits; the rates ride the listing row's per-market chain read.
   // A card's liquidation stories and a closed card's peaks need every row on
@@ -421,8 +352,9 @@ export default function CompoundV2PositionView({
   // (lib/shared/ctoken-flows.ts): the page's rows where they are all of it,
   // else the flat history read once (the CSV's read); a read the row ceiling
   // cut short is a failed read.
-  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
-  const [flowChartsShown, setFlowChartsShown] = useState(false);
+  // The health view's reads wait until the reader asks for the liquidation
+  // prices (lib/shared/health-read-gate.ts).
+  const [levelsAsked, setLevelsAsked] = useState(false);
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchAllHistory,
@@ -430,11 +362,17 @@ export default function CompoundV2PositionView({
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,
-    chartsShown: flowChartsShown,
+    chartsShown: levelsAsked,
+    fixturePrices,
   });
-  const ledgerData = useMemo(
-    () => ({ states: flows.states, brand: "Compound", pricesAt: flows.prices }),
-    [flows.states, flows.prices],
+  // The reads are in once the replay carries their view, or says they gave none.
+  const levelsSettled =
+    levelsAsked &&
+    flows.read !== "reading" &&
+    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
+  const levels = useMemo(
+    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
+    [levelsAsked, levelsSettled],
   );
 
   // What each liquidation did, and a closed card's peaks as each row's balance
@@ -542,138 +480,101 @@ export default function CompoundV2PositionView({
       })
     : null;
 
-  return (
-    <FlowFocusContext.Provider value={flows.focus}>
-      <CTokenLedgerContext.Provider value={ledgerData}>
-        <div className="py-8 space-y-6">
-          <DetailTopRow
-            closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-            session="compound-v2"
-            wallet={wallet}
-            owner={{ wallet }}
-            assets={stripAssets}
-            closed={liveView != null && liveView.status !== "open"}
-            // The card's ⋮ carries the menu; an event page draws no Tools.
-            tools={false}
-          />
+  const noun = POSITION_NOUN["compound-v2"];
+  const named = { noun, id: wallet };
+  const identityText = () => positionTitle("Compound V2", named);
+  const name = positionName(named).text;
+  const closed = liveView ? liveView.status !== "open" : undefined;
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="compound-v2"
+      wallet={wallet}
+      owner={{ wallet }}
+      assets={stripAssets}
+      closed={closed ?? false}
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  // A page with no position to draw: its heading over what the reads said.
+  const bare = (body: ReactNode) => (
+    <div className="space-y-6 py-8">
+      {topRow}
+      {body}
+    </div>
+  );
 
-          {loading ? (
-            <DetailBodySkeleton />
-          ) : (
-            <>
-              {!onEventPage && !(liveView && cardView) && (
-                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-              )}
-              {!onEventPage && liveView && cardView && (
-                <CompoundV2PositionCard
-                  // A closed card's peak value per side reads the panel's timeline.
-                  flows={{ read: flows.read, timeline: flows.timeline }}
-                  v={cardView}
-                  surface="detail"
-                  captions={captions ?? undefined}
-                  // The risk headline and the panel's line rows come from the live
-                  // Comptroller read, inside the card's receipts scope.
-                  chain={chain}
-                  exports={exports ?? undefined}
-                  // The Explanation is now pure layman prose about those same face
-                  // figures — no secondary figure-strips. The borrow-capacity strip
-                  // is absorbed into the risk slot above; the market rates live on
-                  // the market view (where pool-wide rate context belongs). A
-                  // terminal account narrates from the index alone (peaks, closure,
-                  // liquidation record) — it has no live state to read, so the
-                  // closed mood never waits on the chain lane.
-                  explanation={
-                    liveView.status !== "open" ? (
-                      <CompoundV2ClosedPositionExplanation v={cardView} />
-                    ) : (
-                      // Passed before the chain read lands (the Fluid treatment):
-                      // the pane, and the copy-view link at its foot, mount with
-                      // the card rather than with the read.
-                      <CompoundV2PositionExplanation
-                        chain={chain}
-                        liquidationCount={liveView.liquidationCount}
-                        captions={captions}
-                        externalActivity={externalActivityWithOpening}
-                      />
-                    )
-                  }
-                />
-              )}
-              {/* Lifetime flows: the bars and the line over the account's replay
-            (lib/shared/ctoken-flows.ts), in place of the tower (TO-DO-ui-jobs
-            206). */}
-              {!onEventPage && liveView && (
-                <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
-                  <LifetimeFlowsPanel
-                    againstHolding={{
-                      off: "No against-holding line is stated for this position yet.",
-                      standard: "S86",
-                    }}
-                    scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                    read={flows.read}
-                    explanation={
-                      <div className="space-y-2 text-sm text-rb-500">
-                        <CompoundV2FlowsNote facts={flows.facts} />
-                      </div>
-                    }
-                    learnMore={compoundV2FlowsContent()}
-                  />
-                </FlowsChartsShownContext.Provider>
-              )}
-              <ChainTruthTimeline
-                liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
-                // The queued export (rails-ops decision 0029) has no row cap: the
-                // card offers the CSV whenever the total is known.
-                csvExportCeiling={null}
-                // Matches `CompoundV2EventCard`'s own `persistKey={`compound-v2:${event.id}`}` —
-                // lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="compound-v2"
-                eventPage={(slot) => compoundV2Explorer.eventPage({ ...slot, wallet })}
-                closed={liveView ? liveView.status !== "open" : undefined}
-                tl={tl}
-                runs={COMPOUND_V2_LIQUIDATION_RUNS}
-                folderRegister={COMPOUND_V2_FOLDER_REGISTER}
-                readFolderMembers={readFolderMembers}
-                segments={segments}
-                // Tenure-first header: when the account started, how long it has
-                // run, how fresh the latest activity is.
-                toolbarLeading={
-                  liveView ? (
-                    <TimelineActivityHeader
-                      events={v2Events}
-                      folders={servedFolders}
-                      closed={liveView.status !== "open"}
-                      // When the account actually opened, not when the window does.
-                      firstAt={opening?.firstTimestamp ?? oldestFolderAt}
-                      tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                    />
-                  ) : undefined
-                }
-                renderCard={(event, meta) =>
-                  isCompoundV2Event(event) ? (
-                    <CompoundV2EventCard
-                      event={event}
-                      eventNumber={meta.eventNumber}
-                      isLast={meta.isLast}
-                      siblings={siblingsByTx.get(event.txHash) ?? [event]}
-                    />
-                  ) : null
-                }
-              />
-              {/* Ambient oracle-price pill, fixed bottom-right. */}
-              <ProvInspectorLayer />
-            </>
-          )}
+  if (loading) return bare(<DetailBodySkeleton />);
+  // The timeline stands under the overview, or under the position's slot while
+  // the positions leg is read or failed; the "has no position" line is for a
+  // positions read that answered with no row beside an empty timeline.
+  if (!liveView && positionsLeg === "ready" && events.length === 0)
+    return bare(
+      tailFailed ? (
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+      ) : (
+        <div className="py-12 text-center">
+          <p className="mb-3 text-lg text-foreground">
+            <span className="font-mono">{shortAddr(wallet)}</span> has no Compound V2 position
+          </p>
+          <p className="text-sm text-rb-500">
+            <Link href="/ethereum/compound-v2" className={FOOT_LINK}>
+              Browse Compound V2 positions
+            </Link>
+          </p>
         </div>
-      </CTokenLedgerContext.Provider>
-    </FlowFocusContext.Provider>
+      ),
+    );
+  return (
+    <CompoundV2PositionPage
+      wallet={wallet}
+      heading={topRow}
+      overview={
+        cardView ? (
+          <CompoundV2FirstView
+            v={cardView}
+            live={live}
+            captions={captions ?? undefined}
+            flows={flows}
+            priceAssets={stripAssets}
+            menu={
+              <DetailMenu
+                pill={{ noun }}
+                menu={{
+                  leading: () => (
+                    <CompoundV2HeadingMenuRows
+                      v={cardView}
+                      flows={flows}
+                      noun={noun}
+                      wallet={wallet}
+                      pagePath={`/ethereum/compound-v2/${wallet}`}
+                      identityText={identityText}
+                      name={name}
+                    />
+                  ),
+                  exports: exports ?? undefined,
+                }}
+                identityText={identityText}
+                name={name}
+              />
+            }
+          />
+        ) : (
+          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+        )
+      }
+      accountNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
+      onEventPage={onEventPage}
+      siblings={siblingsByTx}
+      read={liveView != null}
+      flows={flows}
+      levels={levels}
+      tl={tl}
+      closed={closed}
+      segments={segments}
+      readFolderMembers={readFolderMembers}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+    />
   );
 }

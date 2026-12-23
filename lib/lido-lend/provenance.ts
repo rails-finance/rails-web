@@ -227,6 +227,23 @@ export const controllerStateProv = (
   scaling: raw ? scaling(raw) : undefined,
 });
 
+/** The market's LLTV: one of its MarketParams, fixed at creation because the
+ *  market id is their hash, as on Morpho Blue, which the core forks. */
+export const marketLltvProv = (m: LidoLendMarket): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  verify: recompute(
+    `To check: call idToMarketParams(${m.id.slice(0, 10)}…) on the core, or hash the market's params and compare the id.`,
+  ),
+  summary: `LLTV, ${Math.round(m.lltv * 100)}%. The LTV past which the position can be liquidated. One of the market's params, set when the market was created; the market id is their hash, so it cannot change.`,
+  contract: CORE,
+  via: "idToMarketParams(id).lltv",
+  inputs: [
+    { label: "market", value: m.id, kind: "chain", note: "Lido Lend market id" },
+    { label: "lltv", value: m.lltvRaw, kind: "chain", pclass: "state", note: "as the core stores it, 1e18 scale" },
+  ],
+});
+
 /** Settlement on: fixed at the market's creation (the core's EnableSettlement). */
 export const settlementProv = (m: LidoLendMarket): Provenance => ({
   kind: "chain",
@@ -292,28 +309,6 @@ export const vaultValueProv = (
       : []),
     ...coordsInputs(c),
   ],
-});
-
-/** What a depositor put into the vault and took out, from its Deposit,
- *  Withdraw and fallback-exit logs, and what it earned. */
-export const vaultLedgerProv = (
-  what: "Deposited" | "Earned",
-  m: LidoLendMarket,
-  c: LidoLendCoords,
-  raw: string,
-): Provenance => ({
-  kind: what === "Earned" ? "derived" : "chain-derived",
-  pclass: "indexed",
-  verify: recompute(`To check: add the assets of the account's ${m.vault.name} Deposit and Withdraw logs.`),
-  summary:
-    what === "Deposited"
-      ? `${m.loan.symbol} deposited into the vault. The sum of the assets on the account's ${m.vault.name} Deposit logs.`
-      : `${m.loan.symbol} earned in the vault. What the shares are worth now, plus what was taken out (Withdraw logs' assets and the debt a fallback exit cancelled), less what was deposited.`,
-  contract: { name: m.vault.name, address: m.vault.address },
-  via: `${VIA} · vault Deposit, Withdraw and fallback-exit logs`,
-  ...(what === "Earned" ? { formula: "worth now + taken out − deposited" } : {}),
-  inputs: coordsInputs(c),
-  ...(what === "Deposited" ? { scaling: { raw, places: m.loan.decimals, why: "WETH carries 18 decimals" } } : {}),
 });
 
 /** Accounts banned in the market: those whose last GuardianSignals

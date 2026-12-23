@@ -25,6 +25,7 @@ import { Prov, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
 import { formatUsdValue } from "@/lib/utils/format";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type {
   FirstViewAssetsPart,
   FirstViewFigure,
@@ -33,7 +34,9 @@ import type {
   FirstViewHeadline,
   FirstViewHistory,
   FirstViewSlots,
+  FirstViewTipFigure,
 } from "@/components/shared/first-view/slots";
+import { unavailableWords } from "@/components/shared/position-card-panel";
 import { historySentences } from "@/components/shared/first-view/history";
 import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 
@@ -41,26 +44,63 @@ import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 const PROV_EXEMPT =
   "the shared first view's shell (ui-jobs 1033): it draws each family's values as given, and a value's receipt rides in its node";
 
+/** The tip's figures under its words, each with its receipt: the bubble
+ *  holds them, so a press on one opens its receipt (reveal-tip.tsx). */
+function TipFigures({ figures }: { figures: FirstViewTipFigure[] }) {
+  return (
+    <span className="mt-2 grid grid-cols-[auto_auto] justify-start gap-x-4 gap-y-1" data-first-view-tip-figures="">
+      {figures.map((f) => (
+        <Fragment key={f.label}>
+          <span className="text-rb-500">{f.label}</span>
+          <span className="font-semibold tabular-nums">
+            {f.info ? (
+              <Prov info={f.info} {...(f.echo ? { echo: true } : {})}>
+                {f.value}
+              </Prov>
+            ) : (
+              f.value
+            )}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 /** A value or heading that explains itself: a press opens the tip. With no
- *  tip, the words alone. */
+ *  tip, the words alone. `figures` lists the figures the tip names under its
+ *  words, read out with them. */
 export function Tipped({
   tip,
+  figures,
   label,
   children,
   className,
 }: {
   tip?: string;
+  figures?: FirstViewTipFigure[];
   label: string;
   children: ReactNode;
   className?: string;
 }) {
   if (!tip) return <>{children}</>;
+  const listed = figures?.length ? figures : null;
   return (
     <RevealTip
-      tip={tip}
-      label={`${label}. ${tip}`}
+      tip={
+        listed ? (
+          <span className="block">
+            {tip}
+            <TipFigures figures={listed} />
+          </span>
+        ) : (
+          tip
+        )
+      }
+      label={`${label}. ${tip}${listed ? listed.map((f) => ` ${f.label} ${f.value}.`).join("") : ""}`}
       wrap
       focusable
+      interactive={listed != null}
       className={`rounded-sm focus-ring ${className ?? ""}`}
     >
       <span className="cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline">
@@ -73,17 +113,25 @@ export function Tipped({
 /** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
  *  scale, the first the whole track, and a mark on the second's row. */
 function Glance({ glance }: { glance: FirstViewGlance }) {
-  const { share, mark } = glance;
+  const { share, mark, pending, unavailable } = glance;
+  const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (
-    <div data-first-view-eyeball="">
+    <div data-first-view-eyeball="" data-anatomy="Z1.2">
       <div className="text-sm text-rb-500">
-        <Tipped tip={glance.tip} label={glance.label}>
+        <Tipped tip={glance.tip} figures={glance.tipFigures} label={glance.label}>
           {glance.label}
         </Tipped>
       </div>
-      <div className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`} aria-hidden>
-        <div className="h-3 rounded-sm bg-blue-500" style={{ opacity: share == null ? 0.3 : 1 }} />
-        <div className="relative h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60">
+      <div
+        className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`}
+        aria-hidden
+        {...(pending ? { "data-first-view-pending": "" } : {})}
+      >
+        <div className={share != null ? "h-3 rounded-sm bg-blue-500" : track} data-glance-track="">
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
+        </div>
+        <div className={`relative ${track}`} data-glance-track="">
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
           {share != null && (
             <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
           )}
@@ -96,6 +144,11 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
           )}
         </div>
       </div>
+      {unavailable && !pending && (
+        <div className="mt-1.5 text-sm text-rb-500" data-first-view-eyeball-unavailable="">
+          {unavailableWords(unavailable)}
+        </div>
+      )}
     </div>
   );
 }
@@ -112,7 +165,7 @@ function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
   return (
     <div data-first-view-outcome={o.tone}>
       <div className="text-sm text-rb-500">
-        <Tipped tip={o.tip} label={o.label}>
+        <Tipped tip={o.tip} figures={o.tipFigures} label={o.label}>
           {o.label}
         </Tipped>
       </div>
@@ -132,7 +185,11 @@ function Headline({
   headline: FirstViewHeadline;
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
-  const amount = (
+  const amount = h.pending ? (
+    <span className="flex h-9 items-center sm:h-10" data-first-view-pending="">
+      <SkeletonBar width={96} figure />
+    </span>
+  ) : (
     <span className="flex flex-col items-start">
       <span className="flex items-center gap-2.5">
         <span
@@ -150,7 +207,7 @@ function Headline({
   return (
     <div className="min-w-0" data-first-view-headline={h.hook}>
       <div className="text-sm text-rb-500">
-        <Tipped tip={h.tip} label={h.label}>
+        <Tipped tip={h.tip} figures={h.tipFigures} label={h.label}>
           {h.label}
         </Tipped>
       </div>
@@ -172,7 +229,7 @@ function Headline({
           ]
             .filter(Boolean)
             .join(", ")}
-          className={`-mx-1.5 mt-0.5 flex cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-0.5 text-left transition-colors hover:bg-rb-200/70 focus-ring dark:hover:bg-rb-700/60 ${toggle.open ? "bg-rb-200/70 dark:bg-rb-700/60" : ""}`}
+          className={`-mx-1.5 -mb-0.5 mt-0.5 flex cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-0.5 text-left transition-colors hover:bg-rb-200/70 focus-ring dark:hover:bg-rb-700/60 ${toggle.open ? "bg-rb-200/70 dark:bg-rb-700/60" : ""}`}
           data-first-view-assets-toggle={h.hook}
           data-anatomy="C19"
         >
@@ -185,7 +242,7 @@ function Headline({
       ) : (
         <div className="mt-1">{amount}</div>
       )}
-      {h.usd != null && (
+      {h.usd != null && !h.pending && (
         <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
       )}
     </div>
@@ -224,7 +281,13 @@ function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart })
               </Prov>
             )}
           </div>
-          {b.body}
+          {b.pending ? (
+            <span className="flex h-5 items-center" data-first-view-pending="">
+              <SkeletonBar width={72} />
+            </span>
+          ) : (
+            b.body
+          )}
         </div>
       ))}
     </div>
@@ -282,11 +345,17 @@ function Figure({ figure: f }: { figure: FirstViewFigure }) {
   return (
     <div className="min-w-0" data-first-view-figure={f.label}>
       <div className="text-xs text-rb-500">
-        <Tipped tip={f.tip} label={f.label}>
+        <Tipped tip={f.tip} figures={f.tipFigures} label={f.label}>
           {f.label}
         </Tipped>
       </div>
-      <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+      {f.pending ? (
+        <div className="mt-1.5 flex h-7 items-center" data-first-view-pending="">
+          <SkeletonBar width={64} figure />
+        </div>
+      ) : (
+        <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+      )}
     </div>
   );
 }
@@ -312,13 +381,18 @@ function listed(parts: ReactNode[]): ReactNode {
 export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; following?: boolean }) {
   const { heading, headlines, figures, noun } = slots;
   const unit = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
-  const held = headlines.map((h) => (
-    <Fragment key={h.hook}>
-      {h.said ?? h.value} of {inSentence(h.label)}
-    </Fragment>
-  ));
-  // A figure not read is left out, and none is promoted into its place.
+  // An amount or figure still being read waits for its read; the summary
+  // says what has come.
+  const held = headlines
+    .filter((h) => !h.pending && (!h.unavailable || h.said != null))
+    .map((h) => (
+      <Fragment key={h.hook}>
+        {h.said ?? h.value} of {inSentence(h.label)}
+      </Fragment>
+    ));
+  // A figure not read or unavailable is left out, and none is promoted into its place.
   const read = figures.slice(0, 2).filter((f) => {
+    if (f.pending || (f.unavailable && f.said == null)) return false;
     const v = f.said ?? f.value;
     return v != null && v !== "" && v !== "—";
   });

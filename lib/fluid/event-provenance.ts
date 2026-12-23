@@ -623,27 +623,3 @@ export const liquidatorProv = (coords: FluidCoords, raw?: string | null): Proven
   via: `${FLUID_VIA} · LogLiquidate log · ${fieldSeg("liquidator", raw)}`,
   inputs: eventInputs(coords),
 });
-
-// ── economics tower ──────────────────────────────────────────────────────────
-
-/** A lifetime gross flow (Σ withdrawn / repaid / liquidation-swept on one leg)
- *  — the sum of the position's own deltas across its whole captured history
- *  (complete from the NFT's mint). */
-export const fluidLifetimeFlowProv = (
-  flow: "withdrawn" | "repaid" | "seized collateral" | "liquidated debt",
-  sym: string,
-): Provenance => ({
-  kind: "derived",
-  pclass: "indexed",
-  summary: `Lifetime ${flow} (${sym}) — the sum of every ${sym} this position's own history ${
-    flow === "withdrawn"
-      ? "withdrew (negative colAmt_ legs)"
-      : flow === "repaid"
-        ? "repaid (negative debtAmt_ legs)"
-        : flow === "seized collateral"
-          ? "lost to liquidation sweeps (settled before − after per attribution row)"
-          : "had cleared by liquidators (settled before − after per attribution row)"
-  }, across its whole captured history (complete from the NFT's mint). Operate legs are emitted amounts; liquidation legs are the attribution rows' settled reads — the sum itself lives only in the index.`,
-  contract: { name: "Fluid vault", address: "" },
-  via: `${FLUID_VIA} · Σ across the position's own logs + liquidation attributions · mint → head`,
-});

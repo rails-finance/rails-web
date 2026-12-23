@@ -11,6 +11,9 @@
 // maths gives the assets back without rounding.
 
 import { WETH_WSTETH_MARKET as M, LIDO_LEND_COMMITTEES, LIDO_LEND_CONTRACTS, type LidoLendMarket } from "./deployment";
+import { lidoLendEndedStatus, lidoLendHolds, lidoLendSettles } from "./life";
+import { LIDO_DUST_SHARES } from "./live-view";
+import { latestLife } from "../shared/latest-life";
 import { oraclePriceOf, toAssetsUp, type LidoLendAtBlockResponse, type LidoLendHeadRaw } from "./head";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
 import type { MorphoRailAnswerJson, MorphoRailRowJson } from "../morpho/rail-map-answer";
@@ -475,15 +478,19 @@ function positionRows(owner: string): LidoLendPositionRow[] {
     const first = own[0];
     const last = own[own.length - 1];
     const liquidated = own.some((r) => r.src === "liquidation");
-    const settled = own.some((r) => r.src === "settle" || r.src === "vault_settle" || r.src === "fallback_exit");
-    const open = side === "borrow" ? f.coll > ZERO || f.debt > ZERO : side === "lend" ? f.supply > ZERO : f.vsh > ZERO;
-    const status: LidoLendPositionRow["status"] = open
-      ? "open"
-      : liquidated
-        ? "liquidated"
-        : settled
-          ? "settled"
-          : "closed";
+    const settled = own.some(lidoLendSettles);
+    const open =
+      side === "borrow"
+        ? f.coll > ZERO || f.debt * SHARE > LIDO_DUST_SHARES
+        : side === "lend"
+          ? f.supply > ZERO
+          : f.vsh > ZERO;
+    const life = latestLife(
+      own.map((r) => ({ timestamp: 0, holds: lidoLendHolds(r), liquidated: r.src === "liquidation" })),
+      open,
+    );
+    // An ended side is worded by its latest life, as the server words it.
+    const status: LidoLendPositionRow["status"] = open ? "open" : life ? lidoLendEndedStatus(own, life) : "closed";
     const txs = new Set(own.map((r) => r.tx)).size;
     return {
       market: BARE,

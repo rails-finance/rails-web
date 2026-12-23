@@ -4,13 +4,18 @@
 // `ownerSearchFetch`); any other query maps onto the fetch params as before.
 
 import { fetchCompoundPositions } from "@/lib/api/fetch-compound-positions";
+import { tablePage } from "@/lib/shared/positions-table-words";
 import { ownerSearchFetch } from "@/lib/shared/ens-owner-search";
 import { compoundFiltersToFetchParams, type CompoundListFilters } from "./list-filter-dimensions";
 import type { CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "wallet",
-  toParams: (filters: CompoundListFilters, page: number) => compoundFiltersToFetchParams(filters, page),
+  stored: true,
+  toParams: (filters: CompoundListFilters, page: number) => ({
+    ...compoundFiltersToFetchParams(filters, page),
+    ...tablePage(page),
+  }),
   fetch: fetchCompoundPositions,
   read: (r): { data: CompoundPositionSummary[]; total: number } => ({ data: r.data, total: r.pagination.total }),
 });

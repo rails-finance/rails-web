@@ -1,32 +1,22 @@
 "use client";
 
-// LlamaLend position detail — reference depth, chain-state-first, the
-// 3-section anatomy (card → economics → timeline). The route is TWO segments
-// because that is literally the protocol's grain: (controller, user) — each
-// controller is an ISOLATED market (one collateral, one borrowed token), so
-// one page per user would assert a single health across markets that share
-// nothing. /llamalend/[user] alone 404s deliberately — no page exists for it.
+// LlamaLend position detail: one borrower in one market. The route is two
+// segments because the Controller keys a position by the pair, and each
+// Controller is an isolated market; /llamalend/[user] alone is a 404.
 //
-// Every value is chain-direct or chain-derived: position state + timeline
-// replayed from the captured Controller events (the emitted UserState
-// absolutes — a lag, never a running sum), and THE DISTINCTIVE SURFACE — the
-// live soft-liquidation read — from /api/chain/llamalend/position: ONE
-// multicall of user_state (the converted amount lives in NO event) +
-// read_user_tick_numbers + get_sum_xy (the two-contract cross-check) + A +
-// get_base_price + price_oracle, with the band edges from the exact integer
-// p_oracle_up port. The first paint (card + flows + timeline from the index)
-// never waits on RPC round-trips; the risk surfaces stream in when the read
-// lands, and a chainStale response simply leaves them unrendered. The card's
-// state legs upgrade from the listing snapshot to the live head read when it
-// lands.
+// The position and its timeline are the index's replay of the Controller's
+// events. What no event carries is the live read's
+// (/api/chain/llamalend/position): what the AMM has converted, the health and
+// where the price stands against the bands. The first paint does not wait for
+// it, and its answer replaces the index's balances. The page's parts are drawn
+// by components/protocol/llamalend/position-page.tsx.
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { serverReadOf } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { llamalendExplorer } from "@/lib/llamalend/explorer";
-import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
@@ -35,7 +25,6 @@ import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-posit
 import { fetchLlamalendTimeline } from "@/lib/api/fetch-llamalend-timeline";
 import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
 import {
-  lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
   WHOLE_HISTORY,
   type TimelineOpeningBalance,
@@ -43,51 +32,39 @@ import {
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchLlamalendChainPosition, type LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { LLAMALEND_LIQUIDATION_RUNS } from "@/lib/llamalend/timeline-runs";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { LlamalendEventCard } from "@/components/protocol/llamalend/llamalend-event-card";
 import {
-  LlamalendPositionCard,
   viewFromSummary,
-  viewFromChain,
-  type LlamalendPositionView,
+  type LlamalendPositionView as LlamalendView,
 } from "@/components/protocol/llamalend/llamalend-position-card";
-import { LlamalendPositionExplanation } from "@/components/protocol/llamalend/llamalend-position-explanation";
-import type { PositionCardExports } from "@/components/shared/position-card";
+import { LlamalendFirstView, LlamalendHeadingMenuRows } from "@/components/protocol/llamalend/llamalend-first-view";
+import { LlamalendPositionNotice } from "@/components/protocol/llamalend/llamalend-position-notice";
+import { LlamalendPositionPage } from "@/components/protocol/llamalend/position-page";
+import { DetailMenu, type PositionCardExports } from "@/components/shared/position-card";
 import { llamalendPositionToMarkdown } from "@/lib/llamalend/position-to-markdown";
-import {
-  llamalendLifetimeWithOpening,
-  llamalendLostToSoftLiq,
-  llamalendSoldInBands,
-  replayLlamalendLifetime,
-} from "@/lib/llamalend/economics";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { LlamalendFlowsNote, llamalendFlowsContent } from "@/components/protocol/llamalend/llamalend-flows-note";
-import { useLlamalendFlows } from "@/hooks/useLlamalendFlows";
+import { llamalendSoftLiq } from "@/lib/llamalend/economics";
+import { useLlamalendFlows, type LlamalendFixtureReads } from "@/hooks/useLlamalendFlows";
 import {
   llamalendLoanMarks,
-  llamalendLoans,
+  llamalendLastLoan,
   llamalendNextRowMap,
   llamalendPreviousStatedMap,
 } from "@/lib/llamalend/event-figures";
-import { LlamalendLoansLine, LlamalendOwnerOutcomeLine } from "@/components/protocol/llamalend/llamalend-loans-line";
+import { llamalendLiveView } from "@/lib/llamalend/live-view";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { llamalendOraclePriceProv } from "@/lib/llamalend/live-provenance";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { shortAddr } from "@/lib/shared/format-event";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
-// check:prov reads this (ui-jobs 874).
+// check:prov reads this.
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, LlamalendPositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside the overview, the pane and the timeline's cards, which hold the receipts scopes";
 
 interface LlamalendPositionViewProps {
   /** The market's own Controller, normalised by the server route — anything
@@ -106,23 +83,11 @@ interface LlamalendPositionViewProps {
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
   initialPositionsFailed?: boolean;
-}
-
-/** The whole-history flows: merged with the opening balance on a windowed
- *  page, replayed otherwise; undefined while the whole is not known. */
-function precomputedLifetimeFor(
-  view: LlamalendPositionView,
-  events: BaseActivityEvent[],
-  opening: TimelineOpeningBalance | null,
-  known: boolean,
-) {
-  if (!known) return undefined;
-  if (opening)
-    return llamalendLifetimeWithOpening(events, opening, {
-      collateral: view.collateralDecimals,
-      borrowed: view.borrowedDecimals,
-    });
-  return replayLlamalendLifetime(events);
+  /** A page fixture's live read (`?fixture=`), in place of the client's; null
+   *  where the fixture has none. */
+  fixtureChain?: LlamalendChainResponse | null;
+  /** The same fixture's per-block and config-log reads. */
+  fixtureReads?: LlamalendFixtureReads;
 }
 
 export default function LlamalendPositionView({
@@ -133,6 +98,8 @@ export default function LlamalendPositionView({
   initialCutoffBlock,
   initialOpening,
   initialPositionsFailed = false,
+  fixtureChain,
+  fixtureReads,
 }: LlamalendPositionViewProps) {
   // Seeded by leg. The timeline is keyed on its events; the row on the
   // timeline too, since a pair this Controller has never seen is a real answer
@@ -142,10 +109,10 @@ export default function LlamalendPositionView({
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   // The card slot while the positions leg alone is read or failed.
   const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; no position card or flows panel.
+  // The event route draws the heading and the event's card in page mode with
+  // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
-  const [view, setView] = useState<LlamalendPositionView | null>(() =>
+  const [view, setView] = useState<LlamalendView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
@@ -165,12 +132,14 @@ export default function LlamalendPositionView({
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<LlamalendChainResponse | null>(null);
+  const [chain, setChain] = useState<LlamalendChainResponse | null>(fixtureChain ?? null);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   // Whether the live read has answered (or failed): the Lifetime flows panel
   // waits for it, since today's figures and price are its.
-  const [chainSettled, setChainSettled] = useState(false);
+  // A page fixture's read stands in for the live one, answered.
+  const fixtured = fixtureChain !== undefined;
+  const [chainSettled, setChainSettled] = useState(fixtured);
 
   // Mount. Each leg the server did not seed is read on its own, so one
   // failing does not drop the other; a seeded view leaves this alone. A
@@ -245,66 +214,37 @@ export default function LlamalendPositionView({
     return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
   }, [cutoffBlock, opening, openingFailed]);
 
-  // The live per-position read — THE soft-liquidation surface. Off the
-  // critical path; a failure returns chainStale and the risk surfaces simply
-  // stay unrendered.
+  // The live read (health, bands, what the AMM converted), off the critical
+  // path (lib/shared/live-read.ts): its wait ends on an answer, on a stale one
+  // and on a throw.
   useEffect(() => {
-    if (!controller || !user) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchLlamalendChainPosition({ controller, user });
-        if (!cancelled && !data.chainStale) setChain(data);
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-      }
-      if (!cancelled) setChainSettled(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [controller, user]);
+    if (fixtured) return;
+    setChain(null);
+    setChainSettled(false);
+    return startLiveRead(() => fetchLlamalendChainPosition({ controller, user }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
+  }, [controller, user, fixtured]);
 
-  // Upgrade the card's state legs to the live user_state read when it landed —
-  // the same slots at one head, converted amount included. When the INDEX has
-  // no row (backend down / not yet caught up) but the chain read shows a live
-  // loan, the card renders from the chain alone — chain-state-first, with
-  // empty history metadata rather than a blank page.
-  const liveView = useMemo<LlamalendPositionView | null>(() => {
-    if (!view && chain && chain.hasLoan) return viewFromChain(chain);
-    if (!view || !chain || view.status !== "open" || !chain.hasLoan) return view;
-    return {
-      ...view,
-      collateral: chain.collateral ?? view.collateral,
-      collateralRaw: chain.collateralRaw ?? view.collateralRaw,
-      debt: chain.debt ?? view.debt,
-      debtRaw: chain.debtRaw ?? view.debtRaw,
-      converted: chain.converted,
-      convertedRaw: chain.convertedRaw,
-      inSoftLiq: chain.inSoftLiq,
-      healthFull: chain.healthFull,
-      healthFullRaw: chain.healthFullRaw,
-      liquidatable: chain.healthFull != null ? chain.healthFull < 0 : null,
-      convertedCrossCheckExact: chain.convertedCrossCheckExact,
-      priceOracle: chain.priceOracle ?? view.priceOracle,
-      stateBasis: "chain",
-      readBy: serverReadOf(chain),
-      collateralUsd:
-        chain.borrowedIsCrvusd && chain.priceOracle != null && chain.collateral != null
-          ? shownUsd(chain.collateral, chain.priceOracle)
-          : view.collateralUsd,
-      debtUsd: chain.borrowedIsCrvusd && chain.debt != null ? chain.debt : view.debtUsd,
-    };
-  }, [view, chain]);
+  // The card's view on the live read (lib/llamalend/live-view.ts).
+  const liveView = useMemo<LlamalendView | null>(
+    () =>
+      llamalendLiveView(
+        view,
+        chain,
+        events.reduce((newest, e) => Math.max(newest, e.blockNumber), 0),
+      ),
+    [view, chain, events],
+  );
 
   const llamalendEvents = useMemo(() => events.filter(isLlamalendEvent), [events]);
   const previousStated = useMemo(() => llamalendPreviousStatedMap(llamalendEvents), [llamalendEvents]);
   const nextRows = useMemo(() => llamalendNextRowMap(llamalendEvents), [llamalendEvents]);
-  // The loans this page holds (a closed loan and a later one share the key);
-  // read only over the whole history.
-  const loans = useMemo(
-    () => (cutoffBlock == null ? llamalendLoans(llamalendEvents) : []),
-    [llamalendEvents, cutoffBlock],
+  // The latest loan and the ones before it; read only over the whole history.
+  const lastLoan = useMemo(
+    () => (cutoffBlock == null ? llamalendLastLoan(llamalendEvents, liveView?.status === "open") : null),
+    [llamalendEvents, cutoffBlock, liveView?.status],
   );
   // Which row opens or closes each loan; read only over the whole history.
   const loanMarks = useMemo(
@@ -319,30 +259,11 @@ export default function LlamalendPositionView({
     window: historyWindow,
   });
 
-  // ⚠️ On a windowed page every lifetime surface must read the MERGED history,
-  // not the window's: the card's soft-liquidation figures state nothing until
-  // the opening balance is known.
-  const lifetimeKnown = lifetimeFiguresKnown(historyWindow);
-  const lost = useMemo(() => {
-    if (!liveView) return null;
-    const lifetime = precomputedLifetimeFor(liveView, llamalendEvents, opening, lifetimeKnown);
-    return llamalendLostToSoftLiq(liveView, lifetime);
-  }, [liveView, llamalendEvents, opening, lifetimeKnown]);
-  const soldInBands = useMemo(() => {
-    if (!liveView) return null;
-    const lifetime = precomputedLifetimeFor(liveView, llamalendEvents, opening, lifetimeKnown);
-    return llamalendSoldInBands(liveView, lifetime);
-  }, [liveView, llamalendEvents, opening, lifetimeKnown]);
-  // A liquidated loan's outcome for the owner, on a page holding one loan.
-  const ownerOutcome = useMemo(() => {
-    if (!liveView || liveView.status !== "liquidated" || loans.length !== 1) return null;
-    const lifetime = precomputedLifetimeFor(liveView, llamalendEvents, opening, lifetimeKnown);
-    if (!lifetime) return null;
-    const kept = lifetime.borrowed - lifetime.repaid;
-    const lost = lifetime.collateralAdded - lifetime.collateralWithdrawn;
-    if (kept <= 0 || lost <= 0) return null;
-    return { kept, lost, repaidAny: lifetime.repaid > 0, withdrewAny: lifetime.collateralWithdrawn > 0 };
-  }, [liveView, llamalendEvents, opening, lifetimeKnown, loans]);
+  // What the AMM's trades in the bands have cost the latest loan.
+  const soft = useMemo(
+    () => llamalendSoftLiq(liveView, lastLoan?.rows ?? null, { events: llamalendEvents, opening }),
+    [liveView, lastLoan, llamalendEvents, opening],
+  );
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
   // fetches the whole history at click time rather than handing over the
   // window under a whole-history filename.
@@ -385,8 +306,9 @@ export default function LlamalendPositionView({
         : null,
     [chain],
   );
-  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
-  const [flowChartsShown, setFlowChartsShown] = useState(false);
+  // The band and health reads wait until the reader asks for the liquidation
+  // prices (lib/shared/health-read-gate.ts).
+  const [levelsAsked, setLevelsAsked] = useState(false);
   const flows = useLlamalendFlows({
     controller,
     user,
@@ -398,11 +320,24 @@ export default function LlamalendPositionView({
     live: flowLive,
     liveSettled: chainSettled,
     band: flowBand,
-    chartsShown: flowChartsShown,
+    chartsShown: levelsAsked,
+    fixture: fixtureReads,
   });
-  const flowFocus = flows.read !== "failed" ? flows.focus : null;
+  const levelsSettled = levelsAsked && flows.read !== "reading" && flows.levelsRead;
+  const levels = useMemo(
+    () => ({
+      asked: levelsAsked,
+      ask: () => setLevelsAsked(true),
+      settled: levelsSettled,
+      word: "Soft-liquidation bands",
+    }),
+    [levelsAsked, levelsSettled],
+  );
+  const neighbours = useMemo(
+    () => ({ previousStated, next: nextRows, loanMarks }),
+    [previousStated, nextRows, loanMarks],
+  );
 
-  // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports: PositionCardExports | null = liveView
     ? {
         buildMarkdown: () =>
@@ -412,6 +347,7 @@ export default function LlamalendPositionView({
             view: liveView,
             chain,
             events: llamalendEvents,
+            lastLoan,
             history: markdownHistoryScope(historyWindow, llamalendEvents),
             generatedAt: new Date(),
           }),
@@ -431,188 +367,112 @@ export default function LlamalendPositionView({
     return [
       {
         symbol: chain.collateralSymbol,
-        address: "",
         price: chain.priceOracle,
         info: llamalendOraclePriceProv(chain.collateralSymbol, chain.borrowedSymbol, chain.borrowedIsCrvusd, chain.amm),
       },
     ];
   }, [chain]);
 
-  if (!controller || !user) {
-    return (
-      <div className="py-8">
-        <p className="text-sm text-rb-500">
-          Not a LlamaLend position: the route is /llamalend/&lt;controller&gt;/&lt;user&gt;, two addresses (each
-          controller is an isolated market).
-        </p>
-      </div>
+  const noun = POSITION_NOUN.llamalend;
+  const named = { noun, id: user, market: liveView?.marketLabel };
+  const identityText = () => positionTitle("LlamaLend", named);
+  const name = positionName(named).text;
+  const historyComplete = historyWindow.state === "whole";
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="llamalend"
+      wallet={user}
+      owner={{ wallet: user }}
+      assets={stripAssets}
+      closed={liveView != null && liveView.status !== "open"}
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  // A page with no position to draw: its heading over what the reads said.
+  const bare = (body: ReactNode) => (
+    <div className="space-y-6 py-8">
+      {topRow}
+      {body}
+    </div>
+  );
+
+  if (loading) return bare(<DetailBodySkeleton />);
+  // The timeline stands under the overview, or under the position's slot while
+  // the positions leg is read or failed. The live read alone can still give a
+  // position the index has no row of, so its wait comes first.
+  if (!liveView && positionsLeg === "ready") {
+    if (!chainSettled) return bare(<DetailBodySkeleton />);
+    return bare(
+      tailFailed ? (
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+      ) : (
+        <div className="py-12 text-center">
+          <p className="mb-3 text-lg text-foreground">
+            <span className="font-mono">{shortAddr(user)}</span> has no position in this LlamaLend market
+          </p>
+          <p className="text-sm text-rb-500">
+            <Link href={`/ethereum/llamalend?q=${user}`} className={FOOT_LINK}>
+              See this wallet&rsquo;s other positions
+            </Link>
+          </p>
+        </div>
+      ),
     );
   }
-
   return (
-    <FlowFocusContext.Provider value={flowFocus}>
-      <div className="py-8 space-y-6">
-        <DetailTopRow
-          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-          session="llamalend"
-          wallet={user}
-          owner={{ wallet: user }}
-          assets={stripAssets}
-          closed={liveView != null && liveView.status !== "open"}
-          // The card's ⋮ carries the menu; an event page draws no Tools.
-          tools={false}
-        />
-
-        {loading ? (
-          <DetailBodySkeleton />
-        ) : (
-          <>
-            {!onEventPage && !liveView && (
-              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-            )}
-            {!onEventPage && liveView && (
-              <LlamalendPositionCard
-                v={liveView}
-                surface="detail"
-                // The health from the live read is the third headline; the
-                // converted amount, the soft-liquidation multiple, what the AMM
-                // sold and lost and the band figures are panel rows, all inside
-                // the card's receipts scope.
-                chain={chain}
-                chainPending={!chainSettled}
-                lost={lost}
-                sold={soldInBands}
-                exports={exports}
-                // Passed whatever the status: a position with several loans
-                // states them, a liquidated one states the owner's outcome.
-                foot={
-                  loans.length > 1 ? (
-                    <LlamalendLoansLine
-                      loans={loans}
-                      borrowedSymbol={liveView.borrowedSymbol}
-                      collateralSymbol={liveView.collateralSymbol}
+    <LlamalendPositionPage
+      controller={controller}
+      user={user}
+      view={liveView}
+      chain={chain}
+      heading={topRow}
+      overview={
+        liveView ? (
+          <LlamalendFirstView
+            v={liveView}
+            chain={chain}
+            chainPending={!chainSettled}
+            events={llamalendEvents}
+            historyComplete={historyComplete}
+            priceAssets={stripAssets}
+            menu={
+              <DetailMenu
+                pill={{ noun }}
+                menu={{
+                  leading: () => (
+                    <LlamalendHeadingMenuRows
+                      v={liveView}
+                      events={llamalendEvents}
+                      historyComplete={historyComplete}
+                      noun={noun}
+                      wallet={user}
+                      pagePath={`/ethereum/llamalend/${controller}/${user}`}
+                      identityText={identityText}
+                      name={name}
                     />
-                  ) : ownerOutcome ? (
-                    <LlamalendOwnerOutcomeLine
-                      {...ownerOutcome}
-                      borrowedSymbol={liveView.borrowedSymbol}
-                      collateralSymbol={liveView.collateralSymbol}
-                    />
-                  ) : undefined
-                }
-                // Passed whatever the status and before the chain read lands:
-                // the pane, and the copy-view link at its foot, mount with the
-                // card. A closed account, a read still pending or a read with no
-                // loan narrates nothing.
-                explanation={
-                  <LlamalendPositionExplanation
-                    chain={liveView.status === "open" ? chain : null}
-                    closed={
-                      liveView.status !== "open" && historyWindow.state === "whole"
-                        ? { view: liveView, events: llamalendEvents }
-                        : null
-                    }
-                    lost={lost}
-                    sold={soldInBands}
-                    factory={liveView.factory ?? null}
-                    liquidationCount={liveView.liquidationCount}
-                    eventCount={liveView.eventCount}
-                  />
-                }
+                  ),
+                  exports: exports ?? undefined,
+                }}
+                identityText={identityText}
+                name={name}
               />
-            )}
-            {/* Lifetime flows: the bars and the line over the position's replay
-          (lib/llamalend/flows.ts), in the market's borrowed token, in place of
-          the tower (TO-DO-ui-jobs 206). */}
-            {!onEventPage && liveView && (
-              <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
-                <LifetimeFlowsPanel
-                  againstHolding={{
-                    off: "No against-holding line is stated for this position yet.",
-                    standard: "S86",
-                  }}
-                  scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                  read={flows.read}
-                  explanation={
-                    <div className="space-y-2 text-sm text-rb-500">
-                      <LlamalendFlowsNote
-                        facts={flows.facts}
-                        collSymbol={liveView.collateralSymbol}
-                        debtSymbol={liveView.borrowedSymbol}
-                      />
-                    </div>
-                  }
-                  learnMore={llamalendFlowsContent()}
-                />
-              </FlowsChartsShownContext.Provider>
-            )}
-            <ChainTruthTimeline
-              liveWindow={{
-                off: "No live row is built for this family's head yet.",
-                standard: "S106",
-              }}
-              loadOlder={{
-                off: "No read of the events past the cut is offered here yet.",
-                standard: "S109",
-              }}
-              emptyLabel={
-                tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-              }
-              csvExportCeiling={DRAINED_ROW_CEILING}
-              // Matches `LlamalendEventCard`'s own `persistKey={`llamalend:${event.id}`}`
-              // — lets pinned mode (the per-event share route) force a landed
-              // card's detail panel open on its first mount.
-              persistKeyPrefix="llamalend"
-              eventPage={(slot) =>
-                llamalendExplorer.eventPage({
-                  ...slot,
-                  controller,
-                  user,
-                  marketLabel: liveView?.marketLabel,
-                  loanMark: loanMarks?.get(slot.event.id) ?? null,
-                })
-              }
-              closed={liveView ? liveView.status !== "open" : undefined}
-              tl={tl}
-              runs={LLAMALEND_LIQUIDATION_RUNS}
-              toolbarLeading={
-                liveView ? (
-                  <TimelineActivityHeader
-                    events={llamalendEvents}
-                    closed={liveView.status !== "open"}
-                    // When the position actually opened, not when the window
-                    // does.
-                    firstAt={opening?.firstTimestamp}
-                    tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                    reopenedAt={
-                      loans.length > 1 && loans[loans.length - 1].closedAt == null
-                        ? loans[loans.length - 1].openedAt
-                        : null
-                    }
-                  />
-                ) : undefined
-              }
-              renderCard={(event, meta) =>
-                isLlamalendEvent(event) ? (
-                  <LlamalendEventCard
-                    event={event}
-                    eventNumber={meta.eventNumber}
-                    isLast={meta.isLast}
-                    previousStated={previousStated.get(event.id) ?? null}
-                    loanMark={loanMarks?.get(event.id) ?? null}
-                    marketDiscount={chain?.marketLiquidationDiscount ?? null}
-                    controllerHasApprovals={chain?.controllerHasApprovals ?? null}
-                    next={nextRows.get(event.id) ?? null}
-                    amm={view?.amm ?? null}
-                  />
-                ) : null
-              }
-            />
-            {/* Ambient oracle-price pill, fixed bottom-right. */}
-            <ProvInspectorLayer />
-          </>
-        )}
-      </div>
-    </FlowFocusContext.Provider>
+            }
+          />
+        ) : (
+          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+        )
+      }
+      positionNotice={
+        liveView && <LlamalendPositionNotice view={liveView} chain={chain} settled={chainSettled} soft={soft} />
+      }
+      onEventPage={onEventPage}
+      neighbours={neighbours}
+      flows={flows}
+      levels={levels}
+      tl={tl}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+    />
   );
 }

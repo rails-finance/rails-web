@@ -9,6 +9,7 @@
 // chain at the chain's block B), waiting apiMs; the accounts
 // it does not answer are read in one Multicall at one block, as before.
 
+import { healthFactorFromWad } from "@/lib/aave-family/health";
 import { parseAbi } from "viem";
 import { aprToApy } from "@/lib/aave-family/apy";
 import { weightedRate } from "@/lib/wallet/weighted-rate";
@@ -136,7 +137,7 @@ async function readPools(
     const [coll, debt, , , , hfRaw] = r.result as readonly bigint[];
     const noDebt = debt === BigInt(0);
     out.set(`${a.pool}:${a.wallet}`, {
-      hf: noDebt || hfRaw >= UINT_MAX ? null : Number(hfRaw) / 1e18,
+      hf: noDebt || hfRaw >= UINT_MAX ? null : healthFactorFromWad(hfRaw),
       collateralUsd: Number(coll) / PRECISION_BASE,
       debtUsd: Number(debt) / PRECISION_BASE,
     });

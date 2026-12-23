@@ -221,9 +221,7 @@ export function CompoundV3InfoPage({ deployment }: { deployment: CompoundV3InfoD
                   <li>
                     Each row shows one account: the wallet, its market, what it supplied or borrowed and its collateral.
                   </li>
-                  <li>
-                    Dollar values use each market&apos;s own prices, the same prices the market uses for liquidation.
-                  </li>
+                  <li>Dollar values are from the listing&apos;s last refresh.</li>
                   <li>
                     The listing shows open accounts by default. Searching for a wallet shows its accounts of every
                     status.

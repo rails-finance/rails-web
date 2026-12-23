@@ -23,6 +23,7 @@ import { TokenFigure } from "@/components/shared/token-figure";
 import type { PositionCardHead, PositionPanelRow } from "@/components/shared/position-card";
 import { capacityShare } from "@/lib/shared/capacity-share";
 import { capacityProv, contractVerdictProv } from "@/lib/compound/position-provenance";
+import { cvRateProv } from "@/lib/compound/markets-provenance";
 import type { CompoundCoords } from "@/lib/compound/event-provenance";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { PanelFigure } from "@/components/shared/position-card-panel";
@@ -34,6 +35,12 @@ const LIMIT_TIP =
 const POINT_TIP =
   "Liquidation point is Rails's name; Compound's docs name no such level. It is the borrow balance at which the account becomes liquidatable: each collateral's value at the Comet's price feed times its Liquidation CF (liquidation collateral factor), in base tokens.";
 
+const ROOM_TIP =
+  "How much more of the base the account can borrow before it reaches its borrowing capacity, from the Comet's collateral balances, price feeds and Borrow CFs.";
+
+const DROP_TIP =
+  "How far the collateral's value can fall, every asset together, before the borrow balance reaches the liquidation point. Past it anyone may call absorb, which takes all of the collateral, clears the debt and credits the account any value left, after the liquidation penalty, as supplied base.";
+
 const coordsOf = (chain: CompoundMarketChainResponse): CompoundCoords => ({
   comet: chain.comet,
   marketLabel: `c${chain.baseSymbol}v3`,
@@ -43,19 +50,42 @@ const coordsOf = (chain: CompoundMarketChainResponse): CompoundCoords => ({
  *  quote unit, verified on-chain). */
 const toBase = (chain: CompoundMarketChainResponse, v: number) => (chain.basePrice > 0 ? v / chain.basePrice : v);
 
+/** The page's live Comet read as the card takes it: null while it is out,
+ *  "failed" once it ended with no answer (a stale one or a throw). */
+export type CompoundLiveRead = CompoundMarketChainResponse | null | "failed";
+
+/** The read's answer, null while it is out or where it failed. */
+export const compoundLiveAnswer = (live: CompoundLiveRead | undefined): CompoundMarketChainResponse | null =>
+  live && live !== "failed" && !live.chainStale ? live : null;
+
 /** A borrower's risk figures: the "Borrowing limit used" headline and the
- *  panel rows on the debt side. `chain` null: the read is still out, so the
- *  headline waits and the rows are absent. `baseAddress` puts the base's icon
- *  after its figures. */
+ *  panel rows on the debt side. While the read is out the headline waits
+ *  with a bar; where it failed it is empty and the read's rows are absent.
+ *  `hold`: the rows the overview names keep their place, a bar while the
+ *  read is out and a dash where it failed (Ethereum's page, which ends the
+ *  wait). `baseAddress` puts the base's icon beside the Liquidation point. */
 export function compoundRiskSlots(
-  chain: CompoundMarketChainResponse | null,
+  live: CompoundLiveRead,
   baseAddress?: string,
+  hold = true,
 ): {
   head: PositionCardHead;
   rows: PositionPanelRow[];
 } {
   const base = { id: "borrowing-limit-used", label: "Borrowing capacity used", labelTip: LIMIT_TIP };
-  if (!chain) return { head: { ...base, value: null, pending: true }, rows: [] };
+  // The rows the overview names keep their place from first paint: a bar
+  // while the read is out, a dash where it failed.
+  const held = (cell: { value: null; pending?: true } | { value: string }): PositionPanelRow[] =>
+    !hold
+      ? []
+      : [
+          { id: "room-to-borrow", label: "Room to borrow", tip: ROOM_TIP, ...cell },
+          { id: "liquidates-on-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
+        ];
+  if (live === null)
+    return { head: { ...base, value: null, pending: true }, rows: held({ value: null, pending: true }) };
+  const chain = compoundLiveAnswer(live);
+  if (!chain) return { head: { ...base, value: null }, rows: held({ value: "—" }) };
   if (chain.debtValue <= 0 || chain.borrowCapacity <= 0 || chain.liquidationCapacity <= 0)
     return { head: { ...base, value: null }, rows: [] };
   const coords = coordsOf(chain);
@@ -69,21 +99,24 @@ export function compoundRiskSlots(
     {
       id: "room-to-borrow",
       label: "Room to borrow",
-      tip: "How much more of the base the account can borrow before it reaches its borrowing capacity, from the Comet's collateral balances, price feeds and Borrow CFs.",
+      tip: ROOM_TIP,
       value: (
-        <Prov
-          value={formatExact(headroom)}
-          info={capacityProv(
-            "Available to borrow",
-            "(Σ collateral × price × borrow factor − debt value) ÷ base price",
-            coords,
-            readBy,
-          )}
-        >
-          <AmountText value={headroom} format="compact" />
-        </Prov>
+        <>
+          <Prov
+            value={formatExact(headroom)}
+            symbol={chain.baseSymbol}
+            info={capacityProv(
+              "Available to borrow",
+              "(Σ collateral × price × borrow factor − debt value) ÷ base price",
+              coords,
+              readBy,
+            )}
+          >
+            <AmountText value={headroom} format="compact" />
+          </Prov>{" "}
+          {chain.baseSymbol}
+        </>
       ),
-      asset: { symbol: chain.baseSymbol, address: baseAddress, figure: `${headroom} ${chain.baseSymbol}` },
     },
     {
       id: "absorbed-at",
@@ -139,7 +172,7 @@ export function compoundRiskSlots(
     rows.push({
       id: "liquidates-on-drop",
       label: "Liquidates on a drop of",
-      tip: "How far the collateral's value can fall, every asset together, before the borrow balance reaches the liquidation point.",
+      tip: DROP_TIP,
       value: (
         <Prov
           info={capacityProv("Drop to the liquidation point", "1 − debt value ÷ liquidation capacity", coords, readBy)}
@@ -161,4 +194,35 @@ export function compoundRiskSlots(
     },
     rows,
   };
+}
+
+const RATE_TIP = {
+  supply:
+    "The yearly rate the market pays on supplied base now, from the Comet's per-second supply rate at its utilization. It moves with the market's use: more of the base borrowed raises it, more supplied lowers it.",
+  borrow:
+    "The yearly rate the market charges on the borrow balance now, from the Comet's per-second borrow rate at its utilization. It moves with the market's use: more of the base borrowed raises it, more supplied lowers it.",
+} as const;
+
+/** The market's rate on the account's side, a lender's Supply APR or a
+ *  borrower's Borrow APR, from the live read: per-second rate ÷ 1e18 ×
+ *  31,536,000, as lib/sources/chain/compound-position.ts annualizes it. A
+ *  bar while the read is out, "—" where it failed. */
+export function compoundRateRow(side: "supply" | "borrow", live: CompoundLiveRead): PositionPanelRow {
+  const base = {
+    id: side === "supply" ? "supply-apr" : "borrow-apr",
+    label: side === "supply" ? "Supply APR" : "Borrow APR",
+    tip: RATE_TIP[side],
+  };
+  if (live === null) return { ...base, value: null, pending: true };
+  const chain = compoundLiveAnswer(live);
+  if (!chain) return { ...base, value: "—" };
+  const apr = side === "supply" ? chain.supplyApr : chain.borrowApr;
+  const coords = {
+    comet: chain.comet,
+    baseSymbol: chain.baseSymbol,
+    quoteUnit: chain.quoteUnit,
+    blockNumber: chain.blockNumber,
+    readBy: serverReadOf(chain),
+  };
+  return { ...base, value: <Prov info={cvRateProv(side, coords)}>{(apr * 100).toFixed(2)}%</Prov> };
 }

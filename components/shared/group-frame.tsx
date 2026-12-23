@@ -223,6 +223,7 @@ export function GroupEndNumber({ n, at }: { n: number; at: "hi" | "lo" }) {
 export function GroupFrame({
   open,
   count,
+  rows = count,
   show,
   hide,
   closed,
@@ -238,6 +239,8 @@ export function GroupFrame({
   canClose?: boolean;
   /** How many members the group holds: the pill's count. */
   count: number;
+  /** How many rows it opens to, where that differs. */
+  rows?: number;
   /** The group's event numbers, lowest and highest (either order). */
   range?: [number, number] | null;
   show: () => void;
@@ -263,7 +266,7 @@ export function GroupFrame({
   }, []);
   const whole = useContext(WholeRunContext);
   const ends: [number, number] | null = range ? (range[0] <= range[1] ? range : [range[1], range[0]]) : null;
-  const words = groupMenuWords(count, groupRangeText(ends));
+  const words = groupMenuWords(rows, groupRangeText(ends));
   const spoken = (w: { title: string }) => (ends ? `${w.title}, ${groupRangeText(ends)}` : w.title);
   // A press on a pill moves focus to the pill the other state draws, so the
   // keyboard stays on the control.

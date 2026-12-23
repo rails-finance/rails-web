@@ -147,24 +147,33 @@ const IN_PANE = {
 };
 const NA = {
   "liquity-v2": IN_PANE,
+  "liquity-v1": IN_PANE,
   ebisu: IN_PANE,
   asymmetry: IN_PANE,
   "aave-v3": IN_PANE,
+  "aave-v4": IN_PANE,
   spark: IN_PANE,
+  "compound-v2": IN_PANE,
+  "compound-v3": IN_PANE,
+  dolomite: IN_PANE,
+  llamalend: IN_PANE,
+  frankencoin: IN_PANE,
   "sky-savings": IN_PANE,
   morpho: IN_PANE,
   makerdao: IN_PANE,
+  fluid: IN_PANE,
+  fx: IN_PANE,
   // The pinned positions' first (newest) cards are rows that move no position
   // flow; the family draws ledgers on its flow rows.
   pwn: {
     "T2.1":
       "the first card is loan #60's Claimed row (to the note holder), which moves no position flow; PwnLedgerProvider gives ledgers to created, repaid and seized rows only",
   },
+  "aave-v4": { "T2.1": NO_LEDGER },
   frankencoin: {
     "T2.1":
       "the first card is a Challenge Started row, whose cells are stat cells (collateral challenged); the ledgers stand on mint, deposit, withdraw and sale rows",
   },
-  "aave-v4": { "T2.1": NO_LEDGER },
   "alchemix-v3": {
     "T2.1":
       "the Alchemist's cells carry no ledger (`ledgers: { none }`): the page has the Lifetime flows panel, and no ledger is built for its cells",
@@ -181,13 +190,22 @@ const NA = {
  *  foot, Z4 a row's title, and under 768px Z3.3, the sheet's handle. */
 const PANE_FAMILIES = new Set([
   "liquity-v2",
+  "liquity-v1",
   "ebisu",
   "asymmetry",
   "aave-v3",
+  "aave-v4",
   "spark",
   "sky-savings",
   "morpho",
   "makerdao",
+  "llamalend",
+  "fluid",
+  "frankencoin",
+  "compound-v2",
+  "compound-v3",
+  "dolomite",
+  "fx",
 ]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 

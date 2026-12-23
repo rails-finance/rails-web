@@ -30,9 +30,9 @@ test("the card's arguments and the title's build one URL", () => {
 test("the card and the event page read the surplus through useLiquityV1Surplus, and only the builder spells the URL", () => {
   const src = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
   const card = src("components/protocol/liquity-v1/liquity-v1-event-card.tsx");
-  const page = src("app/(app)/ethereum/liquity-v1/[wallet]/position-view.tsx");
+  const page = src("components/protocol/liquity-v1/position-page.tsx");
   assert.match(card, /useLiquityV1Surplus\(fullRedemption \? event\.txHash/);
-  assert.match(page, /useLiquityV1Surplus\(pinnedFull \? pinnedRow\?\.txHash/);
+  assert.match(page, /useLiquityV1Surplus\(pinned\?\.txHash/);
   for (const s of [card, page]) assert.ok(!s.includes("liquity-family/coll-surplus?"));
   const hook = src("lib/liquity-v1/use-event-read.ts");
   assert.equal(hook.split("liquity-family/coll-surplus?").length - 1, 1);

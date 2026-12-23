@@ -36,7 +36,7 @@ const { morphoLastLife, morphoFlowEvents, morphoFlowMarks, morphoFlowReplay, mor
 );
 const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { morphoPageFixturePath, readMorphoPageFixture } = await import(ROOT + "lib/morpho/position-page-fixture.ts");
-const { morphoLiveEmpty, morphoOverviewOf } = await import(ROOT + "lib/morpho/overview-state.ts");
+const { morphoLastLifeView, morphoLiveEmpty, morphoOverviewOf } = await import(ROOT + "lib/morpho/overview-state.ts");
 const { morphoPositionToMarkdown } = await import(ROOT + "lib/morpho/position-to-markdown.ts");
 const { startLiveRead } = await import(ROOT + "lib/shared/live-read.ts");
 const { morphoApy } = await import(ROOT + "lib/morpho/terms.ts");
@@ -114,6 +114,67 @@ test("the last life has its own dates, peaks and seizures", () => {
   assert.equal(last.peakDebt, first.peakDebt);
 });
 
+/** The `closed` fixture, emptied by its last liquidation, then a life opened and
+ *  closed by its owner `after` seconds later. */
+const reopenedAfter = (after) => {
+  const seized = morphoFlowEvents(load("closed").timeline.events, 1);
+  const end = seized.at(-1);
+  assert.equal(end.kind, "liquidation");
+  const own = rows.slice(0, 5).map((r) => ({ ...r, ts: end.ts + after + (r.ts - rows[0].ts) }));
+  return { end, own, life: morphoLastLife([...seized, ...own]) };
+};
+
+for (const [when, after] of [
+  ["an hour later", 3600],
+  ["in the same block", 0],
+])
+  test(`emptied by a liquidation, opened again ${when} and closed by its owner, a position ended closed`, () => {
+    const { end, own, life } = reopenedAfter(after);
+    assert.deepEqual([life.from, life.to, life.reopened], [end.ts + after, own.at(-1).ts, true]);
+    assert.deepEqual([life.seizures, life.before], [0, { seizures: 2, last: end.ts }]);
+    // The peaks are the last life's.
+    const alone = morphoLastLife(own);
+    assert.deepEqual([life.peakCollateral, life.peakDebt], [alone.peakCollateral, alone.peakDebt]);
+    const view = { ...load("closed").position, status: "liquidated", everLiquidated: true };
+    assert.equal(morphoLastLifeView(view, life).status, "closed");
+  });
+
+test("emptied and opened again in one block, then liquidated, a position ended liquidated", () => {
+  const { own } = reopenedAfter(0);
+  const seized = morphoFlowEvents(load("closed").timeline.events, 1);
+  const again = seized.map((r) => ({ ...r, ts: own.at(-1).ts + (r.ts - seized[0].ts) }));
+  const life = morphoLastLife([...own, ...again]);
+  assert.deepEqual([life.seizures, life.before, life.reopened], [2, null, true]);
+});
+
+test("a supply alone between two loans keeps one life", () => {
+  const loan = rows.slice(0, 5);
+  const [from, to] = [loan[0].ts, loan.at(-1).ts];
+  // The lender's side, held from before the first loan ends until the second has.
+  const supply = (id, ts, before, after) => ({
+    ...loan[0],
+    id,
+    ts,
+    tx: id,
+    kind: after > before ? "supply" : "withdraw",
+    collAfter: 0,
+    collDelta: 0,
+    debtBefore: null,
+    debtAfter: 0,
+    supplyBefore: before,
+    supplyAfter: after,
+    assetsDelta: after - before,
+  });
+  const next = loan.map((r) => ({ ...r, ts: r.ts - from + to + 30 * DAY }));
+  const life = morphoLastLife([
+    supply("in", from - DAY, 0, 100),
+    ...loan,
+    ...next,
+    supply("out", next.at(-1).ts + DAY, 100, 0),
+  ]);
+  assert.deepEqual([life.from, life.to, life.reopened], [from - DAY, next.at(-1).ts + DAY, false]);
+});
+
 test("the export of a repaid borrower that still supplies says it is open and what it supplies", () => {
   const { position: p, chain, timeline } = load("repaid");
   const view = {
@@ -148,12 +209,14 @@ test("a live read that finds nothing is ahead of an open row only from the newes
     morphoLiveEmpty({
       status,
       newestBlock,
-      live: { ...chain, blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", currentSupply: 0, ...o },
+      live: { ...chain, blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", supplySharesRaw: "0", ...o },
     });
   assert.equal(of(), true);
   assert.equal(of({ blockNumber: 89 }), false);
   assert.equal(of({ chainStale: true }), false);
-  assert.equal(of({ currentSupply: 5 }), false);
+  assert.equal(of({ supplySharesRaw: "1000001" }), false);
+  // Dust shares are no supply, as the index judges them.
+  assert.equal(of({ supplySharesRaw: "1000000" }), true);
   assert.equal(of({ collateralRaw: "1" }), false);
   assert.equal(of({}, "closed"), false);
   assert.equal(of({}, "open", null), false);
@@ -161,9 +224,9 @@ test("a live read that finds nothing is ahead of an open row only from the newes
 });
 
 test("the overview follows what the live read holds", () => {
-  const live = { blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", currentSupply: 0, chainStale: false };
+  const live = { blockNumber: 100, collateralRaw: "0", borrowSharesRaw: "0", supplySharesRaw: "0", chainStale: false };
   const of = (status, l, newestBlock = 90) => morphoOverviewOf({ status, live: l && { ...live, ...l }, newestBlock });
-  const supply = { currentSupply: 5 };
+  const supply = { supplySharesRaw: "1000001" };
   for (const status of ["closed", "liquidated"]) {
     assert.equal(of(status, supply), "supply");
     assert.equal(of(status, {}), "closed");

@@ -25,6 +25,7 @@
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { MOONWELL_ADDRESSES } from "./asset-catalog";
+import { ctokenCollateralFactorProv } from "@/lib/shared/ctoken-collateral-factor-provenance";
 
 /** Which deployment a live read hit — its Comptroller and the route the read
  *  came through. Ethereum's when a caller passes none; a Base page passes its
@@ -105,17 +106,17 @@ export function moonwellPriceProv(sym: string, lane?: MoonwellLane): Provenance 
   };
 }
 
-/** One entered market's collateral factor — Comptroller.markets at head: the
- *  share of the supply's oracle value the account may borrow against. */
+/** One entered market's collateral factor — Comptroller.markets at head
+ *  (lib/shared/ctoken-collateral-factor-provenance.ts). */
 export function moonwellCollateralFactorProv(sym: string, lane?: MoonwellLane, readBy?: ServerRead | null): Provenance {
-  return stampServerRead(
+  const l = lane ?? MOONWELL_ETHEREUM_LANE;
+  return ctokenCollateralFactorProv(
+    sym,
     {
-      kind: "chain",
-      pclass: "state",
+      comptroller: l.comptroller,
+      positionRoute: l.positionRoute,
+      token: "mToken",
       verify: recompute("Comptroller", "markets"),
-      summary: `${sym} collateral factor — the Comptroller's markets entry for the ${sym} market, read at the latest block: the share of an entered supply's oracle value the account may borrow against, and the line it is liquidated at.`,
-      contract: comptrollerOf(lane),
-      via: `${laneVia(lane)} · Comptroller.markets(mToken).collateralFactorMantissa @ head`,
     },
     readBy,
   );

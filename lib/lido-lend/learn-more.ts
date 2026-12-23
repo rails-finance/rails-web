@@ -24,6 +24,11 @@ const SETTLE: LearnMoreDetail = {
   text: "A lender can cancel part of their supply against a borrower's debt and take the borrower's collateral at the oracle price, with no liquidation incentive. The borrower's debt and collateral fall by the same value. The market enables settlement when it is created, and the core has no setting to turn it off.",
   sources: [link(D.glossary), link(D.architecture)],
 };
+const LIQUIDATION: LearnMoreDetail = {
+  bold: "Liquidation",
+  text: "A position whose debt passes the market's LLTV can be liquidated: anyone can repay its debt and take collateral worth that much plus a bonus. All of its collateral counts toward the LLTV, activating and dust included. Debt left with no collateral behind it is bad debt, and the market's lenders bear it.",
+  sources: [link(D.market), link(D.architecture)],
+};
 const EXIT: LearnMoreDetail = {
   bold: "Fallback exit",
   text: "When the lender vault cannot pay a withdrawal from idle WETH, a depositor can take what WETH there is and settle the rest against borrowers, receiving their wstETH.",
@@ -112,6 +117,7 @@ const LESSON: Record<LidoLendEventType, { title: string; intro: string; details:
   vault_withdraw: { title: "The lender vault", intro: VAULT.text, details: [VAULT, EXIT] },
   vault_transfer_in: { title: "The lender vault", intro: VAULT.text, details: [VAULT] },
   vault_transfer_out: { title: "The lender vault", intro: VAULT.text, details: [VAULT] },
+  vault_transfer_self: { title: "The lender vault", intro: VAULT.text, details: [VAULT] },
   vault_settle: { title: "Fallback exit", intro: EXIT.text, details: [EXIT, SETTLE] },
 };
 
@@ -120,13 +126,14 @@ export function lidoLendEventContent(kind: LidoLendEventType): LearnMoreContent 
   return { title: l.title, intro: l.intro, detailsHeading: "Key concepts", details: l.details, links: LINKS };
 }
 
-export function lidoLendPositionContent(): LearnMoreContent {
-  return {
-    title: "How a Lido Lend position works",
-    intro:
-      "A Lido Lend position is one account in one market. On WETH / wstETH a borrower posts wstETH and borrows WETH, and a lender supplies WETH and earns the interest borrowers pay.",
-    detailsHeading: "Key concepts",
-    details: [FORK, ACTIVATION, SETTLE, FREEZE, PAUSE],
-    links: LINKS,
-  };
-}
+/** How a position works, for the page's "?": what new collateral waits for,
+ *  who can act on the position without its owner and what stops it. */
+export const LIDO_LEND_POSITION_DETAILS: LearnMoreDetail[] = [
+  ACTIVATION,
+  SETTLE,
+  LIQUIDATION,
+  FREEZE,
+  PAUSE,
+  BAN,
+  FORK,
+];

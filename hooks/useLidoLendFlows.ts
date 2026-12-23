@@ -10,7 +10,7 @@
 // days a page, two reads at a time. It also gives the page the value that ties
 // the panel to the timeline (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -18,6 +18,7 @@ import { useFlowsHealth } from "@/hooks/useFlowsHealth";
 import { MORPHO_COLL_KEY, morphoHealthSource, morphoLiqPrice, morphoLltvReads } from "@/lib/morpho/flows-health";
 import {
   MO,
+  morphoFlowMarks,
   morphoFlowReplay,
   morphoFlowTimeline,
   morphoFocusEvents,
@@ -32,7 +33,7 @@ import {
   lidoLendNeedsPrices,
   type LidoLendFlowRow,
 } from "@/lib/lido-lend/flows";
-import { loadLidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
+import { loadLidoLendAtBlock, type LidoLendFixturePrices } from "@/lib/lido-lend/use-at-block";
 import type { LidoLendMarket } from "@/lib/lido-lend/deployment";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -46,6 +47,8 @@ export interface LidoLendFlowsInput {
   open: boolean;
   /** The head read, where the page has it for this account. */
   live: LidoLendHeadResponse | null;
+  /** A page fixture's oracle prices, by block, in place of the at-block reads. */
+  fixture?: LidoLendFixturePrices;
 }
 
 export interface LidoLendFlowsNoteFacts {
@@ -64,11 +67,13 @@ export interface LidoLendFlowsNoteFacts {
 
 export function useLidoLendFlows(p: LidoLendFlowsInput): {
   timeline: FlowTimeline | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: LidoLendFlowsNoteFacts | null;
 } {
-  const { wholeRows, market } = p;
+  const { wholeRows, market, fixture } = p;
   const bare = useMemo(() => (wholeRows ? lidoLendFlowEvents(wholeRows, market) : []), [wholeRows, market]);
   const blocks = useMemo(
     () => (lidoLendNeedsPrices(bare) ? morphoPriceDayBlocks(bare, LIDO_LEND_FLOW_PRICE_DAYS) : []),
@@ -86,7 +91,7 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     const worker = async () => {
       while (live && next < blocks.length) {
         const b = blocks[next++];
-        const r = await loadLidoLendAtBlock(market.id, b + 1);
+        const r = fixture ? fixture[b + 1] : await loadLidoLendAtBlock(market.id, b + 1);
         if (r && r.price > 0) reads.set(b, r.price);
       }
     };
@@ -139,6 +144,10 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     [now, market, p.open, flowLive],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? morphoFlowReplay(rows, opts) : null), [rows, opts]);
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? morphoFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
   const replayedTimeline = useMemo(() => (rows && opts ? morphoFlowTimeline(rows, opts) : null), [rows, opts]);
   const given = useMemo(
     () =>
@@ -172,7 +181,8 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     () => (replay ? morphoFocusEvents(replay, market.loan.symbol, market.collateral.symbol) : []),
     [replay, market],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
+  const read: FlowsRead = wholeRows == null ? "withheld" : now == null || priced == null ? "reading" : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   const facts = useMemo<LidoLendFlowsNoteFacts | null>(() => {
     if (!replay) return null;
     const collFlows = replay.replayed.filter((r) =>
@@ -197,6 +207,5 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
       vault: (wholeRows ?? []).some((f) => f.row.side === "vault"),
     };
   }, [replay, prices, wholeRows]);
-  const read: FlowsRead = wholeRows == null ? "withheld" : now == null || priced == null ? "reading" : "done";
-  return { timeline, read, focus, facts };
+  return { timeline, read, focus, facts, over };
 }

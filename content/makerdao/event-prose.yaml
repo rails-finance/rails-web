@@ -311,7 +311,7 @@ position_words:
   auctions_off_lift_capped: |-
     A higher price cap would lift the vault over its minimum instead. No date is known for either.
   returned_waiting: |-
-    An auction returned {returned} {coll_symbol} to this vault's address. No withdrawal is on record: the owner may still take it.
+    An auction returned {returned} {coll_symbol} to the owner's balance inside MakerDAO. Whether it has been taken out is not read here.
 
 # ── Sentences more than one template says ──
 shared_sentences:

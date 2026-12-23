@@ -17,7 +17,7 @@
 // (/api/chain/dolomite/risk-at-block), each risk setter log that moved one a
 // marker (/api/chain/dolomite/risk-log).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -27,6 +27,7 @@ import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "
 import {
   DL,
   dolomiteEventStates,
+  dolomiteFlowMarks,
   dolomiteFlowReplay,
   dolomiteFlowRows,
   dolomiteFlowTimeline,
@@ -35,6 +36,7 @@ import {
   dolomiteSeriesKey,
   type DolomiteEventState,
   type DolomiteFlowOptions,
+  type DolomiteFlowReplay,
   type DolomiteLiveMarket,
   type DolomitePriceBasis,
 } from "@/lib/dolomite/flows";
@@ -71,6 +73,13 @@ export interface DolomiteFlowsInput {
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
+  /** A page fixture's prices, in place of every read this hook makes. */
+  fixturePrices?: DolomiteFixturePrices;
+}
+
+/** A page fixture's oracle prices in USD, each market's by UTC day. */
+export interface DolomiteFixturePrices {
+  daily: Record<string, [day: number, usd: number][]>;
 }
 
 export interface DolomiteFlowsFacts {
@@ -121,13 +130,20 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   focus: FlowFocusValue;
   facts: DolomiteFlowsFacts | null;
   states: Map<string, DolomiteEventState> | null;
+  /** The account's whole replay: the overview's last life
+   *  (lib/dolomite/life.ts). */
+  replay: DolomiteFlowReplay | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** The margin ratio view makes no read: a page fixture stands in. */
+  noReader: boolean;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
     read: "reading",
   });
   const needRead = p.wholeEvents == null && !p.pending;
-  const { fetchAll } = p;
+  const { fetchAll, fixturePrices } = p;
   useEffect(() => {
     if (!needRead) return;
     if (!fetchAll) {
@@ -169,6 +185,10 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (!want) return;
+    if (fixturePrices) {
+      setDaily({ key: want.key, prices: fixturePrices.daily });
+      return;
+    }
     const ac = new AbortController();
     fetchDailyAnswer(1, want.markets.map(dolomiteSeriesKey), { from: want.from, signal: ac.signal })
       .then((body) => {
@@ -208,6 +228,7 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   );
   const ready = Array.isArray(rows) && opts != null && (dailySettled || rows.length === 0);
   const replay = useMemo(() => (rows && opts && ready ? dolomiteFlowReplay(rows, opts) : null), [rows, opts, ready]);
+  const over = useCallback((only: ReadonlySet<string>) => (replay ? dolomiteFlowMarks(replay, only) : null), [replay]);
   const replayedTimeline = useMemo(
     () => (rows && opts && ready ? dolomiteFlowTimeline(rows, opts) : null),
     [rows, opts, ready],
@@ -236,7 +257,7 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   );
   const { accountNumber } = p;
   const reader = useMemo<HealthReader | null>(() => {
-    if (!borrower || !want) return null;
+    if (!borrower || !want || fixturePrices) return null;
     const qs = `owner=${owner.toLowerCase()}&accountNumber=${accountNumber}&markets=${want.markets.join(",")}`;
     return {
       key: `dolomite:${qs}`,
@@ -245,7 +266,7 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
           isDolomiteRiskAt(b) ? b : null,
         ).then((a) => (a ? dolomiteRiskRead(a, e.timestamp) : null)),
     };
-  }, [borrower, want, owner, accountNumber]);
+  }, [borrower, want, owner, accountNumber, fixturePrices]);
   const healthTimeline = useFlowsHealth(replayedTimeline, {
     reader,
     source: DOLOMITE_HEALTH_SOURCE,
@@ -258,13 +279,13 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   // The core's risk setter logs, one read per page, for the markers.
   const [riskRead, setRiskRead] = useState<ChangeLogRead<DolomiteRiskLog>>({ log: null, unavailable: false });
   useEffect(() => {
-    if (!borrower) return;
+    if (!borrower || fixturePrices) return;
     const ac = new AbortController();
     fetchChangeLog<DolomiteRiskLog>("/api/chain/dolomite/risk-log", ac.signal)
       .then((read) => setRiskRead(read))
       .catch(() => {});
     return () => ac.abort();
-  }, [borrower]);
+  }, [borrower, fixturePrices]);
   const marketSymbols = useMemo(() => {
     const out = new Map<string, string>();
     for (const r of rows ?? []) if (!out.has(r.market)) out.set(r.market, r.symbol);
@@ -309,5 +330,5 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
           ? "reading"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
-  return { timeline, read: state, focus, facts, states };
+  return { timeline, read: state, focus, facts, states, replay, over, noReader: fixturePrices != null };
 }

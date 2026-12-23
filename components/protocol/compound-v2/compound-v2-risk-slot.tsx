@@ -11,7 +11,7 @@
 //     liquidity (the docs' word for the room left to borrow), and the drop the
 //     collateral basket can take (1 − debt ÷ capacity, from the replica).
 //
-// The verdict in words is the Explanation's.
+// The verdict in words is the account's notice (compound-v2-account-notice.tsx).
 
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
@@ -26,15 +26,31 @@ import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-positi
 const LINE_TIP =
   "The debt as a share of the liquidation line: each market's collateral factor sets both the borrow limit and that line. At 100% the account can be liquidated. Rails's name for the ratio; Compound's docs state the account liquidity and its shortfall in dollars.";
 
+/** The page's live Comptroller read as the card takes it: null while it is
+ *  out, "failed" once it ended with no answer (a stale one or a throw). */
+export type CompoundV2LiveRead = CompoundV2ChainResponse | null | "failed";
+
+/** The read's answer, null while it is out or where it failed. */
+export const compoundV2LiveAnswer = (live: CompoundV2LiveRead | undefined): CompoundV2ChainResponse | null =>
+  live && live !== "failed" && !live.chainStale ? live : null;
+
+const ROOM_TIP =
+  "The room left to borrow: how many more dollars the account can borrow before the liquidation line, as the Comptroller's getAccountLiquidity states it at the latest block.";
+
+const DROP_TIP =
+  "How far the collateral can fall in value, with the debt held, before the account reaches the liquidation line. Client arithmetic over the Comptroller's reads (a replica of its walk).";
+
 /** The risk headline for an account with debt; null without debt (a
  *  supply-only account has no line to stand against). Pending while the
- *  Comptroller read is out. */
-export function compoundV2RiskHead(chain: CompoundV2ChainResponse | null, hasDebt: boolean): PositionCardHead | null {
+ *  Comptroller read is out, a dash where it failed. */
+export function compoundV2RiskHead(live: CompoundV2LiveRead, hasDebt: boolean): PositionCardHead | null {
   if (!hasDebt) return null;
   const head = { id: "liquidation-line-used", label: "Liquidation line used", labelTip: LINE_TIP };
-  if (!chain) return { ...head, value: null, pending: true };
-  // Debt with nothing counting toward the line: no share to state.
-  if (chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return { ...head, value: null };
+  if (live === null) return { ...head, value: null, pending: true };
+  const chain = compoundV2LiveAnswer(live);
+  // A failed read, or debt with nothing counting toward the line: no share
+  // to state.
+  if (!chain || chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return { ...head, value: null };
   const share = capacityShare(chain.debtValueUsd, chain.collateralCapacityUsd);
   return {
     ...head,
@@ -54,16 +70,33 @@ export function compoundV2RiskHead(chain: CompoundV2ChainResponse | null, hasDeb
 
 /** The panel rows the Comptroller read adds: the liquidation line on the
  *  collateral side; the account liquidity and the drop to liquidation on the debt
- *  side. Both empty before the read lands, and for an account with nothing
- *  counting toward the line. */
-export function compoundV2LineRows(chain: CompoundV2ChainResponse | null): {
+ *  side. An account with debt holds the debt side's rows with a bar while
+ *  the read is out and a dash where it failed; empty for an account with
+ *  nothing counting toward the line. */
+export function compoundV2LineRows(
+  live: CompoundV2LiveRead,
+  hasDebt: boolean,
+): {
   collateral: PositionPanelRow[];
   debt: PositionPanelRow[];
 } {
   const none = { collateral: [], debt: [] };
-  if (!chain || chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return none;
+  // The debt side's rows keep their place from first paint: a bar while the
+  // read is out, a dash where it failed.
+  const held = (cell: { value: null; pending?: true } | { value: string }) => ({
+    collateral: [],
+    debt: [
+      { id: "room-to-borrow", label: "Account liquidity", tip: ROOM_TIP, ...cell },
+      { id: "liquidation-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
+    ],
+  });
+  const chain = compoundV2LiveAnswer(live);
+  if (!chain) return !hasDebt ? none : live === null ? held({ value: null, pending: true }) : held({ value: "—" });
+  if (chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return none;
   const hf = chain.healthReplica;
-  const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
+  // Past the line is the Comptroller's word: the replica can sit a hair from it.
+  const past = chain.shortfallUsd > 0;
+  const drop = past ? "Past the line" : hf == null ? null : `${Math.max(0, Math.round((1 - 1 / hf) * 100))}%`;
   return {
     collateral: [
       {
@@ -92,25 +125,29 @@ export function compoundV2LineRows(chain: CompoundV2ChainResponse | null): {
             {formatCompactUsd(chain.liquidityUsd)}
           </Prov>
         ),
-        tip: "The room left to borrow: how many more dollars the account can borrow before the liquidation line, as the Comptroller's getAccountLiquidity states it at the latest block.",
+        tip: ROOM_TIP,
       },
-      ...(dropPct != null
+      ...(drop != null
         ? [
             {
               id: "liquidation-drop",
               label: "Liquidates on a drop of",
               value: (
                 <Prov
-                  info={compoundV2CapacityProv(
-                    "Drop to liquidation",
-                    "1 − debt value ÷ CF-weighted capacity (replica)",
-                    serverReadOf(chain),
-                  )}
+                  info={
+                    past
+                      ? comptrollerVerdictProv("Past the line", serverReadOf(chain))
+                      : compoundV2CapacityProv(
+                          "Drop to liquidation",
+                          "1 − debt value ÷ CF-weighted capacity (replica)",
+                          serverReadOf(chain),
+                        )
+                  }
                 >
-                  {dropPct}%
+                  {drop}
                 </Prov>
               ),
-              tip: "How far the collateral can fall in value, with the debt held, before the account reaches the liquidation line. Client arithmetic over the Comptroller's reads (a replica of its walk).",
+              tip: DROP_TIP,
             },
           ]
         : []),

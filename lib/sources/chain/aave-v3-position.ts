@@ -15,6 +15,7 @@
 //
 // SERVER-ONLY.
 
+import { healthFactorFromWad } from "@/lib/aave-family/health";
 import { parseAbi, getAddress } from "viem";
 import { chainClient } from "./rpc";
 import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -395,7 +396,7 @@ export async function readAaveV3PositionFromChain(
       wallet: wallet.toLowerCase(),
       pool: poolAddr.toLowerCase(),
       blockNumber,
-      healthFactor: noDebt || healthFactorRaw >= UINT_MAX ? null : Number(healthFactorRaw) / 1e18,
+      healthFactor: noDebt || healthFactorRaw >= UINT_MAX ? null : healthFactorFromWad(healthFactorRaw),
       avgLiquidationThreshold: Number(currentLiquidationThreshold) / PRECISION_BPS,
       ltv: Number(ltv) / PRECISION_BPS,
       totalCollateralUsd: Number(totalCollateralBase) / PRECISION_BASE,

@@ -98,11 +98,11 @@ const views: readonly [InfoView, ...InfoView[]] = [
         <li>Each row is one position, which is one borrower in one market.</li>
         <li>A row shows the position&apos;s collateral, its debt and its market.</li>
         <li>
-          A row is marked In soft-liquidation while the AMM holds part of the position&apos;s collateral converted into
-          the borrowed token.
+          A row&apos;s status is Open, Closed or Liquidated. Dollar values are from the listing&apos;s last refresh.
         </li>
         <li>
-          A row is marked Liquidatable when its health is below 0, and Closed or Liquidated once the position has ended.
+          Whether an open position is in soft-liquidation, or can be liquidated because its health is below 0, is read
+          from the chain now and shown on its position page.
         </li>
       </ul>
     ),

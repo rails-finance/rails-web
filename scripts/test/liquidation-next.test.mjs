@@ -27,7 +27,6 @@ const { aaveV4LiquidationBonus, aaveV4LiquidationTerms, aaveV4PastLinePlan } = a
 );
 const baseReserves = await import("../../lib/aave-v4/use-base-reserves.ts");
 const { positionText: aaveV4Text } = await import("../../lib/aave-v4/event-templates.ts");
-const { fxPastLineWords } = await import("../../lib/fx/statement-words.ts");
 const { fluidPastLineWords } = await import("../../lib/fluid-base/words.ts");
 const { cardExplainer: eulerExplainer } = await import("../../lib/euler/words.ts");
 
@@ -43,15 +42,15 @@ try {
     stdin: {
       contents: [
         'export { MorphoPositionExplanation } from "@/components/protocol/morpho/morpho-position-explanation";',
-        'export { CompoundV2PositionExplanation } from "@/components/protocol/compound-v2/compound-v2-position-explanation";',
+        'export { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";',
+        'export { MoonwellAccountNotice } from "@/components/protocol/moonwell/moonwell-account-notice";',
         'export { MoonwellPositionExplanation } from "@/components/protocol/moonwell/moonwell-position-explanation";',
         'export { CompoundPositionExplanation } from "@/components/protocol/compound/compound-position-explanation";',
-        'export { LiquityV1PositionExplanation } from "@/components/protocol/liquity-v1/liquity-v1-position-explanation";',
-        'export { DolomitePositionExplanation } from "@/components/protocol/dolomite/dolomite-position-explanation";',
+        'export { LiquityV1PositionNotice } from "@/components/protocol/liquity-v1/liquity-v1-position-notice";',
+        'export { DolomiteAccountNotice } from "@/components/protocol/dolomite/dolomite-account-notice";',
         'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
         'export { AaveV4DeploymentProvider, BASE_AAVE_V4 } from "@/lib/aave-v4/deployment";',
-        'export { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";',
-        'export { FluidPositionExplanation } from "@/components/protocol/fluid/fluid-position-explanation";',
+        'export { FluidPositionNotice } from "@/components/protocol/fluid/fluid-position-notice";',
         'export { AaveV3PositionCard, viewFromSummary } from "@/components/protocol/aave-v3/aave-v3-position-card";',
         'export { ComptrollerMarketPage } from "@/lib/comptroller/product";',
       ].join("\n"),
@@ -76,12 +75,8 @@ try {
           const STUBS = {
             "@/lib/aave-v4/use-base-reserves":
               "export function useAaveV4BaseReserves(apiRoot) { return apiRoot ? (globalThis.__seed?.aaveV4 ?? null) : null; }",
-            "@/lib/fx/use-event-state": [
-              "export function useFxPoolTerms(pool) { return pool ? (globalThis.__seed?.fxTerms ?? null) : null; }",
-              "export function useFxPricesAt() { return globalThis.__seed?.fxPrices ?? null; }",
-            ].join("\n"),
           };
-          b.onResolve({ filter: /^@\/lib\/(aave-v4\/use-base-reserves|fx\/use-event-state)$/ }, (a) => ({
+          b.onResolve({ filter: /^@\/lib\/aave-v4\/use-base-reserves$/ }, (a) => ({
             path: a.path,
             namespace: "seeded",
           }));
@@ -273,49 +268,56 @@ const twoBorrows = () => {
   return c;
 };
 
+/** Compound V2's notice over a comptroller read, on an open account that holds
+ *  what the read says. */
+const v2Notice = (chain) =>
+  h(panes.CompoundV2AccountNotice, {
+    live: chain,
+    view: {
+      status: "open",
+      supplies: chain.markets.filter((m) => m.supplyUnderlying > 0),
+      borrows: chain.markets.filter((m) => m.borrowUnderlying > 0),
+      priceByMarket: Object.fromEntries(chain.markets.map((m) => [m.market, m.priceUsd])),
+    },
+  });
+
+/** The notice's text, a deprecated market's tip dropped from its name. */
+const v2Text = (el) => text(el).replace(/([A-Z]+)\1: A deprecated market has .*? the account is\./g, "$1");
+
 test("908 compound-v2: in shortfall, anyone but the borrower repays up to the close factor; the pause is unread", () => {
-  const el = h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: true }) });
-  const past = text(el);
+  const el = v2Notice(comptroller({ shortfall: true }));
+  const past = v2Text(el);
   assert.match(
     past,
     /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
   );
   assert.match(past, /Compound's pause guardian can halt liquidations, and Rails does not read whether it has\./);
-  withinFour(el);
-  const under = text(h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: false }) }));
+  const under = v2Text(v2Notice(comptroller({ shortfall: false })));
   assert.doesNotMatch(under, /Anyone but the borrower|pause guardian/);
 });
 
 test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one states both, and the stub's zeros are not stated", () => {
-  const dep = text(h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: true, borrow: "usdt" }) }));
+  const dep = v2Text(v2Notice(comptroller({ shortfall: true, borrow: "usdt" })));
   assert.match(
     dep,
     /Anyone but the borrower can repay the USDT borrow in full, for collateral worth the repayment plus 8%\./,
   );
   assert.doesNotMatch(dep, /up to 50%|in a deprecated market/);
-  const mixedEl = h(panes.CompoundV2PositionExplanation, { chain: twoBorrows() });
-  const mixed = text(mixedEl);
+  const mixed = v2Text(v2Notice(twoBorrows()));
   assert.match(
     mixed,
     /Anyone but the borrower can repay USDT in full or up to 50% of another borrow, for collateral worth the repayment plus 8%\./,
   );
   assert.doesNotMatch(mixed, /in a deprecated market/);
-  withinFour(mixedEl);
-  const stub = text(
-    h(panes.CompoundV2PositionExplanation, {
-      chain: comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 }),
-    }),
-  );
-  assert.doesNotMatch(stub, /Anyone but the borrower|0%/);
+  const stub = v2Text(v2Notice(comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 })));
+  assert.doesNotMatch(stub, /Anyone but the borrower|\b0%/);
   // Without the sentence the deprecated bullet stays.
-  assert.match(stub, /in a deprecated market, so it can be liquidated in full/);
+  assert.match(stub, /in a deprecated market, so it can be liquidated in full at any time/);
   // The stub states nothing past the line, the pause line included.
   assert.doesNotMatch(stub, /pause guardian/);
   // Out of shortfall the deprecated bullet says it as before.
-  const sound = text(
-    h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: false, borrow: "usdt" }) }),
-  );
-  assert.match(sound, /in a deprecated market, so it can be liquidated in full/);
+  const sound = v2Text(v2Notice(comptroller({ shortfall: false, borrow: "usdt" })));
+  assert.match(sound, /in a deprecated market, so it can be liquidated in full at any time/);
 });
 
 test("908 moonwell: in shortfall, the close-factor sentence and Moonwell's pause guardian; none under the line", () => {
@@ -333,6 +335,39 @@ test("908 moonwell: in shortfall, the close-factor sentence and Moonwell's pause
     h(panes.MoonwellPositionExplanation, { chain: comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }) }),
   );
   assert.doesNotMatch(stub, /Anyone but the borrower/);
+});
+
+/** Moonwell's notice on Ethereum over a comptroller read, as `v2Notice`. */
+const mwNotice = (chain) => {
+  const rows = chain.markets.map((m) => ({ ...m, address: m.market, collateralFactor: 0.8 }));
+  return h(panes.MoonwellAccountNotice, {
+    live: { ...chain, markets: rows },
+    view: {
+      status: "open",
+      supplies: rows.filter((m) => m.supplyUnderlying > 0),
+      borrows: rows.filter((m) => m.borrowUnderlying > 0),
+      priceByAddress: Object.fromEntries(rows.map((m) => [m.address, m.priceUsd])),
+    },
+  });
+};
+
+test("908 moonwell: the Ethereum page's notice says the same past the line, and nothing of it under it", () => {
+  const past = text(mwNotice(comptroller({ shortfall: true })));
+  assert.match(past, /reports a \$10(\.00)? shortfall, so the account can be liquidated now\./);
+  assert.match(
+    past,
+    /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
+  );
+  assert.match(past, /Moonwell's pause guardian can halt liquidations, and Rails does not read whether it has\./);
+  assert.doesNotMatch(
+    text(mwNotice(comptroller({ shortfall: false }))),
+    /shortfall|Anyone but the borrower|pause guardian/,
+  );
+  // The stub's zeros are not stated.
+  assert.doesNotMatch(
+    text(mwNotice(comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }))),
+    /Anyone but the borrower|pause guardian/,
+  );
 });
 
 // ── Compound V3 ──────────────────────────────────────────────────────────────
@@ -387,114 +422,49 @@ const trove = ({ icr, recovery, tcr = 1.3 }) => ({
   ccr: 1.5,
   tcr,
   recoveryMode: recovery,
-  pendingEthReward: 0,
-  pendingLusdReward: 0,
-  debtInFront: null,
 });
+/** The position page's notice; "" where it says nothing. */
+const v1Notice = (o) => text(h(panes.LiquityV1PositionNotice, { chain: trove(o), surplus: null }));
 
 test("908 liquity-v1: under 110% anyone can liquidate for the reserve and the collateral share, and there is no pause", () => {
-  const el = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.05, recovery: false }) });
-  const past = text(el);
+  const past = v1Notice({ icr: 1.05, recovery: false });
   assert.match(
     past,
     /Anyone can liquidate the Trove now: the liquidator receives the 200 LUSD liquidation reserve and 0\.5% of the collateral\./,
   );
   assert.match(past, /Liquity V1 has no pause\./);
-  withinFour(el);
-  const under = text(h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.6, recovery: false }) }));
-  assert.doesNotMatch(under, /Anyone can liquidate|has no pause/);
-  assert.match(under, /ETH can fall about \d+% before the Trove can be liquidated/);
+  // Over the minimum in Normal Mode there is nothing to warn of.
+  assert.equal(v1Notice({ icr: 1.6, recovery: false }), "");
 });
 
-test("908 liquity-v1: in the Recovery Mode band one sentence replaces the runway to 110%, within four bullets", () => {
-  const chain = { ...trove({ icr: 1.2, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 };
-  const el = h(panes.LiquityV1PositionExplanation, { chain });
-  const band = text(el);
-  assert.doesNotMatch(band, /can fall about/);
+// With this Trove's ratio from the total up to 150%, one
+// statement names the route no price move takes.
+const TCR_ROUTE =
+  /This Trove can be liquidated if other Troves' activity lifts the total collateral ratio above its (\d+\.\d)% and the Stability Pool covers its debt\./;
+
+test("908, 916 liquity-v1: in the Recovery Mode band anyone can liquidate, with no total-ratio route", () => {
+  const band = v1Notice({ icr: 1.2, recovery: true, tcr: 1.3 });
   assert.match(
     band,
     /Recovery Mode lets anyone liquidate the Trove, if the Stability Pool covers its debt, for collateral worth the debt plus 10%\./,
   );
-  assert.doesNotMatch(band, /system ratio|claim the rest/);
-  // Ratio, queue, Recovery Mode and the next step fill the group; the pause line steps aside.
-  assert.doesNotMatch(band, /has no pause/);
-  withinFour(el);
-  // In Recovery Mode over the total collateral ratio the Trove cannot be liquidated.
-  const over = text(h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.4, recovery: true, tcr: 1.3 }) }));
-  assert.doesNotMatch(over, /lets anyone liquidate|Anyone can liquidate/);
+  assert.doesNotMatch(band, TCR_ROUTE);
 });
 
-// ui-jobs 916: in Recovery Mode with this Trove's ratio from the total up to
-// 150%, the runway to 110% stays (a price move scales both ratios) and one
-// bullet names the route no price move takes.
-const TCR_ROUTE =
-  /This Trove can be liquidated if other Troves' activity lifts the total collateral ratio above its (\d+\.\d)% and the Stability Pool covers its debt\./;
-const RUNWAY = /ETH can fall about \d+% before the Trove can be liquidated/;
-
-test("916 liquity-v1: Normal Mode keeps the runway and adds no total-ratio route", () => {
-  const el = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.6, recovery: false, tcr: 1.8 }) });
-  const s = text(el);
-  assert.match(s, RUNWAY);
-  assert.doesNotMatch(s, TCR_ROUTE);
-  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 2 });
-});
-
-test("916 liquity-v1: Recovery Mode with the ratio from the total to 150% adds the route beside the runway", () => {
-  const el = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.4, recovery: true, tcr: 1.3 }) });
-  const s = text(el);
-  assert.match(s, RUNWAY);
+test("916 liquity-v1: from the total ratio to 150% the route is named; at 150% and over it is not", () => {
+  const s = v1Notice({ icr: 1.4, recovery: true, tcr: 1.3 });
   assert.equal(s.match(TCR_ROUTE)?.[1], "140.0");
   assert.match(s, /total collateral ratio is 130\.0%, below 150%/);
-  // Ratio, Recovery Mode and the route; under 150% there is no room to borrow.
-  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 3 });
-  // At exactly the total ratio the route still applies (liquidation needs ICR < TCR).
-  assert.match(
-    text(h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.3, recovery: true, tcr: 1.3 }) })),
-    TCR_ROUTE,
-  );
-  // With the queue on, the group holds ratio, queue, Recovery Mode and the route.
-  const queued = h(panes.LiquityV1PositionExplanation, {
-    chain: { ...trove({ icr: 1.4, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 },
-  });
-  const q = text(queued);
-  assert.match(q, RUNWAY);
-  assert.match(q, TCR_ROUTE);
-  assert.match(q, /would be redeemed before this Trove/);
-  assert.deepEqual(withinFour(queued), { Holdings: 3, Risk: 4 });
+  assert.doesNotMatch(s, /lets anyone liquidate|Anyone can liquidate/);
+  // At the total ratio the route still applies (liquidation needs ICR < TCR).
+  assert.match(v1Notice({ icr: 1.3, recovery: true, tcr: 1.3 }), TCR_ROUTE);
+  for (const icr of [1.5, 1.6]) assert.doesNotMatch(v1Notice({ icr, recovery: true, tcr: 1.3 }), TCR_ROUTE);
 });
 
-test("916 liquity-v1: at 150% or more in Recovery Mode there is no route, and the room to borrow stays", () => {
-  const chain = { ...trove({ icr: 1.6, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 };
-  const el = h(panes.LiquityV1PositionExplanation, { chain });
-  const s = text(el);
-  assert.match(s, RUNWAY);
-  assert.doesNotMatch(s, TCR_ROUTE);
-  assert.match(s, /more could be borrowed before the ratio falls to 150%/);
-  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 4 });
-  assert.doesNotMatch(
-    text(h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.5, recovery: true, tcr: 1.3 }) })),
-    TCR_ROUTE,
-  );
-});
-
-test("916 liquity-v1: the Recovery Mode band and the line under 110% carry no route", () => {
-  const bandChain = { ...trove({ icr: 1.2, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 };
-  const band = h(panes.LiquityV1PositionExplanation, { chain: bandChain });
-  assert.match(text(band), /Recovery Mode lets anyone liquidate the Trove/);
-  assert.doesNotMatch(text(band), TCR_ROUTE);
-  assert.deepEqual(withinFour(band), { Holdings: 3, Risk: 4 });
-  const under = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.05, recovery: false }) });
-  assert.match(text(under), /Anyone can liquidate the Trove now/);
-  assert.doesNotMatch(text(under), TCR_ROUTE);
-  assert.deepEqual(withinFour(under), { Holdings: 3, Risk: 3 });
-  // With the total under 110% and this Trove from the total to 110%, the
-  // sentence past the line speaks and the route stays off.
-  const low = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.08, recovery: true, tcr: 1.05 }) });
-  const l = text(low);
-  assert.match(l, /Anyone can liquidate the Trove now/);
-  assert.doesNotMatch(l, TCR_ROUTE);
-  const c = withinFour(low);
-  assert.ok(c.Risk <= 4);
+test("916 liquity-v1: under 110% with the total lower still, the line under 110% speaks and the route stays off", () => {
+  const low = v1Notice({ icr: 1.08, recovery: true, tcr: 1.05 });
+  assert.match(low, /Anyone can liquidate the Trove now/);
+  assert.doesNotMatch(low, TCR_ROUTE);
 });
 
 // ── Dolomite ─────────────────────────────────────────────────────────────────
@@ -523,30 +493,30 @@ const dolomite = (c) => ({
   chainStale: false,
 });
 
+const dolomiteNotice = (live) =>
+  h(panes.DolomiteAccountNotice, {
+    view: { status: "open", supplies: [], borrows: [] },
+    live,
+    actedByOther: false,
+  });
+
 test("908 dolomite: under its requirement, only approved liquidators act, at least the spread, half-or-all said once", () => {
-  const past = text(h(panes.DolomitePositionExplanation, { chain: dolomite(1.1) }));
-  // Dolomite's flat pane ran past eight before 908 (nine in this fixture);
-  // past the line the two bullets replace the drop and mechanics bullets.
-  const n = (c) => groupCounts(h(panes.DolomitePositionExplanation, { chain: dolomite(c) }))[""];
-  assert.equal(n(1.1), n(1.4));
+  const past = text(dolomiteNotice(dolomite(1.1)));
   assert.match(
     past,
-    /A liquidation repays half the debt at a health factor of 0\.95 or above where the market allows, otherwise all\./,
+    /They repay half the debt at a health factor of 0\.95 or above where the market allows, otherwise all of it\./,
   );
   assert.match(
     past,
-    /Only liquidators Dolomite has approved can liquidate the account, taking collateral worth the repayment plus at least 5%\./,
+    /Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus at least 5%\./,
   );
-  assert.doesNotMatch(past, /half or all|four balances/);
-  const under = text(h(panes.DolomitePositionExplanation, { chain: dolomite(1.4) }));
-  assert.doesNotMatch(under, /Only liquidators/);
-  assert.match(under, /A liquidation here repays half or all of the debt/);
+  assert.equal(text(dolomiteNotice(dolomite(1.4))), "");
 });
 
 test("908 dolomite: under the account's risk override the spread is exact", () => {
   const chain = { ...dolomite(1.05), override: { active: true, marginRatio: 0.11, liquidationSpread: 0.04 } };
-  const past = text(h(panes.DolomitePositionExplanation, { chain }));
-  assert.match(past, /can liquidate the account, taking collateral worth the repayment plus 4%\./);
+  const past = text(dolomiteNotice(chain));
+  assert.match(past, /taking collateral worth the repayment plus 4%\./);
   assert.doesNotMatch(past, /at least/);
 });
 
@@ -647,6 +617,7 @@ const v4Spoke = (hf, heldReserves) => ({
   hub: "Equities",
   totalSupplyUsd: 900,
   totalDebtUsd: 1000,
+  owes: true,
   supplyingSymbols: ["AAPLc"],
   borrowingSymbols: ["USDC"],
   supplyBreakdown: { collateralSymbols: ["AAPLc"], collateralUsd: 900 },
@@ -705,87 +676,17 @@ test("908 aave-v4: the Base pane past the line, from the shared reserve read, wi
   }
 });
 
-// ── f(x), Fluid, Euler V2 ────────────────────────────────────────────────────
-
-test("908 fx: past the rebalance line anyone can rebalance; past the liquidation line, liquidate", () => {
-  const reb = fxPastLineWords("next_anyone_to_threshold_figure", { rebalance: 0.88, liquidate: 0.95, bonus: "2.5%" });
-  assert.deepEqual(reb, [
-    "The LTV at the min price is past the 88% rebalance line, so anyone can rebalance the position's tick.",
-    "A rebalance repays part of the tick's debt and takes collateral worth the repayment plus the 2.5% bounty.",
-    "Liquidation starts at 95%.",
-  ]);
-  const liq = fxPastLineWords("next_anyone_all_figure", { rebalance: 0.88, liquidate: 0.95, bonus: "5%" });
-  assert.equal(
-    liq[0],
-    "The LTV at the min price is past the 95% liquidation line, so anyone can liquidate the position.",
-  );
-  assert.doesNotMatch(liq.join(" "), /pause|stability pool/i);
-});
-
-/** An open f(x) position at LTV `ltv` at the min price, with the pool's terms seeded. */
-const fxView = () => ({
-  status: "open",
-  pool: "wsteth",
-  positionId: 1,
-  normalizedSymbol: "stETH",
-  settled: { block: 1, colls: 1, debts: 2000, debtRatio: 0.9 },
-  activity: { eventCount: 0 },
-  impliedDebt: { amount: 2000 },
-  everLiquidated: false,
-});
-const fxSeed = (ltv) => ({
-  fxTerms: {
-    maxBorrowRatio: 0.8,
-    rebalanceRatio: 0.88,
-    rebalanceBonus: 0.025,
-    liquidateRatio: 0.95,
-    liquidateBonus: 0.05,
-    expenseRatio: 0.1,
-    fundingRatio: 0,
-    fees: { supply: 0, withdraw: 0, borrow: 0, repay: 0 },
-    routers: [],
-    redeemAllowed: true,
-  },
-  // debts ÷ (colls × min) = ltv
-  fxPrices: {
-    anchorPrice: String(BigInt(Math.round((2000 / ltv) * 1e6)) * 10n ** 12n),
-    minPrice: String(BigInt(Math.round((2000 / ltv) * 1e6)) * 10n ** 12n),
-  },
-});
-
-test("908 fx: the pane past the rebalance line and past the liquidation line; under it the lines bullet", () => {
-  try {
-    globalThis.__seed = fxSeed(0.9);
-    const reb = text(h(panes.FxPositionExplanation, { v: fxView() }));
-    withinFour(h(panes.FxPositionExplanation, { v: fxView() }));
-    assert.match(reb, /past the 88% rebalance line, so anyone can rebalance the position's tick\./);
-    assert.match(reb, /Liquidation starts at 95%\./);
-    globalThis.__seed = fxSeed(0.96);
-    const liq = text(h(panes.FxPositionExplanation, { v: fxView() }));
-    assert.match(liq, /past the 95% liquidation line, so anyone can liquidate the position\./);
-    assert.match(liq, /plus the 5% bounty\./);
-    globalThis.__seed = fxSeed(0.7);
-    const under = text(h(panes.FxPositionExplanation, { v: fxView() }));
-    assert.doesNotMatch(under, /so anyone can/);
-    assert.match(under, /Rebalancing starts at/);
-  } finally {
-    delete globalThis.__seed;
-  }
-});
+// ── Fluid, Euler V2 ────────────────────────────────────────────────────
 
 test("908 fluid: past the threshold anyone can liquidate at the penalty; at or under it nothing is said", () => {
   const p = { ratio: 0.86, liquidationThreshold: 0.85, liquidationMaxLimit: 0.9, liquidationPenalty: 0.03 };
-  assert.deepEqual(fluidPastLineWords(p, "base"), [
+  assert.deepEqual(fluidPastLineWords(p), [
     "Anyone can liquidate the position now at a 3% penalty, back to the threshold or in full above 90%.",
-    "Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.",
+    "Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.",
   ]);
-  assert.equal(
-    fluidPastLineWords(p, "ethereum")[0],
-    "The position is past the threshold, so anyone can liquidate it now.",
-  );
-  assert.doesNotMatch(fluidPastLineWords(p, "base").join(" "), /discount/);
-  assert.equal(fluidPastLineWords({ ...p, ratio: 0.85 }, "base"), null);
-  assert.equal(fluidPastLineWords({ ...p, ratio: null }, "base"), null);
+  assert.doesNotMatch(fluidPastLineWords(p).join(" "), /discount/);
+  assert.equal(fluidPastLineWords({ ...p, ratio: 0.85 }), null);
+  assert.equal(fluidPastLineWords({ ...p, ratio: null }), null);
 });
 
 const fluidChain = (ratio) => ({
@@ -813,13 +714,24 @@ const fluidChain = (ratio) => ({
   ratio,
 });
 
-test("908 fluid: the Ethereum pane past the threshold, and nothing new under it", () => {
-  const past = text(h(panes.FluidPositionExplanation, { chain: fluidChain(0.86), view: null }));
-  withinFour(h(panes.FluidPositionExplanation, { chain: fluidChain(0.86), view: null }));
-  assert.match(past, /The position is past the threshold, so anyone can liquidate it now\./);
-  assert.match(past, /Fluid can pause this vault's repayments, which stops liquidation/);
-  const under = text(h(panes.FluidPositionExplanation, { chain: fluidChain(0.7), view: null }));
-  assert.doesNotMatch(under, /past the threshold|Fluid can pause/);
+const fluidNotice = (chain, o = {}) => text(h(panes.FluidPositionNotice, { owes: true, chain, settled: true, ...o }));
+
+test("908 fluid: the Ethereum page's notice past the threshold and past the max, and nothing under it", () => {
+  assert.equal(
+    fluidNotice(fluidChain(0.86)),
+    "Anyone can liquidate the position now, at a 3% penalty, until its ratio is back at 85%. Past 90% the vault can take all of it.Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.",
+  );
+  assert.match(
+    fluidNotice(fluidChain(0.95)),
+    /^The ratio is past 90%, so the vault can take the whole position now, at a 3% penalty\./,
+  );
+  assert.equal(fluidNotice(fluidChain(0.7)), "");
+});
+
+test("908 fluid: a failed read is named on a position that owes; one still out, or no debt, says nothing", () => {
+  assert.match(fluidNotice(null), /whether the position can be liquidated is not stated here/);
+  assert.equal(fluidNotice(null, { settled: false }), "");
+  assert.equal(fluidNotice(null, { owes: false }), "");
 });
 
 const eulerLoan = (health, liquidatable) => ({
@@ -895,7 +807,7 @@ test("908 aave-v3: the card says 'liquidatable now' at a health factor of 0.99, 
   assert.match(v3Card(0.99), /Liquidates at\s*liquidatable now/);
   const atOne = v3Card(1);
   assert.doesNotMatch(atOne, /liquidatable now/);
-  assert.match(atOne, /Liquidates at\s*price unavailable/);
+  assert.match(atOne, /Liquidates at\s*at the liquidation line/);
 });
 
 const cmMarket = (priceUsd) => ({

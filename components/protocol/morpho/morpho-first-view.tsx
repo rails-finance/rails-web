@@ -7,6 +7,7 @@
 // has the live market read's overview (`MorphoSupplyFirstView`);
 // lib/morpho/overview-state.ts says which is drawn.
 
+import { morphoLltvProv } from "@/lib/morpho/markets-provenance";
 import type { ComponentProps, ReactNode } from "react";
 import { ExternalLink, Hash } from "lucide-react";
 import { Icon } from "@/components/icons/icon";
@@ -25,13 +26,19 @@ import {
   morphoSupplyLine,
 } from "@/components/protocol/morpho/morpho-position-explanation";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
-import type { FirstViewFigure, FirstViewHeadline } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewHeadline,
+} from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
-import { morphoReadEmpty, morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { morphoHasSupply } from "@/lib/morpho/position-legs";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
@@ -205,7 +212,8 @@ const marketHeading = (label: string, menu: ReactNode) => ({
   menu,
 });
 
-export interface MorphoFirstViewProps extends Pick<ComponentProps<typeof MorphoOverviewNote>, "externalActivity"> {
+export interface MorphoFirstViewProps
+  extends Pick<ComponentProps<typeof MorphoOverviewNote>, "externalActivity" | "liveEmpty"> {
   v: MorphoPositionView;
   /** The live market read; null while it is out, undefined once it ended
    *  with nothing fresh. */
@@ -225,6 +233,7 @@ export function MorphoFirstView({
   pricesAt,
   menu,
   externalActivity,
+  liveEmpty,
 }: MorphoFirstViewProps) {
   const card = useMorphoCardSlots({ v, surface: "detail", live, exports: null });
   const chain = live && !live.chainStale ? live : null;
@@ -256,8 +265,33 @@ export function MorphoFirstView({
     glance: {
       label: W.glance,
       tip: lltv != null ? W.glanceTipLltv(pct(lltv)) : W.glanceTip,
-      share: chain?.ltv != null ? Math.min(1, Math.max(0, chain.ltv)) : null,
+      // The market read's LTV is null without a debt or a price.
+      ...(!chain
+        ? GLANCE_NOT_READ
+        : glanceShare(
+            !(chain.collateral > 0) ? 0 : chain.ltv != null ? 1 : null,
+            chain.currentDebt === 0 ? 0 : chain.ltv,
+          )),
       mark: lltv,
+      // The LLTV is the market's immutable parameter: its receipt needs the
+      // market id, and the live read's block where it landed.
+      ...(lltv != null
+        ? {
+            tipFigures: [
+              {
+                label: MORPHO_TERMS.lltv,
+                value: pct(lltv),
+                info: morphoLltvProv({
+                  marketId: v.marketId,
+                  blockNumber: chain?.blockNumber,
+                  loanSymbol: v.loanSymbol,
+                  collateralSymbol: v.collateralSymbol,
+                  chainId: MAINNET_CHAIN_ID,
+                }),
+              },
+            ],
+          }
+        : {}),
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
@@ -315,7 +349,7 @@ export function MorphoFirstView({
           ...(empty
             ? {
                 summary: fillNodes(
-                  chain && morphoReadEmpty(chain) ? W.empty : W.noBorrowing,
+                  liveEmpty ? W.empty : W.noBorrowing,
                   { market: v.marketLabel },
                   "Morpho's overview summary",
                 ),
@@ -346,10 +380,11 @@ export function MorphoFirstView({
               v={v}
               chain={chain}
               liveFailed={live !== null && chain == null}
+              liveEmpty={liveEmpty}
               past={past}
               externalActivity={externalActivity}
               debtBasis={"foot" in card ? card.foot : undefined}
-              supply={chain && chain.currentSupply > 0 ? supplyNow(chain) : null}
+              supply={chain && morphoHasSupply(chain.supplySharesRaw) ? supplyNow(chain) : null}
             />
           ),
         }

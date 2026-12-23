@@ -582,8 +582,11 @@ test("routes: the map's path, and the spoke position page's trail links its chai
     R.aaveV4MapHref("0xABCDEF0000000000000000000000000000000001"),
     "/ethereum/aave-v4/map/0xabcdef0000000000000000000000000000000001",
   );
-  const view = readFileSync(path.join(REPO, "components/protocol/aave-v4/aave-v4-spoke-view.tsx"), "utf8");
-  assert.match(view, /trail: aaveV4Trail\(wallet, deployment\.key\)/);
+  const view = readFileSync(
+    path.join(REPO, "app/(app)/ethereum/aave-v4/spoke/[spoke]/[wallet]/position-view.tsx"),
+    "utf8",
+  );
+  assert.match(view, /trail: aaveV4Trail\(wallet, "ethereum"\)/);
   const trail = readFileSync(path.join(REPO, "components/protocol/aave-v4/aave-v4-trail.tsx"), "utf8");
   assert.match(trail, /title: "Aave V4 map",\s+href: aaveV4MapHref\(w, chain\)/);
   const config = readFileSync(path.join(REPO, "next.config.ts"), "utf8");

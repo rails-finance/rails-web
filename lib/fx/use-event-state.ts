@@ -7,10 +7,12 @@
 // card is opened. The position card asks once for every rebalance block, to
 // split its unexplained debt change into what rebalances cleared and the rest.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import type { FxEventState, FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import type { FxContext } from "@/lib/shared/types/event-shape";
 import type { FxPoolTerms } from "@/lib/sources/chain/fx-terms";
+import { isFxPoolKey } from "@/lib/fx/asset-catalog";
 
 export type { FxEventState, FxStateAt };
 
@@ -54,9 +56,16 @@ function useStateAt(url: string | null): FxEventState | null {
 
 /** The read and whether it has answered (a miss answers null). */
 function useStateAtRead(url: string | null): { value: FxEventState | null; settled: boolean } {
+  const fixture = useFxFixtureReads();
+  const answer = useMemo(() => {
+    if (!fixture || !url) return null;
+    const q = new URLSearchParams(url.slice(url.indexOf("?")));
+    const pool = q.get("pool") ?? "";
+    return isFxPoolKey(pool) ? { pool, id: q.get("id") ?? "", reads: fixture.reads } : null;
+  }, [fixture, url]);
   const [state, setState] = useState<{ url: string; value: FxEventState | null } | null>(null);
   useEffect(() => {
-    if (!url) return;
+    if (!url || fixture) return;
     let live = true;
     load(url).then((d) => {
       if (live) setState({ url, value: d });
@@ -64,8 +73,9 @@ function useStateAtRead(url: string | null): { value: FxEventState | null; settl
     return () => {
       live = false;
     };
-  }, [url]);
+  }, [url, fixture]);
   if (!url) return { value: null, settled: true };
+  if (fixture) return { value: answer, settled: true };
   if (state?.url !== url) return { value: null, settled: false };
   return { value: state.value, settled: true };
 }
@@ -115,9 +125,10 @@ export function useFxPositionReads(
     .sort((a, b) => a - b)
     .slice(0, maxBlocks)
     .join(",");
+  const fixture = useFxFixtureReads();
   const [state, setState] = useState<{ key: string; value: Record<string, FxStateAt> } | null>(null);
   useEffect(() => {
-    if (!key) return;
+    if (!key || fixture) return;
     let live = true;
     const list = key.split(",");
     const chunks: string[][] = [];
@@ -137,21 +148,10 @@ export function useFxPositionReads(
     return () => {
       live = false;
     };
-  }, [pool, id, key, prices]);
+  }, [pool, id, key, prices, fixture]);
+  if (key && fixture) return fixture.reads;
   if (!key || state?.key !== key) return null;
   return state.value;
-}
-
-/** The position and the oracle's anchor and min legs at one block (the card's
- *  settled block). */
-export function useFxPricesAt(
-  pool: string,
-  id: string,
-  block: number | null | undefined,
-  /** Also the tick the position sits in at the block. */
-  tick = false,
-): FxStateAt | null {
-  return useFxPricesAtRead(pool, id, block, tick).value;
 }
 
 /** The same read, with whether it has answered: a miss or no block answers
@@ -234,9 +234,15 @@ function loadTerms(pool: string): Promise<FxPoolTerms | null> {
 /** The pool's rebalance and liquidation lines, funding and default fees; null
  *  while loading or after a miss. */
 export function useFxPoolTerms(pool: string | null): FxPoolTerms | null {
+  return useFxPoolTermsRead(pool).value;
+}
+
+/** The same read, with whether it has answered. */
+export function useFxPoolTermsRead(pool: string | null): { value: FxPoolTerms | null; settled: boolean } {
+  const fixture = useFxFixtureReads();
   const [state, setState] = useState<{ pool: string; value: FxPoolTerms | null } | null>(null);
   useEffect(() => {
-    if (!pool) return;
+    if (!pool || fixture) return;
     let live = true;
     loadTerms(pool).then((d) => {
       if (live) setState({ pool, value: d });
@@ -244,7 +250,9 @@ export function useFxPoolTerms(pool: string | null): FxPoolTerms | null {
     return () => {
       live = false;
     };
-  }, [pool]);
-  if (!pool || state?.pool !== pool) return null;
-  return state.value;
+  }, [pool, fixture]);
+  if (!pool) return { value: null, settled: true };
+  if (fixture) return { value: fixture.terms ?? null, settled: true };
+  if (state?.pool !== pool) return { value: null, settled: false };
+  return { value: state.value, settled: true };
 }

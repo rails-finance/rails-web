@@ -12,7 +12,7 @@
 // in its own token. It also gives the page the value that ties the panel to
 // the timeline (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -27,6 +27,7 @@ import {
 import {
   frankencoinFlowEvents,
   frankencoinFlowFacts,
+  frankencoinFlowMarks,
   frankencoinFlowReplay,
   frankencoinFlowTimeline,
   frankencoinFocusEvents,
@@ -71,6 +72,8 @@ export function useFrankencoinFlows(p: FrankencoinFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: FrankencoinFlowFacts | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -161,6 +164,10 @@ export function useFrankencoinFlows(p: FrankencoinFlowsInput): {
     [replay, timeline, p.collSymbol],
   );
   const facts = useMemo(() => (replay ? frankencoinFlowFacts(replay, p.live, p.open) : null), [replay, p.live, p.open]);
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? frankencoinFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
@@ -168,5 +175,5 @@ export function useFrankencoinFlows(p: FrankencoinFlowsInput): {
         ? "reading"
         : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, focus, facts };
+  return { timeline, read, focus, facts, over };
 }

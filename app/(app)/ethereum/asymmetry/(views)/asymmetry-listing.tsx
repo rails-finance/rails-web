@@ -15,7 +15,7 @@ import { fetchAsymmetryTroves } from "@/lib/api/fetch-asymmetry-troves";
 import { ChainTruthListingPage, memoryStrategy } from "@/components/shared/chain-truth-listing-page";
 import { decodeListFilters } from "@/lib/shared/list-filter";
 import { troveCountLine } from "@/lib/liquity-v2/listing-visibility";
-import { AsymmetryPositionCard, viewFromSummary } from "@/components/protocol/asymmetry/asymmetry-position-card";
+import { ASYMMETRY_POSITIONS_TABLE } from "@/components/protocol/asymmetry/positions-table";
 import {
   asymmetryListDimensions,
   ASYMMETRY_LIST_DEFAULTS,
@@ -60,13 +60,15 @@ export function AsymmetryListing({
       defaults={ASYMMETRY_LIST_DEFAULTS}
       sortOptions={ASYMMETRY_SORT_OPTIONS}
       searchPlaceholder="Trove id, collateral, address or ENS"
-      renderCard={(t) => <AsymmetryPositionCard v={viewFromSummary(t)} compact />}
+      table={ASYMMETRY_POSITIONS_TABLE}
       walletSearch="asymmetry"
       hrefFor={(t) => `/ethereum/asymmetry/${t.collateralType}/${t.id}`}
       keyFor={(t) => `${t.collateralType}-${t.id}`}
       strategy={memoryStrategy<AsymmetryTroveSummary, AsymmetryListFilters>({
         fetchAll: () =>
-          fetchAsymmetryTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true }).then((r) => r.data),
+          fetchAsymmetryTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true, stored: true }).then(
+            (r) => r.data,
+          ),
         dimensions: asymmetryListDimensions,
         apply: ASYMMETRY_APPLY,
         // A searched ENS name narrows to its owner (ui-jobs 906).

@@ -15,9 +15,13 @@
 // `groupBySpoke` run, just without the price multiply neither of them needs
 // for the token-unit fields.
 
+import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
+import { aaveV4OpenState } from "@/lib/aave-v4/holds";
+import { aaveV4Ending, aaveV4LatestLife, aaveV4LiquidationTimes } from "@/lib/aave-v4/latest-life";
 import { calculateAaveEconomics } from "@/lib/aave-v4/spoke-cards";
 import { scaleChainBalance, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
+import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { shortSubject } from "@/lib/shared/page-metadata";
@@ -54,7 +58,13 @@ function chainAmounts(
 }
 
 export function aaveV4SpokeShareCardModel(
-  tail: { chain: AaveV4SpokePositionChainResponse | null; events: BaseActivityEvent[] | null },
+  tail: {
+    chain: AaveV4SpokePositionChainResponse | null;
+    events: BaseActivityEvent[] | null;
+    /** The spoke's events over its whole life, where the read was a window. */
+    spokeTotalEvents?: number | null;
+    servedStatus?: AaveV4ServedStatus | null;
+  },
   wallet: string,
   // `session` defaults to the Ethereum row; the Base wrapper
   // (`lib/aave-v4-base/share-card.ts`) passes "aave-v4-base" so the card's
@@ -62,9 +72,11 @@ export function aaveV4SpokeShareCardModel(
   opts: { spokeName: string; market: string; session?: SessionProtocol },
 ): PositionCardModel | null {
   const chain = tail.chain && !tail.chain.chainStale ? tail.chain : null;
-  const spokeEvents = (tail.events ?? []).filter(
+  const held = (tail.events ?? []).filter(
     (e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === opts.spokeName,
   );
+  // The position's: the rows the wallet owns.
+  const spokeEvents = held.filter((e) => isAaveV4PositionEvent(e, wallet, opts.spokeName));
   // Price-free: `calculateAaveEconomics` only needs a `prices` map for its USD
   // fields (peakSupplyUsd/peakDebtUsd, left unused below) — the per-reserve
   // token peaks and the terminal/liquidated read are pure event reductions.
@@ -72,7 +84,6 @@ export function aaveV4SpokeShareCardModel(
 
   const chainSupplies = chain ? chainAmounts(chain, (r) => r.supplyBalanceRaw) : [];
   const chainBorrows = chain ? chainAmounts(chain, (r) => r.debtBalanceRaw) : [];
-  const chainOpen = chain != null && (chainSupplies.length > 0 || chainBorrows.length > 0);
 
   // The chain read is the authoritative "right now" (matches
   // `patchSpokeCardWithChain`'s own isClosed rule); without one — a failed or
@@ -91,7 +102,11 @@ export function aaveV4SpokeShareCardModel(
   }
   const supplies = chain ? chainSupplies : fallbackSupplies;
   const borrows = chain ? chainBorrows : fallbackBorrows;
-  const open = chain ? chainOpen : supplies.length > 0 || borrows.length > 0;
+  // Open or closed as the live card decides it; null where nothing says.
+  const whole = tail.spokeTotalEvents == null || held.length >= tail.spokeTotalEvents;
+  const life = whole ? aaveV4LatestLife(spokeEvents, opts.spokeName) : null;
+  const state = aaveV4OpenState({ lastLife: life, totalDebtUsd: 0 }, chain, spokeEvents, tail.servedStatus);
+  const open = state?.holds === true;
 
   const peakSupplies: Amount[] = economics
     ? economics.reserves.filter((r) => r.peakSupply > 0).map((r) => ({ symbol: r.symbol, amount: r.peakSupply }))
@@ -107,7 +122,7 @@ export function aaveV4SpokeShareCardModel(
   if (!open && !economics) return null;
 
   const stats: PositionCardModel["stats"] = [];
-  let status: string;
+  let status: string | undefined;
 
   if (open) {
     status = "Open";
@@ -120,12 +135,9 @@ export function aaveV4SpokeShareCardModel(
       stats.push({ label: ratioLabel("pooled"), value: hfLabel(chain.healthFactor) });
     }
   } else {
-    // Outcome is a history fact (matches the live card's `wasLiquidated`,
-    // rails-ops TO-DO-ui-jobs.md item 97, Miles 2026-09-28): any liquidation
-    // on the record wears "Liquidated", whether or not a later owner
-    // transaction is what actually zeroed the position.
-    const everLiquidated = (economics?.reserves ?? []).some((r) => r.liquidationCount > 0);
-    status = everLiquidated ? "Liquidated" : "Closed";
+    // The live card's outcome word.
+    const { liquidated } = aaveV4Ending(life, tail.servedStatus, aaveV4LiquidationTimes(spokeEvents));
+    if (state) status = liquidated ? "Liquidated" : "Closed";
     const topSupply = largest(peakSupplies);
     if (topSupply)
       stats.push({ label: CARD_VOCAB.peakCollateral, value: `${formatCompact(topSupply.amount)} ${topSupply.symbol}` });

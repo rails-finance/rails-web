@@ -415,7 +415,7 @@ test("routes: the Base map's path, and the spoke position page's trail links it 
     R.aaveV4MapHref("0xABCDEF0000000000000000000000000000000001", "base"),
     "/base/aave-v4/map/0xabcdef0000000000000000000000000000000001",
   );
-  const view = readFileSync(path.join(REPO, "components/protocol/aave-v4/aave-v4-spoke-view.tsx"), "utf8");
+  const view = readFileSync(path.join(REPO, "components/protocol/aave-v4/aave-v4-base-spoke-view.tsx"), "utf8");
   assert.match(view, /trail: aaveV4Trail\(wallet, deployment\.key\)/);
   const page = readFileSync(path.join(REPO, "app/(app)/base/aave-v4/map/[address]/page.tsx"), "utf8");
   assert.match(page, /loadAaveV4Rail\(address, "base"\)/);

@@ -144,15 +144,17 @@ export function makerEnding(replayed: readonly MakerReplayed[], auctions?: Aucti
 }
 
 /** What became of the collateral a liquidation's auction handed back. The
- *  Clipper leaves it at the vault's address; the owner puts it into the vault
- *  and takes it out again. */
+ *  Clipper credits it to the owner's balance inside MakerDAO (Vat gem). The
+ *  owner puts it into the vault and takes it out again, or takes it straight
+ *  out of that balance (flux and exit), which leaves no row. */
 export interface MakerReturned {
   /** The liquidation's transaction. */
   tx: string;
   amount: number;
   /** Unix seconds of the row that took it out; null where none did. */
   takenAt: number | null;
-  /** No later row put as much into the vault, so none can have taken it. */
+  /** No row put it back into the vault. A later deposit of another amount is
+   *  new collateral. */
   waiting: boolean;
 }
 
@@ -175,7 +177,7 @@ export function makerReturned(replayed: readonly MakerReplayed[], auctions: Auct
         tx,
         amount,
         takenAt: out?.ev.kind === "frob" && -out.ev.dink >= enough ? out.ev.ts : null,
-        waiting: back < 0 && !later.some((r) => r.ev.kind === "frob" && r.ev.dink >= enough),
+        waiting: back < 0,
       },
     ];
   });
@@ -221,30 +223,40 @@ export function makerLifeAuctions(
 }
 
 // The overview's lifetime figures' receipts.
-const replayProv = (summary: string, formula: string): Provenance => ({
+/** `lastLife`: the vault had been emptied before, and the figure counts since
+ *  it was last opened. */
+const sinceOpened = (summary: string, lastLife: boolean) =>
+  lastLife ? `${summary} Counted since the vault was last opened.` : summary;
+const replayProv = (summary: string, formula: string, lastLife: boolean): Provenance => ({
   kind: "derived",
   via: "added up across the vault's Lifetime flows replay",
-  summary,
+  summary: sinceOpened(summary, lastLife),
   formula,
 });
-export const FEE_PROV = replayProv(
-  "Stability fee paid. What the debt grew by between the vault's rows beyond what it drew or repaid: the art at each row times the growth of the Vat's rate since the row before.",
-  "Σ (art × rate at the row − debt after the row before)",
-);
-export const SEIZED_PROV = replayProv(
-  "Collateral seized. The collateral the vault's liquidations (Vat grabs) took, added up.",
-  "Σ grab collateral moves",
-);
+export const feeProv = (lastLife = false) =>
+  replayProv(
+    "Stability fee paid. What the debt grew by between the vault's rows beyond what it drew or repaid: the art at each row times the growth of the Vat's rate since the row before.",
+    "Σ (art × rate at the row − debt after the row before)",
+    lastLife,
+  );
+export const seizedProv = (lastLife = false) =>
+  replayProv(
+    "Collateral seized. The collateral the vault's liquidations (Vat grabs) took, added up.",
+    "Σ grab collateral moves",
+    lastLife,
+  );
 /** The debt cleared, with the fee it built and each auction's sale and penalty
  *  as the figure's tip states them. */
 export const clearedProv = (
   auctions: readonly MakerAuctionOutcome[],
   fee: number,
   sym: { coll: string; debt: string },
+  lastLife = false,
 ): Provenance => ({
   ...replayProv(
     "Debt cleared. The debt the vault's liquidations (Vat grabs) took off it, added up.",
     "Σ grab debt moves",
+    lastLife,
   ),
   inputs: [
     {
@@ -291,19 +303,37 @@ const auctionsProv = (
     note: `liquidated at block ${a.block.toLocaleString("en-US")}`,
   })),
 });
-export const shortfallProv = (auctions: readonly MakerAuctionOutcome[], symbol: string): Provenance =>
+export const shortfallProv = (auctions: readonly MakerAuctionOutcome[], symbol: string, lastLife = false): Provenance =>
   auctionsProv(auctions, symbol, (a) => a.shortfallDai, {
-    summary: "Left unpaid. What was still to raise when each auction's collateral ran out, added up.",
+    summary: sinceOpened(
+      "Left unpaid. What was still to raise when each auction's collateral ran out, added up.",
+      lastLife,
+    ),
     via: "Clipper last Take.tab where Take.lot = 0",
     formula: "Σ tab left",
   });
-export const returnedProv = (auctions: readonly MakerAuctionOutcome[], symbol: string): Provenance =>
+export const returnedProv = (auctions: readonly MakerAuctionOutcome[], symbol: string, lastLife = false): Provenance =>
   auctionsProv(auctions, symbol, (a) => a.leftoverInk, {
-    summary:
-      "Collateral returned. The collateral left when each auction had raised the debt and the penalty, added up; the Clipper sends it to the vault's address.",
+    summary: sinceOpened(
+      "Collateral returned. The collateral left when each auction had raised the debt and the penalty, added up; the Clipper credits it to the owner's balance inside MakerDAO.",
+      lastLife,
+    ),
     via: "Clipper last Take.lot where Take.tab = 0",
     formula: "Σ lot left",
   });
+
+/** The blocks to read the collateral type's state at: each row's, and the
+ *  newest folder's last where it is the vault's newest event and leaves the
+ *  list within `limit`, over which none is read. */
+export function makerIlkBlocks(
+  rows: readonly { blockNumber: number }[],
+  folders: readonly { lastBlock: number }[] | null | undefined,
+  limit: number,
+): number[] {
+  const blocks = [...new Set(rows.map((r) => r.blockNumber))];
+  const last = Math.max(0, ...(folders ?? []).map((f) => f.lastBlock));
+  return last > Math.max(0, ...blocks) && blocks.length < limit ? [...blocks, last] : blocks;
+}
 
 /** The minimum ratio at the vault's newest event, a served folder's last
  *  included; null where that event's block is not read. */

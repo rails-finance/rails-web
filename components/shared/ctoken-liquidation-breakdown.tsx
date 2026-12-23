@@ -11,6 +11,7 @@
 // row is opened. Each line renders only when its inputs are known.
 
 import { useEffect, useState } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
   fetchCTokenLiquidityAt,
@@ -66,7 +67,9 @@ const usdSmall = (n: number) =>
 
 export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
   const [at, setAt] = useState<CTokenLiquidityAt | null | undefined>(undefined);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
+    if (fixture) return;
     let live = true;
     fetchCTokenLiquidityAt({
       protocol: p.protocol,
@@ -80,7 +83,7 @@ export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
     return () => {
       live = false;
     };
-  }, [p.protocol, p.wallet, p.block, p.collateralKey, p.debtKey, p.debtBefore]);
+  }, [p.protocol, p.wallet, p.block, p.collateralKey, p.debtKey, p.debtBefore, fixture]);
 
   const fmt = p.format ?? formatUsdValue;
   const read = (what: string, fn: string, block: number, note?: string): Provenance => ({

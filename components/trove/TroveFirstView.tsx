@@ -6,19 +6,27 @@
 // and heading explains itself in a tip. The full page (`?view=detail`) keeps
 // the deeper parts until the layout settles.
 
+import { branchMcrProvOf } from "@/lib/liquity/branch-mcr-provenance";
 import { type ReactNode } from "react";
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
-import { liquityV2Mcr, fmtMaxLtv } from "@/lib/liquity/ltv";
+import { liquityV2Mcr, fmtMaxLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
+import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
-import type { FirstViewHistoryFact, FirstViewSlots } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  NOT_READ,
+  glanceShare,
+  type FirstViewHistoryFact,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { troveNodes } from "@/lib/liquity/trove-nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -165,6 +173,9 @@ export function TroveFirstView({
   const rate = liveState?.rates.annualInterestRate ?? trove.metrics.interestRate;
   const open = trove.status === "open";
   const collUsd = price != null ? coll * price : null;
+  // Why an open Trove's figures that need the price have none: the read gave
+  // no answer, or answered without the branch's price.
+  const priceless = open && price == null ? unavailableWords(prices ? true : NOT_READ) : null;
   // The debt at BOLD's $1 face, as the full page's card states it.
   const debtUsd = debt > 0 ? debt : null;
   const ltv = collUsd && collUsd > 0 && debt > 0 ? (debt / collUsd) * 100 : null;
@@ -174,6 +185,7 @@ export function TroveFirstView({
   const fee = trove.batch.isMember ? (trove.batch.managementFee ?? 0) : 0;
   const yearly = debt > 0 ? (debt * (rate + fee)) / 100 : null;
   const maxLtv = fmtMaxLtv(trove.collateralType);
+  const mcrInfo = branchMcrProvOf("liquity-v2", trove.collateralType);
   const collNow = coll.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const econ = whole ? calculateEconomicsFromEvents([...events]) : null;
   const closed = closedSlots({ trove, events, whole, econ, collSymbol, debtSymbol });
@@ -237,8 +249,11 @@ export function TroveFirstView({
     glance: {
       label: troveWords("first_view_glance"),
       tip: maxLtv ? troveWords("first_view_tip_glance_max", { max_ltv: maxLtv }) : troveWords("first_view_tip_glance"),
-      share: collUsd != null && collUsd > 0 && debtUsd != null ? Math.min(1, Math.max(0, debtUsd / collUsd)) : null,
+      ...(!prices && debt > 0 ? GLANCE_NOT_READ : glanceShare(collUsd, debt)),
       mark: mcr != null && mcr > 0 ? 1 / mcr : null,
+      ...(maxLtv && mcrInfo
+        ? { tipFigures: [{ label: liquityFamilyTerms("liquity-v2").limit, value: maxLtv, info: mcrInfo }] }
+        : {}),
     },
     headlines: [
       {
@@ -263,7 +278,12 @@ export function TroveFirstView({
           </Prov>
         ),
         assets: <TokenChipIcon symbol={collSymbol} size={28} filterable={false} />,
-        usd: collUsd != null ? <Prov info={fp.collUsd}>{usdCents(collUsd)}</Prov> : null,
+        usd:
+          collUsd != null ? (
+            <Prov info={fp.collUsd}>{usdCents(collUsd)}</Prov>
+          ) : priceless && coll > 0 ? (
+            <span className="text-rb-500">{priceless}</span>
+          ) : null,
       },
       {
         hook: "debt",
@@ -289,15 +309,19 @@ export function TroveFirstView({
     figures: [
       {
         label: troveWords("first_view_ltv"),
-        value: ltv != null ? <Prov info={fp.cr}>{ltvText}</Prov> : ltvText,
-        said:
-          ltv != null ? (
-            <Prov info={fp.cr} echo>
-              {ltvText}
-            </Prov>
-          ) : (
-            ltvText
-          ),
+        ...(priceless && debt > 0 && coll > 0
+          ? { value: priceless, unavailable: true as const }
+          : {
+              value: ltv != null ? <Prov info={fp.cr}>{ltvText}</Prov> : ltvText,
+              said:
+                ltv != null ? (
+                  <Prov info={fp.cr} echo>
+                    {ltvText}
+                  </Prov>
+                ) : (
+                  ltvText
+                ),
+            }),
         tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
       },
       {
@@ -325,9 +349,12 @@ export function TroveFirstView({
             <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price)}>
               {pct(Math.max(0, drop), 0)}
             </Prov>
+          ) : liqPrice != null && priceless ? (
+            priceless
           ) : (
             "—"
           ),
+        ...(liqPrice != null && priceless ? { unavailable: true as const } : {}),
         tip:
           liqPrice != null && price != null
             ? troveWords("first_view_tip_drop_priced", {

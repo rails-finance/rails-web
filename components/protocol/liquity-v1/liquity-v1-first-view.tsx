@@ -12,6 +12,8 @@ import {
   liquityV1CardSlots,
   type LiquityV1PositionView,
 } from "@/components/protocol/liquity-v1/liquity-v1-position-card";
+import { liquityV1OwnerKept } from "@/components/protocol/liquity-v1/liquity-v1-owner-kept";
+import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { COLLATERAL_SYMBOL, DEBT_SYMBOL, LIQUITY_V1_MCR } from "@/lib/liquity-v1/asset-catalog";
@@ -20,7 +22,7 @@ import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
 import { familyLife } from "@/lib/liquity/family-life";
 import type { LiquityV1FlowEvents } from "@/lib/liquity-v1/flows";
-import { peakCollateralProv, peakDebtProv } from "@/lib/liquity-v1/event-provenance";
+import { minimumRatioProv, peakCollateralProv, peakDebtProv } from "@/lib/liquity-v1/event-provenance";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -46,6 +48,8 @@ export interface LiquityV1FirstViewProps {
   /** The PriceFeed price now. */
   priceUsd?: number | null;
   endedBy?: LiquityV1EndedBy | null;
+  /** A liquidated life: what it left its owner. */
+  ownerOutcome?: LiquityV1OwnerOutcome | null;
   priceAssets: LatestPriceAsset[];
   priceReason?: string;
   pricesAt?: PricesAt;
@@ -65,6 +69,7 @@ export function LiquityV1FirstView({
   surplus,
   priceUsd,
   endedBy,
+  ownerOutcome = null,
   priceAssets,
   priceReason,
   pricesAt,
@@ -95,16 +100,17 @@ export function LiquityV1FirstView({
       noun={POSITION_NOUN["liquity-v1"]}
       protocol={{ icon: "liquity-v1", name: "Liquity V1" }}
       collSymbol={COLLATERAL_SYMBOL}
-      // The card's figures name their asset.
-      said={null}
+      said={{ coll: COLLATERAL_SYMBOL, debt: DEBT_SYMBOL }}
       market={false}
       // The wallet holds one Trove and names it.
       troveId={null}
       glance={{
         collUsd: price != null ? v.collateral * price : null,
-        debtUsd: v.debt > 0 ? v.debt : null,
+        debtUsd: v.debt,
+        unread: !live,
         mark: 1 / LIQUITY_V1_MCR,
         limit: `${Math.round(LIQUITY_V1_MCR * 100)}%`,
+        limitInfo: minimumRatioProv(),
       }}
       figures={[
         { id: "collateral-ratio", label: ratioLabel("cdp") },
@@ -113,6 +119,7 @@ export function LiquityV1FirstView({
         { id: "debt-in-front", label: "Debt in front" },
       ]}
       ending={v.status === "open" ? null : v.status === "closed" && endedBy === "redemption" ? "redeemed" : v.status}
+      kept={liquityV1OwnerKept({ outcome: ownerOutcome, endedBy, surplus })}
       peaks={{ coll: v.peakCollateral, debt: v.peakDebt }}
       peakProvs={{ coll: peakCollateralProv(), debt: peakDebtProv() }}
       debtSymbol={DEBT_SYMBOL}

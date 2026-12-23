@@ -1,4 +1,4 @@
-// LlamaLend lifetime flows by event type: the sums the position card's
+// LlamaLend lifetime flows by event type: the sums the position page's
 // soft-liquidation figures read (what the AMM sold and did not buy back).
 // ----------------------------------------------------------------------------
 // The events' emitted deltas, bucketed by event type. ⚠️ The Liquidate-
@@ -10,7 +10,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import { scaleBaseUnits, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 
-const DUST = 1e-12;
+export const DUST = 1e-12;
 
 export interface LifetimeFlows {
   collateralAdded: number;
@@ -116,7 +116,7 @@ export function llamalendLifetimeWithOpening(
  * the borrowed token), and no hard liquidation (which takes the converted
  * leg with it). A gap within the AMM's rounding is none.
  */
-export function llamalendLostToSoftLiq(view: LlamalendPositionView, lifetime: LifetimeFlows | null | undefined) {
+function llamalendLostToSoftLiq(view: LlamalendPositionView, lifetime: LifetimeFlows | null | undefined) {
   if (!lifetime || view.status !== "open" || view.stateBasis !== "chain" || view.collateral == null) return null;
   if (view.converted == null || view.converted > DUST) return null;
   if (view.liquidationCount > 0 || lifetime.collateralTaken > DUST || lifetime.convertedTaken > DUST) return null;
@@ -131,11 +131,43 @@ export function llamalendLostToSoftLiq(view: LlamalendPositionView, lifetime: Li
  * for it. Stated only on an open position with the live read landed, something
  * converted, and no hard liquidation (which takes the converted leg with it).
  */
-export function llamalendSoldInBands(view: LlamalendPositionView, lifetime: LifetimeFlows | null | undefined) {
+function llamalendSoldInBands(view: LlamalendPositionView, lifetime: LifetimeFlows | null | undefined) {
   if (!lifetime || view.status !== "open" || view.stateBasis !== "chain" || view.collateral == null) return null;
   if (view.converted == null || view.converted <= DUST) return null;
   if (view.liquidationCount > 0 || lifetime.collateralTaken > DUST || lifetime.convertedTaken > DUST) return null;
   const gap = lifetime.collateralAdded - lifetime.collateralWithdrawn - view.collateral;
   if (gap <= Math.max(lifetime.collateralAdded * 1e-9, DUST)) return null;
   return gap;
+}
+
+/** What the AMM's trades in the bands have cost a position, and over what. */
+export interface LlamalendSoftLiq {
+  /** `llamalendLostToSoftLiq`: nothing is converted now. */
+  lost: number | null;
+  /** `llamalendSoldInBands`: something is. */
+  sold: number | null;
+  /** The figures are the latest loan's, or the whole position's where the page
+   *  does not hold the history that tells its loans apart. */
+  over: "loan" | "position";
+}
+
+/** The two figures from the latest loan's rows; without them (a windowed
+ *  page), from the merged history once its opening balance is in. */
+export function llamalendSoftLiq(
+  view: LlamalendPositionView | null,
+  loan: readonly BaseActivityEvent[] | null,
+  windowed: { events: BaseActivityEvent[]; opening: TimelineOpeningBalance | null },
+): LlamalendSoftLiq {
+  const over = loan ? "loan" : "position";
+  if (!view) return { lost: null, sold: null, over };
+  // The view's count takes every loan's liquidations; the loan's own are in
+  // its rows, which the figures read.
+  const of = loan ? { ...view, liquidationCount: 0 } : view;
+  const lifetime = loan
+    ? replayLlamalendLifetime([...loan])
+    : llamalendLifetimeWithOpening(windowed.events, windowed.opening, {
+        collateral: view.collateralDecimals,
+        borrowed: view.borrowedDecimals,
+      });
+  return { lost: llamalendLostToSoftLiq(of, lifetime), sold: llamalendSoldInBands(of, lifetime), over };
 }

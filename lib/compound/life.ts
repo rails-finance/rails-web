@@ -1,0 +1,114 @@
+// A Compound V3 account's last life as its overview tells it, read from the
+// Lifetime flows replay (`compoundFlowReplay`): when it filled and emptied,
+// the interest its base balance earned or was charged, and what absorptions
+// seized and cleared. An account that emptied can fill again; the life is
+// the last.
+
+import type { Provenance } from "@/components/shared/provenance";
+import { CV3, holds, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
+import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
+import { lastLife } from "@/lib/shared/last-life";
+import type { FlowsRead } from "@/lib/shared/flows-read";
+
+export interface CompoundLife {
+  /** Unix seconds of the row that left the account holding something. */
+  from: number;
+  /** Unix seconds of the row that emptied it; null while it holds anything. */
+  to: number | null;
+  /** The base balance stood above or below zero at some row of the life. */
+  lent: boolean;
+  borrowed: boolean;
+  /** Interest in the base, earned on a supply and charged on a debt; null
+   *  where a row of the life states no interest (a swept history's base is
+   *  the logged amounts' running sum). */
+  earned: number | null;
+  paid: number | null;
+  /** What the life's absorptions seized, per collateral token, and the debt
+   *  they cleared, in the base. */
+  seized: { token: string; symbol: string; amount: number }[];
+  cleared: number;
+  absorbs: number;
+  /** A row before the life left the account holding something: it emptied
+   *  and filled again. */
+  reopened: boolean;
+}
+
+const sum = (rows: readonly CompoundReplayed[], bucket: string) =>
+  rows.reduce((t, r) => t + r.legs.filter((l) => l.bucket === bucket).reduce((a, l) => a + l.amount, 0), 0);
+
+export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
+  const { replayed, dust } = replay;
+  // The panel's test, so the overview's life ends where the panel says closed.
+  const held = (r: CompoundReplayed) => holds(r, dust);
+  const span = lastLife(replayed, held);
+  if (!span) return null;
+  const life = replayed.slice(span.start, span.end + 1);
+  const stated = life.every((r) => !r.ev.baseUnsettled);
+  const seized = new Map<string, { token: string; symbol: string; amount: number }>();
+  for (const r of life)
+    for (const l of r.legs) {
+      if (l.bucket !== CV3.seized) continue;
+      const s = seized.get(l.token) ?? { token: l.token, symbol: l.symbol, amount: 0 };
+      s.amount += l.amount;
+      seized.set(l.token, s);
+    }
+  return {
+    from: life[0].ev.ts,
+    to: span.emptied ? life[life.length - 1].ev.ts : null,
+    lent: life.some((r) => r.base > dust),
+    borrowed: life.some((r) => r.base < -dust),
+    earned: stated ? sum(life, CV3.earned) : null,
+    paid: stated ? sum(life, CV3.accrued) : null,
+    seized: [...seized.values()],
+    cleared: sum(life, CV3.cleared),
+    absorbs: life.filter((r) => r.ev.kind === "absorb_debt").length,
+    reopened: replayed.slice(0, span.start).some(held),
+  };
+}
+
+// The overview's lifetime figures' receipts.
+const replayProv = (summary: string, formula: string): Provenance => ({
+  kind: "derived",
+  via: "added up across the account's Lifetime flows replay",
+  summary,
+  formula,
+});
+export const PAID_PROV = replayProv(
+  "Interest paid. What the borrow balance grew by between the account's rows beyond what they moved: each row's interest, the previous principal at the row's borrow index less the previous balance.",
+  "Σ interest on the borrow balance between rows",
+);
+export const EARNED_PROV = replayProv(
+  "Interest earned. What the supplied balance grew by between the account's rows beyond what they moved: each row's interest, the previous principal at the row's supply index less the previous balance.",
+  "Σ interest on the supplied balance between rows",
+);
+export const SEIZED_PROV = replayProv(
+  "Collateral seized. The collateral the account's absorptions (AbsorbCollateral) took, added up per asset.",
+  "Σ AbsorbCollateral amounts",
+);
+export const CLEARED_PROV = replayProv(
+  "Debt cleared. The borrow balance the account's absorptions (AbsorbDebt) cleared, added up.",
+  "Σ AbsorbDebt base moves up to zero",
+);
+
+/** The page's Lifetime flows as the overview takes them (`useCompoundFlows`'s
+ *  result): `replay` is set only once the whole history is read. */
+export interface CompoundLifeFlows {
+  read: FlowsRead;
+  replay: CompoundFlowReplay | null;
+}
+
+/** Whether the account's borrowing ended in an absorption; false until the
+ *  whole history is read. */
+export function compoundEndedInAbsorb({ replay }: CompoundLifeFlows): boolean {
+  if (!replay) return false;
+  const owes = (r: CompoundReplayed | undefined) => r != null && r.base < -replay.dust;
+  return endedInLiquidation(
+    replay.replayed,
+    (r, before) => owes(r) || owes(before),
+    (r) => r.ev.kind === "absorb_debt",
+  );
+}
+
+/** The last life, null until the whole history is read. */
+export const compoundLifeOf = (flows: CompoundLifeFlows): CompoundLife | null =>
+  flows.replay ? compoundLife(flows.replay) : null;

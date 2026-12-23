@@ -1,0 +1,2452 @@
+{
+  "nft": "1309",
+  "recordedAt": "2026-10-01",
+  "composed": "The position row, and in the live read the vault's limits, its oracle's address, the raw figures and the tick, and the oracle's price, set so the ratio is past the threshold",
+  "position": {
+    "nftId": "1309",
+    "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+    "vaultId": "21",
+    "vaultType": 10000,
+    "supplySymbol": "WBTC",
+    "borrowSymbol": "USDC",
+    "supplyPoolPair": null,
+    "borrowPoolPair": null,
+    "supplyDecimals": 8,
+    "borrowDecimals": 6,
+    "owner": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+    "status": "open",
+    "wasLiquidated": true,
+    "lastLifeLiquidated": true,
+    "fullyLiquidated": false,
+    "colNet": "11.95248849",
+    "debtNet": "646318.555292",
+    "settled": { "supply": "11.95248849", "borrow": "646318.555292", "updatedBlock": 26100049 },
+    "eventCount": 42,
+    "txCount": 36,
+    "liquidationCount": 4,
+    "lastLiquidationAt": 1782868403,
+    "firstActivityAt": 1720976435,
+    "lastActivityAt": 1786480979,
+    "lastBlockNumber": 25734218,
+    "lastTxHash": "0x8261fba461ab87888af5eecbbc767c241d615db683dfc84b896e284a4cdd25b0",
+    "peakCol": "27.47043548",
+    "peakDebt": "1519669.753207",
+    "peakBasis": "chain"
+  },
+  "events": [
+    {
+      "id": "mint:f33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d:275:1309",
+      "blockNumber": 20306100,
+      "timestamp": 1720976435,
+      "txHash": "0xf33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d",
+      "wallet": "0xf4d94827ce4cef11bd4e6602dec725d0d874dbca",
+      "etherscanUrl": "https://etherscan.io/tx/0xf33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d#eventlog",
+      "actionType": "mint",
+      "actionLabel": "Position minted",
+      "flows": [],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "mint",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": true,
+          "colBefore": "0",
+          "colAfter": "0",
+          "debtBefore": "0.00106",
+          "debtAfter": "0.00106",
+          "balanceBasis": "chain",
+          "ownerAt": "0xf4d94827ce4cef11bd4e6602dec725d0d874dbca",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "0",
+            "colBefore": "0",
+            "colAfter": "0",
+            "debtBefore": "1060",
+            "debtAfter": "1060"
+          },
+          "transferFrom": "0x0000000000000000000000000000000000000000",
+          "transferTo": "0xf4d94827ce4cef11bd4e6602dec725d0d874dbca"
+        }
+      }
+    },
+    {
+      "id": "deposit_borrow:f33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d:281:1309",
+      "blockNumber": 20306100,
+      "timestamp": 1720976435,
+      "txHash": "0xf33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d",
+      "wallet": "0xf4d94827ce4cef11bd4e6602dec725d0d874dbca",
+      "etherscanUrl": "https://etherscan.io/tx/0xf33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d#eventlog",
+      "actionType": "deposit_borrow",
+      "actionLabel": "Deposit + Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "2728752456",
+          "amountFormatted": 27.28752456,
+          "direction": "out"
+        },
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "1059946682060",
+          "amountFormatted": 1059946.68206,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "deposit_borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "0",
+          "colAfter": "27.28752455",
+          "debtBefore": "0.00106",
+          "debtAfter": "1059946.68312",
+          "balanceBasis": "chain",
+          "ownerAt": "0xf4d94827ce4cef11bd4e6602dec725d0d874dbca",
+          "initiator": "0xf4d94827ce4cef11bd4e6602dec725d0d874dbca",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "2728752456",
+            "debtAmt": "1059946682060",
+            "colBefore": "0",
+            "colAfter": "2728752455",
+            "debtBefore": "1060",
+            "debtAfter": "1059946683120"
+          },
+          "colDelta": "27.28752456",
+          "debtDelta": "1059946.68206"
+        }
+      }
+    },
+    {
+      "id": "transfer:f33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d:282:1309",
+      "blockNumber": 20306100,
+      "timestamp": 1720976435,
+      "txHash": "0xf33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xf33cef76275d027ece6947037ebd9b786f09b930cd33c54dc321681da876583d#eventlog",
+      "actionType": "transfer",
+      "actionLabel": "Ownership transfer",
+      "flows": [],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "transfer",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "27.28752455",
+          "colAfter": "27.28752455",
+          "debtBefore": "1059946.68312",
+          "debtAfter": "1059946.68312",
+          "balanceBasis": "chain",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "0",
+            "colBefore": "2728752455",
+            "colAfter": "2728752455",
+            "debtBefore": "1059946683120",
+            "debtAfter": "1059946683120"
+          },
+          "transferFrom": "0xf4d94827ce4cef11bd4e6602dec725d0d874dbca",
+          "transferTo": "0x3609b4774e20e57182aeab32245348d9eb78750c"
+        }
+      }
+    },
+    {
+      "id": "withdraw:9318214f75f249b3b545c41e8895bdcde7b0f7f979a9b8a1f2ed9116a4418679:190:1309",
+      "blockNumber": 21200314,
+      "timestamp": 1731760775,
+      "txHash": "0x9318214f75f249b3b545c41e8895bdcde7b0f7f979a9b8a1f2ed9116a4418679",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x9318214f75f249b3b545c41e8895bdcde7b0f7f979a9b8a1f2ed9116a4418679#eventlog",
+      "actionType": "withdraw",
+      "actionLabel": "Withdraw",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "700000000",
+          "amountFormatted": 7,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "withdraw",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "27.47043548",
+          "colAfter": "20.47043548",
+          "debtBefore": "1083151.99802",
+          "debtAfter": "1083151.99802",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.18291093",
+          "debtInterestSincePrevious": "23205.3149",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-700000000",
+            "debtAmt": "0",
+            "colBefore": "2747043548",
+            "colAfter": "2047043548",
+            "debtBefore": "1083151998020",
+            "debtAfter": "1083151998020",
+            "colInterestSincePrevious": "18291093",
+            "debtInterestSincePrevious": "23205314900"
+          },
+          "colDelta": "-7",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "borrow:9c10f5983f58711ace3520124308240e2e85c3b8b1fe9c9db099be37029fce75:36:1309",
+      "blockNumber": 21572404,
+      "timestamp": 1736250623,
+      "txHash": "0x9c10f5983f58711ace3520124308240e2e85c3b8b1fe9c9db099be37029fce75",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x9c10f5983f58711ace3520124308240e2e85c3b8b1fe9c9db099be37029fce75#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "400000000000",
+          "amountFormatted": 400000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.49462724",
+          "colAfter": "20.49462724",
+          "debtBefore": "1103344.591225",
+          "debtAfter": "1503344.591225",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.02419176",
+          "debtInterestSincePrevious": "20192.593205",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "400000000000",
+            "colBefore": "2049462724",
+            "colAfter": "2049462724",
+            "debtBefore": "1103344591225",
+            "debtAfter": "1503344591225",
+            "colInterestSincePrevious": "2419176",
+            "debtInterestSincePrevious": "20192593205"
+          },
+          "colDelta": "0",
+          "debtDelta": "400000"
+        }
+      }
+    },
+    {
+      "id": "deposit:ac034c11020bb30d86b0e19da3b9663217c81823474050c344017a8384f8fd44:18:1309",
+      "blockNumber": 21643193,
+      "timestamp": 1737104591,
+      "txHash": "0xac034c11020bb30d86b0e19da3b9663217c81823474050c344017a8384f8fd44",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xac034c11020bb30d86b0e19da3b9663217c81823474050c344017a8384f8fd44#eventlog",
+      "actionType": "deposit",
+      "actionLabel": "Deposit",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "3293008",
+          "amountFormatted": 0.03293008,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "deposit",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.49658784",
+          "colAfter": "20.52951792",
+          "debtBefore": "1508384.182277",
+          "debtAfter": "1508384.182277",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.0019606",
+          "debtInterestSincePrevious": "5039.591052",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "3293008",
+            "debtAmt": "0",
+            "colBefore": "2049658784",
+            "colAfter": "2052951792",
+            "debtBefore": "1508384182277",
+            "debtAfter": "1508384182277",
+            "colInterestSincePrevious": "196060",
+            "debtInterestSincePrevious": "5039591052"
+          },
+          "colDelta": "0.03293008",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "payback:80f3f905467188af70a4b942a1e505febe6f7002b2defa6aad7e95e37e435c76:129:1309",
+      "blockNumber": 21826925,
+      "timestamp": 1739320871,
+      "txHash": "0x80f3f905467188af70a4b942a1e505febe6f7002b2defa6aad7e95e37e435c76",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x80f3f905467188af70a4b942a1e505febe6f7002b2defa6aad7e95e37e435c76#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "404017230428",
+          "amountFormatted": 404017.230428,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.53563564",
+          "colAfter": "20.53563564",
+          "debtBefore": "1519669.753207",
+          "debtAfter": "1115652.522779",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00611772",
+          "debtInterestSincePrevious": "11285.57093",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-404017230428",
+            "colBefore": "2053563564",
+            "colAfter": "2053563564",
+            "debtBefore": "1519669753207",
+            "debtAfter": "1115652522779",
+            "colInterestSincePrevious": "611772",
+            "debtInterestSincePrevious": "11285570930"
+          },
+          "colDelta": "0",
+          "debtDelta": "-404017.230428"
+        }
+      }
+    },
+    {
+      "id": "payback:31adf638f00cfbf9daf060efadda8662d2f6497b60199d574de2d4d6df230c30:127:1309",
+      "blockNumber": 21883819,
+      "timestamp": 1740009167,
+      "txHash": "0x31adf638f00cfbf9daf060efadda8662d2f6497b60199d574de2d4d6df230c30",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x31adf638f00cfbf9daf060efadda8662d2f6497b60199d574de2d4d6df230c30#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "45000000000",
+          "amountFormatted": 45000,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.53862616",
+          "colAfter": "20.53862616",
+          "debtBefore": "1117602.671517",
+          "debtAfter": "1072602.671517",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00299052",
+          "debtInterestSincePrevious": "1950.148738",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-45000000000",
+            "colBefore": "2053862616",
+            "colAfter": "2053862616",
+            "debtBefore": "1117602671517",
+            "debtAfter": "1072602671517",
+            "colInterestSincePrevious": "299052",
+            "debtInterestSincePrevious": "1950148738"
+          },
+          "colDelta": "0",
+          "debtDelta": "-45000"
+        }
+      }
+    },
+    {
+      "id": "borrow:8388e917aec138311131d643d34bcbe6cb06c33f4f60e4083dff0f1fc82e1d92:117:1309",
+      "blockNumber": 21885725,
+      "timestamp": 1740032207,
+      "txHash": "0x8388e917aec138311131d643d34bcbe6cb06c33f4f60e4083dff0f1fc82e1d92",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x8388e917aec138311131d643d34bcbe6cb06c33f4f60e4083dff0f1fc82e1d92#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "300000000000",
+          "amountFormatted": 300000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.53876296",
+          "colAfter": "20.53876296",
+          "debtBefore": "1072655.603604",
+          "debtAfter": "1372655.603604",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.0001368",
+          "debtInterestSincePrevious": "52.932087",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "300000000000",
+            "colBefore": "2053876296",
+            "colAfter": "2053876296",
+            "debtBefore": "1072655603604",
+            "debtAfter": "1372655603604",
+            "colInterestSincePrevious": "13680",
+            "debtInterestSincePrevious": "52932087"
+          },
+          "colDelta": "0",
+          "debtDelta": "300000"
+        }
+      }
+    },
+    {
+      "id": "payback:971168511cf76a005297e3a4f86a694c42ebc7385789a80b141e88b240ab62d6:640:1309",
+      "blockNumber": 21933090,
+      "timestamp": 1740604043,
+      "txHash": "0x971168511cf76a005297e3a4f86a694c42ebc7385789a80b141e88b240ab62d6",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x971168511cf76a005297e3a4f86a694c42ebc7385789a80b141e88b240ab62d6#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "107180596530",
+          "amountFormatted": 107180.59653,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.54243631",
+          "colAfter": "20.54243631",
+          "debtBefore": "1374359.757609",
+          "debtAfter": "1267179.161079",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00367335",
+          "debtInterestSincePrevious": "1704.154005",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-107180596530",
+            "colBefore": "2054243631",
+            "colAfter": "2054243631",
+            "debtBefore": "1374359757609",
+            "debtAfter": "1267179161079",
+            "colInterestSincePrevious": "367335",
+            "debtInterestSincePrevious": "1704154005"
+          },
+          "colDelta": "0",
+          "debtDelta": "-107180.59653"
+        }
+      }
+    },
+    {
+      "id": "payback:9fc02fec8881472c4332d924962074d6dee95e56d5026bbc8a1ed74c1baf9d13:169:1309",
+      "blockNumber": 21972254,
+      "timestamp": 1741075979,
+      "txHash": "0x9fc02fec8881472c4332d924962074d6dee95e56d5026bbc8a1ed74c1baf9d13",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x9fc02fec8881472c4332d924962074d6dee95e56d5026bbc8a1ed74c1baf9d13#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "498000000000",
+          "amountFormatted": 498000,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.54443217",
+          "colAfter": "20.54443217",
+          "debtBefore": "1268459.247635",
+          "debtAfter": "770459.247635",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00199586",
+          "debtInterestSincePrevious": "1280.086556",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-498000000000",
+            "colBefore": "2054443217",
+            "colAfter": "2054443217",
+            "debtBefore": "1268459247635",
+            "debtAfter": "770459247635",
+            "colInterestSincePrevious": "199586",
+            "debtInterestSincePrevious": "1280086556"
+          },
+          "colDelta": "0",
+          "debtDelta": "-498000"
+        }
+      }
+    },
+    {
+      "id": "borrow:7251d43c81a6d682ce942ebf4216187ccf1c5208353363d3b499bf55a6d167c4:264:1309",
+      "blockNumber": 21992870,
+      "timestamp": 1741324787,
+      "txHash": "0x7251d43c81a6d682ce942ebf4216187ccf1c5208353363d3b499bf55a6d167c4",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x7251d43c81a6d682ce942ebf4216187ccf1c5208353363d3b499bf55a6d167c4#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "8000000000",
+          "amountFormatted": 8000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.54561419",
+          "colAfter": "20.54561419",
+          "debtBefore": "770810.30829",
+          "debtAfter": "778810.30829",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00118202",
+          "debtInterestSincePrevious": "351.060655",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "8000000000",
+            "colBefore": "2054561419",
+            "colAfter": "2054561419",
+            "debtBefore": "770810308290",
+            "debtAfter": "778810308290",
+            "colInterestSincePrevious": "118202",
+            "debtInterestSincePrevious": "351060655"
+          },
+          "colDelta": "0",
+          "debtDelta": "8000"
+        }
+      }
+    },
+    {
+      "id": "borrow:de25c5b0c7aa96344cd7fce6899116112dc4f18560c0e080968c5b9c593c80d0:87:1309",
+      "blockNumber": 22547205,
+      "timestamp": 1748023115,
+      "txHash": "0xde25c5b0c7aa96344cd7fce6899116112dc4f18560c0e080968c5b9c593c80d0",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xde25c5b0c7aa96344cd7fce6899116112dc4f18560c0e080968c5b9c593c80d0#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "700000000000",
+          "amountFormatted": 700000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.58619065",
+          "colAfter": "20.58619065",
+          "debtBefore": "787004.07863",
+          "debtAfter": "1487004.07863",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.04057646",
+          "debtInterestSincePrevious": "8193.77034",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "700000000000",
+            "colBefore": "2058619065",
+            "colAfter": "2058619065",
+            "debtBefore": "787004078630",
+            "debtAfter": "1487004078630",
+            "colInterestSincePrevious": "4057646",
+            "debtInterestSincePrevious": "8193770340"
+          },
+          "colDelta": "0",
+          "debtDelta": "700000"
+        }
+      }
+    },
+    {
+      "id": "payback:cb5804f3b56532db3a577de364f24c652aec118b7ddb8f4c21fb6f5a69ae2636:325:1309",
+      "blockNumber": 22619418,
+      "timestamp": 1748896751,
+      "txHash": "0xcb5804f3b56532db3a577de364f24c652aec118b7ddb8f4c21fb6f5a69ae2636",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xcb5804f3b56532db3a577de364f24c652aec118b7ddb8f4c21fb6f5a69ae2636#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "701021619188",
+          "amountFormatted": 701021.619188,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.58981181",
+          "colAfter": "20.58981181",
+          "debtBefore": "1489247.628879",
+          "debtAfter": "788226.009691",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00362116",
+          "debtInterestSincePrevious": "2243.550249",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-701021619188",
+            "colBefore": "2058981181",
+            "colAfter": "2058981181",
+            "debtBefore": "1489247628879",
+            "debtAfter": "788226009691",
+            "colInterestSincePrevious": "362116",
+            "debtInterestSincePrevious": "2243550249"
+          },
+          "colDelta": "0",
+          "debtDelta": "-701021.619188"
+        }
+      }
+    },
+    {
+      "id": "withdraw:8e15f42d7389f6dcbea3b44c3148d68f54c1383ca9c52bdcb527badd02f0b4ba:44:1309",
+      "blockNumber": 22781676,
+      "timestamp": 1750857239,
+      "txHash": "0x8e15f42d7389f6dcbea3b44c3148d68f54c1383ca9c52bdcb527badd02f0b4ba",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x8e15f42d7389f6dcbea3b44c3148d68f54c1383ca9c52bdcb527badd02f0b4ba#eventlog",
+      "actionType": "withdraw",
+      "actionLabel": "Withdraw",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "500000000",
+          "amountFormatted": 5,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "withdraw",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "20.60186341",
+          "colAfter": "15.60186341",
+          "debtBefore": "790939.424143",
+          "debtAfter": "790939.424143",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.0120516",
+          "debtInterestSincePrevious": "2713.414452",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-500000000",
+            "debtAmt": "0",
+            "colBefore": "2060186341",
+            "colAfter": "1560186341",
+            "debtBefore": "790939424143",
+            "debtAfter": "790939424143",
+            "colInterestSincePrevious": "1205160",
+            "debtInterestSincePrevious": "2713414452"
+          },
+          "colDelta": "-5",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "borrow:380a9f3c2faf9b818199daaac1ce0710b61bb89ec08dd54fd6a99e7634b2ce1b:112:1309",
+      "blockNumber": 22787923,
+      "timestamp": 1750932527,
+      "txHash": "0x380a9f3c2faf9b818199daaac1ce0710b61bb89ec08dd54fd6a99e7634b2ce1b",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x380a9f3c2faf9b818199daaac1ce0710b61bb89ec08dd54fd6a99e7634b2ce1b#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "100000000000",
+          "amountFormatted": 100000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.60209955",
+          "colAfter": "15.60209955",
+          "debtBefore": "791037.321405",
+          "debtAfter": "891037.321405",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00023614",
+          "debtInterestSincePrevious": "97.897262",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "100000000000",
+            "colBefore": "1560209955",
+            "colAfter": "1560209955",
+            "debtBefore": "791037321405",
+            "debtAfter": "891037321405",
+            "colInterestSincePrevious": "23614",
+            "debtInterestSincePrevious": "97897262"
+          },
+          "colDelta": "0",
+          "debtDelta": "100000"
+        }
+      }
+    },
+    {
+      "id": "borrow:c261faa2688952ecf3cd2e9ff5157b4aa22d0c1b85ac067ed10c4881cd8d8fe1:235:1309",
+      "blockNumber": 23198072,
+      "timestamp": 1755883211,
+      "txHash": "0xc261faa2688952ecf3cd2e9ff5157b4aa22d0c1b85ac067ed10c4881cd8d8fe1",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xc261faa2688952ecf3cd2e9ff5157b4aa22d0c1b85ac067ed10c4881cd8d8fe1#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "400000000000",
+          "amountFormatted": 400000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.61564119",
+          "colAfter": "15.61564119",
+          "debtBefore": "899550.453061",
+          "debtAfter": "1299550.453061",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.01354164",
+          "debtInterestSincePrevious": "8513.131656",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "400000000000",
+            "colBefore": "1561564119",
+            "colAfter": "1561564119",
+            "debtBefore": "899550453061",
+            "debtAfter": "1299550453061",
+            "colInterestSincePrevious": "1354164",
+            "debtInterestSincePrevious": "8513131656"
+          },
+          "colDelta": "0",
+          "debtDelta": "400000"
+        }
+      }
+    },
+    {
+      "id": "payback:d6e05d01d1a4350220bf67fa630b3ca973c7a165f6cdfe594a3a0f8358e1b984:188:1309",
+      "blockNumber": 23420288,
+      "timestamp": 1758564899,
+      "txHash": "0xd6e05d01d1a4350220bf67fa630b3ca973c7a165f6cdfe594a3a0f8358e1b984",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xd6e05d01d1a4350220bf67fa630b3ca973c7a165f6cdfe594a3a0f8358e1b984#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "280435256801",
+          "amountFormatted": 280435.256801,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.62440241",
+          "colAfter": "15.62440241",
+          "debtBefore": "1306943.216243",
+          "debtAfter": "1026507.959442",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00876122",
+          "debtInterestSincePrevious": "7392.763182",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-280435256801",
+            "colBefore": "1562440241",
+            "colAfter": "1562440241",
+            "debtBefore": "1306943216243",
+            "debtAfter": "1026507959442",
+            "colInterestSincePrevious": "876122",
+            "debtInterestSincePrevious": "7392763182"
+          },
+          "colDelta": "0",
+          "debtDelta": "-280435.256801"
+        }
+      }
+    },
+    {
+      "id": "payback:2ef9ac142e3c14122cbb519da440cea59393b496eee575f4eb5835eea1237db8:137:1309",
+      "blockNumber": 23421138,
+      "timestamp": 1758575123,
+      "txHash": "0x2ef9ac142e3c14122cbb519da440cea59393b496eee575f4eb5835eea1237db8",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x2ef9ac142e3c14122cbb519da440cea59393b496eee575f4eb5835eea1237db8#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "123838120830",
+          "amountFormatted": 123838.12083,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.62442889",
+          "colAfter": "15.62442889",
+          "debtBefore": "1026529.857596",
+          "debtAfter": "902691.736766",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00002648",
+          "debtInterestSincePrevious": "21.898154",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-123838120830",
+            "colBefore": "1562442889",
+            "colAfter": "1562442889",
+            "debtBefore": "1026529857596",
+            "debtAfter": "902691736766",
+            "colInterestSincePrevious": "2648",
+            "debtInterestSincePrevious": "21898154"
+          },
+          "colDelta": "0",
+          "debtDelta": "-123838.12083"
+        }
+      }
+    },
+    {
+      "id": "payback:b0b44f1157b5c2fc11673ec12434d7cd1a39e54681d9126dfd14c26f80aed070:133:1309",
+      "blockNumber": 23421711,
+      "timestamp": 1758582023,
+      "txHash": "0xb0b44f1157b5c2fc11673ec12434d7cd1a39e54681d9126dfd14c26f80aed070",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xb0b44f1157b5c2fc11673ec12434d7cd1a39e54681d9126dfd14c26f80aed070#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "2005818376",
+          "amountFormatted": 2005.818376,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.62444717",
+          "colAfter": "15.62444717",
+          "debtBefore": "902704.587286",
+          "debtAfter": "900698.76891",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00001828",
+          "debtInterestSincePrevious": "12.85052",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-2005818376",
+            "colBefore": "1562444717",
+            "colAfter": "1562444717",
+            "debtBefore": "902704587286",
+            "debtAfter": "900698768910",
+            "colInterestSincePrevious": "1828",
+            "debtInterestSincePrevious": "12850520"
+          },
+          "colDelta": "0",
+          "debtDelta": "-2005.818376"
+        }
+      }
+    },
+    {
+      "id": "borrow:d104607307f40fdfe42c0ed84989b9c89df8ecb3f25e8dc576fae21c878b1bc9:78:1309",
+      "blockNumber": 23471057,
+      "timestamp": 1759177955,
+      "txHash": "0xd104607307f40fdfe42c0ed84989b9c89df8ecb3f25e8dc576fae21c878b1bc9",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xd104607307f40fdfe42c0ed84989b9c89df8ecb3f25e8dc576fae21c878b1bc9#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "50000000000",
+          "amountFormatted": 50000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.62625947",
+          "colAfter": "15.62625947",
+          "debtBefore": "901890.184247",
+          "debtAfter": "951890.184247",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.0018123",
+          "debtInterestSincePrevious": "1191.415337",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "50000000000",
+            "colBefore": "1562625947",
+            "colAfter": "1562625947",
+            "debtBefore": "901890184247",
+            "debtAfter": "951890184247",
+            "colInterestSincePrevious": "181230",
+            "debtInterestSincePrevious": "1191415337"
+          },
+          "colDelta": "0",
+          "debtDelta": "50000"
+        }
+      }
+    },
+    {
+      "id": "payback:0bae27ec576747d5c53ec2821a343928268dc20b79614751f7a280ade082ae1a:95:1309",
+      "blockNumber": 23487509,
+      "timestamp": 1759376759,
+      "txHash": "0x0bae27ec576747d5c53ec2821a343928268dc20b79614751f7a280ade082ae1a",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x0bae27ec576747d5c53ec2821a343928268dc20b79614751f7a280ade082ae1a#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "50000000000",
+          "amountFormatted": 50000,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.62680311",
+          "colAfter": "15.62680311",
+          "debtBefore": "952257.472546",
+          "debtAfter": "902257.472546",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00054364",
+          "debtInterestSincePrevious": "367.288299",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-50000000000",
+            "colBefore": "1562680311",
+            "colAfter": "1562680311",
+            "debtBefore": "952257472546",
+            "debtAfter": "902257472546",
+            "colInterestSincePrevious": "54364",
+            "debtInterestSincePrevious": "367288299"
+          },
+          "colDelta": "0",
+          "debtDelta": "-50000"
+        }
+      }
+    },
+    {
+      "id": "borrow:2780c54c81c81f0037c985f2ad77db1e950e4a33731c76ef5c1c9ca2f02ba58f:17:1309",
+      "blockNumber": 23724253,
+      "timestamp": 1762238723,
+      "txHash": "0x2780c54c81c81f0037c985f2ad77db1e950e4a33731c76ef5c1c9ca2f02ba58f",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x2780c54c81c81f0037c985f2ad77db1e950e4a33731c76ef5c1c9ca2f02ba58f#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "200000000000",
+          "amountFormatted": 200000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.63668937",
+          "colAfter": "15.63668937",
+          "debtBefore": "907015.886047",
+          "debtAfter": "1107015.886047",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00988626",
+          "debtInterestSincePrevious": "4758.413501",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "200000000000",
+            "colBefore": "1563668937",
+            "colAfter": "1563668937",
+            "debtBefore": "907015886047",
+            "debtAfter": "1107015886047",
+            "colInterestSincePrevious": "988626",
+            "debtInterestSincePrevious": "4758413501"
+          },
+          "colDelta": "0",
+          "debtDelta": "200000"
+        }
+      }
+    },
+    {
+      "id": "payback:7538e0c0cb681add4f9b5a936a3a5d3f09c45288eabe73454fd04783ab81c0b5:128:1309",
+      "blockNumber": 23724975,
+      "timestamp": 1762247411,
+      "txHash": "0x7538e0c0cb681add4f9b5a936a3a5d3f09c45288eabe73454fd04783ab81c0b5",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x7538e0c0cb681add4f9b5a936a3a5d3f09c45288eabe73454fd04783ab81c0b5#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "49473665862",
+          "amountFormatted": 49473.665862,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.63671225",
+          "colAfter": "15.63671225",
+          "debtBefore": "1107036.111368",
+          "debtAfter": "1057562.445506",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00002288",
+          "debtInterestSincePrevious": "20.225321",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-49473665862",
+            "colBefore": "1563671225",
+            "colAfter": "1563671225",
+            "debtBefore": "1107036111368",
+            "debtAfter": "1057562445506",
+            "colInterestSincePrevious": "2288",
+            "debtInterestSincePrevious": "20225321"
+          },
+          "colDelta": "0",
+          "debtDelta": "-49473.665862"
+        }
+      }
+    },
+    {
+      "id": "withdraw:b414d82c9bce7cecfa8d295e575dfa052bbb53c140c60424bf9d580b22087066:63:1309",
+      "blockNumber": 23807536,
+      "timestamp": 1763245319,
+      "txHash": "0xb414d82c9bce7cecfa8d295e575dfa052bbb53c140c60424bf9d580b22087066",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xb414d82c9bce7cecfa8d295e575dfa052bbb53c140c60424bf9d580b22087066#eventlog",
+      "actionType": "withdraw",
+      "actionLabel": "Withdraw",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "100000000",
+          "amountFormatted": 1,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "withdraw",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.63785581",
+          "colAfter": "14.63785581",
+          "debtBefore": "1059701.899117",
+          "debtAfter": "1059701.899117",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00114356",
+          "debtInterestSincePrevious": "2139.453611",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-100000000",
+            "debtAmt": "0",
+            "colBefore": "1563785581",
+            "colAfter": "1463785581",
+            "debtBefore": "1059701899117",
+            "debtAfter": "1059701899117",
+            "colInterestSincePrevious": "114356",
+            "debtInterestSincePrevious": "2139453611"
+          },
+          "colDelta": "-1",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "deposit:36d051887d8743fa7d46909d3de9fff391f2cd5358147f7771f8f26632688f9a:105:1309",
+      "blockNumber": 23813659,
+      "timestamp": 1763319215,
+      "txHash": "0x36d051887d8743fa7d46909d3de9fff391f2cd5358147f7771f8f26632688f9a",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x36d051887d8743fa7d46909d3de9fff391f2cd5358147f7771f8f26632688f9a#eventlog",
+      "actionType": "deposit",
+      "actionLabel": "Deposit",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "100000000",
+          "amountFormatted": 1,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "deposit",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "14.63790469",
+          "colAfter": "15.63790469",
+          "debtBefore": "1059865.385009",
+          "debtAfter": "1059865.385009",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00004888",
+          "debtInterestSincePrevious": "163.485892",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "100000000",
+            "debtAmt": "0",
+            "colBefore": "1463790469",
+            "colAfter": "1563790469",
+            "debtBefore": "1059865385009",
+            "debtAfter": "1059865385009",
+            "colInterestSincePrevious": "4888",
+            "debtInterestSincePrevious": "163485892"
+          },
+          "colDelta": "1",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "payback:0b3814ca2801ff0b4bcad29da46b81f608c8acbedf9fdc762a254129a70c8ac1:120:1309",
+      "blockNumber": 23891358,
+      "timestamp": 1764262391,
+      "txHash": "0x0b3814ca2801ff0b4bcad29da46b81f608c8acbedf9fdc762a254129a70c8ac1",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x0b3814ca2801ff0b4bcad29da46b81f608c8acbedf9fdc762a254129a70c8ac1#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "262440228316",
+          "amountFormatted": 262440.228316,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.63846988",
+          "colAfter": "15.63846988",
+          "debtBefore": "1061812.30724",
+          "debtAfter": "799372.078924",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00056519",
+          "debtInterestSincePrevious": "1946.922231",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-262440228316",
+            "colBefore": "1563846988",
+            "colAfter": "1563846988",
+            "debtBefore": "1061812307240",
+            "debtAfter": "799372078924",
+            "colInterestSincePrevious": "56519",
+            "debtInterestSincePrevious": "1946922231"
+          },
+          "colDelta": "0",
+          "debtDelta": "-262440.228316"
+        }
+      }
+    },
+    {
+      "id": "borrow:083560c2cd7e693920310cdc434d1587e6793a884b24b814d1470bdaae39f15a:74:1309",
+      "blockNumber": 24368834,
+      "timestamp": 1770031199,
+      "txHash": "0x083560c2cd7e693920310cdc434d1587e6793a884b24b814d1470bdaae39f15a",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x083560c2cd7e693920310cdc434d1587e6793a884b24b814d1470bdaae39f15a#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "2000000000",
+          "amountFormatted": 2000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.64217827",
+          "colAfter": "15.64217827",
+          "debtBefore": "807297.193213",
+          "debtAfter": "809297.193213",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00370839",
+          "debtInterestSincePrevious": "7925.114289",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "2000000000",
+            "colBefore": "1564217827",
+            "colAfter": "1564217827",
+            "debtBefore": "807297193213",
+            "debtAfter": "809297193213",
+            "colInterestSincePrevious": "370839",
+            "debtInterestSincePrevious": "7925114289"
+          },
+          "colDelta": "0",
+          "debtDelta": "2000"
+        }
+      }
+    },
+    {
+      "id": "borrow:33690ee3f660d20f013e9c6be71c6cc43ecb998e0e7c43aa19e7338c02e0dd65:340:1309",
+      "blockNumber": 24378533,
+      "timestamp": 1770148331,
+      "txHash": "0x33690ee3f660d20f013e9c6be71c6cc43ecb998e0e7c43aa19e7338c02e0dd65",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x33690ee3f660d20f013e9c6be71c6cc43ecb998e0e7c43aa19e7338c02e0dd65#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "2000000000",
+          "amountFormatted": 2000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.64220528",
+          "colAfter": "15.64220528",
+          "debtBefore": "809450.540209",
+          "debtAfter": "811450.540209",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00002701",
+          "debtInterestSincePrevious": "153.346996",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "2000000000",
+            "colBefore": "1564220528",
+            "colAfter": "1564220528",
+            "debtBefore": "809450540209",
+            "debtAfter": "811450540209",
+            "colInterestSincePrevious": "2701",
+            "debtInterestSincePrevious": "153346996"
+          },
+          "colDelta": "0",
+          "debtDelta": "2000"
+        }
+      }
+    },
+    {
+      "id": "borrow:acae0fa352df78c7c7d436a5dea2927ba652c2d1952dfc37b6f7709132b2b946:322:1309",
+      "blockNumber": 24478184,
+      "timestamp": 1771350971,
+      "txHash": "0xacae0fa352df78c7c7d436a5dea2927ba652c2d1952dfc37b6f7709132b2b946",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xacae0fa352df78c7c7d436a5dea2927ba652c2d1952dfc37b6f7709132b2b946#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "4900000000",
+          "amountFormatted": 4900,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.64260543",
+          "colAfter": "15.64260543",
+          "debtBefore": "812798.704693",
+          "debtAfter": "817698.704693",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00040015",
+          "debtInterestSincePrevious": "1348.164484",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "4900000000",
+            "colBefore": "1564260543",
+            "colAfter": "1564260543",
+            "debtBefore": "812798704693",
+            "debtAfter": "817698704693",
+            "colInterestSincePrevious": "40015",
+            "debtInterestSincePrevious": "1348164484"
+          },
+          "colDelta": "0",
+          "debtDelta": "4900"
+        }
+      }
+    },
+    {
+      "id": "deposit:d0fe87ebd6f5088ed62b9353b9ac054ac0b57ac0b71d39fea0e9ce92bb804bf7:434:1309",
+      "blockNumber": 24936897,
+      "timestamp": 1776878099,
+      "txHash": "0xd0fe87ebd6f5088ed62b9353b9ac054ac0b57ac0b71d39fea0e9ce92bb804bf7",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xd0fe87ebd6f5088ed62b9353b9ac054ac0b57ac0b71d39fea0e9ce92bb804bf7#eventlog",
+      "actionType": "deposit",
+      "actionLabel": "Deposit",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "408445174",
+          "amountFormatted": 4.08445174,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "deposit",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.64459015",
+          "colAfter": "19.72904189",
+          "debtBefore": "824030.495719",
+          "debtAfter": "824030.495719",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00198472",
+          "debtInterestSincePrevious": "6331.791026",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "408445174",
+            "debtAmt": "0",
+            "colBefore": "1564459015",
+            "colAfter": "1972904189",
+            "debtBefore": "824030495719",
+            "debtAfter": "824030495719",
+            "colInterestSincePrevious": "198472",
+            "debtInterestSincePrevious": "6331791026"
+          },
+          "colDelta": "4.08445174",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "borrow:89314eb0ac38812c5d2a654a5fd3a3ae77bf5c97ba880834ab8b1f027f1b765b:278:1309",
+      "blockNumber": 24936899,
+      "timestamp": 1776878123,
+      "txHash": "0x89314eb0ac38812c5d2a654a5fd3a3ae77bf5c97ba880834ab8b1f027f1b765b",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x89314eb0ac38812c5d2a654a5fd3a3ae77bf5c97ba880834ab8b1f027f1b765b#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "200000000000",
+          "amountFormatted": 200000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "19.7290419",
+          "colAfter": "19.7290419",
+          "debtBefore": "824030.533919",
+          "debtAfter": "1024030.533919",
+          "balanceBasis": "chain",
+          "debtInterestSincePrevious": "0.0382",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "200000000000",
+            "colBefore": "1972904190",
+            "colAfter": "1972904190",
+            "debtBefore": "824030533919",
+            "debtAfter": "1024030533919",
+            "debtInterestSincePrevious": "38200"
+          },
+          "colDelta": "0",
+          "debtDelta": "200000"
+        }
+      }
+    },
+    {
+      "id": "withdraw:13d4f632700b54acd8b138d1d887978bdf402a0e8989837f671656ff64384aeb:780:1309",
+      "blockNumber": 25191215,
+      "timestamp": 1779939683,
+      "txHash": "0x13d4f632700b54acd8b138d1d887978bdf402a0e8989837f671656ff64384aeb",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x13d4f632700b54acd8b138d1d887978bdf402a0e8989837f671656ff64384aeb#eventlog",
+      "actionType": "withdraw",
+      "actionLabel": "Withdraw",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "200000000",
+          "amountFormatted": 2,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "withdraw",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "19.73044593",
+          "colAfter": "17.73044593",
+          "debtBefore": "1029286.760201",
+          "debtAfter": "1029286.760201",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00140403",
+          "debtInterestSincePrevious": "5256.226282",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-200000000",
+            "debtAmt": "0",
+            "colBefore": "1973044593",
+            "colAfter": "1773044593",
+            "debtBefore": "1029286760201",
+            "debtAfter": "1029286760201",
+            "colInterestSincePrevious": "140403",
+            "debtInterestSincePrevious": "5256226282"
+          },
+          "colDelta": "-2",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "deposit:fdb25b4f96bbf0276caaec8fb6dff80758847573ffd4735abb8cd2e68317ab19:454:1309",
+      "blockNumber": 25231288,
+      "timestamp": 1780422467,
+      "txHash": "0xfdb25b4f96bbf0276caaec8fb6dff80758847573ffd4735abb8cd2e68317ab19",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xfdb25b4f96bbf0276caaec8fb6dff80758847573ffd4735abb8cd2e68317ab19#eventlog",
+      "actionType": "deposit",
+      "actionLabel": "Deposit",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "200000002",
+          "amountFormatted": 2.00000002,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "deposit",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "17.73070262",
+          "colAfter": "19.73070264",
+          "debtBefore": "1031094.288016",
+          "debtAfter": "1031094.288016",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00025669",
+          "debtInterestSincePrevious": "1807.527815",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "200000002",
+            "debtAmt": "0",
+            "colBefore": "1773070262",
+            "colAfter": "1973070264",
+            "debtBefore": "1031094288016",
+            "debtAfter": "1031094288016",
+            "colInterestSincePrevious": "25669",
+            "debtInterestSincePrevious": "1807527815"
+          },
+          "colDelta": "2.00000002",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "payback:9b0536b3712d8183e5fd26a1c1cd88b20facb76ab097c8cbf523d486fc4c393d:669:1309",
+      "blockNumber": 25239687,
+      "timestamp": 1780523771,
+      "txHash": "0x9b0536b3712d8183e5fd26a1c1cd88b20facb76ab097c8cbf523d486fc4c393d",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x9b0536b3712d8183e5fd26a1c1cd88b20facb76ab097c8cbf523d486fc4c393d#eventlog",
+      "actionType": "payback",
+      "actionLabel": "Repay",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "201768375766",
+          "amountFormatted": 201768.375766,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "payback",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "19.73076552",
+          "colAfter": "19.73076552",
+          "debtBefore": "1031356.762531",
+          "debtAfter": "829588.386765",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00006288",
+          "debtInterestSincePrevious": "262.474515",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "-201768375766",
+            "colBefore": "1973076552",
+            "colAfter": "1973076552",
+            "debtBefore": "1031356762531",
+            "debtAfter": "829588386765",
+            "colInterestSincePrevious": "6288",
+            "debtInterestSincePrevious": "262474515"
+          },
+          "colDelta": "0",
+          "debtDelta": "-201768.375766"
+        }
+      }
+    },
+    {
+      "id": "withdraw:499696a11878ff181d17b0ec7dd8a60484553cb0f096b1e99a188e7695fb69ec:347:1309",
+      "blockNumber": 25239698,
+      "timestamp": 1780523903,
+      "txHash": "0x499696a11878ff181d17b0ec7dd8a60484553cb0f096b1e99a188e7695fb69ec",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x499696a11878ff181d17b0ec7dd8a60484553cb0f096b1e99a188e7695fb69ec#eventlog",
+      "actionType": "withdraw",
+      "actionLabel": "Withdraw",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "400000000",
+          "amountFormatted": 4,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "withdraw",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "19.73076561",
+          "colAfter": "15.73076561",
+          "debtBefore": "829588.623451",
+          "debtAfter": "829588.623451",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00000009",
+          "debtInterestSincePrevious": "0.236686",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-400000000",
+            "debtAmt": "0",
+            "colBefore": "1973076561",
+            "colAfter": "1573076561",
+            "debtBefore": "829588623451",
+            "debtAfter": "829588623451",
+            "colInterestSincePrevious": "9",
+            "debtInterestSincePrevious": "236686"
+          },
+          "colDelta": "-4",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "liquidated:c94302f851e4322f8b747f8232db9d847ce3fdaaf556c051e39f37fcf12ff083:241:1309",
+      "blockNumber": 25395077,
+      "timestamp": 1782395759,
+      "txHash": "0xc94302f851e4322f8b747f8232db9d847ce3fdaaf556c051e39f37fcf12ff083",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xc94302f851e4322f8b747f8232db9d847ce3fdaaf556c051e39f37fcf12ff083#eventlog",
+      "actionType": "liquidated",
+      "actionLabel": "Liquidated",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "23410878",
+          "amountFormatted": 0.23410878,
+          "direction": "out"
+        },
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "13276110925",
+          "amountFormatted": 13276.110925,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "liquidated",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.73181806",
+          "colAfter": "15.49770928",
+          "debtBefore": "832769.445197",
+          "debtAfter": "819493.334272",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00105245",
+          "debtInterestSincePrevious": "3180.821746",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-23410878",
+            "debtAmt": "-13276110925",
+            "colBefore": "1573181806",
+            "colAfter": "1549770928",
+            "debtBefore": "832769445197",
+            "debtAfter": "819493334272",
+            "colInterestSincePrevious": "105245",
+            "debtInterestSincePrevious": "3180821746",
+            "liqSupplyBefore": "1573181806",
+            "liqSupplyAfter": "1549770928",
+            "liqBorrowBefore": "832769445197",
+            "liqBorrowAfter": "819493334272"
+          },
+          "liqSupplyBefore": "15.73181806",
+          "liqSupplyAfter": "15.49770928",
+          "liqBorrowBefore": "832769.445197",
+          "liqBorrowAfter": "819493.334272",
+          "liquidator": "0xe08d97e151473a848c3d9ca3f323cb720472d015",
+          "liqSource": "liquidate",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 58436.78651240884,
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x131ba983ab640ce291b98694b3def4288596cd09",
+            "liquidationPenaltyPct": 3
+          },
+          "colDelta": "-0.23410878",
+          "debtDelta": "-13276.110925"
+        }
+      }
+    },
+    {
+      "id": "liquidated:b51f5d9b75d84da654fd2b5f85298836f5c05a17904290e14277e74d696856b0:18:1309",
+      "blockNumber": 25395078,
+      "timestamp": 1782395771,
+      "txHash": "0xb51f5d9b75d84da654fd2b5f85298836f5c05a17904290e14277e74d696856b0",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xb51f5d9b75d84da654fd2b5f85298836f5c05a17904290e14277e74d696856b0#eventlog",
+      "actionType": "liquidated",
+      "actionLabel": "Liquidated",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "125224190",
+          "amountFormatted": 1.2522419,
+          "direction": "out"
+        },
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "71045598714",
+          "amountFormatted": 71045.598714,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "liquidated",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "15.49770928",
+          "colAfter": "14.24546738",
+          "debtBefore": "819493.334272",
+          "debtAfter": "748447.735558",
+          "balanceBasis": "chain",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-125224190",
+            "debtAmt": "-71045598714",
+            "colBefore": "1549770928",
+            "colAfter": "1424546738",
+            "debtBefore": "819493334272",
+            "debtAfter": "748447735558",
+            "liqSupplyBefore": "1549770928",
+            "liqSupplyAfter": "1424546738",
+            "liqBorrowBefore": "819493334272",
+            "liqBorrowAfter": "748447735558"
+          },
+          "liqSupplyBefore": "15.49770928",
+          "liqSupplyAfter": "14.24546738",
+          "liqBorrowBefore": "819493.334272",
+          "liqBorrowAfter": "748447.735558",
+          "liquidator": "0x8de0d3ed331ce1f29c8df04726d424a015f38de9",
+          "liqSource": "liquidate",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 58436.78651240884,
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x131ba983ab640ce291b98694b3def4288596cd09",
+            "liquidationPenaltyPct": 3
+          },
+          "colDelta": "-1.2522419",
+          "debtDelta": "-71045.598714"
+        }
+      }
+    },
+    {
+      "id": "liquidated:262c49eaadd5bce68c73bbc2af77a4a89cdfd1e0caaeb7ba296fa946337d25fe:94:1309",
+      "blockNumber": 25395095,
+      "timestamp": 1782395975,
+      "txHash": "0x262c49eaadd5bce68c73bbc2af77a4a89cdfd1e0caaeb7ba296fa946337d25fe",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x262c49eaadd5bce68c73bbc2af77a4a89cdfd1e0caaeb7ba296fa946337d25fe#eventlog",
+      "actionType": "liquidated",
+      "actionLabel": "Liquidated",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "106655827",
+          "amountFormatted": 1.06655827,
+          "direction": "out"
+        },
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "60185517881",
+          "amountFormatted": 60185.517881,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "liquidated",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "14.24546747",
+          "colAfter": "13.1789092",
+          "debtBefore": "748448.101465",
+          "debtAfter": "688262.583584",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00000009",
+          "debtInterestSincePrevious": "0.365907",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-106655827",
+            "debtAmt": "-60185517881",
+            "colBefore": "1424546747",
+            "colAfter": "1317890920",
+            "debtBefore": "748448101465",
+            "debtAfter": "688262583584",
+            "colInterestSincePrevious": "9",
+            "debtInterestSincePrevious": "365907",
+            "liqSupplyBefore": "1424546747",
+            "liqSupplyAfter": "1317890920",
+            "liqBorrowBefore": "748448101465",
+            "liqBorrowAfter": "688262583584"
+          },
+          "liqSupplyBefore": "14.24546747",
+          "liqSupplyAfter": "13.1789092",
+          "liqBorrowBefore": "748448.101465",
+          "liqBorrowAfter": "688262.583584",
+          "liquidator": "0xad213ae0b710c7bc6c915984d91bad008b2d3221",
+          "liqSource": "liquidate",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 58122.56891154183,
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x131ba983ab640ce291b98694b3def4288596cd09",
+            "liquidationPenaltyPct": 3
+          },
+          "colDelta": "-1.06655827",
+          "debtDelta": "-60185.517881"
+        }
+      }
+    },
+    {
+      "id": "liquidated:eb0b291e85d557415b2dfb74b1174ade92e4ec5edee2ddb2617c1502c9062e51:159:1309",
+      "blockNumber": 25434304,
+      "timestamp": 1782868403,
+      "txHash": "0xeb0b291e85d557415b2dfb74b1174ade92e4ec5edee2ddb2617c1502c9062e51",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0xeb0b291e85d557415b2dfb74b1174ade92e4ec5edee2ddb2617c1502c9062e51#eventlog",
+      "actionType": "liquidated",
+      "actionLabel": "Liquidated",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "WBTC",
+          "tokenDecimals": 8,
+          "amount": "123361401",
+          "amountFormatted": 1.23361401,
+          "direction": "out"
+        },
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "69176015485",
+          "amountFormatted": 69176.015485,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "liquidated",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "13.17899777",
+          "colAfter": "11.94538376",
+          "debtBefore": "689078.847369",
+          "debtAfter": "619902.831884",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00008857",
+          "debtInterestSincePrevious": "816.263785",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "-123361401",
+            "debtAmt": "-69176015485",
+            "colBefore": "1317899777",
+            "colAfter": "1194538376",
+            "debtBefore": "689078847369",
+            "debtAfter": "619902831884",
+            "colInterestSincePrevious": "8857",
+            "debtInterestSincePrevious": "816263785",
+            "liqSupplyBefore": "1317899777",
+            "liqSupplyAfter": "1194538376",
+            "liqBorrowBefore": "689078847369",
+            "liqBorrowAfter": "619902831884"
+          },
+          "liqSupplyBefore": "13.17899777",
+          "liqSupplyAfter": "11.94538376",
+          "liqBorrowBefore": "689078.847369",
+          "liqBorrowAfter": "619902.831884",
+          "liquidator": "0xad213ae0b710c7bc6c915984d91bad008b2d3221",
+          "liqSource": "liquidate",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 57758.192849735286,
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x131ba983ab640ce291b98694b3def4288596cd09",
+            "liquidationPenaltyPct": 3
+          },
+          "colDelta": "-1.23361401",
+          "debtDelta": "-69176.015485"
+        }
+      }
+    },
+    {
+      "id": "borrow:02b45fcba8e1ddafc51a867a0493e9cd28dae68ce7fb403599b9f51fd1bdee85:197:1309",
+      "blockNumber": 25533641,
+      "timestamp": 1784065391,
+      "txHash": "0x02b45fcba8e1ddafc51a867a0493e9cd28dae68ce7fb403599b9f51fd1bdee85",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x02b45fcba8e1ddafc51a867a0493e9cd28dae68ce7fb403599b9f51fd1bdee85#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "15000000000",
+          "amountFormatted": 15000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "11.94663548",
+          "colAfter": "11.94663548",
+          "debtBefore": "621554.365101",
+          "debtAfter": "636554.365101",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.00125172",
+          "debtInterestSincePrevious": "1651.533217",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "15000000000",
+            "colBefore": "1194663548",
+            "colAfter": "1194663548",
+            "debtBefore": "621554365101",
+            "debtAfter": "636554365101",
+            "colInterestSincePrevious": "125172",
+            "debtInterestSincePrevious": "1651533217"
+          },
+          "colDelta": "0",
+          "debtDelta": "15000"
+        }
+      }
+    },
+    {
+      "id": "borrow:8261fba461ab87888af5eecbbc767c241d615db683dfc84b896e284a4cdd25b0:188:1309",
+      "blockNumber": 25734218,
+      "timestamp": 1786480979,
+      "txHash": "0x8261fba461ab87888af5eecbbc767c241d615db683dfc84b896e284a4cdd25b0",
+      "wallet": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+      "etherscanUrl": "https://etherscan.io/tx/0x8261fba461ab87888af5eecbbc767c241d615db683dfc84b896e284a4cdd25b0#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDC",
+          "tokenDecimals": 6,
+          "amount": "1000000000",
+          "amountFormatted": 1000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+          "vaultId": "21",
+          "vaultType": 10000,
+          "supplySymbol": "WBTC",
+          "borrowSymbol": "USDC",
+          "nftId": "1309",
+          "isOpen": false,
+          "colBefore": "11.94970888",
+          "colAfter": "11.94970888",
+          "debtBefore": "639757.363564",
+          "debtAfter": "640757.363564",
+          "balanceBasis": "chain",
+          "colInterestSincePrevious": "0.0030734",
+          "debtInterestSincePrevious": "3202.998463",
+          "ownerAt": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "initiator": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "txFrom": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "1000000000",
+            "colBefore": "1194970888",
+            "colAfter": "1194970888",
+            "debtBefore": "639757363564",
+            "debtAfter": "640757363564",
+            "colInterestSincePrevious": "307340",
+            "debtInterestSincePrevious": "3202998463"
+          },
+          "colDelta": "0",
+          "debtDelta": "1000"
+        }
+      }
+    }
+  ],
+  "chain": {
+    "nftId": "1309",
+    "blockNumber": 26100049,
+    "found": true,
+    "vault": "0x6f72895cf6904489bcd862c941c3d02a3ee4f03e",
+    "vaultId": 21,
+    "vaultType": 10000,
+    "isSmartCol": false,
+    "isSmartDebt": false,
+    "owner": "0x3609b4774e20e57182aeab32245348d9eb78750c",
+    "isLiquidated": true,
+    "isSupplyPosition": false,
+    "isEmpty": false,
+    "tick": -512,
+    "supplyRaw": "0",
+    "supply": 11.95248849,
+    "supplyExact": "11.95248849",
+    "borrowRaw": "0",
+    "borrow": 646318.555292,
+    "borrowExact": "646318.555292",
+    "supplySymbol": "WBTC",
+    "supplyDecimals": 8,
+    "borrowSymbol": "USDC",
+    "borrowDecimals": 6,
+    "supplyPoolPair": null,
+    "borrowPoolPair": null,
+    "collateralFactor": 0.87,
+    "liquidationThreshold": 0.92,
+    "liquidationMaxLimit": 0.95,
+    "liquidationPenalty": 0.01,
+    "oracle": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "oraclePriceOperateRaw": "0",
+    "oraclePriceLiquidateRaw": "0",
+    "oraclePriceDebtPerCol": 58000,
+    "oraclePriceLiquidateDebtPerCol": 58000,
+    "ratio": 0.9323099015260752,
+    "liqPriceDebtPerCol": 58776.05900925256,
+    "colValueInDebt": 693244.33242,
+    "supplyRatePct": 0.09,
+    "borrowRatePct": 6.36,
+    "vaultTotalPositions": 1,
+    "vaultTotalSupply": null,
+    "vaultTotalBorrow": null,
+    "chainStale": false
+  },
+  "reads": { "daily": null, "thresholds": null }
+}

@@ -1,0 +1,147 @@
+"use client";
+
+// What a Compound V2 account's page states above its strip: a live read that
+// failed, a shortfall and who may liquidate for what, a borrow in a deprecated
+// market, collateral that backs nothing, what each supply counts for and
+// earns, and an asset with no price. The words are
+// content/compound-v2/event-prose.yaml's `position_words`.
+
+import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
+import type { CompoundV2PositionView } from "@/components/protocol/compound-v2/compound-v2-position-card";
+import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
+import { TipLabel } from "@/components/shared/tip-label";
+import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
+import { DEPRECATED_TIP, isCompoundV2Deprecated } from "@/lib/compound-v2/deprecated-markets";
+import { positionNodes } from "@/lib/compound-v2/position-nodes";
+import { listWords } from "@/lib/shared/flows-sum";
+import { formatUsd } from "@/lib/shared/format-event";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
+
+/** The sentences on a liquidation that can happen now, in order: the
+ *  shortfall, who may repay how much for what, and the pause Rails does not
+ *  read; and a borrow in a deprecated market, which goes in full whatever the
+ *  account's health. The shortfall's sentence names the deprecated borrows
+ *  where it is said; a close factor or an incentive of 0 is a read that did
+ *  not answer, and states nothing. */
+export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSentence[] {
+  const borrowed = chain.markets.filter((m) => m.borrowUnderlying > 0);
+  if (borrowed.length === 0) return [];
+  const deprecated = borrowed.filter((m) => isCompoundV2Deprecated(m.market));
+  const deprecated_syms = <TipLabel text={listWords(deprecated.map((m) => m.symbol))} tip={DEPRECATED_TIP} />;
+  const shortfall = chain.shortfallUsd > 0;
+  const statesNext = shortfall && chain.closeFactor > 0 && chain.liquidationIncentive > 1;
+  const out: NoticeSentence[] = shortfall
+    ? [{ id: "shortfall", node: positionNodes("shortfall", { shortfall: formatUsd(chain.shortfallUsd) }) }]
+    : [];
+  if (statesNext) {
+    const next = liquidationNext({
+      who: "not_borrower",
+      repay:
+        deprecated.length === 0
+          ? "close_factor"
+          : deprecated.length < borrowed.length
+            ? "close_factor_and_deprecated"
+            : "deprecated",
+      closeFactor: chain.closeFactor,
+      bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
+      pause: { state: "unread" },
+    });
+    // Several deprecated borrows take the plural sentence.
+    const id =
+      next.key === "next_not_borrower_deprecated_figure" && deprecated.length > 1
+        ? "next_not_borrower_deprecated_many_figure"
+        : next.key;
+    out.push({
+      id: "next",
+      node: positionNodes(
+        sayKey(id, [
+          "next_not_borrower_close_factor_figure",
+          "next_not_borrower_deprecated_figure",
+          "next_not_borrower_deprecated_many_figure",
+          "next_not_borrower_close_factor_and_deprecated_figure",
+        ]),
+        { close_factor: next.vars.close_factor, bonus: next.vars.bonus, deprecated_syms },
+      ),
+    });
+    if (next.pauseKey) out.push({ id: "pause", node: positionNodes(sayKey(next.pauseKey, ["pause_unread"])) });
+  } else if (deprecated.length > 0)
+    out.push({
+      id: "deprecated",
+      node:
+        deprecated.length === 1
+          ? positionNodes("deprecated_one", { deprecated_syms })
+          : positionNodes("deprecated_many", { deprecated_syms }),
+    });
+  return out;
+}
+
+/** The sentences on what the account supplies: whether it backs a debt, and
+ *  what it earns. */
+function supplyLines(chain: CompoundV2ChainResponse): NoticeSentence[] {
+  const supplied = chain.markets.filter((m) => m.supplyUnderlying > 0);
+  if (supplied.length === 0) return [];
+  const owes = chain.markets.some((m) => m.borrowUnderlying > 0);
+  const syms = (ms: typeof supplied) => listWords(ms.map((m) => m.symbol));
+  const backing = supplied.filter((m) => m.entered && !m.collateralDisabled);
+  const disabled = supplied.filter((m) => m.entered && m.collateralDisabled);
+  const unentered = supplied.filter((m) => !m.entered);
+  const out: NoticeSentence[] = [];
+  if (!owes && unentered.length === supplied.length)
+    out.push({ id: "supply-only", node: positionNodes("supply_only") });
+  else {
+    if (!owes) out.push({ id: "idle-risk", node: positionNodes("idle_risk") });
+    if (!owes && chain.liquidityUsd > 0)
+      out.push({ id: "idle-room", node: positionNodes("idle_room", { liquidity: formatUsd(chain.liquidityUsd) }) });
+    if (backing.length > 0)
+      out.push({ id: "entered", node: positionNodes("entered", { entered_syms: syms(backing) }) });
+    if (unentered.length > 0)
+      out.push({ id: "unentered", node: positionNodes("unentered", { unentered_syms: syms(unentered) }) });
+  }
+  if (disabled.length > 0)
+    out.push({ id: "disabled", node: positionNodes("disabled", { disabled_syms: syms(disabled) }) });
+  const top = Math.max(...supplied.map((m) => m.supplyApr ?? 0));
+  if (top > 0)
+    out.push({ id: "earns", node: positionNodes("earns_rate", { supply_apr: `${(top * 100).toFixed(2)}%` }) });
+  else if (supplied.every((m) => m.supplyApr === 0))
+    // A deprecated market's reserve factor is 100%; elsewhere the read gives
+    // the rate and no reason for it.
+    out.push({
+      id: "earns",
+      node: positionNodes(
+        supplied.every((m) => isCompoundV2Deprecated(m.market)) ? "earns_nothing_deprecated" : "earns_nothing",
+      ),
+    });
+  return out;
+}
+
+export function CompoundV2AccountNotice({ view, live }: { view: CompoundV2PositionView; live: CompoundV2LiveRead }) {
+  if (view.status !== "open") return null;
+  const chain = compoundV2LiveAnswer(live);
+  const failed = live !== null && !chain;
+  // A supply takes the index row's price; a debt the live read's.
+  const unpriced = [
+    ...view.supplies.filter((r) => !((view.priceByMarket?.[r.market] ?? 0) > 0)),
+    ...view.borrows.filter((r) => {
+      const m = chain?.markets.find((x) => x.market === r.market);
+      return m != null && !((m.priceUsd ?? 0) > 0);
+    }),
+  ].map((r) => r.symbol);
+  const syms = listWords([...new Set(unpriced)]);
+  const lines: NoticeSentence[] = [
+    ...(failed ? [{ id: "unread", node: positionNodes("unread") }] : []),
+    ...(failed && view.borrows.length > 0 ? [{ id: "unread-debt", node: positionNodes("unread_debt") }] : []),
+    ...(chain ? supplyLines(chain) : []),
+    ...(syms
+      ? [
+          {
+            id: "no-price",
+            node:
+              new Set(unpriced).size === 1
+                ? positionNodes("no_price_one", { syms })
+                : positionNodes("no_price_many", { syms }),
+          },
+        ]
+      : []),
+  ];
+  return <PositionNotice caution={chain ? compoundV2PastLine(chain) : []} lines={lines} />;
+}

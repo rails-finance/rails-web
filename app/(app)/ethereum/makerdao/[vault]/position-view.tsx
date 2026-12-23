@@ -81,7 +81,7 @@ import {
   type MakerMatStep,
   type MakerVaultHistory,
 } from "@/lib/makerdao/vault-history";
-import { makerLife, makerLifeView, makerMatAtNewest, makerReturned } from "@/lib/makerdao/life";
+import { makerIlkBlocks, makerLife, makerLifeView, makerMatAtNewest, makerReturned } from "@/lib/makerdao/life";
 import { searchedNameFor, type SearchedName } from "@/lib/wallet/searched-name";
 
 // check:prov reads this (ui-jobs 874).
@@ -381,7 +381,10 @@ export default function MakerVaultDetailView({
   // cut and no folder standing for members the page does not hold.
   const wholeRows = historyWindow.state === "whole" && !(servedFolders?.length ?? 0);
   const debtSplit = useMemo(() => makerDebtSplits(sortedMaker, wholeRows), [sortedMaker, wholeRows]);
-  const rowBlocks = useMemo(() => sortedMaker.map((e) => e.blockNumber), [sortedMaker]);
+  const rowBlocks = useMemo(
+    () => makerIlkBlocks(sortedMaker, servedFolders, ILK_AT_PAGE_LIMIT),
+    [sortedMaker, servedFolders],
+  );
   const ilkAtRead = useMakerIlkAt(ilk, rowBlocks, ILK_AT_PAGE_LIMIT);
   const grabRows = useMemo(
     () =>
@@ -656,7 +659,8 @@ export default function MakerVaultDetailView({
     () => cardView && makerLifeView(cardView, flows.lifeRows ? makerLife(flows.lifeRows, vaultHistory.auctions) : null),
     [cardView, flows.lifeRows, vaultHistory.auctions],
   );
-  // What auctions returned to the vault's address and no row took out.
+  // What auctions returned to the owner's balance inside MakerDAO and no row
+  // put back into the vault.
   const returnedWaiting = useMemo(
     () =>
       flows.lifeRows

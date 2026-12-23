@@ -10,13 +10,14 @@
 // mv_compound_v2_wallets, market catalog + chain state resolved in the proxy).
 // Returns the { success, data, pagination } envelope.
 
+import { askStored, type StoredListingParams } from "@/lib/shared/stored-listing";
 import type {
   CompoundV2PositionSummary,
   CompoundV2PositionStatus,
   CompoundV2PositionSort,
 } from "@/lib/sources/api/compound-v2-positions";
 
-export interface FetchCompoundV2PositionsParams {
+export interface FetchCompoundV2PositionsParams extends StoredListingParams {
   /** wallet address — restrict to one account. */
   wallet?: string;
   hasDebt?: boolean;
@@ -69,6 +70,7 @@ export async function fetchCompoundV2Positions(p: FetchCompoundV2PositionsParams
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
+  askStored(qs, p);
 
   const url = `${p.baseUrl ?? ""}/api/compound-v2/positions?${qs.toString()}`;
   const res = await fetch(url, { cache: "no-store", signal: p.signal, headers: p.headers });

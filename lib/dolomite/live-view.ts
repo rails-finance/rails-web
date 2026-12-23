@@ -1,0 +1,69 @@
+// A Dolomite account's card view with the live core read on it.
+//
+// The balances: each line takes the core's getAccountBalances amount for its
+// market. The status: an account the index calls closed that the core says
+// holds or owes something is open, on the core's balances; its newest events
+// are not listed yet. A read older than the newest listed event does not
+// speak for the account after it.
+//
+// Client-safe.
+
+import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
+import type { DolomiteChainBalance, DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
+import { serverReadOf } from "@/lib/shared/server-head-read";
+
+type Line = DolomitePositionView["supplies"][number];
+
+const unsigned = (raw: string) => raw.replace("-", "");
+
+/** `newestBlock`: the newest listed event's block, 0 where none is listed. */
+export function dolomiteLiveView(
+  view: DolomitePositionView,
+  chain: DolomiteChainResponse,
+  newestBlock: number,
+): DolomitePositionView {
+  const readBy = serverReadOf(chain);
+  const live = (b: DolomiteChainBalance) => ({ current: Math.abs(b.wei), currentRaw: unsigned(b.weiRaw), readBy });
+  if (view.status === "open") {
+    const upgrade = (lines: Line[], side: 1 | -1) =>
+      lines.map((l) => {
+        const m = chain.balances.find((b) => b.marketId === l.marketId);
+        // Upgrade only when the live leg sits on the SAME side of zero — a
+        // sign flip since the index snapshot is a real state change the
+        // replayed row should keep narrating until the index catches up.
+        return m && Math.sign(m.wei) === side ? { ...l, ...live(m) } : l;
+      });
+    return { ...view, supplies: upgrade(view.supplies, 1), borrows: upgrade(view.borrows, -1) };
+  }
+  // The index's test for open: any balance at all, by the stored par.
+  const held = chain.balances.filter((b) => /[1-9]/.test(b.parRaw));
+  if (chain.chainStale || held.length === 0 || chain.blockNumber < newestBlock) return view;
+  const lines = (owed: boolean): Line[] =>
+    held
+      .filter((b) => b.parRaw.startsWith("-") === owed)
+      .map((b) => ({
+        marketId: b.marketId,
+        symbol: b.symbol,
+        decimals: b.decimals,
+        token: b.token,
+        par: Number(unsigned(b.parRaw)) / 10 ** b.decimals,
+        parRaw: b.parRaw,
+        ...live(b),
+      }));
+  return {
+    ...view,
+    status: "open",
+    supplies: lines(false),
+    borrows: lines(true),
+    priceByMarket: {
+      ...Object.fromEntries(held.flatMap((b) => (b.priceUsd == null ? [] : [[String(b.marketId), b.priceUsd]]))),
+      ...view.priceByMarket,
+    },
+    ratesByMarket: {
+      ...Object.fromEntries(
+        held.map((b) => [String(b.marketId), { borrowAprPct: b.borrowAprPct, supplyAprPct: b.supplyAprPct }]),
+      ),
+      ...view.ratesByMarket,
+    },
+  };
+}

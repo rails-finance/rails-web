@@ -10,6 +10,7 @@ import type { DolomitePositionSummary } from "@/lib/sources/api/dolomite-positio
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "owner",
+  stored: true,
   toParams: (filters: DolomiteListFilters, page: number) => dolomiteFiltersToFetchParams(filters, page),
   fetch: fetchDolomitePositions,
   read: (r): { data: DolomitePositionSummary[]; total: number } => ({ data: r.data, total: r.pagination.total }),

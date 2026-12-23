@@ -13,6 +13,11 @@
  *   moves; none joins it. A position route on no list fails.
  * - A route on a paused chain (PAUSED_CHAINS) is not moved while it is paused.
  *
+ * And every position listing (a file drawing `ChainTruthListingPage`) hands
+ * its rows to the shared table (components/shared/positions-table.tsx), or is
+ * on ON_CARDS with a reason, or on a paused chain. A listing on the table
+ * imports no position card and no `DataTable`.
+ *
  * `DRAW=1 BASE=http://localhost:3000 node scripts/check-shared-pages.mjs` also
  * draws each moved page's fixture at three widths with its live reads blocked.
  *
@@ -39,6 +44,11 @@ const BY_THE_PAGE = [
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "ethereum/liquity-v1/[wallet]": {
+    file: "components/protocol/liquity-v1/position-page.tsx",
+    component: "LiquityV1PositionPage",
+    fixture: "/ethereum/liquity-v1/0x5a7e000000000000000000000000000000000001?fixture=sample",
+  },
   "ethereum/ebisu/[collateralType]/[troveId]": {
     file: "components/protocol/liquity-fork/position-page.tsx",
     component: "LiquityForkPositionPage",
@@ -72,6 +82,58 @@ const MOVED = {
     component: "MakerdaoPositionPage",
     fixture: "/ethereum/makerdao/99999999?fixture=sample",
   },
+  "ethereum/compound-v2/[wallet]": {
+    file: "components/protocol/compound-v2/position-page.tsx",
+    component: "CompoundV2PositionPage",
+    fixture: "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
+  "ethereum/aave-v4/spoke/[spoke]/[wallet]": {
+    file: "components/protocol/aave-v4/position-page.tsx",
+    component: "AaveV4PositionPage",
+    fixture: "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
+  "ethereum/moonwell/[wallet]": {
+    file: "components/protocol/moonwell/position-page.tsx",
+    component: "MoonwellPositionPage",
+    fixture: "/ethereum/moonwell/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
+  "ethereum/dolomite/[owner]/[accountNumber]": {
+    file: "components/protocol/dolomite/position-page.tsx",
+    component: "DolomitePositionPage",
+    fixture: "/ethereum/dolomite/0x1111111111111111111111111111111111111111/101?fixture=sample",
+  },
+  "ethereum/compound-v3/[market]/[wallet]": {
+    file: "components/protocol/compound/position-page.tsx",
+    component: "CompoundV3PositionPage",
+    fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
+  "ethereum/fluid/[nft]": {
+    file: "components/protocol/fluid/position-page.tsx",
+    component: "FluidPositionPage",
+    fixture: "/ethereum/fluid/1309?fixture=sample",
+  },
+  "ethereum/fx/[position]": {
+    file: "components/protocol/fx/position-page.tsx",
+    component: "FxPositionPage",
+    fixture: "/ethereum/fx/wsteth-243?fixture=sample",
+  },
+  "ethereum/frankencoin/[position]": {
+    file: "components/protocol/frankencoin/position-page.tsx",
+    component: "FrankencoinPositionPage",
+    fixture: "/ethereum/frankencoin/0x2f687af797203d8f88f2a3b1a5083c29077eca3e?fixture=sample",
+  },
+  "ethereum/lido-lend/[positionId]": {
+    file: "components/protocol/lido-lend/position-page.tsx",
+    component: "LidoLendPositionPage",
+    fixture:
+      "/ethereum/lido-lend/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29-0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1?fixture=sample",
+  },
+  "ethereum/llamalend/[controller]/[user]": {
+    file: "components/protocol/llamalend/position-page.tsx",
+    component: "LlamalendPositionPage",
+    fixture:
+      "/ethereum/llamalend/0x5a7e00000000000000000000000000000000c0de/0x2222222222222222222222222222222222222222?fixture=sample",
+  },
   "ethereum/spark/[wallet]": {
     file: "components/protocol/spark/position-page.tsx",
     component: "SparkPositionPage",
@@ -87,27 +149,16 @@ const MOVED = {
 
 const NOT_YET = [
   "ethereum/aave-v3/vaults/[vault]/[holder]",
-  "ethereum/aave-v4/spoke/[spoke]/[wallet]",
   "ethereum/alchemix/[lineKey]/[tokenId]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
-  "ethereum/compound-v2/[wallet]",
-  "ethereum/compound-v3/[market]/[wallet]",
-  "ethereum/dolomite/[owner]/[accountNumber]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
-  "ethereum/fluid/[nft]",
-  "ethereum/frankencoin/[position]",
-  "ethereum/fx/[position]",
-  "ethereum/lido-lend/[positionId]",
   "ethereum/lido/[wallet]",
-  "ethereum/liquity-v1/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
-  "ethereum/llamalend/[controller]/[user]",
   "ethereum/maple/[wallet]",
-  "ethereum/moonwell/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
@@ -121,6 +172,28 @@ const NOT_YET = [
 const OUTSIDE = {
   "ethereum/cow/[wallet]": "An account's swaps: no balance to chart.",
 };
+
+const NO_PAIR = "Deposits: no borrowed side.";
+/** The listings whose rows draw as cards. */
+const ON_CARDS = {
+  "app/(app)/ethereum/aave-v3/vaults/(views)/positions/vault-positions-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/lido-lend/(views)/lido-lend-listing.tsx":
+    "An account's borrow and its lend in one market, on one row.",
+  "app/(app)/ethereum/liquity-v1/(views)/stability-pool/sp-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/liquity-v1/(views)/staking/staking-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/maple/(views)/maple-listing.tsx": NO_PAIR,
+  "app/(app)/ethereum/pwn/(views)/pwn-listing.tsx": "A loan between a lender and a borrower.",
+  "app/(app)/ethereum/sky-savings/(views)/sky-savings-listing.tsx": NO_PAIR,
+  "app/(app)/sepolia/polaris/(views)/reserve-loans/loan-listing.tsx":
+    "The route does not return what the table states.",
+  "app/(app)/sepolia/polaris/(views)/stability-pool/sp-listing.tsx": NO_PAIR,
+  "components/protocol/alchemix/alchemix-listing.tsx": "The route does not return what the table states.",
+  "components/protocol/alchemix/transmuter-listing.tsx": NO_PAIR,
+  "components/protocol/alchemix/v2-listing.tsx": "A frozen debt whose collateral was swept.",
+  "components/protocol/liquity/sp-deposit-listing.tsx": NO_PAIR,
+};
+/** Drawn by the Arbitrum listings alone. */
+const PAUSED_PARTS = ["components/shared/arbitrum-positions-listing.tsx"];
 
 const failures = [];
 const fail = (route, why) => failures.push(`${route}: ${why}`);
@@ -183,17 +256,40 @@ for (const route of NOT_YET)
   if (routes.includes(route) && /PositionPage\b/.test(routeSource(route)) && /position-page"/.test(routeSource(route)))
     fail(route, "draws the shared page: move it from NOT_YET to MOVED.");
 
+const listings = ["app/(app)", "components"].flatMap((root) =>
+  fs
+    .readdirSync(path.join(ROOT, root), { recursive: true })
+    .map((f) => `${root}/${f}`)
+    .filter((f) => f.endsWith(".tsx") && /import[^;]*\bChainTruthListingPage\b/.test(read(f))),
+);
+const pausedListing = (f) => PAUSED_PARTS.includes(f) || isPaused(f.replace("app/(app)/", ""));
+const onTable = listings.filter((f) => /^\s+table=\{/m.test(read(f)));
+for (const f of listings) {
+  if (!onTable.includes(f)) {
+    if (!(f in ON_CARDS) && !pausedListing(f)) fail(f, "a position listing off the shared table: hand it `table`.");
+    continue;
+  }
+  if (f in ON_CARDS) fail(f, "draws the shared table: take it off ON_CARDS.");
+  const own = read(f).match(/from "@\/components\/[^"]*(position-card|PositionCard|data-table\/data-table)[^"]*"/);
+  if (own) fail(f, `imports ${own[1]}; the shared table draws the rows.`);
+}
+for (const f of Object.keys(ON_CARDS)) if (!listings.includes(f)) fail(f, "listed, and no such listing. Take it off.");
+
 if (process.env.DRAW && failures.length === 0) await draw();
 
 if (failures.length) {
   console.error(failures.map((f) => `  ${f}`).join("\n"));
-  console.error(`\nFAIL: ${failures.length} position page(s) off the shared layout's lists.`);
+  console.error(`\nFAIL: ${failures.length} page(s) or listing(s) off the shared lists.`);
   process.exit(1);
 }
 const paused = routes.filter(isPaused).length;
 console.log(
   `position pages: ${Object.keys(MOVED).length} on the shared layout, ${NOT_YET.length} not yet, ` +
     `${paused} on a paused chain, ${Object.keys(OUTSIDE).length} outside.`,
+);
+console.log(
+  `position listings: ${onTable.length} on the shared table, ${Object.keys(ON_CARDS).length} on cards, ` +
+    `${listings.filter((f) => pausedListing(f) && !onTable.includes(f)).length} on a paused chain.`,
 );
 
 async function draw() {

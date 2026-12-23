@@ -146,13 +146,16 @@ const FAMILIES = {
       "lib/liquity-v1/event-prose.ts",
       "lib/liquity-v1/event-templates.ts",
       "components/protocol/liquity-v1/liquity-v1-event-explainer.tsx",
-      "components/protocol/liquity-v1/liquity-v1-position-explanation.tsx",
+      "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
       "components/protocol/liquity-v1/liquity-v1-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/liquity-v1/liquity-v1-position-explanation.tsx"],
+      readers: [
+        "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
+        "components/protocol/liquity-v1/liquity-v1-owner-kept.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -179,12 +182,16 @@ const FAMILIES = {
       "lib/compound/event-templates.ts",
       "components/protocol/compound/compound-event-explainer.tsx",
       "components/protocol/compound/compound-position-explanation.tsx",
+      "components/protocol/compound/compound-account-notice.tsx",
       "components/protocol/compound/compound-event-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/compound/compound-position-explanation.tsx"],
+      readers: [
+        "components/protocol/compound/compound-position-explanation.tsx",
+        "components/protocol/compound/compound-account-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -209,13 +216,13 @@ const FAMILIES = {
       "lib/compound-v2/event-prose.ts",
       "lib/compound-v2/event-templates.ts",
       "components/protocol/compound-v2/compound-v2-event-explainer.tsx",
-      "components/protocol/compound-v2/compound-v2-position-explanation.tsx",
+      "components/protocol/compound-v2/compound-v2-account-notice.tsx",
       "components/protocol/compound-v2/compound-v2-event-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/compound-v2/compound-v2-position-explanation.tsx"],
+      calls: ["positionNodes"],
+      readers: ["components/protocol/compound-v2/compound-v2-account-notice.tsx"],
     },
     faq: null,
     noProse: [
@@ -394,11 +401,17 @@ const FAMILIES = {
       "lib/aave-v4/event-templates.ts",
       "components/protocol/aave-v4/aave-v4-event-explainer.tsx",
       "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+      "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+      "components/protocol/aave-v4/aave-v4-position-notice.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/aave-v4/aave-v4-position-explanation.tsx"],
+      readers: [
+        "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+        "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+        "components/protocol/aave-v4/aave-v4-position-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -455,12 +468,16 @@ const FAMILIES = {
       "lib/moonwell/event-templates.ts",
       "components/protocol/moonwell/moonwell-event-explainer.tsx",
       "components/protocol/moonwell/moonwell-position-explanation.tsx",
+      "components/protocol/moonwell/moonwell-account-notice.tsx",
       "components/protocol/moonwell/moonwell-event-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/moonwell/moonwell-position-explanation.tsx"],
+      readers: [
+        "components/protocol/moonwell/moonwell-position-explanation.tsx",
+        "components/protocol/moonwell/moonwell-account-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -486,13 +503,16 @@ const FAMILIES = {
       "lib/frankencoin/event-prose.ts",
       "lib/frankencoin/event-templates.ts",
       "components/protocol/frankencoin/frankencoin-event-explainer.tsx",
-      "components/protocol/frankencoin/frankencoin-position-explanation.tsx",
       "components/protocol/frankencoin/frankencoin-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/frankencoin/frankencoin-position-explanation.tsx"],
+      readers: [
+        "components/protocol/frankencoin/frankencoin-overview-note.tsx",
+        "components/protocol/frankencoin/frankencoin-position-notice.tsx",
+        "components/protocol/frankencoin/frankencoin-terms.tsx",
+      ],
     },
     faq: null,
     noProse: [

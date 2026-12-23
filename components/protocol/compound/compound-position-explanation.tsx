@@ -20,12 +20,17 @@ import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
+import {
+  compoundDeprecated,
+  compoundIdle,
+  compoundPastLine,
+  joinCompoundSymbols,
+} from "@/components/protocol/compound/compound-account-notice";
 import { capacityShare } from "@/lib/shared/capacity-share";
 import { AmountText } from "@/components/shared/amount-text";
 import { COMPOUND_WORDS, positionWords } from "@/lib/compound/event-templates";
 import { positionNodes } from "@/lib/compound/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
-import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 const GROUPS = ["holdings", "risk", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -49,9 +54,6 @@ function joinItems<T>(items: T[], draw: (item: T, i: number) => ReactNode): Reac
     </span>
   ));
 }
-
-const joinSymbols = (syms: string[]): string =>
-  syms.length <= 1 ? (syms[0] ?? "") : `${syms.slice(0, -1).join(", ")} ${COMPOUND_WORDS.and} ${syms[syms.length - 1]}`;
 
 /** Terminal (closed / liquidated) pane: narrated from the index view alone,
  *  never waiting on the chain lane. */
@@ -167,7 +169,7 @@ export function CompoundPositionExplanation({
   const toBase = (n: number) => (chain.basePrice > 0 ? n / chain.basePrice : n);
   const hf = chain.healthFactor;
   const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
-  const deprecated = chain.collateral.filter((c) => c.borrowCollateralFactor === 0);
+  const deprecated = compoundDeprecated(chain);
   const base = (n: number) => (
     <H>
       <AmountText value={n} /> {chain.baseSymbol}
@@ -180,7 +182,10 @@ export function CompoundPositionExplanation({
     bullets.push({ group, node: <span key={key}>{node}</span> });
 
   if (hasDebt) {
-    lead = positionNodes("lead_borrow", { borrowed: base(borrowBase), collateral_syms: joinSymbols(collateralSyms) });
+    lead = positionNodes("lead_borrow", {
+      borrowed: base(borrowBase),
+      collateral_syms: joinCompoundSymbols(collateralSyms),
+    });
 
     // The card's USD headlines (Comet's oracle), else the collateral in base.
     if (collateralUsd != null && debtUsd != null)
@@ -218,29 +223,7 @@ export function CompoundPositionExplanation({
       );
     }
 
-    if (chain.isLiquidatable) {
-      add("risk", "verdict", positionNodes("absorbable"));
-      // What absorb does (ui-jobs 908): the penalty is 1 − liquidationFactor
-      // per collateral, a range where they differ.
-      const penalties = chain.collateral.map((c) => 1 - c.liquidationFactor);
-      const next = liquidationNext({
-        who: "anyone",
-        repay: "all",
-        bonus: penalties.length ? { kind: "range", min: Math.min(...penalties), max: Math.max(...penalties) } : null,
-        pause: { state: "unread" },
-      });
-      if (penalties.length)
-        add(
-          "risk",
-          "next",
-          positionNodes(sayKey(next.key, ["next_anyone_all_figure", "next_anyone_all_range"]), {
-            bonus: next.vars.bonus,
-            bonus_min: next.vars.bonus_min,
-            bonus_max: next.vars.bonus_max,
-          }),
-        );
-      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
-    } else if (!chain.isBorrowCollateralized) add("risk", "verdict", positionNodes("over_limit"));
+    for (const say of compoundPastLine(chain)) add("risk", say.id, say.node);
     if (chain.liquidationCapacity > 0) {
       const share = capacityShare(chain.debtValue, chain.liquidationCapacity);
       add(
@@ -264,41 +247,22 @@ export function CompoundPositionExplanation({
       supply_apr: `${(chain.supplyApr * 100).toFixed(2)}%`,
     });
   } else if (collateralSyms.length > 0) {
-    lead = positionNodes("lead_collateral", { collateral_syms: joinSymbols(collateralSyms) });
+    lead = positionNodes("lead_collateral", { collateral_syms: joinCompoundSymbols(collateralSyms) });
   }
 
   // Idle collateral (a lending or bare-collateral position with no debt): it
   // backs nothing, so none of it is at risk.
   if (collateralSyms.length > 0 && !hasDebt) {
     if (supplyBase > 0)
-      add("holdings", "also-coll", positionNodes("also_collateral", { collateral_syms: joinSymbols(collateralSyms) }));
-    add("risk", "idle-risk", positionNodes("idle_safe"));
-    // No debt, so the risk row (the figure's bold twin) does not render and
-    // the capacity stays plain.
-    if (chain.borrowCapacity > 0)
       add(
-        "risk",
-        "idle-capacity",
-        positionNodes("idle_capacity", {
-          room: (
-            <>
-              <AmountText value={toBase(chain.borrowCapacity)} /> {chain.baseSymbol}
-            </>
-          ),
-        }),
+        "holdings",
+        "also-coll",
+        positionNodes("also_collateral", { collateral_syms: joinCompoundSymbols(collateralSyms) }),
       );
+    for (const say of compoundIdle(chain)) add("risk", say.id, say.node);
   }
 
-  if (deprecated.length > 0) {
-    const syms = joinSymbols(deprecated.map((c) => c.symbol));
-    add(
-      "holdings",
-      "deprecated",
-      deprecated.length === 1
-        ? positionNodes("deprecated_one", { deprecated_syms: syms })
-        : positionNodes("deprecated_many", { deprecated_syms: syms }),
-    );
-  }
+  if (deprecated) add("holdings", "deprecated", deprecated);
 
   // Who has been operating the position across its whole timeline: the same
   // externalActor() verdict each event card renders on its spine, reduced once

@@ -8,13 +8,14 @@
 // filter/sort/paginate over mv_moonwell_wallets, market catalog + chain state
 // resolved in the proxy). Returns the { success, data, pagination } envelope.
 
+import { askStored, type StoredListingParams } from "@/lib/shared/stored-listing";
 import type {
   MoonwellPositionSummary,
   MoonwellPositionStatus,
   MoonwellPositionSort,
 } from "@/lib/sources/api/moonwell-positions";
 
-export interface FetchMoonwellPositionsParams {
+export interface FetchMoonwellPositionsParams extends StoredListingParams {
   /** wallet address — restrict to one account. */
   wallet?: string;
   hasDebt?: boolean;
@@ -68,6 +69,7 @@ export async function fetchMoonwellPositions(p: FetchMoonwellPositionsParams): P
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
+  askStored(qs, p);
 
   const url = `${p.baseUrl ?? ""}${p.route ?? "/api/moonwell/positions"}?${qs.toString()}`;
   const res = await fetch(url, { cache: "no-store", signal: p.signal, headers: p.headers });

@@ -8,9 +8,9 @@
 //
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V2, Ebisu, Asymmetry,
-//      Aave V3 and SparkLend, whose rows have no menu, the pane's foot, "Open
-//      event page" for the row selected); the
+//      menu's "Copy link to event page"; on Liquity V1 and V2, Ebisu,
+//      Asymmetry, Aave V3, SparkLend, Moonwell, Compound V2 and V3, LlamaLend and Dolomite, whose
+//      rows have no menu, the pane's foot, "Open event page" for the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
@@ -22,9 +22,9 @@
 //      `cache-control` containing `immutable`. The same route with a
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
-//      its detail open, and `at` gone from `location.search`. On Liquity V2,
-//      Ebisu, Asymmetry, Aave V3 and SparkLend the row is the one selected
-//      and its explanation stands in the pane.
+//      its detail open, and `at` gone from `location.search`. On Liquity V1
+//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Moonwell, Compound V2 and V3, LlamaLend and
+//      Dolomite the row is the one selected and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
 //   6. Check 2 still holds at 390px width.
@@ -551,6 +551,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x9781…5f05",
       path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
+      pane: true,
       // 10 Sep 2026, a Withdraw. The Ethereum and Base names share the builder.
       event: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
       second: "0x59fa943af178b6fc645f186cf9d04c34c6ffd9418ca1b606c0bedd8d6c86e27f-4",
@@ -562,6 +563,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x1a6b…9910",
       path: "/ethereum/compound-v2/0x1a6bae20f70691ce1755a003c4560879b7798910",
+      pane: true,
       // 29 Dec 2021, a Repay with a Market move.
       event: "repay:6db9b0118adb0763a140babff113b07c206215d112d7b0365c6aca31f77b3105:0",
       second: "redeem:7096b7359ba8b7eb5fe17f18111d7dd58b8d8d850c2e62d205c6db840f3d9cd5:1",
@@ -576,6 +578,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0xe670…7273",
       path: "/ethereum/dolomite/0xe6705fccaf951870ef24463c88a81f31610efba4/53264333596970428064010753932179380014364720754547549633613121572245119207273",
+      pane: true,
       // 9 Aug 2026, a Repay (a deposit of the owed asset).
       event: "deposit:7a188131629ca1733dfe5b2068842a9ee5df52eca7b522f905352f42c96bf7f6:8:self",
       second: "withdraw:c635006b74581a9f7a1f85880578a63dbe9e437a720e4eec6b73793e52db8ee5:6:self",
@@ -596,6 +599,7 @@ const SHEET_SUBJECTS = {
       // The open, 28 Aug 2021.
       first: "0x6f54fef7f4a201edd128d9224910678961d2279042a232b941e58c1647ceb0b1-139",
       sides: ["collateral", "debt", "reserve"],
+      pane: true,
     },
   ],
   ebisu: [
@@ -666,6 +670,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x6377…a3f",
       path: "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
+      pane: true,
       // 15 Jul 2026, Close Position.
       event: "minting_update:807177d0a82fcc6d334f645792264052d59164a85f52f6c0d2db116a11afb93d:143",
       second: "minting_update:16f31cae70b1f9075899e79c312bc96675f7ee062331622f3dc8d8d908e7a801:101",
@@ -682,6 +687,7 @@ const SHEET_SUBJECTS = {
     {
       label: "wsteth-249",
       path: "/ethereum/fx/wsteth-249",
+      pane: true,
       // 28 Feb 2025, Withdraw and Repay.
       event: "0x8766352d623d50606f8a6929ee945523619b5e9c81a83d5dcf740f3c15a0f795:21",
       second: "0xe6dab53fd66f31cdea1bb1f7ec776bfb292e7b1adabc5063c5aba213bce9aea1:18",
@@ -713,6 +719,7 @@ const SHEET_SUBJECTS = {
     {
       label: "usdc 0xd51c…f519c",
       path: "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c",
+      pane: true,
       // 26 Sep 2026, Withdraw Collateral.
       event: "0x1b24d1761a9ca435f2b63b76ed2f6b7b119c9474b37e2fc2c60e7266b9e55fec-1",
       second: "0x1b24d1761a9ca435f2b63b76ed2f6b7b119c9474b37e2fc2c60e7266b9e55fec-3",
@@ -727,6 +734,7 @@ const SHEET_SUBJECTS = {
     {
       label: "11044",
       path: "/ethereum/fluid/11044",
+      pane: true,
       // 21 Jul 2026, a Withdraw.
       event: "withdraw:09dc1e0d4e197230f505de564bd5e1d7ab3ff1299462a9bf36f08d72a512ffcc:355:11044",
       second: "payback:5106b940ddf22656194b98b35a6a6f076cff396e01b1df03669248d63f88aaa6:233:11044",
@@ -749,6 +757,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x100d…/0xe32a…",
       path: "/ethereum/llamalend/0x100daa78fc509db39ef7d04de0c1abd299f4c6ce/0xe32a8cf93af8661ec4708ef627b255801184ad2f",
+      pane: true,
       // 29 Jul 2026, a Repay.
       event: "repay:8acd69cf7e9ec31a63b7a6f3c93f7642826a266dc60b578707d0d072a69697b4:732:self",
       second: "borrow:73d5f7a54ab2338d01859dbf7f175d64ffebe95f1896c37bc962da3a85f5abec:384:self",
@@ -2200,16 +2209,20 @@ async function verifyLiquityMarkdown(subject) {
 await verifyFamily("compound-v3", {
   listingPath: "/ethereum/compound-v3",
   rowHrefRe: /^\/ethereum\/compound-v3\/[^/]+\/0x[0-9a-fA-F]{40}/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("compound-v3");
 await verifyFamily("compound-v2", {
   listingPath: "/ethereum/compound-v2",
   rowHrefRe: /^\/ethereum\/compound-v2\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("compound-v2");
 await verifyFamily("moonwell", {
   listingPath: "/ethereum/moonwell",
   rowHrefRe: /^\/ethereum\/moonwell\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("moonwell");
 await verifyFamily("maple", {
@@ -2226,11 +2239,13 @@ await verifySheet("makerdao");
 await verifyFamily("fluid", {
   listingPath: "/ethereum/fluid",
   rowHrefRe: /^\/ethereum\/fluid\/\d+$/,
+  linkFrom: "pane",
 });
 await verifySheet("fluid");
 await verifyFamily("frankencoin", {
   listingPath: "/ethereum/frankencoin",
   rowHrefRe: /^\/ethereum\/frankencoin\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("frankencoin");
 
@@ -2240,16 +2255,19 @@ await verifyFamily("fx", {
   // The slug is `<pool>-<id>` (parseFxPositionSlug) — anchored so it doesn't
   // also catch the listing's own `/ethereum/fx/pools` and `/info` links.
   rowHrefRe: /^\/ethereum\/fx\/(wsteth|wbtc)-\d+$/,
+  linkFrom: "pane",
 });
 await verifySheet("fx");
 await verifyFamily("dolomite", {
   listingPath: "/ethereum/dolomite",
   rowHrefRe: /^\/ethereum\/dolomite\/0x[0-9a-fA-F]{40}\//,
+  linkFrom: "pane",
 });
 await verifySheet("dolomite");
 await verifyFamily("llamalend", {
   listingPath: "/ethereum/llamalend",
   rowHrefRe: /^\/ethereum\/llamalend\/0x[0-9a-fA-F]{40}\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("llamalend");
 /** A closed account's position path, read off the family's own listing API
@@ -2262,10 +2280,8 @@ async function closedSubject(name, apiPath, toHref) {
   const row = (body?.data ?? []).find((r) => r.status === "closed" && (r.eventCount ?? 0) > 0);
   return row ? toHref(row) : null;
 }
-// A closed Dolomite or LlamaLend account has no Explanation of its own to
-// narrate; the card still receives one (narrating nothing) so the copy-view
-// link draws. Pinned to a closed account so the listing's open rows cannot
-// stand in for it.
+// Both families are pinned to a closed account, so the listing's open rows
+// cannot stand in for it.
 const dolomiteClosed = await closedSubject(
   "dolomite-closed",
   "/api/dolomite/positions",
@@ -2273,6 +2289,7 @@ const dolomiteClosed = await closedSubject(
 );
 await verifyFamily("dolomite-closed", {
   subjectHref: dolomiteClosed,
+  linkFrom: "pane",
   skip: dolomiteClosed ? undefined : "no closed account answered /api/dolomite/positions?status=closed",
 });
 const llamalendClosed = await closedSubject(
@@ -2282,6 +2299,7 @@ const llamalendClosed = await closedSubject(
 );
 await verifyFamily("llamalend-closed", {
   subjectHref: llamalendClosed,
+  linkFrom: "pane",
   skip: llamalendClosed ? undefined : "no closed account answered /api/llamalend/positions?status=closed",
 });
 await verifyFamily("pwn", {
@@ -2292,6 +2310,7 @@ await verifySheet("pwn");
 await verifyFamily("liquity-v1", {
   listingPath: "/ethereum/liquity-v1",
   rowHrefRe: /^\/ethereum\/liquity-v1\/0x[0-9a-fA-F]{40}\?epoch=/,
+  linkFrom: "pane",
 });
 await verifySheet("liquity-v1");
 await verifyFamily("morpho", {
@@ -2303,6 +2322,7 @@ await verifyFamily("morpho", {
 await verifyFamily("aave-v4", {
   listingPath: "/ethereum/aave-v4",
   rowHrefRe: /^\/ethereum\/aave-v4\/spoke\//,
+  linkFrom: "pane",
 });
 await verifySheet("aave-v4");
 

@@ -168,6 +168,8 @@ const PARTY_ROLES = [
     prefixes: ["by the lender", "by the note holder"],
     phrases: [/\bnote'?s holder\b/i, /\bholder of the LOAN note\b/i, /\bmoved the loan'?s deadline\b/i],
   },
+  // Aave V4: a row the page's wallet sent for another owner's position.
+  { role: "position owner", prefixes: ["for"], phrases: [/\bposition of another account\b/i] },
   { role: "depositor", prefixes: ["for this address by"], phrases: [/\bdeposited\b.*\bfor this address\b/i] },
   { role: "veto", prefixes: ["vetoed by"], phrases: [/\bveto\w*/i, /\bdenied\b/i] },
   { role: "delegate", prefixes: ["delegate"], phrases: [/\bbatch manager\b/i, /\bdelegat\w*/i] },
@@ -282,6 +284,10 @@ for (const proto of protocols) {
   //                 the position's whole history ("of those, 1,582 were
   //                 executed by an address other than the owner's").
   //
+  // A protocol on the shared position page draws no position pane: every row
+  // there opens its event, whose pane says who acted, so it is asked for the
+  // event pane alone.
+  //
   // Morpho is the only explorer that does both, and it needed both: the event
   // clause explains one row, the position bullet explains why 99.3% of them
   // look that way. A reader given only the first still cannot tell whether the
@@ -328,14 +334,22 @@ for (const proto of protocols) {
   // position pane on it would invent a gap that cannot exist.
   if (hasExternalActor) {
     checks.push(["externalActor", "event", AGENCY_PROSE, "who acted, and on what authority", true, /liquidat/i]);
-    checks.push([
-      "externalActor",
-      "position",
-      AGENCY_PROSE,
-      "whether this position is operated by someone else",
-      true,
-      /liquidat/i,
-    ]);
+    const sharedPage = compFiles.some((f) =>
+      /from "@\/components\/shared\/position-page\/position-page"/.test(read(join(compDir, f))),
+    );
+    if (positionPanes.length === 0 && sharedPage)
+      console.log(
+        `N/A   ${proto.padEnd(12)} ${"externalActor/position".padEnd(24)} the shared position page draws no pane`,
+      );
+    else
+      checks.push([
+        "externalActor",
+        "position",
+        AGENCY_PROSE,
+        "whether this position is operated by someone else",
+        true,
+        /liquidat/i,
+      ]);
   }
   if (hasParty) {
     const unknown = [...partyPrefixes].filter((p) => !PARTY_ROLES.some((r) => r.prefixes.includes(p)));

@@ -11,13 +11,14 @@
 // overlay resolved in the proxy). Returns the { success, data, pagination }
 // envelope.
 
+import { askStored, type StoredListingParams } from "@/lib/shared/stored-listing";
 import type {
   LlamalendPositionSummary,
   LlamalendPositionStatus,
   LlamalendPositionSort,
 } from "@/lib/sources/api/llamalend-positions";
 
-export interface FetchLlamalendPositionsParams {
+export interface FetchLlamalendPositionsParams extends StoredListingParams {
   /** Restrict to one user (all their markets). */
   user?: string;
   /** Restrict to one market (the controller address — the isolated-market
@@ -70,6 +71,7 @@ export async function fetchLlamalendPositions(p: FetchLlamalendPositionsParams):
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
+  askStored(qs, p);
 
   const url = `${p.baseUrl ?? ""}/api/llamalend/positions?${qs.toString()}`;
   const res = await fetch(url, { cache: "no-store", signal: p.signal, headers: p.headers });

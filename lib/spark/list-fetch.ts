@@ -10,6 +10,7 @@ import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "wallet",
+  stored: true,
   toParams: (filters: SparkListFilters, page: number) => sparkFiltersToFetchParams(filters, page),
   fetch: fetchSparkPositions,
   read: (r): { data: SparkPositionSummary[]; total: number } => ({ data: r.data, total: r.pagination.total }),

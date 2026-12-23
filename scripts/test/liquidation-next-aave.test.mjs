@@ -1,7 +1,8 @@
 // A position past its liquidation line says what happens next, phase B
 // (rails-ops ui-jobs 908): the Aave V3 family (Core, Base, Arbitrum, Seamless,
-// SparkLend) and Aave V4 on Ethereum. Each family's sentences past the line and under it, from the
-// answers in scripts/fixtures/liquidation-next-aave/ (each file's `_capture`
+// SparkLend) and Aave V4 on Ethereum (its page's
+// notice is scripts/test/aave-v4-position-page.test.mjs's). Each family's
+// sentences past the line and under it, from the answers in scripts/fixtures/liquidation-next-aave/ (each file's `_capture`
 // header says whether it is a live answer or shaped from the server's code),
 // with a stored answer, a paused reserve, an e-mode collateral and a health
 // factor at or under 0.95, and the bullets per group. Run: npm test
@@ -38,8 +39,6 @@ try {
         'export { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";',
         'export { AaveV3PositionCard } from "@/components/protocol/aave-v3/aave-v3-position-card";',
         'export { SparkPositionCard } from "@/components/protocol/spark/spark-position-card";',
-        'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
-        'export { AaveV4DeploymentProvider, ETHEREUM_AAVE_V4 } from "@/lib/aave-v4/deployment";',
       ].join("\n"),
       resolveDir: ROOT,
       loader: "ts",
@@ -551,11 +550,12 @@ const V4 = fixture("v4-ethereum-0x0fc9.json");
 const V4_DEBT = fixture("v4-ethereum-0x0fc9.debt.shaped.json");
 const V4_SYM = { 0: "WETH", 2: "USDC" };
 /** The card's spoke from the derived at-block answer (the live one owes nothing). */
-const v4Spoke = (hf, { bonus = true, interest = true, rate = false, history = 2 } = {}) => ({
+const v4Spoke = (hf) => ({
   name: "Main",
   hub: "Core",
   totalSupplyUsd: 25.3,
   totalDebtUsd: 12,
+  owes: true,
   supplyingSymbols: ["WETH"],
   borrowingSymbols: ["USDC"],
   supplyBreakdown: { collateralSymbols: ["WETH"], collateralUsd: 25.3 },
@@ -565,58 +565,20 @@ const v4Spoke = (hf, { bonus = true, interest = true, rate = false, history = 2 
   debtLegs: [{ symbol: "USDC", amount: 12, price: 1 }],
   supplyLegs: [{ symbol: "WETH", amount: 0.0091, price: 2776, collateralEnabled: true }],
   borrowingPowerUsd: 0,
-  latestBorrowRate: rate ? 4.2 : null,
+  latestBorrowRate: null,
   peakSupplyUsd: 0,
-  txCount: history >= 2 ? 20 : 0,
+  txCount: 20,
   wasLiquidated: false,
   liquidationCount: 0,
-  debtReserveHistory:
-    history >= 3
-      ? [
-          { symbol: "USDC", borrowed: 12, repaid: 0, liquidated: 0 },
-          { symbol: "USDT", borrowed: 5, repaid: 5, liquidated: 0 },
-        ]
-      : [{ symbol: "USDC", borrowed: 12, repaid: 0, liquidated: 0 }],
-  interestPnl: interest
-    ? { hasData: true, unattributed: false, assets: [{ supplyInterestUsd: 1, borrowInterestUsd: 2 }] }
-    : null,
+  debtReserveHistory: [{ symbol: "USDC", borrowed: 12, repaid: 0, liquidated: 0 }],
+  interestPnl: null,
   peakDebtUsd: 50,
   heldReserves: V4_DEBT.reserves.map((r) => ({
     reserveId: r.id,
     symbol: V4_SYM[r.id],
     collateral: r.isCollateral && r.supplied !== "0",
     debt: r.debt !== "0",
-    ...(bonus ? { maxLiquidationBonusBps: r.maxLiquidationBonusBps } : {}),
   })),
-});
-const v4Pane = (spoke) =>
-  h(panes.AaveV4DeploymentProvider, { value: panes.ETHEREUM_AAVE_V4 }, h(panes.AaveV4PositionExplanation, { spoke }));
-test("908b aave-v4 ethereum: past the line, toward the spoke's target, up to the position's maximum bonus (live 10555), the pause unread", () => {
-  const el = v4Pane(v4Spoke(0.975));
-  const s = text(el);
-  assert.match(s, /Anyone but the borrower can repay debt to bring the health factor back to the spoke's target\./);
-  assert.match(s, /The position gives up collateral worth the repayment plus up to 5\.55%\./);
-  assert.match(s, /Rails does not read whether this position's reserves or spoke are paused\./);
-  withinFour(el);
-  withinSentence(s);
-  // The head route carries no bonus: the sentence steps aside.
-  assert.doesNotMatch(text(v4Pane(v4Spoke(0.975, { bonus: false }))), /gives up collateral/);
-  // With the lead first in Risk, the bonus steps aside and the pause stays.
-  const bare = v4Pane(v4Spoke(0.975, { interest: false }));
-  assert.doesNotMatch(text(bare), /gives up collateral/);
-  assert.match(text(bare), /Rails does not read whether this position's reserves or spoke are paused\./);
-  withinFour(bare);
-  // Under the line, nothing.
-  assert.doesNotMatch(text(v4Pane(v4Spoke(1.3))), /Anyone but the borrower|Rails does not read/);
-});
-
-test("908b aave-v4 ethereum: with interest, the rate and three History bullets, the pane stays at eight", () => {
-  const el = v4Pane(v4Spoke(0.975, { rate: true, history: 3 }));
-  const c = withinFour(el);
-  const total = Object.values(c).reduce((a, n) => a + n, 0);
-  assert.ok(total <= 8, `${total} bullets: ${JSON.stringify(c)} ${text(el)}`);
-  assert.equal(c.History, 3, "three History bullets");
-  assert.match(text(el), /Anyone but the borrower can repay debt/);
 });
 
 // ── The mappers, fed the fixtures ────────────────────────────────────────────
@@ -732,7 +694,7 @@ test("908b mappers: the V4 at-block answer carries maxLiquidationBonusBps throug
       chain.reserves.map((r) => [r.reserveId, r.maxLiquidationBonusBps]),
       [[0, 10555]],
     );
-    const card = mappers.patchSpokeCardWithChain(v4Spoke(0.975, { bonus: false }), chain, {});
+    const card = mappers.patchSpokeCardWithChain(v4Spoke(0.975), chain, {});
     assert.deepEqual(
       card.heldReserves.map((r) => [r.reserveId, r.collateral, r.debt, r.maxLiquidationBonusBps]),
       [[0, true, false, 10555]],

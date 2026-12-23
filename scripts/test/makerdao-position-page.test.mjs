@@ -36,8 +36,20 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { makerFlowEvents, makerFlowMarks, replayMaker } = await import("@/lib/makerdao/flows");
-const { clearedProv, makerEnding, makerLife, makerLifeAuctions, makerLifeView, makerMatAtNewest, makerReturned } =
-  await import("@/lib/makerdao/life");
+const {
+  clearedProv,
+  feeProv,
+  returnedProv,
+  seizedProv,
+  shortfallProv,
+  makerIlkBlocks,
+  makerEnding,
+  makerLife,
+  makerLifeAuctions,
+  makerLifeView,
+  makerMatAtNewest,
+  makerReturned,
+} = await import("@/lib/makerdao/life");
 const { fetchMakerVaultState, makerLiveNotePending } = await import("@/lib/makerdao/live-reads");
 const { fetchMakerRateLog } = await import("@/lib/api/fetch-makerdao-rate-log");
 const { MAKER_FIRST_VIEW } = await import("@/lib/makerdao/first-view-words");
@@ -228,6 +240,12 @@ test("collateral LockStake's engine puts back as the auction settles is that auc
     [[400, false]],
   );
   assert.equal(makerReturned(run(head), auctions)[0].waiting, false);
+  // Put back in another amount, and later: new collateral, so the returned lot still waits.
+  const fresh = [head[0], head[1], row(3, 500, 50, 0, 50, 0), row(4, 600, -50, 0, 0, 0)];
+  assert.deepEqual(
+    makerReturned(run(fresh), auctions).map((r) => [r.takenAt, r.waiting]),
+    [[null, true]],
+  );
 });
 
 test("the minimum at the newest event is that event's read or none", () => {
@@ -238,6 +256,31 @@ test("the minimum at the newest event is that event's read or none", () => {
   // A served folder's last event is the newest.
   assert.equal(makerMatAtNewest(rows, [{ lastBlock: 30 }], new Map([[20, { mat: 1.5 }]])), null);
   assert.equal(makerMatAtNewest([], null, older), null);
+});
+
+test("the page reads the type's state at the vault's newest event, a folder's last included", () => {
+  const rows = [{ blockNumber: 10 }, { blockNumber: 20 }, { blockNumber: 20 }];
+  const folders = [{ lastBlock: 15 }, { lastBlock: 30 }];
+  const blocks = makerIlkBlocks(rows, folders, 60);
+  assert.deepEqual(blocks, [10, 20, 30]);
+  assert.equal(makerMatAtNewest(rows, folders, new Map(blocks.map((b) => [b, { mat: b / 10 }]))), 3);
+  // A folder older than the newest row adds no read, and none takes the list over the limit.
+  assert.deepEqual(makerIlkBlocks(rows, [{ lastBlock: 15 }], 60), [10, 20]);
+  assert.deepEqual(makerIlkBlocks(rows, folders, 2), [10, 20]);
+  assert.deepEqual(makerIlkBlocks(rows, null, 60), [10, 20]);
+});
+
+test("a reopened vault's receipts count since it was last opened, as its figures do", () => {
+  const sym = { coll: "ETH", debt: "DAI" };
+  const each = (last) => [
+    feeProv(last),
+    seizedProv(last),
+    clearedProv([], 1, sym, last),
+    returnedProv([], "ETH", last),
+    shortfallProv([], "DAI", last),
+  ];
+  for (const p of each(true)) assert.match(p.summary, /Counted since the vault was last opened\.$/);
+  for (const p of each(false)) assert.doesNotMatch(p.summary, /last opened/);
 });
 
 test("each fixture answers for its own vault alone, and on no production deployment", async () => {

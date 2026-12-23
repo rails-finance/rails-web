@@ -1,0 +1,80 @@
+// What a Liquity V2 fork hands the shared positions table. A row is one Trove,
+// its amounts as of its last event and its collateral at the branch's stored
+// feed price, where that is under two days old
+// (lib/liquity-fork/stored-price.ts).
+
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { liquityFamilyTerms } from "@/lib/liquity/ltv";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { listingTagId } from "@/lib/shared/position-name";
+import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+
+interface ForkTrove {
+  id: string;
+  status: "open" | "closed" | "liquidated";
+  collateralType: string;
+  collateral: number;
+  debt: number;
+  peakCollateral: number;
+  peakDebt: number;
+  collateralUsd: number | null;
+  priceBlock?: number | null;
+  interestRate: number;
+  owner: string | null;
+  lastOwner: string | null;
+  lastActivityAt: number;
+}
+
+const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ symbol, address: null, amount }] : []);
+
+export function forkPositionsTable<T extends ForkTrove>(fork: {
+  family: "asymmetry" | "ebisu";
+  name: string;
+  stable: string;
+  /** An open Trove under the minimum debt. */
+  dormant: (t: T) => boolean;
+}): PositionsTableParts<T> {
+  const { dormant } = liquityFamilyTerms(fork.family);
+  return {
+    caption: `${fork.name} Troves`,
+    owner: (t) => t.owner ?? t.lastOwner,
+    tags: (t) => [t.collateralType, listingTagId(t.id)],
+    sides: [
+      {
+        label: CARD_VOCAB.collateral,
+        word: "collateral",
+        empty: "No collateral",
+        held: (t) => held(t.collateralType, t.collateral),
+        value: {
+          of: (t) => t.collateralUsd,
+          title: (t) =>
+            t.priceBlock == null
+              ? "At the branch's last stored price."
+              : `At the branch's price at block ${t.priceBlock.toLocaleString("en-US")}, as last stored.`,
+          missing: "No price stored for this branch in the last two days.",
+        },
+        peak: { label: CARD_VOCAB.peakCollateral, held: (t) => held(t.collateralType, t.peakCollateral) },
+      },
+      {
+        label: CARD_VOCAB.debt,
+        word: "debt",
+        empty: "No debt",
+        held: (t) => held(fork.stable, t.debt),
+        value: {
+          of: (t) => t.debt,
+          title: `At $1 each, the face ${fork.name} redeems ${fork.stable} at.`,
+          missing: "The debt did not load.",
+        },
+        peak: { label: CARD_VOCAB.peakDebt, held: (t) => held(fork.stable, t.peakDebt) },
+      },
+    ],
+    measure: {
+      label: "Interest rate",
+      of: (t) => (t.status === "open" ? { text: `${t.interestRate.toFixed(2)}%` } : null),
+    },
+    status: (t) => (fork.dormant(t) ? { ...POSITION_STATUS.dormant, word: dormant } : POSITION_STATUS[t.status]),
+    pastLiquidations: { none: "A liquidation ends a Trove, so an open one has none.", standard: "S23" },
+    lastActivity: (t) => t.lastActivityAt,
+    changedSince: NO_LATER_EVENT,
+  };
+}

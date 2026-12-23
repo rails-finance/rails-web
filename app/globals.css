@@ -2259,13 +2259,22 @@ label[for] {
    into the surrounding whitespace. */
 .prov-locate-box {
   border-radius: 0.25rem; /* rounded-sm */
-  padding: 0.5px 4px;
-  margin: -0.5px -4px;
+  /* whole pixels: a half-pixel padding moved the figure's text a pixel
+     below the words beside it on a 1x screen */
+  padding: 1px 4px;
+  margin: -1px -4px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone; /* a line-wrapped value pills per fragment */
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+}
+/* a block or flex wrapper (a bar segment, a disc) fills its box: the vertical
+   pixel would shrink what it holds, so it keeps its edges where they are */
+.prov-locate-box.block,
+.prov-locate-box.flex {
+  padding-block: 0;
+  margin-block: 0;
 }
 /* a <Prov icon>-towed glyph rides inside the box, so the pill encloses
    value + icon as one unit */
@@ -3401,6 +3410,21 @@ html[data-header-fixed] [data-profile-frame] {
   overscroll-behavior: auto;
   scrollbar-width: thin;
 }
+/* The foot's run beside the timeline: from under the pane's tabs to the end of
+   the column, which keeps the foot's height free under the pane. */
+[data-event-pane]:has(+ [data-pane-foot-rail]) {
+  margin-bottom: var(--pane-foot-h);
+}
+[data-pane-foot-rail] {
+  position: absolute;
+  inset: var(--pane-head-h, 8.25rem) 0 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+[data-pane-foot-rail] > [data-pane-foot] {
+  pointer-events: auto;
+}
 /* The pane's foot stands at the bottom of the window, or of the open sheet. */
 [data-pane-foot] {
   position: sticky;
@@ -3483,6 +3507,80 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 }
 @media (prefers-reduced-motion: reduce) {
   [data-event-pane][data-pane-sheet] {
+    transition: none;
+  }
+}
+/* The row before the place ducks under the docked strip: the line stands one
+   closed row down (pane-scroll.tsx reads the height of the fade), the list
+   fades out over that band, and where the browser has scroll timelines the
+   words of a row crossing it shrink about their centre. */
+:root {
+  --pane-duck: 4.5rem;
+  --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
+}
+[data-pane-list]::before {
+  content: "";
+  display: block;
+  position: sticky;
+  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
+  z-index: 25;
+  height: var(--pane-duck);
+  margin-bottom: calc(-1 * var(--pane-duck));
+  background: linear-gradient(var(--background) 10%, transparent);
+  opacity: 0;
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+[data-pane-docked] [data-pane-list]::before {
+  opacity: 1;
+}
+/* The list has that room over it. */
+[data-pane-list] [data-spine-list] {
+  margin-top: var(--pane-duck);
+}
+[data-pane-snap] {
+  scroll-snap-type: y proximity;
+}
+/* A closed note is no place to rest: the page's place is an event. */
+[data-pane-snap] .pane-row,
+[data-pane-snap] :is([data-market-note-open], [data-market-note-run-open]) {
+  scroll-snap-align: start;
+  /* From the header's foot, which the page's scroll padding clears. */
+  scroll-margin-top: calc(var(--pane-strip-h, 9rem) + var(--pane-duck));
+}
+/* The list at today, over its first row. */
+[data-pane-snap] [data-pane-dock] {
+  scroll-snap-align: start;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Only the rows between the line and the strip are timed: a timeline on
+       every row costs frames. */
+    [data-pane-docked] :is([data-pane-at], [data-pane-above]) {
+      view-timeline: --pane-duck-row block;
+      view-timeline-inset: calc(var(--pane-line) - var(--pane-duck)) 0px;
+    }
+    [data-pane-docked] :is([data-pane-at], [data-pane-above]) :is(.pane-row-title > *, [data-head-kind]) {
+      animation: pane-duck linear both;
+      animation-timeline: --pane-duck-row;
+      animation-range: exit calc(0% - var(--pane-duck)) exit 100%;
+    }
+  }
+}
+/* A note's words are as wide as they are drawn, so they shrink in place. */
+[data-pane-list] [data-note-caption] > span > [data-head-kind] {
+  flex: 0 1 auto;
+}
+@keyframes pane-duck {
+  to {
+    transform: scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pane-snap] {
+    scroll-snap-type: none;
+  }
+  [data-pane-list]::before {
     transition: none;
   }
 }

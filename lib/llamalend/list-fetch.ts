@@ -10,6 +10,7 @@ import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-posit
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "user",
+  stored: true,
   toParams: (filters: LlamalendListFilters, page: number) => llamalendFiltersToFetchParams(filters, page),
   fetch: fetchLlamalendPositions,
   read: (r): { data: LlamalendPositionSummary[]; total: number } => ({ data: r.data, total: r.pagination.total }),

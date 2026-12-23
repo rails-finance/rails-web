@@ -44,13 +44,24 @@ import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
 import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
+import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
+import { FLUID_PAGE_FIXTURE_NAMES } from "../../lib/fluid/position-page-fixture";
+import { FX_FIXTURE_NAMES } from "../../lib/fx/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
+import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
+import { FRANKENCOIN_PAGE_FIXTURE_NAMES } from "../../lib/frankencoin/position-page-fixture";
+import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
+import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
+import { AAVE_V4_PAGE_FIXTURE_NAMES } from "../../lib/aave-v4/position-page-fixture";
+import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fixture";
+import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
 import { eventRowId } from "../../lib/lido/history";
 import { lidoEventHref } from "../../lib/lido/explorer";
+import { LIDO_LEND_PAGE_FIXTURE_NAMES } from "../../lib/lido-lend/position-page-fixture";
 import { FIXTURE_ACCOUNTS } from "../../lib/lido-lend/fixtures";
 import {
   LIDO_LEND_BASE_PATH,
@@ -108,17 +119,20 @@ function forkTrovePage(fork: string, name: string): FixturePage {
 }
 
 /** A position page fixture's full page and first view, at the account the
- *  file was read for (`key` names it; `extra` adds the file's market). */
+ *  file was read for (`key` names it, its parts in order; `extra` adds the file's market). */
 function positionPages(
   family: string,
   dir: string,
   name: string,
   prefix: string,
-  key: string,
+  key: string | string[],
   extra?: (j: Record<string, unknown>) => string,
 ): FixturePage[] {
   const j = JSON.parse(readFileSync(path.join(ROOT, "scripts/fixtures", dir, `${name}.json`), "utf8"));
-  const href = `${prefix}/${String(j[key]).toLowerCase()}?fixture=${name}${extra ? extra(j) : ""}`;
+  const href = `${prefix}/${[key]
+    .flat()
+    .map((k) => String(j[k]).toLowerCase())
+    .join("/")}?fixture=${name}${extra ? extra(j) : ""}`;
   return [
     { family, url: href, noted: false },
     { family, url: `${href}&view=first`, noted: false },
@@ -163,6 +177,9 @@ const pages: FixturePage[] = [
   })),
   ...[...TROVE_FIXTURE_NAMES].flatMap(trovePages),
   ...Object.entries(FORK_TROVE_FIXTURE_NAMES).flatMap(([fork, names]) => names.map((n) => forkTrovePage(fork, n))),
+  ...[...LIQUITY_V1_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-trove-page", n, "/ethereum/liquity-v1", "wallet"),
+  ),
   ...[...SKY_FIXTURE_NAMES].flatMap((n) =>
     positionPages("sky-savings", "sky-savings-position-page", n, "/ethereum/sky-savings", "holder"),
   ),
@@ -172,12 +189,42 @@ const pages: FixturePage[] = [
   ...[...MORPHO_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("morpho", "morpho-position-page", n, "/ethereum/morpho", "positionId"),
   ),
+  ...[...LIDO_LEND_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("lido-lend", "lido-lend-position-page", n, LIDO_LEND_BASE_PATH, "positionId"),
+  ),
   ...[...MAKER_FIXTURE_NAMES].flatMap((n) =>
     positionPages("makerdao", "makerdao-position-page", n, "/ethereum/makerdao", "vault"),
   ),
+  ...[...FLUID_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("fluid", "fluid-position-page", n, "/ethereum/fluid", "nft"),
+  ),
+  ...[...FX_FIXTURE_NAMES].flatMap((n) => positionPages("fx", "fx-position-page", n, "/ethereum/fx", "slug")),
   ...[...SPARK_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("spark", "spark-position-page", n, "/ethereum/spark", "wallet"),
   ),
+  ...[...COMPOUND_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("compound-v3", "compound-v3-position-page", n, "/ethereum/compound-v3/usdc", "wallet"),
+  ),
+  ...[...COMPOUND_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("compound-v2", "compound-v2-position-page", n, "/ethereum/compound-v2", "wallet"),
+  ),
+  ...[...AAVE_V4_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("aave-v4", "aave-v4-position-page", n, "/ethereum/aave-v4/spoke/main", "wallet"),
+  ),
+  ...[...MOONWELL_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("moonwell", "moonwell-position-page", n, "/ethereum/moonwell", "wallet"),
+  ),
+  ...[...FRANKENCOIN_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("frankencoin", "frankencoin-position-page", n, "/ethereum/frankencoin", "contract"),
+  ),
+  ...[...DOLOMITE_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("dolomite", "dolomite-position-page", n, "/ethereum/dolomite", ["owner", "accountNumber"]),
+  ),
+  ...[...LLAMALEND_PAGE_FIXTURE_NAMES].flatMap((n) => {
+    const file = path.join(ROOT, "scripts/fixtures/llamalend-position-page", `${n}.json`);
+    const { controller } = JSON.parse(readFileSync(file, "utf8"));
+    return positionPages("llamalend", "llamalend-position-page", n, `/ethereum/llamalend/${controller}`, "user");
+  }),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The rail map shape page: every shape, then each opened.
   { family: "map-shapes", url: "/dev/map-shapes" },

@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { flowModelStanding, unreadBalanceTip } from "../../lib/shared/flows-read.ts";
+import { flowModelStanding, oneAssetNote, unreadBalanceTip } from "../../lib/shared/flows-read.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const got = JSON.parse(
@@ -48,13 +48,22 @@ test("the tip says why the balance is not known", () => {
 
 test("each family ledger waits while the read is out and draws the event's figure once it fails", () => {
   const families = Object.keys(got.families);
-  assert.equal(families.length, 8);
+  assert.equal(families.length, 10);
   for (const f of families) {
     assert.equal(count(got.families[f].reading, PENDING), 1, `${f} reading`);
     for (const read of ["failed", "withheld", "done"]) {
       assert.equal(count(got.families[f][read], PENDING), 0, `${f} ${read}`);
       assert.match(got.families[f][read], /12\.5 COLL/, `${f} ${read}`);
     }
+  }
+});
+
+test("MakerDAO's and Morpho's cells hold a ledger's place only while the read is out", () => {
+  for (const f of ["makerdao", "morpho"]) {
+    assert.ok(got.cells[f].reading > 0, f);
+    for (const read of ["failed", "withheld", "done"]) assert.equal(got.cells[f][read], 0, `${f} ${read}`);
+    // The hook hands its read to the cards.
+    assert.deepEqual(got.hooks[f], ["reading", "reading"], f);
   }
 });
 
@@ -80,6 +89,8 @@ test("the cToken account cells and sheet: waiting, answered, failed", () => {
     assert.equal(count(state.html, UNREAD), 2);
     assert.match(state.html, />—</);
     assert.match(state.html, tip);
+    // The dash is read out as its tip.
+    assert.doesNotMatch(state.html, /Not known\./);
     assert.equal(state.sheet, "cells");
   }
 });
@@ -98,11 +109,32 @@ test("Compound V3: a failed read leaves the event's own figures, and — for col
   assert.doesNotMatch(failed.html, />None</);
 });
 
+test("the note under a figure that is one asset's names what was not read", () => {
+  assert.equal(oneAssetNote("wstETH", false, "failed").line, "wstETH only, other collateral not read");
+  assert.equal(oneAssetNote("USDC", true, "failed").line, "USDC lent, collateral not read");
+  assert.match(
+    oneAssetNote("wstETH", false, "withheld").tip,
+    /^This is the account's wstETH alone\. Part of the history/,
+  );
+  assert.match(oneAssetNote("USDC", true, "done").tip, /does not state the account's collateral at this event/);
+});
+
 test("Compound V3: after a failed read the Collateral cell says its figure is the moved asset alone", () => {
-  const { supplyAnswered, supplyFailed } = got.compound;
-  assert.match(supplyFailed.html, /wstETH alone\. The flow history was not read, so its other collateral is not known/);
+  const { supplyAnswered, supplyFailed, lenderFailed } = got.compound;
+  assert.match(
+    supplyFailed.html,
+    /wstETH alone\. The flow history was not read, so the account(&#x27;|')s other collateral is not known/,
+  );
   assert.equal(count(supplyFailed.html, UNREAD) + count(supplyFailed.html, PENDING), 0);
-  // In sight without opening the tip.
-  assert.match(supplyFailed.html, />wstETH alone</);
-  assert.doesNotMatch(supplyAnswered.html, /wstETH alone/);
+  // In sight without opening the tip, above the lent base.
+  assert.match(supplyFailed.html, />wstETH only, other collateral not read</);
+  assert.match(lenderFailed.html, />wstETH only, other collateral not read<[\s\S]*Lent:/);
+  assert.doesNotMatch(supplyAnswered.html, /wstETH only/);
+});
+
+test("Compound V3: after a failed read a lent base is called lent", () => {
+  const { lendFailed } = got.compound;
+  assert.match(lendFailed.html, />USDC lent, collateral not read</);
+  assert.match(lendFailed.html, /lent USDC alone\. [^"]*so the account(&#x27;|')s collateral is not known/);
+  assert.doesNotMatch(lendFailed.html, /USDC only/);
 });

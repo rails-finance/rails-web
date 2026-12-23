@@ -1,0 +1,572 @@
+{
+  "_note": "COMPOSED for layout review: an invented SparkLend account, liquidated in its first life, opened again and closed by its owner; the served status is the word an index gives that counts any liquidation, so the page's own reading shows. Never read from the api or a chain: amounts, prices, blocks and hashes are made up and no interest accrues; the reserve and Pool addresses are mainnet's. Shaped as sample.json says, with no day rows, so its charts have no history to draw.",
+  "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+  "positions": {
+    "data": [
+      {
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "lastActivityAt": 1789318820,
+        "lastBlockNumber": 25970235,
+        "lastTxHash": "0x761f9be581a9f3df4c4cc66e3e40df04d687e0697e9f4a5e8441884ec9e256f5",
+        "liquidationCount": 1,
+        "txCount": 7,
+        "status": "liquidated",
+        "priceByAddress": {
+          "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3050,
+          "0x6b175474e89094c44da98b954eedeac495271d0f": 1
+        },
+        "priceBlock": 26013435,
+        "chainHfStale": false,
+        "notCollateral": [],
+        "supplies": [],
+        "borrows": [],
+        "peakSupplies": [
+          {
+            "symbol": "WETH",
+            "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "decimals": 18,
+            "amount": 10.0,
+            "amountRaw": "10000000000000000000",
+            "balanceSource": "replayed"
+          }
+        ],
+        "peakBorrows": [
+          {
+            "symbol": "DAI",
+            "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "decimals": 18,
+            "amount": 18000.0,
+            "amountRaw": "18000000000000000000000",
+            "balanceSource": "replayed"
+          }
+        ],
+        "supplyCount": 0,
+        "borrowCount": 0
+      }
+    ],
+    "total": 1,
+    "limit": 1,
+    "offset": 0
+  },
+  "timeline": {
+    "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+    "events": [
+      {
+        "id": "supply:0xc13e21b648a5ee794902342038ff3adab66be987:0x8ff645460d029bf84c262f55312cab3ab436dc2f7dc84e1e7125bf684a905a36:40",
+        "txHash": "0x8ff645460d029bf84c262f55312cab3ab436dc2f7dc84e1e7125bf684a905a36",
+        "blockNumber": 25027000,
+        "timestamp": 1778000000,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0x8ff645460d029bf84c262f55312cab3ab436dc2f7dc84e1e7125bf684a905a36#eventlog",
+        "actionType": "supply",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "10000000000000000000",
+            "amountFormatted": 10,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "supply",
+            "reserveSymbol": "WETH",
+            "price": {
+              "usd": 3900,
+              "source": "iaave-oracle"
+            },
+            "txFrom": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "poolCaller": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "supplyBefore": "0",
+            "supplyAfter": "10",
+            "balanceBasis": "chain",
+            "raw": {
+              "amount": "10000000000000000000",
+              "supplyBefore": "0",
+              "supplyAfter": "10000000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Supply",
+                "param": "amount",
+                "raw": "10000000000000000000",
+                "scale": 18
+              }
+            },
+            "side": "supply",
+            "assetsDelta": "10",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "10",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+              }
+            ],
+            "allDebts": [],
+            "isOpen": true
+          }
+        }
+      },
+      {
+        "id": "borrow:0xc13e21b648a5ee794902342038ff3adab66be987:0x083390293b5e79f8b2bad539e1d0de5cabc1f2db58e0d88fa54622720d35ca6e:41",
+        "txHash": "0x083390293b5e79f8b2bad539e1d0de5cabc1f2db58e0d88fa54622720d35ca6e",
+        "blockNumber": 25041405,
+        "timestamp": 1778172860,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0x083390293b5e79f8b2bad539e1d0de5cabc1f2db58e0d88fa54622720d35ca6e#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "tokenSymbol": "DAI",
+            "tokenDecimals": 18,
+            "amount": "18000000000000000000000",
+            "amountFormatted": 18000,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "borrow",
+            "reserveSymbol": "DAI",
+            "price": {
+              "usd": 1,
+              "source": "iaave-oracle"
+            },
+            "txFrom": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "poolCaller": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "debtBefore": "0",
+            "debtAfter": "18000",
+            "balanceBasis": "chain",
+            "raw": {
+              "amount": "18000000000000000000000",
+              "debtBefore": "0",
+              "debtAfter": "18000000000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Borrow",
+                "param": "amount",
+                "raw": "18000000000000000000000",
+                "scale": 18
+              }
+            },
+            "interestRateMode": 2,
+            "borrowRate": "55000000000000000000000000",
+            "side": "debt",
+            "assetsDelta": "18000",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "10",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+              }
+            ],
+            "allDebts": [
+              {
+                "symbol": "DAI",
+                "amount": "18000",
+                "address": "0x6b175474e89094c44da98b954eedeac495271d0f"
+              }
+            ],
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "liquidation:0xc13e21b648a5ee794902342038ff3adab66be987:0x1f44ddcf0b91c26a59ffbc188cf8eabeaf59e4994e73f28cc89b8d63d21bcd7e:42",
+        "txHash": "0x1f44ddcf0b91c26a59ffbc188cf8eabeaf59e4994e73f28cc89b8d63d21bcd7e",
+        "blockNumber": 25315010,
+        "timestamp": 1781456120,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0x1f44ddcf0b91c26a59ffbc188cf8eabeaf59e4994e73f28cc89b8d63d21bcd7e#eventlog",
+        "actionType": "liquidation",
+        "actionLabel": "Liquidated",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "8670000000000000000",
+            "amountFormatted": 8.67,
+            "direction": "out"
+          },
+          {
+            "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "tokenSymbol": "DAI",
+            "tokenDecimals": 18,
+            "amount": "18000000000000000000000",
+            "amountFormatted": 18000,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "liquidation",
+            "reserveSymbol": "DAI",
+            "collateralSymbol": "WETH",
+            "collateralAsset": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "debtToCover": "18000",
+            "liquidatedCollateralAmount": "8.67",
+            "liquidator": "0x11c011c011c011c011c011c011c011c011c011c0",
+            "collateralPrice": {
+              "usd": 2180,
+              "source": "iaave-oracle"
+            },
+            "debtPrice": {
+              "usd": 1,
+              "source": "iaave-oracle"
+            },
+            "supplyBefore": "10",
+            "supplyAfter": "1.33",
+            "debtBefore": "18000",
+            "debtAfter": "0",
+            "balanceBasis": "chain",
+            "raw": {
+              "debtToCover": "18000000000000000000000",
+              "liquidatedCollateralAmount": "8670000000000000000",
+              "supplyBefore": "10000000000000000000",
+              "supplyAfter": "1330000000000000000",
+              "debtBefore": "18000000000000000000000",
+              "debtAfter": "0"
+            },
+            "origin": {
+              "debtToCover": {
+                "event": "LiquidationCall",
+                "param": "debtToCover",
+                "raw": "18000000000000000000000",
+                "scale": 18
+              },
+              "liquidatedCollateralAmount": {
+                "event": "LiquidationCall",
+                "param": "liquidatedCollateralAmount",
+                "raw": "8670000000000000000",
+                "scale": 18
+              }
+            },
+            "side": "supply",
+            "assetsDelta": "-8.67",
+            "debtDelta": "-18000",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "1.33",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+              }
+            ],
+            "allDebts": [],
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "withdraw:0xc13e21b648a5ee794902342038ff3adab66be987:0x45be787a6de0e76ec7de63986283e5091d166f30396dd76ca6c5d894b5434a05:43",
+        "txHash": "0x45be787a6de0e76ec7de63986283e5091d166f30396dd76ca6c5d894b5434a05",
+        "blockNumber": 25322215,
+        "timestamp": 1781542580,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0x45be787a6de0e76ec7de63986283e5091d166f30396dd76ca6c5d894b5434a05#eventlog",
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "1330000000000000000",
+            "amountFormatted": 1.33,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "withdraw",
+            "reserveSymbol": "WETH",
+            "price": {
+              "usd": 2210,
+              "source": "iaave-oracle"
+            },
+            "txFrom": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "poolCaller": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "supplyBefore": "1.33",
+            "supplyAfter": "0",
+            "balanceBasis": "chain",
+            "raw": {
+              "amount": "1330000000000000000",
+              "supplyBefore": "1330000000000000000",
+              "supplyAfter": "0"
+            },
+            "origin": {
+              "amount": {
+                "event": "Withdraw",
+                "param": "amount",
+                "raw": "1330000000000000000",
+                "scale": 18
+              }
+            },
+            "side": "supply",
+            "assetsDelta": "-1.33",
+            "allSupplies": [],
+            "allDebts": [],
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "supply:0xc13e21b648a5ee794902342038ff3adab66be987:0xda6ef78ecd801f876e119d1c0ce642cb02ec0f29a476b8b335ee9fbfa2e0337b:44",
+        "txHash": "0xda6ef78ecd801f876e119d1c0ce642cb02ec0f29a476b8b335ee9fbfa2e0337b",
+        "blockNumber": 25747020,
+        "timestamp": 1786640240,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0xda6ef78ecd801f876e119d1c0ce642cb02ec0f29a476b8b335ee9fbfa2e0337b#eventlog",
+        "actionType": "supply",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "5000000000000000000",
+            "amountFormatted": 5,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "supply",
+            "reserveSymbol": "WETH",
+            "price": {
+              "usd": 3000,
+              "source": "iaave-oracle"
+            },
+            "txFrom": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "poolCaller": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "supplyBefore": "0",
+            "supplyAfter": "5",
+            "balanceBasis": "chain",
+            "raw": {
+              "amount": "5000000000000000000",
+              "supplyBefore": "0",
+              "supplyAfter": "5000000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Supply",
+                "param": "amount",
+                "raw": "5000000000000000000",
+                "scale": 18
+              }
+            },
+            "side": "supply",
+            "assetsDelta": "5",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "5",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+              }
+            ],
+            "allDebts": [],
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "borrow:0xc13e21b648a5ee794902342038ff3adab66be987:0x6e483ef784fa2e7c1a4711541007eb087d7a33e4307d45bc2db8c6c53b1b5b67:45",
+        "txHash": "0x6e483ef784fa2e7c1a4711541007eb087d7a33e4307d45bc2db8c6c53b1b5b67",
+        "blockNumber": 25754225,
+        "timestamp": 1786726700,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0x6e483ef784fa2e7c1a4711541007eb087d7a33e4307d45bc2db8c6c53b1b5b67#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "tokenSymbol": "DAI",
+            "tokenDecimals": 18,
+            "amount": "4000000000000000000000",
+            "amountFormatted": 4000,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "borrow",
+            "reserveSymbol": "DAI",
+            "price": {
+              "usd": 1,
+              "source": "iaave-oracle"
+            },
+            "txFrom": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "poolCaller": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "debtBefore": "0",
+            "debtAfter": "4000",
+            "balanceBasis": "chain",
+            "raw": {
+              "amount": "4000000000000000000000",
+              "debtBefore": "0",
+              "debtAfter": "4000000000000000000000"
+            },
+            "origin": {
+              "amount": {
+                "event": "Borrow",
+                "param": "amount",
+                "raw": "4000000000000000000000",
+                "scale": 18
+              }
+            },
+            "interestRateMode": 2,
+            "borrowRate": "55000000000000000000000000",
+            "side": "debt",
+            "assetsDelta": "4000",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "5",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+              }
+            ],
+            "allDebts": [
+              {
+                "symbol": "DAI",
+                "amount": "4000",
+                "address": "0x6b175474e89094c44da98b954eedeac495271d0f"
+              }
+            ],
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "repay:0xc13e21b648a5ee794902342038ff3adab66be987:0x615ae23d8ad690e52e3baa49e2a3401f46cde42e965a7b7f35218851e2aa2fb1:46",
+        "txHash": "0x615ae23d8ad690e52e3baa49e2a3401f46cde42e965a7b7f35218851e2aa2fb1",
+        "blockNumber": 25963030,
+        "timestamp": 1789232360,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0x615ae23d8ad690e52e3baa49e2a3401f46cde42e965a7b7f35218851e2aa2fb1#eventlog",
+        "actionType": "repay",
+        "actionLabel": "Repay",
+        "flows": [
+          {
+            "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "tokenSymbol": "DAI",
+            "tokenDecimals": 18,
+            "amount": "4000000000000000000000",
+            "amountFormatted": 4000,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "repay",
+            "reserveSymbol": "DAI",
+            "price": {
+              "usd": 1,
+              "source": "iaave-oracle"
+            },
+            "txFrom": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "poolCaller": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "debtBefore": "4000",
+            "debtAfter": "0",
+            "balanceBasis": "chain",
+            "raw": {
+              "amount": "4000000000000000000000",
+              "debtBefore": "4000000000000000000000",
+              "debtAfter": "0"
+            },
+            "origin": {
+              "amount": {
+                "event": "Repay",
+                "param": "amount",
+                "raw": "4000000000000000000000",
+                "scale": 18
+              }
+            },
+            "useATokens": false,
+            "side": "debt",
+            "assetsDelta": "-4000",
+            "allSupplies": [
+              {
+                "symbol": "WETH",
+                "amount": "5",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+              }
+            ],
+            "allDebts": [],
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "withdraw:0xc13e21b648a5ee794902342038ff3adab66be987:0x761f9be581a9f3df4c4cc66e3e40df04d687e0697e9f4a5e8441884ec9e256f5:47",
+        "txHash": "0x761f9be581a9f3df4c4cc66e3e40df04d687e0697e9f4a5e8441884ec9e256f5",
+        "blockNumber": 25970235,
+        "timestamp": 1789318820,
+        "wallet": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+        "etherscanUrl": "https://etherscan.io/tx/0x761f9be581a9f3df4c4cc66e3e40df04d687e0697e9f4a5e8441884ec9e256f5#eventlog",
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "5000000000000000000",
+            "amountFormatted": 5,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "spark",
+          "data": {
+            "eventType": "withdraw",
+            "reserveSymbol": "WETH",
+            "price": {
+              "usd": 3190,
+              "source": "iaave-oracle"
+            },
+            "txFrom": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "poolCaller": "0x5fa65fa65fa65fa65fa65fa65fa65fa65fa65fa6",
+            "supplyBefore": "5",
+            "supplyAfter": "0",
+            "balanceBasis": "chain",
+            "raw": {
+              "amount": "5000000000000000000",
+              "supplyBefore": "5000000000000000000",
+              "supplyAfter": "0"
+            },
+            "origin": {
+              "amount": {
+                "event": "Withdraw",
+                "param": "amount",
+                "raw": "5000000000000000000",
+                "scale": 18
+              }
+            },
+            "side": "supply",
+            "assetsDelta": "-5",
+            "allSupplies": [],
+            "allDebts": [],
+            "isOpen": false
+          }
+        }
+      }
+    ],
+    "totalEvents": 8,
+    "cutoffBlock": null
+  },
+  "chain": null,
+  "flows": null
+}

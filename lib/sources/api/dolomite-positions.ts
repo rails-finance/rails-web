@@ -25,6 +25,7 @@
 // 'liquidated' names only a CLOSED account that was liquidated), and
 // `everLiquidated` is the orthogonal flag on open survivors too.
 
+import type { StoredValues } from "@/lib/shared/stored-listing";
 import { serverReadAt, type ServerRead } from "@/lib/shared/server-head-read";
 import { resolveDolomiteMarketState, type DolomiteMarketStateMap } from "@/lib/sources/chain/dolomite-markets";
 import { accountLabel, isDolomiteBalanceNumber } from "@/lib/dolomite/asset-catalog";
@@ -53,6 +54,8 @@ export interface DolomiteBalanceAmount {
   current: number | null;
   /** The raw integer wei behind `current` (unsigned string). */
   currentRaw: string | null;
+  /** The block of the stored index behind `current`, on a stored-values row. */
+  rateBlock?: number | null;
   /** rails-server's read of the live account that upgraded `current` (the account page). */
   readBy?: ServerRead;
   /** Neither the index nor the market-state read named this market's
@@ -98,6 +101,8 @@ export interface DolomitePositionSummary {
   ratesByMarket: Record<string, { borrowAprPct: number | null; supplyAprPct: number | null }>;
   /** rails-server's read of the prices and rates, when it answered every read. */
   marketReadBy?: ServerRead;
+  /** The dollars the index stored, where the listing asked for stored values. */
+  stored?: StoredValues;
 }
 
 /** One lifetime-peak line (per market lane's own MAX |par|, replayed). */
@@ -128,6 +133,9 @@ export interface RawDolomiteBalanceRow {
   decimals: number | null;
   /** SIGNED par (integer string) — the replayed emitted absolute. */
   parRaw: string;
+  /** The par at the market's stored index, signed like it, and that index's block. */
+  tokenRaw?: string | null;
+  rateBlock?: number | null;
 }
 
 /** Non-open rows only: each market lane's highest recorded par. */
@@ -194,16 +202,18 @@ export type DolomiteMarketRead = Awaited<ReturnType<typeof resolveDolomiteMarket
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side — order is preserved.
  *  `given`: a market read already in hand (the wallet page's head read), or an
- *  empty one for rows built from the store with no chain read. */
+ *  empty one for rows built from the store with no chain read, or "stored" for
+ *  the listing's stored values, with no chain read either. */
 export async function buildDolomitePositionRows(
   raw: RawDolomiteAccountRow[],
-  given?: DolomiteMarketRead,
+  given?: DolomiteMarketRead | "stored",
 ): Promise<DolomitePositionSummary[]> {
   // ONE O(markets) multicall covers every row: par is exact from the index,
   // and current wei needs only each market's index (+ price + rates).
+  const stored = given === "stored";
   const market =
-    given ??
-    (raw.length > 0
+    (stored ? null : given) ??
+    (!stored && raw.length > 0
       ? await resolveDolomiteMarketState()
       : { state: new Map() as DolomiteMarketStateMap, blockNumber: 0, head: undefined });
   const { state } = market;
@@ -234,7 +244,15 @@ export async function buildDolomitePositionRows(
       // chain lane's getAccountBalances reproduces this integer exactly at
       // ITS head; this one is at the market-state snapshot's.
       const indexRaw = st != null ? bigintOf(par > ZERO ? st.supplyIndexRaw : st.borrowIndexRaw) : null;
-      const currentRaw = indexRaw != null ? (mag * indexRaw + BASE / BigInt(2)) / BASE : null;
+      const token = stored && b.tokenRaw ? bigintOf(b.tokenRaw) : null;
+      const currentRaw =
+        token != null
+          ? token < ZERO
+            ? -token
+            : token
+          : indexRaw != null
+            ? (mag * indexRaw + BASE / BigInt(2)) / BASE
+            : null;
       const leg: DolomiteBalanceAmount = {
         marketId,
         symbol,
@@ -243,6 +261,7 @@ export async function buildDolomitePositionRows(
         parRaw: par.toString(),
         current: currentRaw != null ? scale(currentRaw, decimals) : null,
         currentRaw: currentRaw != null ? currentRaw.toString() : null,
+        ...(stored ? { rateBlock: b.rateBlock } : {}),
         ...(b.decimals == null && st?.decimals == null ? { decimalsUnread: true as const } : {}),
       };
       if (par > ZERO) supplies.push(leg);

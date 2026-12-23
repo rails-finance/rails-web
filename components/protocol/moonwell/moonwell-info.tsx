@@ -99,10 +99,12 @@ export function MoonwellInfoPage({ deployment }: { deployment: MoonwellInfoDeplo
             <>
               <ul className={UL}>
                 <li>
-                  Each card shows one account: the wallet, what it supplied, what it owes and where it stands now. A
-                  closed account has been repaid and withdrawn. A liquidated account was liquidated and has since
-                  closed.
-                  {base ? " Each figure is read from the chain at the block the card names." : ""}
+                  Each {base ? "card" : "row"} shows one account: the wallet, what it supplied, what it owes and where
+                  it stands now. A closed account has been repaid and withdrawn. A liquidated account was liquidated and
+                  has since closed.
+                  {base
+                    ? " Each figure is read from the chain at the block the card names."
+                    : " Dollar values are from the listing's last refresh."}
                 </li>
                 <li>
                   The listing shows open accounts by default. Searching for a wallet shows its accounts of every status.

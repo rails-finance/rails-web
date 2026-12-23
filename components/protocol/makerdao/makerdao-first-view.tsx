@@ -17,23 +17,25 @@ import {
 } from "@/components/protocol/makerdao/makerdao-vault-card";
 import { makerVaultNote } from "@/components/protocol/makerdao/makerdao-vault-lines";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
-import type { FirstViewFigure } from "@/components/shared/first-view/slots";
+import { glanceShare, type FirstViewFigure } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
+import { matProv } from "@/lib/makerdao/event-provenance";
+import { stampServerRead } from "@/lib/shared/server-head-read";
 import type { MakerReplayed } from "@/lib/makerdao/flows";
 import { MAKER_FIRST_VIEW as W } from "@/lib/makerdao/first-view-words";
 import type { MakerAuctionRead, MakerIlkAt } from "@/lib/makerdao/chain-history-types";
 import {
   clearedProv,
-  FEE_PROV,
+  feeProv,
   makerEnding,
   makerLife,
   makerLifeAuctions,
   makerLifeView,
   makerReturned,
   returnedProv,
-  SEIZED_PROV,
+  seizedProv,
   shortfallProv,
   type MakerEnding,
   type MakerGrab,
@@ -89,7 +91,9 @@ function closedFigures(
   if (v.status !== "liquidated")
     return [
       openFor(life),
-      life ? { label: W.fee, value: amount(life.fee, debtSym, FEE_PROV), tip: W.feeTip(debtSym) } : unread(W.fee),
+      life
+        ? { label: W.fee, value: amount(life.fee, debtSym, feeProv(life.reopened)), tip: W.feeTip(debtSym) }
+        : unread(W.fee),
     ];
   if (!life) return [unread(W.seized), unread(W.cleared), unread(W.returned)];
   const said = (n: number, sym: string) => `${formatHeadlineAmount(n, sym)} ${sym}`;
@@ -105,20 +109,24 @@ function closedFigures(
   return [
     {
       label: W.seized,
-      value: amount(life.seized, coll, SEIZED_PROV),
-      tip: life.grabs.length > 1 ? `${W.seizedTip} ${W.seizedTimes(life.grabs.length)}` : W.seizedTip,
+      value: amount(life.seized, coll, seizedProv(life.reopened)),
+      tip: `${W.seizedTip(life.reopened)}${life.grabs.length > 1 ? ` ${W.seizedTimes(life.grabs.length)}` : ""}`,
     },
     {
       label: W.cleared,
-      value: amount(life.cleared, debtSym, clearedProv(read?.auctions ?? [], life.fee, { coll, debt: debtSym })),
-      tip: `${W.clearedTip} ${sale} ${W.clearedFee(said(life.fee, debtSym))}`,
+      value: amount(
+        life.cleared,
+        debtSym,
+        clearedProv(read?.auctions ?? [], life.fee, { coll, debt: debtSym }, life.reopened),
+      ),
+      tip: `${W.clearedTip(life.reopened)} ${sale} ${W.clearedFee(said(life.fee, debtSym))}`,
     },
     ...(sold === "unread" ? [unread(W.returned, W.auctionUnread)] : []),
     ...(read?.returned
       ? [
           {
             label: W.returned,
-            value: amount(read.returned, coll, returnedProv(read.auctions, coll)),
+            value: amount(read.returned, coll, returnedProv(read.auctions, coll, life.reopened)),
             tip: takenAt ? `${W.returnedTip} ${W.returnedTaken(formatDate(Math.max(...takenAt)))}` : W.returnedTip,
           },
         ]
@@ -127,7 +135,7 @@ function closedFigures(
       ? [
           {
             label: W.shortfall,
-            value: amount(read.shortfall, debtSym, shortfallProv(read.auctions, debtSym)),
+            value: amount(read.shortfall, debtSym, shortfallProv(read.auctions, debtSym, life.reopened)),
             tip: W.shortfallTip,
           },
         ]
@@ -211,7 +219,11 @@ export function MakerdaoFirstView({
     glance: {
       label: W.glance,
       tip: mat != null ? W.glanceTipMat(pct(mat)) : W.glanceTip,
-      share: collUsd != null && collUsd > 0 && v.debtDai != null ? Math.min(1, Math.max(0, v.debtDai / collUsd)) : null,
+      ...glanceShare(v.ink > 0 ? collUsd : 0, v.art > 0 ? (v.debtDai ?? null) : 0),
+      // The minimum ratio with the risk slot's receipt (makerdao-risk-slot.tsx).
+      ...(mat != null
+        ? { tipFigures: [{ label: W.glanceLimit, value: pct(mat), info: stampServerRead(matProv(v.ilk), v.readBy) }] }
+        : {}),
       mark: mat != null ? 1 / mat : null,
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },

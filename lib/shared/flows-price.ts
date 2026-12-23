@@ -49,7 +49,8 @@ import {
 
 /** A held asset's price series as the panel draws it. */
 export interface FlowPriceSeries extends PriceSeries {
-  /** The side the asset was first held on. */
+  /** The side the asset was first held on; the debt where a token is kept
+   *  under a key on each side. */
   side: FlowSide;
   /** The unit as printed: "USD", the token the family's figures are in, ""
    *  for the health factor, or "%" for a ratio view. */
@@ -59,6 +60,25 @@ export interface FlowPriceSeries extends PriceSeries {
   /** The line's name where the list holds several lines of one asset (an
    *  asset page's oracles): the picker names it rather than the symbol. */
   name?: string;
+  /** Where today's point is the page's live price: its source and block in
+   *  words (`livePriced`). */
+  now?: string;
+}
+
+/** The price the page's live read gave `symbol`: null where it gave none, or
+ *  only a carried price or a $1 face. */
+function liveRow(
+  t: FlowTimeline,
+  asset: string,
+  symbol: string,
+): { price: number; block: number | null; from: string } | null {
+  for (const a of t.live?.assets ?? []) {
+    const p = a.priced;
+    if (!(a.amount && a.amount > 0) || a.unpriced || !p?.live || p.series || p.face || p.carried) continue;
+    if (a.asset ? a.asset.toLowerCase() !== asset.toLowerCase() : a.symbol !== symbol) continue;
+    if (p.price != null && p.price > 0) return { price: p.price, block: p.block ?? null, from: p.live };
+  }
+  return null;
 }
 
 /** The price series a panel's timeline carries: the health factor where it
@@ -99,14 +119,32 @@ export function flowPriceSeries(t: FlowTimeline): FlowPriceSeries[] {
       source,
       scale: t.unit?.scale ?? 0,
     });
-    if (s) out.push({ ...s, ...t.priceMarks?.[asset], side: m.side, unitLabel });
+    if (!s) continue;
+    // Today's stop stands on the price the page read; the stored days stay.
+    const live = t.today != null && !t.unit ? liveRow(t, asset, m.symbol) : null;
+    const points: PricePoint[] = live
+      ? [...s.points.filter((p) => p[0] < t.today!), [t.today!, live.price, live.block]]
+      : s.points;
+    out.push({
+      ...s,
+      points,
+      ...t.priceMarks?.[asset],
+      side: m.side,
+      unitLabel,
+      ...(live ? { now: live.from } : {}),
+    });
   }
   if (share) out.push(shareSeries(share));
   const rank = (s: FlowPriceSeries) => (s.side === "collateral" ? 0 : 1e6) + (meta.get(s.key)?.order ?? 0);
   out.sort((a, b) => rank(a) - rank(b));
+  // A token held on both sides under two keys (a Comet's base) has one price:
+  // its place is the debt's, so the collateral's prices lead.
+  const token = (s: FlowPriceSeries) => (s.name ? null : s.asset.address?.toLowerCase());
+  const owed = new Set(out.filter((s) => s.side === "debt").map(token));
+  const once = out.filter((s) => s.side === "debt" || !token(s) || !owed.has(token(s)));
   return t.health
-    ? [{ ...t.health, side: "collateral", unitLabel: t.health.unit === "ratio" ? "%" : "", health: true }, ...out]
-    : out;
+    ? [{ ...t.health, side: "collateral", unitLabel: t.health.unit === "ratio" ? "%" : "", health: true }, ...once]
+    : once;
 }
 
 /** "$2,451.37" · "1.0002 USDC" · "$0.0001234": a price in its unit; a

@@ -10,14 +10,15 @@
 // no position card, the card menu opened from the position heading's ⋯; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. A Compound V3 account, whose cards open in place: the Lifetime flows
+// chevron. A PWN loan, whose cards open in place: the Lifetime flows
 // header's chevron after its heading, no ⋮; the first card's chevron in the
 // row's tools, the number in the number column; the opened card's
 // Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
-// row's right end on the Figures tab. Compound V2: the event ⋮ in the header, a
-// press on it opening the menu and leaving the card closed, T6 holding the "?"
-// alone, and the position card's price strip, no card chevron and its
-// liquidation stat. Aave V3 on Ethereum, SparkLend, Ebisu and Asymmetry, whose
+// row's right end on the Figures tab. A Maple account: the event ⋮ in the
+// header, a press on it opening the menu and leaving the card closed, T6
+// holding the "?" alone, and the position card's price strip and no card
+// chevron. An Aave V4 position on the main spoke: its card's liquidation row.
+// Aave V3 on Ethereum, SparkLend, Ebisu and Asymmetry, whose
 // pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
@@ -39,7 +40,7 @@
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
 // 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
 // and 1g and 4f read the menu and the strip alone. Repointed again:
-// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now Compound V2's), 5j reads that no
+// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now Maple's and Aave V4's), 5j reads that no
 // phone row draws a chevron.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
@@ -55,8 +56,6 @@ const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
 /** The older page, kept behind the parameter: no timeline and no pane. */
 const TROVE_FIRST = `${TROVE}?view=first`;
-/** Cards that open in place. These sections are deleted with the last family that has them. */
-const COMPOUND = "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c";
 /** A Trove whose cards open in place, a run of redemptions among them. On a
  *  paused chain (PAUSED_CHAINS) it serves the paused page. */
 const BASEDOLLAR =
@@ -66,7 +65,12 @@ const ASYMMETRY =
   "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
 const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
-const COMPOUND_V2 = "/ethereum/compound-v2/0x1a6bae20f70691ce1755a003c4560879b7798910";
+/** Their cards open in place: sections 2, 4 and 5e are deleted with the last
+ *  family whose do. Section 2 reads PWN, whose event sheet has a breakdown. */
+const PWN = "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20";
+const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
+/** Three collaterals, whose overview states the drop to liquidation; read by 4i. */
+const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x756281ae56c3d51bcdb0f46518ba1d148282af18";
 const STORE = "rails-open-cards-v1";
 
 let checked = 0;
@@ -234,9 +238,9 @@ const headerLayout = (card) =>
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. Compound V3: Lifetime flows and the first card, 1280 ──────────
+// ── 2. PWN: Lifetime flows and the first card, 1280 ──────────
 {
-  const { ctx, page, errors } = await open(1280, COMPOUND);
+  const { ctx, page, errors } = await open(1280, PWN);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -408,9 +412,9 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// ── 4. Compound V2: the event ⋮ in the header ──────────────────────────────
+// ── 4. Maple: the event ⋮ in the header ──────────────────────────────
 {
-  const { ctx, page, errors } = await open(1280, COMPOUND_V2);
+  const { ctx, page, errors } = await open(1280, MAPLE);
   const pill = page.locator("[data-event-id] [data-event-number]").first();
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -501,34 +505,45 @@ for (const [name, path, ready] of [
   );
   const oldChevron = await page.locator("[data-card-disclosure-toggle], [data-card-chevron]").count();
   check("4h. no card chevron", oldChevron === 0, `${oldChevron} found`);
-  // 1h moved here from Liquity V2: a card that reads its liquidation line
-  // carries the drop that reaches it (compound-v2-risk-slot.tsx).
-  const panelRows = page.locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]');
-  await page
-    .locator('[data-anatomy~="P1"] [data-panel-row="liquidation-drop"]')
-    .first()
-    .waitFor({ timeout: 45000 })
-    .catch(() => {});
-  const rowIds = await panelRows.evaluateAll((els) => els.map((e) => e.getAttribute("data-panel-row"))).catch(() => []);
-  // Below the line only: at or past it no fall is left to state.
-  const used = await page
-    .locator('[data-anatomy~="P1"] [data-card-head="liquidation-line-used"]')
-    .first()
-    .innerText({ timeout: 2000 })
-    .catch(() => "");
-  const share = Number(used.replaceAll(",", "").match(/([\d.]+)%/)?.[1] ?? NaN);
-  const line = share < 100;
-  check(
-    "4i. a card with its liquidation line used carries the drop to liquidation",
-    rowIds.length > 0 && (!line || rowIds.includes("liquidation-drop")),
-    `line used ${Number.isNaN(share) ? "not read" : `${share}%`}, ${JSON.stringify(rowIds)}`,
-  );
   check("4g. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
 
+// 4i. Aave V4: 1h moved here from Liquity V2. An overview that states its
+// health factor carries the drop that brings it to 1 (aave-v4-first-view.tsx).
+{
+  const { ctx, page, errors } = await open(1280, AAVE_V4);
+  const figures = page.locator("[data-first-view-figure]");
+  await page
+    .locator('[data-first-view-figure="Liquidates on a drop of"]')
+    .first()
+    .waitFor({ timeout: 45000 })
+    .catch(() => {});
+  const labels = await figures
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-first-view-figure")))
+    .catch(() => []);
+  // Below the line only: at or past it no fall is left to state.
+  const stated = await page
+    .locator('[data-first-view-figure="Health factor"] > :last-child')
+    .first()
+    .innerText({ timeout: 2000 })
+    .catch(() => "");
+  const factor = Number(
+    stated
+      .replaceAll(",", "")
+      .match(/\d+(\.\d+)?/g)
+      ?.pop() ?? NaN,
+  );
+  check(
+    "4i. an overview with its health factor carries the drop to liquidation",
+    labels.length > 0 && !Number.isNaN(factor) && (factor <= 1 || labels.includes("Liquidates on a drop of")),
+    `health factor ${Number.isNaN(factor) ? "not read" : factor}, ${JSON.stringify(labels)}`,
+  );
+  check("4j. no page error", errors.length === 0, errors.join("; "));
+  await ctx.close();
+}
+
 // ── 5. ui-jobs 302: the chevron last, the icon with its amount, the delay ──
-const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
 
 /** A T1 head's visible leaf items, left to right: the words, the icons ("IMG")
  *  and the chevron ("CHEV"), up to the date. `last` is whether the chevron is
@@ -746,7 +761,6 @@ for (const { of, path, last, also } of [
 // amount on the spine's flank), so it holds no icon either.
 const FLUID = "/ethereum/fluid/19428";
 for (const [name, path, strict] of [
-  ["Compound V2", COMPOUND_V2, true],
   ["Maple", MAPLE, true],
   ["Fluid", FLUID, true],
 ]) {
@@ -776,7 +790,7 @@ for (const [name, path, strict] of [
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
 {
-  const { ctx, page, errors } = await open(1280, COMPOUND);
+  const { ctx, page, errors } = await open(1280, MAPLE);
   await waitHeads(page);
   const { card } = await firstCard(page);
   await card.scrollIntoViewIfNeeded();
@@ -894,6 +908,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Moonwell",
     path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
+    pane: true,
     id: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
     // Moonwell's docs' terms since ui-jobs 632 (`1a6d0171`): no health factor,
     // the credit limit and credit remaining.
@@ -906,6 +921,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Compound V2",
     path: "/ethereum/compound-v2/0x1a6bae20f70691ce1755a003c4560879b7798910",
+    pane: true,
     id: "repay:6db9b0118adb0763a140babff113b07c206215d112d7b0365c6aca31f77b3105:0",
     // Compound's docs' terms since ui-jobs 631 (`1a6d0171`): no health factor,
     // the borrow limit used and the account liquidity.
@@ -918,6 +934,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Dolomite",
     path: "/ethereum/dolomite/0xe6705fccaf951870ef24463c88a81f31610efba4/53264333596970428064010753932179380014364720754547549633613121572245119207273",
+    pane: true,
     id: "deposit:7a188131629ca1733dfe5b2068842a9ee5df52eca7b522f905352f42c96bf7f6:8:self",
     risk: ["Margin ratio", "Collateral can fall"],
     limits: ["Borrowing limit used", "Still borrowable"],
@@ -928,6 +945,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Liquity V1",
     path: "/ethereum/liquity-v1/0x8eb2e0cebcd191625037a042c9edf67b7f7fd74c",
+    pane: true,
     id: "0x279c6976b089bdb2fde79c11eea756c46ef01dd8dc1ea1e05b4049cd893137d6-420",
     risk: ["Collateral ratio", "Liquidates at"],
     limits: ["LUSD to the minimum"],
@@ -975,6 +993,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Frankencoin",
     path: "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
+    pane: true,
     id: "minting_update:807177d0a82fcc6d334f645792264052d59164a85f52f6c0d2db116a11afb93d:143",
     risk: ["Liquidation price", "Price headroom"],
     limits: ["Expiry", "Interest"],
@@ -986,6 +1005,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "f(x)",
     path: "/ethereum/fx/wsteth-249",
+    pane: true,
     id: "0x8766352d623d50606f8a6929ee945523619b5e9c81a83d5dcf740f3c15a0f795:21",
     risk: ["LTV", "Price to tick"],
     limits: ["Pool drift"],
@@ -1005,6 +1025,7 @@ const SHEET_WORDS_SUBJECTS = [
   },
   {
     name: "Aave V4",
+    pane: true,
     path: "/ethereum/aave-v4/spoke/main/0x7eac02864fbae93de38394a3e7b72a22e9b5fa09",
     id: "0x93924cd94df220dd1ab3691d52e949bc413fa9fd03838d20dae69195db1d6898-6",
     risk: ["Health factor", "Collateral can fall"],
@@ -1017,6 +1038,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Compound V3",
     path: "/ethereum/compound-v3/usdc/0xd51c5283b8727206bf9be2b2db4e5673efaf519c",
+    pane: true,
     id: "0x1b24d1761a9ca435f2b63b76ed2f6b7b119c9474b37e2fc2c60e7266b9e55fec-1",
     // Compound's docs' words (ui-jobs 629): the debt side is the borrow balance.
     risk: ["Borrowing capacity used", "Collateral can fall"],
@@ -1029,6 +1051,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Fluid",
     path: "/ethereum/fluid/11044",
+    pane: true,
     id: "withdraw:09dc1e0d4e197230f505de564bd5e1d7ab3ff1299462a9bf36f08d72a512ffcc:355:11044",
     risk: ["Debt to collateral ratio", "Collateral can fall"],
     limits: ["Still borrowable", "Borrow rate"],
@@ -1050,6 +1073,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "LlamaLend",
     path: "/ethereum/llamalend/0x100daa78fc509db39ef7d04de0c1abd299f4c6ce/0xe32a8cf93af8661ec4708ef627b255801184ad2f",
+    pane: true,
     id: "repay:8acd69cf7e9ec31a63b7a6f3c93f7642826a266dc60b578707d0d072a69697b4:732:self",
     risk: ["Health", "Price to the first band"],
     limits: ["What the AMM holds", "Borrow rate"],

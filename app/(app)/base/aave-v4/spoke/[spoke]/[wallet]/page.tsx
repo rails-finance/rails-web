@@ -8,11 +8,11 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { resolveSpokeSegment } from "@/lib/aave-v4/spoke-meta";
 import { loadAaveV4SpokeTail } from "@/lib/aave-v4/spoke-position-page-data";
 import { AAVE_V4_BASE_API_ROOT } from "@/lib/aave-v4/deployment-routes";
-import AaveV4SpokeView from "@/components/protocol/aave-v4/aave-v4-spoke-view";
+import AaveV4BaseSpokeView from "@/components/protocol/aave-v4/aave-v4-base-spoke-view";
 
 // Aave V4 on Base: one account on one spoke. The Ethereum spoke page's server
-// half against /api/aave-v4-base; the client half is the same component, told
-// which deployment it is by app/(app)/base/aave-v4/layout.tsx.
+// half against /api/aave-v4-base, its client half told which deployment it is by
+// app/(app)/base/aave-v4/layout.tsx.
 
 interface Props {
   params: Promise<{ spoke: string; wallet: string }>;
@@ -51,16 +51,16 @@ export default async function AaveV4BaseSpokePage({ params }: Props) {
 
   return (
     <PositionReadProvider focus={{ source: tail.spokePositions }} key={`${spokeSlug}:${wallet}`} read={read}>
-      <AaveV4SpokeView
+      <AaveV4BaseSpokeView
         key={`${spokeSlug}:${wallet}`}
         wallet={wallet}
         spokeName={spokeName}
         spokeSlug={spokeSlug}
-        initialPositions={tail.spokePositions}
         initialChain={tail.chain}
         initialEvents={tail.events}
         initialPositionsFailed={tail.positionsFailed}
         initialSpokeTotalEvents={tail.spokeTotalEvents}
+        initialServedStatus={tail.servedStatus}
       />
     </PositionReadProvider>
   );

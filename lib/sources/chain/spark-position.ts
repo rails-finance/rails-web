@@ -11,6 +11,7 @@
 //
 // SERVER-ONLY.
 
+import { healthFactorFromWad } from "@/lib/aave-family/health";
 import { parseAbi, getAddress } from "viem";
 import { alchemyClient } from "./rpc";
 import { SPARK_ADDRESSES, SPARK_LT_BY_ADDR } from "@/lib/spark/asset-catalog";
@@ -308,7 +309,7 @@ export async function readSparkPositionFromChain(
       wallet: wallet.toLowerCase(),
       pool: SPARK_POOL,
       blockNumber,
-      healthFactor: noDebt || healthFactorRaw >= UINT_MAX ? null : Number(healthFactorRaw) / 1e18,
+      healthFactor: noDebt || healthFactorRaw >= UINT_MAX ? null : healthFactorFromWad(healthFactorRaw),
       avgLiquidationThreshold: Number(currentLiquidationThreshold) / PRECISION_BPS,
       ltv: Number(ltv) / PRECISION_BPS,
       totalCollateralUsd: Number(totalCollateralBase) / PRECISION_BASE,

@@ -18,6 +18,7 @@
 // we parseFloat only here at serialization time (the render boundary), never at
 // the data boundary.
 
+import { factorText } from "@/lib/shared/format-compact";
 import { aaveV4PeakState, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
 import { AAVE_V4_PEAK_WHAT, aaveV4NoFigureLine } from "@/lib/aave-v4/price-notes";
@@ -110,27 +111,31 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   );
   lines.push("");
 
-  // Outcome is a history fact: any liquidation on the record marks it
-  // "Liquidated", matching the live card's Outcome word (rails-ops
-  // TO-DO-ui-jobs.md item 97, Miles 2026-09-28). The liquidation count line
-  // below already states the history, so this carries it once.
-  const statusLabel = card.isClosed ? (card.wasLiquidated ? "Liquidated" : "Closed") : "Open";
+  // The live card's outcome word; the liquidation count line below states the
+  // whole history.
+  const statusLabel = card.isClosed ? (card.ending.liquidated ? "Liquidated" : "Closed") : "Open";
 
-  lines.push(`- **Status:** ${statusLabel}`);
+  if (!card.openUnknown) lines.push(`- **Status:** ${statusLabel}`);
   lines.push(`- **Wallet:** ${wallet}`);
   const hubChip = hubChipParts(card.hub, card.debtHubs);
   lines.push(
     `- **Spoke:** ${spokeName} (${hubChip.collateral} hub${hubChip.debt ? ` · debt on ${hubChip.debt}` : ""})`,
   );
   if (card.liquidationCount > 0) {
-    lines.push(`- **Liquidations:** ${card.liquidationCount} on this spoke`);
+    const earlier = card.isClosed ? card.ending.earlier : null;
+    lines.push(
+      `- **Liquidations:** ${card.liquidationCount} on this spoke` +
+        (earlier
+          ? ` (${earlier.liquidations} before the position last started from nothing${earlier.last != null ? `, last on ${fmtUtc(earlier.last)}` : ""})`
+          : ""),
+    );
   }
   lines.push("");
 
   // ── Status-specific headline block ──
   if (card.isClosed) {
     lines.push(...closedHeadlines(card));
-  } else {
+  } else if (!card.openUnknown) {
     lines.push(...openHeadlines(args));
   }
 
@@ -210,7 +215,7 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   let collLine = `- **Collateral:** ${side(supplySide, card.totalSupplyUsd)} supplied`;
   if (sidesDrawn && card.weightedCollateralUsd > 0) {
     collLine += ` (${usd(card.weightedCollateralUsd)} counts at the collateral factor`;
-    collLine += card.blendedLt != null ? `, ~${num(card.blendedLt * 100, 0)}% blended)` : ")";
+    collLine += card.blendedLt != null ? `, ~${factorText(card.blendedLt)} blended)` : ")";
   }
   out.push(collLine);
   if (card.supplyingSymbols.length) {
@@ -233,8 +238,10 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   out.push("");
 
   // Per-asset liquidation prices (collateral assets only — those that back debt).
+  // Where some of the collateral is also borrowed the position has no single
+  // price, so even one asset's is listed, worked out with both sides moving.
   const collateralLiq = card.assetLiqPrices.filter((a) => a.liqPrice != null && a.liqPrice > 0);
-  if (collateralLiq.length > 1) {
+  if (collateralLiq.length > (buf.borrowedCollateral && !buf.sameAsset ? 0 : 1)) {
     out.push("### Collateral liquidation prices");
     for (const a of collateralLiq) {
       let line = `- **${a.symbol}:** ${usd(a.liqPrice!)} (current ${usd(a.currentPrice)}`;
@@ -299,12 +306,15 @@ function closedHeadlines(card: AaveSpokeCardInfo): string[] {
     out.push(
       `- This position **ended in liquidation** on the ${card.name} spoke — the final event on its record is the seizure; no supply or debt remains.`,
     );
-  } else if (card.wasLiquidated) {
+  } else if (card.ending.liquidated) {
+    const n = card.ending.liquidations;
     out.push(
-      `- This position **ran its course and closed** on the ${card.name} spoke, with liquidation seizures in its record — **liquidated** ${card.liquidationCount} time${card.liquidationCount === 1 ? "" : "s"}, each clearing outstanding debt and taking collateral in exchange; the remaining balances left by the position's own transactions. Seizures in the record are what mark the outcome Liquidated.`,
+      `- This position **ran its course and closed** on the ${card.name} spoke, with liquidation seizures in its record — **liquidated** ${n} time${n === 1 ? "" : "s"}${card.ending.earlier ? " since it last started from nothing" : ""}, each clearing outstanding debt and taking collateral in exchange; the remaining balances left by the position's own transactions. Seizures in the record are what mark the outcome Liquidated.`,
     );
   } else {
-    out.push(`- This position is **closed** — all debt was repaid and supplied collateral withdrawn by the owner.`);
+    out.push(
+      `- This position is **closed**${card.ending.earlier ? " — since it last started from nothing, the owner cleared any debt and withdrew what it supplied" : " — all debt was repaid and supplied collateral withdrawn by the owner"}.`,
+    );
   }
   out.push("");
   return out;

@@ -8,19 +8,8 @@
 //   implied − settled = rebalances + redemptions + pool-wide liquidations
 //                       + left unpaid at its liquidations − bad debt added
 //
-// One set of figures for the card's debt line, its Explanation, the Lifetime
-// flows segment and its tip, so the four name the same parts.
-//
-// The bonus: what the rebalances and redemptions took in collateral, valued at
-// the oracle's min price at the block before each, less the debt they cleared;
-// and the bounty, the pool's rebalance bounty (getRebalanceRatios at the block
-// before) over the debt each rebalance cleared. The pool pays a rebalance at
-// its min price when the rebalance runs, which can sit under the block
-// before's: on the WBTC pool the rebalances of 4 and 8 Nov 2026 ran about 2%
-// under the anchor (rails-ops reference/official-docs/fx.md, "Docs and chain
-// disagree" 6), so the two differ by that move.
+// The Markdown export names the parts (lib/fx/position-to-markdown.ts).
 
-import { shownUsd } from "@/lib/shared/shown-usd";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
@@ -50,23 +39,6 @@ export interface FxNoTxParts {
   /** Other positions' bad debt added to this one (fxUSD; negative would mean
    *  the parts overstate the gap, which the card then does not split). */
   badDebt: number;
-  /** Rebalances and redemptions: collateral valued at the min price of the
-   *  block before each, less the debt they cleared. Null until the prices
-   *  are in. */
-  bonus: {
-    /** The sum of the legs' shown products (ui-jobs 743). */
-    collUsd: number;
-    /** Each block's collateral taken, at the min leg of the block before it:
-     *  `block` the event's, `priceBlock` the price read's (block − 1). */
-    legs: { kind: "rebalance" | "redemption"; amount: number; price: number; block: number; priceBlock: number }[];
-    debt: number;
-    coll: number;
-    /** The pool's rebalance bounty over the debt each rebalance cleared, in
-     *  fxUSD; null where a block's bounty ratio is unread. */
-    bounty: number | null;
-    /** The bounty ratio when every rebalance block read the same one. */
-    bountyRatio: number | null;
-  } | null;
 }
 
 type Kind = "rebalance" | "redemption" | "poolLiquidation";
@@ -120,13 +92,6 @@ export function fxNoTxParts(
     if (d.eventType === "liquidation" && d.poolWide) poolRepaid += Number(d.tickRebFxusdDebts ?? "0") || 0;
   }
   const parts: Record<Kind, FxNoTxPart | null> = { rebalance: null, redemption: null, poolLiquidation: null };
-  let collUsd = 0;
-  const legs: NonNullable<FxNoTxParts["bonus"]>["legs"] = [];
-  let bonusDebt = 0;
-  let bonusColl = 0;
-  let bounty: number | null = 0;
-  const ratios = new Set<number>();
-  let priced = true;
   for (const [block, { kind, ts }] of kindOf) {
     if (ownBlocks.has(block)) return null;
     const c = fxBlockChange(reads, block);
@@ -137,26 +102,6 @@ export function fxNoTxParts(
     p.rows += 1;
     p.firstTs = Math.min(p.firstTs, ts);
     p.lastTs = Math.max(p.lastTs, ts);
-    if (kind !== "poolLiquidation") {
-      const min = reads[String(block - 1)]?.minPrice;
-      if (min == null) priced = false;
-      else {
-        const price = Number(min) / WAD;
-        legs.push({ kind, amount: -c.coll, price, block, priceBlock: block - 1 });
-        collUsd = Math.round((collUsd + shownUsd(-c.coll, price)) * 100) / 100;
-      }
-      bonusDebt += -c.debt;
-      bonusColl += -c.coll;
-      if (kind === "rebalance") {
-        const raw = reads[String(block - 1)]?.rebalanceBonus;
-        if (raw == null || bounty == null) bounty = null;
-        else {
-          const r = Number(raw) / 1e9;
-          ratios.add(r);
-          bounty += -c.debt * r;
-        }
-      }
-    }
   }
   if (parts.poolLiquidation) parts.poolLiquidation.poolRepaid = poolRepaid;
   const cleared = (parts.rebalance?.debt ?? 0) + (parts.redemption?.debt ?? 0) + (parts.poolLiquidation?.debt ?? 0);
@@ -166,16 +111,5 @@ export function fxNoTxParts(
     poolLiquidations: parts.poolLiquidation,
     leftUnpaid,
     badDebt: cleared + leftUnpaid - gap,
-    bonus:
-      priced && bonusColl > 0
-        ? {
-            collUsd,
-            legs,
-            debt: bonusDebt,
-            coll: bonusColl,
-            bounty,
-            bountyRatio: bounty != null && ratios.size === 1 ? [...ratios][0] : null,
-          }
-        : null,
   };
 }

@@ -671,18 +671,11 @@ const CONV = "conv";
 /** Whether a balance moved by more than the AMM's rounding. */
 const tolOf = (amount: number, decimals: number) => Math.max(1000 / 10 ** decimals, amount * 1e-6);
 
-/** The position's rows as the Lifetime flows panel's timeline, in the
- *  borrowed token. Null with no rows, or where the collateral has no price
- *  at all. */
-export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: LlamalendFlowOptions): FlowTimeline | null {
-  if (events.length === 0) return null;
-  const rp = llamalendFlowReplay(events, o);
-  const { replayed, grain: G, scale } = rp;
-  if (!replayed.some((r) => r.price > 0)) return null;
+/** The replayed rows as the chart's events, in grains of the borrowed token. */
+function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: boolean): FlowEvent[] {
+  const { replayed, grain: G } = rp;
   const cp = (r: LlamalendReplayed) => r.price * G;
-  const buckets = llamalendFlowBuckets();
-  const withConv = llamalendHasConv(events);
-  const flowEvents: FlowEvent[] = replayed.map((r, i) => {
+  return replayed.map((r, i) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (BETWEEN_KEYS.has(l.bucket)) continue;
@@ -744,6 +737,42 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
       prices: [{ asset: COLL, usd: cp(r) }, ...(withConv ? [{ asset: CONV, usd: G }] : []), { asset: DEBT, usd: G }],
     };
   });
+}
+
+/** The days the events in `only` fall on and the side each moved: the strip's
+ *  marks under a filter. A row's legs are its difference from the row before,
+ *  so the whole history is replayed and then cut. Its values are not read. */
+export function llamalendFlowMarks(
+  rp: LlamalendFlowReplay,
+  o: LlamalendFlowOptions,
+  only: ReadonlySet<string>,
+): FlowTimeline | null {
+  const left = flowRows(rp, o, llamalendHasConv(rp.replayed.map((r) => r.ev))).filter((r) => only.has(r.id));
+  if (left.length === 0) return null;
+  const buckets = llamalendFlowBuckets();
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: left.length,
+  };
+}
+
+/** The position's rows as the Lifetime flows panel's timeline, in the
+ *  borrowed token. Null with no rows, or where the collateral has no price
+ *  at all. */
+export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: LlamalendFlowOptions): FlowTimeline | null {
+  if (events.length === 0) return null;
+  const rp = llamalendFlowReplay(events, o);
+  const { replayed, grain: G, scale } = rp;
+  if (!replayed.some((r) => r.price > 0)) return null;
+  const cp = (r: LlamalendReplayed) => r.price * G;
+  const buckets = llamalendFlowBuckets();
+  const withConv = llamalendHasConv(events);
+  const flowEvents = flowRows(rp, o, withConv);
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,

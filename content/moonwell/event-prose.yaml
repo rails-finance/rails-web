@@ -344,6 +344,31 @@ position_words:
     It was liquidated {liq_count} {time_word}.
   closure: |-
     Its record closed on {closed_on}, after {tx_count} {tx_word}.
+  # ── The Ethereum page's notice ──
+  past_line: |-
+    Moonwell's Comptroller reports a {shortfall_usd} shortfall, so the account can be liquidated now.
+  unread: |-
+    The account was not read from the Comptroller. Reload to try again.
+  unread_debt: |-
+    Each debt here is as of its market's last event, without the interest since.
+  idle_risk: |-
+    This account owes nothing, so its collateral cannot be liquidated.
+  idle_room: |-
+    At current prices, the entered collateral gives a credit limit of {liquidity_usd}.
+  supply_only: |-
+    This account only supplies; nothing is entered as collateral, so it backs no borrowing.
+  entered: |-
+    The {syms} supply is entered as collateral and counts toward the credit limit.
+  no_factor: |-
+    The {syms} supply is entered, but its collateral factor is zero, so it backs no borrowing.
+  earns_rate: |-
+    The supplied markets earn their supply APYs, up to {supply_apy}.
+  earns_nothing: |-
+    The supply earns nothing: no market it supplies pays a supply rate at this read.
+  no_price_one: |-
+    {syms} has no price at this read, so its side is stated in tokens with no dollar total.
+  no_price_many: |-
+    {syms} have no price at this read, so their sides are stated in tokens with no dollar total.
 
 # ── Sentences more than one template says ──
 shared_sentences:

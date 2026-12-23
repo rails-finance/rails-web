@@ -78,13 +78,15 @@ export interface LiquityTroveView {
    *  Null = unpriced — the USD / ratio / liquidation slots are simply absent. */
   priceUsd?: number | null;
   priceStale?: boolean;
-  /** True while a price is expected but has not resolved (V2's detail page
-   *  before /api/oracle lands): the detail card draws skeletons in the USD,
-   *  ratio and liquidation slots instead of leaving them empty. */
+  /** True while a price is expected but has not resolved: the detail card
+   *  draws skeletons in the USD, ratio and liquidation slots instead of leaving
+   *  them empty. Whoever sets it ends it when the read fails
+   *  (lib/shared/live-read.ts). */
   pricePending?: boolean;
-  /** The price read has ended without a price (V2's detail page): the slots
-   *  that need it say "price unavailable" (TO-DO-position-card 313). */
-  priceUnavailable?: boolean;
+  /** The price read has ended without a price: what the slots that need it say
+   *  (`true`: "price unavailable", the read landed without one; a string such
+   *  as "not read" where it failed). */
+  priceUnavailable?: true | string;
   collateralUsd?: number | null;
   /** Collateral ratio as a PERCENT (187.4), never a ratio. */
   collateralRatioPct?: number | null;

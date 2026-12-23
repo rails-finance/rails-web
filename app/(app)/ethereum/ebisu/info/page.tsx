@@ -93,8 +93,9 @@ const views: readonly [InfoView, ...InfoView[]] = [
       <ul className={UL}>
         <li>Each row is one Trove.</li>
         <li>
-          A row shows the Trove&apos;s collateral, its ebUSD debt, its collateralization ratio and the dollar value of
-          its collateral.
+          A row shows the Trove&apos;s collateral, its ebUSD debt and the dollar value of each. Collateral has a dollar
+          value where its price was stored in the last two days. The collateralization ratio is on the Trove&apos;s
+          page.
         </li>
         <li>A row also shows the interest rate the borrower chose and the Trove&apos;s status.</li>
         <li>

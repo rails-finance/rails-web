@@ -11,9 +11,16 @@ import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
 import { positionText, SPARK_WORDS } from "@/lib/spark/event-templates";
 import { isGatewayWithdrawal, sparkFeeLiquidation } from "@/lib/spark/liquidation-fee";
 
-/** The tip on "Peak supplied" and "Peak debt" over a side of `count` reserves. */
-export const sparkPeakTip = (count: number): string =>
-  count > 1 ? positionText("peak_several") : positionText("peak_one");
+/** The tip on "Peak supplied" and "Peak debt" over a side of `count` reserves;
+ *  `reopened`: they count from the account's last opening. */
+export const sparkPeakTip = (count: number, reopened: boolean): string =>
+  reopened
+    ? count > 1
+      ? positionText("peak_several_since")
+      : positionText("peak_one_since")
+    : count > 1
+      ? positionText("peak_several")
+      : positionText("peak_one");
 
 /** The line for a closed account whose balances no withdrawal took: its last row sent
  *  spTokens to another account, or no Pool transaction stands in its whole

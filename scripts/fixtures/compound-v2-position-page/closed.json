@@ -1,0 +1,561 @@
+{
+  "wallet": "0x3333333333333333333333333333333333333333",
+  "position": {
+    "wallet": "0x3333333333333333333333333333333333333333",
+    "status": "liquidated",
+    "everLiquidated": true,
+    "supplies": [],
+    "borrows": [],
+    "peakSupplies": [
+      {
+        "market": "eth",
+        "symbol": "ETH",
+        "decimals": 18,
+        "amount": 8.011107916014845,
+        "amountRaw": "8011107916014844455"
+      }
+    ],
+    "peakBorrows": [
+      {
+        "market": "usdc",
+        "symbol": "USDC",
+        "decimals": 6,
+        "amount": 13664.431236,
+        "amountRaw": "13664431236"
+      }
+    ],
+    "supplyCount": 0,
+    "borrowCount": 0,
+    "liquidationCount": 1,
+    "lastActivityAt": 1754323200,
+    "lastBlockNumber": 23076933,
+    "lastTxHash": "0xc03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "txCount": 2,
+    "priceByMarket": {
+      "eth": 2568.07,
+      "usdc": 0.9998
+    },
+    "priceFixedByMarket": {
+      "eth": false,
+      "usdc": false
+    },
+    "ratesByMarket": {
+      "eth": {
+        "borrowApr": 0.027,
+        "supplyApr": 0.0121,
+        "borrowRatePerBlockRaw": "10138091053",
+        "blocksPerYear": 2628000
+      },
+      "usdc": {
+        "borrowApr": 0.0412,
+        "supplyApr": 0.0287,
+        "borrowRatePerBlockRaw": "15363823123",
+        "blocksPerYear": 2628000
+      }
+    },
+    "marketRead": {
+      "blockNumber": 26358933,
+      "oracle": "0x4444444444444444444444444444444444444444"
+    }
+  },
+  "timeline": {
+    "wallet": "0x3333333333333333333333333333333333333333",
+    "events": [
+      {
+        "id": "mint:c01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:0",
+        "txHash": "0xc01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 22772733,
+        "timestamp": 1750672800,
+        "wallet": "0x3333333333333333333333333333333333333333",
+        "etherscanUrl": "https://etherscan.io/tx/0xc01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0x4ddc2d193948926d02f9b1fe9e1daa0718270ed5",
+            "tokenSymbol": "ETH",
+            "tokenDecimals": 18,
+            "amount": "8000000000000000000",
+            "amountFormatted": 8,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "compound-v2",
+          "data": {
+            "eventType": "mint",
+            "market": "eth",
+            "marketSymbol": "ETH",
+            "side": "supply",
+            "isOpen": true,
+            "txFrom": "0x3333333333333333333333333333333333333333",
+            "raw": {
+              "amount": "8000000000000000000",
+              "cTokens": "39917460957",
+              "cTokensBefore": "0",
+              "cTokensAfter": "39917460957",
+              "supplyBefore": "0",
+              "supplyAfter": "7999999999850751140",
+              "exchangeRate": "200413548558825766217963343"
+            },
+            "assetsDelta": "8",
+            "cTokensDelta": "399.17460957",
+            "cTokensBefore": "0",
+            "cTokensAfter": "399.17460957",
+            "supplyBefore": "0",
+            "supplyAfter": "7.99999999985075114"
+          }
+        }
+      },
+      {
+        "id": "borrow:c01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:1",
+        "txHash": "0xc01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 22772733,
+        "timestamp": 1750672800,
+        "wallet": "0x3333333333333333333333333333333333333333",
+        "etherscanUrl": "https://etherscan.io/tx/0xc01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "13600000000",
+            "amountFormatted": 13600,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "compound-v2",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdc",
+            "marketSymbol": "USDC",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x3333333333333333333333333333333333333333",
+            "raw": {
+              "amount": "13600000000",
+              "accountBorrows": "13600000000",
+              "debtBefore": "0",
+              "debtAfter": "13600000000"
+            },
+            "assetsDelta": "13600",
+            "accountBorrows": "13600",
+            "debtBefore": "0",
+            "debtAfter": "13600"
+          }
+        }
+      },
+      {
+        "id": "seize_out:c02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:0",
+        "txHash": "0xc02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 23075133,
+        "timestamp": 1754301600,
+        "wallet": "0x3333333333333333333333333333333333333333",
+        "etherscanUrl": "https://etherscan.io/tx/0xc02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "seize_out",
+        "actionLabel": "Collateral seized",
+        "flows": [
+          {
+            "token": "0x4ddc2d193948926d02f9b1fe9e1daa0718270ed5",
+            "tokenSymbol": "cETH",
+            "tokenDecimals": 8,
+            "amount": "17945659416",
+            "amountFormatted": 179.45659416,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "compound-v2",
+          "data": {
+            "eventType": "seize_out",
+            "market": "eth",
+            "marketSymbol": "ETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "raw": {
+              "cTokens": "17945659416",
+              "cTokensBefore": "39917460957",
+              "cTokensAfter": "21971801541",
+              "supplyBefore": "8011107916014844455",
+              "supplyAfter": "4409560854680195585",
+              "exchangeRate": "200691820670773442847364818",
+              "prevExchangeRate": "200413548558825766217963343"
+            },
+            "cTokensDelta": "-179.45659416",
+            "cTokensBefore": "399.17460957",
+            "cTokensAfter": "219.71801541",
+            "liquidator": "0x5555555555555555555555555555555555555555",
+            "counterparty": "0x5555555555555555555555555555555555555555",
+            "supplyBefore": "8.011107916014844455",
+            "supplyAfter": "4.409560854680195585",
+            "interestSincePrevious": "0.011107916164093315"
+          }
+        }
+      },
+      {
+        "id": "seize_burn:c02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:1",
+        "txHash": "0xc02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 23075133,
+        "timestamp": 1754301600,
+        "wallet": "0x3333333333333333333333333333333333333333",
+        "etherscanUrl": "https://etherscan.io/tx/0xc02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "seize_burn",
+        "actionLabel": "Protocol seize share",
+        "flows": [
+          {
+            "token": "0x4ddc2d193948926d02f9b1fe9e1daa0718270ed5",
+            "tokenSymbol": "cETH",
+            "tokenDecimals": 8,
+            "amount": "516953151",
+            "amountFormatted": 5.16953151,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "compound-v2",
+          "data": {
+            "eventType": "seize_burn",
+            "market": "eth",
+            "marketSymbol": "ETH",
+            "side": "supply",
+            "isOpen": false,
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "raw": {
+              "cTokens": "516953151",
+              "cTokensBefore": "21971801541",
+              "cTokensAfter": "21454848390",
+              "supplyBefore": "4409560854680195585",
+              "supplyAfter": "4305812585604512320",
+              "exchangeRate": "200691820670773442847364818",
+              "prevExchangeRate": "200691820670773442847364818"
+            },
+            "cTokensDelta": "-5.16953151",
+            "cTokensBefore": "219.71801541",
+            "cTokensAfter": "214.5484839",
+            "liquidator": "0x5555555555555555555555555555555555555555",
+            "supplyBefore": "4.409560854680195585",
+            "supplyAfter": "4.30581258560451232"
+          }
+        }
+      },
+      {
+        "id": "liquidation:c02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2",
+        "txHash": "0xc02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 23075133,
+        "timestamp": 1754301600,
+        "wallet": "0x3333333333333333333333333333333333333333",
+        "etherscanUrl": "https://etherscan.io/tx/0xc02fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "liquidation",
+        "actionLabel": "Liquidated",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "6832215618",
+            "amountFormatted": 6832.215618,
+            "direction": "out"
+          },
+          {
+            "token": "0x4ddc2d193948926d02f9b1fe9e1daa0718270ed5",
+            "tokenSymbol": "cETH",
+            "tokenDecimals": 8,
+            "amount": "18462612567",
+            "amountFormatted": 184.62612567,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "compound-v2",
+          "data": {
+            "eventType": "liquidation",
+            "market": "usdc",
+            "marketSymbol": "USDC",
+            "side": "debt",
+            "isOpen": false,
+            "caller": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "raw": {
+              "amount": "6832215618",
+              "seizeTokens": "18462612567",
+              "accountBorrows": "6832215618",
+              "debtBefore": "13664431236",
+              "debtAfter": "6832215618"
+            },
+            "assetsDelta": "-6832.215618",
+            "accountBorrows": "6832.215618",
+            "debtBefore": "13664.431236",
+            "debtAfter": "6832.215618",
+            "collateralMarket": "eth",
+            "collateralSymbol": "ETH",
+            "seizeTokens": "184.62612567",
+            "liquidator": "0x5555555555555555555555555555555555555555",
+            "debtPriceNative": "999800000000000000000000000000",
+            "collateralPriceNative": "1991020000000000000000",
+            "collateralExchangeRate": "200691820670773442847364818",
+            "priceNumeraire": "USD",
+            "incentive": "1080000000000000000"
+          }
+        }
+      },
+      {
+        "id": "repay:c03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:0",
+        "txHash": "0xc03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 23076933,
+        "timestamp": 1754323200,
+        "wallet": "0x3333333333333333333333333333333333333333",
+        "etherscanUrl": "https://etherscan.io/tx/0xc03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "repay",
+        "actionLabel": "Repay",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "6832408302",
+            "amountFormatted": 6832.408302,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "compound-v2",
+          "data": {
+            "eventType": "repay",
+            "market": "usdc",
+            "marketSymbol": "USDC",
+            "side": "debt",
+            "isOpen": false,
+            "caller": "0x3333333333333333333333333333333333333333",
+            "txFrom": "0x3333333333333333333333333333333333333333",
+            "raw": {
+              "amount": "6832408302",
+              "accountBorrows": "0",
+              "debtBefore": "6832408302",
+              "debtAfter": "0"
+            },
+            "assetsDelta": "-6832.408302",
+            "accountBorrows": "0",
+            "debtBefore": "6832.408302",
+            "debtAfter": "0"
+          }
+        }
+      },
+      {
+        "id": "redeem:c03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:1",
+        "txHash": "0xc03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 23076933,
+        "timestamp": 1754323200,
+        "wallet": "0x3333333333333333333333333333333333333333",
+        "etherscanUrl": "https://etherscan.io/tx/0xc03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "redeem",
+        "actionLabel": "Withdraw",
+        "flows": [
+          {
+            "token": "0x4ddc2d193948926d02f9b1fe9e1daa0718270ed5",
+            "tokenSymbol": "ETH",
+            "tokenDecimals": 18,
+            "amount": "4305848210431990835",
+            "amountFormatted": 4.305848210431991,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "compound-v2",
+          "data": {
+            "eventType": "redeem",
+            "market": "eth",
+            "marketSymbol": "ETH",
+            "side": "supply",
+            "isOpen": false,
+            "txFrom": "0x3333333333333333333333333333333333333333",
+            "raw": {
+              "amount": "4305848210431990835",
+              "cTokens": "21454848390",
+              "cTokensBefore": "21454848390",
+              "cTokensAfter": "0",
+              "supplyBefore": "4305848210431990835",
+              "supplyAfter": "0",
+              "exchangeRate": "200693481126574897964357238",
+              "prevExchangeRate": "200691820670773442847364818"
+            },
+            "assetsDelta": "-4.305848210431990835",
+            "cTokensDelta": "-214.5484839",
+            "cTokensBefore": "214.5484839",
+            "cTokensAfter": "0",
+            "supplyBefore": "4.305848210431990835",
+            "supplyAfter": "0",
+            "interestSincePrevious": "0.000035624827478515"
+          }
+        }
+      }
+    ],
+    "totalEvents": 7,
+    "cutoffBlock": null
+  },
+  "chain": null,
+  "prices": {
+    "atBlock": {
+      "22772733:eth": 2662.76,
+      "22772733:usdc": 0.9998,
+      "23075133:eth": 1991.02,
+      "23075133:usdc": 0.9998,
+      "23076933:usdc": 0.9998,
+      "23076933:eth": 1991.02
+    },
+    "daily": {
+      "eth": [
+        [20262, 2662.76],
+        [20269, 2618.53],
+        [20276, 2585.23],
+        [20283, 2451.87],
+        [20290, 2205.08],
+        [20297, 2041.31],
+        [20304, 1991.02],
+        [20311, 2068.2],
+        [20318, 2266.02],
+        [20325, 2554.53],
+        [20332, 2798.9],
+        [20339, 2825.35],
+        [20346, 2834.99],
+        [20353, 2826.51],
+        [20360, 2801.05],
+        [20367, 2762.03],
+        [20374, 2714.68],
+        [20381, 2665.37],
+        [20388, 2620.7],
+        [20395, 2586.67],
+        [20402, 2567.86],
+        [20409, 2566.77],
+        [20416, 2583.57],
+        [20423, 2615.99],
+        [20430, 2659.69],
+        [20437, 2708.8],
+        [20444, 2756.72],
+        [20451, 2797.04],
+        [20458, 2824.33],
+        [20465, 2834.93],
+        [20472, 2827.43],
+        [20479, 2802.82],
+        [20486, 2764.42],
+        [20493, 2717.37],
+        [20500, 2667.99],
+        [20507, 2622.9],
+        [20514, 2588.17],
+        [20521, 2568.44],
+        [20528, 2566.36],
+        [20535, 2582.23],
+        [20542, 2613.89],
+        [20549, 2657.12],
+        [20556, 2706.1],
+        [20563, 2754.26],
+        [20570, 2795.14],
+        [20577, 2823.25],
+        [20584, 2834.82],
+        [20591, 2828.3],
+        [20598, 2804.55],
+        [20605, 2766.78],
+        [20612, 2720.05],
+        [20619, 2670.62],
+        [20626, 2625.14],
+        [20633, 2589.7],
+        [20640, 2569.07],
+        [20647, 2566.01],
+        [20654, 2580.93],
+        [20661, 2611.83],
+        [20668, 2654.56],
+        [20675, 2703.4],
+        [20682, 2751.77],
+        [20689, 2793.2],
+        [20696, 2822.12],
+        [20703, 2834.65],
+        [20710, 2829.11],
+        [20717, 2806.24],
+        [20724, 2769.12],
+        [20731, 2722.72],
+        [20738, 2673.27],
+        [20745, 2627.4],
+        [20752, 2591.28],
+        [20759, 2569.75]
+      ],
+      "usdc": [
+        [20262, 0.9998],
+        [20269, 0.9998],
+        [20276, 0.9998],
+        [20283, 0.9998],
+        [20290, 0.9998],
+        [20297, 0.9998],
+        [20304, 0.9998],
+        [20311, 0.9998],
+        [20318, 0.9998],
+        [20325, 0.9998],
+        [20332, 0.9998],
+        [20339, 0.9998],
+        [20346, 0.9998],
+        [20353, 0.9998],
+        [20360, 0.9998],
+        [20367, 0.9998],
+        [20374, 0.9998],
+        [20381, 0.9998],
+        [20388, 0.9998],
+        [20395, 0.9998],
+        [20402, 0.9998],
+        [20409, 0.9998],
+        [20416, 0.9998],
+        [20423, 0.9998],
+        [20430, 0.9998],
+        [20437, 0.9998],
+        [20444, 0.9998],
+        [20451, 0.9998],
+        [20458, 0.9998],
+        [20465, 0.9998],
+        [20472, 0.9998],
+        [20479, 0.9998],
+        [20486, 0.9998],
+        [20493, 0.9998],
+        [20500, 0.9998],
+        [20507, 0.9998],
+        [20514, 0.9998],
+        [20521, 0.9998],
+        [20528, 0.9998],
+        [20535, 0.9998],
+        [20542, 0.9998],
+        [20549, 0.9998],
+        [20556, 0.9998],
+        [20563, 0.9998],
+        [20570, 0.9998],
+        [20577, 0.9998],
+        [20584, 0.9998],
+        [20591, 0.9998],
+        [20598, 0.9998],
+        [20605, 0.9998],
+        [20612, 0.9998],
+        [20619, 0.9998],
+        [20626, 0.9998],
+        [20633, 0.9998],
+        [20640, 0.9998],
+        [20647, 0.9998],
+        [20654, 0.9998],
+        [20661, 0.9998],
+        [20668, 0.9998],
+        [20675, 0.9998],
+        [20682, 0.9998],
+        [20689, 0.9998],
+        [20696, 0.9998],
+        [20703, 0.9998],
+        [20710, 0.9998],
+        [20717, 0.9998],
+        [20724, 0.9998],
+        [20731, 0.9998],
+        [20738, 0.9998],
+        [20745, 0.9998],
+        [20752, 0.9998],
+        [20759, 0.9998]
+      ]
+    }
+  }
+}

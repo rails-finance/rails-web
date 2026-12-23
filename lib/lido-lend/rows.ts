@@ -26,6 +26,7 @@ import {
 import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
 import { attachLidoLendRiders } from "./same-tx";
+import { settleSelfTransfers } from "./self-transfer";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
 
 export { units } from "./view";
@@ -115,8 +116,10 @@ export interface LidoLendTimeline {
   /** The served history's count, in the same unit: the server's
    *  totalActions where the answer has it, else its log count less the
    *  steps attached here, which on a truncated window still counts the steps
-   *  below it. */
+   *  below it. A transfer to oneself counts once. */
   totalEvents: number;
+  /** The transfers to oneself the served rows held as two legs each. */
+  selfTransfers: number;
   /** Each attached step's id → its core action's id, for links to the step. */
   attached: Record<string, string>;
 }
@@ -129,7 +132,8 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
   const m = lidoLendMarket(resp.marketId);
   if (!m) return null;
   const owner = resp.owner.toLowerCase();
-  const logs = resp.rows.map((r) => {
+  const { rows, pairs } = settleSelfTransfers(resp.rows, resp.rows.length >= resp.totalEvents);
+  const logs = rows.map((r) => {
     const gas = gasOf(r);
     return {
       id: `${r.tx}:${r.log_index}:${r.side}`,
@@ -151,7 +155,11 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
     market: m,
     account: owner,
     events: events satisfies BaseActivityEvent[],
-    totalEvents: Math.max(events.length, resp.totalActions ?? resp.totalEvents - Object.keys(attached).length),
+    totalEvents: Math.max(
+      events.length,
+      (resp.totalActions ?? resp.totalEvents - Object.keys(attached).length) - pairs,
+    ),
+    selfTransfers: pairs,
     attached,
   };
 }
@@ -174,8 +182,10 @@ export interface LidoLendPositionSummary {
   marketId: string;
   account: string;
   sides: LidoLendPositionSide[];
-  /** Open where any side is open, else the first side's ending. */
+  /** Open where any side is open, else how the side that ended last ended. */
   status: LidoLendStatus;
+  /** The side with the newest event; the first in `SIDE_ORDER` on a tie. */
+  lastSide: LidoLendPositionSide;
   borrow: {
     status: LidoLendStatus;
     /** The core's position(id, user).collateral: active, activating and dust together. */
@@ -183,6 +193,9 @@ export interface LidoLendPositionSummary {
     borrowShares: string;
     /** Borrow shares at the market's totals (toAssetsUp); null without totals. */
     debt: Amount | null;
+    /** The head read's block, where its balances stand in for the index's
+     *  (lib/lido-lend/live-view.ts). */
+    headBlock?: number;
     liquidated: boolean;
     settled: boolean;
     badDebt: Amount | null;
@@ -209,6 +222,8 @@ export interface LidoLendPositionSummary {
     supplyShares: string;
     /** Supply shares at the market's totals (toAssetsDown); null without totals. */
     supplied: Amount | null;
+    /** As the borrow side's. */
+    headBlock?: number;
     settled: boolean;
   } | null;
   vault: {
@@ -241,14 +256,31 @@ export interface LidoLendPositionSummary {
 
 /** The position card's count in the timeline's unit, actions. A count read
  *  from the rows' action_count stands; a log count loses the activation
- *  steps the timeline attached to their actions. */
+ *  steps the timeline attached to their actions. Either counts a transfer to
+ *  oneself twice. */
 export function lidoLendSummaryByAction(
   summary: LidoLendPositionSummary | null,
-  timeline: Pick<LidoLendTimeline, "attached"> | null,
+  timeline: (Pick<LidoLendTimeline, "attached"> & Partial<Pick<LidoLendTimeline, "selfTransfers">>) | null,
 ): LidoLendPositionSummary | null {
   const steps = timeline && !summary?.eventCountByAction ? Object.keys(timeline.attached).length : 0;
-  return summary && steps ? { ...summary, eventCount: Math.max(0, summary.eventCount - steps) } : summary;
+  const less = steps + (timeline?.selfTransfers ?? 0);
+  return summary && less ? { ...summary, eventCount: Math.max(0, summary.eventCount - less) } : summary;
 }
+
+/** A position page's two answers as the page reads them. */
+export function lidoLendPageParts(
+  account: string,
+  positions: readonly LidoLendPositionRow[],
+  raw: RawLidoLendTimelineResponse | null,
+): { position: LidoLendPositionSummary | null; timeline: LidoLendTimeline | null } {
+  const timeline = raw ? buildLidoLendTimeline(raw) : null;
+  const mine = positions.filter((r) => r.owner.toLowerCase() === account);
+  // The count is of actions, as the timeline's is.
+  return { position: lidoLendSummaryByAction(lidoLendSummary(mine), timeline), timeline };
+}
+
+/** The side told first where two stand level. */
+const SIDE_ORDER = ["borrow", "lend", "vault"] as const;
 
 /** The owner's rows in one market as one summary; null where the rows are
  *  empty or name a market the deployment record does not hold. */
@@ -274,14 +306,16 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
   const bsh = big(b?.bsh_raw) ?? ZERO;
   const ssh = big(l?.ssh_raw) ?? ZERO;
   const bad = big(b?.bad_debt_raw);
-  const last = [...rows].sort((x, y) => Number(y.last_block) - Number(x.last_block))[0];
+  const inOrder = SIDE_ORDER.flatMap((s) => rows.filter((r) => r.side === s));
+  const last = inOrder.reduce((a, r) => (Number(r.last_block) > Number(a.last_block) ? r : a));
   const txCounts = rows.map((r) => r.timeline_tx_count ?? r.tx_count).filter((n): n is number => n != null);
   return {
     positionId: lidoLendPositionId(m.id, account),
     marketId: m.id,
     account,
     sides: rows.map((r) => r.side),
-    status: rows.some((r) => r.status === "open") ? "open" : first.status,
+    status: rows.some((r) => r.status === "open") ? "open" : last.status,
+    lastSide: last.side,
     borrow: b
       ? {
           status: b.status,
