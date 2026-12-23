@@ -1296,6 +1296,9 @@ export function computeAaveV3Economics(
 
   return {
     valued,
+    // The side counts every supply, collateral or not.
+    collateralTitle: "Supplied",
+    collateralEmptyLabel: "Nothing supplied",
     // On-chain oracle price → chain-derived, so the USD bars survive On-chain-values.
     priceKind: valued ? "chain-derived" : undefined,
     collateral: {
