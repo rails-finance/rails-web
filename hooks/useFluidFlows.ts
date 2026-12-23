@@ -240,7 +240,6 @@ export function useFluidFlows(p: FluidFlowsInput): {
       replay && timeline && p.collSymbol && p.debtSymbol ? fluidFocusEvents(replay, p.collSymbol, p.debtSymbol) : [],
     [replay, timeline, p.collSymbol, p.debtSymbol],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo<FluidFlowsNoteFacts | null>(() => {
     if (!replay) return null;
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidated" || r.ev.kind === "absorbed");
@@ -266,5 +265,6 @@ export function useFluidFlows(p: FluidFlowsInput): {
           rows && rows.length > 0 && timeline == null
           ? "failed"
           : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return { timeline, read, focus, facts };
 }

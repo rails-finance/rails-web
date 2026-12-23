@@ -15,8 +15,9 @@ import type { PwnContext } from "@/lib/shared/types/event-shape";
 import type { ChainTruthStat } from "@/components/shared/chain-truth-event";
 import { StatNotes, useChainTruthCells, type ChainTruthCellStat } from "@/components/shared/chain-truth-cells";
 import type { EventCellSpec } from "@/components/shared/event-cells";
+import { useFlowModelPending } from "@/components/shared/flow-focus-context";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
-import { usePwnLedgerPending, usePwnLedgerSides, usePwnSheetSides } from "./pwn-ledger";
+import { usePwnLedgerSides, usePwnSheetSides } from "./pwn-ledger";
 import { pwnSheet } from "./pwn-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import {
@@ -109,7 +110,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
   // opening into its ledger; while the replay is on its way they stand as
   // placeholder rows.
   const sides = usePwnLedgerSides(eventId ?? "");
-  const ledgerPending = usePwnLedgerPending();
+  const ledgerPending = useFlowModelPending();
   const flowRow = ctx.eventType === "created" || ctx.eventType === "paid_back" || seized;
   const ledgerCells = flowRow && eventId != null && (sides != null || ledgerPending);
   const ledgerCell = (side: FlowSide, label: string, symbol: string, sub?: string): ChainTruthStat => {

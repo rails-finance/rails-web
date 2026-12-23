@@ -110,7 +110,6 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
     () => (replay && timeline ? polarisFocusEvents(replay, p.stable) : []),
     [replay, timeline, p.stable],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo(
     () => (replay && ok && storeSettled ? polarisFlowFacts(replay, live, daily) : null),
     [replay, ok, live, storeSettled, daily],
@@ -123,5 +122,6 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
         : timeline == null
           ? "failed"
           : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return { timeline, read, focus, facts };
 }

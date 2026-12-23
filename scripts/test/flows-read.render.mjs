@@ -1,0 +1,279 @@
+// Run by scripts/test/flows-read.test.mjs through tsx: an event card's cells
+// under a flow-focus value in each state of its read, drawn to static markup.
+// No page and no read: the replays run on the rows below. Prints JSON.
+import * as React from "react";
+import { readFileSync } from "node:fs";
+import Module, { createRequire } from "node:module";
+import { renderToStaticMarkup } from "react-dom/server";
+
+// The app's .tsx compiles to `React.createElement` under tsx.
+globalThis.React = React;
+// The strings files (content/<protocol>/*.yaml), parsed as the app's loader
+// parses them (scripts/yaml-loader.cjs).
+const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+Module._extensions[".yaml"] = (m, filename) => {
+  m.exports = parseContent(readFileSync(filename, "utf8"));
+};
+const h = React.createElement;
+
+const { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } = await import(
+  "@/components/shared/flow-focus-context"
+);
+const { EventCellGrid } = await import("@/components/shared/event-cells");
+const { liquityFlowTimeline, liquityFocusEvents } = await import("@/lib/shared/liquity-flows");
+const { LiquityLedgerProvider } = await import("@/components/protocol/liquity-family/liquity-ledger");
+const { FluidLedgerProvider } = await import("@/components/protocol/fluid/fluid-ledger");
+const { FrankencoinLedgerProvider } = await import("@/components/protocol/frankencoin/frankencoin-ledger");
+const { FxLedgerProvider } = await import("@/components/protocol/fx/fx-ledger");
+const { LlamalendLedgerProvider } = await import("@/components/protocol/llamalend/llamalend-ledger");
+const { MapleFlowsPoolContext, MapleLedgerProvider } = await import("@/components/protocol/maple/maple-ledger");
+const { PolarisLedgerProvider } = await import("@/components/protocol/polaris/polaris-ledger");
+const { PwnLedgerProvider } = await import("@/components/protocol/pwn/pwn-ledger");
+
+const T0 = 1_760_000_000;
+const NOW = T0 + 86_400 * 5;
+const NONE = [];
+
+/** The page's focus value as its hook builds it, around `children`. */
+function Focus({ timeline = null, events = NONE, read, children }) {
+  const value = useFlowFocusValue(useFlowFocusRoot(events), timeline, read);
+  return h(FlowFocusContext.Provider, { value }, children);
+}
+const draw = (focus, el) => renderToStaticMarkup(h(Focus, focus, el));
+
+// ── The family ledgers: the event states the closed figure ──
+const COLL_CELL = [
+  {
+    kind: "ledger",
+    side: "collateral",
+    key: "collateral",
+    label: "Collateral",
+    changed: true,
+    value: { after: { text: "12.5 COLL" } },
+  },
+];
+const FAMILIES = {
+  liquity: [LiquityLedgerProvider, {}],
+  fluid: [FluidLedgerProvider, {}],
+  frankencoin: [FrankencoinLedgerProvider, {}],
+  fx: [FxLedgerProvider, {}],
+  llamalend: [LlamalendLedgerProvider, {}],
+  maple: [MapleLedgerProvider, { pool: "pool" }],
+  polaris: [PolarisLedgerProvider, { flowRow: true }],
+  pwn: [PwnLedgerProvider, { flowRow: true }],
+};
+const family = (name, focus, eventId = "e") => {
+  const [Provider, props] = FAMILIES[name];
+  return draw(
+    focus,
+    h(
+      MapleFlowsPoolContext.Provider,
+      { value: "pool" },
+      h(Provider, { ...props, eventId, eventTs: T0 }, h(EventCellGrid, { cells: COLL_CELL })),
+    ),
+  );
+};
+const families = Object.fromEntries(
+  Object.keys(FAMILIES).map((f) => [
+    f,
+    Object.fromEntries(["reading", "failed", "withheld", "done"].map((read) => [read, family(f, { read })])),
+  ]),
+);
+const opened = {
+  id: "open",
+  ts: T0,
+  block: 100,
+  tx: "0xopen",
+  kind: "owner",
+  collAfter: 10,
+  debtAfter: 5000,
+  collOp: 10,
+  debtOp: 5000,
+  upfrontFee: 0,
+  collFromRedist: 0,
+  debtFromRedist: 0,
+  surplus: 0,
+  price: 2000,
+};
+const liquityAnswered = family(
+  "liquity",
+  {
+    read: "done",
+    events: liquityFocusEvents([opened], "WETH", "BOLD"),
+    timeline: liquityFlowTimeline([opened], {
+      collSymbol: "WETH",
+      debtSymbol: "BOLD",
+      surplusClaimed: false,
+      now: NOW,
+      live: null,
+    }),
+  },
+  "open",
+);
+
+// ── The cToken account cells and their sheet ──
+const { CTokenLedgerContext, useCTokenLedgerCells } = await import("@/components/shared/ctoken-event-ledger");
+const { useCompoundV2Sheet } = await import("@/components/protocol/compound-v2/compound-v2-event-sheet");
+const { ctokenEventStates, ctokenFlowReplay, ctokenFlowTimeline, ctokenFocusEvents } = await import(
+  "@/lib/shared/ctoken-flows"
+);
+const sheetWord = (sheet) => (sheet === null ? "waiting" : sheet === undefined ? "cells" : "sheet");
+const drawCard = (focus, Card, wrap = (x) => x) => {
+  let sheet;
+  const html = draw(focus, wrap(h(Card, { onSheet: (s) => (sheet = sheetWord(s)) })));
+  return { html, sheet };
+};
+const mint = {
+  id: "mint",
+  ts: T0,
+  block: 100,
+  tx: "0xmint",
+  kind: "supply",
+  market: "dai",
+  symbol: "DAI",
+  underlying: null,
+  supplyBefore: 0,
+  supplyAfter: 1000,
+  debtBefore: null,
+  debtAfter: null,
+  exchangeRate: 0.02,
+  amount: 1000,
+  price: 1,
+};
+const cOpts = { vocab: { brand: "Compound", receipt: "cToken" }, now: NOW, live: null };
+const cReplay = ctokenFlowReplay([mint], cOpts);
+const cAnswered = {
+  read: "done",
+  timeline: ctokenFlowTimeline([mint], cOpts),
+  events: ctokenFocusEvents(cReplay),
+};
+const cStates = ctokenEventStates(cReplay, cOpts);
+const ctoken = (focus, states, eventId = "mint") =>
+  drawCard(
+    focus,
+    function Card({ onSheet }) {
+      onSheet(
+        useCompoundV2Sheet({
+          ctx: { eventType: "mint", market: "dai", marketSymbol: "DAI", side: "supply" },
+          eventId,
+          label: "Supply",
+        }),
+      );
+      const { cells, ledgers } = useCTokenLedgerCells(eventId, T0);
+      return ledgers.provider(h(EventCellGrid, { cells }));
+    },
+    (el) => h(CTokenLedgerContext.Provider, { value: { states, brand: "Compound" } }, el),
+  );
+
+// ── Compound V3: a borrow, which states the base and no collateral, and a
+// collateral supply, which states the asset it moved ──
+const { CompoundFlowReplayContext } = await import("@/components/protocol/compound/compound-ledger");
+const { useCompoundCells } = await import("@/components/protocol/compound/compound-event-detail");
+const { compoundFlowReplay, compoundFlowTimeline, compoundFocusEvents } = await import("@/lib/compound/flows");
+const cometRow = (x) => ({
+  tx: x.id,
+  baseAfter: 0,
+  baseInterest: 0,
+  units: { delta: BigInt(0), after: BigInt(0), interest: BigInt(0) },
+  baseUnsettled: false,
+  usdValue: null,
+  factors: null,
+  prices: { "0xcoll": 4000, "0xbase": 1 },
+  ...x,
+});
+const cometRows = [
+  cometRow({
+    id: "supply",
+    ts: T0 - 86_400,
+    block: 90,
+    kind: "supply_collateral",
+    isBase: false,
+    token: "0xcoll",
+    symbol: "wstETH",
+    delta: 2,
+    collAfter: 2,
+  }),
+  cometRow({
+    id: "borrow",
+    ts: T0,
+    block: 100,
+    kind: "withdraw",
+    isBase: true,
+    token: "0xbase",
+    symbol: "USDC",
+    delta: -1000,
+    baseAfter: -1000,
+    units: { delta: BigInt(-1_000_000_000), after: BigInt(-1_000_000_000), interest: BigInt(0) },
+  }),
+];
+const cometOpts = {
+  baseToken: "0xbase",
+  baseSymbol: "USDC",
+  baseDecimals: 6,
+  now: NOW,
+  live: null,
+  comet: "cUSDCv3",
+  quoteUnit: "USD",
+};
+const cometReplay = compoundFlowReplay(cometRows, cometOpts);
+const cometAnswered = {
+  read: "done",
+  timeline: compoundFlowTimeline(cometRows, cometOpts),
+  events: compoundFocusEvents(cometReplay),
+};
+const BORROW = {
+  eventType: "withdraw",
+  market: "usdc",
+  marketLabel: "cUSDCv3",
+  assetSymbol: "USDC",
+  isBase: true,
+  assetsDelta: "-1000",
+  baseAfter: "-1000",
+};
+const SUPPLY = {
+  eventType: "supply_collateral",
+  market: "usdc",
+  marketLabel: "cUSDCv3",
+  assetSymbol: "wstETH",
+  isBase: false,
+  assetsDelta: "2",
+  baseAfter: "0",
+  collateralAfter: "2",
+};
+const compound = (focus, replay, ctx = BORROW, eventId = "borrow") =>
+  drawCard(
+    focus,
+    function Card({ onSheet }) {
+      const { cells, ledgers, sheet } = useCompoundCells({
+        ctx,
+        blockNumber: 100,
+        timestamp: T0,
+        eventId,
+        label: "Event",
+      });
+      onSheet(sheet);
+      return ledgers.provider(h(EventCellGrid, { cells }));
+    },
+    (el) => h(CompoundFlowReplayContext.Provider, { value: replay }, el),
+  );
+
+process.stdout.write(
+  JSON.stringify({
+    families,
+    liquityAnswered,
+    ctoken: {
+      reading: ctoken({ read: "reading" }, null),
+      answered: ctoken(cAnswered, cStates),
+      failed: ctoken({ read: "failed" }, null),
+      withheld: ctoken({ read: "withheld" }, null),
+      missing: ctoken(cAnswered, cStates, "other"),
+    },
+    compound: {
+      reading: compound({ read: "reading" }, null),
+      answered: compound(cometAnswered, cometReplay),
+      failed: compound({ read: "failed" }, null),
+      supplyAnswered: compound(cometAnswered, cometReplay, SUPPLY, "supply"),
+      supplyFailed: compound({ read: "failed" }, null, SUPPLY, "supply"),
+    },
+  }),
+);

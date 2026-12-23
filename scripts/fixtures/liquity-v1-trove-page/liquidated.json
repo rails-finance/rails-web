@@ -1,0 +1,174 @@
+{
+  "wallet": "0x5a7e000000000000000000000000000000000003",
+  "summaries": [
+    {
+      "wallet": "0x5a7e000000000000000000000000000000000003",
+      "epoch": 2,
+      "status": "liquidated",
+      "collateral": 0,
+      "debt": 0,
+      "collateralRaw": "0",
+      "debtRaw": "0",
+      "peakCollateral": 60,
+      "peakDebt": 100000,
+      "lastActivityAt": 1621430174,
+      "lastBlockNumber": 12465033,
+      "lastTxHash": "0xcd1cbb5ff57a55e8cf0c9a0f3e06fb7430962da53221cc95a8d84b7974655633",
+      "txCount": 1,
+      "liquidationCount": 1,
+      "redemptionCount": 0,
+      "closedByRedemption": false
+    }
+  ],
+  "events": [
+    {
+      "id": "0x1df08f91dee4a5e9320ef6365c30b4b115397e5a7ff6ecfec0c42c9e5f126f0d-402",
+      "blockNumber": 12453158,
+      "timestamp": 1621270573,
+      "actionType": "openTrove",
+      "flows": [
+        {
+          "token": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "tokenSymbol": "ETH",
+          "tokenDecimals": 18,
+          "amount": "60000000000000000000",
+          "amountFormatted": 60,
+          "direction": "out"
+        },
+        {
+          "token": "0x5f98805a4e8be255a32880fdec7f6728c6568ba0",
+          "tokenSymbol": "LUSD",
+          "tokenDecimals": 18,
+          "amount": "100000000000000000000000",
+          "amountFormatted": 100000,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "openTrove",
+          "collDelta": "60",
+          "debtDelta": "100000",
+          "collAfter": "60",
+          "debtAfter": "100000",
+          "collBefore": "0",
+          "debtBefore": "0",
+          "isOpen": true,
+          "epoch": 2
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000003",
+      "txHash": "0x1df08f91dee4a5e9320ef6365c30b4b115397e5a7ff6ecfec0c42c9e5f126f0d",
+      "actionLabel": "Open Trove",
+      "etherscanUrl": "https://etherscan.io/tx/0x1df08f91dee4a5e9320ef6365c30b4b115397e5a7ff6ecfec0c42c9e5f126f0d#eventlog"
+    },
+    {
+      "id": "0xcd1cbb5ff57a55e8cf0c9a0f3e06fb7430962da53221cc95a8d84b7974655633-450",
+      "blockNumber": 12465033,
+      "timestamp": 1621430174,
+      "actionType": "liquidation",
+      "flows": [],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "liquidation",
+          "collDelta": "-60",
+          "debtDelta": "-100000",
+          "collAfter": "0",
+          "debtAfter": "0",
+          "collBefore": "60",
+          "debtBefore": "100000",
+          "isOpen": false,
+          "epoch": 2,
+          "priceAtBlock": {
+            "usd": 2090.79435153,
+            "source": "pricefeed-lastgoodprice"
+          }
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000003",
+      "txHash": "0xcd1cbb5ff57a55e8cf0c9a0f3e06fb7430962da53221cc95a8d84b7974655633",
+      "actionLabel": "Liquidated",
+      "etherscanUrl": "https://etherscan.io/tx/0xcd1cbb5ff57a55e8cf0c9a0f3e06fb7430962da53221cc95a8d84b7974655633#eventlog"
+    }
+  ],
+  "chain": {
+    "wallet": "0x5a7e000000000000000000000000000000000003",
+    "blockNumber": 12537033,
+    "troveStatus": "closedByLiquidation",
+    "coll": 0,
+    "debt": 0,
+    "recordedColl": 0,
+    "recordedDebt": 0,
+    "pendingEthReward": 0,
+    "pendingLusdReward": 0,
+    "price": 2090.79435153,
+    "priceStale": false,
+    "icr": null,
+    "mcr": 1.1,
+    "ccr": 1.5,
+    "tcr": 3.4,
+    "recoveryMode": false,
+    "borrowingRate": 0.005,
+    "redemptionRate": 0.005,
+    "trovesCount": 420,
+    "debtInFront": null,
+    "trovesAhead": null,
+    "queueDebtTotal": null,
+    "chainStale": false
+  },
+  "reads": {
+    "events": {
+      "0x1df08f91dee4a5e9320ef6365c30b4b115397e5a7ff6ecfec0c42c9e5f126f0d": {
+        "txHash": "0x1df08f91dee4a5e9320ef6365c30b4b115397e5a7ff6ecfec0c42c9e5f126f0d",
+        "blockNumber": 12453158,
+        "priceUsd": 3230.40268184,
+        "sender": "0x5a7e000000000000000000000000000000000003",
+        "borrowingFee": "661.72149608942416186",
+        "lusdMintedToOwner": "99138.27850391058",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "200",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": null
+      },
+      "0xcd1cbb5ff57a55e8cf0c9a0f3e06fb7430962da53221cc95a8d84b7974655633": {
+        "txHash": "0xcd1cbb5ff57a55e8cf0c9a0f3e06fb7430962da53221cc95a8d84b7974655633",
+        "blockNumber": 12465033,
+        "priceUsd": 2090.79435153,
+        "sender": "0x5a7e000000000000000000000000000000000003",
+        "borrowingFee": null,
+        "lusdMintedToOwner": "0",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "0",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": {
+          "trovesInTx": 1,
+          "share": "trove",
+          "recoveryMode": true,
+          "liquidator": "0x5a7e00000000000000000000000000000000beef",
+          "liquidatorLusd": "200",
+          "liquidatorEth": "0.3",
+          "stabilityPoolDebt": "100000",
+          "stabilityPoolEth": "55.3528074311676",
+          "redistributedDebt": "0",
+          "redistributedEth": "0",
+          "surplusEth": "4.347192568832404"
+        }
+      }
+    },
+    "surplus": {
+      "0xcd1cbb5ff57a55e8cf0c9a0f3e06fb7430962da53221cc95a8d84b7974655633": {
+        "blockNumber": 12472233,
+        "pool": "0x3d32e8b97ed5881324241cf03b2da5e2ebce5521",
+        "surplusRaw": "4347192569000000000",
+        "balanceRaw": "4347192569000000000",
+        "claimableRaw": "4347192569000000000",
+        "decimals": 18,
+        "claimed": null
+      }
+    }
+  }
+}

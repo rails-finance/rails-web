@@ -2589,8 +2589,8 @@ async function checkNoChanges(page, tag) {
 }
 
 /** Liquity V1 (ui-jobs 328 step 5): Liquity V2's view, the ETH price with the
- *  Trove's level at 110 %. On an open Trove today's level is the card's
- *  "Liquidates at"; on a liquidated life the level ends on the liquidation's
+ *  Trove's level at 110 %. On an open Trove today's level is the
+ *  overview's "Liquidates at"; on a liquidated life the level ends on the liquidation's
  *  day; every level day is debt × 1.1 ÷ coll of a row, so it lies under the
  *  price where the Trove stood above 110 %; the how-to-read names Recovery
  *  Mode as not drawn. */
@@ -2603,11 +2603,12 @@ async function checkV1Level(page, tag, pg) {
   await sl.focus();
   await page.keyboard.press("End");
   await page.waitForTimeout(250);
-  const end = await page.$eval("[data-price-heading]", (h) => {
-    const lv = h.querySelector("[data-liq-readout]");
+  check(`${tag}: End takes the cursor to the last day`, await atLastStop(page, sl));
+  const end = await page.$eval(PANE, (p) => {
+    const lv = p.querySelector("[data-pane-charts] [data-liq-readout]");
     return {
       line: lv ? Number(lv.getAttribute("data-liq-value")) : null,
-      asset: h.querySelector("[data-price-asset]")?.getAttribute("data-price-asset"),
+      asset: p.querySelector("[data-price-lines] [data-price-asset]")?.getAttribute("data-price-asset"),
     };
   });
   check(`${tag}: the price is ETH's`, end.asset === "ETH", end.asset);
@@ -2616,13 +2617,18 @@ async function checkV1Level(page, tag, pg) {
   );
   check(`${tag}: the level is drawn`, days.length > 0, `${days.length} days`);
   if (pg.v1 === "open") {
-    const card = await page.$eval('[data-panel-row="liquidates-at"] dd', (d) => d.textContent ?? "").catch(() => "");
-    const m = card.replace(/,/g, "").match(/\$(\d+(?:\.\d+)?)(K?)/);
-    const cardV = m ? Number(m[1]) * (m[2] ? 1000 : 1) : NaN;
+    const card = await page
+      .locator('[data-first-view-figure="Liquidates at"]')
+      .evaluateAll((els) => els[0]?.lastElementChild?.textContent ?? "");
+    const m = card.replace(/,/g, "").match(/\$(\d+(?:\.(\d+))?)(K?)/);
+    const k = m?.[3] ? 1000 : 1;
+    const cardV = m ? Number(m[1]) * k : NaN;
+    // Half the figure's last printed place.
+    const tol = m ? (0.5 * k) / 10 ** (m[2]?.length ?? 0) + 1e-9 : 0;
     check(
-      `${tag}: today's level is the card's "Liquidates at"`,
-      end.line != null && Math.abs(end.line - cardV) <= (m?.[2] ? 50 : 0.006),
-      `chart ${end.line}, card ${card}`,
+      `${tag}: today's level is the overview's "Liquidates at"`,
+      end.line != null && Math.abs(end.line - cardV) <= tol,
+      `chart ${end.line}, overview ${card}`,
     );
   } else {
     // The liquidation's day, from the listing's last activity of the life.
@@ -4566,12 +4572,14 @@ const paneRow = (page) =>
  *  the row below; a press on the chart moves the cursor, freezing nothing. */
 async function checkPaneSteps(page, tag, touch) {
   const settled = async () => {
-    // The list glides to the row: read once two reads agree.
+    // The list glides to the row, and a busy machine leaves gaps of over
+    // 200 ms between its frames: read once the page has stood still for 600 ms.
     let last = "";
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0, same = 0; i < 40 && same < 3; i++) {
       await page.waitForTimeout(200);
-      const now = JSON.stringify([await lwState(page), await paneRow(page)]);
-      if (now === last) break;
+      const y = await page.evaluate(() => Math.round(window.scrollY));
+      const now = JSON.stringify([await lwState(page), await paneRow(page), y]);
+      same = now === last ? same + 1 : 0;
       last = now;
     }
     return { ...(await lwState(page)), row: await paneRow(page), y: await page.evaluate(() => window.scrollY) };

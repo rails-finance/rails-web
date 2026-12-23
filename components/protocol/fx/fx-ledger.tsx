@@ -9,7 +9,7 @@
 // lib/shared/event-ledger.ts; the cells from components/shared/event-ledger.tsx.
 
 import { useMemo, type ReactNode } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
 import {
   DayCloseNote,
@@ -80,8 +80,9 @@ export function FxLedgerProvider({
   const cum = useEventCum(eventId);
   const cells = useFxLedgerCells();
   const has = !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
-  // The flows model has not landed: the cells stand as placeholder rows.
-  const pending = !!focus && !focus.model;
+  // The flows model is on its way: the cells stand as placeholder rows. Once
+  // the read ends without one, they draw without ledgers.
+  const pending = useFlowModelPending();
   const src: EventLedgerSource | null = useMemo(
     () =>
       pending
