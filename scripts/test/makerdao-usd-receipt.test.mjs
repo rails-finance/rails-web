@@ -214,6 +214,7 @@ test("the grab block's price is stated with par, its block named", () => {
 });
 
 const { liquidationPriceProv, borrowHeadroomProv } = await import(ROOT + "lib/makerdao/event-provenance.ts");
+const { makerVaultDebtUsd } = await import(ROOT + "lib/makerdao/usd-receipt.ts");
 
 test("liquidation price and room: a dripped debt names Jug.drip and the Dog's stored rate", () => {
   const live = liquidationPriceProv("9,900 DAI", "150%", "10 ETH", "$1,485", undefined, true);
@@ -233,6 +234,19 @@ test("liquidation price and room: a dripped debt names Jug.drip and the Dog's st
   assert.match(borrowHeadroomProv("150%", shown).summary, /Every input is a live chain read/);
   const ceilings = { ilk: "ETH-A", bound: "ratio", ratioRoom: "10,100 DAI" };
   const least = borrowHeadroomProv("150%", { ...shown, dripped: true, ceilings }).summary;
-  assert.match(least, /includes the stability fee since the last drip/);
+  assert.match(least, /The vault's debt includes the stability fee since the last drip/);
+  const system = { line: "1,000,000 DAI", debt: "900,000 DAI", room: "100,000 DAI" };
+  const bound = borrowHeadroomProv("150%", {
+    ...shown,
+    dripped: true,
+    ceilings: { ...ceilings, bound: "system", system },
+  });
+  assert.equal(
+    bound.inputs.find((x) => x.label === "Vat.debt").note,
+    "Vat.debt as stored: the fee since each ilk's last drip is not in it",
+  );
+  // The card's debt in dollars names the drip where the debt is dripped.
+  assert.match(JSON.stringify(makerVaultDebtUsd("DAI", 9900, true).prov), /the rate Jug\.drip would set at the block/);
+  assert.match(JSON.stringify(makerVaultDebtUsd("DAI", 9900).prov), /the Vat's own debt figure/);
   assert.doesNotMatch(least, /Every input is a live chain read/);
 });

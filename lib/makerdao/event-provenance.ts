@@ -584,7 +584,7 @@ export const borrowHeadroomProv = (
   const c = shown?.ceilings;
   // A dripped debt is Jug's rpow over chain reads: the receipt names it.
   const readsTail = shown?.dripped
-    ? "The debt includes the stability fee since the last drip, at the rate Jug.drip would set at the block."
+    ? "The vault's debt includes the stability fee since the last drip, at the rate Jug.drip would set at the block."
     : "Every input is a live chain read.";
   const ratioRows: ProvInput[] = shown
     ? [
@@ -718,7 +718,13 @@ export const borrowHeadroomProv = (
       ...(c.system
         ? ([
             { label: "Line", value: c.system.line, kind: "chain", pclass: "state", note: "Vat.Line" },
-            { label: "Vat.debt", value: c.system.debt, kind: "chain", pclass: "state", note: "Vat.debt" },
+            {
+              label: "Vat.debt",
+              value: c.system.debt,
+              kind: "chain",
+              pclass: "state",
+              note: "Vat.debt as stored: the fee since each ilk's last drip is not in it",
+            },
             ...(c.system.lift
               ? [
                   {

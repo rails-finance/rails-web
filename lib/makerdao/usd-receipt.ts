@@ -136,13 +136,16 @@ export function makerVaultCollateralUsd(v: {
   });
 }
 
-/** A vault card's debt in dollars, at the Vat's par. */
-export const makerVaultDebtUsd = (symbol: string, debt: number): MakerUsd =>
+/** A vault card's debt in dollars, at the Vat's par. `dripped`: the debt is at
+ *  the rate Jug.drip would set at the read block (lib/makerdao/drip.ts). */
+export const makerVaultDebtUsd = (symbol: string, debt: number, dripped = false): MakerUsd =>
   makerDebtUsd({
     what: `The vault's ${symbol} debt in USD`,
     symbol,
     debt,
-    amountNote: "the vault's normalized debt × the ilk's rate accumulator, the Vat's own debt figure",
+    amountNote: dripped
+      ? "art × the rate Jug.drip would set at the block, the Debt figure"
+      : "the vault's normalized debt × the ilk's rate accumulator, the Vat's own debt figure",
   });
 
 /** A minimum ratio as shown: the Spotter's mat as a percentage at its own

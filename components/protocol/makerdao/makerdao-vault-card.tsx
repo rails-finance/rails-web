@@ -252,7 +252,8 @@ export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVa
   const debtSym = ilkDebtSymbol(v.ilk);
   // The dollars each head draws: the shown products (ui-jobs 743).
   const collUsd = makerVaultCollateralUsd(v);
-  const debtUsd = v.debtDai != null && v.rate && v.debtDai >= 0 ? makerVaultDebtUsd(debtSym, v.debtDai) : null;
+  const debtUsd =
+    v.debtDai != null && v.rate && v.debtDai >= 0 ? makerVaultDebtUsd(debtSym, v.debtDai, v.drip != null) : null;
   const ratio = collUsd && debtUsd && debtUsd.usd > 0 ? (collUsd.usd / debtUsd.usd) * 100 : null;
   // A capped feed valued at its cap: the oracle reads above it.
   const capBinds = v.priceCap != null && v.priceCap.oracleUsd != null && v.priceCap.oracleUsd > v.priceCap.capUsd;
