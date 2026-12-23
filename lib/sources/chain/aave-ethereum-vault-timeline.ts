@@ -152,7 +152,6 @@ import { decodeAbiParameters, parseAbi, parseAbiItem, toEventSelector, type Publ
 import { chainLogsClient, isRateLimited, servingLogsRpcEnv } from "./rpc";
 import {
   ERC4626_TOPIC,
-  ZERO_ADDRESS as ZERO_ADDR,
   addressOfTopic as addrOf,
   assetLegClaimer,
   classifyTransfer,
@@ -1040,7 +1039,6 @@ async function buildRows(
   // One entry per DISTINCT block: measured on the fixtures that is very nearly
   // one per event, but a holder with two logs in one block must not be asked
   // the same question twice.
-  const cooldownTxs = new Set(cooldownLogs.map((l) => l.transactionHash));
   const rowBlocks = new Set<string>();
   for (const log of transfers) rowBlocks.add(BigInt(log.blockNumber).toString());
   for (const log of cooldownLogs) if (!hasTransferTx(transfers, log)) rowBlocks.add(BigInt(log.blockNumber).toString());

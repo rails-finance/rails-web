@@ -437,8 +437,6 @@ const SPARK_DOC_URLS = {
 // The event and position modals are content/moonwell/event-prose.yaml's; this
 // link serves the flows modal below (Z3, still TSX).
 
-const MOONWELL_DOC_URL = "https://docs.moonwell.fi";
-
 // ── Dolomite (Ethereum L1) — Event-card modals ───────────────────────────────
 //
 // A hard fork of dYdX Solo Margin: one core contract, markets keyed by
@@ -806,12 +804,6 @@ export function fxEventFallbackContent(): LearnMoreContent {
 
 // ── Morpho — the vault-exposure modal (the event and position modals are in
 // content/morpho/event-prose.yaml) ────────────────────────────────────────
-
-const MORPHO_DOC_URLS = {
-  OVERVIEW: "https://docs.morpho.org/",
-  MARKET: "https://docs.morpho.org/learn/concepts/market/",
-  VAULT: "https://docs.morpho.org/curate/concepts/roles/#morpho-vaults-v1-roles",
-} as const;
 
 // ── Fluid (Instadapp) ─────────────────────────────────────────────────────────
 // Vault positions as factory-minted NFTs, one vault per (collateral, debt)

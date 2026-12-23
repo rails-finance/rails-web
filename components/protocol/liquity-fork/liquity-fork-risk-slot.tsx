@@ -14,7 +14,7 @@ import { forkLiveVocab, FORK_DEBT_SYMBOL, forkReadBy } from "@/lib/shared/liquit
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { pct } from "@/components/shared/ratio-bar";
-import { formatExact, formatPrice } from "@/lib/utils/format";
+import { formatExact } from "@/lib/utils/format";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";

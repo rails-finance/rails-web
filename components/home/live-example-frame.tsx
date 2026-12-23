@@ -2,7 +2,7 @@
 
 import { onGlyphSettled } from "@/lib/home/glyph-gather";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { OraclePricesData } from "@/types/api/oracle";
 import { boldPriceReason, boldStripAsset, useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";

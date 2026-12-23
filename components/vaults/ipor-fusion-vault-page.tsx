@@ -76,7 +76,6 @@ export function IporFusionVaultPage({
   const v = iporFusionVaultPageSummary(data);
   const unit = y.asset.symbol;
   const ad = y.asset.decimals;
-  const asset = { symbol: unit, address: y.asset.address };
   const vaultName = y.name ?? y.censusName ?? shortAddress(y.address);
   const coords: IporFusionCoords = {
     chainId,

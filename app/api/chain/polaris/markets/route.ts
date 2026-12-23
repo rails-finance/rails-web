@@ -14,7 +14,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const data = await loadPolarisMarketsFromChain();
-    return NextResponse.json(data, { headers: { "Cache-Control": CHAIN_MARKET_CACHE_CONTROL } });
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": data.chainStale ? "no-store" : CHAIN_MARKET_CACHE_CONTROL },
+    });
   } catch (error) {
     console.error("Error loading Polaris markets from chain:", error);
     const message = publicErrorMessage(error, "Failed to load chain markets");

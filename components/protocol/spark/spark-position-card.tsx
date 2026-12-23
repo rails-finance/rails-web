@@ -31,7 +31,7 @@ import {
 } from "@/components/shared/position-card";
 import { formatDate, formatDateRange, formatDuration } from "@/lib/date";
 import { useMountedNow } from "@/hooks/useMountedNow";
-import { HeadingTip, TipLabel } from "@/components/shared/tip-label";
+import { HeadingTip } from "@/components/shared/tip-label";
 import type { SparkLife } from "@/lib/spark/lives";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";

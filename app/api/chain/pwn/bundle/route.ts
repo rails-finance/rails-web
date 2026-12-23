@@ -6,7 +6,9 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // Chain arm of the PWN bundle read — what the Token Bundler bundle used as a
 // loan's collateral wrapped, read at the loan's creation block (`?id=` +
 // `?block=`; the bundle is emptied when unwrapped after close, so the head
-// state of a closed loan's bundle is empty). Node runtime, no edge caching.
+// state of a closed loan's bundle is empty). Node runtime. What
+// a past block held does not change: an answer is kept a day at the edge, unless
+// an asset's name was not read.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +28,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: `not the PWN Token Bundler (${PWN_ADDRESSES.TOKEN_BUNDLER})` }, { status: 400 });
   try {
     const data = await loadPwnBundleContents(id, block);
-    return NextResponse.json(data);
+    const named = data.assets.every((a) => a.named);
+    return NextResponse.json(data, { headers: { "Cache-Control": named ? "public, s-maxage=86400" : "no-store" } });
   } catch (error) {
     console.error("Error loading PWN bundle contents from chain:", error);
     const message = publicErrorMessage(error, "Failed to load bundle contents");

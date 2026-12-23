@@ -68,6 +68,9 @@ export interface DolomiteFlowsInput {
   fetchAll: (() => Promise<{ events: BaseActivityEvent[]; missing: number }>) | null;
   /** The page's live read, where it landed. */
   chain: DolomiteChainResponse | null;
+  /** The Lifetime flows panel's charts are open: the health view's reads wait
+   *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
+  chartsShown?: boolean;
 }
 
 export interface DolomiteFlowsFacts {
@@ -249,6 +252,7 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
     events: healthEvents,
     liveHf: risk?.ratio != null && risk.ratio > 0 ? risk.ratio / risk.required : null,
     liveLine: risk?.required ?? null,
+    chartsShown: p.chartsShown,
   });
 
   // The core's risk setter logs, one read per page, for the markers.

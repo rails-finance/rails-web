@@ -35,7 +35,6 @@ import { POLARIS_BASE_PATH, POLARIS_LOANS_PATH, POLARIS_SP_PATH } from "@/lib/po
 import { bookCountProv, openBookProv } from "@/lib/polaris/book-provenance";
 import { POLARIS_MARKET_CONFIG, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
-import { explorerUrl } from "@/lib/shared/chains";
 import { POLARIS_CHAIN_ID, POLARIS_TESTNET_CLOSED } from "@/lib/polaris/asset-catalog";
 
 /** The deployment is closed (ui-jobs 621): a failed head read is expected,

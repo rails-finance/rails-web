@@ -41,7 +41,6 @@ export const MOONWELL_ETHEREUM_LANE: MoonwellLane = {
 
 const laneVia = (lane?: MoonwellLane): string => `GET ${(lane ?? MOONWELL_ETHEREUM_LANE).positionRoute}`;
 const comptrollerOf = (lane?: MoonwellLane) => (lane ?? MOONWELL_ETHEREUM_LANE).comptroller;
-const ORACLE = { name: "Moonwell Chainlink Oracle", address: MOONWELL_ADDRESSES.ORACLE };
 
 const mtokenContract = (marketLabel?: string, mtoken?: string) => ({
   name: marketLabel ? `mToken (${marketLabel})` : "mToken",

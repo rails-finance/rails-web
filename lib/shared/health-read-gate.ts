@@ -1,5 +1,5 @@
-// When a page's health view starts its block reads (hooks/useAaveFamilyHealth.ts,
-// hooks/useFlowsHealth.ts). The health line is drawn only on the Lifetime flows
+// When a page's health view starts its block reads (hooks/useFlowsHealth.ts,
+// hooks/useLlamalendFlows.ts). The health line is drawn only on the Lifetime flows
 // panel's price chart, so a page that defers asks for nothing until that chart
 // can be seen:
 // - the reader opened the charts (components/shared/lifetime-flows-panel.tsx

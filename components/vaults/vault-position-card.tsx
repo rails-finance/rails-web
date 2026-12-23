@@ -111,7 +111,6 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
   const chainId = chainOf(row);
   const shareDecimals = row.shareDecimals ?? 18;
   const shareSymbol = row.symbol ?? shortAddress(row.vault);
-  const assetSymbol = row.asset?.symbol ?? "the vault's asset";
   const fraction = lane === "census" ? censusFraction(row) : vaultPositionFraction(row);
   const dust = lane === "census" ? fraction != null && fraction > 0 && fraction < 0.000001 : vaultPositionIsDust(row);
 
