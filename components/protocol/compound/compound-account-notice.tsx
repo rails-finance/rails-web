@@ -6,10 +6,10 @@
 // asset with no borrow factor or no price. The words are
 // content/compound/event-prose.yaml's `position_words`.
 
-import { Fragment, type ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
+import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { cardSideReceipts, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
+import { CompoundNoticeBody, type CompoundSentence } from "@/components/protocol/compound/compound-notice-body";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import { COMPOUND_WORDS } from "@/lib/compound/event-templates";
 import { positionNodes } from "@/lib/compound/position-nodes";
@@ -18,12 +18,6 @@ import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 export const joinCompoundSymbols = (syms: string[]): string =>
   syms.length <= 1 ? (syms[0] ?? "") : `${syms.slice(0, -1).join(", ")} ${COMPOUND_WORDS.and} ${syms[syms.length - 1]}`;
-
-/** A sentence with the key a list draws it by. */
-export interface CompoundSentence {
-  id: string;
-  node: ReactNode;
-}
 
 /** The sentences on a borrower at or past a limit, in order: past the
  *  liquidation point, that anyone may call absorb, what it takes (the penalty
@@ -112,32 +106,5 @@ export function CompoundAccountNotice({ view, live }: { view: CompoundPositionVi
           : positionNodes("no_price_many", { syms: joinCompoundSymbols(unpriced) }),
     });
   const caution = chain?.isLiquidatable ? past : [];
-  if (caution.length === 0 && lines.length === 0) return null;
-  return (
-    <div className="space-y-3">
-      {caution.length > 0 && (
-        <div
-          className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
-          data-compound-past-line=""
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div className="min-w-0 flex-1 space-y-1 text-sm leading-relaxed">
-            {caution.map((s) => (
-              <p key={s.id}>{s.node}</p>
-            ))}
-          </div>
-        </div>
-      )}
-      {lines.length > 0 && (
-        <p className="text-sm text-rb-500" data-compound-account-notice="">
-          {lines.map((s, i) => (
-            <Fragment key={s.id}>
-              {i > 0 && " "}
-              <span data-compound-notice={s.id}>{s.node}</span>
-            </Fragment>
-          ))}
-        </p>
-      )}
-    </div>
-  );
+  return <CompoundNoticeBody caution={caution} lines={lines} />;
 }

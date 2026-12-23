@@ -45,7 +45,7 @@
 //     on the close day, and the price line draws no day after it (ruling 14);
 //   - at 390 a tap on a row selects it, raises the pane's sheet and moves the
 //     cursor to the event's day; Escape on the how-to-read leaves the sheet up.
-// On a Compound V2 account, whose rows keep a ⋮: at 390 it holds "View on chart",
+// On a Moonwell account, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
 // the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
 // on Liquity V2.
@@ -396,6 +396,8 @@ const PAGES = [
     id: "moonwell 0x33a7",
     noChanges: true,
     path: "/ethereum/moonwell/0x33a7ec1055edd4cc35ef289156c7a7a078043474",
+    // Its rows hold "View on chart" in their ⋮.
+    phoneMenu: true,
     lwOnly: true,
     health: true,
     timeline: "/api/moonwell/timeline?wallet=0x33a7ec1055edd4cc35ef289156c7a7a078043474&limit=1000",
@@ -496,8 +498,7 @@ const PAGES = [
     id: "compound-v2 0x6217",
     changes: { day: 19430, name: "WBTC collateral factor", from: "70 %", to: "60 %", block: 16826903 },
     path: "/ethereum/compound-v2/0x6217c008da6ea46b6db500695287d77d03f79a42",
-    // Its rows hold "View on chart" in their ⋮.
-    phoneMenu: true,
+    lineShare: true,
     lwOnly: true,
     health: true,
     timeline: "/api/compound-v2/timeline?wallet=0x6217c008da6ea46b6db500695287d77d03f79a42&limit=1000",
@@ -511,6 +512,7 @@ const PAGES = [
     id: "compound-v2 0xb074",
     changes: { day: 19948, name: "USDC collateral factor", from: "85.50 %", to: "84.50 %", block: 20519734 },
     path: "/ethereum/compound-v2/0xb07421eecdb730794b3a7e76e54e7683c3687d8b",
+    lineShare: true,
     lwOnly: true,
     health: true,
     timeline: "/api/compound-v2/timeline?wallet=0xb07421eecdb730794b3a7e76e54e7683c3687d8b&limit=1000",
@@ -1521,8 +1523,8 @@ async function checkHealth(page, tag, pg, listedAll) {
     )
     .catch(() => "");
   const card = cardText.match(/\d+\.\d+/g)?.pop() ?? null;
-  // An overview that states the line's share (`inverse`) has no health factor.
-  if (pane && !pg.endsClosed && !hv.inverse)
+  // An overview that states the line's share (`inverse`, `lineShare`) has no health factor.
+  if (pane && !pg.endsClosed && !hv.inverse && !pg.lineShare)
     check(`${tag}: the overview states the health factor`, card != null, cardText || "none");
   // The chart prints four places under 1.1; a card that prints two (Moonwell)
   // agrees at its places.
