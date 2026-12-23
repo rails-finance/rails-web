@@ -42,7 +42,8 @@ same change.
   `check:routes`, `check:locale`, `check:dead` and the rest).
 - `pnpm format` — Prettier.
 - `npm test` — the unit tests in `scripts/test/*.test.mjs` (`node:test`, type stripping; a
-  tested module imports nothing through `@/`).
+  tested module imports nothing through `@/`), plus the
+  verifiers that need no server, browser or network (`scripts/verify/lib/in-npm-test.mjs`).
 - `npm run verify:preflight` — **run this before any browser verifier.** A serving
   port is not a working server: a corrupted `.next` answers every route with a 500
   whose stack trace points into a real module, and the suite behind it then reports

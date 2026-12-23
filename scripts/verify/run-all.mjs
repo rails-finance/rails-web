@@ -70,6 +70,7 @@
 // a run's failures start moving around between runs.
 
 import { spawn } from "node:child_process";
+import { IN_NPM_TEST, SUITE_TOO } from "./lib/in-npm-test.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -334,11 +335,6 @@ const SKIPS = {
   "rpc-counting-proxy.mjs":
     "not a verifier — the record-and-replay RPC proxy this runner starts for the " +
     "server it starts (RPC_PROXY=0 runs without it).",
-  "verify-dolomite-frontend.mjs":
-    "needs its own backend: api/src/routes/dolomite.ts run locally over the seeded " +
-    "dolomite_scratch DB pinned at block 25543616 (rails-server-onboarding). Its " +
-    "listing/detail assertions read that pinned index, so a plain dev server " +
-    "cannot answer them.",
   "verify-ctrl-waking.mjs":
     "needs a production build (next build && next start): under next dev the bundle is unminified and " +
     "compiled on demand, so B and D read red on main and preview alike. Run it by hand against a local " +
@@ -359,8 +355,8 @@ const SKIPS = {
 
 // The verifiers whose every page or read is on one chain. While a chain is in PAUSED_CHAINS
 // (lib/shared/chains.ts) its pages serve the paused page, so these are skipped with that reason
-// and come back when the chain does. A verifier mixing chains drops its paused fixtures; an
-// offline test, which makes no read, never skips for a pause.
+// and come back when the chain does. A verifier mixing chains drops its paused fixtures, and an
+// offline one, which opens no page and reads no chain, never skips for a pause.
 const BASE_CHAIN = 8453;
 const CHAIN_OF = {
   "verify-at-block-prices-aave-base.mjs": BASE_CHAIN,
@@ -378,6 +374,7 @@ const CHAIN_OF = {
   "verify-morpho-base-wallet-vault-note.mjs": BASE_CHAIN,
   "verify-pinned-beyond-cap.mjs": BASE_CHAIN,
   "verify-timeline-head-and-cut.mjs": BASE_CHAIN,
+  "verify-timeline-fill-well.mjs": BASE_CHAIN,
   // api or chain reads only, every one on Base
   "verify-aave-family-base-heavy-timeline.mjs": BASE_CHAIN,
   "verify-compound-v3-base-heavy-timeline.mjs": BASE_CHAIN,
@@ -388,6 +385,10 @@ const CHAIN_OF = {
 };
 for (const [file, chain] of Object.entries(CHAIN_OF))
   if (!shownChain(chain) && !SKIPS[file]) SKIPS[file] = pausedReason(`every page and read is on chain ${chain}`);
+
+// The checks with no server, browser or network run on every change (lib/in-npm-test.mjs).
+for (const file of IN_NPM_TEST)
+  if (!SUITE_TOO.includes(file)) SKIPS[file] = "runs in `npm test` (scripts/test/replays.test.mjs)";
 
 // What a finished child's exit code and output say about it: the verdict
 // vocabulary, the crash tells and the order they are read in are in
@@ -795,7 +796,7 @@ function runOne(job) {
     // script, so `FIXTURES=` on event-share or wallet-links ran the whole
     // family list and timed out at the cap with no verdict.
     //
-    // ⚠️ DO NOT PICK A CHEAP SCRIPT BY ITS LINE COUNT. Measured 2026-09-12: `verify-stage-rail-dots.mjs` (66 lines) runs in 2.4s, and
+    // ⚠️ DO NOT PICK A CHEAP SCRIPT BY ITS LINE COUNT. Measured 2026-09-12: a 66-line script ran in 2.4s, and
     // `verify-unscoped-prov.mjs` — FOUR LINES SHORTER — takes 125.7s, because a
     // short file can hold a loop over twenty routes. What a verifier costs is
     // how many pages it opens, and the only way to know is the seconds column
