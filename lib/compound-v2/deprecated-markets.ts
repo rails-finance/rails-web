@@ -56,3 +56,6 @@ export const DEPRECATED_CONDITIONS = "collateral factor 0, borrowing paused, res
 /** What it means for a borrower, said once wherever a deprecated market appears. */
 export const DEPRECATED_CONSEQUENCE =
   "anyone may repay a borrow in it in full and seize collateral for it, however healthy the account is";
+
+/** Both, as the tip on a deprecated market's name. */
+export const DEPRECATED_TIP = `A deprecated market has ${DEPRECATED_CONDITIONS}: ${DEPRECATED_CONSEQUENCE}.`;
