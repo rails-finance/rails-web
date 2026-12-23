@@ -114,6 +114,10 @@ export interface LlamalendPositionSummary {
    *  didn't land — unknown, not 0. */
   converted: number | null;
   convertedRaw: string | null;
+  /** On a stored-values row: what the AMM had converted at the loan's last
+   *  event (borrowed-token units), where the event states an amount above 0.
+   *  V2 markets' events state it, V1's never do. */
+  convertedAtEvent?: number;
   /** converted > 0 on a live loan; null when unknown. */
   inSoftLiq: boolean | null;
   /** Controller.health(user, true) at head as a fraction, raw 1e18 beside it;
@@ -162,7 +166,7 @@ export interface RawLlamalendPositionRow {
   /** ⚠️ null = the chain did not state it (2^256−1 sentinel, NULLed
    *  backend-side) — never zero. */
   collateralRaw: string | null;
-  /** V2 only. */
+  /** The converted amount at the last event. V2 only. */
   borrowedRaw: string | null;
   debtRaw: string;
   /** null on closed positions by design (ticks go stale there). */
@@ -306,6 +310,8 @@ export async function buildLlamalendPositionRows(
     const debt = scaleRaw(debtRaw, borrowedDecimals);
     const converted = convertedRaw != null ? scaleRaw(convertedRaw, borrowedDecimals) : null;
 
+    const eventConverted = stored ? (bigintOf(r.borrowedRaw) ?? ZERO) : ZERO;
+
     const priceOracle = state.get(controller)?.priceOracle ?? null;
 
     return {
@@ -332,6 +338,7 @@ export async function buildLlamalendPositionRows(
       ...(live != null && status === "open" && live[2] === ZERO ? { liveDebtZero: true as const } : {}),
       converted,
       convertedRaw: convertedRaw != null ? convertedRaw.toString() : null,
+      ...(eventConverted > ZERO ? { convertedAtEvent: scaleRaw(eventConverted, borrowedDecimals) } : {}),
       inSoftLiq: converted != null ? converted > 0 && debt > 0 : null,
       healthFull: healthRaw != null ? Number(healthRaw) / 1e18 : null,
       healthFullRaw: healthRaw != null ? healthRaw.toString() : null,

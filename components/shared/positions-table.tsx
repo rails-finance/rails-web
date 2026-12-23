@@ -64,7 +64,7 @@ export interface PositionsTableSide<T> {
   value: Feature<{
     of: (row: T) => number | null | undefined;
     title: string | ((row: T) => string);
-    missing: string;
+    missing: string | ((row: T) => string);
   }>;
   /** What an ended position held at its height, under the side's peak name. */
   peak: Feature<{ label: string; held: (row: T) => HeldAsset[] }>;
@@ -178,11 +178,12 @@ function SideCells<T>({
 
   let value: ReactNode = null;
   const usdTitle = typeof valued?.title === "function" ? valued.title(row) : valued?.title;
+  const missing = typeof valued?.missing === "function" ? valued.missing(row) : valued?.missing;
   if (ended) value = <span title="The highest balance this position recorded in each asset.">{label}</span>;
   else if (valued)
     value = (
       <span
-        title={usd === undefined ? "Not loaded." : usd === null ? valued.missing : usdTitle}
+        title={usd === undefined ? "Not loaded." : usd === null ? missing : usdTitle}
         data-stored-usd={usd ?? "none"}
       >
         {usdText(usd)}

@@ -1,6 +1,7 @@
 // What LlamaLend hands the shared positions table. A row is one loan in one
-// market, its amounts as its last event stated them. The collateral converted
-// so far is in no event, so soft-liquidation shows on the position page.
+// market, its amounts as its last event stated them. A V2 market's events state
+// the collateral the AMM had converted by then, a V1 market's do not, and none
+// state what it converted since, which shows on the position page.
 
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import type { PositionsTableParts } from "@/components/shared/positions-table";
@@ -8,6 +9,8 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS, storedValue } from "@/lib/shared/positions-table-words";
 
 const AT_LAST_EVENT = "As of the loan's last event.";
+const COLLATERAL_NOTE = `${AT_LAST_EVENT} Collateral the AMM has converted since then shows on the loan's page.`;
+const STORED_COLLATERAL = storedValue("supplyUsd");
 const NO_PEAK = { none: "The listing's route returns no peaks.", standard: "S3" } as const;
 
 export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSummary> = {
@@ -20,11 +23,23 @@ export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSum
       word: "collateral",
       empty: "No collateral",
       // Null is a balance the event did not state, drawn "— wstETH".
-      held: (r) =>
-        r.collateral === 0
+      held: (r) => [
+        ...(r.collateral === 0
           ? []
-          : [{ symbol: r.collateralSymbol, address: null, amount: r.collateral, note: AT_LAST_EVENT }],
-      value: storedValue("supplyUsd"),
+          : [{ symbol: r.collateralSymbol, address: null, amount: r.collateral, note: COLLATERAL_NOTE }]),
+        ...(r.convertedAtEvent != null
+          ? [{ symbol: r.borrowedSymbol, address: null, amount: r.convertedAtEvent, note: COLLATERAL_NOTE }]
+          : []),
+      ],
+      // The stored value prices the unconverted part alone.
+      value: {
+        ...STORED_COLLATERAL,
+        of: (r) => (r.convertedAtEvent != null ? null : STORED_COLLATERAL.of(r)),
+        missing: (r) =>
+          r.convertedAtEvent != null
+            ? "No dollar value while part of the collateral is converted."
+            : STORED_COLLATERAL.missing,
+      },
       peak: NO_PEAK,
     },
     {
