@@ -8,8 +8,9 @@
 //
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V2 and Aave V3, whose rows
-//      have no menu, the pane's foot, "Open event page" for the row selected); the
+//      menu's "Copy link to event page"; on Liquity V2, Ebisu, Asymmetry and
+//      Aave V3, whose rows have no menu, the pane's foot, "Open event page" for
+//      the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
@@ -21,8 +22,9 @@
 //      `cache-control` containing `immutable`. The same route with a
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
-//      its detail open, and `at` gone from `location.search`. On Liquity V2 and
-//      Aave V3 the row is the one selected and its explanation stands in the pane.
+//      its detail open, and `at` gone from `location.search`. On Liquity V2,
+//      Ebisu, Asymmetry and Aave V3 the row is the one selected and its
+//      explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
 //   6. Check 2 still holds at 390px width.
@@ -603,6 +605,7 @@ const SHEET_SUBJECTS = {
       event: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
       second: "0x56f402df843e775def041e3096fbef00dcebc3873d309b8d52629b204f7f0c32-2",
       notes: ["escrow"],
+      pane: true,
     },
   ],
   basedollar: [
@@ -2304,11 +2307,14 @@ await verifySheet("aave-v4");
 await verifyFamily("ebisu", {
   listingPath: "/ethereum/ebisu",
   rowHrefRe: /^\/ethereum\/ebisu\/[^/]+\/[^/]+$/,
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifySheet("ebisu");
 await verifyFamily("asymmetry", {
   listingPath: "/ethereum/asymmetry",
   rowHrefRe: /^\/ethereum\/asymmetry\/[^/]+\/[^/]+$/,
+  linkFrom: "pane",
 });
 await verifyFamily("basedollar", {
   listingPath: "/base/basedollar",

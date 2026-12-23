@@ -25,6 +25,12 @@ test("groupDigits: the integer part only", () => {
   assert.equal(groupDigits("999"), "999");
 });
 
+test("groupDigits: a symbol's digits stay as they are", () => {
+  assert.equal(groupDigits("120000 PT-sUSDE-27NOV2025"), "120,000 PT-sUSDE-27NOV2025");
+  assert.equal(groupDigits("1234.5 PT-eUSDE-29MAY2025"), "1,234.5 PT-eUSDE-29MAY2025");
+  assert.equal(groupDigits("−4500 DAI"), "−4,500 DAI");
+});
+
 import { widenPair } from "../../lib/utils/format.ts";
 
 test("widenPair: a before/after pair that prints alike widens to the decimals that differ", () => {

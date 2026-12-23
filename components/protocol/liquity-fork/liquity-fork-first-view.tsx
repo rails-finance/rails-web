@@ -55,9 +55,6 @@ export interface LiquityForkFirstViewProps {
   flowEvents: readonly LiquityFlowEvent[] | null;
 }
 
-// A fork event states its rate as a fraction.
-const RATE_PCT = { ratePct: (r: number) => r * 100 };
-
 export function LiquityForkFirstView({
   protocol,
   v,
@@ -85,7 +82,7 @@ export function LiquityForkFirstView({
   const price = lv ? lv.priceUsd : (v.priceUsd ?? null);
   const collUsd = price != null ? coll * price : lv ? null : (v.collateralUsd ?? null);
   const mcrPct = branch.mcrPct;
-  const life = useMemo(() => (flowEvents ? familyLife(flowEvents, RATE_PCT) : null), [flowEvents]);
+  const life = useMemo(() => (flowEvents ? familyLife(flowEvents) : null), [flowEvents]);
   return (
     <LiquityFamilyFirstView
       card={card}

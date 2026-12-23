@@ -45,9 +45,10 @@
 //     on the close day, and the price line draws no day after it (ruling 14);
 //   - at 390 a tap on a row selects it, raises the pane's sheet and moves the
 //     cursor to the event's day; Escape on the how-to-read leaves the sheet up.
-// On an Ebisu Trove, whose rows keep a ⋮: at 390 it holds "View on chart",
+// On a Compound V3 account, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
-// the panel into view.
+// the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
+// on Liquity V2.
 //
 // The chart engine (ui-jobs 328 step 4c): the Liquity and Aave families draw
 // on Lightweight Charts, one canvas for the value line and the price chart, one
@@ -105,8 +106,8 @@
 // of the sUSDS price, today the card's, no level, the how-to-read naming chi.
 // The forks and Polaris (step 6, `level`, `checkLevelView`): Ebisu WBTC 3876
 // (liquidated) and weETH 1065 (closed), whose level steps by the two minimums'
-// ratio on 4 Jan 2026, Ebisu stcUSD 6774 (open on a shut-down branch: the card
-// states no "Liquidates at" and the level ends on the shutdown's day, ui-jobs 612) and Basedollar cbETH 6846 (open:
+// ratio on 4 Jan 2026, Ebisu stcUSD 6774 (open on a shut-down branch: the
+// overview states no "Liquidation price" and the level ends on the shutdown's day, ui-jobs 612) and Basedollar cbETH 6846 (open:
 // today's level the card's "Liquidates at"), Asymmetry ysyBOLD 4577, scrvUSD 2145
 // and Basedollar wstETH 1150 (closed: the level ends that day), Polaris USDp
 // 2420 and GOLDp 18 (open: today's level the card's price × 115 % ÷ its ratio),
@@ -433,6 +434,8 @@ const PAGES = [
     id: "compound-v3 usdc 0x8279",
     noChanges: true,
     path: "/ethereum/compound-v3/usdc/0x8279b19fbd91a651d811d233c2de8562d6ed30a7",
+    // Its rows hold "View on chart" in their ⋮.
+    phoneMenu: true,
     lwOnly: true,
     health: true,
     healthView: COMET_HEALTH,
@@ -908,8 +911,6 @@ const PAGES = [
     ...forkPace("ebisu", "stcUSD", "ebUSD", "today"),
     path: "/ethereum/ebisu/stcusd/6774201543947923016744174294482881587816035374101342731108014726689376691497",
     lwOnly: true,
-    // Its rows hold "View on chart" in their ⋮.
-    phoneMenu: true,
     level: {
       asset: "stcUSD",
       card: "liquidates-at",
@@ -2641,15 +2642,29 @@ async function checkV1Level(page, tag, pg) {
   );
 }
 
+/** Beside a pane a key scrolls the list and the cursor follows it: wait for
+ *  the last stop. */
+async function atLastStop(page, sl) {
+  for (let i = 0; i < 40; i++) {
+    const [now, max] = await sl.evaluate((el) => [el.getAttribute("aria-valuenow"), el.getAttribute("aria-valuemax")]);
+    if (now != null && now === max) return true;
+    await page.waitForTimeout(100);
+  }
+  return false;
+}
+
 /** The forks and Polaris (ui-jobs 328 step 6): the collateral's price with
  *  the level debt × the minimum ÷ collateral. It opens on the collateral; on
  *  an open position today's level is the card's "Liquidates at" (a fork) or
  *  the card's price × 115 % ÷ its ratio (Polaris, whose card states no
  *  level); on a closed or liquidated one the level ends on that day; where
  *  Ebisu's minimum moved, the level steps by the two minimums' ratio on that
- *  day; the how-to-read names the minimum and what is not drawn. */
+ *  day; the how-to-read names the minimum and what is not drawn. Beside a
+ *  pane the figures are labels on the chart's scale, the line over the chart
+ *  names the asset, and the overview states the card's figures. */
 async function checkLevelView(page, tag, pg) {
   const want = pg.level;
+  const pane = await inPane(page);
   const toggle = page.locator("[data-flow-level-toggle]");
   if (!check(`${tag}: the ${want.asset} price draws the level`, (await toggle.count()) === 1)) return;
   if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
@@ -2658,14 +2673,17 @@ async function checkLevelView(page, tag, pg) {
   await sl.focus();
   await page.keyboard.press("End");
   await page.waitForTimeout(250);
-  const end = await page.$eval("[data-price-heading]", (h) => {
-    const lv = h.querySelector("[data-liq-readout]");
+  if (pane) check(`${tag}: End takes the cursor to the last day`, await atLastStop(page, sl));
+  const end = await page.evaluate((pane) => {
+    const chart = document.querySelector(pane ? "[data-event-pane] [data-pane-charts]" : "[data-price-heading]");
+    const named = pane ? document.querySelector("[data-event-pane] [data-price-lines]") : chart;
+    const lv = chart?.querySelector("[data-liq-readout]");
     return {
       line: lv ? Number(lv.getAttribute("data-liq-value")) : null,
-      price: Number((h.querySelector("[data-price-readout]")?.textContent ?? "").replace(/[^\d.]/g, "")),
-      asset: h.querySelector("[data-price-asset]")?.getAttribute("data-price-asset"),
+      price: Number((chart?.querySelector("[data-price-readout]")?.textContent ?? "").replace(/[^\d.]/g, "")),
+      asset: named?.querySelector("[data-price-asset]")?.getAttribute("data-price-asset"),
     };
-  });
+  }, pane);
   check(`${tag}: it opens on the ${want.asset} price`, end.asset === want.asset, end.asset);
   const pts = await page.$$eval("[data-liq-level]", (ls) =>
     ls.flatMap((l) => {
@@ -2680,13 +2698,27 @@ async function checkLevelView(page, tag, pg) {
   if (pts.length === 0) return;
   const days = pts.map((p) => p[0]);
   // A Trove on a shut-down branch (ui-jobs 612: Ebisu since 20 Aug 2026) is
-  // open with no liquidation to state: its card draws no "Liquidates at".
-  const shutDown = await page
-    .$eval("[data-card-status]", (e) => e.getAttribute("data-card-status") === "shut down")
-    .catch(() => false);
+  // open with no liquidation to state: its card draws no "Liquidates at", and
+  // beside a pane the overview draws a dash under a notice of the shutdown.
+  const shutDown = pane
+    ? /shut it down/.test((await page.locator("[data-trove-position-notice]").allTextContents()).join(" "))
+    : await page
+        .$eval("[data-card-status]", (e) => e.getAttribute("data-card-status") === "shut down")
+        .catch(() => false);
+  const overview = await page
+    .locator(':is([data-first-view-figure="Liquidation price"], [data-first-view-figure="Liquidates at"])')
+    .evaluateAll((els) => els.map((el) => el.lastElementChild?.textContent?.trim() ?? ""));
   if (want.card === "liquidates-at" && shutDown) {
-    const rows = await page.$$('[data-panel-row="liquidates-at"]');
-    check(`${tag}: a shut-down branch's card states no "Liquidates at"`, rows.length === 0, `${rows.length} rows`);
+    if (pane)
+      check(
+        `${tag}: a shut-down branch's overview states no liquidation price`,
+        overview.length === 1 && overview[0] === "—",
+        JSON.stringify(overview),
+      );
+    else {
+      const rows = await page.$$('[data-panel-row="liquidates-at"]');
+      check(`${tag}: a shut-down branch's card states no "Liquidates at"`, rows.length === 0, `${rows.length} rows`);
+    }
     // The level stops at the branch's shutdown: nothing is drawn after it.
     check(
       `${tag}: the level ends on the shutdown's day`,
@@ -2694,7 +2726,9 @@ async function checkLevelView(page, tag, pg) {
       `last ${Math.max(...days)}, want ${want.shutdownDay}`,
     );
   } else if (want.card === "liquidates-at") {
-    const card = await page.$eval('[data-panel-row="liquidates-at"] dd', (d) => d.textContent ?? "").catch(() => "");
+    const card = pane
+      ? (overview[0] ?? "")
+      : await page.$eval('[data-panel-row="liquidates-at"] dd', (d) => d.textContent ?? "").catch(() => "");
     const m = card.replace(/,/g, "").match(/\$(\d+(?:\.(\d+))?)(K?)/);
     const k = m?.[3] ? 1000 : 1;
     const cardV = m ? Number(m[1]) * k : NaN;
@@ -3427,14 +3461,14 @@ async function troveRows(path) {
 }
 
 /** A fork Trove's rows (/api/<fork>/<branch>/<id>/timeline, the whole
- *  history in one answer): the day and whether it is a redemption, for the
- *  protocol activity check. */
+ *  history in one answer): its id, its day and whether it is a redemption, for
+ *  the protocol activity and phone row checks. */
 async function forkRows(path, fork) {
   const parts = path.split("/");
   const [ct, id] = parts.slice(-2);
   const body = await hostFetch(`${BASE}/api/${fork}/${ct}/${id}/timeline`).then((r) => r.json());
   return (body.events ?? [])
-    .map((e) => ({ ts: e.timestamp, redemption: e.actionType === "redeemCollateral" }))
+    .map((e) => ({ id: e.id, ts: e.timestamp, redemption: e.actionType === "redeemCollateral" }))
     .sort((a, b) => a.ts - b.ts);
 }
 
@@ -4033,7 +4067,9 @@ async function checkPhoneRowOnChart(page, tag, rows) {
     await handle.first().tap();
     await page.waitForTimeout(600);
   }
-  const row = page.locator("[data-event-id] [data-spine-toggle]:visible").nth(3);
+  // The fourth row, or the last of a shorter list.
+  const taps = page.locator("[data-event-id] [data-spine-toggle]:visible");
+  const row = taps.nth(Math.max(0, Math.min(3, (await taps.count()) - 1)));
   if (!check(`${tag}: 390, an event row to tap`, (await row.count()) > 0)) return;
   await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.waitForTimeout(300);
@@ -4355,6 +4391,17 @@ async function checkLwWheel(page, tag) {
   const place = async () => {
     await box.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 160));
     await page.waitForTimeout(300);
+    // Beside a pane the docked strip covers the chart's top at the foot of a
+    // short list: back up until the point the pointer takes is the chart's.
+    for (let i = 0; i < 8; i++) {
+      const clear = await box.evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.x + b.width * 0.5, b.y + Math.min(40, b.height / 3)));
+      });
+      if (clear) break;
+      await page.evaluate(() => window.scrollBy(0, -80));
+      await page.waitForTimeout(150);
+    }
   };
   await place();
   const over = async () => {
@@ -4817,6 +4864,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         const fr = await forkRows(pg.path, pg.paceFork);
         if (check(`${tag} activity: the Trove's rows read`, fr.length > 0, `${fr.length}`))
           await checkPace(page, tag, pg, fr, width);
+        if (width < 640 && (await inPane(page))) await checkPhoneRowOnChart(page, tag, fr);
       }
       check(`${tag}: console clean`, errors.length === 0, errors.slice(0, 3).join(" | "));
       await ctx.close();

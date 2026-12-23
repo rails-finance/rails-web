@@ -42,7 +42,7 @@ export const MAKER_FIRST_VIEW = {
   penalty: "Liquidation penalty",
   penaltyTip: "What the auctions had to raise on top of the debt cleared.",
   shortfall: "Auction shortfall",
-  shortfallTip: "What the auctions failed to raise of the debt and the penalty. The protocol absorbed it.",
+  shortfallTip: "What the auctions failed to raise of the debt and the penalty.",
   returned: "Collateral returned",
   returnedTip: "The collateral left once the auctions had raised the debt and the penalty, handed back to the vault.",
   auctionUnread: "The page has not read the vault's liquidation auctions, so this figure is not shown.",

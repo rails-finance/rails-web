@@ -14,12 +14,13 @@
 //     await paneBody(page, "figures", id).locator("[data-sheet]").count();
 
 export const PANE = "[data-event-pane]";
-/** Whether an address opens on the shared page with a pane: a Liquity V2
- *  Trove, an Aave V3 account on Ethereum, a Sky Savings holder, a Maker
- *  vault. An event's address (one card, no pane) and Aave's vaults do not. */
+/** Whether an address opens on the shared page with a pane: a Liquity V2,
+ *  Ebisu or Asymmetry Trove, an Aave V3 account on Ethereum, a Sky Savings
+ *  holder, a Maker vault. An event's address (one card, no pane) and Aave's
+ *  vaults do not. */
 export const drawsPane = (path) => {
   const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
-  return /^\/ethereum\/(liquity-v2\/trove\/[^/]+\/\d+|(aave-v3|sky-savings)\/0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40}))$/i.test(
+  return /^\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(aave-v3|sky-savings)\/0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40}))$/i.test(
     at,
   );
 };
