@@ -1,8 +1,7 @@
 // Aave V3's and SparkLend's liquidation price reads the collateral alone: a supply that backs
 // no borrowing neither names the price nor hides it, on the card's read, the
 // one-token rule and the Markdown export
-// (lib/aave-v3/chain-truth-tower.ts `aaveV3LiquidationRead`,
-// lib/spark/economics.ts `sparkLiquidationRead`).
+// (lib/aave-family/liquidation-read.ts).
 // The account is a recorded answer (scripts/fixtures/liquidation-next-aave/
 // arbitrum-0x2012.json: WBTC collateral, a USDT supply that is not collateral,
 // a USDC debt). Each case that changes it says what it changed. Run: npm test
@@ -12,11 +11,12 @@ import { readFileSync } from "node:fs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { aaveV3LiquidationRead, aaveV3SameAssetOfView } = await import("../../lib/aave-v3/chain-truth-tower.ts");
+const { aaveV3LiquidationRead } = await import("../../lib/aave-v3/chain-truth-tower.ts");
 const { sparkLiquidationRead } = await import("../../lib/spark/economics.ts");
 const { aaveV3Levels } = await import("../../lib/aave-v3/flows-health.ts");
 const { aaveV3NotCollateral } = await import("../../lib/aave-v3/collateral-split.ts");
 const { aaveV3SameAsset } = await import("../../lib/aave-v3/same-asset.ts");
+const { sparkPositionToMarkdown } = await import("../../lib/spark/position-to-markdown.ts");
 const { aaveV3PositionToMarkdown } = await import("../../lib/aave-v3/position-to-markdown.ts");
 
 const RAW = JSON.parse(
@@ -60,116 +60,89 @@ const viewOf = (chain, prices = PRICES) => ({
   healthFactor: chain.healthFactor,
   chainHfStale: false,
 });
-const read = (chain, prices) => aaveV3LiquidationRead(viewOf(chain, prices), aaveV3NotCollateral(chain));
 /** The USDT supply raised to this many dollars (derived). */
 const usdtOf = (usd) => answer((r) => (r.symbol === "USDT" ? { ...r, supplyBalanceRaw: String(usd * 1e6) } : r));
 
 const WBTC_LIQ = PRICES[WBTC] / RAW.healthFactor;
+const DROP = (1 - 1 / RAW.healthFactor) * 100;
 const near = (a, b) => assert.ok(Math.abs(a / b - 1) < 0.005, `${a} against ${b}`);
-const isWbtc = (r) => {
-  assert.equal(r.single?.symbol, "WBTC");
-  near(r.single.liqPrice, WBTC_LIQ);
-};
+/** The recorded answer with these balances in token units (derived). */
+const having = (balances) =>
+  answer((r) => {
+    const b = balances[r.symbol] ?? {};
+    const raw = (n) => String(Math.round(n * 10 ** r.decimals));
+    return {
+      ...r,
+      ...(b.supply != null && { supplyBalanceRaw: raw(b.supply) }),
+      ...(b.debt != null && { debtBalanceRaw: raw(b.debt) }),
+      ...(b.collateral != null && { isCollateral: b.collateral }),
+    };
+  });
+const oneToken = (usdt) => having({ WBTC: { debt: 0.02 }, USDC: { debt: 0 }, USDT: { supply: usdt } });
 
-test("the recorded account: WBTC names the price, its USDT backs no borrowing", () => {
+/** What each account's read states: "price", "drop", "one token" or nothing. */
+const CASES = [
+  ["the recorded account: WBTC collateral, a USDT supply that is not", answer(), "price"],
+  ["one collateral and no other supply", having({ USDT: { supply: 0 } }), "price"],
+  ["a supply that is not collateral, over half as large as the collateral", usdtOf(1_000), "price"],
+  ["a supply that is not collateral, 99.5% of what is supplied or more", usdtOf(1_000_000), "price"],
+  ["the same supply switched on as collateral", having({ USDT: { supply: 1_000, collateral: true } }), "drop"],
+  ["one token on both sides", oneToken(0), "one token"],
+  ["one token on both sides, a supply that is not collateral beside it", oneToken(1_000), "one token"],
+  ["no debt", { ...having({ USDC: { debt: 0 } }), healthFactor: null }, null],
+  ["a health factor under 1", { ...answer(), healthFactor: 0.98 }, null],
+  ["a health factor of 100 or over", { ...answer(), healthFactor: 240 }, null],
+  ["the split not read", answer(), null, { unread: true }],
+  ["the split not read, one supply", having({ USDT: { supply: 0 } }), null, { unread: true }],
+  ["the split not read, one token on both sides", oneToken(0), "one token", { unread: true }],
+];
+const FAMILIES = { "Aave V3": aaveV3LiquidationRead, SparkLend: sparkLiquidationRead };
+
+for (const [name, chain, states, { unread } = {}] of CASES)
+  test(`${name}: ${states ?? "no figure"}`, () => {
+    for (const read of Object.values(FAMILIES)) {
+      const r = read(viewOf(chain), unread ? null : aaveV3NotCollateral(chain));
+      assert.equal(r.single?.symbol ?? null, states === "price" ? "WBTC" : null);
+      assert.equal(r.sameAsset?.symbol ?? null, states === "one token" ? "WBTC" : null);
+      if (states === "price") near(r.single.liqPrice, WBTC_LIQ);
+      if (states === "price" || states === "drop") near(r.dropPct, DROP);
+      else assert.equal(r.dropPct, null);
+    }
+  });
+
+test("the cases are what they say: the split, and the 99.5%", () => {
   assert.deepEqual([...aaveV3NotCollateral(answer())], [USDT]);
-  isWbtc(read(answer()));
-});
-
-test("a supply that is not collateral does not hide the one collateral's price", () => {
-  isWbtc(read(usdtOf(1_000)));
-});
-
-test("a supply that is not collateral never names the price, at 99.5% of what is supplied or more", () => {
-  const chain = usdtOf(1_000_000);
-  const [btc, usdt] = [RAW.totalCollateralUsd, 1_000_000];
-  assert.ok(usdt / (usdt + btc) >= 0.995);
-  isWbtc(read(chain));
+  assert.ok(1_000_000 / (1_000_000 + RAW.totalCollateralUsd) >= 0.995);
+  assert.equal(aaveV3SameAsset(oneToken(1_000))?.symbol, "WBTC");
 });
 
 test("a supply that is not collateral needs no price of its own", () => {
-  isWbtc(read(usdtOf(1_000), { [WBTC]: PRICES[WBTC], [USDC]: 1 }));
+  const chain = usdtOf(1_000);
+  const view = viewOf(chain, { [WBTC]: PRICES[WBTC], [USDC]: 1 });
+  for (const read of Object.values(FAMILIES)) near(read(view, aaveV3NotCollateral(chain)).single.liqPrice, WBTC_LIQ);
 });
 
-test("the same supply switched on as collateral: the fall of the whole collateral, no price", () => {
-  const chain = answer((r) =>
-    r.symbol === "USDT" ? { ...r, supplyBalanceRaw: String(1_000 * 1e6), isCollateral: true } : r,
-  );
-  const r = read(chain);
-  assert.equal(r.single, null);
-  near(r.dropPct, (1 - 1 / RAW.healthFactor) * 100);
-});
+const export_ = (toMarkdown, chain, view = viewOf(chain)) =>
+  toMarkdown({
+    wallet: RAW.wallet,
+    marketName: "Arbitrum",
+    view,
+    chain,
+    captions: null,
+    events: [],
+    generatedAt: new Date(0),
+  });
+const EXPORTS = { "Aave V3": aaveV3PositionToMarkdown, SparkLend: sparkPositionToMarkdown };
+const FIGURE = /Liquidation (price|buffer)|if its price rises/;
 
-test("the split not read: neither a price nor a drop is stated, one supply or several", () => {
-  for (const chain of [
-    answer(),
-    usdtOf(1_000_000),
-    answer((r) => ({ ...r, ...(r.symbol === "USDT" && { supplyBalanceRaw: "0" }) })),
-  ]) {
-    const r = aaveV3LiquidationRead(viewOf(chain), null);
-    assert.equal(r.single, null);
-    assert.equal(r.sameAsset, null);
-    assert.equal(r.dropPct, null);
-  }
-});
-
-test("the split not read, one token supplied and borrowed: the one-token rule still holds", () => {
-  const chain = answer((r) => ({
-    ...r,
-    supplyBalanceRaw: r.symbol === "WBTC" ? r.supplyBalanceRaw : "0",
-    debtBalanceRaw: r.symbol === "WBTC" ? "2000000" : "0",
-  }));
-  const r = aaveV3LiquidationRead(viewOf(chain), null);
-  assert.equal(r.sameAsset?.symbol, "WBTC");
-  assert.equal(r.dropPct, null);
-});
-
-test("one token as collateral and debt, beside a supply that is not collateral: no price can liquidate it", () => {
-  // Derived: the debt is WBTC.
-  const chain = answer((r) =>
-    r.symbol === "USDC"
-      ? { ...r, debtBalanceRaw: "0" }
-      : r.symbol === "WBTC"
-        ? { ...r, debtBalanceRaw: "2000000" }
-        : { ...r, supplyBalanceRaw: String(1_000 * 1e6) },
-  );
-  assert.equal(aaveV3SameAsset(chain)?.symbol, "WBTC");
-  assert.equal(aaveV3SameAssetOfView(viewOf(chain), aaveV3NotCollateral(chain))?.symbol, "WBTC");
-  const r = read(chain);
-  assert.equal(r.sameAsset?.symbol, "WBTC");
-  assert.equal(r.single, null);
-});
-
-test("the Markdown export states the card's price, and none where the Pool was not read", () => {
-  const md = (chain, view) =>
-    aaveV3PositionToMarkdown({
-      wallet: RAW.wallet,
-      marketName: "Arbitrum",
-      view,
-      chain,
-      captions: null,
-      events: [],
-      generatedAt: new Date(0),
-    });
-  for (const chain of [answer(), usdtOf(1_000), usdtOf(1_000_000)]) {
-    const line = md(chain, viewOf(chain))
-      .split("\n")
-      .find((l) => l.includes("Liquidation price"));
-    assert.match(line ?? "", /\/ WBTC /);
-  }
-  for (const chain of [null, { ...usdtOf(1_000_000), chainStale: true }]) {
-    const out = md(chain, viewOf(usdtOf(1_000_000)));
-    assert.doesNotMatch(out, /Liquidation price/);
-    assert.doesNotMatch(out, /Liquidation buffer/);
-  }
-});
-
-test("SparkLend's read keeps the same rule", () => {
-  for (const chain of [answer(), usdtOf(1_000), usdtOf(1_000_000)]) {
-    isWbtc(sparkLiquidationRead(viewOf(chain), aaveV3NotCollateral(chain)));
-    assert.deepEqual(sparkLiquidationRead(viewOf(chain), null), { dropPct: null, single: null });
-  }
-});
+for (const [family, toMarkdown] of Object.entries(EXPORTS))
+  test(`${family}'s Markdown export states the card's figure, and none where the Pool was not read`, () => {
+    for (const chain of [answer(), usdtOf(1_000), usdtOf(1_000_000)])
+      assert.match(export_(toMarkdown, chain), /Liquidation price:\*\* \S+ \/ WBTC /);
+    assert.match(export_(toMarkdown, oneToken(1_000)), /collateral and debt are both WBTC/);
+    for (const chain of [null, { ...usdtOf(1_000_000), chainStale: true }])
+      assert.doesNotMatch(export_(toMarkdown, chain, viewOf(usdtOf(1_000_000))), FIGURE);
+  });
 
 test("the chart's level is the card's price, with a supply that is not collateral beside it", () => {
   const line = (asset, coll, lt, debt = 0) => ({ asset, coll, lt, debt, price: PRICES[asset] });

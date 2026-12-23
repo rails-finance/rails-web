@@ -30,6 +30,7 @@ import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-positi
 import { scaleV3ChainBalance } from "@/lib/api/fetch-aave-v3-position";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
+import { liquidationRead, type LiquidationRead } from "@/lib/aave-family/liquidation-read";
 import { interestSinceZero, numOrNull, type LaneRow } from "@/lib/shared/interest-since-zero";
 import { shownUsd, shownPrice } from "@/lib/shared/holder-usd-receipt";
 import { shownHf } from "./usd-receipt";
@@ -597,91 +598,12 @@ export function unpricedAaveV3FlowAddresses(
   return [...out];
 }
 
-/** The liquidation read beneath the HF stat — shared by the card's footnote
- *  and the LLM export so the two agree number-for-number. One collateral
- *  reserve carrying ≥99.5% of the oracle-priced collateral anchors a single-asset
- *  liquidation price (oracle price ÷ HF — both legs on-chain; dust doesn't
- *  block the anchor); otherwise the 1 − 1/HF combined-collateral drop.
- *  All-null when there's no debt/HF, HF ≤ 1 (the HF value itself says
- *  liquidatable), or HF reads ∞. */
-export interface AaveV3LiquidationRead {
-  /** How far the whole collateral basket can fall before HF 1.0 (percent). */
-  dropPct: number | null;
-  /** The single-collateral anchor, when one reserve dominates. */
-  single: { symbol: string; address: string; price: number; liqPrice: number } | null;
-  /** Every collateral and every borrowed reserve is this one token: one oracle
-   *  price stands on both sides of the health factor and cancels, so no price
-   *  can liquidate the account and the two figures above are null. */
-  sameAsset: { symbol: string } | null;
-}
-
-/** The account's supplies that back its debt. `notCollateral`: the lowercased
- *  supplies that back none (lib/aave-v3/collateral-split.ts); the health
- *  factor counts none of them, so no liquidation figure may. */
-const collateralOf = (view: AaveV3PositionView, notCollateral: ReadonlySet<string>) =>
-  view.supplies.filter((r) => r.amount > 0 && !notCollateral.has(r.address.toLowerCase()));
-
-/** The one token every collateral and every borrowed reserve is, or null. The
- *  rule behind `AaveV3LiquidationRead.sameAsset`, over the view's amounts. */
-export function aaveV3SameAssetOfView(
-  view: AaveV3PositionView,
-  notCollateral: ReadonlySet<string>,
-): { symbol: string; address: string } | null {
-  const s = collateralOf(view, notCollateral);
-  const d = view.borrows.filter((r) => r.amount > 0);
-  if (s.length !== 1 || d.length !== 1) return null;
-  if (s[0].address.toLowerCase() !== d[0].address.toLowerCase()) return null;
-  return { symbol: s[0].symbol, address: s[0].address.toLowerCase() };
-}
-
-/** The share of the oracle-priced collateral one reserve must carry
- *  to anchor a single-asset liquidation price. */
-export const AAVE_V3_SINGLE_COLLATERAL_SHARE = 0.995;
-
-/** The collateral reserve that anchors a single-asset liquidation price: the
- *  one carrying at least AAVE_V3_SINGLE_COLLATERAL_SHARE of the priced
- *  collateral. `undefined` while a collateral reserve has no oracle price (the
- *  rule cannot run), null where no reserve carries that share. */
-export function aaveV3SingleCollateral(
-  view: AaveV3PositionView,
-  notCollateral: ReadonlySet<string>,
-): { reserve: AaveV3PositionView["supplies"][number]; price: number } | null | undefined {
-  const prices = view.priceByAddress;
-  const priced = collateralOf(view, notCollateral).map((r) => {
-    const p = prices?.[r.address.toLowerCase()];
-    return { r, price: typeof p === "number" && p > 0 ? p : null };
-  });
-  if (priced.length === 0 || priced.some((p) => p.price == null)) return undefined;
-  const valued = priced.map((p) => ({ r: p.r, price: p.price as number, usd: (p.price as number) * p.r.amount }));
-  const total = valued.reduce((s, p) => s + p.usd, 0);
-  const top = valued.reduce((a, b) => (b.usd > a.usd ? b : a));
-  return total > 0 && top.usd / total >= AAVE_V3_SINGLE_COLLATERAL_SHARE ? { reserve: top.r, price: top.price } : null;
-}
-
-/** `notCollateral` null: the split was not read, so neither a price nor a drop
- *  is stated. The one-token rule needs no split: where every supply is the one
- *  borrowed token, so is the collateral. */
-export function aaveV3LiquidationRead(
+/** The family's liquidation read (lib/aave-family/liquidation-read.ts), the
+ *  price and the factor as the receipt shows them, so its rows rebuild it. */
+export const aaveV3LiquidationRead = (
   view: AaveV3PositionView,
   notCollateral: ReadonlySet<string> | null,
-): AaveV3LiquidationRead {
-  const hf = view.healthFactor;
-  if (hf == null || hf <= 1 || hf >= 100) return { dropPct: null, single: null, sameAsset: null };
-  const same = aaveV3SameAssetOfView(view, notCollateral ?? new Set());
-  if (same) return { dropPct: null, single: null, sameAsset: { symbol: same.symbol } };
-  if (!notCollateral) return { dropPct: null, single: null, sameAsset: null };
-  const top = aaveV3SingleCollateral(view, notCollateral);
-  // The price and the factor as the receipt shows them, so its rows rebuild it.
-  const single: AaveV3LiquidationRead["single"] = top
-    ? {
-        symbol: top.reserve.symbol,
-        address: top.reserve.address,
-        price: top.price,
-        liqPrice: shownPrice(top.price) / shownHf(hf),
-      }
-    : null;
-  return { dropPct: (1 - 1 / hf) * 100, single, sameAsset: null };
-}
+): LiquidationRead => liquidationRead(view, notCollateral, (price, hf) => shownPrice(price) / shownHf(hf));
 
 /** Position-card stat captions (the V4 spoke-card grammar, computed with this
  *  tier's gates). null = the gate failed and the caption simply doesn't render. */
