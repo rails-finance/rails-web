@@ -1,0 +1,61 @@
+// The position overviews built from each family's card (1124): the card's
+// amounts lead, its figures follow in a fixed order with "—" where unread, a
+// position with no debt drops the debt's parts, and a closed one shows its
+// outcome, peaks and lifetime figures. The states are drawn in
+// scripts/test/first-views.render.mjs, run through tsx because the
+// components import through `@/`.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/first-views.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  ),
+);
+
+const has = (state, words) => assert.ok(got[state].text.includes(words), `${state} lacks "${words}"`);
+const lacks = (state, words) => assert.ok(!got[state].text.includes(words), `${state} has "${words}"`);
+
+test("SparkLend: the card's sides lead, the glance marks the liquidation threshold", () => {
+  assert.match(got.sparkLive.html, /data-spark-first-view=""/);
+  assert.match(got.sparkLive.html, /data-first-view-headline="collateral"[\s\S]*data-first-view-headline="debt"/);
+  has("sparkLive", "The orange mark is the 82.5% liquidation threshold: a health factor of 1.");
+  has("sparkLive", "Health factor");
+  has("sparkLive", "2.06");
+  has("sparkLive", "Room to borrow");
+  assert.doesNotMatch(got.sparkLive.html, /data-first-view-map/);
+});
+
+test("SparkLend: before the Pool read the threshold mark waits and the rows read —", () => {
+  lacks("sparkReading", "The orange mark");
+  has("sparkReading", "Room to borrow — Liquidates at —");
+});
+
+test("SparkLend: no debt drops the debt side, the glance and the debt's figures", () => {
+  assert.doesNotMatch(got.sparkNoDebt.html, /data-first-view-headline="debt"/);
+  assert.doesNotMatch(got.sparkNoDebt.html, /data-first-view-eyeball/);
+  lacks("sparkNoDebt", "Health factor");
+  lacks("sparkNoDebt", "Liquidates at");
+  has("sparkNoDebt", "Room to borrow");
+});
+
+test("SparkLend: a closed account's outcome, peaks, summary and time open", () => {
+  has("sparkClosed", "Outcome Closed 21 Jan 2026");
+  has("sparkClosed", "This account on SparkLend was closed on 21 Jan 2026. At its peak it supplied");
+  // Two lives: 100 days and 100 days.
+  has("sparkClosed", "Open for");
+  has("sparkClosed", "7 months");
+  has("sparkClosed", "Times opened");
+});

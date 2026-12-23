@@ -9,17 +9,23 @@
 // is the position page's Map tab, so the overview draws no map row.
 
 import type { ReactNode } from "react";
-import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
+import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
   firstViewFromCard,
   type FirstViewFigure,
   type FirstViewHistoryFact,
-  type FirstViewOutcome,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
+import {
+  cardFigureIds,
+  cardFigures,
+  FirstViewWithReceipts,
+  outcomeFromCard,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import type { FamilyFirstViewWords } from "@/lib/liquity/family-first-view-words";
@@ -41,12 +47,9 @@ import {
 } from "@/lib/liquity/economics-provenance";
 import { formatExact } from "@/lib/utils/format";
 
-/** A figure the overview states: the card's head or panel row by its id,
- *  and the label it carries while the row is not read. */
-export interface FamilyFigure {
-  id: string;
-  label: string;
-}
+// check:prov reads this.
+const PROV_EXEMPT =
+  "a family's overview: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope";
 
 export interface LiquityFamilyFirstViewProps {
   /** The family's card slots on the detail surface. */
@@ -70,7 +73,7 @@ export interface LiquityFamilyFirstViewProps {
    *  MCR), with the limit as printed for its tip. */
   glance: { collUsd: number | null; debtUsd: number | null; mark: number | null; limit: string | null };
   /** The open Trove's figures, in order. */
-  figures: FamilyFigure[];
+  figures: CardFigure[];
   /** How the Trove ended, null while it is open; with its peaks, for the
    *  summary. */
   ending: "closed" | "liquidated" | "redeemed" | null;
@@ -124,9 +127,9 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
               : null,
           mark: p.glance.mark,
         },
-    outcome: ended ? outcomeOf(card, words) : null,
+    outcome: ended ? outcomeFromCard(card, words.outcome) : null,
     headlines: ended ? ["peak-collateral", "peak-debt"] : ["collateral", "debt"],
-    figures: ended ? [] : p.figures.map((f) => f.id),
+    figures: ended ? [] : cardFigureIds(p.figures),
     map: null,
     foot: {
       readBlock: p.readBlock,
@@ -180,11 +183,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
         ),
       }))
     : slots.headlines;
-  // A figure the page has not read keeps its place with "—";
-  // `firstViewFromCard` keeps the order it was asked for and drops those.
-  const present = new Set([...card.heads.map((h) => h.id), ...(card.panel ?? []).flat().map((r) => r.id)]);
-  let k = 0;
-  const figures = p.figures.map((f) => (present.has(f.id) ? slots.figures[k++] : { label: f.label, value: "—" }));
+  const figures = cardFigures(card, slots, p.figures);
   const open: FirstViewSlots = { ...slots, headlines, figures, note: coverage };
   if (!told) return open;
   // The history, ending on today's values.
@@ -426,28 +425,6 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
     : n(h.liquidated, nodes);
 }
 
-/** The card's outcome in the glance's place: its word, the day it ended,
- *  and the status tag's tone. */
-function outcomeOf(card: PositionCardSlots, words: FamilyFirstViewWords): FirstViewOutcome | null {
-  if (card.surface !== "detail" || !card.outcome || !card.status) return null;
-  const at = card.outcome.dates?.[0]?.at;
-  return {
-    label: words.outcome,
-    word: card.outcome.word,
-    tip: card.outcome.tip,
-    date: at ? formatDate(at) : null,
-    tone: card.status.tone,
-  };
-}
-
 export function LiquityFamilyFirstView(props: LiquityFamilyFirstViewProps) {
-  // The card's figures carry their receipts; the inspector reads them here.
-  const registry = useReceiptRegistry();
-  const slots = liquityFamilyFirstViewSlots(props);
-  if (!slots) return null;
-  return (
-    <ProvReceiptsScope registry={registry} bounds={false}>
-      <FirstView slots={slots} />
-    </ProvReceiptsScope>
-  );
+  return <FirstViewWithReceipts slots={liquityFamilyFirstViewSlots(props)} />;
 }
