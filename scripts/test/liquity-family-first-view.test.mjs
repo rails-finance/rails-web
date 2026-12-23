@@ -179,3 +179,10 @@ test("a live Liquity V1 Trove's summary names both assets and holds no block ele
   assert.ok(summary.length > 0);
   assert.doesNotMatch(summary, /<div/);
 });
+
+test("a Liquity V1 or fork Trove whose live read failed leaves no figure waiting", () => {
+  for (const label of ["Collateral ratio", "Room to borrow", "Liquidates at", "Debt in front"])
+    has("v1Unread", `${label} —`);
+  has("asymmetryUnread", "Costs per year —");
+  for (const k of ["v1Unread", "asymmetryUnread"]) assert.doesNotMatch(got[k].html, /data-skel-bar|data-card-pending/, k);
+});

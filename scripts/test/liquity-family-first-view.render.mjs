@@ -275,7 +275,7 @@ const v1Flow = (rows) =>
     surplus: null,
   });
 
-function v1(o, endedBy, history = null, live = null) {
+function v1(o, endedBy, history = null, live = null, more = {}) {
   const v = {
     wallet: "0x0000000000000000000000000000000000000002",
     status: "open",
@@ -298,6 +298,7 @@ function v1(o, endedBy, history = null, live = null) {
     readBlock: null,
     menu: null,
     flow: history ? v1Flow(history) : null,
+    ...more,
   });
   return { text: text(el), html: markup(el) };
 }
@@ -395,6 +396,9 @@ process.stdout.write(
       },
     ),
     v1Open: v1({}),
+    // The live read ended with nothing fresh.
+    asymmetryUnread: fork("asymmetry", { collateralType: "tBTC" }),
+    v1Unread: v1({}, null, null, null, { priceUsd: null, chain: null, riskPending: false }),
     v1Reopened: v1({}, null, V1_REOPENED),
     v1Redeemed: v1({ status: "closed", collateral: 0, debt: 0, redemptionCount: 3 }, "redemption", V1_LIFE),
   }),

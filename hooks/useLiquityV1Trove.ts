@@ -40,6 +40,7 @@ import {
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { collSurplusClaimEvent } from "@/lib/shared/liquity-coll-surplus-claim";
 import { liquityFlowTimeline, liquityFocusEvents } from "@/lib/shared/liquity-flows";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { serverReadOf } from "@/lib/shared/server-head-read";
@@ -194,20 +195,10 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
 
   useEffect(() => {
     if (fixture) return;
-    let cancelled = false;
-    fetchLiquityV1Position({ wallet })
-      .then((data) => {
-        if (!cancelled && !data.chainStale) setChain(data);
-      })
-      .catch(() => {
-        // The indexed figures stand.
-      })
-      .finally(() => {
-        if (!cancelled) setChainSettled(true);
-      });
-    return () => {
-      cancelled = true;
-    };
+    return startLiveRead(() => fetchLiquityV1Position({ wallet }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
   }, [fixture, wallet]);
 
   // The life `?epoch=` names, else the latest.
