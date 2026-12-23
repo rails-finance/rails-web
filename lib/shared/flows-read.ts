@@ -7,7 +7,7 @@
  *  read, because the history it holds is not whole (a capped sweep, a horizon,
  *  rows cut below the newest), and a replay of part of a history would state
  *  the wrong lifetime; the panel draws nothing, and the timeline's coverage
- *  line says the history is capped (rails-ops TO-DO-ui-jobs.md item 415).
+ *  line says the history is capped.
  *  `failed` is a read that was made and failed. */
 export type FlowsRead = "reading" | "failed" | "withheld" | "done";
 
