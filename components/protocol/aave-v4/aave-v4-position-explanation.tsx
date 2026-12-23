@@ -200,18 +200,27 @@ function openBullets(
   const add = (group: Group, key: string, node: ReactNode | null) => {
     if (node) bullets.push({ group, node: <span key={key}>{node}</span> });
   };
-  // Any live debt counts, so "no debt" is said only at a debt of 0.
-  const supplyOnly = spoke.totalDebtUsd <= 0;
+  // Any live debt counts, priced or not, so "no debt" is said only at none.
+  const supplyOnly = !spoke.owes;
   const supplyStr = joinSymbols(spoke.supplyingSymbols);
   const borrowStr = joinSymbols(spoke.borrowingSymbols);
   const supply_usd = <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "supply"), spoke.totalSupplyUsd, SUPPLY_USD_PROV)}</H>;
   const debt_usd = <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "debt"), spoke.totalDebtUsd, DEBT_USD_PROV)}</H>;
   const name = (s: string) => <span className="text-foreground/90 font-medium">{s}</span>;
 
+  // With the price read out or failed the headlines say so, and the lead
+  // names the assets alone.
+  const noPrices = (["supply", "debt"] as const).some((side) => {
+    const r = aaveV4SpokeSideUsd(spoke, side);
+    return r != null && r.prov == null && r.state != null;
+  });
+
   let lead: ReactNode;
   if (supplyOnly) {
     lead = supplyStr
-      ? positionNodes("lead_supply", { supply_usd, supply_assets: name(supplyStr) })
+      ? noPrices
+        ? positionNodes("lead_supply_unpriced", { supply_assets: name(supplyStr) })
+        : positionNodes("lead_supply", { supply_usd, supply_assets: name(supplyStr) })
       : positionNodes("lead_supply_bare", { supply_usd });
     add("holdings", "interest", interestBullet(spoke.interestPnl));
     add("risk", "no-risk", positionNodes("no_debt"));
@@ -228,14 +237,16 @@ function openBullets(
     <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "collateral"), spoke.supplyBreakdown.collateralUsd, COLL_USD_PROV)}</H>
   );
   lead =
-    collStr && borrowStr
-      ? positionNodes("lead", {
-          coll_usd,
-          coll_assets: name(collStr),
-          debt_usd,
-          debt_assets: name(borrowStr),
-        })
-      : positionNodes("lead_bare", { coll_usd, debt_usd });
+    noPrices && supplyStr && borrowStr
+      ? positionNodes("lead_unpriced", { supply_assets: name(supplyStr), debt_assets: name(borrowStr) })
+      : collStr && borrowStr
+        ? positionNodes("lead", {
+            coll_usd,
+            coll_assets: name(collStr),
+            debt_usd,
+            debt_assets: name(borrowStr),
+          })
+        : positionNodes("lead_bare", { coll_usd, debt_usd });
 
   // ── Holdings ──
   add("holdings", "interest", interestBullet(spoke.interestPnl));

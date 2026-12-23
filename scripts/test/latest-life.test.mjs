@@ -96,6 +96,11 @@ test("Aave V4: a position that holds money reads open with its prices out or fai
   for (const s of [pricesOut, pricesFailed]) assert.deepEqual(s.heads, ["collateral", "debt", "health-factor"]);
   assert.deepEqual(pricesOut.pending, ["collateral", "debt"]);
   assert.deepEqual(pricesFailed.pending, []);
+  for (const s of [pricesOut, pricesFailed]) {
+    assert.doesNotMatch(s.card, /no debt drawn|nothing borrowed/i);
+    assert.match(s.card, /This position supplies WETH and owes USDC\./);
+  }
+  assert.match(v4.open.sharesDust.card, /no debt drawn/);
   for (const s of [emptied, emptiedFailed])
     assert.deepEqual([s.closed, s.outcome, s.share, s.md], [true, "Closed", "Closed", "Closed"]);
 });
@@ -123,6 +128,10 @@ test("Aave V4: where nothing says, no surface says open or closed", () => {
     [false, true, null, false, null, null],
   );
   assert.deepEqual(s.heads, ["peak-collateral", "peak-debt"]);
+  const lifecycle = /\b(open|opened|closed|ended|liquidated|outcome|current|currently|was|once)\b/i;
+  assert.match(s.card, /Peak collateral/);
+  assert.doesNotMatch(s.card, lifecycle);
+  assert.match(v4.open.emptied.card, /Outcome/);
   assert.ok(s.shareStats.every((l) => /peak/i.test(l)));
 });
 

@@ -14,6 +14,7 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
 const { buildAaveV4SpokeCards } = await import("@/lib/aave-v4/spoke-cards");
+const { PositionCard } = await import("@/components/shared/position-card");
 const { aaveV4SpokeShareCardModel } = await import("@/lib/aave-v4/share-card");
 const { spokeToMarkdown } = await import("@/lib/aave-v4/spoke-to-markdown");
 const { AaveV4ClosedExplanation } = await import("@/components/protocol/aave-v4/aave-v4-position-explanation");
@@ -22,7 +23,6 @@ const { AaveV4EventCard } = await import("@/components/protocol/aave-v4/aave-v4-
 const { aaveV4EventProse } = await import("@/lib/aave-v4/event-prose");
 const { AaveV4DeploymentProvider, ETHEREUM_AAVE_V4 } = await import("@/lib/aave-v4/deployment");
 const { patchSpokeCardWithChain } = await import("@/lib/aave-v4/apply-chain-truth");
-const { aaveV4OpenState } = await import("@/lib/aave-v4/holds");
 const { dolomiteLatestLife } = await import("@/lib/dolomite/latest-life");
 const { dolomiteLives } = await import("@/lib/dolomite/lives");
 const { dolomiteLiquidationStories } = await import("@/lib/dolomite/closed-record");
@@ -138,10 +138,9 @@ const v4Open = (events, { total = null, served = null, chain = null, read = null
   const whole = total == null || events.length >= total;
   const built = buildAaveV4SpokeCards(events, undefined, prices, whole, served ? { Main: served } : undefined)[0];
   const card = { ...(chain ? patchSpokeCardWithChain(built, chain, prices) : built), oracleRead: read };
-  const owes = aaveV4OpenState(card, chain, events, served)?.owes;
   let slots;
   const Card = () => {
-    slots = useAaveV4SpokeCardSlots({ spoke: card, showInfo: false, owes });
+    slots = useAaveV4SpokeCardSlots({ spoke: card, showInfo: false });
     return null;
   };
   const on = (el) => h(AaveV4DeploymentProvider, { value: ETHEREUM_AAVE_V4 }, el);
@@ -156,6 +155,16 @@ const v4Open = (events, { total = null, served = null, chain = null, read = null
     outcome: slots.outcome?.word ?? null,
     lifecycle: slots.lifecycle !== false,
     heads: slots.heads.map((x) => x.id),
+    // Every word of the drawn card, its labels for a screen reader included.
+    card: (() => {
+      const html = renderToStaticMarkup(
+        on(h(() => h(PositionCard, { slots: useAaveV4SpokeCardSlots({ spoke: card, showInfo: true }) }))),
+      );
+      const labels = [...html.matchAll(/(?:aria-label|title)="([^"]*)"/g)].map((m) => m[1]);
+      return [html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " "), ...labels]
+        .join(" ")
+        .replace(/\s+/g, " ");
+    })(),
     pending: slots.heads.filter((x) => x.pending).map((x) => x.id),
     share: share?.status ?? null,
     shareStats: share?.stats.map((s) => s.label),
