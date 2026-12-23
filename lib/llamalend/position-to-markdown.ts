@@ -90,7 +90,7 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
     lines.push(
       view.collateral != null
         ? `- **Collateral:** ${amt(view.collateral)} ${view.collateralSymbol}${
-            view.collateralUsd != null ? ` (${usd(view.collateralUsd)})` : ""
+            view.collateralUsd != null && !((view.converted ?? 0) > 0) ? ` (${usd(view.collateralUsd)})` : ""
           } (${basis})`
         : `- **Collateral:** unstated — the last emitted UserState carried the contract's sentinel here (the chain did not state the figure); the live read carries the current one when available`,
     );
@@ -104,6 +104,8 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
             ? `the position IS in soft-liquidation: this much collateral has already been converted (read live from user_state.stablecoin; it appears in no event)`
             : `nothing converted`),
       );
+      if (view.converted > 0 && view.collateralUsd != null)
+        lines.push(`- **Collateral and converted together:** ${usd(view.collateralUsd)}`);
     }
     lines.push("");
 

@@ -40,7 +40,7 @@ import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { scaleRaw } from "@/lib/sources/chain/erc20-meta";
 import { resolveLlamalendMarketState, type LlamalendMarketStateMap } from "@/lib/sources/chain/llamalend-markets";
 import { withReadDeadline } from "@/lib/sources/chain/read-scope";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { llamalendHeldUsd } from "@/lib/llamalend/held-usd";
 import {
   marketPairLabel,
   LLAMALEND_ADDRESSES,
@@ -127,7 +127,8 @@ export interface LlamalendPositionSummary {
   priceOracle: number | null;
   /** The block the market state (and so priceOracle) was read at, where in hand. */
   priceBlock: number | null;
-  /** USD figures — ONLY on crvUSD-borrowed markets (~$1); null elsewhere. */
+  /** USD figures — ONLY on crvUSD-borrowed markets (~$1); null elsewhere.
+   *  The collateral's counts what the AMM converted from it too. */
   collateralUsd: number | null;
   debtUsd: number | null;
 
@@ -336,7 +337,7 @@ export async function buildLlamalendPositionRows(
       // ~$1: crvUSD debt IS the USD figure; collateral through the AMM's own
       // oracle. Null on the non-crvUSD-borrowed markets — their own token is
       // the unit, and no dollar is asserted.
-      collateralUsd: isCrvusd && priceOracle != null && collateral != null ? shownUsd(collateral, priceOracle) : null,
+      collateralUsd: isCrvusd ? llamalendHeldUsd(collateral, priceOracle, converted) : null,
       debtUsd: isCrvusd ? debt : null,
       eventCount: r.eventCount,
       txCount: r.txCount,

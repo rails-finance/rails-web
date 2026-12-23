@@ -13,7 +13,15 @@ export const LLAMALEND_FIRST_VIEW = {
     `What the position holds in blue and its debt in green, on one scale, in ${borrowed} at the AMM's oracle price.`,
   glanceTipMark: (borrowed: string) =>
     `What the position holds in blue and its debt in green, on one scale, in ${borrowed} at the AMM's oracle price. The orange mark is the debt at which health reaches 0 at this price: past it, anyone may liquidate the position.`,
-  /** After the shared summary: where the price stands against the bands. */
+  /** An open position part of whose collateral the AMM has converted, in
+   *  place of the shared summary: both amounts back the debt. */
+  partConverted:
+    "This position on LlamaLend ({market}) holds {coll} and {converted} the AMM converted from it{together}, against {debt} of debt.",
+  allConverted:
+    "This position on LlamaLend ({market}) holds {converted}, all of its {asset} converted by the AMM, against {debt} of debt.",
+  together: ", worth {total} together",
+  health: " Its health is {health}.",
+  /** After the summary: where the price stands against the bands. */
   above: "The price would have to fall {fall} for the AMM to start converting its collateral.",
   inside: "The price is inside its bands, so the AMM is converting its collateral.",
   below: "The price is below its bands, so the AMM has converted all of its collateral.",

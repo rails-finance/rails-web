@@ -126,6 +126,34 @@ function glanceOf(chain: LlamalendChainResponse | null, borrowed: string): First
   };
 }
 
+/** The summary of an open position the AMM has converted collateral of: both
+ *  amounts, and their worth together in the borrowed token at the AMM's
+ *  oracle price, as the glance counts them. Null where nothing is converted. */
+function convertedSummary(
+  chain: LlamalendChainResponse | null,
+  v: LlamalendPositionView,
+  health: ReactNode,
+): ReactNode | null {
+  const { collateral, converted, priceOracle: price } = chain ?? {};
+  if (!chain || collateral == null || !converted) return null;
+  const sym = v.borrowedSymbol;
+  const total = price != null ? collateral * price + converted : null;
+  return fillNodes(
+    (collateral === 0 ? W.allConverted : W.partConverted.replace("{together}", total != null ? W.together : "")) +
+      (health != null ? W.health : ""),
+    {
+      market: v.marketLabel,
+      asset: v.collateralSymbol,
+      coll: said(collateral, v.collateralSymbol),
+      converted: said(converted, sym),
+      total: total != null ? said(total, sym) : "—",
+      debt: said(v.debt, sym),
+      health,
+    },
+    NAME,
+  );
+}
+
 /** Where the oracle price stands against the position's bands, in words. */
 function bandSentence(chain: LlamalendChainResponse | null): ReactNode {
   const { priceOracle: price, pUp, pDown } = chain ?? {};
@@ -376,6 +404,8 @@ export function LlamalendFirstView({
         ...(told ? {} : lifeUnread(slots, slots.summary, missing)),
       };
   const bands = open ? bandSentence(chain) : null;
+  const health = drawn.figures.find((f) => f.label === "Health" && !f.pending && !f.unavailable && f.value !== "—");
+  const converted = open ? convertedSummary(chain, v, health?.said ?? health?.value ?? null) : null;
   return (
     <FirstViewWithReceipts
       slots={{
@@ -384,7 +414,7 @@ export function LlamalendFirstView({
           ? {
               summary: (
                 <>
-                  <FirstViewSummary slots={{ ...drawn, figures: drawn.figures.slice(0, 1) }} />
+                  {converted ?? <FirstViewSummary slots={{ ...drawn, figures: drawn.figures.slice(0, 1) }} />}
                   {bands && <> {bands}</>}
                 </>
               ),
