@@ -18,6 +18,9 @@ export interface PlaceAt {
   to: number;
 }
 
+/** Whether the event, or the whole run, is older than the first day drawn. */
+export const beforeStart = (at: PlaceAt | null, start: number) => at != null && utcDay(at.to) < start;
+
 /** The line's date, and the time it was, as unix seconds, where the figures
  *  under it are one event's. The Chart, Flows and activity tabs draw the
  *  cursor's day, `word` ("Today" at today): `after` is the moment the Flows
@@ -40,12 +43,8 @@ export function placeWords(
     return own ? { word: own, time: at!.ts } : { word, time: null };
   if (!at || !own || day == null)
     return after != null && !run ? { word: dayStamp(after), time: after } : { word, time: null };
-  if (start != null && utcDay(at.to) < start)
-    return {
-      word: own,
-      time: null,
-      note: `${tab === "flows" ? "the flows start" : "the chart starts"} ${dayStamp(start * DAY)}`,
-    };
+  if (start != null && beforeStart(at, start))
+    return { word: own, time: null, ...(tab !== "activity" ? { note: `figures at ${dayStamp(start * DAY)}` } : {}) };
   if (run) return { word: own, time: null };
   if (tab === "flows" && after != null) return { word: dayStamp(after), time: after };
   const close = tab !== "activity" && utcDay(at.ts!) === day;

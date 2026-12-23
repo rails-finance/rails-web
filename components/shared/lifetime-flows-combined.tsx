@@ -35,7 +35,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
-import { placeWords } from "@/lib/shared/place-line";
+import { beforeStart, placeWords } from "@/lib/shared/place-line";
 import { PlaceCount, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -737,11 +737,12 @@ export function CombinedFlows({
   const cur: CombinedStop = stops[Math.min(at, last)];
   // The axis's last day: today, or a closed position's close day.
   const today = axisEndDay(model, series?.today ?? startDay + model.liveStop);
-  // Beside a pane the figures are the position just after the event at its line, on that
-  // event's day; today and the close keep their own figures for the
-  // day's last event.
+  // On the pane's Flows tab the figures are the position just after the event
+  // at its line, on that event's day; today and the close keep their own for
+  // the day's last event. Chart keeps the day's close, which its line draws.
   const curDay = cur.live ? today : startDay + cur.stop;
-  const after = split && afterEvent?.day === curDay && !(cur.live && afterEvent.last) ? afterEvent : null;
+  const after =
+    split && paneTab === "flows" && afterEvent?.day === curDay && !(cur.live && afterEvent.last) ? afterEvent : null;
   const on = after ? { stop: after.day - startDay, barStop: after.day - startDay - from, live: false } : cur;
   const barOn = on.barStop != null && on.barStop >= 0 ? on.barStop : null;
   const headModel = after?.model ?? model;
@@ -834,7 +835,10 @@ export function CombinedFlows({
   const cx = ready && atStop ? xStop(atStop) : rowW;
   // Split, the strip keeps the whole life's axis over its own width.
   const stripX = split ? (day: number) => wholeAxis(Math.min(day, today)) : xClose;
-  const stripCx = !split ? cx : atStop ? stripX(atStop.live ? today : startDay + atStop.stop) : w;
+  // An event older than the first day drawn has no place on the strip: no line,
+  // and every mark is still to come.
+  const early = useEventPaneState((s) => split && beforeStart(s.at, startDay));
+  const stripCx = early ? 0 : !split ? cx : atStop ? stripX(atStop.live ? today : startDay + atStop.stop) : w;
   const dim = ready && atStop != null && !atStop.live;
   const cursorDay = cur.live ? today : startDay + cur.stop;
   const cursorPrice = priced ? (priceReadout(priced, cursorDay, model.gapDays)?.point[1] ?? null) : null;
@@ -877,7 +881,7 @@ export function CombinedFlows({
     if (!split) return;
     const { day: g, by } = pane.glide();
     const day = g ?? today;
-    const x = stripX(day);
+    const x = early ? 0 : stripX(day);
     const strip = stripBox.current;
     if (strip && w > 0) {
       const line = strip.querySelector<HTMLElement>("[data-strip-cursor]");
@@ -1354,7 +1358,7 @@ export function CombinedFlows({
                   ref={stripBox}
                 >
                   {split ? (
-                    <StripMonths x={stripX} from={startDay} to={today} w={w} cx={stripCx} />
+                    <StripMonths x={stripX} from={startDay} to={today} w={w} cx={early ? null : stripCx} />
                   ) : (
                     shown && <Stem x={cx} w={rowW} />
                   )}
@@ -2350,7 +2354,8 @@ function StripMonths({
   from: number;
   to: number;
   w: number;
-  cx: number;
+  /** The cursor's x; null where the event has no place on the strip. */
+  cx: number | null;
 }) {
   const marks: { day: number; x: number; word: string; year: string | null }[] = [];
   const first = new Date(from * DAY_MS);
@@ -2389,7 +2394,7 @@ function StripMonths({
           {k.word}
         </span>
       ))}
-      {w > 0 && (
+      {w > 0 && cx != null && (
         <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: cx - 0.5 }} data-strip-cursor="" />
       )}
     </div>
@@ -2456,10 +2461,10 @@ function PlaceLine({
 
 /** The stretch of the strip a run's events cover, while its row is at the
  *  line. */
-function PlaceRange({ xClose }: { xClose: (day: number) => number }) {
+function PlaceRange({ start, xClose }: { start: number; xClose: (day: number) => number }) {
   const at = useEventPaneState((s) => s.at);
-  if (!at || at.lo === at.hi) return null;
-  const a = xClose(Math.floor(at.from / 86_400));
+  if (!at || at.lo === at.hi || beforeStart(at, start)) return null;
+  const a = xClose(Math.max(start, Math.floor(at.from / 86_400)));
   const b = xClose(Math.floor(at.to / 86_400));
   return (
     <span
@@ -2594,7 +2599,7 @@ function PipRow({
               data-flow-pips-elapsed=""
             />
           )}
-          {place && w > 0 && <PlaceRange xClose={(day) => pipX(xClose(day), w)} />}
+          {place && w > 0 && <PlaceRange start={startDay} xClose={(day) => pipX(xClose(day), w)} />}
           <div aria-hidden>
             {w > 0 &&
               visiblePips(

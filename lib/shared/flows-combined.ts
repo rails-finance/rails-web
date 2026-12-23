@@ -8,8 +8,8 @@
 // recorded by that day's end. So the headlines and the bars state one figure,
 // on an event day and between events alike. Before the bars' window opens the
 // bars have no stop: the headlines still take the whole life's state, and the
-// bars stand aside. Beside a pane, on the day of the event at its line, they are
-// the position just after that event (`flowsAfter`).
+// bars stand aside. On a pane's Flows tab, on the day of the event at its line,
+// they are the position just after that event (`flowsAfter`).
 //
 // Pure: tested offline in scripts/verify/verify-lifetime-flows-state.ts.
 

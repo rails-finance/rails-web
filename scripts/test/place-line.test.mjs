@@ -40,9 +40,9 @@ test("on the event's day, Flows gives its time where the figures are the event's
   ]);
 });
 
-test("an event before the first day drawn gives its date and says where the drawing starts", () => {
-  assert.deepEqual(got.before.chart, { word: "20 Nov '26", time: null, note: "the chart starts 3 Dec '26" });
-  assert.deepEqual(got.before.flows, { word: "20 Nov '26", time: null, note: "the flows start 3 Dec '26" });
+test("an event before the first day drawn gives its date, and the day the figures are of", () => {
+  assert.deepEqual(got.before.chart, { word: "20 Nov '26", time: null, note: "figures at 3 Dec '26" });
+  assert.deepEqual(got.before.flows, { word: "20 Nov '26", time: null, note: "figures at 3 Dec '26" });
   assert.deepEqual(got.before.figures, { word: "20 Nov '26", time: got.ts });
 });
 

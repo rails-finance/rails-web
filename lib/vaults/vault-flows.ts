@@ -153,7 +153,8 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
   const days = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,
-  );
+    // The page has no pane, and a server sends it these rows: no event twice.
+  ).map(({ acts: _, ...day }) => day);
 
   const today = Math.floor(o.blockTimestamp / DAY_S);
   const lastRow = rows[rows.length - 1];
