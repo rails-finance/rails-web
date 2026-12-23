@@ -14,6 +14,7 @@ import { useTimelineDisplay } from "@/components/shared/timeline-display-context
 import { usdShown } from "@/lib/shared/usd-display";
 import { ExactTip } from "@/components/shared/amount-text";
 import { formatTinyNonZero } from "@/lib/utils/format";
+import { numberText } from "@/lib/utils/number-text";
 
 /** A token amount on a position line: whole units from 1,000, four decimals from
  *  1, and below 1 up to eight decimals; an amount smaller than that reads
@@ -24,10 +25,10 @@ export function fmtPositionAmount(v: string | number | undefined): string {
   if (!isFinite(n)) return "0";
   if (n === 0) return "0";
   const abs = Math.abs(n);
-  if (abs >= 1_000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  if (abs >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  if (abs >= 1_000) return numberText(n, { maximumFractionDigits: 0 });
+  if (abs >= 1) return numberText(n, { maximumFractionDigits: 4 });
   const decimals = Math.min(8, Math.ceil(-Math.log10(abs)) + 2);
-  const s = n.toLocaleString("en-US", { maximumFractionDigits: decimals });
+  const s = numberText(n, { maximumFractionDigits: decimals });
   return parseFloat(s) === 0 ? formatTinyNonZero(n) : s;
 }
 
@@ -38,7 +39,7 @@ export function fmtPositionUsd(value: number | undefined | null): string {
   if (value != null && Number.isNaN(value)) return "—";
   if (value == null || value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
-  return "$" + value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return "$" + numberText(value, { maximumFractionDigits: 0 });
 }
 
 export function PositionRow({

@@ -28,6 +28,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardHead, PositionCardSlots, PositionPanelRow } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
+import { amountOf } from "@/lib/alchemix/amount";
 import { ltvProv } from "@/lib/alchemix/event-provenance";
 import { ALCHEMIX_FIRST_VIEW as W } from "@/lib/alchemix/first-view-words";
 import { ALCHEMIX_LIFE_PROV as P, type AlchemixLife } from "@/lib/alchemix/life";
@@ -341,8 +342,8 @@ function openSummary({
       (redeemed > 0 ? W.cleared : ""),
     {
       market: sym,
-      coll: u ? said(u.formatted, u.symbol ?? under) : said(live.collateral.formatted, mytSymbol),
-      debt: said(live.debt.formatted, sym),
+      coll: u ? said(amountOf(u), u.symbol ?? under) : said(amountOf(live.collateral), mytSymbol),
+      debt: said(amountOf(live.debt), sym),
       ltv:
         ltv != null && h?.collateralValueRaw != null ? (
           <Prov

@@ -381,6 +381,8 @@ position_words:
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
   # on SparkLend's close rule (sparklend-v1-core: half of one debt asset, or
   # all of it at 0.95 or below; anyone can act).
+  no_collateral: |-
+    A liquidation has nothing left to take, and interest still adds to the debt.
   next_anyone_close_factor: |-
     Anyone can now repay up to half of one debt asset in a call.
   next_anyone_all: |-
@@ -428,6 +430,11 @@ shared_sentences:
       the account had debt before and has none now
     text: |-
       With no debt left, the account has no health factor and cannot be liquidated.
+  hf.closed:
+    when: |-
+      the account holds nothing and owes nothing after the transaction
+    text: |-
+      This closed the position: the account holds nothing and owes nothing.
   emode.between:
     when: |-
       the account changed E-mode category between the previous event and this one
@@ -546,13 +553,14 @@ templates:
       - hf.less_safe
       - hf.first
       - hf.none
+      - hf.closed
     groups:
       happened: [withdraw.what, withdraw.what_empty]
-      leaves: [emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none]
+      leaves: [emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
     alternates:
       - [withdraw.what, withdraw.what_empty]
       - [emode.between, emode.now]
-      - [hf.safer, hf.less_safe, hf.first, hf.none]
+      - [hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
 
   - id: spark.borrow
     title: |-
@@ -634,13 +642,14 @@ templates:
       - hf.less_safe
       - hf.first
       - hf.none
+      - hf.closed
     groups:
       happened: [repay.what, repay.what_sptokens, delegated.add]
-      leaves: [repay.cleared, emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none]
+      leaves: [repay.cleared, emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
     alternates:
       - [repay.what, repay.what_sptokens]
       - [emode.between, emode.now]
-      - [hf.safer, hf.less_safe, hf.first, hf.none]
+      - [hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
 
   - id: spark.transfer_in
     title: |-
@@ -701,12 +710,13 @@ templates:
       - hf.less_safe
       - hf.first
       - hf.none
+      - hf.closed
     groups:
       happened: [transfer_out.what]
-      leaves: [emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none]
+      leaves: [emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
     alternates:
       - [emode.between, emode.now]
-      - [hf.safer, hf.less_safe, hf.first, hf.none]
+      - [hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
 
   - id: spark.gateway
     title: |-
@@ -737,12 +747,13 @@ templates:
       - hf.less_safe
       - hf.first
       - hf.none
+      - hf.closed
     groups:
       happened: [gateway.what, gateway.counts]
-      leaves: [emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none]
+      leaves: [emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
     alternates:
       - [emode.between, emode.now]
-      - [hf.safer, hf.less_safe, hf.first, hf.none]
+      - [hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
 
   - id: spark.fee
     title: |-
@@ -858,15 +869,16 @@ templates:
       - liq.after_ok
       - liq.after_low
       - hf.none
+      - hf.closed
     groups:
       happened: [liq.what, liq.what_anon, liq.why_fell, liq.why, liq.why_plain]
       adds_up: [liq.bonus, liq.bonus_nofee, liq.premium, liq.net]
-      leaves: [liq.after_ok, liq.after_low, hf.none]
+      leaves: [liq.after_ok, liq.after_low, hf.none, hf.closed]
     alternates:
       - [liq.what, liq.what_anon]
       - [liq.why_fell, liq.why, liq.why_plain]
       - [liq.bonus, liq.bonus_nofee, liq.premium]
-      - [liq.after_ok, liq.after_low, hf.none]
+      - [liq.after_ok, liq.after_low, hf.none, hf.closed]
 
   - id: spark.fallback
     title: |-

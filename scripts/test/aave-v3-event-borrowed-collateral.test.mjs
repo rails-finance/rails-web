@@ -212,3 +212,21 @@ test("the fall's change needs a fall at the previous event too", () => {
   assert.equal(fallOf(now, 1.15, stateOf(BESIDE, 1.3, "0xbb")).change, null);
   assert.ok(fallOf(now, 1.15, stateOf(now, 1.3, "0xbb")).change.text);
 });
+
+test("the sheet's Debt row of a supply that also borrows says Borrow", () => {
+  const state = stateOf({ WETH: { supplied: 10 }, USDC: { owed: 1000 } }, 1.5);
+  for (const r of state.reserves) {
+    if (r.symbol === "WETH") r.supply.before = "0";
+    if (r.symbol === "USDC") r.debt.before = "0";
+  }
+  const sheet = P.aaveFamilySheet({
+    state,
+    prev: undefined,
+    coords: { txHash: "0xaa", blockNumber: 100 },
+    label: "Supply",
+    eventType: "supply",
+  });
+  const word = (i) => sheet.sides[i].rows.find((r) => r.key.startsWith("event-")).label;
+  assert.equal(word(0), "Supply");
+  assert.equal(word(1), "Borrow");
+});

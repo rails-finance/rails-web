@@ -175,6 +175,14 @@ const viewOf = (hf, prices) => ({ healthFactor: hf, priceByAddress: prices, supp
 const v3Priced = (chain, liquidationRules, prices) =>
   h(panes.AaveV3PositionExplanation, { chain, liquidationRules, view: viewOf(chain.healthFactor, prices) });
 
+test("aave-v3: a debt with no collateral left has no liquidator's terms", () => {
+  const debts = named(CORE, 0).reserves.map((r) => ({ ...r, supplyBalanceRaw: "0" }));
+  const read = { totalCollateralUsd: 0, availableBorrowsUsd: 0, ltv: 0, reserves: debts };
+  const s = text(v3Priced({ ...named(CORE, 0), ...read }, ETH, CORE_PRICES));
+  assert.match(s, /A liquidation has nothing left to take, and interest still adds to the debt\./);
+  assert.doesNotMatch(s, /can repay|gives up collateral|is paused/);
+});
+
 // ── The terms ────────────────────────────────────────────────────────────────
 
 test("908b terms: the bonus is the reserve's, or the e-mode category's for the collateral it counts", () => {

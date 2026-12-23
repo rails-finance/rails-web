@@ -483,7 +483,15 @@ export function useSparkEventBody({
       const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
       repaid = assetsMovedTo(focus.model, focus.events, "debt", at).filter((s) => !owes.has(s));
     }
-    sheet = aaveFamilySheet({ state: ready, prev: read.prevRaw, coords: v3Coords, label: word, eventTs, repaid });
+    sheet = aaveFamilySheet({
+      state: ready,
+      prev: read.prevRaw,
+      coords: v3Coords,
+      label: word,
+      eventType: ctx.eventType,
+      eventTs,
+      repaid,
+    });
   }
 
   // The row's balances for its group's sheet: each lane's before and after

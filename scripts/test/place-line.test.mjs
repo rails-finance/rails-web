@@ -30,6 +30,26 @@ test("Chart and Flows name the cursor's day, with no event's time over the day's
     ]);
 });
 
+test("on the event's day, Flows gives its time where the figures are the event's; the day's close is said to be", () => {
+  const close = { word: "20 Nov '26", time: null, note: "at the day’s close" };
+  assert.deepEqual(got.held.flows, [close, { word: "20 Nov '26", time: got.ts }]);
+  assert.deepEqual(got.held.chart, [close, close]);
+  assert.deepEqual(got.held.activity, [
+    { word: "20 Nov '26", time: null },
+    { word: "20 Nov '26", time: null },
+  ]);
+});
+
+test("an event before the first day drawn gives its date, and the day the figures are of", () => {
+  assert.deepEqual(got.before.chart, { word: "20 Nov '26", time: null, note: "figures at 3 Dec '26" });
+  assert.deepEqual(got.before.flows, { word: "20 Nov '26", time: null, note: "figures at 3 Dec '26" });
+  assert.deepEqual(got.before.figures, { word: "20 Nov '26", time: got.ts });
+});
+
+test("one transaction drawn as one card gives its time", () => {
+  assert.deepEqual(got.oneTx, { word: "20 Nov '26", time: got.ts });
+});
+
 test("a run says its first and last day, but not on a chart at today", () => {
   assert.deepEqual(got.run.figures, { word: "10 Nov – 20 Nov '26", time: null });
   assert.deepEqual(got.run.chartToday, { word: "Today", time: null });

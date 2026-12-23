@@ -15,6 +15,7 @@ import type {
   LiquityV1EventType,
 } from "@/lib/shared/types/event-shape";
 import { LIQUITY_V1_ADDRESSES } from "@/lib/liquity-v1/asset-catalog";
+import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import { classifyTroveAdjust, forkAdjustLabel } from "@/lib/shared/liquity-fork-ops";
 
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
@@ -66,6 +67,10 @@ export interface MvRow {
   // the receipt instead.
   tx_gas_used?: string | null;
   tx_gas_price?: string | null;
+  // The transaction's stored event read. Null where the store lacks one of its
+  // reads; absent on a redemption, past the api's cap, where the lookup
+  // failed, and on an api without the field.
+  event_read?: LiquityV1EventRead | null;
 }
 
 const LABELS: Record<LiquityV1EventType, string> = {
@@ -179,6 +184,7 @@ export function buildLiquityV1Timeline(rows: MvRow[], walletRaw: string): Liquit
       ...(kind === "liquidation" || kind === "redemption"
         ? { priceAtBlock: priceOf(r.price_usd, r.price_source) }
         : {}),
+      ...(r.event_read ? { eventRead: r.event_read } : {}),
     };
 
     // The owner's wallet flows: "out" = leaves the wallet toward the protocol

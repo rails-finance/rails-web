@@ -147,9 +147,14 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
   v.symbol = ctx.reserveSymbol;
   v.amount = Math.abs(Number(ctx.assetsDelta));
 
-  /** What the event did to the health factor, as the room before liquidation. */
-  const health = () => {
+  /** What the event did to the health factor, as the room before liquidation.
+   *  `ends`: the act can empty the account, which is then said instead. */
+  const health = (ends = false) => {
     if (!state) return;
+    if (ends && state.emptyAfter) {
+      sp.say("hf.closed");
+      return;
+    }
     const b = state.before.hf;
     const a = state.after.hf;
     if (a == null) {
@@ -221,7 +226,7 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
     case "spark.withdraw": {
       sp.say(variant === "empty" ? "withdraw.what_empty" : "withdraw.what", { amount: "amount" });
       emode();
-      health();
+      health(true);
       break;
     }
     case "spark.borrow": {
@@ -242,7 +247,7 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
       delegated("delegated.add");
       if (variant === "full") sp.say("repay.cleared");
       emode();
-      health();
+      health(true);
       break;
     }
     case "spark.transfer_in": {
@@ -255,14 +260,14 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
     case "spark.transfer_out": {
       sp.say("transfer_out.what", { amount: "amount_out" });
       emode();
-      health();
+      health(true);
       break;
     }
     case "spark.gateway": {
       sp.say("gateway.what", { amount: "amount_out" });
       sp.say("gateway.counts");
       emode();
-      health();
+      health(true);
       break;
     }
     case "spark.fee": {
@@ -330,7 +335,8 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
       // Where the account stands once the transaction has run.
       if (state) {
         const a = state.after.hf;
-        if (a == null) sp.say("hf.none");
+        if (state.emptyAfter) sp.say("hf.closed");
+        else if (a == null) sp.say("hf.none");
         else {
           v.hf_after = a;
           sp.say(a >= 1 ? "liq.after_ok" : "liq.after_low");

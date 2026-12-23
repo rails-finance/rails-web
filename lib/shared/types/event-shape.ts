@@ -34,6 +34,7 @@
 // private npm dependency — both bigger commitments than this phase should
 // make. Promote both to a shared workspace package when consolidation lands.
 
+import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import type { RouterSale } from "@/lib/shared/tx-legs";
 import type { TxEntry } from "@/lib/shared/tx-entry";
 import type { CowSwapFigures, CowSwapView } from "@/lib/cow/surplus";
@@ -1435,6 +1436,10 @@ export interface LiquityV1Context {
   /** Opens and draws, beside `borrowingFee`: the LUSD the owner received — the
    *  debt added less the fee and, on an open, the 200 LUSD reserve. */
   lusdReceived?: string;
+  /** The transaction's stored event read, where the timeline served it: the body
+   *  `/api/chain/liquity-v1/event` answers. Absent where the index holds none or
+   *  says nothing of it; the page then asks that route. */
+  eventRead?: LiquityV1EventRead;
 }
 
 // ───────────────── Liquity V2 fork — the shared per-event decomposition ─────────────────
@@ -3438,6 +3443,12 @@ export interface AlchemixV3Context {
   resolvedAtCapture?: {
     debtCredit: string | null;
     collateralFee: string | null;
+    /** What the offered shares were worth in debt, where the debt left was
+     *  less and `debtCredit` is that (lib/alchemix/repay-credit.ts). */
+    offeredRaw?: string | null;
+    /** The reading that debt left was replayed from. Set on the page, never
+     *  served. */
+    debtBefore?: { raw: string; blockNumber: number };
   };
   /** Set on ERC-721 Transfer rows — custody, moving no axis. */
   transfer?: TransferDetail;

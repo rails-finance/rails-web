@@ -18,14 +18,9 @@
 // their labels and tips, unread.
 
 import type { Provenance } from "@/components/shared/provenance";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
-import {
-  SHEET_WORDS,
-  type EventSheet,
-  type SheetRow,
-  type SheetSide,
-  type SheetStat,
-} from "@/components/shared/event-sheet";
+import { SHEET_WORDS, type EventSheet, type SheetRow, type SheetSide } from "@/components/shared/event-sheet";
 import { useContext } from "react";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
@@ -33,6 +28,7 @@ import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { sheetRowWord, type SideVerbs } from "@/lib/shared/sheet-row-word";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { MoonwellContext } from "@/lib/shared/types/event-shape";
@@ -134,6 +130,12 @@ function rowChange(
   return { info, value: chainTruthDeltaValue(n, false, exact) };
 }
 
+/** A side's rows when the event's word names the other side. */
+const MOVED: SideVerbs = {
+  collateral: { up: MOONWELL_WORDS.sheet_moved_supply, down: MOONWELL_WORDS.sheet_moved_withdraw },
+  debt: { up: MOONWELL_WORDS.sheet_moved_borrow, down: MOONWELL_WORDS.sheet_moved_repay },
+};
+
 /** One side's panel. */
 function sheetSide(
   side: FlowSide,
@@ -163,9 +165,10 @@ function sheetSide(
   const rows: SheetRow[] = moved.map((b) => {
     const c = b.amount - b.before;
     const exact = rowChange(ctx, side, b.symbol, c, coords);
+    const word = sheetRowWord(label, ctx.eventType, side, c, MOVED);
     return {
       key: `event-${b.symbol}`,
-      label: moved.length > 1 ? `${label} · ${b.symbol}` : label,
+      label: moved.length > 1 ? `${word} · ${b.symbol}` : word,
       amount: {
         text: `${c < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(c))}`,
         symbol: b.symbol,
@@ -326,52 +329,32 @@ export function useMoonwellSheet({
   const pending = useFlowModelPending();
   if (!focus || !data) return undefined;
   const model = focus.model;
-  const state = model ? data.states?.get(eventId) : undefined;
+  const { states } = data;
+  const state = model ? states?.get(eventId) : undefined;
   // The skeleton while the model is on its way; the cells once the read has
   // ended without it.
   if (pending) return null;
-  if (!model || !data.states || !state) return undefined;
+  if (!model || !states || !state) return undefined;
 
-  // The previous transaction on the timeline, and the debt assets the page's
-  // flows moved up to this event that the account owes none of after it.
-  const tx = txEventsOf(focus.events, eventId);
-  let prev: CTokenEventState | null = null;
-  let repaid: string[] | undefined;
-  if (tx) {
-    prev = tx.prev ? (data.states.get(tx.prev.id) ?? null) : null;
-    const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
-    repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
-  }
+  return sheetOnRead(() => {
+    // The previous transaction on the timeline, and the debt assets the page's
+    // flows moved up to this event that the account owes none of after it.
+    const tx = txEventsOf(focus.events, eventId);
+    let prev: CTokenEventState | null = null;
+    let repaid: string[] | undefined;
+    if (tx) {
+      prev = tx.prev ? (states.get(tx.prev.id) ?? null) : null;
+      const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
+      repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
+    }
 
-  const addresses = model.addresses;
-  const sides = (["collateral", "debt"] as const).map((side) =>
-    sheetSide(side, state, prev, ctx, coords, label, addresses, side === "debt" ? repaid : undefined),
-  );
+    const addresses = model.addresses;
+    const sides = (["collateral", "debt"] as const).map((side) =>
+      sheetSide(side, state, prev, ctx, coords, label, addresses, side === "debt" ? repaid : undefined),
+    );
 
-  // Risk and Limits: the Comptroller at the event's block, which the page
-  // does not read.
-  const unread = { none: MOONWELL_WORDS.sheet_unread };
-  // Moonwell's docs state the credit limit and credit remaining (ui-jobs 632).
-  const risk: SheetStat[] = [
-    { key: "collateral-can-fall", label: MOONWELL_WORDS.sheet_fall, tip: MOONWELL_WORDS.tip_fall, value: unread },
-  ];
-  const limits: SheetStat[] = [
-    { key: "credit-limit", label: MOONWELL_WORDS.sheet_limit, tip: MOONWELL_WORDS.tip_limit, value: unread },
-    { key: "borrowable", label: MOONWELL_WORDS.sheet_borrowable, tip: MOONWELL_WORDS.tip_borrowable, value: unread },
-  ];
-  const params: SheetStat[] = state.balances.collateral
-    .filter((b) => b.amount > DUST)
-    .map((b) => ({
-      key: `collateral-factor-${b.symbol}`,
-      label: fillText(MOONWELL_WORDS.sheet_collateral_factor, { symbol: b.symbol }),
-      tip: fillText(MOONWELL_WORDS.tip_collateral_factor, { symbol: b.symbol }),
-      value: unread,
-    }));
-  return {
-    sides,
-    panels: [
-      { panel: "risk", rows: risk },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+    // Risk and Limits need the Comptroller at the event's block, which the page
+    // does not read: the sheet states the two sides alone.
+    return { sides, panels: [] };
+  });
 }

@@ -27,8 +27,8 @@ export interface FetchMorphoPositionsParams {
   /** borrower address. */
   user?: string;
   status?: MorphoPositionStatus[];
-  /** Debt-side facets — honoured by the Base listing route, which filters on
-   *  the chain read; the Ethereum proxy has no such column and ignores them. */
+  /** The debt facets and the liquidation filter are the Base listing's: its
+   *  route forwards them. Ethereum's proxy and api take none of the three. */
   hasDebt?: boolean;
   noDebt?: boolean;
   hasLiquidations?: boolean;

@@ -6,6 +6,7 @@
 // (lib/liquity/event-prose.ts `liquityL2`); the receipts are built here.
 
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
@@ -761,542 +762,547 @@ export function useLiquityCells({
   const cells: EventCells = [collateral, debt, ratio, rateCell(isClose)];
 
   // ── The balance sheet (ui-jobs 330) ──
-  const prevCtx = previousEvent && isLiquityEvent(previousEvent) ? previousEvent.context.data : null;
-  const safety = liquityEventSafety(ctx, previousEvent);
-  const priceNow = isLiquidation && liquidation ? liquidation.price : collPrice;
-  const prevPrice = safety.prevPrice;
-  const DUST_COLL = 0.00005;
-  const DUST_DEBT = 0.005;
-  const signed = (n: number, text: string) => (n < 0 ? `−${text}` : text);
-  // The event's word on each side: an adjust names its act per side.
-  const op = troveOperation;
-  const sideWord = (side: "coll" | "debt") =>
-    ctx.operation === "adjustTrove" && op
-      ? side === "coll"
-        ? op.collChangeFromOperation > 0
-          ? L1_WORDS.add
-          : L1_WORDS.withdraw
-        : op.debtChangeFromOperation > 0
-          ? L1_WORDS.borrow
-          : L1_WORDS.repay
-      : liquityL1Label(ctx);
-  // The sheet's event row states the operation's move alone, beside its
-  // Redistribution row: where the touch applied one, its receipt is the log's
-  // _collChangeFromOperation; elsewhere the two agree and it is the head's.
-  const sheetCollCp = collCpOf(ctx, coords, { actOnly: (op?.collIncreaseFromRedist ?? 0) !== 0 });
-  const sheetDebtCp = debtChangeProv(ctx, coords);
-  const debtMoveProv: Provenance = {
-    kind: "derived",
-    summary: `Debt (${debtSym}) this event moved. The debt after less the debt before this event, any upfront fee and any redistributed debt.`,
-    formula: "debt after − debt before this event − upfront fee − redistributed debt",
-  };
-  const debtBeforeEventProv: Provenance = {
-    kind: "derived",
-    summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${accrualNoun(accrual)} accrued since.`,
-    formula: "debt at the previous event + accrual since",
-    inputs: [
-      { label: "debt at the previous event", value: `${toLocaleStringHelper(beforeDebt)} ${debtSym}`, kind: "chain" },
-      {
-        label: "accrual",
-        value: `${fmtAccrued(accrual.total)} ${debtSym}`,
-        kind: accrual.source === "rate" ? "derived" : "chain",
-      },
-    ],
-  };
+  const sheet = sheetOnRead(() => {
+    const prevCtx = previousEvent && isLiquityEvent(previousEvent) ? previousEvent.context.data : null;
+    const safety = liquityEventSafety(ctx, previousEvent);
+    const priceNow = isLiquidation && liquidation ? liquidation.price : collPrice;
+    const prevPrice = safety.prevPrice;
+    const DUST_COLL = 0.00005;
+    const DUST_DEBT = 0.005;
+    const signed = (n: number, text: string) => (n < 0 ? `−${text}` : text);
+    // The event's word on each side: an adjust names its act per side.
+    const op = troveOperation;
+    const sideWord = (side: "coll" | "debt") =>
+      ctx.operation === "adjustTrove" && op
+        ? side === "coll"
+          ? op.collChangeFromOperation > 0
+            ? L1_WORDS.add
+            : L1_WORDS.withdraw
+          : op.debtChangeFromOperation > 0
+            ? L1_WORDS.borrow
+            : L1_WORDS.repay
+        : liquityL1Label(ctx);
+    // The sheet's event row states the operation's move alone, beside its
+    // Redistribution row: where the touch applied one, its receipt is the log's
+    // _collChangeFromOperation; elsewhere the two agree and it is the head's.
+    const sheetCollCp = collCpOf(ctx, coords, { actOnly: (op?.collIncreaseFromRedist ?? 0) !== 0 });
+    const sheetDebtCp = debtChangeProv(ctx, coords);
+    const debtMoveProv: Provenance = {
+      kind: "derived",
+      summary: `Debt (${debtSym}) this event moved. The debt after less the debt before this event, any upfront fee and any redistributed debt.`,
+      formula: "debt after − debt before this event − upfront fee − redistributed debt",
+    };
+    const debtBeforeEventProv: Provenance = {
+      kind: "derived",
+      summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${accrualNoun(accrual)} accrued since.`,
+      formula: "debt at the previous event + accrual since",
+      inputs: [
+        { label: "debt at the previous event", value: `${toLocaleStringHelper(beforeDebt)} ${debtSym}`, kind: "chain" },
+        {
+          label: "accrual",
+          value: `${fmtAccrued(accrual.total)} ${debtSym}`,
+          kind: accrual.source === "rate" ? "derived" : "chain",
+        },
+      ],
+    };
 
-  // Each row's read-more (L2_words tip_*).
-  const TIP = {
-    collLast: fillText(L2_WORDS.tip_coll_last, { coll_symbol: collSym }),
-    collMarket: fillText(L2_WORDS.tip_coll_market, { coll_symbol: collSym }),
-    collBefore: fillText(L2_WORDS.tip_coll_before, { coll_symbol: collSym }),
-    collEvent: fillText(L2_WORDS.tip_coll_event, { coll_symbol: collSym }),
-    collRedist: fillText(L2_WORDS.tip_coll_redistribution, { coll_symbol: collSym }),
-    collTotal: fillText(L2_WORDS.tip_coll_total, { coll_symbol: collSym }),
-    debtLast: fillText(L2_WORDS.tip_debt_last, { debt_symbol: debtSym }),
-    debtInterest: fillText(L2_WORDS.tip_debt_interest, { accrual_noun: accrualNoun(accrual), debt_symbol: debtSym }),
-    debtInterestAsset: fillText(L2_WORDS.tip_debt_interest_asset, { debt_symbol: debtSym }),
-    debtFee: fillText(L2_WORDS.tip_debt_fee, { debt_symbol: debtSym }),
-    debtBefore: fillText(L2_WORDS.tip_debt_before, { accrual_noun: accrualNoun(accrual) }),
-    debtEvent: L2_WORDS.tip_debt_event,
-    debtUpfront: L2_WORDS.tip_debt_upfront_fee,
-    debtRedist: L2_WORDS.tip_debt_redistribution,
-    debtTotal: fillText(L2_WORDS.tip_debt_total, { debt_symbol: debtSym }),
-    ltv: fillText(L2_WORDS.tip_ltv, { coll_symbol: collSym }),
-    liquidatesAt: fillText(L2_WORDS.tip_liquidates_at, { coll_symbol: collSym }),
-    rate: L2_WORDS.tip_rate,
-    delegateFee: L2_WORDS.tip_delegate_fee,
-    maxLtv: fillText(L2_WORDS.tip_max_ltv, { coll_symbol: collSym }),
-    criticalRatio: fillText(L2_WORDS.tip_critical_ratio, { coll_symbol: collSym }),
-  };
+    // Each row's read-more (L2_words tip_*).
+    const TIP = {
+      collLast: fillText(L2_WORDS.tip_coll_last, { coll_symbol: collSym }),
+      collMarket: fillText(L2_WORDS.tip_coll_market, { coll_symbol: collSym }),
+      collBefore: fillText(L2_WORDS.tip_coll_before, { coll_symbol: collSym }),
+      collEvent: fillText(L2_WORDS.tip_coll_event, { coll_symbol: collSym }),
+      collRedist: fillText(L2_WORDS.tip_coll_redistribution, { coll_symbol: collSym }),
+      collTotal: fillText(L2_WORDS.tip_coll_total, { coll_symbol: collSym }),
+      debtLast: fillText(L2_WORDS.tip_debt_last, { debt_symbol: debtSym }),
+      debtInterest: fillText(L2_WORDS.tip_debt_interest, { accrual_noun: accrualNoun(accrual), debt_symbol: debtSym }),
+      debtInterestAsset: fillText(L2_WORDS.tip_debt_interest_asset, { debt_symbol: debtSym }),
+      debtFee: fillText(L2_WORDS.tip_debt_fee, { debt_symbol: debtSym }),
+      debtBefore: fillText(L2_WORDS.tip_debt_before, { accrual_noun: accrualNoun(accrual) }),
+      debtEvent: L2_WORDS.tip_debt_event,
+      debtUpfront: L2_WORDS.tip_debt_upfront_fee,
+      debtRedist: L2_WORDS.tip_debt_redistribution,
+      debtTotal: fillText(L2_WORDS.tip_debt_total, { debt_symbol: debtSym }),
+      ltv: fillText(L2_WORDS.tip_ltv, { coll_symbol: collSym }),
+      liquidatesAt: fillText(L2_WORDS.tip_liquidates_at, { coll_symbol: collSym }),
+      rate: L2_WORDS.tip_rate,
+      delegateFee: L2_WORDS.tip_delegate_fee,
+      maxLtv: fillText(L2_WORDS.tip_max_ltv, { coll_symbol: collSym }),
+      criticalRatio: fillText(L2_WORDS.tip_critical_ratio, { coll_symbol: collSym }),
+    };
 
-  // Collateral: what the previous event left at its price, the price's move
-  // since, the balance before this event at this block's price, the event's
-  // move (and any redistribution it applied), the balance after.
-  const redistColl = op?.collIncreaseFromRedist ?? 0;
-  const opColl = collAfter - beforeColl - redistColl;
-  // The sheet's dollars add up to the cent (lib/liquity/sheet-usd.ts).
-  const sheetUsdOf = collSheetUsd({
-    beforeColl,
-    redistColl,
-    priceNow,
-    prevPrice,
-    before: beforeCollAtEventUsd,
-    total: afterCollInUsd,
-  });
-  const lastUsd = sheetUsdOf.last;
-  const redistUsd = sheetUsdOf.redistribution;
-  const eventUsd = sheetUsdOf.event;
-  const marketUsd = sheetUsdOf.market;
-  // A collateral figure with no price at this block: "—", naming the asset.
-  const collNoFigure = (what: string) => ({
-    text: NO_FIGURE,
-    info: { kind: "derived" as const, summary: `${what}. No dollar figure: ${noPriceWords([collSym])}.` },
-  });
-  const collRows: SheetRow[] = [];
-  if (Math.abs(opColl) >= DUST_COLL)
-    collRows.push({
-      key: "event",
-      label: sideWord("coll"),
-      amount: {
-        text: signed(opColl, formatColl(Math.abs(opColl))),
-        symbol: collSym,
-        // The receipt and the value it keys on go together: the log's figure
-        // where it is the row's, the after − before otherwise.
-        ...(sheetCollCp && Math.abs(Math.abs(sheetCollCp.change) - Math.abs(opColl)) < DUST_COLL
-          ? { info: sheetCollCp.info, value: sheetCollCp.value }
-          : { info: collDeltaProv, value: formatExact(Math.abs(opColl)) }),
-      },
-      usd:
-        priceNow > 0
-          ? {
-              ...centsParts(eventUsd),
-              info: eventMoveUsdProv(
-                collSym,
-                afterCollInUsd,
-                beforeCollAtEventUsd,
-                redistUsd,
-                eventUsd,
-                Boolean(isLiquidation && liquidation),
-              ),
-            }
-          : collNoFigure("The collateral this event moved, in USD"),
-      tip: TIP.collEvent,
+    // Collateral: what the previous event left at its price, the price's move
+    // since, the balance before this event at this block's price, the event's
+    // move (and any redistribution it applied), the balance after.
+    const redistColl = op?.collIncreaseFromRedist ?? 0;
+    const opColl = collAfter - beforeColl - redistColl;
+    // The sheet's dollars add up to the cent (lib/liquity/sheet-usd.ts).
+    const sheetUsdOf = collSheetUsd({
+      beforeColl,
+      redistColl,
+      priceNow,
+      prevPrice,
+      before: beforeCollAtEventUsd,
+      total: afterCollInUsd,
     });
-  if (Math.abs(redistColl) >= DUST_COLL)
-    collRows.push({
-      key: "redistribution",
-      label: L2_WORDS.sheet_redistribution,
-      amount: { text: formatColl(redistColl), symbol: collSym, info: collDeltaProv },
-      usd:
-        priceNow > 0
-          ? { ...centsParts(redistUsd), info: usdMoveProv(collSym, redistColl, priceNow, priceNote) }
-          : collNoFigure("The redistribution's collateral, in USD"),
-      tip: TIP.collRedist,
+    const lastUsd = sheetUsdOf.last;
+    const redistUsd = sheetUsdOf.redistribution;
+    const eventUsd = sheetUsdOf.event;
+    const marketUsd = sheetUsdOf.market;
+    // A collateral figure with no price at this block: "—", naming the asset.
+    const collNoFigure = (what: string) => ({
+      text: NO_FIGURE,
+      info: { kind: "derived" as const, summary: `${what}. No dollar figure: ${noPriceWords([collSym])}.` },
     });
-  const collCarry: EventSheet["sides"][number]["carry"] = [];
-  if (prevCtx && beforeColl > 0) {
-    collCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: { text: formatColl(beforeColl), symbol: collSym, info: collBeforeProv },
-      usd:
-        lastUsd != null && prevPrice
+    const collRows: SheetRow[] = [];
+    if (Math.abs(opColl) >= DUST_COLL)
+      collRows.push({
+        key: "event",
+        label: sideWord("coll"),
+        amount: {
+          text: signed(opColl, formatColl(Math.abs(opColl))),
+          symbol: collSym,
+          // The receipt and the value it keys on go together: the log's figure
+          // where it is the row's, the after − before otherwise.
+          ...(sheetCollCp && Math.abs(Math.abs(sheetCollCp.change) - Math.abs(opColl)) < DUST_COLL
+            ? { info: sheetCollCp.info, value: sheetCollCp.value }
+            : { info: collDeltaProv, value: formatExact(Math.abs(opColl)) }),
+        },
+        usd:
+          priceNow > 0
+            ? {
+                ...centsParts(eventUsd),
+                info: eventMoveUsdProv(
+                  collSym,
+                  afterCollInUsd,
+                  beforeCollAtEventUsd,
+                  redistUsd,
+                  eventUsd,
+                  Boolean(isLiquidation && liquidation),
+                ),
+              }
+            : collNoFigure("The collateral this event moved, in USD"),
+        tip: TIP.collEvent,
+      });
+    if (Math.abs(redistColl) >= DUST_COLL)
+      collRows.push({
+        key: "redistribution",
+        label: L2_WORDS.sheet_redistribution,
+        amount: { text: formatColl(redistColl), symbol: collSym, info: collDeltaProv },
+        usd:
+          priceNow > 0
+            ? { ...centsParts(redistUsd), info: usdMoveProv(collSym, redistColl, priceNow, priceNote) }
+            : collNoFigure("The redistribution's collateral, in USD"),
+        tip: TIP.collRedist,
+      });
+    const collCarry: EventSheet["sides"][number]["carry"] = [];
+    if (prevCtx && beforeColl > 0) {
+      collCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: { text: formatColl(beforeColl), symbol: collSym, info: collBeforeProv },
+        usd:
+          lastUsd != null && prevPrice
+            ? {
+                ...centsParts(lastUsd),
+                info: atPriceProv(collSym, beforeColl, prevPrice, "the previous event"),
+              }
+            : undefined,
+        tip: TIP.collLast,
+      });
+      // The same price at both events moves nothing: the row is left out. A
+      // price missing at either event draws "—", so a group's sum is blocked.
+      if (lastUsd != null && priceNow > 0 && marketUsd !== 0)
+        collCarry.push({
+          key: "market",
+          label: SHEET_WORDS.market,
+          usd: {
+            ...centsParts(marketUsd, true),
+            info: marketMoveProv(collSym, beforeCollAtEventUsd, lastUsd, marketUsd),
+          },
+          tip: TIP.collMarket,
+        });
+      else if (lastUsd == null || !(priceNow > 0))
+        collCarry.push({
+          key: "market",
+          label: SHEET_WORDS.market,
+          usd: {
+            text: NO_FIGURE,
+            info: { kind: "derived", summary: `Market move. No dollar figure: ${noPriceWords([collSym])}.` },
+          },
+          tip: TIP.collMarket,
+        });
+    }
+    const collSide: EventSheet["sides"][number] = {
+      side: "collateral",
+      icons: [collSym],
+      carry: collCarry,
+      before:
+        collCarry.length > 0
           ? {
-              ...centsParts(lastUsd),
-              info: atPriceProv(collSym, beforeColl, prevPrice, "the previous event"),
+              key: "before",
+              label: SHEET_WORDS.before,
+              amount: { text: formatColl(beforeColl), symbol: collSym, info: collBeforeProv },
+              usd:
+                beforeCollAtEventUsd > 0
+                  ? { ...centsParts(beforeCollAtEventUsd), info: usdBeforeProv }
+                  : beforeColl > 0
+                    ? collNoFigure("The collateral just before this event, in USD")
+                    : undefined,
+              tip: TIP.collBefore,
             }
           : undefined,
-      tip: TIP.collLast,
-    });
-    // The same price at both events moves nothing: the row is left out. A
-    // price missing at either event draws "—", so a group's sum is blocked.
-    if (lastUsd != null && priceNow > 0 && marketUsd !== 0)
-      collCarry.push({
-        key: "market",
-        label: SHEET_WORDS.market,
-        usd: {
-          ...centsParts(marketUsd, true),
-          info: marketMoveProv(collSym, beforeCollAtEventUsd, lastUsd, marketUsd),
-        },
-        tip: TIP.collMarket,
-      });
-    else if (lastUsd == null || !(priceNow > 0))
-      collCarry.push({
-        key: "market",
-        label: SHEET_WORDS.market,
-        usd: {
-          text: NO_FIGURE,
-          info: { kind: "derived", summary: `Market move. No dollar figure: ${noPriceWords([collSym])}.` },
-        },
-        tip: TIP.collMarket,
-      });
-  }
-  const collSide: EventSheet["sides"][number] = {
-    side: "collateral",
-    icons: [collSym],
-    carry: collCarry,
-    before:
-      collCarry.length > 0
-        ? {
-            key: "before",
-            label: SHEET_WORDS.before,
-            amount: { text: formatColl(beforeColl), symbol: collSym, info: collBeforeProv },
-            usd:
-              beforeCollAtEventUsd > 0
-                ? { ...centsParts(beforeCollAtEventUsd), info: usdBeforeProv }
-                : beforeColl > 0
-                  ? collNoFigure("The collateral just before this event, in USD")
-                  : undefined,
-            tip: TIP.collBefore,
-          }
-        : undefined,
-    rows: collRows,
-    // Collateral held with no price at this block: "—", never "$0".
-    total:
-      collAfter > 0 && !(collPrice > 0)
-        ? collNoFigure("Collateral after this event, in USD")
-        : {
-            text: afterCollInUsd > 0 ? sheetUsd(afterCollInUsd) : "$0",
-            cents: afterCollInUsd,
-            // No price and no collateral: the zero under a dollar receipt.
-            info: usdAfterProv ?? {
-              kind: "derived",
-              summary: `Collateral value (after) in USD. The Trove holds no ${collSym} after this event.`,
-              inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
+      rows: collRows,
+      // Collateral held with no price at this block: "—", never "$0".
+      total:
+        collAfter > 0 && !(collPrice > 0)
+          ? collNoFigure("Collateral after this event, in USD")
+          : {
+              text: afterCollInUsd > 0 ? sheetUsd(afterCollInUsd) : "$0",
+              cents: afterCollInUsd,
+              // No price and no collateral: the zero under a dollar receipt.
+              info: usdAfterProv ?? {
+                kind: "derived",
+                summary: `Collateral value (after) in USD. The Trove holds no ${collSym} after this event.`,
+                inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
+              },
             },
-          },
-    totalAmount: { text: formatColl(collAfter), symbol: collSym, info: collAfterProv },
-    totalTip: TIP.collTotal,
-  };
+      totalAmount: { text: formatColl(collAfter), symbol: collSym, info: collAfterProv },
+      totalTip: TIP.collTotal,
+    };
 
-  // The gas compensation escrow: a footnote under Risk and Limits on every
-  // event from the open to the close or the liquidation (rails-ops
-  // TO-DO-ui-jobs 388). WETH on every branch; the WETH branch's price is
-  // WETH's, the other branches' events carry no WETH price and state the
-  // amount alone.
-  const escrowMove = gasEscrowMove({
-    open: ctx.operation === "openTrove" || ctx.operation === "openTroveAndJoinBatch",
-    close: isClose,
-    liquidation: !!isLiquidation,
-  });
-  const wethBranch = collSym === "WETH" || collSym === "ETH";
-  const escrowNote = gasEscrowNote({
-    escrow: LIQUITY_V2_GAS_ESCROW,
-    move: escrowMove,
-    tip: L2_WORDS.tip_escrow_note,
-    price: wethBranch ? priceNow : null,
-    info: liquityGasEscrowProv(escrowMove, coords),
-    fmt: formatColl,
-  });
+    // The gas compensation escrow: a footnote under Risk and Limits on every
+    // event from the open to the close or the liquidation (rails-ops
+    // TO-DO-ui-jobs 388). WETH on every branch; the WETH branch's price is
+    // WETH's, the other branches' events carry no WETH price and state the
+    // amount alone.
+    const escrowMove = gasEscrowMove({
+      open: ctx.operation === "openTrove" || ctx.operation === "openTroveAndJoinBatch",
+      close: isClose,
+      liquidation: !!isLiquidation,
+    });
+    const wethBranch = collSym === "WETH" || collSym === "ETH";
+    const escrowNote = gasEscrowNote({
+      escrow: LIQUITY_V2_GAS_ESCROW,
+      move: escrowMove,
+      tip: L2_WORDS.tip_escrow_note,
+      price: wethBranch ? priceNow : null,
+      info: liquityGasEscrowProv(escrowMove, coords),
+      fmt: formatColl,
+    });
 
-  // Debt: the debt the previous event recorded, the interest (and any
-  // management fee) since, the debt before this event, the event's move, its
-  // upfront fee and any redistributed debt, the debt after, all at $1 face.
-  const accrualTotal = accrual.total;
-  const debtBeforeEvent = beforeDebt + accrualTotal;
-  const redistDebt = op?.debtIncreaseFromRedist ?? 0;
-  const opDebt = debtAfter - debtBeforeEvent - upfrontFee - redistDebt;
-  // The dollars of the event's rows, the accrual and the debt before at the $1 face, each under a receipt in dollars
-  // (the forks' sheet does the same).
-  const faceUsdOf = (
-    what: string,
-    amount: number,
-    row: { label: string; note?: string; kind?: "chain" | "derived" },
-  ): Provenance => ({
-    kind: "derived",
-    summary: `${what}, in US dollars. The debt at its $1 face.${boldLine ? ` ${boldLine}.` : ""}`,
-    formula: `${row.label} × $1`,
-    inputs: faceRows(debtSym, amount, row),
-  });
-  const debtMovedWhat = `Debt (${debtSym}) this event moved`;
-  const accrualWhat = `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event`;
-  const accrualUsdProv = faceUsdOf(accrualWhat, accrualTotal, { label: accrualNoun(accrual), kind: "derived" });
-  const split = accrual.batched && accrual.split;
-  const interestUsdProv = split
-    ? faceUsdOf("Interest since the previous event", accrual.interest, { label: "interest", kind: "derived" })
-    : accrualUsdProv;
-  const feeUsdProv = faceUsdOf("Batch management fee since the previous event", accrual.fee, {
-    label: "management fee",
-    kind: "derived",
-  });
-  const debtBeforeEventUsdProv = faceUsdOf(`Debt (${debtSym}) immediately before this event`, debtBeforeEvent, {
-    label: "debt",
-    note: "before this event",
-    kind: "derived",
-  });
-  const debtRows: SheetRow[] = [];
-  const debtFig = (n: number) => signed(n, toLocaleStringHelper(Math.abs(n)));
-  if (Math.abs(opDebt) >= DUST_DEBT)
-    debtRows.push({
-      key: "event",
-      label: sideWord("debt"),
-      amount: {
-        text: debtFig(opDebt),
-        symbol: debtSym,
-        // The receipt and the value it keys on go together, as on the
-        // collateral's event row.
-        ...(sheetDebtCp && Math.abs(Math.abs(sheetDebtCp.change) - Math.abs(opDebt)) < DUST_DEBT
-          ? { info: sheetDebtCp.info, value: sheetDebtCp.value }
-          : { info: debtMoveProv, value: formatExact(Math.abs(opDebt)) }),
-      },
-      usd: { ...faceParts(opDebt), info: faceUsdOf(debtMovedWhat, opDebt, { label: "debt moved", kind: "derived" }) },
-      tip: TIP.debtEvent,
+    // Debt: the debt the previous event recorded, the interest (and any
+    // management fee) since, the debt before this event, the event's move, its
+    // upfront fee and any redistributed debt, the debt after, all at $1 face.
+    const accrualTotal = accrual.total;
+    const debtBeforeEvent = beforeDebt + accrualTotal;
+    const redistDebt = op?.debtIncreaseFromRedist ?? 0;
+    const opDebt = debtAfter - debtBeforeEvent - upfrontFee - redistDebt;
+    // The dollars of the event's rows, the accrual and the debt before at the $1 face, each under a receipt in dollars
+    // (the forks' sheet does the same).
+    const faceUsdOf = (
+      what: string,
+      amount: number,
+      row: { label: string; note?: string; kind?: "chain" | "derived" },
+    ): Provenance => ({
+      kind: "derived",
+      summary: `${what}, in US dollars. The debt at its $1 face.${boldLine ? ` ${boldLine}.` : ""}`,
+      formula: `${row.label} × $1`,
+      inputs: faceRows(debtSym, amount, row),
     });
-  if (upfrontFee >= DUST_DEBT)
-    debtRows.push({
-      key: "upfront-fee",
-      label: L2_WORDS.sheet_upfront_fee,
-      amount: { text: toLocaleStringHelper(upfrontFee), symbol: debtSym, info: feeP?.info, value: feeP?.value },
-      usd: {
-        ...faceParts(upfrontFee),
-        info: faceUsdOf(`Upfront Borrowing Fee (${debtSym}) added to the debt by this event`, upfrontFee, {
-          label: "upfront fee",
-        }),
-      },
-      tip: TIP.debtUpfront,
+    const debtMovedWhat = `Debt (${debtSym}) this event moved`;
+    const accrualWhat = `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event`;
+    const accrualUsdProv = faceUsdOf(accrualWhat, accrualTotal, { label: accrualNoun(accrual), kind: "derived" });
+    const split = accrual.batched && accrual.split;
+    const interestUsdProv = split
+      ? faceUsdOf("Interest since the previous event", accrual.interest, { label: "interest", kind: "derived" })
+      : accrualUsdProv;
+    const feeUsdProv = faceUsdOf("Batch management fee since the previous event", accrual.fee, {
+      label: "management fee",
+      kind: "derived",
     });
-  if (Math.abs(redistDebt) >= DUST_DEBT)
-    debtRows.push({
-      key: "redistribution",
-      label: L2_WORDS.sheet_redistribution,
-      amount: { text: debtFig(redistDebt), symbol: debtSym, info: debtMoveProv },
-      usd: {
-        ...faceParts(redistDebt),
-        info: faceUsdOf(`Debt (${debtSym}) redistributed to this Trove`, redistDebt, {
-          label: "redistributed debt",
-          kind: "derived",
-        }),
-      },
-      tip: TIP.debtRedist,
+    const debtBeforeEventUsdProv = faceUsdOf(`Debt (${debtSym}) immediately before this event`, debtBeforeEvent, {
+      label: "debt",
+      note: "before this event",
+      kind: "derived",
     });
-  const debtCarry: EventSheet["sides"][number]["carry"] = [];
-  if (prevCtx && beforeDebt > 0) {
-    debtCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: { text: toLocaleStringHelper(beforeDebt), symbol: debtSym, info: debtBeforeProv },
-      usd: { ...faceParts(beforeDebt), info: faceUsdProv(debtSym, beforeDebt, "before", boldLine) },
-      tip: TIP.debtLast,
-    });
-    if (accrualTotal >= DUST_DEBT)
+    const debtRows: SheetRow[] = [];
+    const debtFig = (n: number) => signed(n, toLocaleStringHelper(Math.abs(n)));
+    if (Math.abs(opDebt) >= DUST_DEBT)
+      debtRows.push({
+        key: "event",
+        label: sideWord("debt"),
+        amount: {
+          text: debtFig(opDebt),
+          symbol: debtSym,
+          // The receipt and the value it keys on go together, as on the
+          // collateral's event row.
+          ...(sheetDebtCp && Math.abs(Math.abs(sheetDebtCp.change) - Math.abs(opDebt)) < DUST_DEBT
+            ? { info: sheetDebtCp.info, value: sheetDebtCp.value }
+            : { info: debtMoveProv, value: formatExact(Math.abs(opDebt)) }),
+        },
+        usd: { ...faceParts(opDebt), info: faceUsdOf(debtMovedWhat, opDebt, { label: "debt moved", kind: "derived" }) },
+        tip: TIP.debtEvent,
+      });
+    if (upfrontFee >= DUST_DEBT)
+      debtRows.push({
+        key: "upfront-fee",
+        label: L2_WORDS.sheet_upfront_fee,
+        amount: { text: toLocaleStringHelper(upfrontFee), symbol: debtSym, info: feeP?.info, value: feeP?.value },
+        usd: {
+          ...faceParts(upfrontFee),
+          info: faceUsdOf(`Upfront Borrowing Fee (${debtSym}) added to the debt by this event`, upfrontFee, {
+            label: "upfront fee",
+          }),
+        },
+        tip: TIP.debtUpfront,
+      });
+    if (Math.abs(redistDebt) >= DUST_DEBT)
+      debtRows.push({
+        key: "redistribution",
+        label: L2_WORDS.sheet_redistribution,
+        amount: { text: debtFig(redistDebt), symbol: debtSym, info: debtMoveProv },
+        usd: {
+          ...faceParts(redistDebt),
+          info: faceUsdOf(`Debt (${debtSym}) redistributed to this Trove`, redistDebt, {
+            label: "redistributed debt",
+            kind: "derived",
+          }),
+        },
+        tip: TIP.debtRedist,
+      });
+    const debtCarry: EventSheet["sides"][number]["carry"] = [];
+    if (prevCtx && beforeDebt > 0) {
       debtCarry.push({
-        key: "interest",
-        label: SHEET_WORDS.interest,
-        usd: { ...faceParts(accrualTotal), info: accrualUsdProv },
-        tip: TIP.debtInterest,
-        sub: [
-          {
-            key: `interest-${debtSym}`,
-            label: debtSym,
-            note: L2_WORDS.sheet_face,
-            amount: {
-              text: fmtAccrued(accrual.batched && accrual.split ? accrual.interest : accrualTotal),
-              symbol: debtSym,
-              info: accrualProv,
-            },
-            usd: { ...faceParts(split ? accrual.interest : accrualTotal), info: interestUsdProv },
-            tip: TIP.debtInterestAsset,
-          },
-          ...(accrual.batched && accrual.split && accrual.fee >= DUST_DEBT
-            ? [
-                {
-                  key: "fee",
-                  label: L2_WORDS.sheet_fee,
-                  amount: { text: fmtAccrued(accrual.fee), symbol: debtSym, info: accrualProv },
-                  usd: { ...faceParts(accrual.fee), info: feeUsdProv },
-                  tip: TIP.debtFee,
-                },
-              ]
-            : []),
-        ],
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: { text: toLocaleStringHelper(beforeDebt), symbol: debtSym, info: debtBeforeProv },
+        usd: { ...faceParts(beforeDebt), info: faceUsdProv(debtSym, beforeDebt, "before", boldLine) },
+        tip: TIP.debtLast,
       });
-  }
-  const debtSide: EventSheet["sides"][number] = {
-    side: "debt",
-    icons: [debtSym],
-    carry: debtCarry,
-    before:
-      debtCarry.length > 0
-        ? {
-            key: "before",
-            label: SHEET_WORDS.before,
-            amount: { text: toLocaleStringHelper(debtBeforeEvent), symbol: debtSym, info: debtBeforeEventProv },
-            usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventUsdProv },
-            tip: TIP.debtBefore,
-          }
-        : undefined,
-    rows: debtRows,
-    total: {
-      text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
-      cents: faceParts(debtAfter).cents,
-      info: faceUsdProv(debtSym, debtAfter, "after", boldLine),
-    },
-    totalAmount: { text: toLocaleStringHelper(debtAfter), symbol: debtSym, info: debtAfterProv },
-    totalTip: TIP.debtTotal,
-  };
+      if (accrualTotal >= DUST_DEBT)
+        debtCarry.push({
+          key: "interest",
+          label: SHEET_WORDS.interest,
+          usd: { ...faceParts(accrualTotal), info: accrualUsdProv },
+          tip: TIP.debtInterest,
+          sub: [
+            {
+              key: `interest-${debtSym}`,
+              label: debtSym,
+              note: L2_WORDS.sheet_face,
+              amount: {
+                text: fmtAccrued(accrual.batched && accrual.split ? accrual.interest : accrualTotal),
+                symbol: debtSym,
+                info: accrualProv,
+              },
+              usd: { ...faceParts(split ? accrual.interest : accrualTotal), info: interestUsdProv },
+              tip: TIP.debtInterestAsset,
+            },
+            ...(accrual.batched && accrual.split && accrual.fee >= DUST_DEBT
+              ? [
+                  {
+                    key: "fee",
+                    label: L2_WORDS.sheet_fee,
+                    amount: { text: fmtAccrued(accrual.fee), symbol: debtSym, info: accrualProv },
+                    usd: { ...faceParts(accrual.fee), info: feeUsdProv },
+                    tip: TIP.debtFee,
+                  },
+                ]
+              : []),
+          ],
+        });
+    }
+    const debtSide: EventSheet["sides"][number] = {
+      side: "debt",
+      icons: [debtSym],
+      carry: debtCarry,
+      before:
+        debtCarry.length > 0
+          ? {
+              key: "before",
+              label: SHEET_WORDS.before,
+              amount: { text: toLocaleStringHelper(debtBeforeEvent), symbol: debtSym, info: debtBeforeEventProv },
+              usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventUsdProv },
+              tip: TIP.debtBefore,
+            }
+          : undefined,
+      rows: debtRows,
+      total: {
+        text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
+        cents: faceParts(debtAfter).cents,
+        info: faceUsdProv(debtSym, debtAfter, "after", boldLine),
+      },
+      totalAmount: { text: toLocaleStringHelper(debtAfter), symbol: debtSym, info: debtAfterProv },
+      totalTip: TIP.debtTotal,
+    };
 
-  // Risk: the collateral ratio and the price that liquidates the Trove;
-  // Limits: the debt ahead of it in the redemption queue and its rate. Each
-  // swaps to its change since the previous event.
-  const prevAfter = prevCtx?.stateAfter;
-  const prevCr = prevAfter && prevAfter.collateralRatio > 0 && prevAfter.debt > 0 ? prevAfter.collateralRatio : null;
-  const disp = (cr: number) => 10000 / cr;
-  const open = !isClose && stateAfter.debt > 0;
-  const pts = (a: number) => `${a.toFixed(2)} pts`;
-  const sinceProv = (what: string, formula: string): Provenance => ({
-    kind: "derived",
-    summary: `${what}. The figure after this event less the figure after the Trove's previous event.`,
-    formula,
-  });
-  const liqOf = (coll: number, d: number) => (safety.mcr > 0 && coll > 0 && d > 0 ? (d * safety.mcr) / coll : null);
-  const liqAfter = open ? safety.liqPriceAfter : null;
-  const liqPrev = prevAfter ? liqOf(prevAfter.coll, prevAfter.debt) : null;
-  const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const liqProv: Provenance = {
-    kind: "chain-derived",
-    summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV${safety.mcr > 0 ? `, ${fmtLtv(100 / safety.mcr, 2)}` : ""}. The debt divided by the collateral times the Max LTV, after this event.`,
-    formula: LTV_LIQUIDATION_PRICE_FORMULA,
-    inputs: [
-      { label: "debt", value: `${toLocaleStringHelper(stateAfter.debt)} ${debtSym}`, kind: "chain", note: "after" },
-      { label: "collateral", value: `${formatColl(collAfter)} ${collSym}`, kind: "chain", note: "after" },
-      maxLtvInput(collSym),
-      mcrInput(collSym),
-    ],
-  };
-  const risk: SheetStat[] = [
-    {
-      key: "ratio",
-      label: L2_WORDS.ltv,
-      value: isClose
-        ? { none: L2_WORDS.closed }
-        : stateAfter.debt === 0
-          ? { none: "—" }
-          : { text: formatRatio(afterCollRatio, mode, 2), info: crAfterProv },
-      tone: open ? crColor(afterCollRatio, ctx.collateralType) : undefined,
-      tip: TIP.ltv,
-      change:
-        open && prevCr != null
-          ? {
-              text: changeText(disp(afterCollRatio) - disp(prevCr), pts),
-              info: sinceProv(
-                `${L2_WORDS.ltv} change since the previous event, in percentage points`,
-                "after − after the previous event",
-              ),
-            }
-          : null,
-    },
-    {
-      key: "liquidates-at",
-      label: L2_WORDS.liquidates_at,
-      tip: TIP.liquidatesAt,
-      value:
-        liqAfter != null
-          ? { text: usd2(liqAfter), info: liqProv }
-          : { none: isClose ? L2_WORDS.closed : L2_WORDS.not_applicable },
-      change:
-        liqAfter != null && liqPrev != null
-          ? {
-              text: changeText(liqAfter - liqPrev, usd2),
-              info: sinceProv("Liquidation price change since the previous event", "after − after the previous event"),
-            }
-          : null,
-    },
-  ];
-  const rateBefore = stateBefore.annualInterestRate;
-  const limits: SheetStat[] = [
-    {
-      key: "rate",
-      label: L2_WORDS.interest_rate,
-      tip: TIP.rate,
-      value: isClose
-        ? { none: L2_WORDS.closed }
-        : rateAfter > 0
-          ? { text: `${fmtRateNum(rateAfter)}%`, info: rateP?.info, value: rateP?.value }
-          : { none: L2_WORDS.not_applicable },
-      change:
-        !isClose && rateAfter > 0 && rateBefore > 0
-          ? {
-              text: changeText(rateAfter - rateBefore, pts),
-              info: sinceProv(
-                "Interest rate change since the previous event, in percentage points",
-                "rate after − rate before",
-              ),
-            }
-          : null,
-    },
-    ...(ctx.isInBatch && batchFee && !isClose
+    // Risk: the collateral ratio and the price that liquidates the Trove;
+    // Limits: the debt ahead of it in the redemption queue and its rate. Each
+    // swaps to its change since the previous event.
+    const prevAfter = prevCtx?.stateAfter;
+    const prevCr = prevAfter && prevAfter.collateralRatio > 0 && prevAfter.debt > 0 ? prevAfter.collateralRatio : null;
+    const disp = (cr: number) => 10000 / cr;
+    const open = !isClose && stateAfter.debt > 0;
+    const pts = (a: number) => `${a.toFixed(2)} pts`;
+    const sinceProv = (what: string, formula: string): Provenance => ({
+      kind: "derived",
+      summary: `${what}. The figure after this event less the figure after the Trove's previous event.`,
+      formula,
+    });
+    const liqOf = (coll: number, d: number) => (safety.mcr > 0 && coll > 0 && d > 0 ? (d * safety.mcr) / coll : null);
+    const liqAfter = open ? safety.liqPriceAfter : null;
+    const liqPrev = prevAfter ? liqOf(prevAfter.coll, prevAfter.debt) : null;
+    const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const liqProv: Provenance = {
+      kind: "chain-derived",
+      summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV${safety.mcr > 0 ? `, ${fmtLtv(100 / safety.mcr, 2)}` : ""}. The debt divided by the collateral times the Max LTV, after this event.`,
+      formula: LTV_LIQUIDATION_PRICE_FORMULA,
+      inputs: [
+        { label: "debt", value: `${toLocaleStringHelper(stateAfter.debt)} ${debtSym}`, kind: "chain", note: "after" },
+        { label: "collateral", value: `${formatColl(collAfter)} ${collSym}`, kind: "chain", note: "after" },
+        maxLtvInput(collSym),
+        mcrInput(collSym),
+      ],
+    };
+    const risk: SheetStat[] = [
+      {
+        key: "ratio",
+        label: L2_WORDS.ltv,
+        value: isClose
+          ? { none: L2_WORDS.closed }
+          : stateAfter.debt === 0
+            ? { none: "—" }
+            : { text: formatRatio(afterCollRatio, mode, 2), info: crAfterProv },
+        tone: open ? crColor(afterCollRatio, ctx.collateralType) : undefined,
+        tip: TIP.ltv,
+        change:
+          open && prevCr != null
+            ? {
+                text: changeText(disp(afterCollRatio) - disp(prevCr), pts),
+                info: sinceProv(
+                  `${L2_WORDS.ltv} change since the previous event, in percentage points`,
+                  "after − after the previous event",
+                ),
+              }
+            : null,
+      },
+      {
+        key: "liquidates-at",
+        label: L2_WORDS.liquidates_at,
+        tip: TIP.liquidatesAt,
+        value:
+          liqAfter != null
+            ? { text: usd2(liqAfter), info: liqProv }
+            : { none: isClose ? L2_WORDS.closed : L2_WORDS.not_applicable },
+        change:
+          liqAfter != null && liqPrev != null
+            ? {
+                text: changeText(liqAfter - liqPrev, usd2),
+                info: sinceProv(
+                  "Liquidation price change since the previous event",
+                  "after − after the previous event",
+                ),
+              }
+            : null,
+      },
+    ];
+    const rateBefore = stateBefore.annualInterestRate;
+    const limits: SheetStat[] = [
+      {
+        key: "rate",
+        label: L2_WORDS.interest_rate,
+        tip: TIP.rate,
+        value: isClose
+          ? { none: L2_WORDS.closed }
+          : rateAfter > 0
+            ? { text: `${fmtRateNum(rateAfter)}%`, info: rateP?.info, value: rateP?.value }
+            : { none: L2_WORDS.not_applicable },
+        change:
+          !isClose && rateAfter > 0 && rateBefore > 0
+            ? {
+                text: changeText(rateAfter - rateBefore, pts),
+                info: sinceProv(
+                  "Interest rate change since the previous event, in percentage points",
+                  "rate after − rate before",
+                ),
+              }
+            : null,
+      },
+      ...(ctx.isInBatch && batchFee && !isClose
+        ? [
+            {
+              key: "delegate-fee",
+              label: L2_WORDS.delegate_fee,
+              tip: TIP.delegateFee,
+              value: { text: `${fmtRateNum(batchFee.fee)}%`, info: batchFeeProv },
+            },
+          ]
+        : []),
+    ];
+    const branch = LIQUITY_V2_BRANCHES[(collSym === "ETH" ? "WETH" : (collSym ?? "")).toLowerCase()];
+    const paramProv = (what: string, pct: number): Provenance => ({
+      kind: "chain",
+      pclass: "state",
+      summary: `The ${collSym} branch's ${what}: ${pct.toFixed(0)}%. A constant the branch's contracts were deployed with.`,
+      contract: tmContract,
+    });
+    const params: SheetStat[] = branch
       ? [
           {
-            key: "delegate-fee",
-            label: L2_WORDS.delegate_fee,
-            tip: TIP.delegateFee,
-            value: { text: `${fmtRateNum(batchFee.fee)}%`, info: batchFeeProv },
-          },
-        ]
-      : []),
-  ];
-  const branch = LIQUITY_V2_BRANCHES[(collSym === "ETH" ? "WETH" : (collSym ?? "")).toLowerCase()];
-  const paramProv = (what: string, pct: number): Provenance => ({
-    kind: "chain",
-    pclass: "state",
-    summary: `The ${collSym} branch's ${what}: ${pct.toFixed(0)}%. A constant the branch's contracts were deployed with.`,
-    contract: tmContract,
-  });
-  const params: SheetStat[] = branch
-    ? [
-        {
-          key: "max-ltv",
-          label: L2_WORDS.max_ltv,
-          tip: TIP.maxLtv,
-          value: {
-            text: fmtLtv(100 / branch.mcr, 2),
-            info: {
-              kind: "derived",
-              summary: `The ${collSym} branch's Max LTV: ${fmtLtv(100 / branch.mcr, 2)}. 1 ÷ the branch's minimum collateral ratio (MCR), a constant its contracts were deployed with.`,
-              formula: "1 ÷ MCR",
-              inputs: [mcrInput(collSym)],
+            key: "max-ltv",
+            label: L2_WORDS.max_ltv,
+            tip: TIP.maxLtv,
+            value: {
+              text: fmtLtv(100 / branch.mcr, 2),
+              info: {
+                kind: "derived",
+                summary: `The ${collSym} branch's Max LTV: ${fmtLtv(100 / branch.mcr, 2)}. 1 ÷ the branch's minimum collateral ratio (MCR), a constant its contracts were deployed with.`,
+                formula: "1 ÷ MCR",
+                inputs: [mcrInput(collSym)],
+              },
             },
           },
-        },
-        {
-          key: "critical-ratio",
-          label: L2_WORDS.critical_ratio,
-          tip: TIP.criticalRatio,
-          value: {
-            text: `${(branch.ccr * 100).toFixed(0)}%`,
-            info: paramProv("Critical Collateral Ratio (CCR)", branch.ccr * 100),
+          {
+            key: "critical-ratio",
+            label: L2_WORDS.critical_ratio,
+            tip: TIP.criticalRatio,
+            value: {
+              text: `${(branch.ccr * 100).toFixed(0)}%`,
+              info: paramProv("Critical Collateral Ratio (CCR)", branch.ccr * 100),
+            },
           },
-        },
-      ]
-    : [];
-  // A rate change states the year's interest and any management fee at the
-  // new rate under Limits, the lines its rate cell carries.
-  const rateSub =
-    ctx.operation === "adjustTroveInterestRate" || ctx.operation === "setBatchManagerAnnualInterestRate"
-      ? (rateCell(isClose).sub ?? [])
+        ]
       : [];
-  const sheet: EventSheet = {
-    sides: [collSide, debtSide],
-    footnotes: [escrowNote],
-    panels: [
-      { panel: "risk", rows: risk },
-      {
-        panel: "limits",
-        rows: limits,
-        breakdown: params,
-        caption:
-          rateSub.length > 0 ? (
-            <span data-rate-yearly="">
-              {rateSub.map((line, i) => (
-                <span key={i} className="block">
-                  {line.content}
-                </span>
-              ))}
-            </span>
-          ) : undefined,
-      },
-    ],
-  };
+    // A rate change states the year's interest and any management fee at the
+    // new rate under Limits, the lines its rate cell carries.
+    const rateSub =
+      ctx.operation === "adjustTroveInterestRate" || ctx.operation === "setBatchManagerAnnualInterestRate"
+        ? (rateCell(isClose).sub ?? [])
+        : [];
+    return {
+      sides: [collSide, debtSide],
+      footnotes: [escrowNote],
+      panels: [
+        { panel: "risk", rows: risk },
+        {
+          panel: "limits",
+          rows: limits,
+          breakdown: params,
+          caption:
+            rateSub.length > 0 ? (
+              <span data-rate-yearly="">
+                {rateSub.map((line, i) => (
+                  <span key={i} className="block">
+                    {line.content}
+                  </span>
+                ))}
+              </span>
+            ) : undefined,
+        },
+      ],
+    };
+  });
   return { cells, sheet };
 }
 

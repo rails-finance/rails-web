@@ -17,6 +17,7 @@ import { soleFlowAddress } from "@/lib/shared/format-event";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import { cTokenT1Caption, cTokenT1Kind } from "@/lib/compound-v2/head-words";
 import { MOONWELL_HEAD_WORDS } from "@/lib/moonwell/event-templates";
+import { moonwellToLiquidator } from "@/lib/moonwell/event-prose";
 import {
   assetsDeltaProv,
   transferAmountProv,
@@ -75,13 +76,7 @@ export function moonwellTransferOutLead(
 ): string {
   if (!ctx.counterparty) return "to";
   if (mtoken != null && ctx.counterparty === mtoken.toLowerCase()) return `to the ${mSym} market`;
-  return wallet &&
-    ctx.caller &&
-    ctx.caller.toLowerCase() === ctx.counterparty.toLowerCase() &&
-    ctx.txFrom &&
-    ctx.txFrom.toLowerCase() !== wallet.toLowerCase()
-    ? "to the liquidator"
-    : "to";
+  return moonwellToLiquidator(ctx, wallet) ? "to the liquidator" : "to";
 }
 
 export function useMoonwellHeadSpec({

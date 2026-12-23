@@ -420,6 +420,9 @@ export interface FlowDayRow {
    *  asset had one (`daysFromEvents`). Unset, the model takes the day's
    *  collateral inflow over its events as the least the day's high was. */
   collateralHigh?: number;
+  /** The day's events in order (`flowsAfter`). Unset on rows a server
+   *  serves. */
+  acts?: FlowEvent[];
 }
 
 /** The token a family states its flows in, where it is not USD: every
@@ -863,8 +866,12 @@ export function axisLabelOnPhone(i: number, count: number): boolean {
 
 /** A page's events as day rows: each day's running totals, the balances its
  *  events stated, and the prices they carried, as the day's last event left
- *  them. */
-export function daysFromEvents(bucketKeys: string[], events: FlowEvent[]): FlowDayRow[] {
+ *  them. `before`: the rows of the days the events follow. */
+export function daysFromEvents(
+  bucketKeys: string[],
+  events: FlowEvent[],
+  before: readonly FlowDayRow[] = [],
+): FlowDayRow[] {
   const ordered = [...events].sort((a, b) => a.ts - b.ts || a.block - b.block);
   const cum: Record<string, number> = Object.fromEntries(bucketKeys.map((k) => [k, 0]));
   const cumAsset: Record<string, number> = {};
@@ -884,6 +891,7 @@ export function daysFromEvents(bucketKeys: string[], events: FlowEvent[]): FlowD
     /** The most the collateral was worth after one of the day's events; null
      *  once an event leaves a held collateral asset without a price. */
     high: number | null;
+    acts: FlowEvent[];
   } | null = null;
   // Every balance and price the events have stated so far, for the value of
   // the collateral after each event.
@@ -892,6 +900,15 @@ export function daysFromEvents(bucketKeys: string[], events: FlowEvent[]): FlowD
   let n = 0;
   let txs = 0;
   let lastTx: string | null = null;
+  for (const d of before) {
+    Object.assign(cum, d.cum);
+    for (const c of d.cumAsset ?? []) cumAsset[`${c.bucket}|${c.symbol}`] = c.usd;
+    for (const b of d.balances) runBal.set(`${b.side}:${b.asset}`, b);
+    for (const p of d.prices) runPrice.set(p.asset, p.usd);
+    for (const e of d.acts ?? []) if (e.countsTx !== false) lastTx = e.tx?.toLowerCase() ?? null;
+    n = d.events;
+    txs = d.txs ?? 0;
+  }
   const close = () => {
     if (!cur) return;
     days.push({
@@ -912,6 +929,7 @@ export function daysFromEvents(bucketKeys: string[], events: FlowEvent[]): FlowD
       ...(cur.unsure.size ? { unsure: [...cur.unsure.values()] } : {}),
       legs: cur.legs,
       ...(cur.high != null ? { collateralHigh: cur.high } : {}),
+      acts: cur.acts,
     });
     cur = null;
   };
@@ -930,7 +948,9 @@ export function daysFromEvents(bucketKeys: string[], events: FlowEvent[]): FlowD
       unsure: new Map(),
       legs: [],
       high: 0,
+      acts: [],
     };
+    cur.acts.push(ev);
     n += 1;
     // A transaction's events are consecutive; the card leaves some out.
     if (ev.countsTx !== false) {
@@ -992,6 +1012,46 @@ export function daysFromEvents(bucketKeys: string[], events: FlowEvent[]): FlowD
   }
   close();
   return days;
+}
+
+/** The history as the newest of these events left it, on its day: its
+ *  balances, at the prices it carries (the day's for an asset it carries none
+ *  for). `last` says no event followed it that day. Null where the rows do not
+ *  hold the event. */
+export function flowsAfter(
+  t: FlowTimeline,
+  ids: readonly string[],
+): { timeline: FlowTimeline; day: number; ts: number; last: boolean } | null {
+  const want = new Set(ids);
+  if (want.size === 0) return null;
+  const i = t.days.findLastIndex((d) => d.acts?.some((e) => want.has(e.id)));
+  const day = t.days[i];
+  if (!day?.acts) return null;
+  const n = day.acts.findLastIndex((e) => want.has(e.id));
+  const last = n === day.acts.length - 1;
+  const before = t.days.slice(0, i);
+  // The day built again, from where the day before left it to that event.
+  const [row] = last ? [day] : daysFromEvents(Object.keys(day.cum), day.acts.slice(0, n + 1), before);
+  const own = new Set(row.prices.map((p) => p.asset));
+  return {
+    day: day.day,
+    ts: day.acts[n].ts,
+    last,
+    timeline: {
+      ...t,
+      days: [...before, row],
+      live: { collateralUsd: 0, debtUsd: 0 },
+      today: undefined,
+      dailyPrices:
+        t.dailyPrices &&
+        Object.fromEntries(
+          Object.entries(t.dailyPrices).map(([a, obs]) => [
+            a,
+            obs.filter(([d]) => d < day.day || (d === day.day && !own.has(a))),
+          ]),
+        ),
+    },
+  };
 }
 
 /** One asset's price at a stop: the newer of its daily series and its events'. */

@@ -34,6 +34,7 @@ import {
 } from "@/lib/shared/flows-timeline";
 import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import type { FlowsStanding } from "@/lib/shared/timeline-dates";
+import { numberText } from "@/lib/utils/number-text";
 
 /** One event of the page as the flow lines read it: the buckets its legs
  *  fill, each in USD at the price its event carries (null where no price). */
@@ -359,7 +360,7 @@ function partsTo(model: FlowModel, sums: ModelSums, row: number, then: FlowLeg[]
 }
 
 /** `make`'s value as a property of `o`, made on the first read. */
-function onRead<K extends string, T>(o: object, key: K, make: () => T): void {
+export function onRead<K extends string, T>(o: object, key: K, make: () => T): void {
   let made: { v: T } | null = null;
   Object.defineProperty(o, key, { enumerable: true, configurable: true, get: () => (made ??= { v: make() }).v });
 }
@@ -523,7 +524,7 @@ export function tokenDecimals(max: number, face: boolean): number {
 
 /** "1,234.5000": unsigned, at `decimals`. */
 export function fmtTokens(v: number, decimals: number): string {
-  return Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return numberText(Math.abs(v), { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 const isFace = (model: FlowModel, side: FlowSide) => model.words.moment?.face?.includes(side) ?? false;

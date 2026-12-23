@@ -13,8 +13,9 @@ import type { BaseActivityEvent } from "../shared/types/event-shape";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` is open with redemptions; `closed` was closed by its
- *  owner with the collateral; `reopened` is on a second life. */
-export const ALCHEMIX_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed", "reopened"]);
+ *  owner with the collateral; `reopened` is on a second life; `repaid` was
+ *  paid off by a burn and a repay, after an account from before V3. */
+export const ALCHEMIX_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed", "reopened", "repaid"]);
 
 /** The fixture file `name` names, or null. */
 export function alchemixPageFixturePath(

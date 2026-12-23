@@ -173,7 +173,7 @@ function legSpec(
           // The spine draws the shares that moved; the debt this bought is not
           // a token movement of the holder's, so it keeps its place here.
           noSpineCounterpart: true,
-          prov: resolvedAtCaptureProv("debt credit", sym, credit, coords),
+          prov: resolvedAtCaptureProv("debt credit", sym, credit, coords, ctx.resolvedAtCapture),
         });
       }
       break;

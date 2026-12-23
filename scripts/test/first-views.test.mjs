@@ -120,6 +120,10 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\b4\.08%/);
   has("morphoLive", "a liquidator takes a 1.68% bonus in collateral");
   has("morphoLive", "Liquidates on a drop of");
+  has("morphoNearLine", "can be liquidated. 4.7%");
+  // At hf 1.0004 the fall is 0.04%: it reads "under 0.1%", never "0.0%".
+  assert.doesNotMatch(got.morphoAtLine.text, /0\.0%/);
+  has("morphoAtLine", "can be liquidated. under 0.1%");
 });
 
 const LTV_LINE = "Borrowing stands at";
@@ -184,6 +188,48 @@ test("Morpho: each way a position ended is told apart", () => {
     has(state, `Liquidators seized collateral once; ${words}`);
   }
   for (const state of ["morphoNeverBorrowed", "morphoEmptied", ...Object.keys(after)]) lacks(state, REPAID);
+});
+
+test("Morpho: the outcome is dated by the liquidation, the closing by its last event", () => {
+  has("morphoLiqLater", "Liquidated 5 Jul 2025");
+  has("morphoLiqLater", "was liquidated on 5 Jul 2025 and closed on 21 Jan 2026.");
+  has("morphoLiqLater", "Liquidators seized collateral 3 times, last on 5 Jul 2025; the owner then repaid");
+  // No date is given to a liquidation the page has not read.
+  has("morphoLiqUndated", "was closed on 21 Jan 2026.");
+  assert.doesNotMatch(got.morphoLiqUndated.text, /Liquidated 21 Jan 2026|was liquidated/);
+});
+
+test("Aave V3 and SparkLend: a debt with no collateral left says so, by the live read alone", () => {
+  for (const [state, protocol] of [
+    ["spark", "SparkLend"],
+    ["aave", "Aave V3"],
+  ]) {
+    for (const s of [`${state}Bare`, `${state}BareBehind`]) {
+      assert.match(
+        got[s].text,
+        new RegExp(`This account on ${protocol} has no collateral left, and .* of debt remains\\.`),
+      );
+      has(s, "None");
+      has(s, "Liquidation no collateral left");
+      lacks(s, "liquidatable now");
+      lacks(s, "of collateral");
+    }
+    for (const s of ["BareUnread", "BareStale", "AheadSafe", "AheadPast"]) lacks(`${state}${s}`, "no collateral left");
+    has(`${state}BareUnread`, "not read");
+    assert.match(got[`${state}BareUnread`].text, / holds [\d. ]*6\.86 DAI of debt\./);
+    has(`${state}AheadPast`, "liquidatable now");
+    // Under None the dropdown keeps the supply that is not collateral, and
+    // none of the index's collateral or its total.
+    const [coll] = got[`${state}BareParts`];
+    assert.equal(coll.count, 1);
+    assert.equal(coll.breakdown, false);
+    assert.equal(coll.lead, "None");
+    assert.deepEqual(
+      coll.besides.map(([id]) => id),
+      ["not-collateral"],
+    );
+    assert.doesNotMatch(coll.besides[0][1], /WETH|wstETH|37,200/);
+  }
 });
 
 test("Morpho: a live read that failed leaves no figure waiting", () => {
@@ -268,6 +314,9 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerLive", "Collateral ratio");
   has("makerLive", "Stability fee");
   has("makerLive", "Liquidates at");
+  has("makerLive", "before liquidation. $1,485.00");
+  // The debt is art × the Vat's rate, which holds the fee up to the ilk's last drip.
+  has("makerLive", "plus the stability fee up to the last update of ETH-A's rate");
 });
 
 test("Maker: no debt drops the debt side, the glance and the debt's figures", () => {
@@ -577,7 +626,11 @@ test("Compound V3: a closed account's lifetime figures replay its recorded histo
   lacks("compoundClosed", "Interest earned");
   lacks("compoundClosed", "Collateral seized");
   // usdc-absorbed: lent, then borrowed against 27.5 WETH, absorbed.
-  has("compoundLiquidated", "was liquidated on 28 Sep 2026");
+  has("compoundLiquidated", "Outcome Liquidated 6 Apr 2025");
+  has("compoundLiquidated", "was liquidated on 6 Apr 2025 and closed on 28 Sep 2026.");
+  has("compoundAbsorbedLast", "was liquidated on 6 Apr 2025.");
+  has("compoundAbsorbedSameBlock", "was liquidated and then closed on 6 Apr 2025.");
+  has("compoundAbsorbedSameDay", "was liquidated and then closed on 6 Apr 2025.");
   has("compoundLiquidated", "386.51 USDC");
   has("compoundLiquidated", "113.42 USDC");
   has("compoundLiquidated", "Collateral seized. The collateral the account's absorptions took. 27.50 WETH");

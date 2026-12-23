@@ -43,6 +43,7 @@
 // and the share price did between the reading before and this block).
 
 import { feeCharged } from "@/lib/alchemix/protocol-fee";
+import { repayOverOffered, repayTakenRaw } from "@/lib/alchemix/repay-credit";
 import type {
   AlchemixStateAtBlockFromReading,
   AlchemixV3Context,
@@ -328,10 +329,13 @@ export function alchemixEventClauses(
       out.push(
         clause(
           <>
-            {whoOn(ctx, raw.sender)} repaid this position&rsquo;s debt with {shown(raw.amount, myt)}.
+            {whoOn(ctx, raw.sender)} repaid this position&rsquo;s debt with {shown(repayTakenRaw(raw), myt)}.
           </>,
         ),
       );
+      if (repayOverOffered(raw)) {
+        out.push(cont(<> The offer was {shown(raw.amount, myt)}, more than the debt needed.</>));
+      }
       if (credit != null) {
         out.push(
           cont(

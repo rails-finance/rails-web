@@ -78,11 +78,11 @@ const REPAY = {
 const LIQUIDATION = { eventType: "liquidation", role: "borrower", collateralDelta: "-2", debtDelta: "-3000" };
 const card = async (page) => (await page.locator("#root > section").innerText()).replace(/\s+/g, " ");
 /** The card once its reads at the block have landed. */
-async function drawn(page, data) {
+async function drawn(page, data, flows) {
   const thrown = [];
   page.on("pageerror", (e) => thrown.push(e.message));
   const read = page.waitForResponse("**/api/chain/llamalend/event-state**");
-  await page.evaluate((d) => window.t.event(d), data);
+  await page.evaluate(([d, f]) => window.t.event(d, f), [data, flows]);
   await read;
   await page.waitForTimeout(150);
   assert.deepEqual(thrown, []);
@@ -100,6 +100,23 @@ test("a repay with dust in the bands reads as one outside them", opts, async () 
   assert.match(told, /was in soft-liquidation: the AMM held 1,500(\.0+)? crvUSD/);
   assert.doesNotMatch(told, /before the bands/);
   await real.ctx.close();
+});
+
+test("the sheet has no row for what the page does not read", opts, async () => {
+  const { ctx, page } = await open("0", "0");
+  assert.doesNotMatch(await drawn(page, REPAY), /Not read on this page|Borrow rate|Loan discount/);
+  await ctx.close();
+});
+
+test("the loan discount waits for the flow history, and says when it did not come back", opts, async () => {
+  for (const [flows, says] of [
+    ["reading", /Loan discount.{0,60}Reading…/],
+    ["failed", /Loan discount.{0,60}Not read on this page/],
+  ]) {
+    const { ctx, page } = await open("0", "0");
+    assert.match(await drawn(page, REPAY, flows), says);
+    await ctx.close();
+  }
 });
 
 test("a balance past dust and under a millionth draws the card", opts, async () => {

@@ -61,6 +61,7 @@ import {
   type AlchemixCoords,
 } from "@/lib/alchemix/event-provenance";
 import type { AlchemixDeployment } from "@/lib/alchemix/lines";
+import { repaysAsRun } from "@/lib/alchemix/repay-credit";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import type {
   AlchemixHealth,
@@ -257,7 +258,7 @@ export function useAlchemistPosition({
   const underlyingDecimals =
     position.figures.collateral?.underlying?.decimals ?? live?.collateral.underlying?.decimals ?? null;
 
-  const alchemistEvents = useMemo(() => events.filter(isAlchemistEvent), [events]);
+  const alchemistEvents = useMemo(() => repaysAsRun(events.filter(isAlchemistEvent)), [events]);
   // An opening emits three logs in one transaction — the NFT's mint, the
   // deposit, and often a transfer passing the NFT on to the address that asked
   // for it. They draw ONE card (lib/alchemix/timeline-runs), and a card drawing

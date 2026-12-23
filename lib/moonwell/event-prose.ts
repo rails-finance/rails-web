@@ -31,6 +31,22 @@ export interface MoonwellProseInput {
   mtoken?: string;
   /** The market's mToken label ("mWETH"). */
   marketLabel?: string;
+  /** The position's wallet: names a seizure's transfer to the liquidator. */
+  wallet?: string;
+}
+
+/** A transfer out that is a seizure's leg to the liquidator: the contract
+ *  that called the market received the mTokens, in a transaction someone
+ *  other than the owner sent. */
+export function moonwellToLiquidator(ctx: MoonwellContext, wallet: string | undefined): boolean {
+  return (
+    !!wallet &&
+    !!ctx.counterparty &&
+    !!ctx.caller &&
+    ctx.caller.toLowerCase() === ctx.counterparty.toLowerCase() &&
+    !!ctx.txFrom &&
+    ctx.txFrom.toLowerCase() !== wallet.toLowerCase()
+  );
 }
 
 /** A balance at or below this reads as an emptied leg. */
@@ -146,7 +162,9 @@ export function moonwellEventProse(input: MoonwellProseInput): MoonwellEventPros
       break;
     }
     case "moonwell.transfer_out": {
-      sp.say("transfer_out.what", { mtokens: "mtokens_out" });
+      sp.say(moonwellToLiquidator(ctx, input.wallet) ? "transfer_out.liquidator" : "transfer_out.what", {
+        mtokens: "mtokens_out",
+      });
       if (variant === "empty") sp.say("stake.empty");
       break;
     }

@@ -840,6 +840,7 @@ export function useAaveV3EventBody({
       prev: prevReady,
       coords: stateCoords,
       label: aaveV3CtLabel(ctx, false, coords.chainId, wallet),
+      eventType: ctx.eventType,
       eventTs,
       repaid,
       balancesOnly,
@@ -861,6 +862,7 @@ export function useAaveV3EventBody({
         };
       }),
       label: aaveV3CtLabel(ctx, !!feeOf, coords.chainId, wallet),
+      eventType: feeOf ? undefined : ctx.eventType,
       noTotal: feeOf ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread,
     });
   }

@@ -4,6 +4,7 @@
 // header renders.
 
 import { formatTinyNonZero, isHighValueUnit } from "@/lib/utils/format";
+import { numberText } from "@/lib/utils/number-text";
 
 /** Compact number for flanking values beside the spine icons */
 export function fmtSpine(v: string | number | undefined, full = false): string {
@@ -12,13 +13,13 @@ export function fmtSpine(v: string | number | undefined, full = false): string {
   const a = Math.abs(n);
   // Opt-in: whole units up to a million, so 8,750 and 8,745 do not read as
   // 8.8K and 8.7K beside each other.
-  if (full && a >= 1_000 && a < 1_000_000) return Math.round(a).toLocaleString("en-US");
+  if (full && a >= 1_000 && a < 1_000_000) return numberText(Math.round(a));
   if (a >= 1_000_000) return `${(a / 1_000_000).toFixed(1)}M`;
   if (a >= 1_000) {
     const k = a / 1_000;
     return a >= 10_000 ? `${Math.round(k)}K` : `${parseFloat(k.toFixed(1))}K`;
   }
-  if (a >= 1) return a.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  if (a >= 1) return numberText(a, { maximumFractionDigits: 2 });
   // Trim trailing zeros so sub-1 amounts read like the card header (0.2, not
   // 0.2000) while still capping precision at 4 decimals.
   const s = parseFloat(a.toFixed(4)).toString();

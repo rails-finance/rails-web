@@ -2,7 +2,11 @@
 // (ui-jobs 211). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { exactNumber, formatPrice, groupDigits } from "../../lib/utils/format.ts";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+
+const { exactNumber, formatExact, formatPrice, groupDigits, widenPair } = await import("../../lib/utils/format.ts");
 
 test("formatPrice: two decimals from 1 up", () => {
   assert.equal(formatPrice(0), "0.00");
@@ -31,8 +35,6 @@ test("groupDigits: a symbol's digits stay as they are", () => {
   assert.equal(groupDigits("−4500 DAI"), "−4,500 DAI");
 });
 
-import { widenPair } from "../../lib/utils/format.ts";
-
 test("widenPair: a before/after pair that prints alike widens to the decimals that differ", () => {
   assert.deepEqual(widenPair("55,258", "55,258", "55258.49", "55258.29"), {
     before: "55,258.49",
@@ -42,8 +44,6 @@ test("widenPair: a before/after pair that prints alike widens to the decimals th
   assert.equal(widenPair("5", "5", "5", "5"), null);
   assert.equal(widenPair("10.97M", "10.97M", "10967283.7", "10967284.1"), null);
 });
-
-import { formatExact } from "../../lib/utils/format.ts";
 
 test("formatExact: float residue never prints; the token's decimals bound the fraction", () => {
   assert.equal(formatExact(133.47050099999979, 6), "133.470501");

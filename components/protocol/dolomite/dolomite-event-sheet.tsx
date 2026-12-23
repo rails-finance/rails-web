@@ -19,6 +19,7 @@
 // labels and tips, unread.
 
 import { useContext } from "react";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_WORDS,
@@ -344,68 +345,71 @@ export function useDolomiteSheet({
   // The skeleton while the model is on its way; the cells once the read has
   // ended without it.
   if (pending) return null;
-  if (!model || !data.states) return undefined;
-  const state = data.states.get(event.id);
+  const { states } = data;
+  if (!model || !states) return undefined;
+  const state = states.get(event.id);
   if (!state) return undefined;
 
-  // The previous transaction on the timeline, and the debt assets the page's
-  // flows moved up to this event that the account owes none of after it.
-  const tx = txEventsOf(focus.events, event.id);
-  let prev: CTokenEventState | null = null;
-  let repaid: string[] | undefined;
-  if (tx) {
-    prev = tx.prev ? (data.states.get(tx.prev.id) ?? null) : null;
-    const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
-    repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
-  }
+  return sheetOnRead(() => {
+    // The previous transaction on the timeline, and the debt assets the page's
+    // flows moved up to this event that the account owes none of after it.
+    const tx = txEventsOf(focus.events, event.id);
+    let prev: CTokenEventState | null = null;
+    let repaid: string[] | undefined;
+    if (tx) {
+      prev = tx.prev ? (states.get(tx.prev.id) ?? null) : null;
+      const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
+      repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
+    }
 
-  // The transaction's balance legs on this account, each with its word.
-  const legs = siblings
-    .filter((s) => s.txHash === event.txHash && s.context.data.eventType !== "call")
-    .map((s) => ({ ctx: s.context.data, label: s.actionLabel }));
-  if (!legs.some((l) => l.ctx === ctx)) legs.push({ ctx, label: event.actionLabel });
+    // The transaction's balance legs on this account, each with its word.
+    const legs = siblings
+      .filter((s) => s.txHash === event.txHash && s.context.data.eventType !== "call")
+      .map((s) => ({ ctx: s.context.data, label: s.actionLabel }));
+    if (!legs.some((l) => l.ctx === ctx)) legs.push({ ctx, label: event.actionLabel });
 
-  const sides = (["collateral", "debt"] as const).map((side) =>
-    sheetSide(
-      side,
-      state,
-      prev,
-      legs,
-      event.actionLabel,
-      coords,
-      model.addresses,
-      side === "debt" ? repaid : undefined,
-    ),
-  );
+    const sides = (["collateral", "debt"] as const).map((side) =>
+      sheetSide(
+        side,
+        state,
+        prev,
+        legs,
+        event.actionLabel,
+        coords,
+        model.addresses,
+        side === "debt" ? repaid : undefined,
+      ),
+    );
 
-  // Risk and Limits: the core's adjusted values and margin parameters at the
-  // event's block, which the page does not read.
-  const unread = { none: WORDS.unread };
-  const risk: SheetStat[] = [
-    { key: "margin-ratio", label: WORDS.margin, tip: TIPS.margin, value: unread },
-    { key: "collateral-can-fall", label: WORDS.fall, tip: TIPS.fall, value: unread },
-  ];
-  const limits: SheetStat[] = [
-    { key: "limit-used", label: WORDS.limit_used, tip: TIPS.limit_used, value: unread },
-    { key: "borrowable", label: WORDS.borrowable, tip: TIPS.borrowable, value: unread },
-  ];
-  const held = [...state.balances.collateral, ...state.balances.debt]
-    .filter((b) => b.amount > DUST)
-    .map((b) => b.symbol);
-  const params: SheetStat[] = [
-    { key: "minimum-margin", label: WORDS.min_margin, tip: TIPS.min_margin, value: unread },
-    ...[...new Set(held)].map((sym) => ({
-      key: `margin-premium-${sym}`,
-      label: WORDS.premium(sym),
-      tip: TIPS.premium(sym),
-      value: unread,
-    })),
-  ];
-  return {
-    sides,
-    panels: [
-      { panel: "risk", rows: risk },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+    // Risk and Limits: the core's adjusted values and margin parameters at the
+    // event's block, which the page does not read.
+    const unread = { none: WORDS.unread };
+    const risk: SheetStat[] = [
+      { key: "margin-ratio", label: WORDS.margin, tip: TIPS.margin, value: unread },
+      { key: "collateral-can-fall", label: WORDS.fall, tip: TIPS.fall, value: unread },
+    ];
+    const limits: SheetStat[] = [
+      { key: "limit-used", label: WORDS.limit_used, tip: TIPS.limit_used, value: unread },
+      { key: "borrowable", label: WORDS.borrowable, tip: TIPS.borrowable, value: unread },
+    ];
+    const held = [...state.balances.collateral, ...state.balances.debt]
+      .filter((b) => b.amount > DUST)
+      .map((b) => b.symbol);
+    const params: SheetStat[] = [
+      { key: "minimum-margin", label: WORDS.min_margin, tip: TIPS.min_margin, value: unread },
+      ...[...new Set(held)].map((sym) => ({
+        key: `margin-premium-${sym}`,
+        label: WORDS.premium(sym),
+        tip: TIPS.premium(sym),
+        value: unread,
+      })),
+    ];
+    return {
+      sides,
+      panels: [
+        { panel: "risk", rows: risk },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    };
+  });
 }

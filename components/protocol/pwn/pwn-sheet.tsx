@@ -15,6 +15,7 @@
 // row) and a non-default claim (which moves neither side) keep the cells.
 
 import type { PwnContext } from "@/lib/shared/types/event-shape";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import {
   SHEET_NO_USD,
   SHEET_WORDS,
@@ -128,326 +129,328 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
 
   const cs = ctx.collateralSymbol;
   const ds = ctx.creditSymbol;
-  const isNft = ctx.collateralCategory === "ERC721" || ctx.collateralCategory === "ERC1155";
-  const nftText = isNft && ctx.collateralId != null ? `#${shortTokenId(ctx.collateralId)}` : null;
-  const collText = (n: number) => nftText ?? fmt(n);
+  return sheetOnRead(() => {
+    const isNft = ctx.collateralCategory === "ERC721" || ctx.collateralCategory === "ERC1155";
+    const nftText = isNft && ctx.collateralId != null ? `#${shortTokenId(ctx.collateralId)}` : null;
+    const collText = (n: number) => nftText ?? fmt(n);
 
-  const coll = sides.collateral;
-  const debt = sides.debt;
-  const collMove = coll.after - coll.before;
-  const debtMove = debt.after - debt.before;
+    const coll = sides.collateral;
+    const debt = sides.debt;
+    const collMove = coll.after - coll.before;
+    const debtMove = debt.after - debt.before;
 
-  const lastProv = (side: FlowSide, sym: string): Provenance => ({
-    ...flowCellProv(side, sym, coords),
-    summary:
-      side === "collateral"
-        ? `Collateral in escrow (${sym}). What the loan held once its previous event had run, from the loan's replay over its terms.`
-        : `Debt (${sym}). What the borrower owed once the loan's previous event had run: the principal plus the interest the terms fix or accrue, to that event.`,
-  });
-  const beforeProv = (side: FlowSide, sym: string): Provenance => ({
-    ...flowCellProv(side, sym, coords),
-    summary:
-      side === "collateral"
-        ? `Collateral in escrow (${sym}). What the loan held just before this event: nothing before the creation, the terms' collateral after it.`
-        : `Debt (${sym}). What the borrower owed just before this event: nothing before the creation; before a repayment or a default claim, the principal plus the interest built by then (stopped at the deadline).`,
-  });
-
-  // ── Collateral ──
-  const collRows: SheetRow[] = [];
-  if (kind === "created" || kind === "paid_back" || seized) {
-    const info =
-      kind === "created"
-        ? collateralLockedProv(cs, coords)
-        : seized
-          ? collateralSeizedProv(cs, coords)
-          : collateralReturnedProv(cs, coords);
-    const n = Number(ctx.collateralAmount ?? Math.abs(collMove));
-    collRows.push({
-      key: "collateral",
-      label: kind === "created" ? WORDS.locked : seized ? WORDS.seized : WORDS.returned,
-      amount: {
-        text: `${kind === "created" ? "+" : "−"}${collText(n)}`,
-        symbol: cs,
-        address: ctx.collateralAsset,
-        info,
-        value: ctx.collateralAmount,
-      },
-      tip: kind === "created" ? TIPS.locked : seized ? TIPS.seized : TIPS.returned,
+    const lastProv = (side: FlowSide, sym: string): Provenance => ({
+      ...flowCellProv(side, sym, coords),
+      summary:
+        side === "collateral"
+          ? `Collateral in escrow (${sym}). What the loan held once its previous event had run, from the loan's replay over its terms.`
+          : `Debt (${sym}). What the borrower owed once the loan's previous event had run: the principal plus the interest the terms fix or accrue, to that event.`,
     });
-  }
-  const collBefore: SheetRow | undefined =
-    coll.last != null
-      ? {
-          key: "before",
-          label: SHEET_WORDS.before,
-          amount: {
-            text: coll.before > EPS ? collText(coll.before) : "0",
-            symbol: cs,
-            address: ctx.collateralAsset,
-            info: beforeProv("collateral", cs),
-            value: String(coll.before),
+    const beforeProv = (side: FlowSide, sym: string): Provenance => ({
+      ...flowCellProv(side, sym, coords),
+      summary:
+        side === "collateral"
+          ? `Collateral in escrow (${sym}). What the loan held just before this event: nothing before the creation, the terms' collateral after it.`
+          : `Debt (${sym}). What the borrower owed just before this event: nothing before the creation; before a repayment or a default claim, the principal plus the interest built by then (stopped at the deadline).`,
+    });
+
+    // ── Collateral ──
+    const collRows: SheetRow[] = [];
+    if (kind === "created" || kind === "paid_back" || seized) {
+      const info =
+        kind === "created"
+          ? collateralLockedProv(cs, coords)
+          : seized
+            ? collateralSeizedProv(cs, coords)
+            : collateralReturnedProv(cs, coords);
+      const n = Number(ctx.collateralAmount ?? Math.abs(collMove));
+      collRows.push({
+        key: "collateral",
+        label: kind === "created" ? WORDS.locked : seized ? WORDS.seized : WORDS.returned,
+        amount: {
+          text: `${kind === "created" ? "+" : "−"}${collText(n)}`,
+          symbol: cs,
+          address: ctx.collateralAsset,
+          info,
+          value: ctx.collateralAmount,
+        },
+        tip: kind === "created" ? TIPS.locked : seized ? TIPS.seized : TIPS.returned,
+      });
+    }
+    const collBefore: SheetRow | undefined =
+      coll.last != null
+        ? {
+            key: "before",
+            label: SHEET_WORDS.before,
+            amount: {
+              text: coll.before > EPS ? collText(coll.before) : "0",
+              symbol: cs,
+              address: ctx.collateralAsset,
+              info: beforeProv("collateral", cs),
+              value: String(coll.before),
+            },
+            tip: TIPS.collateralBefore,
+          }
+        : undefined;
+    const collTotal = {
+      text: coll.after > EPS ? (nftText ?? fmt(coll.after)) : "0",
+      symbol: cs,
+      address: ctx.collateralAsset,
+      info: flowCellProv("collateral", cs, coords),
+      value: String(coll.after),
+    };
+
+    // ── Debt ──
+    const repay = rowRepay(ctx, coords);
+    const debtRows: SheetRow[] = [];
+    const debtFig = (text: string, info: Provenance, value?: string): NonNullable<SheetRow["amount"]> => ({
+      text,
+      symbol: ds,
+      address: ctx.creditAsset,
+      info,
+      value,
+    });
+    if (kind === "created") {
+      debtRows.push({
+        key: "credit",
+        label: WORDS.lent,
+        amount: debtFig(`+${fmt(Number(ctx.creditAmount ?? "0"))}`, creditAdvancedProv(ds, coords), ctx.creditAmount),
+        tip: TIPS.lent,
+      });
+      const interest =
+        ctx.loanRepayAmount != null && ctx.creditAmount != null
+          ? Number(ctx.loanRepayAmount) - Number(ctx.creditAmount)
+          : 0;
+      if (interest > 0)
+        debtRows.push({
+          key: "interest-fixed",
+          label: WORDS.interestFixed,
+          amount: debtFig(
+            `+${fmt(interest)}`,
+            positionInterestProv(ds, ctx.version),
+            decimalSub(ctx.loanRepayAmount!, ctx.creditAmount!) ?? undefined,
+          ),
+          tip: TIPS.interestFixed,
+        });
+    } else if (kind === "paid_back") {
+      const amount = repay ? Number(repay.amount) : Math.abs(debtMove);
+      const a = ctx.accrued;
+      debtRows.push({
+        key: "repaid",
+        label: WORDS.repaid,
+        note:
+          repay?.accrued && a
+            ? `${fmt(a.interest)} interest at ${aprText(a.apr)} over ${minutesText(a.minutes)}`
+            : undefined,
+        amount: debtFig(`−${fmt(amount)}`, repay ? repay.prov : flowCellProv("debt", ds, coords), repay?.amount),
+        tip: TIPS.repaid,
+      });
+    } else if (seized) {
+      const amount = repay ? Number(repay.amount) : debt.before;
+      debtRows.push({
+        key: "cleared",
+        label: WORDS.cleared,
+        amount: debtFig(`−${fmt(amount)}`, repay ? repay.prov : flowCellProv("debt", ds, coords), repay?.amount),
+        tip: TIPS.cleared,
+      });
+    }
+    const debtCarry: SheetRow[] = [];
+    let debtBeforeRow: SheetRow | undefined;
+    // The debt just before the event's act: a closing row's replay figure
+    // leaves out the interest built since the row before, which the repayment or
+    // the claim states.
+    const debtBefore = (kind === "paid_back" || seized) && repay ? Number(repay.amount) : debt.before;
+    if (debt.last != null && (debt.last > EPS || debtBefore > EPS)) {
+      // "Last event" and the interest since stand only where interest built;
+      // otherwise the debt before the event is the debt the last event left.
+      const built = debtBefore - debt.last;
+      if (built > EPS * Math.max(1, debtBefore)) {
+        debtCarry.push({
+          key: "last",
+          label: SHEET_WORDS.last,
+          amount: debtFig(fmt(debt.last), lastProv("debt", ds), String(debt.last)),
+          tip: TIPS.debtLast,
+        });
+        debtCarry.push({
+          key: "interest",
+          label: SHEET_WORDS.interest,
+          amount: debtFig(
+            fmt(built),
+            {
+              ...flowCellProv("debt", ds, coords),
+              kind: "derived",
+              summary: `Interest since the loan's previous event (${ds}). The debt just before this event less the debt once the previous event had run, what the terms' APR added by the minute, stopped at the deadline.`,
+              formula: "debt before − debt after the previous event",
+            },
+            String(built),
+          ),
+          tip: TIPS.interest,
+        });
+      }
+      debtBeforeRow = {
+        key: "before",
+        label: SHEET_WORDS.before,
+        amount: debtFig(fmt(debtBefore), beforeProv("debt", ds), String(debtBefore)),
+        tip: TIPS.debtBefore,
+      };
+    }
+
+    const collSide: SheetSide = {
+      side: "collateral",
+      icons: [cs],
+      carry: [],
+      before: collBefore,
+      rows: collRows,
+      total: SHEET_NO_USD,
+      totalAmount: collTotal,
+      totalTip: TIPS.collateralTotal,
+    };
+    const debtSide: SheetSide = {
+      side: "debt",
+      icons: [ds],
+      carry: debtCarry,
+      before: debtBeforeRow,
+      rows: debtRows,
+      total: SHEET_NO_USD,
+      totalAmount: debtFig(fmt(debt.after), flowCellProv("debt", ds, coords), String(debt.after)),
+      totalTip: TIPS.debtTotal,
+    };
+
+    // ── Risk: the due date and the loan's state ──
+    const struckOf = (c: PwnContext, at: number | undefined) =>
+      c.dueValue == null
+        ? null
+        : c.dueKind === "duration"
+          ? at != null
+            ? at + Number(c.dueValue)
+            : null
+          : Number(c.dueValue);
+    const struck = struckOf(ctx, timestamp);
+    const dueFig = (ts: number, info: Provenance) => ({ text: formatDate(ts), info, value: utcMinute(ts) });
+    const unread = { none: WORDS.unread };
+    let due: SheetStat["value"] = unread;
+    if (kind === "created") {
+      const end = ctx.finalDeadline ?? struck;
+      if (end != null) {
+        const moved = struck != null && ctx.finalDeadline != null && ctx.finalDeadline !== struck;
+        due = dueFig(end, moved ? extendedDeadlineProv(coords) : bookDueProv(ctx.dueKind ?? null));
+      }
+    } else if ((kind === "paid_back" || kind === "claimed") && creation) {
+      // A repayment or a claim ends the loan, so every extension came before
+      // it: the creation's final deadline is the one it stood under.
+      const c = creation.ctx;
+      const cStruck = struckOf(c, creation.timestamp);
+      const end = c.finalDeadline ?? cStruck;
+      if (end != null) {
+        const moved = cStruck != null && c.finalDeadline != null && c.finalDeadline !== cStruck;
+        due = dueFig(end, moved ? extendedDeadlineProv(coords) : bookDueProv(c.dueKind ?? null));
+      }
+    }
+    const stateText = kind === "paid_back" ? WORDS.repaidState : seized ? WORDS.defaulted : WORDS.running;
+    const risk: SheetStat[] = [
+      { key: "due-date", label: WORDS.dueDate, value: due, tip: TIPS.dueDate },
+      {
+        key: "state",
+        label: WORDS.state,
+        value: {
+          text: stateText,
+          info: {
+            ...flowCellProv("debt", ds, coords),
+            kind: "chain",
+            summary: `The loan's state. Where it stood once this event had run: ${
+              kind === "paid_back"
+                ? "repaid, the borrower paid the loan back and the collateral is released"
+                : seized
+                  ? "defaulted and claimed, the lender took the collateral after the deadline"
+                  : "running, neither repaid nor claimed"
+            }.`,
+            via:
+              kind === "paid_back"
+                ? "captured PWN events (pwn_*) · LOANPaidBack log"
+                : seized
+                  ? "captured PWN events (pwn_*) · LOANClaimed log (defaulted)"
+                  : "captured PWN events (pwn_*) · LOANCreated log",
           },
-          tip: TIPS.collateralBefore,
-        }
-      : undefined;
-  const collTotal = {
-    text: coll.after > EPS ? (nftText ?? fmt(coll.after)) : "0",
-    symbol: cs,
-    address: ctx.collateralAsset,
-    info: flowCellProv("collateral", cs, coords),
-    value: String(coll.after),
-  };
+        },
+        change:
+          kind === "paid_back"
+            ? {
+                text: WORDS.wasRunning,
+                info: {
+                  ...flowCellProv("debt", ds, coords),
+                  kind: "chain",
+                  summary:
+                    "The loan's state before this event: running. A repayment is accepted only while the loan runs, before its deadline passes.",
+                  via: "captured PWN events (pwn_*) · LOANPaidBack log",
+                },
+              }
+            : null,
+        tip: TIPS.state,
+      },
+    ];
 
-  // ── Debt ──
-  const repay = rowRepay(ctx, coords);
-  const debtRows: SheetRow[] = [];
-  const debtFig = (text: string, info: Provenance, value?: string): NonNullable<SheetRow["amount"]> => ({
-    text,
-    symbol: ds,
-    address: ctx.creditAsset,
-    info,
-    value,
-  });
-  if (kind === "created") {
-    debtRows.push({
-      key: "credit",
-      label: WORDS.lent,
-      amount: debtFig(`+${fmt(Number(ctx.creditAmount ?? "0"))}`, creditAdvancedProv(ds, coords), ctx.creditAmount),
-      tip: TIPS.lent,
-    });
+    // ── Limits: the repay amount ──
+    const repayValue: SheetStat["value"] = repay
+      ? { text: `${fmt(Number(repay.amount))} ${ds}`, info: repay.prov, value: repay.amount }
+      : ctx.accruingInterestApr != null
+        ? { none: WORDS.accruing }
+        : unread;
+    const limits: SheetStat[] = [
+      { key: "repay-amount", label: WORDS.repayAmount, value: repayValue, tip: TIPS.repayAmount },
+    ];
+
+    // ── Breakdown: the extension rules ──
     const interest =
       ctx.loanRepayAmount != null && ctx.creditAmount != null
         ? Number(ctx.loanRepayAmount) - Number(ctx.creditAmount)
         : 0;
-    if (interest > 0)
-      debtRows.push({
-        key: "interest-fixed",
-        label: WORDS.interestFixed,
-        amount: debtFig(
-          `+${fmt(interest)}`,
-          positionInterestProv(ds, ctx.version),
-          decimalSub(ctx.loanRepayAmount!, ctx.creditAmount!) ?? undefined,
-        ),
-        tip: TIPS.interestFixed,
-      });
-  } else if (kind === "paid_back") {
-    const amount = repay ? Number(repay.amount) : Math.abs(debtMove);
-    const a = ctx.accrued;
-    debtRows.push({
-      key: "repaid",
-      label: WORDS.repaid,
-      note:
-        repay?.accrued && a
-          ? `${fmt(a.interest)} interest at ${aprText(a.apr)} over ${minutesText(a.minutes)}`
-          : undefined,
-      amount: debtFig(`−${fmt(amount)}`, repay ? repay.prov : flowCellProv("debt", ds, coords), repay?.amount),
-      tip: TIPS.repaid,
-    });
-  } else if (seized) {
-    const amount = repay ? Number(repay.amount) : debt.before;
-    debtRows.push({
-      key: "cleared",
-      label: WORDS.cleared,
-      amount: debtFig(`−${fmt(amount)}`, repay ? repay.prov : flowCellProv("debt", ds, coords), repay?.amount),
-      tip: TIPS.cleared,
-    });
-  }
-  const debtCarry: SheetRow[] = [];
-  let debtBeforeRow: SheetRow | undefined;
-  // The debt just before the event's act: a closing row's replay figure
-  // leaves out the interest built since the row before, which the repayment or
-  // the claim states.
-  const debtBefore = (kind === "paid_back" || seized) && repay ? Number(repay.amount) : debt.before;
-  if (debt.last != null && (debt.last > EPS || debtBefore > EPS)) {
-    // "Last event" and the interest since stand only where interest built;
-    // otherwise the debt before the event is the debt the last event left.
-    const built = debtBefore - debt.last;
-    if (built > EPS * Math.max(1, debtBefore)) {
-      debtCarry.push({
-        key: "last",
-        label: SHEET_WORDS.last,
-        amount: debtFig(fmt(debt.last), lastProv("debt", ds), String(debt.last)),
-        tip: TIPS.debtLast,
-      });
-      debtCarry.push({
-        key: "interest",
-        label: SHEET_WORDS.interest,
-        amount: debtFig(
-          fmt(built),
-          {
-            ...flowCellProv("debt", ds, coords),
-            kind: "derived",
-            summary: `Interest since the loan's previous event (${ds}). The debt just before this event less the debt once the previous event had run, what the terms' APR added by the minute, stopped at the deadline.`,
-            formula: "debt before − debt after the previous event",
-          },
-          String(built),
-        ),
-        tip: TIPS.interest,
-      });
-    }
-    debtBeforeRow = {
-      key: "before",
-      label: SHEET_WORDS.before,
-      amount: debtFig(fmt(debtBefore), beforeProv("debt", ds), String(debtBefore)),
-      tip: TIPS.debtBefore,
-    };
-  }
-
-  const collSide: SheetSide = {
-    side: "collateral",
-    icons: [cs],
-    carry: [],
-    before: collBefore,
-    rows: collRows,
-    total: SHEET_NO_USD,
-    totalAmount: collTotal,
-    totalTip: TIPS.collateralTotal,
-  };
-  const debtSide: SheetSide = {
-    side: "debt",
-    icons: [ds],
-    carry: debtCarry,
-    before: debtBeforeRow,
-    rows: debtRows,
-    total: SHEET_NO_USD,
-    totalAmount: debtFig(fmt(debt.after), flowCellProv("debt", ds, coords), String(debt.after)),
-    totalTip: TIPS.debtTotal,
-  };
-
-  // ── Risk: the due date and the loan's state ──
-  const struckOf = (c: PwnContext, at: number | undefined) =>
-    c.dueValue == null
-      ? null
-      : c.dueKind === "duration"
-        ? at != null
-          ? at + Number(c.dueValue)
-          : null
-        : Number(c.dueValue);
-  const struck = struckOf(ctx, timestamp);
-  const dueFig = (ts: number, info: Provenance) => ({ text: formatDate(ts), info, value: utcMinute(ts) });
-  const unread = { none: WORDS.unread };
-  let due: SheetStat["value"] = unread;
-  if (kind === "created") {
-    const end = ctx.finalDeadline ?? struck;
-    if (end != null) {
-      const moved = struck != null && ctx.finalDeadline != null && ctx.finalDeadline !== struck;
-      due = dueFig(end, moved ? extendedDeadlineProv(coords) : bookDueProv(ctx.dueKind ?? null));
-    }
-  } else if ((kind === "paid_back" || kind === "claimed") && creation) {
-    // A repayment or a claim ends the loan, so every extension came before
-    // it: the creation's final deadline is the one it stood under.
-    const c = creation.ctx;
-    const cStruck = struckOf(c, creation.timestamp);
-    const end = c.finalDeadline ?? cStruck;
-    if (end != null) {
-      const moved = cStruck != null && c.finalDeadline != null && c.finalDeadline !== cStruck;
-      due = dueFig(end, moved ? extendedDeadlineProv(coords) : bookDueProv(c.dueKind ?? null));
-    }
-  }
-  const stateText = kind === "paid_back" ? WORDS.repaidState : seized ? WORDS.defaulted : WORDS.running;
-  const risk: SheetStat[] = [
-    { key: "due-date", label: WORDS.dueDate, value: due, tip: TIPS.dueDate },
-    {
-      key: "state",
-      label: WORDS.state,
-      value: {
-        text: stateText,
-        info: {
-          ...flowCellProv("debt", ds, coords),
-          kind: "chain",
-          summary: `The loan's state. Where it stood once this event had run: ${
-            kind === "paid_back"
-              ? "repaid, the borrower paid the loan back and the collateral is released"
-              : seized
-                ? "defaulted and claimed, the lender took the collateral after the deadline"
-                : "running, neither repaid nor claimed"
-          }.`,
-          via:
-            kind === "paid_back"
-              ? "captured PWN events (pwn_*) · LOANPaidBack log"
-              : seized
-                ? "captured PWN events (pwn_*) · LOANClaimed log (defaulted)"
-                : "captured PWN events (pwn_*) · LOANCreated log",
-        },
+    const term = struck != null && timestamp != null && kind === "created" ? struck - timestamp : null;
+    const fixedRate =
+      kind === "created" && interest > 0 && ctx.creditAmount != null
+        ? fixedInterestRate(interest, Number(ctx.creditAmount), term)
+        : null;
+    const rateValue: SheetStat["value"] =
+      ctx.accruingInterestApr != null
+        ? { text: aprText(ctx.accruingInterestApr), info: positionInterestProv(ds, ctx.version) }
+        : fixedRate
+          ? { text: interestRateText(fixedRate), info: positionInterestProv(ds, ctx.version) }
+          : unread;
+    const extCount = ctx.extensionCount;
+    const breakdown: SheetStat[] = [
+      {
+        key: "deadline-struck",
+        label: WORDS.struck,
+        value: kind === "created" && struck != null ? dueFig(struck, bookDueProv(ctx.dueKind ?? null)) : unread,
+        tip: TIPS.struck,
       },
-      change:
-        kind === "paid_back"
-          ? {
-              text: WORDS.wasRunning,
-              info: {
-                ...flowCellProv("debt", ds, coords),
-                kind: "chain",
-                summary:
-                  "The loan's state before this event: running. A repayment is accepted only while the loan runs, before its deadline passes.",
-                via: "captured PWN events (pwn_*) · LOANPaidBack log",
-              },
-            }
-          : null,
-      tip: TIPS.state,
-    },
-  ];
+      {
+        key: "extensions",
+        label: WORDS.extensions,
+        value:
+          kind === "created" && extCount != null
+            ? {
+                text: extCount === 0 ? WORDS.none : String(extCount),
+                info: extendedDeadlineProv(coords),
+                value: String(extCount),
+              }
+            : unread,
+        tip: TIPS.extensions,
+      },
+      { key: "rate", label: WORDS.rate, value: rateValue, tip: TIPS.rate },
+      {
+        key: "extension-limit",
+        label: WORDS.extendLimit,
+        value: ctx.version === "v11" ? { text: "30 days from the call", info: extendedDeadlineProv(coords) } : unread,
+        tip: TIPS.extendLimit,
+      },
+    ];
 
-  // ── Limits: the repay amount ──
-  const repayValue: SheetStat["value"] = repay
-    ? { text: `${fmt(Number(repay.amount))} ${ds}`, info: repay.prov, value: repay.amount }
-    : ctx.accruingInterestApr != null
-      ? { none: WORDS.accruing }
-      : unread;
-  const limits: SheetStat[] = [
-    { key: "repay-amount", label: WORDS.repayAmount, value: repayValue, tip: TIPS.repayAmount },
-  ];
-
-  // ── Breakdown: the extension rules ──
-  const interest =
-    ctx.loanRepayAmount != null && ctx.creditAmount != null
-      ? Number(ctx.loanRepayAmount) - Number(ctx.creditAmount)
-      : 0;
-  const term = struck != null && timestamp != null && kind === "created" ? struck - timestamp : null;
-  const fixedRate =
-    kind === "created" && interest > 0 && ctx.creditAmount != null
-      ? fixedInterestRate(interest, Number(ctx.creditAmount), term)
-      : null;
-  const rateValue: SheetStat["value"] =
-    ctx.accruingInterestApr != null
-      ? { text: aprText(ctx.accruingInterestApr), info: positionInterestProv(ds, ctx.version) }
-      : fixedRate
-        ? { text: interestRateText(fixedRate), info: positionInterestProv(ds, ctx.version) }
-        : unread;
-  const extCount = ctx.extensionCount;
-  const breakdown: SheetStat[] = [
-    {
-      key: "deadline-struck",
-      label: WORDS.struck,
-      value: kind === "created" && struck != null ? dueFig(struck, bookDueProv(ctx.dueKind ?? null)) : unread,
-      tip: TIPS.struck,
-    },
-    {
-      key: "extensions",
-      label: WORDS.extensions,
-      value:
-        kind === "created" && extCount != null
-          ? {
-              text: extCount === 0 ? WORDS.none : String(extCount),
-              info: extendedDeadlineProv(coords),
-              value: String(extCount),
-            }
-          : unread,
-      tip: TIPS.extensions,
-    },
-    { key: "rate", label: WORDS.rate, value: rateValue, tip: TIPS.rate },
-    {
-      key: "extension-limit",
-      label: WORDS.extendLimit,
-      value: ctx.version === "v11" ? { text: "30 days from the call", info: extendedDeadlineProv(coords) } : unread,
-      tip: TIPS.extendLimit,
-    },
-  ];
-
-  return {
-    sides: [collSide, debtSide],
-    panels: [
-      { panel: "risk", rows: risk },
-      { panel: "limits", rows: limits, breakdown },
-    ],
-  };
+    return {
+      sides: [collSide, debtSide],
+      panels: [
+        { panel: "risk", rows: risk },
+        { panel: "limits", rows: limits, breakdown },
+      ],
+    };
+  });
 }

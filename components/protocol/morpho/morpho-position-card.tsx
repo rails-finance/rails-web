@@ -84,6 +84,7 @@ import { PanelFigure } from "@/components/shared/position-card-panel";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { positionLink } from "@/lib/shared/position-link";
+import { fallTextTenths } from "@/lib/shared/price-fall";
 
 const ORACLE_LINE_TIP =
   "The collateral valued in the loan asset at the market's oracle, the price Morpho's liquidation test uses.";
@@ -421,7 +422,8 @@ export function useMorphoCardSlots({
     ];
     outcome = {
       word: v.status === "liquidated" ? "Liquidated" : "Closed",
-      dates: v.lastTs ? [{ at: v.lastTs }] : undefined,
+      // The row dates its newest event, which need not be the liquidation.
+      dates: v.lastTs ? [{ ...(v.status === "liquidated" ? { label: "Closed" } : {}), at: v.lastTs }] : undefined,
     };
   } else {
     learnMore = positionModal({ status: v.status, hasDebt });
@@ -660,7 +662,7 @@ export function useMorphoCardSlots({
                   readBy,
                 )}
               >
-                {Math.round((1 - 1 / hf) * 100)}%
+                {fallTextTenths(1 - 1 / hf)}
               </Prov>
             ),
             tip: `How far the ${collSym} price at the market's oracle can fall before the LTV reaches the LLTV and the position can be liquidated.`,

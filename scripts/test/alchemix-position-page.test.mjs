@@ -21,7 +21,7 @@ const { ALCHEMIX_PAGE_FIXTURE_NAMES, alchemixPageFixturePath, readAlchemixPageFi
 const DAY = 86_400;
 const file = (name) => path.join(REPO, "scripts/fixtures/alchemix-position-page", `${name}.json`);
 const load = (name) => JSON.parse(fs.readFileSync(file(name), "utf8"));
-const [sample, closed, reopened] = ["sample", "closed", "reopened"].map(load);
+const [sample, closed, reopened, repaid] = ["sample", "closed", "reopened", "repaid"].map(load);
 const events = sample.timeline.events;
 const { overview, notice, marks, life } = JSON.parse(
   execFileSync(process.execPath, ["--import", "tsx", "scripts/test/alchemix-position-page.render.mjs"], {
@@ -63,7 +63,7 @@ test("a fixture answers for its own position alone", async () => {
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${a} against ${b}`);
 
 test("what a life minted is what was paid off, what was redeemed and what is owed", () => {
-  for (const [name, f] of Object.entries({ sample, closed, reopened })) {
+  for (const [name, f] of Object.entries({ sample, closed, reopened, repaid })) {
     const l = life[name];
     near(l.minted, l.paid + l.redeemed + Number(f.live.debt.raw) / 1e18);
   }
@@ -189,6 +189,16 @@ test("a redemption that emptied the position closed it, never liquidated it", ()
 test("a batch liquidation since the last reading keeps the end a liquidation", () => {
   assert.equal(life.batchUnread.ending, "liquidated");
   assert.equal(life.batchUnread.liquidations.length, 1);
+});
+
+test("a balance too small for the route's six decimals is stated as one, never as 0", () => {
+  assert.match(summary(overview.nearEmpty).replace(/&lt;/g, "<"), /has <0\.000001 WETH deposited/);
+  assert.match(text(overview.nearEmpty).replace(/&lt;/g, "<"), /Deposit .*?<0\.000001/);
+});
+
+test("a position paid off by a burn and a repay counts the repay at the debt it met", () => {
+  assert.match(text(overview.repaid), /Paid off by the owner.*?15\.53 alETH/);
+  assert.equal(life.repaid.ending, "repaid");
 });
 
 test("no overview shows a dollar figure", () => {

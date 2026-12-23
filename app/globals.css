@@ -3656,6 +3656,11 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-list] .group-pill-seat > .group-pill {
   left: var(--spine-node-x);
 }
+/* A note's node above its row stands on the line, off the list's middle. */
+[data-pane-list] [data-note-phone-node] {
+  width: calc(2 * var(--spine-phone-x));
+  padding-right: 0;
+}
 /* The word on the first flank's line. The place's row is the one in full ink. */
 .pane-row-title {
   display: flex;
