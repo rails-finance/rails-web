@@ -58,9 +58,33 @@ test("Aave V4: a liquidation in the latest life reads Liquidated, whoever withdr
   assert.equal(v4.survived.life.from, T0);
 });
 
-test("Aave V4: a liquidation the wallet performed is another position's", () => {
-  words(v4.performed, "Closed");
-  assert.equal(v4.performed.life.liquidations, 0);
+test("Aave V4: with the lives not known, the index's status decides, and the events win where they are", () => {
+  for (const s of [v4.windowedClosed, v4.noSharesClosed]) {
+    assert.equal(s.life, null);
+    words(s, "Closed");
+    has(s, "It was liquidated on 17 Jun 2025, before it last started from nothing.");
+    assert.match(s.md, /\*\*Status:\*\* Closed/);
+  }
+  // The liquidation is older than the window.
+  words(v4.windowedUnseen, "Liquidated");
+  words(v4.windowedOpen, "Liquidated");
+  words(v4.eventsFirst, "Liquidated");
+});
+
+test("Aave V4: rows the wallet sent for another account count nothing towards its position", () => {
+  const { alone, withSent } = v4;
+  for (const k of ["txCount", "supplied", "history", "word", "share", "shareStats", "life", "says"])
+    assert.deepEqual(withSent[k], alone[k], k);
+  assert.ok(alone.txCount > 0 && alone.shareStats.length > 0);
+  assert.equal(v4.onlySent, 0);
+});
+
+test("Aave V4: a row sent for another account names that account", () => {
+  for (const r of [v4.sentRow, v4.sentRepay]) {
+    assert.match(r.head, /for\s*0x0000…00bb/);
+    assert.match(r.prose, /The position belongs to another account/);
+  }
+  assert.doesNotMatch(v4.ownRow.prose, /belongs to another account/);
 });
 
 test("Aave V4: a window of the history, or a row with no shares, keeps the whole record's word", () => {

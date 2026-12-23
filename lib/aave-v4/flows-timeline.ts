@@ -142,14 +142,14 @@ export function aaveV4FlowEvent(
 }
 
 /** Whether an event belongs to the (wallet, spoke) position: the spoke's, and
- *  the owner's (the timeline also carries rows the wallet signed for another
- *  owner, and liquidations it performed). */
+ *  the owner's (the timeline also carries rows the wallet sent for another
+ *  owner's position). */
 export function isAaveV4PositionEvent(ev: BaseActivityEvent, wallet: string, spokeName: string): boolean {
   if (!isAaveV4Event(ev)) return false;
   const c = ev.context.data;
   if ((c.spokeName ?? "Main") !== spokeName) return false;
   const w = wallet.toLowerCase();
-  return c.eventType === "liquidation" ? c.liquidator?.toLowerCase() !== w : (c.owner ?? w) === w;
+  return c.eventType === "liquidation" ? c.liquidator?.toLowerCase() !== w : (c.owner?.toLowerCase() ?? w) === w;
 }
 
 /** Held and owed now, as the ledger states them. */

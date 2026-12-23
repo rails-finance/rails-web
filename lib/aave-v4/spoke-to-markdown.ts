@@ -112,7 +112,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
 
   // The live card's outcome word; the liquidation count line below states the
   // whole history.
-  const statusLabel = card.isClosed ? (card.endedLiquidated ? "Liquidated" : "Closed") : "Open";
+  const statusLabel = card.isClosed ? (card.ending.liquidated ? "Liquidated" : "Closed") : "Open";
 
   lines.push(`- **Status:** ${statusLabel}`);
   lines.push(`- **Wallet:** ${wallet}`);
@@ -121,7 +121,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
     `- **Spoke:** ${spokeName} (${hubChip.collateral} hub${hubChip.debt ? ` · debt on ${hubChip.debt}` : ""})`,
   );
   if (card.liquidationCount > 0) {
-    const earlier = card.isClosed ? card.lastLife?.earlier : null;
+    const earlier = card.isClosed ? card.ending.earlier : null;
     lines.push(
       `- **Liquidations:** ${card.liquidationCount} on this spoke` +
         (earlier
@@ -303,14 +303,14 @@ function closedHeadlines(card: AaveSpokeCardInfo): string[] {
     out.push(
       `- This position **ended in liquidation** on the ${card.name} spoke — the final event on its record is the seizure; no supply or debt remains.`,
     );
-  } else if (card.endedLiquidated) {
-    const n = card.lastLife?.liquidations ?? card.liquidationCount;
+  } else if (card.ending.liquidated) {
+    const n = card.ending.liquidations;
     out.push(
-      `- This position **ran its course and closed** on the ${card.name} spoke, with liquidation seizures in its record — **liquidated** ${n} time${n === 1 ? "" : "s"}${card.lastLife?.earlier ? " since it last started from nothing" : ""}, each clearing outstanding debt and taking collateral in exchange; the remaining balances left by the position's own transactions. Seizures in the record are what mark the outcome Liquidated.`,
+      `- This position **ran its course and closed** on the ${card.name} spoke, with liquidation seizures in its record — **liquidated** ${n} time${n === 1 ? "" : "s"}${card.ending.earlier ? " since it last started from nothing" : ""}, each clearing outstanding debt and taking collateral in exchange; the remaining balances left by the position's own transactions. Seizures in the record are what mark the outcome Liquidated.`,
     );
   } else {
     out.push(
-      `- This position is **closed**${card.lastLife?.earlier ? " — since it last started from nothing, the owner cleared any debt and withdrew what it supplied" : " — all debt was repaid and supplied collateral withdrawn by the owner"}.`,
+      `- This position is **closed**${card.ending.earlier ? " — since it last started from nothing, the owner cleared any debt and withdrew what it supplied" : " — all debt was repaid and supplied collateral withdrawn by the owner"}.`,
     );
   }
   out.push("");

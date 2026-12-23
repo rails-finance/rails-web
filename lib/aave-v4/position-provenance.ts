@@ -231,6 +231,19 @@ export function externalActorProv(
   };
 }
 
+/** Whose position the event moved, on a row the page's wallet sent for another account. */
+export function positionOwnerProv(detail: EventProvDetail | undefined, owner: string): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "emitted",
+    verify: txVerify(detail),
+    summary: "The position's owner, the event's user param. This page's wallet called the spoke for it.",
+    contract: spokeContract(detail),
+    via: `${INDEX_VIA} · user param`,
+    inputs: [{ label: "position owner", value: owner, kind: "chain", note: "whose position this event moved (user)" }],
+  };
+}
+
 /** The running supply/debt balance carried on an event (`supplyAfter` /
  *  `debtAfter`). Unlike eventLogProv this is NOT a single log field — it is
  *  replayed: the signed sum of every amount the position's logs moved on this
