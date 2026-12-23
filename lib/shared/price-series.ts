@@ -142,14 +142,28 @@ export interface PriceLevel {
   summary: string;
   /** "shutdown": the branch shut down and the line stops there (ui-jobs 612). */
   end: "liquidation" | "close" | "today" | "shutdown";
-  /** The receipt's second sentence where it is not a Trove's: at the live
-   *  read, and at a point resting on a block ("{block}", "{day}"). */
-  here?: { live: string; read: string };
+  /** The receipt's second sentence in the family's words: at the live read,
+   *  and at a point resting on a block ("{block}", "{day}"). Null on a line
+   *  the position's balances do not move, whose `summary` says it all. */
+  here?: { live: string; read: string } | null;
   /** The formula on the days before a threshold step, where the threshold
    *  moved in the life (Ebisu's MCR): each entry holds for the days before
    *  `untilDay` and after the entry before it; `formula` holds from the last. */
   formulaBefore?: { untilDay: number; formula: string }[];
 }
+
+/** What a level's receipt says of the point under the cursor: the summary,
+ *  then where the point rests, `block` null at the live read. */
+export function levelReceiptText(level: Pick<PriceLevel, "summary" | "here">, block: number | null, day: string) {
+  if (level.here === null) return level.summary;
+  const here = level.here ?? {
+    live: "Here at the position's debt and collateral now, the card's figure.",
+    read: "Here at the debt and collateral the position's event at block {block} recorded.",
+  };
+  const words = block == null ? here.live : here.read.replace("{block}", block.toLocaleString("en-US"));
+  return `${level.summary} ${words.replace("{day}", day)}`;
+}
+
 /** One event as `levelByDay` reads it: whether its balances still hold
  *  collateral and debt, and whether it was a liquidation. */
 export interface LevelEvent {
