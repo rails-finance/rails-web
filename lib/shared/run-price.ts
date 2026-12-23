@@ -2,7 +2,10 @@
 // ui-jobs 1013): the dollar debt an adverse run cleared divided by the
 // collateral it took. Drawn only where the run took one collateral asset
 // against one debt, and never where the family turns it off (Compound V2's
-// and V3's liquidations). Pure, so the tests read the words the card prints.
+// and V3's liquidations). A debt is in dollars where the app's off-par rule
+// takes its face for $1 (`isDollarStable`). Pure, so the tests read the words the card prints.
+
+import { isDollarStable } from "@/lib/shared/usd-display";
 
 /** The line's words, before and after the figure. */
 export const RUN_PRICE_WORDS = { price: "The debt cleared at an effective", per: "per" };
@@ -13,9 +16,6 @@ const DEBT_VERB = /^(cleared|repaid|repay|debt)/i;
  *  written off, or what an auction raised against it. Every other leg is
  *  collateral taken. */
 const DEBT_SIDE = /^(cleared|repaid|repay|debt|liquidators repaid|written off|raised)/i;
-
-/** A debt in dollars, against which an effective collateral price reads. */
-const USD_DEBT = /USD|BOLD|LUSD|DAI|GHO|FRAX/i;
 
 export interface RunPriceLeg {
   verb: string;
@@ -33,7 +33,7 @@ export function runEffectivePrice<L extends RunPriceLeg>(
   if (debts.length !== 1 || colls.length !== 1) return null;
   const [debt] = debts;
   const [coll] = colls;
-  if (!(coll.value > 0) || !USD_DEBT.test(debt.symbol)) return null;
+  if (!(coll.value > 0) || !isDollarStable(debt.symbol)) return null;
   return { debt, coll, price: debt.value / coll.value };
 }
 

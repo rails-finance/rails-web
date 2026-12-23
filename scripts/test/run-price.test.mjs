@@ -6,7 +6,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
-import * as P from "../../lib/shared/run-price.ts";
+
+const ALIAS = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith("@/")) {
+    const url = new URL(specifier.slice(2) + ".ts", "${new URL("../../", import.meta.url).href}").href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(ALIAS)}`);
+const P = await import("../../lib/shared/run-price.ts");
 
 const words = (legs) => {
   const p = P.runEffectivePrice(legs);
@@ -68,6 +80,18 @@ test("several debts, a debt not in dollars, or no collateral: no line", () => {
     null,
   );
   assert.equal(words([{ verb: "Repaid", value: 1, symbol: "USDC" }]), null);
+});
+
+test("only a debt whose face is one dollar prices the collateral", () => {
+  const at = (symbol) =>
+    words([
+      { verb: "Repaid", value: 1500, symbol },
+      { verb: "Seized", value: 0.5, symbol: "WETH" },
+    ]);
+  for (const s of ["USDC", "GHO", "crvUSD", "BOLD", "DAI", "USDT"])
+    assert.equal(at(s), "The debt cleared at an effective $3,000 per WETH.", s);
+  // Shares and wrappers worth more or less than a dollar, and a euro.
+  for (const s of ["sUSDe", "sDAI", "sUSDS", "wstUSR", "scrvUSD", "syrupUSDC", "EURC"]) assert.equal(at(s), null, s);
 });
 
 test("a debt-side leg that is not the debt cleared is not taken for collateral", () => {
