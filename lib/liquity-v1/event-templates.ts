@@ -50,11 +50,6 @@ export function positionText(id: string): string {
   return POSITION.text(id);
 }
 
-/** A position_words string with each {name} printed as given. */
-export function positionWords(id: string, values: Record<string, string | number> = {}): string {
-  return POSITION.fill(id, values);
-}
-
 /** A "?" modal from the file. */
 export function liquityV1Modal(key: LiquityV1L5Key): LearnMoreContent {
   return PROSE.modal(FILE.L5[key]);
