@@ -197,7 +197,7 @@ export async function loadFluidPositionFromChain(nftIdRaw: string): Promise<Flui
   const nftId = nftIdRaw.replace(/[^0-9]/g, "");
   if (!nftId) return stub(nftIdRaw);
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("fluid-position");
     const [blockNumber, result] = await Promise.all([
       client.getBlockNumber().then(Number),
       client.readContract({

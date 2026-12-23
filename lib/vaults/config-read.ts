@@ -43,7 +43,7 @@ export const readVaultConfig = cache(
   async (chainId: ChainId, vault: string, block: number, createdBlock: number): Promise<VaultConfig> => {
     const calls = (async () => {
       try {
-        const c = vaultHeadClient(chainId);
+        const c = vaultHeadClient("vault-config", chainId);
         const at = { address: vault as Address, abi: ABI, blockNumber: BigInt(block) } as const;
         const [fee, feeRecipient, guardian] = await Promise.all([
           c.readContract({ ...at, functionName: "fee" }),

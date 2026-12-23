@@ -196,7 +196,7 @@ export async function resolveCometPrices(
   if (!surface) return resolveFromChain(reqs, deployment);
   try {
     const { value, stored } = await withHeadSnapshot(
-      { surface, chainId: deployment.chainId },
+      { surface, chainId: deployment.chainId, reader: "compound-v3-prices" },
       (client) => readDeploymentPrices(client, deployment),
       (map) => map.size > 0,
     );

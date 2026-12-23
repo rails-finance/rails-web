@@ -154,7 +154,7 @@ const downApi = (snap) => async (p) => {
 test.beforeEach(() => {
   process.env.RAILS_API_URL = API;
   skew += 120_000;
-  SCOPE = { surface: `test:ethereum:s${++n}`, chainId: 1 };
+  SCOPE = { surface: `test:ethereum:s${++n}`, chainId: 1, reader: "compound-v2-markets" };
 });
 test.afterEach(() => {
   test.mock.restoreAll();

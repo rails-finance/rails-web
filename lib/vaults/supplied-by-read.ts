@@ -59,7 +59,7 @@ export async function readMorphoSuppliedBy(
     const vaults = dir.rows.filter((r) => r.queue?.includes(id));
     if (vaults.length === 0) return { ...base, block: dir.blockNumber, head: dir.head };
 
-    const client = vaultHeadClient(chainId);
+    const client = vaultHeadClient("vault-supplied-by", chainId);
     const blockNumber = await client.getBlockNumber();
     const answers = (await client.multicall({
       contracts: [

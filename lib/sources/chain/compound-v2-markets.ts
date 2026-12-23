@@ -277,7 +277,7 @@ const MARKETS_SURFACE = "compound-v2:ethereum:markets";
 export async function loadCompoundV2Markets(): Promise<CompoundV2MarketsResponse> {
   try {
     const { value, stored } = await withHeadSnapshot(
-      { surface: MARKETS_SURFACE, chainId: MAINNET_CHAIN_ID },
+      { surface: MARKETS_SURFACE, chainId: MAINNET_CHAIN_ID, reader: "compound-v2-markets" },
       readMarkets,
       () => true,
     );

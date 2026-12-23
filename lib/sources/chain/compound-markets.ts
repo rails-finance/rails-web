@@ -234,7 +234,7 @@ export async function loadCompoundV3Markets(
     const surface = cometSurface(deployment, "markets");
     if (!surface) return await readMarkets(chainClient(deployment.chainId), deployment);
     const { value, stored } = await withHeadSnapshot(
-      { surface, chainId: deployment.chainId },
+      { surface, chainId: deployment.chainId, reader: "compound-v3-markets" },
       (client) => readMarkets(client, deployment),
       () => true,
     );

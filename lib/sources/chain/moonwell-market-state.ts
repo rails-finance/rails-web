@@ -92,7 +92,7 @@ const MARKET_STATE_SURFACE = "moonwell:ethereum:market-state";
 export async function resolveMoonwellMarketState(): Promise<MoonwellMarketStateMap> {
   try {
     const { value, stored } = await withHeadSnapshot(
-      { surface: MARKET_STATE_SURFACE, chainId: MAINNET_CHAIN_ID },
+      { surface: MARKET_STATE_SURFACE, chainId: MAINNET_CHAIN_ID, reader: "moonwell-market-state" },
       readMarketState,
       (map) => map.size > 0,
     );
@@ -424,7 +424,7 @@ export async function loadMoonwellMarkets(
     const chain = SURFACE_CHAIN[deployment.chainId];
     if (!chain) return await readMarkets(chainClient(deployment.chainId), deployment);
     const { value, stored } = await withHeadSnapshot(
-      { surface: `moonwell:${chain}:markets`, chainId: deployment.chainId },
+      { surface: `moonwell:${chain}:markets`, chainId: deployment.chainId, reader: "moonwell-markets" },
       (client) => readMarkets(client, deployment),
       () => true,
     );

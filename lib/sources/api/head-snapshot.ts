@@ -19,6 +19,7 @@
 //
 // SERVER-ONLY.
 
+import type { HeadReader } from "./head-readers";
 import { after } from "next/server";
 import type { PublicClient } from "viem";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
@@ -39,6 +40,8 @@ export interface HeadSnapshotScope {
   /** `^[a-z0-9-]+(:[a-z0-9-]+)*$`, at most 80 characters. */
   surface: string;
   chainId: ChainId;
+  /** The name the surface's live rounds carry (head-readers.ts). */
+  reader: HeadReader;
 }
 
 export interface HeadSnapshotResult<T> {
@@ -109,7 +112,7 @@ export async function withHeadSnapshot<T>(
   run: (client: PublicClient) => Promise<T>,
   ok: (value: T) => boolean,
 ): Promise<HeadSnapshotResult<T>> {
-  const { client, record } = recordingHeadClient(scope.chainId);
+  const { client, record } = recordingHeadClient(scope.reader, scope.chainId);
   let value: T | undefined;
   let error: unknown;
   let threw = false;

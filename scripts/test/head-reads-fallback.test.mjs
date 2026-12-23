@@ -149,11 +149,35 @@ test("head reads: the api's block and answers when it answers", async () => {
     const { reads } = JSON.parse(init.body);
     return json({ blockNumber: SERVER_HEAD, answers: reads.map(() => ({ success: true, returnData: word(42) })) });
   });
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   assert.equal(await c.getBlockNumber(), BigInt(SERVER_HEAD));
   assert.equal(await c.readContract(read()), 42n);
   assert.deepEqual(seen.rpc, []);
   assert.equal(serverHeadStampAt(1, SERVER_HEAD)?.provider, "keyless");
+});
+
+test("head reads: a round names its reader, and a shared one the reader that asked the most", async () => {
+  const bodies = [];
+  stubFetch(async (p, init) => {
+    if (p.startsWith("/api/at-block/head/block")) return json(headBody());
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    return json({
+      blockNumber: SERVER_HEAD,
+      answers: body.reads.map(() => ({ success: true, returnData: word(42) })),
+    });
+  });
+  const one = headReadsClient("makerdao-ilk", 1);
+  const many = headReadsClient("makerdao-system", 1);
+  await one.readContract(read());
+  await Promise.all([one.readContract(read()), many.multicall({ contracts: [read(), read()] })]);
+  assert.deepEqual(
+    bodies.map((b) => [b.reader, b.reads.length]),
+    [
+      ["makerdao-ilk", 1],
+      ["makerdao-system", 3],
+    ],
+  );
 });
 
 test("head reads: a refused connection reads the chain, and the api is not asked for 30 s", async () => {
@@ -162,7 +186,7 @@ test("head reads: a refused connection reads the chain, and the api is not asked
       cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
     });
   });
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   assert.equal(await c.getBlockNumber(), CHAIN_HEAD);
   assert.equal(await c.readContract(read()), 7n);
   assert.equal(await c.readContract(read()), 7n);
@@ -172,7 +196,7 @@ test("head reads: a refused connection reads the chain, and the api is not asked
 
 test("head reads: a non-2xx head reads the chain and marks the route down", async () => {
   const seen = stubFetch(async () => json({ error: "proxy_error" }, 502));
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   assert.equal(await c.readContract(read()), 7n);
   assert.equal(await c.getBlockNumber(), CHAIN_HEAD);
   assert.equal(seen.api.length, 1);
@@ -180,7 +204,7 @@ test("head reads: a non-2xx head reads the chain and marks the route down", asyn
 
 test("head reads: a head slower than 3 s reads the chain", async () => {
   const seen = stubFetch(async () => "hang");
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   const t0 = Date.now();
   assert.equal(await c.getBlockNumber(), CHAIN_HEAD);
   const ms = Date.now() - t0;
@@ -193,7 +217,7 @@ test("head reads: a round the api refuses (409) reads the chain at the same bloc
   const seen = stubFetch(async (p) =>
     p.startsWith("/api/at-block/head/block") ? json(headBody()) : json({ error: "block_not_named" }, 409),
   );
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   assert.equal(await c.readContract(read()), 7n);
   assert.deepEqual(
     seen.rpc.filter(([m]) => m === "eth_call"),
@@ -208,7 +232,7 @@ test("head reads: a failed round (502) reads the chain at the same block, then t
   const seen = stubFetch(async (p) =>
     p.startsWith("/api/at-block/head/block") ? json(headBody()) : json({ error: "proxy_error" }, 502),
   );
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   assert.equal(await c.readContract(read()), 7n);
   assert.deepEqual(
     seen.rpc.filter(([m]) => m === "eth_call"),
@@ -221,7 +245,7 @@ test("head reads: a failed round (502) reads the chain at the same block, then t
 
 test("head reads: a block the api did not name is the chain's, at that block", async () => {
   const seen = stubFetch(async () => json(headBody()));
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   assert.equal(await c.readContract(read(123n)), 7n);
   assert.deepEqual(seen.api, []);
   assert.deepEqual(seen.rpc, [["eth_call", "0x7b"]]);
@@ -230,7 +254,7 @@ test("head reads: a block the api did not name is the chain's, at that block", a
 test("head reads: no RAILS_API_URL reads the chain", async () => {
   delete process.env.RAILS_API_URL;
   const seen = stubFetch(async () => json(headBody()));
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   assert.equal(await c.getBlockNumber(), CHAIN_HEAD);
   assert.equal(await c.readContract(read()), 7n);
   assert.deepEqual(seen.api, []);
@@ -244,7 +268,7 @@ test("vault reads: a named block's code from the api; an unnamed block's from th
       ? json(headBody())
       : json({ blockNumber: SERVER_HEAD, answers: [{ hex: "0xfe" }] }),
   );
-  const c = vaultHeadClient(1);
+  const c = vaultHeadClient("aave-vault", 1);
   const b = await c.getBlockNumber();
   assert.equal(b, BigInt(SERVER_HEAD));
   assert.equal(await c.getCode({ address: TOKEN, blockNumber: b }), "0xfe");
@@ -256,7 +280,7 @@ test("vault reads: a refused connection reads the chain, and the api is not aske
   const seen = stubFetch(async () => {
     throw new TypeError("fetch failed");
   });
-  const c = vaultHeadClient(1);
+  const c = vaultHeadClient("aave-vault", 1);
   assert.equal(await c.getBlockNumber(), CHAIN_HEAD);
   assert.equal(await c.getBlockNumber(), CHAIN_HEAD);
   assert.equal(seen.api.length, 1);
@@ -266,7 +290,7 @@ test("vault reads: a failed round reads the chain at the same block and marks th
   const seen = stubFetch(async (p) =>
     p.startsWith("/api/at-block/head/block") ? json(headBody()) : json({ error: "proxy_error" }, 502),
   );
-  const c = vaultHeadClient(1);
+  const c = vaultHeadClient("aave-vault", 1);
   const b = await c.getBlockNumber();
   assert.equal(await c.getCode({ address: TOKEN, blockNumber: b }), "0x6001");
   assert.deepEqual(seen.rpc, [["eth_getCode", "0x1f4"]]);
@@ -279,7 +303,7 @@ test("vault reads: a refused round (409) is not the route down", async () => {
   const seen = stubFetch(async (p) =>
     p.startsWith("/api/at-block/head/block") ? json(headBody()) : json({ error: "block_not_named" }, 409),
   );
-  const c = vaultHeadClient(1);
+  const c = vaultHeadClient("aave-vault", 1);
   const b = await c.getBlockNumber();
   assert.equal(await c.getCode({ address: TOKEN, blockNumber: b }), "0x6001");
   skew += 5_100; // past the head's 5 s reuse
@@ -289,7 +313,7 @@ test("vault reads: a refused round (409) is not the route down", async () => {
 
 test("vault reads: a head slower than 3 s reads the chain", async () => {
   stubFetch(async () => "hang");
-  const c = vaultHeadClient(1);
+  const c = vaultHeadClient("aave-vault", 1);
   const t0 = Date.now();
   assert.equal(await c.getBlockNumber(), CHAIN_HEAD);
   const ms = Date.now() - t0;
@@ -299,13 +323,13 @@ test("vault reads: a head slower than 3 s reads the chain", async () => {
 test("vault reads: no RAILS_API_URL reads the chain", async () => {
   delete process.env.RAILS_API_URL;
   const seen = stubFetch(async () => json(headBody()));
-  assert.equal(await vaultHeadClient(1).getBlockNumber(), CHAIN_HEAD);
+  assert.equal(await vaultHeadClient("aave-vault", 1).getBlockNumber(), CHAIN_HEAD);
   assert.deepEqual(seen.api, []);
 });
 
 test("vault reads: the finalized block from the api's head, asked with finalized=1", async () => {
   const seen = stubFetch(async () => json({ ...headBody(), finalizedBlock: SERVER_HEAD - 64 }));
-  const c = vaultHeadClient(1);
+  const c = vaultHeadClient("aave-vault", 1);
   assert.equal((await c.getBlock({ blockTag: "finalized" })).number, BigInt(SERVER_HEAD - 64));
   assert.deepEqual(seen.api, ["/api/at-block/head/block?chain=1&finalized=1"]);
   assert.deepEqual(seen.rpc, []);
@@ -324,7 +348,7 @@ test("rounds: a turn's multicall, code and storage reads at one block go as one 
       answers: reads.map((r) => (r.kind === "call" ? { success: true, returnData: word(42) } : { hex: word(9) })),
     });
   });
-  const c = vaultHeadClient(1);
+  const c = vaultHeadClient("aave-vault", 1);
   const b = await c.getBlockNumber();
   const [m, code, slot] = await Promise.all([
     c.multicall({ contracts: [read(), read()], blockNumber: b }),
@@ -349,7 +373,7 @@ test("rounds: a turn past 1,500 reads is split between readers, never inside one
     sizes.push(reads.length);
     return json({ blockNumber: SERVER_HEAD, answers: reads.map(() => ({ success: true, returnData: word(42) })) });
   });
-  const c = headReadsClient(1);
+  const c = headReadsClient("makerdao-system", 1);
   const many = (n) => c.multicall({ contracts: Array.from({ length: n }, () => read()) });
   const out = await Promise.all([many(900), many(900), many(10)]);
   assert.deepEqual(
@@ -419,7 +443,7 @@ test("head reads at build: a refused head throws to the reader and reads nothing
     const seen = stubFetch(async () => {
       throw new TypeError("fetch failed");
     });
-    const c = headReadsClient(1);
+    const c = headReadsClient("makerdao-system", 1);
     await assert.rejects(c.readContract(read()), { name: "RouteDownAtBuild" });
     await assert.rejects(c.getBlockNumber(), { name: "RouteDownAtBuild" });
     assert.equal(seen.api.length, 2, "the head is asked again: nothing is marked down");
@@ -431,7 +455,7 @@ test("head reads at build: a round that answers 503 throws to every reader in it
     const seen = stubFetch(async (p) =>
       p.startsWith("/api/at-block/head/block") ? json(headBody()) : json({ error: "down" }, 503),
     );
-    const c = headReadsClient(1);
+    const c = headReadsClient("makerdao-system", 1);
     const got = await Promise.allSettled([c.readContract(read()), c.readContract(read())]);
     assert.deepEqual(
       got.map((g) => g.status === "rejected" && g.reason.name),

@@ -210,7 +210,7 @@ const SGHO = AAVE_ETHEREUM_BOOK_VAULTS.find((v) => v.family === "sgho")!.address
 
 async function readDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
   try {
-    const client = vaultHeadClient(MAINNET_CHAIN_ID);
+    const client = vaultHeadClient("aave-vault-directory", MAINNET_CHAIN_ID);
     // ONE block read; the roster and every figure below are pinned to it.
     const blockNumber = await client.getBlockNumber();
 

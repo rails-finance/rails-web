@@ -172,7 +172,7 @@ interface SweepEntry {
  */
 export async function loadLiquityV1SystemFromChain(): Promise<LiquityV1SystemChainResponse> {
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("liquity-v1-system");
 
     // Phase 1 — everything that doesn't need the price.
     const [

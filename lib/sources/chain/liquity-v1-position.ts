@@ -97,7 +97,7 @@ export async function loadLiquityV1PositionFromChain(walletRaw: string): Promise
   const wallet = getAddress(walletRaw);
 
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("liquity-v1-position");
 
     // Phase 1 — everything that doesn't need the price, in parallel. The
     // protocol's own price comes from fetchPrice simulated at head (the exact

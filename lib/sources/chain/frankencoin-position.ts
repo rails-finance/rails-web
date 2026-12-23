@@ -101,7 +101,7 @@ const names = new Map<string, Promise<string | null>>();
 function tokenName(token: string): Promise<string | null> {
   let p = names.get(token);
   if (!p) {
-    p = headReadsClient()
+    p = headReadsClient("frankencoin-position")
       .readContract({ address: getAddress(token), abi: erc20Abi, functionName: "name" })
       .then((v) => (typeof v === "string" && v.trim() ? v.trim() : null))
       .catch(() => null);
@@ -125,7 +125,7 @@ export async function loadFrankencoinPositionFromChain(positionRaw: string): Pro
   const key = position.toLowerCase();
 
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("frankencoin-position");
 
     const [blockNumber, first] = await Promise.all([
       client.getBlockNumber().then(Number),

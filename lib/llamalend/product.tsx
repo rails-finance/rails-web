@@ -82,7 +82,25 @@ const SECONDS_PER_YEAR = 31_536_000;
 
 export const llamalendMarketHref = (controller: string) => `${ROOT}/markets/${controller.toLowerCase()}`;
 
-const pctText = (f: number | null, dp = 1) => (f == null ? "none" : `${(f * 100).toFixed(dp)}%`);
+const pctText = (f: number, dp = 1) => `${(f * 100).toFixed(dp)}%`;
+
+const NOT_READ = "not read";
+
+/** A figure whose call failed, in the place of the figure. */
+const notRead = (
+  <span className="text-rb-500" data-not-read="">
+    {NOT_READ}
+  </span>
+);
+
+/** The utilisation is missing because a part of it was not read, where a
+ *  market with nothing to measure against has none. */
+const utilisationUnread = (m: LlamalendMarketRow) =>
+  m.utilisation == null && (m.totalDebt == null || (m.factory === "crvusd" ? m.debtCeiling : m.available) == null);
+
+/** The sum, or null when a part was not read. */
+const sumRead = (parts: (number | null)[]): number | null =>
+  parts.reduce<number | null>((s, p) => (s == null || p == null ? null : s + p), 0);
 
 /** A quantity in the borrowed token, compact: never dollars. */
 function amount(value: number): string {
@@ -99,7 +117,7 @@ const KIND: Record<LlamalendMarketRow["factory"], string> = { oneway: "Lend", cr
 
 const TIP = {
   borrowed: "What borrowers owe the market, interest included, in the borrowed token",
-  borrowRate: "What borrowers pay a year, as an APR, at the rate the market's policy sets now",
+  borrowRate: "What borrowers pay a year, as an APR, at the rate the market's policy sets",
   supplyRate: "What lenders earn a year, as an APR, from the market's vault",
   utilLend: "Borrowed ÷ lenders' deposits",
   utilMint: "Borrowed ÷ the market's debt ceiling",
@@ -107,8 +125,8 @@ const TIP = {
   loanDiscount:
     "Sets how much can be borrowed: a loan may draw what its bands would hold with the price at their bottom, less this discount",
   liquidationDiscount: "Sets when a loan's health reaches 0, past which anyone may liquidate it",
-  loans: "Loans open in the market now",
-  available: "What a new loan can draw now",
+  loans: "Loans open in the market",
+  available: "What a new loan can draw",
 };
 
 /** Collateral tokens that are vault shares of a dollar stablecoin: each share
@@ -144,6 +162,7 @@ type RatePolicy =
   | { kind: "semilog"; min: number; max: number }
   | { kind: "time"; basePct: number; slopePctPerYear: number; since: number; min: number | null; max: number | null }
   | { kind: "peg" }
+  | { kind: "unread" }
   | { kind: "other"; min: number | null; max: number | null };
 
 /** What sets the market's rate. A policy with a min and a max is drawn as the
@@ -152,9 +171,11 @@ type RatePolicy =
 function ratePolicyOf(m: LlamalendMarketRow): RatePolicy {
   const min = m.minRateRaw != null ? perSecondYearly(m.minRateRaw) : null;
   const max = m.maxRateRaw != null ? perSecondYearly(m.maxRateRaw) : null;
-  const time = TIME_LINEAR_POLICIES[m.monetaryPolicy];
+  const time = m.monetaryPolicy != null ? TIME_LINEAR_POLICIES[m.monetaryPolicy] : undefined;
   if (time) return { kind: "time", ...time, min, max };
   if (m.factory === "crvusd") return { kind: "peg" };
+  if (m.monetaryPolicy == null || m.borrowAprPct == null || utilisationUnread(m) || (min == null) !== (max == null))
+    return { kind: "unread" };
   if (min != null && max != null && m.utilisation != null && m.borrowAprPct != null) {
     const expected = (min > 0 ? min * (max / min) ** m.utilisation : max * m.utilisation) * 100;
     const diff = Math.abs(expected - m.borrowAprPct);
@@ -168,7 +189,7 @@ const coordsOf = (m: LlamalendMarketRow, block: number, readBy?: ServerRead): Ll
   readBy,
   controller: m.controller,
   amm: m.amm,
-  monetaryPolicy: m.monetaryPolicy,
+  monetaryPolicy: m.monetaryPolicy ?? undefined,
   collateralSymbol: m.collateralSymbol,
   borrowedSymbol: m.borrowedSymbol,
   borrowedIsCrvusd: m.borrowedIsCrvusd,
@@ -267,11 +288,19 @@ type GroupKey = keyof typeof GROUP_NAME;
 
 const groupOf = (m: LlamalendMarketRow): GroupKey => (!m.borrowedIsCrvusd ? "not-crvusd" : m.version);
 
+const discount = (which: "loan" | "liquidation", f: number | null, c: LlamalendMarketCoords) =>
+  f != null ? <Prov info={llamaDiscountProv(which, c)}>{pctText(f)}</Prov> : notRead;
+
+const loansNode = (m: LlamalendMarketRow, c: LlamalendMarketCoords) =>
+  m.nLoans != null ? <Prov info={llamaOpenLoansProv(c)}>{m.nLoans.toLocaleString("en-US")}</Prov> : notRead;
+
 function rosterRow(m: LlamalendMarketRow, block: number, readBy?: ServerRead): GroupedRow {
   const c = coordsOf(m, block, readBy);
   const util =
     m.utilisation != null ? (
       <Prov info={llamaUtilisationProv(c)}>{pctText(m.utilisation)}</Prov>
+    ) : utilisationUnread(m) ? (
+      notRead
     ) : (
       <span className="text-rb-500">none</span>
     );
@@ -288,24 +317,27 @@ function rosterRow(m: LlamalendMarketRow, block: number, readBy?: ServerRead): G
     hooks: { "data-llamalend-market": m.controller },
     cells: {
       borrowed: {
-        node: (
+        node:
           // The amount with its token's mark (D1's amount cell, one line: no
           // oracle dollars, decision 0047).
-          <Prov info={llamaDebtProv(c)}>
-            <span className="inline-flex items-center gap-1.5 text-foreground/80">
-              {amount(m.totalDebt)}
-              <AssetUnit symbol={m.borrowedSymbol} address={m.borrowedToken} />
-            </span>
-          </Prov>
-        ),
-        sort: m.totalDebt,
+          m.totalDebt == null ? (
+            notRead
+          ) : (
+            <Prov info={llamaDebtProv(c)}>
+              <span className="inline-flex items-center gap-1.5 text-foreground/80">
+                {amount(m.totalDebt)}
+                <AssetUnit symbol={m.borrowedSymbol} address={m.borrowedToken} />
+              </span>
+            </Prov>
+          ),
+        sort: m.totalDebt ?? -1,
       },
       borrowRate: {
         node:
           m.borrowAprPct != null ? (
             <Prov info={llamaBorrowRateProv(c)}>{ratePercentText(m.borrowAprPct / 100)}</Prov>
           ) : (
-            <span className="text-rb-500">none</span>
+            notRead
           ),
         sort: m.borrowAprPct ?? -1,
       },
@@ -316,12 +348,12 @@ function rosterRow(m: LlamalendMarketRow, block: number, readBy?: ServerRead): G
       },
       a: { node: <Prov info={llamaAmplificationProv(c)}>{m.A}</Prov>, sort: m.A },
       loanDiscount: {
-        node: <Prov info={llamaDiscountProv("loan", c)}>{pctText(m.loanDiscount)}</Prov>,
-        sort: m.loanDiscount,
+        node: discount("loan", m.loanDiscount, c),
+        sort: m.loanDiscount ?? -1,
       },
       loans: {
-        node: <Prov info={llamaOpenLoansProv(c)}>{m.nLoans.toLocaleString("en-US")}</Prov>,
-        sort: m.nLoans,
+        node: loansNode(m, c),
+        sort: m.nLoans ?? -1,
       },
     },
   };
@@ -336,18 +368,31 @@ function RosterExplainer({ data }: { data: LlamalendMarketsResponse }) {
           sub={
             <ExplainSub>
               <Fig bold>{s.v1Lend}</Fig> V1 lend, <Fig bold>{s.v1Mint}</Fig> V1 mint and <Fig bold>{s.v2}</Fig> V2
-              markets; <Fig bold>{s.live}</Fig> have open loans.
+              markets
+              {s.live != null && (
+                <>
+                  ; <Fig bold>{s.live}</Fig> have open loans
+                </>
+              )}
+              .
             </ExplainSub>
           }
         >
           LlamaLend runs <Fig bold>{s.total}</Fig> isolated markets, each lending one token against one collateral.
         </ExplainBullet>
-        <ExplainBullet>
-          Borrowers owe <Fig bold>{amount(s.totalDebtCrvusd)} crvUSD</Fig> on the markets that lend crvUSD.
-        </ExplainBullet>
-        <ExplainBullet>
-          <Fig bold>{s.totalLoans.toLocaleString("en-US")}</Fig> loans are open across every market.
-        </ExplainBullet>
+        {s.totalDebtCrvusd != null && (
+          <ExplainBullet>
+            Borrowers owe <Fig bold>{amount(s.totalDebtCrvusd)} crvUSD</Fig> on the markets that lend crvUSD.
+          </ExplainBullet>
+        )}
+        {s.totalLoans != null && (
+          <ExplainBullet>
+            <Fig bold>{s.totalLoans.toLocaleString("en-US")}</Fig> loans are open across every market.
+          </ExplainBullet>
+        )}
+        {(s.totalDebtCrvusd == null || s.totalLoans == null) && (
+          <ExplainBullet>A total is not read when any market in it was not.</ExplainBullet>
+        )}
       </ExplainGroup>
       <ExplainGroup title="Reading the table">
         <ExplainBullet>
@@ -404,7 +449,11 @@ export function LlamalendRosterPage({
         tip: "Owed on the markets that lend crvUSD, interest included",
         value: (
           <span data-vital="borrowed">
-            <Prov info={llamaSummaryDebtProv(sc)}>{amount(s.totalDebtCrvusd)} crvUSD</Prov>
+            {s.totalDebtCrvusd != null ? (
+              <Prov info={llamaSummaryDebtProv(sc)}>{amount(s.totalDebtCrvusd)} crvUSD</Prov>
+            ) : (
+              notRead
+            )}
           </span>
         ),
       },
@@ -412,7 +461,12 @@ export function LlamalendRosterPage({
         slot: "population",
         label: "Loans",
         tip: "Loans open across every market",
-        value: <Prov info={llamaSummaryLoansProv(sc)}>{s.totalLoans.toLocaleString("en-US")}</Prov>,
+        value:
+          s.totalLoans != null ? (
+            <Prov info={llamaSummaryLoansProv(sc)}>{s.totalLoans.toLocaleString("en-US")}</Prov>
+          ) : (
+            notRead
+          ),
       },
     ],
     notes: (
@@ -422,9 +476,11 @@ export function LlamalendRosterPage({
           <span className="text-foreground">{s.v1Mint}</span> V1 mint · <span className="text-foreground">{s.v2}</span>{" "}
           V2
         </span>
-        <span data-prov-exempt="">
-          <span className="text-foreground">{s.live}</span> with open loans
-        </span>
+        {s.live != null && (
+          <span data-prov-exempt="">
+            <span className="text-foreground">{s.live}</span> with open loans
+          </span>
+        )}
       </>
     ),
     readAt:
@@ -489,8 +545,8 @@ export function LlamalendRosterPage({
   const groups: RowGroup[] = (["v1", "v2", "not-crvusd"] as const)
     .map((g) => {
       const ms = data.markets.filter((m) => groupOf(m) === g);
-      const debt = ms.reduce((t, m) => t + m.totalDebt, 0);
-      const loans = ms.reduce((t, m) => t + m.nLoans, 0);
+      const debt = sumRead(ms.map((m) => m.totalDebt));
+      const loans = sumRead(ms.map((m) => m.nLoans));
       const gc: LlamalendMarketCoords = { blockNumber: block, readBy };
       return {
         key: g,
@@ -508,14 +564,27 @@ export function LlamalendRosterPage({
             "sizes in each market's borrowed token"
           ) : (
             <>
-              <span className="text-foreground">
-                <Prov info={llamaGroupDebtProv(GROUP_NAME[g], gc)}>{amount(debt)} crvUSD</Prov>
-              </span>{" "}
-              borrowed ·{" "}
-              <span className="text-foreground">
-                <Prov info={llamaGroupLoansProv(GROUP_NAME[g], gc)}>{loans.toLocaleString("en-US")}</Prov>
-              </span>{" "}
-              loans
+              {debt != null ? (
+                <>
+                  <span className="text-foreground">
+                    <Prov info={llamaGroupDebtProv(GROUP_NAME[g], gc)}>{amount(debt)} crvUSD</Prov>
+                  </span>{" "}
+                  borrowed
+                </>
+              ) : (
+                <>borrowed {notRead}</>
+              )}{" "}
+              ·{" "}
+              {loans != null ? (
+                <>
+                  <span className="text-foreground">
+                    <Prov info={llamaGroupLoansProv(GROUP_NAME[g], gc)}>{loans.toLocaleString("en-US")}</Prov>
+                  </span>{" "}
+                  loans
+                </>
+              ) : (
+                <>loans {notRead}</>
+              )}
             </>
           ),
         rows: ms.map((m) => rosterRow(m, block, readBy)),
@@ -605,7 +674,7 @@ const era = (m: LlamalendMarketRow) => FACTORY_LABEL[m.factory].replace(" (crvUS
 const sym = (x: Ctx, n: number) => `${amount(n)} ${x.m.borrowedSymbol}`;
 
 function supplied(x: Ctx): number | null {
-  return x.m.available != null ? x.m.totalDebt + x.m.available : null;
+  return x.m.available != null && x.m.totalDebt != null ? x.m.totalDebt + x.m.available : null;
 }
 
 function MarketExplainer({ x }: { x: Ctx }) {
@@ -618,7 +687,14 @@ function MarketExplainer({ x }: { x: Ctx }) {
         {x.mint ? (
           <ExplainBullet>
             This <Fig bold>{era(m)}</Fig> mints crvUSD for borrowers against {m.collateralSymbol}, up to its debt
-            ceiling of <Fig bold>{m.debtCeiling != null ? sym(x, m.debtCeiling) : "none"}</Fig>.
+            ceiling
+            {m.debtCeiling != null && (
+              <>
+                {" "}
+                of <Fig bold>{sym(x, m.debtCeiling)}</Fig>
+              </>
+            )}
+            .
           </ExplainBullet>
         ) : (
           <>
@@ -633,12 +709,14 @@ function MarketExplainer({ x }: { x: Ctx }) {
             )}
           </>
         )}
-        <ExplainBullet>
-          Borrowers owe <Fig bold>{sym(x, m.totalDebt)}</Fig>, interest included.
-        </ExplainBullet>
+        {m.totalDebt != null && (
+          <ExplainBullet>
+            Borrowers owe <Fig bold>{sym(x, m.totalDebt)}</Fig>, interest included.
+          </ExplainBullet>
+        )}
         {m.available != null && (
           <ExplainBullet>
-            <Fig bold>{sym(x, m.available)}</Fig> can be borrowed now.
+            <Fig bold>{sym(x, m.available)}</Fig> can be borrowed.
           </ExplainBullet>
         )}
       </ExplainGroup>
@@ -678,6 +756,7 @@ function MarketExplainer({ x }: { x: Ctx }) {
             <Fig>{ratePercentText(p.max)}</Fig> with everything lent.
           </ExplainBullet>
         )}
+        {p.kind === "unread" && <ExplainBullet>What sets the borrow rate was not read.</ExplainBullet>}
         {p.kind === "time" && (
           <ExplainBullet>
             The borrow rate follows time alone, rising about <Fig>{Math.round(p.slopePctPerYear)}</Fig> points a year.
@@ -688,20 +767,23 @@ function MarketExplainer({ x }: { x: Ctx }) {
         )}
       </ExplainGroup>
       <ExplainGroup title="Loans and bands">
-        <ExplainBullet>
-          <Fig bold>{m.nLoans.toLocaleString("en-US")}</Fig> loans are open.
-        </ExplainBullet>
+        {m.nLoans != null && (
+          <ExplainBullet>
+            <Fig bold>{m.nLoans.toLocaleString("en-US")}</Fig> loans are open.
+          </ExplainBullet>
+        )}
         <ExplainBullet>
           A loan&apos;s collateral sits in bands, each about <Fig>{((1 / m.A) * 100).toFixed(1)}%</Fig> of the price
           wide at A <Fig bold>{m.A}</Fig>.
         </ExplainBullet>
         <ExplainBullet>
           A loan may draw what its bands would hold at their lowest price, less the{" "}
-          <Fig bold>{pctText(m.loanDiscount)}</Fig> loan discount.
+          {m.loanDiscount != null && <Fig bold>{pctText(m.loanDiscount)}</Fig>} loan discount.
         </ExplainBullet>
         <ExplainBullet>
-          A loan&apos;s health counts its bands less the <Fig bold>{pctText(m.liquidationDiscount)}</Fig> liquidation
-          discount; below 0 anyone may liquidate it.
+          A loan&apos;s health counts its bands less the{" "}
+          {m.liquidationDiscount != null && <Fig bold>{pctText(m.liquidationDiscount)}</Fig>} liquidation discount;
+          below 0 anyone may liquidate it.
         </ExplainBullet>
       </ExplainGroup>
     </>
@@ -711,23 +793,24 @@ function MarketExplainer({ x }: { x: Ctx }) {
 function marketMarkdown(x: Ctx): string {
   const m = x.m;
   const s = supplied(x);
+  const or = <T,>(v: T | null, text: (v: T) => string) => (v != null ? text(v) : NOT_READ);
   return [
     `# ${x.pair}, a LlamaLend market on Ethereum`,
     "",
     `- Market: ${FACTORY_LABEL[m.factory]}`,
-    x.mint
-      ? `- Debt ceiling: ${m.debtCeiling != null ? sym(x, m.debtCeiling) : "not read"}`
-      : `- Supplied: ${s != null ? sym(x, s) : "not read"}`,
-    `- Borrowed: ${sym(x, m.totalDebt)}`,
-    ...(m.available != null ? [`- Available: ${sym(x, m.available)}`] : []),
-    ...(x.d.lendAprPct != null ? [`- Supply rate: ${ratePercentText(x.d.lendAprPct / 100)} APR`] : []),
-    ...(m.borrowAprPct != null ? [`- Borrow rate: ${ratePercentText(m.borrowAprPct / 100)} APR`] : []),
-    ...(m.utilisation != null ? [`- Utilisation: ${pctText(m.utilisation)} of ${m.utilisationBasis}`] : []),
-    `- Loans: ${m.nLoans}`,
+    x.mint ? `- Debt ceiling: ${or(m.debtCeiling, (v) => sym(x, v))}` : `- Supplied: ${or(s, (v) => sym(x, v))}`,
+    `- Borrowed: ${or(m.totalDebt, (v) => sym(x, v))}`,
+    `- Available: ${or(m.available, (v) => sym(x, v))}`,
+    ...(x.mint ? [] : [`- Supply rate: ${or(x.d.lendAprPct, (v) => `${ratePercentText(v / 100)} APR`)}`]),
+    `- Borrow rate: ${or(m.borrowAprPct, (v) => `${ratePercentText(v / 100)} APR`)}`,
+    ...(m.utilisation != null || utilisationUnread(m)
+      ? [`- Utilisation: ${or(m.utilisation, (v) => `${pctText(v)} of ${m.utilisationBasis}`)}`]
+      : []),
+    `- Loans: ${or(m.nLoans, String)}`,
     `- A: ${m.A}`,
-    `- Loan discount: ${pctText(m.loanDiscount)}`,
-    `- Liquidation discount: ${pctText(m.liquidationDiscount)}`,
-    `- Oracle price: ${m.priceOracle} ${m.borrowedSymbol} per ${m.collateralSymbol}`,
+    `- Loan discount: ${or(m.loanDiscount, (v) => pctText(v))}`,
+    `- Liquidation discount: ${or(m.liquidationDiscount, (v) => pctText(v))}`,
+    `- Oracle price: ${or(m.priceOracle, (v) => `${v} ${m.borrowedSymbol} per ${m.collateralSymbol}`)}`,
     `- Controller: ${m.controller}`,
     "",
     `Read from Ethereum at block ${x.d.blockNumber.toLocaleString("en-US")}.`,
@@ -749,8 +832,16 @@ function headOf(x: Ctx): ProductHead {
       address: m.controller,
       reads: "total_debt, n_loans, loan_discount, liquidation_discount and monetary_policy",
     },
-    { name: `${x.pair} AMM (LLAMMA)`, address: m.amm, reads: "A, price_oracle and the rate it charges now" },
-    { name: `${x.pair} monetary policy`, address: m.monetaryPolicy, reads: "rate(controller), min_rate and max_rate" },
+    { name: `${x.pair} AMM (LLAMMA)`, address: m.amm, reads: "A, price_oracle and the rate it charges" },
+    ...(m.monetaryPolicy != null
+      ? [
+          {
+            name: `${x.pair} monetary policy`,
+            address: m.monetaryPolicy,
+            reads: "rate(controller), min_rate and max_rate",
+          },
+        ]
+      : []),
     ...(x.d.vault ? [{ name: `${x.pair} vault`, address: x.d.vault, reads: "lend_apr" }] : []),
   ];
   return {
@@ -773,11 +864,7 @@ function headOf(x: Ctx): ProductHead {
             tip: "The most crvUSD this market may have out",
             value: (
               <span data-vital="debt-ceiling">
-                {m.debtCeiling != null ? (
-                  <Prov info={llamaCeilingProv(c)}>{sym(x, m.debtCeiling)}</Prov>
-                ) : (
-                  none("Not read")
-                )}
+                {m.debtCeiling != null ? <Prov info={llamaCeilingProv(c)}>{sym(x, m.debtCeiling)}</Prov> : notRead}
               </span>
             ),
           }
@@ -787,7 +874,7 @@ function headOf(x: Ctx): ProductHead {
             tip: "Lenders' deposits: what is lent plus what is available",
             value: (
               <span data-vital="supplied">
-                {s != null ? <Prov info={llamaSuppliedProv(c)}>{sym(x, s)}</Prov> : none("Not read")}
+                {s != null ? <Prov info={llamaSuppliedProv(c)}>{sym(x, s)}</Prov> : notRead}
               </span>
             ),
           },
@@ -797,7 +884,7 @@ function headOf(x: Ctx): ProductHead {
         tip: TIP.borrowed,
         value: (
           <span data-vital="borrowed">
-            <Prov info={llamaDebtProv(c)}>{sym(x, m.totalDebt)}</Prov>
+            {m.totalDebt != null ? <Prov info={llamaDebtProv(c)}>{sym(x, m.totalDebt)}</Prov> : notRead}
           </span>
         ),
       },
@@ -807,7 +894,7 @@ function headOf(x: Ctx): ProductHead {
         tip: TIP.available,
         value: (
           <span data-vital="available">
-            {m.available != null ? <Prov info={llamaAvailableProv(c)}>{sym(x, m.available)}</Prov> : none("Not read")}
+            {m.available != null ? <Prov info={llamaAvailableProv(c)}>{sym(x, m.available)}</Prov> : notRead}
           </span>
         ),
       },
@@ -819,8 +906,10 @@ function headOf(x: Ctx): ProductHead {
           <span data-vital="supply-rate">
             {x.d.lendAprPct != null ? (
               <Prov info={llamaSupplyRateProv(x.d.vault, c)}>{ratePercentText(x.d.lendAprPct / 100)}</Prov>
+            ) : x.mint ? (
+              none("A mint market has no lenders")
             ) : (
-              none(x.mint ? "A mint market has no lenders" : "Not read")
+              notRead
             )}
           </span>
         ),
@@ -834,7 +923,7 @@ function headOf(x: Ctx): ProductHead {
             {m.borrowAprPct != null ? (
               <Prov info={llamaBorrowRateProv(c)}>{ratePercentText(m.borrowAprPct / 100)}</Prov>
             ) : (
-              none("Not read")
+              notRead
             )}
             {x.charged != null && (
               <span className="block text-[11px] font-normal text-rb-500" data-llamalend-charged="">
@@ -853,6 +942,8 @@ function headOf(x: Ctx): ProductHead {
           <span data-vital="utilisation">
             {m.utilisation != null ? (
               <Prov info={llamaUtilisationProv(c)}>{pctText(m.utilisation)}</Prov>
+            ) : utilisationUnread(m) ? (
+              notRead
             ) : (
               none("Nothing to measure against")
             )}
@@ -863,7 +954,7 @@ function headOf(x: Ctx): ProductHead {
         slot: "population",
         label: "Loans",
         tip: TIP.loans,
-        value: <Prov info={llamaOpenLoansProv(c)}>{m.nLoans.toLocaleString("en-US")}</Prov>,
+        value: loansNode(m, c),
       },
     ],
     structure: {
@@ -881,12 +972,12 @@ function headOf(x: Ctx): ProductHead {
       loanDiscount: {
         label: "Loan discount",
         tip: TIP.loanDiscount,
-        value: <Prov info={llamaDiscountProv("loan", c)}>{pctText(m.loanDiscount)}</Prov>,
+        value: discount("loan", m.loanDiscount, c),
       },
       liquidationDiscount: {
         label: "Liquidation discount",
         tip: TIP.liquidationDiscount,
-        value: <Prov info={llamaDiscountProv("liquidation", c)}>{pctText(m.liquidationDiscount)}</Prov>,
+        value: discount("liquidation", m.liquidationDiscount, c),
       },
     },
     readAt:
@@ -966,8 +1057,9 @@ function curveOf(x: Ctx): RateCurveModel | Missing {
     };
   if (p.kind === "time")
     return {
-      missing: `This market's rate follows time alone: it started at ${p.basePct}% a year on ${formatDate(p.since)} and rises about ${Math.round(p.slopePctPerYear)} points a year${p.min != null && p.max != null ? `, held between ${ratePercentText(p.min)} and ${ratePercentText(p.max)}` : ""}${x.d.policySharers > 1 ? `. ${x.d.policySharers - 1} other markets use the same policy` : ""}.`,
+      missing: `This market's rate follows time alone: it started at ${p.basePct}% a year on ${formatDate(p.since)} and rises about ${Math.round(p.slopePctPerYear)} points a year${p.min != null && p.max != null ? `, held between ${ratePercentText(p.min)} and ${ratePercentText(p.max)}` : ""}${x.d.policySharers != null && x.d.policySharers > 1 ? `. ${x.d.policySharers - 1} other markets use the same policy` : ""}.`,
     };
+  if (p.kind === "unread") return { missing: "This market's rate policy was not read, so it has no curve here." };
   if (p.kind === "other") return { missing: "Rails does not draw this market's rate policy yet." };
   const u = m.utilisation;
   const borrow = (m.borrowAprPct ?? 0) / 100;
@@ -982,7 +1074,7 @@ function curveOf(x: Ctx): RateCurveModel | Missing {
     now: {
       utilisation: u,
       borrow,
-      supply: x.d.lendAprPct != null ? x.d.lendAprPct / 100 : borrow * (u ?? 0),
+      supply: x.d.lendAprPct != null ? x.d.lendAprPct / 100 : null,
     },
     symbol: m.borrowedSymbol,
     receipt: llamaCurveProv(x.c),
@@ -1028,23 +1120,27 @@ function Parameters({ x }: { x: Ctx }) {
           {era(m)}
         </Term>
         <Term term="Oracle price" title="The price the market's AMM uses for the collateral, in the borrowed token">
-          <Prov info={llamaPriceOracleProv(c)}>
-            {m.priceOracle.toLocaleString("en-US", { maximumFractionDigits: m.priceOracle < 10 ? 4 : 2 })}{" "}
-            {m.borrowedSymbol}
-          </Prov>
+          {m.priceOracle != null ? (
+            <Prov info={llamaPriceOracleProv(c)}>
+              {m.priceOracle.toLocaleString("en-US", { maximumFractionDigits: m.priceOracle < 10 ? 4 : 2 })}{" "}
+              {m.borrowedSymbol}
+            </Prov>
+          ) : (
+            notRead
+          )}
         </Term>
         <Term term="A" title={TIP.a}>
           <Prov info={llamaAmplificationProv(c)}>{m.A}</Prov>
         </Term>
         <Term term="Loan discount" title={TIP.loanDiscount}>
-          <Prov info={llamaDiscountProv("loan", c)}>{pctText(m.loanDiscount)}</Prov>
+          {discount("loan", m.loanDiscount, c)}
         </Term>
         <Term term="Liquidation discount" title={TIP.liquidationDiscount}>
-          <Prov info={llamaDiscountProv("liquidation", c)}>{pctText(m.liquidationDiscount)}</Prov>
+          {discount("liquidation", m.liquidationDiscount, c)}
         </Term>
         {x.mint && (
           <Term term="Debt ceiling">
-            {m.debtCeiling != null ? <Prov info={llamaCeilingProv(c)}>{sym(x, m.debtCeiling)}</Prov> : "not read"}
+            {m.debtCeiling != null ? <Prov info={llamaCeilingProv(c)}>{sym(x, m.debtCeiling)}</Prov> : notRead}
           </Term>
         )}
         <Term term="Interest goes to">{x.mint ? "Curve: scrvUSD savers and veCRV holders" : "the lenders"}</Term>
@@ -1075,7 +1171,10 @@ function sectionsOf(x: Ctx): ProductSection[] {
       raised: true,
       learnMore: x.policy.kind === "semilog" ? CURVE_HELP : null,
       tools: {
-        links: [link("rate-model", "Monetary policy on Etherscan", `The ${x.pair} rate policy`, m.monetaryPolicy)],
+        links:
+          m.monetaryPolicy != null
+            ? [link("rate-model", "Monetary policy on Etherscan", `The ${x.pair} rate policy`, m.monetaryPolicy)]
+            : [],
       },
       body: (
         <>

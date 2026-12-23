@@ -187,7 +187,7 @@ const MARGIN = DOLOMITE_ADDRESSES.MARGIN as `0x${string}`;
 
 export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("dolomite-markets");
 
     // The core states its own roster and its own risk constants.
     const [blockNumber, head] = await Promise.all([

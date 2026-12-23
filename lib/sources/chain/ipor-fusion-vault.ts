@@ -525,7 +525,7 @@ export async function loadIporFusionVault(
   });
 
   try {
-    const client = vaultHeadClient(chainId);
+    const client = vaultHeadClient("ipor-vault", chainId);
     const blockNumber = await client.getBlockNumber();
     const one = (fn: (typeof CALLS)[number]) =>
       fn === "convertToAssets"

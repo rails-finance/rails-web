@@ -105,7 +105,7 @@ export async function loadDolomitePositionFromChain(
   const account = { owner, number: BigInt(accountNumber) };
 
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("dolomite-position");
 
     const [blockNumber, first] = await Promise.all([
       client.getBlockNumber().then(Number),

@@ -176,7 +176,7 @@ async function metaMorpho(v: VaultSummary): Promise<FamilyRead> {
     chainId: v.chainId as MetaMorphoChainId,
   });
   if (d.chainStale) return fromSummary(v);
-  const fee = await vaultHeadClient(v.chainId as ChainId)
+  const fee = await vaultHeadClient("vault-compare", v.chainId as ChainId)
     .readContract({
       address: v.address as `0x${string}`,
       abi: FEE_ABI,
@@ -225,7 +225,7 @@ async function yearn(v: VaultSummary): Promise<FamilyRead> {
   let fees: CompareCell = FEE_WORDS.notRead;
   let feeProv: Provenance | null = null;
   if (accountant) {
-    const config = await vaultHeadClient(1)
+    const config = await vaultHeadClient("vault-compare", 1)
       .readContract({
         address: accountant as `0x${string}`,
         abi: ACCOUNTANT_ABI,

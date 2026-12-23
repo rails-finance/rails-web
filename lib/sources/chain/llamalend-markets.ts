@@ -37,6 +37,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and SSR pages only.
 
+import { unstable_cache } from "next/cache";
 import { getAddress, parseAbi, keccak256, toHex } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -93,6 +94,7 @@ const AMM_ABI = parseAbi([
   "function A() view returns (uint256)",
   "function get_base_price() view returns (uint256)",
   "function price_oracle() view returns (uint256)",
+  "function rate() view returns (uint256)",
 ]);
 
 const POLICY_ABI = parseAbi([
@@ -100,6 +102,12 @@ const POLICY_ABI = parseAbi([
   "function rate() view returns (uint256)",
   "function min_rate() view returns (uint256)",
   "function max_rate() view returns (uint256)",
+]);
+
+const VAULT_ABI = parseAbi([
+  "function vaults(uint256) view returns (address)",
+  "function vault() view returns (address)",
+  "function lend_apr() view returns (uint256)",
 ]);
 
 const ERC20_BAL_ABI = parseAbi(["function balanceOf(address) view returns (uint256)"]);
@@ -175,7 +183,7 @@ export function discoverLlamalendMarkets(): Promise<LlamalendMarketMap> {
 }
 
 async function sweepLlamalendMarkets(): Promise<LlamalendMarketMap> {
-  const client = headReadsClient();
+  const client = headReadsClient("llamalend-markets");
 
   const counts = (await client.multicall({
     allowFailure: true,
@@ -185,9 +193,12 @@ async function sweepLlamalendMarkets(): Promise<LlamalendMarketMap> {
       { address: V2_FACTORY, abi: V2_FACTORY_ABI, functionName: "market_count" },
     ] as const,
   })) as Res[];
-  const nOneway = Number(ok<bigint>(counts[0]) ?? ZERO);
-  const nCrvusd = Number(ok<bigint>(counts[1]) ?? ZERO);
-  const nV2 = Number(ok<bigint>(counts[2]) ?? ZERO);
+  // A count that did not load would leave a factory's markets out for the TTL.
+  const [nOneway, nCrvusd, nV2] = counts.map((c) => {
+    const n = ok<bigint>(c);
+    if (n == null) throw new Error("a LlamaLend factory's market count could not be read");
+    return Number(n);
+  });
   if (nOneway === 0 && nCrvusd === 0) throw new Error("LlamaLend factory discovery returned no markets");
 
   // V1: both factories enumerate cleanly.
@@ -383,17 +394,18 @@ async function sweepLlamalendMarkets(): Promise<LlamalendMarketMap> {
 
 // ── The protocol view ─────────────────────────────────────────────────────────
 
+/** One market's figures. A call that failed is null, a zero is the contract's. */
 export interface LlamalendMarketRow extends LlamalendMarketIdentity {
   /** Controller.total_debt() — borrowed-token units. */
-  totalDebt: number;
-  totalDebtRaw: string;
-  nLoans: number;
+  totalDebt: number | null;
+  totalDebtRaw: string | null;
+  nLoans: number | null;
   /** Governance discounts (fractions): loan_discount sizes borrowing power,
    *  liquidation_discount arms hard liquidation. */
-  loanDiscount: number;
-  liquidationDiscount: number;
+  loanDiscount: number | null;
+  liquidationDiscount: number | null;
   /** The market's own monetary policy contract. */
-  monetaryPolicy: string;
+  monetaryPolicy: string | null;
   /** Borrow APR (%) — monetary_policy.rate(controller), per-second 1e18,
    *  annualized by simple multiplication. Null when the read failed. */
   borrowAprPct: number | null;
@@ -402,23 +414,25 @@ export interface LlamalendMarketRow extends LlamalendMarketIdentity {
   minRateRaw: string | null;
   maxRateRaw: string | null;
   /** AMM.price_oracle() — collateral priced in the BORROWED token (1e18). */
-  priceOracle: number;
-  priceOracleRaw: string;
+  priceOracle: number | null;
+  priceOracleRaw: string | null;
   /** AMM.get_base_price() — the band grid's anchor (1e18). */
-  basePriceRaw: string;
-  /** Debt as a share of its own denominator (below). Null when unreadable. */
+  basePriceRaw: string | null;
+  /** Debt as a share of its own denominator (below). Null when either was not
+   *  read, or the denominator is 0. */
   utilisation: number | null;
   /** What the utilisation is OF — lend markets: lender-funded liquidity;
    *  mint markets: the factory's crvUSD debt ceiling. */
   utilisationBasis: "lender deposits" | "crvUSD debt ceiling" | null;
-  /** Total debt in USD — ONLY when the borrowed token is crvUSD (~$1). */
+  /** Total debt in USD — ONLY when the borrowed token is crvUSD (~$1) and the
+   *  debt was read. */
   totalDebtUsd: number | null;
   /** The borrowed token on the Controller, free to borrow now: lenders'
    *  deposits not lent on a lend market, the minted room under the ceiling on a
    *  mint market. Null when the read failed. */
   available: number | null;
   /** A mint market's crvUSD debt ceiling (the factory's debt_ceiling); null on
-   *  a lend market. */
+   *  a lend market or a failed read. */
   debtCeiling: number | null;
 }
 
@@ -432,11 +446,12 @@ export interface LlamalendMarketsResponse {
     v1Lend: number;
     v1Mint: number;
     v2: number;
-    /** Markets with at least one open loan. */
-    live: number;
-    totalLoans: number;
+    /** Markets with at least one open loan; null, as the two sums are, when a
+     *  market it counts was not read. */
+    live: number | null;
+    totalLoans: number | null;
     /** Σ total_debt over the crvUSD-borrowed markets ONLY (~$1 each). */
-    totalDebtCrvusd: number;
+    totalDebtCrvusd: number | null;
     /** Markets whose borrowed token is NOT crvUSD — presented in their own
      *  token, never as USD. */
     nonCrvusdBorrow: number;
@@ -462,20 +477,36 @@ function empty(): LlamalendMarketsResponse {
   };
 }
 
-export async function loadLlamalendMarkets(): Promise<LlamalendMarketsResponse> {
-  try {
-    const client = headReadsClient();
-    const [blockNumber, identity] = await Promise.all([
-      client.getBlockNumber().then(Number),
-      discoverLlamalendMarkets(),
-    ]);
-    const markets = [...identity.values()];
+/** What a market's own page shows beside its row. */
+type MarketNow = Pick<LlamalendMarketDetail, "vault" | "lendAprPct" | "chargedAprPct">;
 
-    // Per-market state, one multicall over the whole roster.
-    const PER = 8;
-    const state = (await client.multicall({
-      allowFailure: true,
-      contracts: markets.flatMap(
+/** Every market's rows and page figures, read at one block. Kept as JSON. */
+interface MarketsRead {
+  roster: LlamalendMarketsResponse;
+  now: Record<string, MarketNow>;
+}
+
+/** How long one read of the markets serves the listing and every market's page. */
+const MARKETS_REVALIDATE_SECONDS = 300;
+
+/** The sum, or null when a part was not read. */
+const sumRead = (parts: (number | null)[]): number | null =>
+  parts.reduce<number | null>((s, p) => (s == null || p == null ? null : s + p), 0);
+
+async function readMarkets(): Promise<MarketsRead> {
+  const client = headReadsClient("llamalend-markets");
+  const [blockNumber, identity] = await Promise.all([client.getBlockNumber().then(Number), discoverLlamalendMarkets()]);
+  const found = [...identity.values()];
+  const at = BigInt(blockNumber);
+
+  // Per-market state, one multicall over the whole roster, then each factory's
+  // count at the block.
+  const PER = 8;
+  const first = (await client.multicall({
+    allowFailure: true,
+    blockNumber: at,
+    contracts: [
+      ...found.flatMap(
         (m) =>
           [
             { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "total_debt" },
@@ -495,120 +526,196 @@ export async function loadLlamalendMarkets(): Promise<LlamalendMarketsResponse> 
             },
           ] as const,
       ),
-    })) as Res[];
+      { address: ONEWAY, abi: ONEWAY_ABI, functionName: "market_count" },
+      { address: CRVUSD_FACTORY, abi: CRVUSD_FACTORY_ABI, functionName: "n_collaterals" },
+      { address: V2_FACTORY, abi: V2_FACTORY_ABI, functionName: "market_count" },
+    ],
+  })) as Res[];
 
-    // Second pass: each market's own monetary-policy rate + the mint markets'
-    // debt ceilings (both need the first pass's answers).
-    const policyOf = markets.map((_, i) => ok<string>(state[i * PER + 4]));
-    const PER2 = 5;
-    const second = (await client.multicall({
-      allowFailure: true,
-      contracts: markets.flatMap((m, i) => {
-        const policy = (policyOf[i] ?? m.controller) as `0x${string}`;
-        return [
-          // Lend-market policies take the controller; mint-market policies
-          // take no argument — probe both, keep whichever answers.
-          { address: policy, abi: POLICY_ABI, functionName: "rate", args: [m.controller as `0x${string}`] },
-          { address: policy, abi: POLICY_ABI, functionName: "rate" },
-          {
-            address: CRVUSD_FACTORY,
-            abi: CRVUSD_FACTORY_ABI,
-            functionName: "debt_ceiling",
-            args: [m.controller as `0x${string}`],
-          },
-          // The SemiLog policy's bounds (lend markets); the mint markets'
-          // policy has none, and allowFailure leaves them null.
-          { address: policy, abi: POLICY_ABI, functionName: "min_rate" },
-          { address: policy, abi: POLICY_ABI, functionName: "max_rate" },
-        ] as const;
-      }),
-    })) as Res[];
+  // The roster is found at its own head, so it can name a market created after
+  // this block: one past its factory's count here is left for the next read.
+  const [oneway, crvusd, v2] = first.slice(found.length * PER).map((r) => ok<bigint>(r));
+  const countAt: Record<LlamalendFactoryKind, bigint | null> = { oneway, crvusd, v2 };
+  const listed = found.flatMap((m, i) => {
+    const n = countAt[m.factory];
+    return n != null && m.index >= Number(n) ? [] : [{ m, state: first.slice(i * PER, (i + 1) * PER) }];
+  });
+  const markets = listed.map((l) => l.m);
 
-    const rows: LlamalendMarketRow[] = markets.map((m, i) => {
-      const base = i * PER;
-      const totalDebtRaw = ok<bigint>(state[base]) ?? ZERO;
-      const nLoans = Number(ok<bigint>(state[base + 1]) ?? ZERO);
-      const loanDiscount = scale1e18(ok<bigint>(state[base + 2]) ?? ZERO);
-      const liquidationDiscount = scale1e18(ok<bigint>(state[base + 3]) ?? ZERO);
-      const monetaryPolicy = (policyOf[i] ?? "").toLowerCase();
-      const priceOracleRaw = ok<bigint>(state[base + 5]) ?? ZERO;
-      const basePriceRaw = ok<bigint>(state[base + 6]) ?? ZERO;
-      const controllerBalance = ok<bigint>(state[base + 7]);
+  // Second pass: each market's own monetary-policy rate + the mint markets'
+  // debt ceilings (both need the first pass's answers).
+  const policyOf = listed.map((l) => ok<string>(l.state[4]));
+  const PER2 = 6;
+  const second = (await client.multicall({
+    allowFailure: true,
+    blockNumber: at,
+    contracts: markets.flatMap((m, i) => {
+      const policy = (policyOf[i] ?? m.controller) as `0x${string}`;
+      return [
+        // Lend-market policies take the controller; mint-market policies
+        // take no argument — probe both, keep whichever answers.
+        { address: policy, abi: POLICY_ABI, functionName: "rate", args: [m.controller as `0x${string}`] },
+        { address: policy, abi: POLICY_ABI, functionName: "rate" },
+        {
+          address: CRVUSD_FACTORY,
+          abi: CRVUSD_FACTORY_ABI,
+          functionName: "debt_ceiling",
+          args: [m.controller as `0x${string}`],
+        },
+        // The SemiLog policy's bounds (lend markets); the mint markets'
+        // policy has none, and allowFailure leaves them null.
+        { address: policy, abi: POLICY_ABI, functionName: "min_rate" },
+        { address: policy, abi: POLICY_ABI, functionName: "max_rate" },
+        { address: m.amm as `0x${string}`, abi: AMM_ABI, functionName: "rate" },
+      ] as const;
+    }),
+  })) as Res[];
 
-      const rateWithArg = ok<bigint>(second[i * PER2]);
-      const rateNoArg = ok<bigint>(second[i * PER2 + 1]);
-      const rateRaw = rateWithArg ?? rateNoArg;
-      const borrowAprPct = rateRaw != null ? scale1e18(rateRaw) * SECONDS_PER_YEAR * 100 : null;
-      const minRate = ok<bigint>(second[i * PER2 + 3]);
-      const maxRate = ok<bigint>(second[i * PER2 + 4]);
+  // The lend markets' vaults, then what each pays its lenders.
+  const lend = markets.filter((m) => m.factory !== "crvusd");
+  const vaultReads =
+    lend.length === 0
+      ? []
+      : ((await client.multicall({
+          allowFailure: true,
+          blockNumber: at,
+          contracts: lend.map((m) =>
+            m.factory === "oneway"
+              ? ({ address: ONEWAY, abi: VAULT_ABI, functionName: "vaults", args: [BigInt(m.index)] } as const)
+              : ({ address: m.controller as `0x${string}`, abi: VAULT_ABI, functionName: "vault" } as const),
+          ),
+        })) as Res[]);
+  const vaults = lend.flatMap((m, i) => {
+    const v = ok<string>(vaultReads[i]);
+    return v ? [{ controller: m.controller, vault: getAddress(v).toLowerCase() }] : [];
+  });
+  const aprReads =
+    vaults.length === 0
+      ? []
+      : ((await client.multicall({
+          allowFailure: true,
+          blockNumber: at,
+          contracts: vaults.map(
+            (v) => ({ address: v.vault as `0x${string}`, abi: VAULT_ABI, functionName: "lend_apr" }) as const,
+          ),
+        })) as Res[]);
+  const lent = new Map(vaults.map((v, i) => [v.controller, { vault: v.vault, apr: ok<bigint>(aprReads[i]) }]));
+  const now: Record<string, MarketNow> = {};
+  markets.forEach((m, i) => {
+    const l = lent.get(m.controller);
+    const rate = ok<bigint>(second[i * PER2 + 5]);
+    now[m.controller] = {
+      vault: l?.vault ?? null,
+      lendAprPct: l?.apr != null ? scale1e18(l.apr) * 100 : null,
+      chargedAprPct: rate != null ? scale1e18(rate) * SECONDS_PER_YEAR * 100 : null,
+    };
+  });
 
-      const totalDebt = scaleRaw(totalDebtRaw, m.borrowedDecimals);
+  const rows: LlamalendMarketRow[] = markets.map((m, i) => {
+    const { state } = listed[i];
+    const totalDebtRaw = ok<bigint>(state[0]);
+    const nLoans = ok<bigint>(state[1]);
+    const loanDiscount = ok<bigint>(state[2]);
+    const liquidationDiscount = ok<bigint>(state[3]);
+    const priceOracleRaw = ok<bigint>(state[5]);
+    const basePriceRaw = ok<bigint>(state[6]);
+    const controllerBalance = ok<bigint>(state[7]);
 
-      let utilisation: number | null = null;
-      let utilisationBasis: LlamalendMarketRow["utilisationBasis"] = null;
-      const ceiling = m.factory === "crvusd" ? ok<bigint>(second[i * PER2 + 2]) : null;
-      if (m.factory === "crvusd") {
-        if (ceiling != null && ceiling > ZERO) {
-          utilisation = scaleRaw(totalDebtRaw, m.borrowedDecimals) / scaleRaw(ceiling, m.borrowedDecimals);
-          utilisationBasis = "crvUSD debt ceiling";
-        }
-      } else if (controllerBalance != null) {
-        const available = scaleRaw(controllerBalance, m.borrowedDecimals);
-        const denom = totalDebt + available;
-        if (denom > 0) {
-          utilisation = totalDebt / denom;
-          utilisationBasis = "lender deposits";
-        }
+    const rateWithArg = ok<bigint>(second[i * PER2]);
+    const rateNoArg = ok<bigint>(second[i * PER2 + 1]);
+    const rateRaw = rateWithArg ?? rateNoArg;
+    const borrowAprPct = rateRaw != null ? scale1e18(rateRaw) * SECONDS_PER_YEAR * 100 : null;
+    const minRate = ok<bigint>(second[i * PER2 + 3]);
+    const maxRate = ok<bigint>(second[i * PER2 + 4]);
+
+    const totalDebt = totalDebtRaw != null ? scaleRaw(totalDebtRaw, m.borrowedDecimals) : null;
+
+    let utilisation: number | null = null;
+    let utilisationBasis: LlamalendMarketRow["utilisationBasis"] = null;
+    const ceiling = m.factory === "crvusd" ? ok<bigint>(second[i * PER2 + 2]) : null;
+    if (totalDebt == null) {
+      // No debt read, so no share of anything.
+    } else if (m.factory === "crvusd") {
+      if (ceiling != null && ceiling > ZERO) {
+        utilisation = totalDebt / scaleRaw(ceiling, m.borrowedDecimals);
+        utilisationBasis = "crvUSD debt ceiling";
       }
-
-      return {
-        ...m,
-        totalDebt,
-        totalDebtRaw: totalDebtRaw.toString(),
-        nLoans,
-        loanDiscount,
-        liquidationDiscount,
-        monetaryPolicy,
-        borrowAprPct,
-        minRateRaw: minRate != null ? minRate.toString() : null,
-        maxRateRaw: maxRate != null ? maxRate.toString() : null,
-        priceOracle: scale1e18(priceOracleRaw),
-        priceOracleRaw: priceOracleRaw.toString(),
-        basePriceRaw: basePriceRaw.toString(),
-        utilisation,
-        utilisationBasis,
-        totalDebtUsd: m.borrowedIsCrvusd ? totalDebt : null,
-        available: controllerBalance != null ? scaleRaw(controllerBalance, m.borrowedDecimals) : null,
-        debtCeiling: ceiling != null ? scaleRaw(ceiling, m.borrowedDecimals) : null,
-      };
-    });
-
-    // Canonical order: version, then each factory's own index — the
-    // protocols' own enumeration, not a Rails ranking.
-    rows.sort((a, b) =>
-      a.version !== b.version
-        ? a.version.localeCompare(b.version)
-        : a.factory !== b.factory
-          ? a.factory.localeCompare(b.factory)
-          : a.index - b.index,
-    );
+    } else if (controllerBalance != null) {
+      const available = scaleRaw(controllerBalance, m.borrowedDecimals);
+      const denom = totalDebt + available;
+      if (denom > 0) {
+        utilisation = totalDebt / denom;
+        utilisationBasis = "lender deposits";
+      }
+    }
 
     return {
-      blockNumber,
-      head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
-      markets: rows,
-      summary: {
-        total: rows.length,
-        v1Lend: rows.filter((r) => r.factory === "oneway").length,
-        v1Mint: rows.filter((r) => r.factory === "crvusd").length,
-        v2: rows.filter((r) => r.factory === "v2").length,
-        live: rows.filter((r) => r.nLoans > 0).length,
-        totalLoans: rows.reduce((s, r) => s + r.nLoans, 0),
-        totalDebtCrvusd: rows.reduce((s, r) => s + (r.totalDebtUsd ?? 0), 0),
-        nonCrvusdBorrow: rows.filter((r) => !r.borrowedIsCrvusd).length,
-      },
-      chainStale: false,
+      ...m,
+      totalDebt,
+      totalDebtRaw: totalDebtRaw?.toString() ?? null,
+      nLoans: nLoans != null ? Number(nLoans) : null,
+      loanDiscount: loanDiscount != null ? scale1e18(loanDiscount) : null,
+      liquidationDiscount: liquidationDiscount != null ? scale1e18(liquidationDiscount) : null,
+      monetaryPolicy: policyOf[i]?.toLowerCase() ?? null,
+      borrowAprPct,
+      minRateRaw: minRate != null ? minRate.toString() : null,
+      maxRateRaw: maxRate != null ? maxRate.toString() : null,
+      priceOracle: priceOracleRaw != null ? scale1e18(priceOracleRaw) : null,
+      priceOracleRaw: priceOracleRaw?.toString() ?? null,
+      basePriceRaw: basePriceRaw?.toString() ?? null,
+      utilisation,
+      utilisationBasis,
+      totalDebtUsd: m.borrowedIsCrvusd ? totalDebt : null,
+      available: controllerBalance != null ? scaleRaw(controllerBalance, m.borrowedDecimals) : null,
+      debtCeiling: ceiling != null ? scaleRaw(ceiling, m.borrowedDecimals) : null,
     };
+  });
+
+  // Canonical order: version, then each factory's own index — the
+  // protocols' own enumeration, not a Rails ranking.
+  rows.sort((a, b) =>
+    a.version !== b.version
+      ? a.version.localeCompare(b.version)
+      : a.factory !== b.factory
+        ? a.factory.localeCompare(b.factory)
+        : a.index - b.index,
+  );
+
+  const roster: LlamalendMarketsResponse = {
+    blockNumber,
+    head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
+    markets: rows,
+    summary: {
+      total: rows.length,
+      v1Lend: rows.filter((r) => r.factory === "oneway").length,
+      v1Mint: rows.filter((r) => r.factory === "crvusd").length,
+      v2: rows.filter((r) => r.factory === "v2").length,
+      live: sumRead(rows.map((r) => (r.nLoans == null ? null : r.nLoans > 0 ? 1 : 0))),
+      totalLoans: sumRead(rows.map((r) => r.nLoans)),
+      totalDebtCrvusd: sumRead(rows.filter((r) => r.borrowedIsCrvusd).map((r) => r.totalDebt)),
+      nonCrvusdBorrow: rows.filter((r) => !r.borrowedIsCrvusd).length,
+    },
+    chainStale: false,
+  };
+  return { roster, now };
+}
+
+// One read in this process, shared by a miss and a stale entry's refresh
+// (shared-fill.ts). A read that throws is not kept, so the next page asks again.
+// The key's version moves when a kept field changes.
+const cachedMarkets = unstable_cache(
+  () => sharedFill("llamalend:market-rows", readMarkets),
+  ["llamalend-markets", "2"],
+  {
+    revalidate: MARKETS_REVALIDATE_SECONDS,
+  },
+);
+
+/** Every market at one block, one read serving the listing and the market
+ *  pages for five minutes. */
+export async function loadLlamalendMarkets(): Promise<LlamalendMarketsResponse> {
+  try {
+    return (await cachedMarkets()).roster;
   } catch (error) {
     rethrowAtBuild(error);
     console.error("LlamaLend markets chain read failed:", error);
@@ -617,17 +724,10 @@ export async function loadLlamalendMarkets(): Promise<LlamalendMarketsResponse> 
 }
 
 // ── One market (its page) ─────────────────────────────────────────────────────
-// The roster's read, then three more reads of the one market at the same
-// block: its vault (a lend market's), what the vault pays lenders now
-// (`lend_apr()`), and the rate the AMM charges borrowers now (`rate()`), which
-// the monetary policy's rate replaces at the next loan action.
-
-const VAULT_ABI = parseAbi([
-  "function vaults(uint256) view returns (address)",
-  "function vault() view returns (address)",
-  "function lend_apr() view returns (uint256)",
-]);
-const AMM_RATE_ABI = parseAbi(["function rate() view returns (uint256)"]);
+// Taken from the read the markets share: its row, its vault (a lend market's),
+// what the vault pays lenders now (`lend_apr()`), and the rate the AMM charges
+// borrowers now (`rate()`), which the monetary policy's rate replaces at the
+// next loan action.
 
 export interface LlamalendMarketDetail {
   blockNumber: number;
@@ -639,50 +739,23 @@ export interface LlamalendMarketDetail {
   lendAprPct: number | null;
   /** The rate borrowers are charged now, the AMM's rate() a year (%). */
   chargedAprPct: number | null;
-  /** Markets on the roster wired to the same monetary policy, this one included. */
-  policySharers: number;
+  /** Markets on the roster wired to the same monetary policy, this one
+   *  included; null when any market's policy was not read. */
+  policySharers: number | null;
 }
 
 export async function loadLlamalendMarket(controller: string): Promise<LlamalendMarketDetail | null> {
-  const all = await loadLlamalendMarkets();
-  if (all.chainStale) throw new Error("LlamaLend markets read failed");
-  const market = all.markets.find((m) => m.controller === controller.toLowerCase());
+  const { roster, now } = await cachedMarkets();
+  const market = roster.markets.find((m) => m.controller === controller.toLowerCase());
   if (!market) return null;
-  const client = headReadsClient();
-  const at = BigInt(all.blockNumber);
-  const lend = market.factory !== "crvusd";
-  let vault: string | null = null;
-  if (lend) {
-    const v = await client
-      .readContract(
-        market.factory === "oneway"
-          ? { address: ONEWAY, abi: VAULT_ABI, functionName: "vaults", args: [BigInt(market.index)], blockNumber: at }
-          : { address: market.controller as `0x${string}`, abi: VAULT_ABI, functionName: "vault", blockNumber: at },
-      )
-      .catch((err) => {
-        rethrowAtBuild(err);
-        return null;
-      });
-    vault = v ? getAddress(v).toLowerCase() : null;
-  }
-  const [lendRead, rateRead] = (await client.multicall({
-    allowFailure: true,
-    blockNumber: at,
-    contracts: [
-      { address: (vault ?? market.controller) as `0x${string}`, abi: VAULT_ABI, functionName: "lend_apr" },
-      { address: market.amm as `0x${string}`, abi: AMM_RATE_ABI, functionName: "rate" },
-    ] as const,
-  })) as Res[];
-  const lendApr = vault ? ok<bigint>(lendRead) : null;
-  const rate = ok<bigint>(rateRead);
   return {
-    blockNumber: all.blockNumber,
-    head: all.head,
+    blockNumber: roster.blockNumber,
+    head: roster.head,
     market,
-    vault,
-    lendAprPct: lendApr != null ? scale1e18(lendApr) * 100 : null,
-    chargedAprPct: rate != null ? scale1e18(rate) * SECONDS_PER_YEAR * 100 : null,
-    policySharers: all.markets.filter((m) => m.monetaryPolicy === market.monetaryPolicy).length,
+    ...now[market.controller],
+    policySharers: roster.markets.some((m) => m.monetaryPolicy == null)
+      ? null
+      : roster.markets.filter((m) => m.monetaryPolicy === market.monetaryPolicy).length,
   };
 }
 
@@ -711,7 +784,7 @@ export async function readLlamalendAmmPrices(
   const state: LlamalendAmmPriceMap = new Map();
   try {
     const amms = [...new Map(markets.map((m) => [m.controller.toLowerCase(), m.amm.toLowerCase()]))];
-    const client = headReadsClient();
+    const client = headReadsClient("llamalend-listing");
     const [blockNumber, prices] = await Promise.all([
       client.getBlockNumber().then(Number),
       client.multicall({
@@ -740,7 +813,7 @@ export async function resolveLlamalendMarketState(): Promise<{
 }> {
   const state: LlamalendMarketStateMap = new Map();
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("llamalend-markets");
     const [blockNumber, identity] = await Promise.all([
       client.getBlockNumber().then(Number),
       discoverLlamalendMarkets(),

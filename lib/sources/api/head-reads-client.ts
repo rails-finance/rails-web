@@ -36,6 +36,9 @@
 // build's burst of prerenders queues on the gateway. A request render sends no
 // `wait` (the server's 2 s). The round's 8 s timeout stays above the 6 s.
 //
+// Each client is made for a named reader (head-readers.ts), and a round carries
+// the name of the reader that asked the most of it.
+//
 // `recordingHeadClient` is `headReadsClient` that also collects the `round`
 // ids rails-server gave the rounds one loader's reads went in, and
 // `snapshotClient` answers the same calls from a surface's stored snapshot
@@ -49,6 +52,7 @@ import { chainBatchClient, chainClient } from "@/lib/sources/chain/rpc";
 import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { noteChainRead, noteServerHead } from "./server-head-stamps";
+import type { HeadReader } from "./head-readers";
 import { ROUTE_WAIT_MS, routeGate } from "./route-gate";
 // Next's internal work-unit store (not a public API; next 16.4.5). A Next upgrade that moves
 // this module fails the build at this import. One that keeps the module but renames the
@@ -165,6 +169,7 @@ interface Served {
 }
 
 interface Pending {
+  reader: HeadReader;
   reads: RawRead[];
   resolve: (served: Served | null) => void;
   reject: (err: unknown) => void;
@@ -172,7 +177,7 @@ interface Pending {
 
 const queues = new Map<string, Pending[]>();
 
-function serverReads(chainId: number, block: bigint, reads: RawRead[]): Promise<Served | null> {
+function serverReads(reader: HeadReader, chainId: number, block: bigint, reads: RawRead[]): Promise<Served | null> {
   const key = `${chainId}:${block}`;
   return new Promise((resolve, reject) => {
     let q = queues.get(key);
@@ -180,7 +185,7 @@ function serverReads(chainId: number, block: bigint, reads: RawRead[]): Promise<
       queues.set(key, (q = []));
       setTimeout(() => void flush(chainId, block, key), 0);
     }
-    q.push({ reads, resolve, reject });
+    q.push({ reader, reads, resolve, reject });
   });
 }
 
@@ -215,12 +220,25 @@ async function flush(chainId: number, block: bigint, key: string) {
   await Promise.all(rounds(q).map((round) => askRound(chainId, block, round)));
 }
 
+/** The reader a round is counted under: the one that asked the most of it. */
+function roundReader(q: Pending[]): HeadReader {
+  const asked = new Map<HeadReader, number>();
+  for (const p of q) asked.set(p.reader, (asked.get(p.reader) ?? 0) + p.reads.length);
+  return [...asked].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
 async function askRound(chainId: number, block: bigint, q: Pending[]) {
   const reads = q.flatMap((p) => p.reads);
   type RoundAnswer = { blockNumber?: unknown; answers?: unknown; round?: unknown };
   let r: RoundAnswer | null;
   try {
-    r = await ask<RoundAnswer>(chainId, "reads", { chain: chainId, block: Number(block), reads, ...renderWait() });
+    r = await ask<RoundAnswer>(chainId, "reads", {
+      chain: chainId,
+      block: Number(block),
+      reads,
+      reader: roundReader(q),
+      ...renderWait(),
+    });
   } catch (err) {
     // The build's route failure (route-gate.ts) reaches every reader in the round.
     for (const p of q) p.reject(err);
@@ -422,12 +440,12 @@ export interface HeadRecord {
 }
 
 /** rails-server's live routes as a source; `record` collects what answered. */
-function liveSource(chainId: ChainId, record?: HeadRecord): ReadSource {
+function liveSource(reader: HeadReader, chainId: ChainId, record?: HeadRecord): ReadSource {
   return {
     head: (finalized) => serverHead(chainId, finalized),
     answersAt: (block): block is bigint => isNamed(chainId, block),
     async reads(block, reads) {
-      const r = await serverReads(chainId, block, reads);
+      const r = await serverReads(reader, chainId, block, reads);
       if (r && record) {
         if (r.round) record.rounds.add(r.round);
         else record.unnamed = true;
@@ -450,27 +468,34 @@ async function blockFor(source: ReadSource, args: At): Promise<bigint | null> {
   return h ? BigInt(h.blockNumber) : null;
 }
 
-function apiFirstClient(chainId: ChainId, fallback: (chainId: ChainId) => PublicClient): PublicClient {
+function apiFirstClient(
+  reader: HeadReader,
+  chainId: ChainId,
+  fallback: (chainId: ChainId) => PublicClient,
+): PublicClient {
   if (override) return override(chainId);
-  return sourcedClient(liveSource(chainId), fallback(chainId));
+  return sourcedClient(liveSource(reader, chainId), fallback(chainId));
 }
 
 /** A single-page family's head reader's client; the chain through `chainClient`. */
-export function headReadsClient(chainId: ChainId = MAINNET_CHAIN_ID): PublicClient {
-  return apiFirstClient(chainId, chainClient);
+export function headReadsClient(reader: HeadReader, chainId: ChainId = MAINNET_CHAIN_ID): PublicClient {
+  return apiFirstClient(reader, chainId, chainClient);
 }
 
 /** A vault reader's client (pages, directories, holders, the listing overlay); the chain through `chainBatchClient`. */
-export function vaultHeadClient(chainId: ChainId): PublicClient {
-  return apiFirstClient(chainId, chainBatchClient);
+export function vaultHeadClient(reader: HeadReader, chainId: ChainId): PublicClient {
+  return apiFirstClient(reader, chainId, chainBatchClient);
 }
 
-/** `headReadsClient(chainId)` that records what answered one loader's reads
+/** `headReadsClient(reader, chainId)` that records what answered one loader's reads
  *  (`lib/sources/api/head-snapshot.ts`). */
-export function recordingHeadClient(chainId: ChainId): { client: PublicClient; record: HeadRecord } {
+export function recordingHeadClient(
+  reader: HeadReader,
+  chainId: ChainId,
+): { client: PublicClient; record: HeadRecord } {
   const record: HeadRecord = { rounds: new Set(), blocks: new Set(), unnamed: false, chain: false };
   if (override) return { client: override(chainId), record: { ...record, chain: true } };
-  return { client: sourcedClient(liveSource(chainId, record), chainClient(chainId)), record };
+  return { client: sourcedClient(liveSource(reader, chainId, record), chainClient(chainId)), record };
 }
 
 // ── a stored snapshot as a source ───────────────────────────────────────────

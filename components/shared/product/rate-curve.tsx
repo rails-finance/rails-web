@@ -72,7 +72,7 @@ export function RateCurve({ curve }: { curve: RateCurveModel | Missing }) {
   const supplyAt = (u: number) => form(borrowRateAt(u, c) * u * (1 + (c.premium ?? 0)) * (1 - rf));
   const borrowAt = (u: number) => form(borrowRateAt(u, c));
   const nowBorrow = form(c.now.borrow);
-  const nowSupply = form(c.now.supply);
+  const nowSupply = c.now.supply != null ? form(c.now.supply) : null;
   const u = c.now.utilisation != null ? Math.min(1, c.now.utilisation) : null;
   const peak = borrowAt(1);
   const top = Math.max(Math.min(peak, RATE_CAP), nowBorrow, 0.0001);
@@ -168,14 +168,16 @@ export function RateCurve({ curve }: { curve: RateCurveModel | Missing }) {
                   data-now-line=""
                 />
                 <circle cx={x(u)} cy={y(nowBorrow)} r={4} className="fill-current" data-now-borrow="" />
-                <circle
-                  cx={x(u)}
-                  cy={y(nowSupply)}
-                  r={4}
-                  className="fill-background stroke-rb-500"
-                  strokeWidth={2}
-                  data-now-supply=""
-                />
+                {nowSupply != null && (
+                  <circle
+                    cx={x(u)}
+                    cy={y(nowSupply)}
+                    r={4}
+                    className="fill-background stroke-rb-500"
+                    strokeWidth={2}
+                    data-now-supply=""
+                  />
+                )}
               </g>
             )}
           </svg>
@@ -204,7 +206,7 @@ export function RateCurve({ curve }: { curve: RateCurveModel | Missing }) {
           {u != null ? (
             <span data-now-caption="">
               Now: {Math.round(u * 100)}% {utilised}, borrow {ratePercentText(nowBorrow)}, supply{" "}
-              {ratePercentText(nowSupply)}
+              {nowSupply != null ? ratePercentText(nowSupply) : "not read"}
             </span>
           ) : (
             <span>No {utilWord}: nothing is supplied to this reserve.</span>

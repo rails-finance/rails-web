@@ -214,7 +214,7 @@ type Client = ReturnType<typeof headReadsClient>;
 
 export async function loadFluidVaultsFromChain(): Promise<FluidVaultsChainResponse> {
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("fluid-vaults");
     const blockNumber = Number(await client.getBlockNumber());
     const resolver = FLUID_ADDRESSES.VAULT_RESOLVER as `0x${string}`;
     const at = BigInt(blockNumber);
@@ -280,7 +280,7 @@ export interface FluidVaultDetail {
  *  then the roster's per-vault read for that vault alone. Null where the
  *  factory has minted no such vault; throws where the read fails. */
 export async function loadFluidVaultFromChain(vaultId: number): Promise<FluidVaultDetail | null> {
-  const client = headReadsClient();
+  const client = headReadsClient("fluid-vaults");
   const blockNumber = Number(await client.getBlockNumber());
   const at = BigInt(blockNumber);
   const factory = FLUID_ADDRESSES.VAULT_FACTORY as `0x${string}`;

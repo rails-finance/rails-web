@@ -366,7 +366,7 @@ export async function loadAaveMarketOverview(src: AaveMarketSource): Promise<Aav
   const chainId = src.chainId ?? MAINNET_CHAIN_ID;
   if (!src.surface) return readMarket(src, () => chainClient(chainId));
   const { value, stored } = await withHeadSnapshot(
-    { surface: src.surface, chainId },
+    { surface: src.surface, chainId, reader: "aave-markets" },
     (client) => readMarket(src, () => client),
     (v) => !v.chainStale && v.reserves.length > 0,
   );

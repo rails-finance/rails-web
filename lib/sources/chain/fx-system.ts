@@ -229,7 +229,7 @@ function empty(): FxSystemChainResponse {
 const BITMAP_WORDS: number[] = Array.from({ length: 256 }, (_, i) => i - 128);
 
 async function loadPool(key: FxPoolKey, blockNumber: bigint): Promise<FxPoolSystem> {
-  const client = headReadsClient();
+  const client = headReadsClient("fx-system");
   const meta = FX_POOLS[key];
   const address = meta.address as `0x${string}`;
   const at = { blockNumber };
@@ -431,7 +431,7 @@ async function loadPool(key: FxPoolKey, blockNumber: bigint): Promise<FxPoolSyst
 
 export async function loadFxSystemFromChain(): Promise<FxSystemChainResponse> {
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("fx-system");
     // Pin every read to ONE block so the two pools, the bitmap and the node
     // values are a single coherent snapshot rather than a smear across blocks.
     const block = await client.getBlock();

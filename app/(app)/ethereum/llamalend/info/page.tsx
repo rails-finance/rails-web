@@ -167,7 +167,7 @@ const reads: InfoReads = {
         "the controller's debt, loans and two discounts; the AMM's band width, oracle price and the rate it charges; the monetary policy's rate and its bounds; a lend market vault's rate for lenders.",
     },
   ],
-  how: "The markets page and each market's page read these contracts at most every ten minutes, through Rails's server where it answers. Position histories come from Rails's server store of LlamaLend's events.",
+  how: "The markets page and each market's page read these contracts at most every five minutes, through Rails's server where it answers. Position histories come from Rails's server store of LlamaLend's events.",
   notes: [
     <>
       The V1 lend markets wired to the rate policy {ext("0x066a89bdf4efb6ad58427d278f16b7a2c53c3cee", "0x066a…3cee")}{" "}

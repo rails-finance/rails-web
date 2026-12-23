@@ -110,7 +110,7 @@ export async function resolveMaplePoolState(): Promise<MaplePoolStateMap> {
   const out: MaplePoolStateMap = new Map();
   let client: ReturnType<typeof alchemyClient>;
   try {
-    client = headReadsClient();
+    client = headReadsClient("maple-pools");
   } catch {
     return out; // ALCHEMY_URL unset — amounts-only.
   }

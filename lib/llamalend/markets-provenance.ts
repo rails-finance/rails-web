@@ -323,7 +323,7 @@ export const llamaAvailableProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("borrowedToken.balanceOf(controller)", c),
-    summary: `${pair(c)} available — the borrowed token's own \`balanceOf(controller)\`${atBlock(c)}: what a new loan can draw now. ${c.utilisationBasis === "crvUSD debt ceiling" ? "On a mint market the factory mints crvUSD onto the Controller up to the debt ceiling, so this is the room left under it." : "On a lend market it is the lenders' deposits not lent."}`,
+    summary: `${pair(c)} available — the borrowed token's own \`balanceOf(controller)\`${atBlock(c)}: what a new loan can draw. ${c.utilisationBasis === "crvUSD debt ceiling" ? "On a mint market the factory mints crvUSD onto the Controller up to the debt ceiling, so this is the room left under it." : "On a lend market it is the lenders' deposits not lent."}`,
     contract: controllerContract(c),
     via: `${LANE} · borrowedToken.balanceOf(controller) @ head`,
   }),

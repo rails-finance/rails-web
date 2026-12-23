@@ -574,7 +574,7 @@ export async function loadAaveEthereumVault(vault: string, holder?: string): Pro
   const address = vault.toLowerCase();
   const holderAddress = holder?.toLowerCase();
   try {
-    const client = vaultHeadClient(MAINNET_CHAIN_ID);
+    const client = vaultHeadClient("aave-vault", MAINNET_CHAIN_ID);
     // ONE block, and its timestamp with it. Everything after is pinned to it.
     const block = await client.getBlock();
     const blockNumber = block.number;

@@ -52,7 +52,7 @@ export async function loadSboldHolding(holder: string): Promise<SboldHolding> {
     claimRaw: null,
   };
   try {
-    const client = vaultHeadClient(MAINNET_CHAIN_ID);
+    const client = vaultHeadClient("sbold-holder", MAINNET_CHAIN_ID);
     const blockNumber = await client.getBlockNumber();
     const vault = SBOLD_VAULT as `0x${string}`;
     const first: ContractFunctionParameters[] = [

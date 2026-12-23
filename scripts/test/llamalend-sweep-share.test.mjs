@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = ${JSON.stringify(ROOT)};
 const STUBS = {
   "lib/sources/api/head-reads-client.ts": "export const headReadsClient = () => globalThis.__llamaClient;",
+  "next/cache": "export const unstable_cache = (fn) => fn;",
   "lib/sources/chain/erc20-meta.ts":
     "export { scaleRaw } from " + JSON.stringify(ROOT + "lib/shared/scale-raw.ts") + ";" +
     "export async function resolveErc20Meta(tokens) { return new Map(tokens.map((t) => [t, { symbol: 'TKN', decimals: 18 }])); }" +
@@ -42,6 +43,7 @@ export async function resolve(spec, ctx, next) {
     if (STUBS[rel]) return { url: "stub:" + rel, shortCircuit: true };
     return next(url, ctx);
   }
+  if (spec === "next/cache") return { url: "stub:next/cache", shortCircuit: true };
   if (spec === "next/server") return next("next/server.js", ctx);
   if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   return next(spec, ctx);

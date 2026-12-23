@@ -574,7 +574,7 @@ const READERS: Record<ProtectsKind, Reader> = {
 /** Both sections' facts for one vault, read at one head block; null where a read failed. */
 export async function readVaultProtects(s: ProtectsSubject): Promise<ProtectsRead | null> {
   try {
-    const c = vaultHeadClient(s.chainId);
+    const c = vaultHeadClient("vault-protects", s.chainId);
     const block = await c.getBlockNumber();
     const r = await READERS[s.kind]({ ...s, address: s.address.toLowerCase() }, { c, block });
     return { chainId: s.chainId, block: Number(block), ...r };

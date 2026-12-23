@@ -191,7 +191,7 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
   const served = await loadMetaMorphoVaultRoster(chainId);
   const roster = served.vaults;
   try {
-    const client = vaultHeadClient(chainId);
+    const client = vaultHeadClient("morpho-vault-directory", chainId);
     // ONE block read; every call below is pinned to it.
     const blockNumber = await client.getBlockNumber();
 
