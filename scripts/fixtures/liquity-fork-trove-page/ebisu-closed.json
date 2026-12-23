@@ -1,0 +1,3315 @@
+{
+  "collateralType": "weETH",
+  "troveId": "97919865491792238086254605631899988971051996310595593281491322821534151825406",
+  "trove": {
+    "id": "97919865491792238086254605631899988971051996310595593281491322821534151825406",
+    "status": "closed",
+    "isZombie": false,
+    "collateralType": "weETH",
+    "collateral": 0,
+    "collateralRaw": "0",
+    "debt": 0,
+    "debtRaw": "0",
+    "peakCollateral": 2.338061774119204,
+    "peakDebt": 3004.4060046494274,
+    "interestRate": 0,
+    "isBatched": false,
+    "lastActivityAt": 1763184095,
+    "txCount": 4,
+    "liquidationCount": 0,
+    "redemptionCount": 29,
+    "priceUsd": 3415.493145456479,
+    "priceStale": false,
+    "collateralUsd": 0,
+    "collateralRatio": null,
+    "owner": null,
+    "lastOwner": "0x5a7e00000000000000000000000000000000c0de",
+    "ownerEns": null,
+    "changedHands": false
+  },
+  "events": [
+    {
+      "id": "0x89c6f084f768abd42faa59251a2809c604c82b6171deb2d8799e5a8d7be73e90-14",
+      "txHash": "0x89c6f084f768abd42faa59251a2809c604c82b6171deb2d8799e5a8d7be73e90",
+      "blockNumber": 22649489,
+      "timestamp": 1749260471,
+      "wallet": "0x6bd9abad2fb1d4b8292ed2d8d7cb0610a9cd1c0f",
+      "etherscanUrl": "https://etherscan.io/tx/0x89c6f084f768abd42faa59251a2809c604c82b6171deb2d8799e5a8d7be73e90#eventlog",
+      "actionType": "openTrove",
+      "actionLabel": "Open",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "2338061774119203852",
+          "amountFormatted": 2.338061774119204,
+          "direction": "out"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "2000000000000000000000",
+          "amountFormatted": 2000,
+          "direction": "in"
+        }
+      ],
+      "gas": {
+        "gasUsed": 887938,
+        "gasCostEth": 0.001249928689766506,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "openTrove",
+          "collateralSymbol": "weETH",
+          "collDelta": "2.338061774119203852",
+          "debtDelta": "2002.109560795487922958",
+          "collAfter": "2.338061774119203852",
+          "debtAfter": "2002.109560795487922958",
+          "collBefore": "0",
+          "debtBefore": "0",
+          "interestRate": "4.5",
+          "isBatched": false,
+          "isOpen": true,
+          "priceAtBlock": {
+            "usd": 2641.651865286483,
+            "source": "pricefeed-lastgoodprice"
+          },
+          "operation": {
+            "debtFromOperation": "2000",
+            "debtUpfrontFee": "2.109560795487922958",
+            "debtFromRedist": "0",
+            "collFromOperation": "2.338061774119203852",
+            "collFromRedist": "0"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2002109560795487922958",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2338061774119203852",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "45000000000000000",
+              "scale": 16
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xac186153d686495818e4463efad01283a533db452a2bc4254f46e27aef1eb0a5-3",
+      "txHash": "0xac186153d686495818e4463efad01283a533db452a2bc4254f46e27aef1eb0a5",
+      "blockNumber": 22657195,
+      "timestamp": 1749353375,
+      "wallet": "0x6bd9abad2fb1d4b8292ed2d8d7cb0610a9cd1c0f",
+      "etherscanUrl": "https://etherscan.io/tx/0xac186153d686495818e4463efad01283a533db452a2bc4254f46e27aef1eb0a5#eventlog",
+      "actionType": "adjustTroveInterestRate",
+      "actionLabel": "Decrease interest rate",
+      "flows": [],
+      "gas": {
+        "gasUsed": 459733,
+        "gasCostEth": 0.00046637066183264,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "adjustTroveInterestRate",
+          "collateralSymbol": "weETH",
+          "collDelta": "0",
+          "debtDelta": "1.625685171433131613",
+          "collAfter": "2.338061774119203852",
+          "debtAfter": "2003.735245966921054571",
+          "collBefore": "2.338061774119203852",
+          "debtBefore": "2002.109560795487922958",
+          "interestRate": "2.1",
+          "rateBefore": "4.5",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 2689.2900792654987,
+            "source": "pricefeed-lastgoodprice"
+          },
+          "operation": {
+            "debtFromOperation": "0",
+            "debtUpfrontFee": "1.360268523835894156",
+            "debtFromRedist": "0",
+            "collFromOperation": "0",
+            "collFromRedist": "0",
+            "accruedInterest": "0.265416647597237457"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2003735245966921054571",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2338061774119203852",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2002109560795487922958",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2338061774119203852",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xa92f97422139a7670176bd9ed59d20b8ea62f334ba9e622fa5ba6b4aa855f4f2-0",
+      "txHash": "0xa92f97422139a7670176bd9ed59d20b8ea62f334ba9e622fa5ba6b4aa855f4f2",
+      "blockNumber": 22657201,
+      "timestamp": 1749353447,
+      "wallet": "0x6bd9abad2fb1d4b8292ed2d8d7cb0610a9cd1c0f",
+      "etherscanUrl": "https://etherscan.io/tx/0xa92f97422139a7670176bd9ed59d20b8ea62f334ba9e622fa5ba6b4aa855f4f2#eventlog",
+      "actionType": "adjustTrove",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "1000000000000000000000",
+          "amountFormatted": 1000,
+          "direction": "in"
+        }
+      ],
+      "gas": {
+        "gasUsed": 510395,
+        "gasCostEth": 0.0005228321114099,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "adjustTrove",
+          "collateralSymbol": "weETH",
+          "collDelta": "0",
+          "debtDelta": "1000.670758682506227504",
+          "collAfter": "2.338061774119203852",
+          "debtAfter": "3004.406004649427282075",
+          "collBefore": "2.338061774119203852",
+          "debtBefore": "2003.735245966921054571",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 2689.2900792654987,
+            "source": "pricefeed-lastgoodprice"
+          },
+          "operation": {
+            "debtFromOperation": "1000",
+            "debtUpfrontFee": "0.6706626130081332",
+            "debtFromRedist": "0",
+            "collFromOperation": "0",
+            "collFromRedist": "0"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "3004406004649427282075",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2338061774119203852",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2003735245966921054571",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2338061774119203852",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x807e4d7affd3b63f6f494c54eb056a39da1ad59bd71c61f5cd8e4389b112d5cf-8",
+      "txHash": "0x807e4d7affd3b63f6f494c54eb056a39da1ad59bd71c61f5cd8e4389b112d5cf",
+      "blockNumber": 23588186,
+      "timestamp": 1760592947,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x807e4d7affd3b63f6f494c54eb056a39da1ad59bd71c61f5cd8e4389b112d5cf#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "15519570212158317",
+          "amountFormatted": 0.015519570212158317,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "67838324128043681259",
+          "amountFormatted": 67.83832412804368,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2030230,
+        "gasCostEth": 0.00023048781338436,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.015519570212158317",
+          "debtDelta": "-45.35200858154437898",
+          "collAfter": "2.322542203907045535",
+          "debtAfter": "2959.053996067882903095",
+          "collBefore": "2.338061774119203852",
+          "debtBefore": "3004.406004649427282075",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4315.966008842047,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-67.838324128043681259",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.015519570212158317",
+            "collFromRedist": "0",
+            "accruedInterest": "22.486315546499302279"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000190658894792949",
+            "attempted": "67.838324128043681259",
+            "actual": "67.838324128043681259",
+            "collSent": "0.015519570212158317"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2959053996067882903095",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2322542203907045535",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "3004406004649427282075",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2338061774119203852",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x1165ba4587a2512f9abacef5efb9132badb8bc2818e56ffe6c3057a12f686fb1-8",
+      "txHash": "0x1165ba4587a2512f9abacef5efb9132badb8bc2818e56ffe6c3057a12f686fb1",
+      "blockNumber": 23612083,
+      "timestamp": 1760881775,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x1165ba4587a2512f9abacef5efb9132badb8bc2818e56ffe6c3057a12f686fb1#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "13071398138498108",
+          "amountFormatted": 0.013071398138498109,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "56257738570617209781",
+          "amountFormatted": 56.25773857061721,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2035653,
+        "gasCostEth": 0.00029893975506906,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.013071398138498108",
+          "debtDelta": "-55.688617229955674262",
+          "collAfter": "2.309470805768547427",
+          "debtAfter": "2903.365378837927228833",
+          "collBefore": "2.322542203907045535",
+          "debtBefore": "2959.053996067882903095",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4248.295675874478,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-56.257738570617209781",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.013071398138498108",
+            "collFromRedist": "0",
+            "accruedInterest": "0.569121340661535519"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000160802777973417",
+            "attempted": "56.257738570617209781",
+            "actual": "56.257738570617209781",
+            "collSent": "0.013071398138498108"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2903365378837927228833",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2309470805768547427",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2959053996067882903095",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2322542203907045535",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xae3f57ffaa243f8a6961e2951404de2064812c8ff51cf8bff6170565239340e3-8",
+      "txHash": "0xae3f57ffaa243f8a6961e2951404de2064812c8ff51cf8bff6170565239340e3",
+      "blockNumber": 23624727,
+      "timestamp": 1761035027,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0xae3f57ffaa243f8a6961e2951404de2064812c8ff51cf8bff6170565239340e3#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "21969796663035577",
+          "amountFormatted": 0.021969796663035578,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "93496667717828666875",
+          "amountFormatted": 93.49666771782867,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2035507,
+        "gasCostEth": 0.00024582469967303,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.021969796663035577",
+          "debtDelta": "-93.200375303705408679",
+          "collAfter": "2.28750100910551185",
+          "debtAfter": "2810.165003534221820154",
+          "collBefore": "2.309470805768547427",
+          "debtBefore": "2903.365378837927228833",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4200.643363238166,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-93.496667717828666875",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.021969796663035577",
+            "collFromRedist": "0",
+            "accruedInterest": "0.296292414123258196"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000273389602688685",
+            "attempted": "93.496667717828666875",
+            "actual": "93.496667717828666875",
+            "collSent": "0.021969796663035577"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2810165003534221820154",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2287501009105511850",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2903365378837927228833",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2309470805768547427",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x8cc2a46012142c002d8e03ff99de1b0c9eae21af626d3036cfb0be103b0d65ee-8",
+      "txHash": "0x8cc2a46012142c002d8e03ff99de1b0c9eae21af626d3036cfb0be103b0d65ee",
+      "blockNumber": 23624768,
+      "timestamp": 1761035519,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x8cc2a46012142c002d8e03ff99de1b0c9eae21af626d3036cfb0be103b0d65ee#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "17572741559034048",
+          "amountFormatted": 0.017572741559034048,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "74860575522921133979",
+          "amountFormatted": 74.86057552292114,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2015935,
+        "gasCostEth": 0.000210877455216475,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.017572741559034048",
+          "debtDelta": "-74.859654841007875621",
+          "collAfter": "2.269928267546477802",
+          "debtAfter": "2735.305348693213944533",
+          "collBefore": "2.28750100910551185",
+          "debtBefore": "2810.165003534221820154",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4200.643363238166,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-74.860575522921133979",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.017572741559034048",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000236852792938048",
+            "attempted": "74.860575522921133979",
+            "actual": "74.860575522921133979",
+            "collSent": "0.017572741559034048"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2735305348693213944533",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2269928267546477802",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2810165003534221820154",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2287501009105511850",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x43755bd793f4d4d196ff6be183ddc3e60edf7933422f8faa3ad24b79d515d191-8",
+      "txHash": "0x43755bd793f4d4d196ff6be183ddc3e60edf7933422f8faa3ad24b79d515d191",
+      "blockNumber": 23624821,
+      "timestamp": 1761036155,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x43755bd793f4d4d196ff6be183ddc3e60edf7933422f8faa3ad24b79d515d191#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "21992745612924995",
+          "amountFormatted": 0.021992745612924997,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "93323438948836348372",
+          "amountFormatted": 93.32343894883635,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2042633,
+        "gasCostEth": 0.000244755034919432,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.021992745612924995",
+          "debtDelta": "-93.322280503306251132",
+          "collAfter": "2.247935521933552807",
+          "debtAfter": "2641.983068189907693401",
+          "collBefore": "2.269928267546477802",
+          "debtBefore": "2735.305348693213944533",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4178.974265461168,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-93.323438948836348372",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.021992745612924995",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000324352084918089",
+            "attempted": "93.323438948836348372",
+            "actual": "93.323438948836348372",
+            "collSent": "0.021992745612924995"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2641983068189907693401",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2247935521933552807",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2735305348693213944533",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2269928267546477802",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xbd9c793f538c5e9f7bc23d7a0829c4befa5dcaf372cc5e5e10ac10ad02c9c621-8",
+      "txHash": "0xbd9c793f538c5e9f7bc23d7a0829c4befa5dcaf372cc5e5e10ac10ad02c9c621",
+      "blockNumber": 23624839,
+      "timestamp": 1761036371,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0xbd9c793f538c5e9f7bc23d7a0829c4befa5dcaf372cc5e5e10ac10ad02c9c621#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "17570864799270381",
+          "amountFormatted": 0.01757086479927038,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "74636005217339588548",
+          "amountFormatted": 74.63600521733959,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2031017,
+        "gasCostEth": 0.000283337692758576,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.017570864799270381",
+          "debtDelta": "-74.635625206076355754",
+          "collAfter": "2.230364657134282426",
+          "debtAfter": "2567.347442983831337647",
+          "collBefore": "2.247935521933552807",
+          "debtBefore": "2641.983068189907693401",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4178.974265461168,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-74.636005217339588548",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.017570864799270381",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000277373960182909",
+            "attempted": "74.636005217339588548",
+            "actual": "74.636005217339588548",
+            "collSent": "0.017570864799270381"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2567347442983831337647",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2230364657134282426",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2641983068189907693401",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2247935521933552807",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xfaf4a9c893779bfd15612d5e2c8c019b7217c2ab8f352ced8fa088b15bfc3241-4",
+      "txHash": "0xfaf4a9c893779bfd15612d5e2c8c019b7217c2ab8f352ced8fa088b15bfc3241",
+      "blockNumber": 23628077,
+      "timestamp": 1761075671,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0xfaf4a9c893779bfd15612d5e2c8c019b7217c2ab8f352ced8fa088b15bfc3241#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "26782041178594365",
+          "amountFormatted": 0.026782041178594364,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "117470756490001648415",
+          "amountFormatted": 117.47075649000165,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2215805,
+        "gasCostEth": 0.000311125702508005,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.026782041178594365",
+          "debtDelta": "-117.403568772957807852",
+          "collAfter": "2.203582615955688061",
+          "debtAfter": "2449.943874210873529795",
+          "collBefore": "2.230364657134282426",
+          "debtBefore": "2567.347442983831337647",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4321.642596025436,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-117.470756490001648415",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.026782041178594365",
+            "collFromRedist": "0",
+            "accruedInterest": "0.067187717043840563"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000376232346720366",
+            "attempted": "117.470756490001648415",
+            "actual": "117.470756490001648415",
+            "collSent": "0.026782041178594365"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2449943874210873529795",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2203582615955688061",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2567347442983831337647",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2230364657134282426",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x625be229e7e43bbc4df09718c4e2dbd182a1d8fec7f9f07bd30b4c5178a9c772-4",
+      "txHash": "0x625be229e7e43bbc4df09718c4e2dbd182a1d8fec7f9f07bd30b4c5178a9c772",
+      "blockNumber": 23629352,
+      "timestamp": 1761091091,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0x625be229e7e43bbc4df09718c4e2dbd182a1d8fec7f9f07bd30b4c5178a9c772#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "37316670544490984",
+          "amountFormatted": 0.03731667054449098,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "158145942291807496415",
+          "amountFormatted": 158.1459422918075,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2193280,
+        "gasCostEth": 0.00021710619200704,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.037316670544490984",
+          "debtDelta": "-158.120785619263516042",
+          "collAfter": "2.166265945411197077",
+          "debtAfter": "2291.823088591610013753",
+          "collBefore": "2.203582615955688061",
+          "debtBefore": "2449.943874210873529795",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4171.253865841186,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-158.145942291807496415",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.037316670544490984",
+            "collFromRedist": "0",
+            "accruedInterest": "0.025156672543980373"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000562587391863605",
+            "attempted": "158.145942291807496415",
+            "actual": "158.145942291807496415",
+            "collSent": "0.037316670544490984"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2291823088591610013753",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2166265945411197077",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2449943874210873529795",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2203582615955688061",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x062c96ef40421bb6f01c03ced9702576ece935411d0376226b54a29cbdfe8a87-8",
+      "txHash": "0x062c96ef40421bb6f01c03ced9702576ece935411d0376226b54a29cbdfe8a87",
+      "blockNumber": 23631123,
+      "timestamp": 1761112571,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x062c96ef40421bb6f01c03ced9702576ece935411d0376226b54a29cbdfe8a87#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "19616412974909677",
+          "amountFormatted": 0.019616412974909677,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "82611338518923437318",
+          "amountFormatted": 82.61133851892343,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2052901,
+        "gasCostEth": 0.000231879984055746,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.019616412974909677",
+          "debtDelta": "-82.578557076800089289",
+          "collAfter": "2.1466495324362874",
+          "debtAfter": "2209.244531514809924464",
+          "collBefore": "2.166265945411197077",
+          "debtBefore": "2291.823088591610013753",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4148.48650082616,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-82.611338518923437318",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.019616412974909677",
+            "collFromRedist": "0",
+            "accruedInterest": "0.032781442123348029"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000279323001689156",
+            "attempted": "82.611338518923437318",
+            "actual": "82.611338518923437318",
+            "collSent": "0.019616412974909677"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2209244531514809924464",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2146649532436287400",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2291823088591610013753",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2166265945411197077",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x418ef4fa825a8cf4a3a9dcae245f04e311dc3fc1cec8325cd5cae89a59fc3036-4",
+      "txHash": "0x418ef4fa825a8cf4a3a9dcae245f04e311dc3fc1cec8325cd5cae89a59fc3036",
+      "blockNumber": 23631224,
+      "timestamp": 1761113783,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0x418ef4fa825a8cf4a3a9dcae245f04e311dc3fc1cec8325cd5cae89a59fc3036#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "25426643822013208",
+          "amountFormatted": 0.025426643822013206,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "107764469275720397409",
+          "amountFormatted": 107.7644692757204,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2201034,
+        "gasCostEth": 0.000221990526932988,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.025426643822013208",
+          "debtDelta": "-107.762686243889597215",
+          "collAfter": "2.121222888614274192",
+          "debtAfter": "2101.481845270920327249",
+          "collBefore": "2.1466495324362874",
+          "debtBefore": "2209.244531514809924464",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4169.392089693354,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-107.764469275720397409",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.025426643822013208",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000396724380978218",
+            "attempted": "107.764469275720397409",
+            "actual": "107.764469275720397409",
+            "collSent": "0.025426643822013208"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2101481845270920327249",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2121222888614274192",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2209244531514809924464",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2146649532436287400",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x97947d51283e8a5f4cd67ac3f9f6368788f80210ff72b763eba91643c9d68c26-8",
+      "txHash": "0x97947d51283e8a5f4cd67ac3f9f6368788f80210ff72b763eba91643c9d68c26",
+      "blockNumber": 23632303,
+      "timestamp": 1761126827,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x97947d51283e8a5f4cd67ac3f9f6368788f80210ff72b763eba91643c9d68c26#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "19368125274272276",
+          "amountFormatted": 0.019368125274272275,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "81345576970457784600",
+          "amountFormatted": 81.34557697045778,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2027935,
+        "gasCostEth": 0.000225997795404745,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.019368125274272276",
+          "debtDelta": "-81.327323345616841184",
+          "collAfter": "2.101854763340001916",
+          "debtAfter": "2020.154521925303486065",
+          "collBefore": "2.121222888614274192",
+          "debtBefore": "2101.481845270920327249",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4133.254977874417,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-81.3455769704577846",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.019368125274272276",
+            "collFromRedist": "0",
+            "accruedInterest": "0.018253624840943416"
+          },
+          "redemption": {
+            "feeKeptColl": "0.00029448263195098",
+            "attempted": "81.3455769704577846",
+            "actual": "81.3455769704577846",
+            "collSent": "0.019368125274272276"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2020154521925303486065",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2101854763340001916",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2101481845270920327249",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2121222888614274192",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x92c2e37bd0e94d11b2cbeb5c34cd65fd549c4450cd83ceac24def4404cb0925c-8",
+      "txHash": "0x92c2e37bd0e94d11b2cbeb5c34cd65fd549c4450cd83ceac24def4404cb0925c",
+      "blockNumber": 23633141,
+      "timestamp": 1761137003,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x92c2e37bd0e94d11b2cbeb5c34cd65fd549c4450cd83ceac24def4404cb0925c#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "24229680410180433",
+          "amountFormatted": 0.024229680410180435,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "102115469562015566543",
+          "amountFormatted": 102.11546956201556,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2061920,
+        "gasCostEth": 0.00035475290505872,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.024229680410180433",
+          "debtDelta": "-102.101780478405807866",
+          "collAfter": "2.077625082929821483",
+          "debtAfter": "1918.052741446897678199",
+          "collBefore": "2.101854763340001916",
+          "debtBefore": "2020.154521925303486065",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4146.364874810474,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-102.115469562015566543",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.024229680410180433",
+            "collFromRedist": "0",
+            "accruedInterest": "0.013689083609758677"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000375321013127051",
+            "attempted": "102.115469562015566543",
+            "actual": "102.115469562015566543",
+            "collSent": "0.024229680410180433"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1918052741446897678199",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2077625082929821483",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "2020154521925303486065",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2101854763340001916",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xc70686286c3d1c31482c60fb8bd4f759d755e31d908f9537a7b3761fa28df35e-0",
+      "txHash": "0xc70686286c3d1c31482c60fb8bd4f759d755e31d908f9537a7b3761fa28df35e",
+      "blockNumber": 23634329,
+      "timestamp": 1761151451,
+      "wallet": "0xb95a67daeeedc108512e35b857bc67e97191eee3",
+      "etherscanUrl": "https://etherscan.io/tx/0xc70686286c3d1c31482c60fb8bd4f759d755e31d908f9537a7b3761fa28df35e#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "46726192847863516",
+          "amountFormatted": 0.046726192847863515,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "195760453850837984713",
+          "amountFormatted": 195.760453850838,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 1420976,
+        "gasCostEth": 0.003325997823131008,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.046726192847863516",
+          "debtDelta": "-195.742000256654292415",
+          "collAfter": "2.030898890081957967",
+          "debtAfter": "1722.310741190243385784",
+          "collBefore": "2.077625082929821483",
+          "debtBefore": "1918.052741446897678199",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4142.566252801023,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-195.760453850837984713",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.046726192847863516",
+            "collFromRedist": "0",
+            "accruedInterest": "0.018453594183692298"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000488325672294792",
+            "attempted": "195.760453850837984713",
+            "actual": "195.760453850837984713",
+            "collSent": "0.046726192847863516"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1722310741190243385784",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2030898890081957967",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1918052741446897678199",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2077625082929821483",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x96185f27de41bd4b90f8947eed0cc5004cfb65863b07208a57d2a8e4953fb8ed-8",
+      "txHash": "0x96185f27de41bd4b90f8947eed0cc5004cfb65863b07208a57d2a8e4953fb8ed",
+      "blockNumber": 23634813,
+      "timestamp": 1761157283,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x96185f27de41bd4b90f8947eed0cc5004cfb65863b07208a57d2a8e4953fb8ed#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "24315425266822338",
+          "amountFormatted": 0.024315425266822337,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "100727463439287152925",
+          "amountFormatted": 100.72746343928715,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2085907,
+        "gasCostEth": 0.00043121300436202,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.024315425266822338",
+          "debtDelta": "-100.720774739353900405",
+          "collAfter": "2.006583464815135629",
+          "debtAfter": "1621.589966450889485379",
+          "collBefore": "2.030898890081957967",
+          "debtBefore": "1722.310741190243385784",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4094.2198287673673,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-100.727463439287152925",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.024315425266822338",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000265419555396432",
+            "attempted": "100.727463439287152925",
+            "actual": "100.727463439287152925",
+            "collSent": "0.024315425266822338"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1621589966450889485379",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2006583464815135629",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1722310741190243385784",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2030898890081957967",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xc2b84697d177b6281749c56f57b0fc2f9c362a660ed59eeb3fc2e7c409bf5610-4",
+      "txHash": "0xc2b84697d177b6281749c56f57b0fc2f9c362a660ed59eeb3fc2e7c409bf5610",
+      "blockNumber": 23635492,
+      "timestamp": 1761165503,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0xc2b84697d177b6281749c56f57b0fc2f9c362a660ed59eeb3fc2e7c409bf5610#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "36961681960317207",
+          "amountFormatted": 0.036961681960317204,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "152397893553347515379",
+          "amountFormatted": 152.39789355334753,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2187185,
+        "gasCostEth": 0.00027931398799304,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.036961681960317207",
+          "debtDelta": "-152.389017384524305317",
+          "collAfter": "1.969621782854818422",
+          "debtAfter": "1469.200949066365180062",
+          "collBefore": "2.006583464815135629",
+          "debtBefore": "1621.589966450889485379",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4072.007914705435,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-152.397893553347515379",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.036961681960317207",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000431327179033945",
+            "attempted": "152.397893553347515379",
+            "actual": "152.397893553347515379",
+            "collSent": "0.036961681960317207"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1469200949066365180062",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1969621782854818422",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1621589966450889485379",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "2006583464815135629",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xa8a6d8139adcb6eb6cfec95d8d2fa1b4f40278ebdd9a75b3c3ccf2007d51ee82-8",
+      "txHash": "0xa8a6d8139adcb6eb6cfec95d8d2fa1b4f40278ebdd9a75b3c3ccf2007d51ee82",
+      "blockNumber": 23636361,
+      "timestamp": 1761176015,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0xa8a6d8139adcb6eb6cfec95d8d2fa1b4f40278ebdd9a75b3c3ccf2007d51ee82#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "19428242931911785",
+          "amountFormatted": 0.019428242931911786,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "80748359245729246103",
+          "amountFormatted": 80.74835924572925,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2025699,
+        "gasCostEth": 0.000203845889825799,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.019428242931911785",
+          "debtDelta": "-80.738074839085781547",
+          "collAfter": "1.950193539922906637",
+          "debtAfter": "1388.462874227279398515",
+          "collBefore": "1.969621782854818422",
+          "debtBefore": "1469.200949066365180062",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4108.063860717552,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-80.748359245729246103",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.019428242931911785",
+            "collFromRedist": "0",
+            "accruedInterest": "0.010284406643464556"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000211535274747845",
+            "attempted": "80.748359245729246103",
+            "actual": "80.748359245729246103",
+            "collSent": "0.019428242931911785"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1388462874227279398515",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1950193539922906637",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1469200949066365180062",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1969621782854818422",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x5d21a8841c7de5ca3fc172ec5069b6971bb5641c1dadc56b44f5b00e79918f8c-4",
+      "txHash": "0x5d21a8841c7de5ca3fc172ec5069b6971bb5641c1dadc56b44f5b00e79918f8c",
+      "blockNumber": 23637262,
+      "timestamp": 1761186911,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0x5d21a8841c7de5ca3fc172ec5069b6971bb5641c1dadc56b44f5b00e79918f8c#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "33570532345102542",
+          "amountFormatted": 0.033570532345102544,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "140000126690564117956",
+          "amountFormatted": 140.00012669056412,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2189026,
+        "gasCostEth": 0.000235056629007326,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.033570532345102542",
+          "debtDelta": "-139.990052409709564774",
+          "collAfter": "1.916623007577804095",
+          "debtAfter": "1248.472821817569833741",
+          "collBefore": "1.950193539922906637",
+          "debtBefore": "1388.462874227279398515",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4120.963927758355,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-140.000126690564117956",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.033570532345102542",
+            "collFromRedist": "0",
+            "accruedInterest": "0.010074280854553182"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000373069161599313",
+            "attempted": "140.000126690564117956",
+            "actual": "140.000126690564117956",
+            "collSent": "0.033570532345102542"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1248472821817569833741",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1916623007577804095",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1388462874227279398515",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1950193539922906637",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xf0e3fbd135750cf5da3273eae6fef68fff6a1c8dd64dc013b3cdf04702a549a8-8",
+      "txHash": "0xf0e3fbd135750cf5da3273eae6fef68fff6a1c8dd64dc013b3cdf04702a549a8",
+      "blockNumber": 23638188,
+      "timestamp": 1761198095,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0xf0e3fbd135750cf5da3273eae6fef68fff6a1c8dd64dc013b3cdf04702a549a8#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "19398024129672749",
+          "amountFormatted": 0.019398024129672748,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "81357164279177017720",
+          "amountFormatted": 81.35716427917701,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2040901,
+        "gasCostEth": 0.000162126989635029,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.019398024129672749",
+          "debtDelta": "-81.347866292088504221",
+          "collAfter": "1.897224983448131346",
+          "debtAfter": "1167.12495552548132952",
+          "collBefore": "1.916623007577804095",
+          "debtBefore": "1248.472821817569833741",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4147.36078145,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-81.35716427917701772",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.019398024129672749",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000201805250158124",
+            "attempted": "81.35716427917701772",
+            "actual": "81.35716427917701772",
+            "collSent": "0.019398024129672749"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1167124955525481329520",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1897224983448131346",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1248472821817569833741",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1916623007577804095",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x0e93e637732d70b462f7aa06c0f829155f5c12d835deedf9d9ed2fdbcb972686-4",
+      "txHash": "0x0e93e637732d70b462f7aa06c0f829155f5c12d835deedf9d9ed2fdbcb972686",
+      "blockNumber": 23638908,
+      "timestamp": 1761206831,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0x0e93e637732d70b462f7aa06c0f829155f5c12d835deedf9d9ed2fdbcb972686#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "28194446017164239",
+          "amountFormatted": 0.02819444601716424,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "119422763340390222002",
+          "amountFormatted": 119.42276334039022,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2203491,
+        "gasCostEth": 0.000196748616254973,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.028194446017164239",
+          "debtDelta": "-119.41597376416492765",
+          "collAfter": "1.869030537430967107",
+          "debtAfter": "1047.70898176131640187",
+          "collBefore": "1.897224983448131346",
+          "debtBefore": "1167.12495552548132952",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4187.000500027151,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-119.422763340390222002",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.028194446017164239",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000303424436431528",
+            "attempted": "119.422763340390222002",
+            "actual": "119.422763340390222002",
+            "collSent": "0.028194446017164239"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1047708981761316401870",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1869030537430967107",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1167124955525481329520",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1897224983448131346",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x5fb403bd9ce8d6cfcb47f2485b33efc6f2588f857d9eaf29a11d2aa90eafdbe1-8",
+      "txHash": "0x5fb403bd9ce8d6cfcb47f2485b33efc6f2588f857d9eaf29a11d2aa90eafdbe1",
+      "blockNumber": 23640450,
+      "timestamp": 1761225503,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x5fb403bd9ce8d6cfcb47f2485b33efc6f2588f857d9eaf29a11d2aa90eafdbe1#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "25751819084991467",
+          "amountFormatted": 0.025751819084991467,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "107942412464299789921",
+          "amountFormatted": 107.94241246429979,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2026086,
+        "gasCostEth": 0.000460096091595846,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.025751819084991467",
+          "debtDelta": "-107.929385470887296476",
+          "collAfter": "1.84327871834597564",
+          "debtAfter": "939.779596290429105394",
+          "collBefore": "1.869030537430967107",
+          "debtBefore": "1047.70898176131640187",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4147.875715849234,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-107.942412464299789921",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.025751819084991467",
+            "collFromRedist": "0",
+            "accruedInterest": "0.013026993412493445"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000248985140895879",
+            "attempted": "107.942412464299789921",
+            "actual": "107.942412464299789921",
+            "collSent": "0.025751819084991467"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "939779596290429105394",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1843278718345975640",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "1047708981761316401870",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1869030537430967107",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x1778fa68711fa6ef14aa93273815f8ab84b696ee6647975e94f367cb3f905e36-8",
+      "txHash": "0x1778fa68711fa6ef14aa93273815f8ab84b696ee6647975e94f367cb3f905e36",
+      "blockNumber": 23640914,
+      "timestamp": 1761231083,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x1778fa68711fa6ef14aa93273815f8ab84b696ee6647975e94f367cb3f905e36#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "34779260675837782",
+          "amountFormatted": 0.03477926067583778,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "146125777877249779034",
+          "amountFormatted": 146.1257778772498,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2016387,
+        "gasCostEth": 0.000370609714590687,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.034779260675837782",
+          "debtDelta": "-146.122285887996439598",
+          "collAfter": "1.808499457670137858",
+          "debtAfter": "793.657310402432665796",
+          "collBefore": "1.84327871834597564",
+          "debtBefore": "939.779596290429105394",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4152.350897828575,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-146.125777877249779034",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.034779260675837782",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.00038108898793158",
+            "attempted": "146.125777877249779034",
+            "actual": "146.125777877249779034",
+            "collSent": "0.034779260675837782"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "793657310402432665796",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1808499457670137858",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "939779596290429105394",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1843278718345975640",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x5dbd178a4fee329e867a69ca04b619075660fe4068d27f361dc4c8f87a412ba9-8",
+      "txHash": "0x5dbd178a4fee329e867a69ca04b619075660fe4068d27f361dc4c8f87a412ba9",
+      "blockNumber": 23641336,
+      "timestamp": 1761236255,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x5dbd178a4fee329e867a69ca04b619075660fe4068d27f361dc4c8f87a412ba9#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "25823543109592785",
+          "amountFormatted": 0.025823543109592784,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "109086176980336596690",
+          "amountFormatted": 109.0861769803366,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2020179,
+        "gasCostEth": 0.000417896042060742,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.025823543109592785",
+          "debtDelta": "-109.083443573823486942",
+          "collAfter": "1.782675914560545073",
+          "debtAfter": "684.573866828609178854",
+          "collBefore": "1.808499457670137858",
+          "debtBefore": "793.657310402432665796",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4172.261422336466,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-109.08617698033659669",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.025823543109592785",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000299189520103103",
+            "attempted": "109.08617698033659669",
+            "actual": "109.08617698033659669",
+            "collSent": "0.025823543109592785"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "684573866828609178854",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1782675914560545073",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "793657310402432665796",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1808499457670137858",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xd60933d170ccd5fae368efd37fe945ea7c45324b628d4ec407c900926028099a-4",
+      "txHash": "0xd60933d170ccd5fae368efd37fe945ea7c45324b628d4ec407c900926028099a",
+      "blockNumber": 23642065,
+      "timestamp": 1761245063,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0xd60933d170ccd5fae368efd37fe945ea7c45324b628d4ec407c900926028099a#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "33575975810772614",
+          "amountFormatted": 0.03357597581077262,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "142106690079348270933",
+          "amountFormatted": 142.10669007934828,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2187765,
+        "gasCostEth": 0.000281015314186995,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.033575975810772614",
+          "debtDelta": "-142.102674850435296739",
+          "collAfter": "1.749099938749772459",
+          "debtAfter": "542.471191978173882115",
+          "collBefore": "1.782675914560545073",
+          "debtBefore": "684.573866828609178854",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4178.574320462856,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-142.106690079348270933",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.033575975810772614",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000401847796992383",
+            "attempted": "142.106690079348270933",
+            "actual": "142.106690079348270933",
+            "collSent": "0.033575975810772614"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "542471191978173882115",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1749099938749772459",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "684573866828609178854",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1782675914560545073",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x235122d43d07db9d2f6edc82776962485bdd2864df7fa8ac16b4d083a5361907-8",
+      "txHash": "0x235122d43d07db9d2f6edc82776962485bdd2864df7fa8ac16b4d083a5361907",
+      "blockNumber": 23643076,
+      "timestamp": 1761257423,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x235122d43d07db9d2f6edc82776962485bdd2864df7fa8ac16b4d083a5361907#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "20650488363921603",
+          "amountFormatted": 0.020650488363921603,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "86425128377717814520",
+          "amountFormatted": 86.42512837771781,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2028259,
+        "gasCostEth": 0.00022814761835514,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.020650488363921603",
+          "debtDelta": "-86.420663517792971331",
+          "collAfter": "1.728449450385850856",
+          "debtAfter": "456.050528460380910784",
+          "collBefore": "1.749099938749772459",
+          "debtBefore": "542.471191978173882115",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4136.291835608486,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-86.42512837771781452",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.020650488363921603",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000225217976115891",
+            "attempted": "86.42512837771781452",
+            "actual": "86.42512837771781452",
+            "collSent": "0.020650488363921603"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "456050528460380910784",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1728449450385850856",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "542471191978173882115",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1749099938749772459",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x6dba4786965224c86be486f4fba7cee60a95116469d8127f27211f87464ed30c-8",
+      "txHash": "0x6dba4786965224c86be486f4fba7cee60a95116469d8127f27211f87464ed30c",
+      "blockNumber": 23643870,
+      "timestamp": 1761267047,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x6dba4786965224c86be486f4fba7cee60a95116469d8127f27211f87464ed30c#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "20696515509040747",
+          "amountFormatted": 0.020696515509040746,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "87028878300896803256",
+          "amountFormatted": 87.0288783008968,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2014846,
+        "gasCostEth": 0.000204963878384566,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.020696515509040747",
+          "debtDelta": "-87.025955620911898487",
+          "collAfter": "1.707752934876810109",
+          "debtAfter": "369.024572839469012297",
+          "collBefore": "1.728449450385850856",
+          "debtBefore": "456.050528460380910784",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4157.302077096392,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-87.028878300896803256",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.020696515509040747",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000218785640281361",
+            "attempted": "87.028878300896803256",
+            "actual": "87.028878300896803256",
+            "collSent": "0.020696515509040747"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "369024572839469012297",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1707752934876810109",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "456050528460380910784",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1728449450385850856",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x362764b7ae9e0f0a49db606923478cc2c30e268f04e4edb3e01ff0eb63da5907-8",
+      "txHash": "0x362764b7ae9e0f0a49db606923478cc2c30e268f04e4edb3e01ff0eb63da5907",
+      "blockNumber": 23644027,
+      "timestamp": 1761268943,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x362764b7ae9e0f0a49db606923478cc2c30e268f04e4edb3e01ff0eb63da5907#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "29569160458362953",
+          "amountFormatted": 0.029569160458362952,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "125230042722283789209",
+          "amountFormatted": 125.23004272228378,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2016580,
+        "gasCostEth": 0.000197970481812,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.029569160458362953",
+          "debtDelta": "-125.229576807697532985",
+          "collAfter": "1.678183774418447156",
+          "debtAfter": "243.794996031771479312",
+          "collBefore": "1.707752934876810109",
+          "debtBefore": "369.024572839469012297",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4180.791555583329,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-125.230042722283789209",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.029569160458362953",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000357780853584887",
+            "attempted": "125.230042722283789209",
+            "actual": "125.230042722283789209",
+            "collSent": "0.029569160458362953"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "243794996031771479312",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1678183774418447156",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "369024572839469012297",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1707752934876810109",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0x9616b3add01f48bfe196de8026cda725d3a673a5d7ebccd7c93cc70779c7196e-8",
+      "txHash": "0x9616b3add01f48bfe196de8026cda725d3a673a5d7ebccd7c93cc70779c7196e",
+      "blockNumber": 23644084,
+      "timestamp": 1761269627,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0x9616b3add01f48bfe196de8026cda725d3a673a5d7ebccd7c93cc70779c7196e#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "35773153532324397",
+          "amountFormatted": 0.035773153532324395,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "151822357800650465150",
+          "amountFormatted": 151.82235780065045,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2005820,
+        "gasCostEth": 0.00020644404706058,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.035773153532324397",
+          "debtDelta": "-151.822246757039258898",
+          "collAfter": "1.642410620886122759",
+          "debtAfter": "91.972749274732220414",
+          "collBefore": "1.678183774418447156",
+          "debtBefore": "243.794996031771479312",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4180.791555583329,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-151.82235780065046515",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.035773153532324397",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000508705780122484",
+            "attempted": "151.82235780065046515",
+            "actual": "151.82235780065046515",
+            "collSent": "0.035773153532324397"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "91972749274732220414",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1642410620886122759",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "243794996031771479312",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1678183774418447156",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xa03496e979029fad320b1d7ae8c6027d1e82a1956da326479e41f2446847bf41-8",
+      "txHash": "0xa03496e979029fad320b1d7ae8c6027d1e82a1956da326479e41f2446847bf41",
+      "blockNumber": 23644537,
+      "timestamp": 1761275171,
+      "wallet": "0x929447c0d8b94ed2b2d2d3ef48cd47b64483e90b",
+      "etherscanUrl": "https://etherscan.io/tx/0xa03496e979029fad320b1d7ae8c6027d1e82a1956da326479e41f2446847bf41#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "19747956537977619",
+          "amountFormatted": 0.019747956537977618,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "84074187080936479461",
+          "amountFormatted": 84.07418708093648,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2020503,
+        "gasCostEth": 0.000203208118936605,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.019747956537977619",
+          "debtDelta": "-84.07384753770456795",
+          "collAfter": "1.62266266434814514",
+          "debtAfter": "7.898901737027652464",
+          "collBefore": "1.642410620886122759",
+          "debtBefore": "91.972749274732220414",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4194.82386220411,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-84.074187080936479461",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.019747956537977619",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000276008794697237",
+            "attempted": "84.074187080936479461",
+            "actual": "84.074187080936479461",
+            "collSent": "0.019747956537977619"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "7898901737027652464",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1622662664348145140",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "91972749274732220414",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1642410620886122759",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xf8738fee17e694b82b59354edfab10d7ad991eda1f87373a3926154156c9f0fe-4",
+      "txHash": "0xf8738fee17e694b82b59354edfab10d7ad991eda1f87373a3926154156c9f0fe",
+      "blockNumber": 23645992,
+      "timestamp": 1761292775,
+      "wallet": "0x6ceaa6fc0741966699b929ed7add3ef36cf63fe1",
+      "etherscanUrl": "https://etherscan.io/tx/0xf8738fee17e694b82b59354edfab10d7ad991eda1f87373a3926154156c9f0fe#eventlog",
+      "actionType": "redeemCollateral",
+      "actionLabel": "Redeemed",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "1834473370876121",
+          "amountFormatted": 0.001834473370876121,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "7898994332714795771",
+          "amountFormatted": 7.898994332714795,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 2281315,
+        "gasCostEth": 0.00032903507535386,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "redeemCollateral",
+          "collateralSymbol": "weETH",
+          "collDelta": "-0.001834473370876121",
+          "debtDelta": "-7.898901737027652464",
+          "collAfter": "1.620828190977269019",
+          "debtAfter": "0",
+          "collBefore": "1.62266266434814514",
+          "debtBefore": "7.898901737027652464",
+          "interestRate": "2.1",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 4251.233483821355,
+            "source": "redemption-event-price"
+          },
+          "operation": {
+            "debtFromOperation": "-7.898994332714795771",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "0",
+            "collFromOperation": "-0.001834473370876121",
+            "collFromRedist": "0"
+          },
+          "redemption": {
+            "feeKeptColl": "0.000021868592861618",
+            "attempted": "122.692228815233396407",
+            "actual": "122.692228815233396407",
+            "collSent": "0.028494212945919357"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "0",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1620828190977269019",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "21000000000000000",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "7898901737027652464",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1622662664348145140",
+              "scale": 18
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0xdf3208699fa9c1d8b2f40655b4a961eb43129bf8469f37e2e72e6bb80977898b-7",
+      "txHash": "0xdf3208699fa9c1d8b2f40655b4a961eb43129bf8469f37e2e72e6bb80977898b",
+      "blockNumber": 23802467,
+      "timestamp": 1763184095,
+      "wallet": "0x6bd9abad2fb1d4b8292ed2d8d7cb0610a9cd1c0f",
+      "etherscanUrl": "https://etherscan.io/tx/0xdf3208699fa9c1d8b2f40655b4a961eb43129bf8469f37e2e72e6bb80977898b#eventlog",
+      "actionType": "closeTrove",
+      "actionLabel": "Close",
+      "flows": [
+        {
+          "token": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "tokenSymbol": "weETH",
+          "tokenDecimals": 18,
+          "amount": "1694939868647500617",
+          "amountFormatted": 1.6949398686475006,
+          "direction": "in"
+        },
+        {
+          "token": "0x09fd37d9aa613789c517e76df1c53aece2b60df4",
+          "tokenSymbol": "ebUSD",
+          "tokenDecimals": 18,
+          "amount": "212039705293006628672",
+          "amountFormatted": 212.03970529300662,
+          "direction": "out"
+        }
+      ],
+      "gas": {
+        "gasUsed": 568482,
+        "gasCostEth": 0.00100598358981081,
+        "gasCostUsd": 0
+      },
+      "context": {
+        "protocol": "ebisu",
+        "data": {
+          "eventType": "closeTrove",
+          "collateralSymbol": "weETH",
+          "collDelta": "-1.620828190977269019",
+          "debtDelta": "0",
+          "collAfter": "0",
+          "debtAfter": "0",
+          "collBefore": "1.620828190977269019",
+          "debtBefore": "0",
+          "interestRate": "0",
+          "rateBefore": "2.1",
+          "isBatched": false,
+          "isOpen": false,
+          "priceAtBlock": {
+            "usd": 3415.493145456479,
+            "source": "pricefeed-lastgoodprice"
+          },
+          "operation": {
+            "debtFromOperation": "-212.039705293006628672",
+            "debtUpfrontFee": "0",
+            "debtFromRedist": "212.039705293006628672",
+            "collFromOperation": "-1.694939868647500617",
+            "collFromRedist": "0.074111677670231598"
+          },
+          "origin": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "0",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "0",
+              "scale": 18
+            },
+            "annualInterestRate": {
+              "event": "TroveUpdated",
+              "param": "_annualInterestRate",
+              "raw": "0",
+              "scale": 16
+            }
+          },
+          "originBefore": {
+            "debt": {
+              "event": "TroveUpdated",
+              "param": "_debt",
+              "raw": "0",
+              "scale": 18
+            },
+            "coll": {
+              "event": "TroveUpdated",
+              "param": "_coll",
+              "raw": "1620828190977269019",
+              "scale": 18
+            }
+          }
+        }
+      }
+    }
+  ],
+  "chain": null
+}

@@ -5,6 +5,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { readForkTroveFixture } from "@/lib/liquity-fork/trove-page-fixture";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { loadAsymmetryTroveTail } from "@/lib/asymmetry/trove-page-data";
 import AsymmetryTroveDetail from "./trove-view";
 import { resolveBranch } from "@/lib/asymmetry/asset-catalog";
@@ -46,11 +49,17 @@ export default async function AsymmetryTrovePage({ params, searchParams }: Props
   const { collateralType, troveId } = await params;
 
   // Rows by default; `?folders=0` reads the flat window.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
+  const query = await searchParams;
+  const grouped = servedFoldersFromParam(query.folders);
+  // `?fixture=<name>`, on a preview or in local dev: the tail and the live
+  // read from scripts/fixtures/liquity-fork-trove-page. A fixture made for
+  // another Trove is a 404: a fixture page never falls through to live reads.
+  const fixture = await readForkTroveFixture("asymmetry", query.fixture, collateralType, troveId);
+  if (fixture && !fixture.tail) notFound();
   // The index head beside the tail: the block the card states (ui-jobs 512).
   const [tail, read] = await Promise.all([
-    loadAsymmetryTroveTail(collateralType, troveId, grouped),
-    indexReadAt(MAINNET_CHAIN_ID),
+    fixture?.tail ?? loadAsymmetryTroveTail(collateralType, troveId, grouped),
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
   ]);
   // Only an unknown branch, or an answered-and-empty roster, reaches this — a
   // failed read leaves `missing` false and hands the client an unseeded view to
@@ -59,25 +68,29 @@ export default async function AsymmetryTrovePage({ params, searchParams }: Props
   // route group. The body comes from `not-found.tsx` alongside this file.
   if (tail.missing) notFound();
 
+  const fixtureRead = fixture ? fixtureReadOf(tail) : null;
   return (
-    <PositionReadProvider
-      focus={{ source: tail.trove }}
-      key={`${collateralType}:${troveId}:${grouped ? "rows" : "events"}`}
-      read={tail.trove ? read : null}
-    >
-      <AsymmetryTroveDetail
-        // Keyed on the trove so a client-side navigation to another position
-        // remounts with the new server tail as its initial state, rather than
-        // holding the previous trove's numbers in state under new props.
+    <PageFixtureProvider value={fixture ? { name: fixture.name } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.trove }}
         key={`${collateralType}:${troveId}:${grouped ? "rows" : "events"}`}
-        collateralType={collateralType}
-        troveId={troveId}
-        initialTrove={tail.trove}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialGrouped={tail.grouped}
-      />
-    </PositionReadProvider>
+        read={tail.trove ? (fixtureRead ? { kind: "index", ...fixtureRead } : read) : null}
+      >
+        <AsymmetryTroveDetail
+          // Keyed on the trove so a client-side navigation to another position
+          // remounts with the new server tail as its initial state, rather than
+          // holding the previous trove's numbers in state under new props.
+          key={`${collateralType}:${troveId}:${grouped ? "rows" : "events"}`}
+          collateralType={collateralType}
+          troveId={troveId}
+          initialTrove={tail.trove}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+          initialGrouped={tail.grouped}
+          initialChain={fixture?.chain}
+        />
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }
