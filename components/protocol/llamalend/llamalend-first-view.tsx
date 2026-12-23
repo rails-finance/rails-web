@@ -6,6 +6,7 @@
 // closed position's figures, status and summary are its latest loan's
 // (lib/llamalend/life.ts), and an earlier loan's liquidations are the note's.
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import { Fragment, useMemo, type ComponentProps, type ReactNode } from "react";
 import { Check, Hash } from "lucide-react";
 import { LlamalendOwnerOutcomeLine } from "@/components/protocol/llamalend/llamalend-owner-outcome";
@@ -168,7 +169,7 @@ function bandSentence(chain: LlamalendChainResponse | null): ReactNode {
     {
       fall: (
         <Prov info={stampServerRead(llamalendBandDistanceProv(chain.amm), serverReadOf(chain))}>
-          {Math.round((1 - pUp / price) * 100)}%
+          {priceFallText(price, pUp)}
         </Prov>
       ),
     },

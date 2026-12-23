@@ -10,6 +10,7 @@
 // market — so this snapshot never aggregates a user across markets. A PURE
 // function of the data already in scope on the detail page — no fetching.
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import { fmtHealth, type LlamalendLastLoan } from "@/lib/llamalend/event-figures";
 import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -136,7 +137,7 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
         lines.push(
           `- **Price ÷ soft-liq onset:** ${num(live.health, 4)} — ${
             live.health >= 1
-              ? `a fall of about ${Math.round((1 - 1 / live.health) * 100)}% starts conversion`
+              ? `a fall of ${priceFallText(live.health, 1) ?? "under 1%"} starts conversion`
               : "inside (or beneath) the band"
           }`,
         );
