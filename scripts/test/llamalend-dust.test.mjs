@@ -125,6 +125,19 @@ test("a liquidation that took dust says nothing of a converted part", opts, asyn
   }
 });
 
+test("a self-liquidation says soft-liquidation only where the AMM had converted", opts, async () => {
+  for (const [raw, taken, soft] of [
+    [DUST, "0.000000000000000005", false],
+    [REAL, "1500", true],
+  ]) {
+    const { ctx, page } = await open(raw, "0");
+    const told = await drawn(page, { ...LIQUIDATION, role: "self", selfLiquidation: true, convertedTaken: taken });
+    assert.match(told, /The borrower closed the position/);
+    assert.equal(/soft-liquidation/i.test(told), soft, told);
+    await ctx.close();
+  }
+});
+
 test("the wallet page's card states the converted part past dust alone", opts, async () => {
   const { ctx, page } = await openPage(browser, { html: shell(""), js });
   const line = page.locator("[data-wallet-position] [data-llamalend-converted]");

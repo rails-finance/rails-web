@@ -533,7 +533,7 @@ export function useLlamalendConverted(ctx: LlamalendContext, coords: LlamalendCo
   return {
     symbol: bSym,
     after: formatNumber(a),
-    afterExact: formatUnitsExact(state.after.convertedRaw ?? "0", ctx.borrowedDecimals),
+    afterExact: a > 0 ? formatUnitsExact(state.after.convertedRaw ?? "0", ctx.borrowedDecimals) : "0",
     afterProv: stateAtBlockProv(figure, getter, block, coords, state.after.convertedRaw),
     ...(moved && b != null
       ? {

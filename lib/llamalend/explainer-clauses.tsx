@@ -380,7 +380,11 @@ function liquidationSlots(
   }
 
   if (isSelf) {
-    const happened = <>The borrower closed the position from soft-liquidation, settling the debt themselves.</>;
+    // The AMM held converted tokens: what the log took of them, or the read before.
+    const soft = taken > 0 || (f?.convBefore ?? 0) > 0;
+    const happened = (
+      <>The borrower closed the position{soft ? " from soft-liquidation" : ""}, settling the debt themselves.</>
+    );
     // convertedTaken is muted — no on-card twin, so no Fig, no bold.
     const changed: ClauseInput = conv
       ? clause(
@@ -394,9 +398,14 @@ function liquidationSlots(
       changed: [changed],
       meansNow: [
         clause(
-          <>
-            Whatever collateral remained came back — a normal close from soft-liquidation, not a loss to a third party.
-          </>,
+          soft ? (
+            <>
+              Whatever collateral remained came back — a normal close from soft-liquidation, not a loss to a third
+              party.
+            </>
+          ) : (
+            <>Whatever collateral remained came back to the borrower. No third party took any.</>
+          ),
         ),
       ],
     };
