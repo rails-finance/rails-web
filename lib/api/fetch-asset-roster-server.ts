@@ -5,23 +5,24 @@
 // SERVER-ONLY. Reads `RAILS_API_URL` + `API_BEARER_TOKEN`; imported only from
 // the asset page's Server Component.
 
-import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
+import { ApiReadError, sharedApiRead } from "@/lib/api/shared-read";
 import type { AssetRosterAnswer } from "@/lib/shared/asset-roster";
 
 const SSR_FETCH_TIMEOUT_MS = 8000;
 
 /** One token's roster entries on every chain and the entries they link to;
- *  null where the roster does not hold the token. */
+ *  null where the roster does not hold the token. Shared by all readers for an
+ *  hour; a 404 is not kept. */
 export async function fetchAssetRosterServer(token: string): Promise<AssetRosterAnswer | null> {
-  const RAILS_API_URL = process.env.RAILS_API_URL;
-  if (!RAILS_API_URL) throw new Error("RAILS_API_URL environment variable is not set");
-  const readerIp = await readerIpFromHeaders();
-  const res = await fetch(
-    `${RAILS_API_URL}/api/prices/assets?token=${encodeURIComponent(token)}`,
-    createAuthFetchOptions({ next: { revalidate: 3600 }, signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS) }, readerIp),
-  );
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`fetchAssetRosterServer failed: ${res.status} ${res.statusText}`);
-  return (await res.json()) as AssetRosterAnswer;
+  try {
+    return await sharedApiRead<AssetRosterAnswer>(`/api/prices/assets?token=${encodeURIComponent(token)}`, {
+      revalidate: 3600,
+      timeoutMs: SSR_FETCH_TIMEOUT_MS,
+      readerIp: await readerIpFromHeaders(),
+    });
+  } catch (e) {
+    if (e instanceof ApiReadError && e.status === 404) return null;
+    throw e;
+  }
 }
