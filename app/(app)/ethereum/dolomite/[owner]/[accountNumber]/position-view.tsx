@@ -71,7 +71,8 @@ import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubb
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext, type CTokenLedgerData } from "@/components/shared/ctoken-event-ledger";
 import { DolomiteFlowsNote, dolomiteFlowsContent } from "@/components/protocol/dolomite/dolomite-flows-note";
-import { useDolomiteFlows } from "@/hooks/useDolomiteFlows";
+import { startLiveRead } from "@/lib/shared/live-read";
+import { useDolomiteFlows, type DolomiteFixturePrices } from "@/hooks/useDolomiteFlows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { PriceStripAsset } from "@/components/shared/price-strip";
@@ -115,6 +116,11 @@ interface DolomitePositionViewProps {
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
   initialPositionsFailed?: boolean;
+  /** A page fixture's live account read (`?fixture=`), in place of the
+   *  client's; null where the fixture has none. */
+  fixtureChain?: DolomiteChainResponse | null;
+  /** The same fixture's oracle prices. */
+  fixturePrices?: DolomiteFixturePrices;
 }
 
 export default function DolomitePositionView({
@@ -125,6 +131,8 @@ export default function DolomitePositionView({
   initialCutoffBlock,
   initialOpening,
   initialPositionsFailed = false,
+  fixtureChain,
+  fixturePrices,
 }: DolomitePositionViewProps) {
   // Seeded by leg. The timeline is keyed on its events; the row on the
   // timeline too, since an unseen key is a real answer the server can seed
@@ -156,11 +164,13 @@ export default function DolomitePositionView({
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<DolomiteChainResponse | null>(null);
+  const [chain, setChain] = useState<DolomiteChainResponse | null>(fixtureChain ?? null);
+  // A page fixture's read stands in for the live one, answered.
+  const fixtured = fixtureChain !== undefined;
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   // The core read is in flight: the card's margin ratio waits behind a pulsing bar.
-  const [chainPending, setChainPending] = useState(true);
+  const [chainPending, setChainPending] = useState(!fixtured);
   // Standing display framing (risk view) — a global preference, so the
   // reader's choice on one position carries to the next.
 
@@ -241,23 +251,14 @@ export default function DolomitePositionView({
   // values, the account's own margin line) — off the critical path; a failure
   // returns chainStale and the risk surfaces simply stay unrendered.
   useEffect(() => {
-    if (!owner || accountNumber == null) return;
-    let cancelled = false;
+    if (!owner || accountNumber == null || fixtured) return;
+    setChain(null);
     setChainPending(true);
-    (async () => {
-      try {
-        const data = await fetchDolomiteChainPosition({ owner, accountNumber });
-        if (!cancelled && !data.chainStale) setChain(data);
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-      } finally {
-        if (!cancelled) setChainPending(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [owner, accountNumber]);
+    return startLiveRead(() => fetchDolomiteChainPosition({ owner, accountNumber }), {
+      answer: setChain,
+      settled: () => setChainPending(false),
+    });
+  }, [owner, accountNumber, fixtured]);
 
   const dolomiteEvents = useMemo(() => events.filter(isDolomiteEvent), [events]);
 
@@ -382,6 +383,7 @@ export default function DolomitePositionView({
     fetchAll: fetchAllHistory,
     chain,
     chartsShown: flowChartsShown,
+    fixturePrices,
   });
   const ledgerData = useMemo<CTokenLedgerData>(
     () => ({ states: flows.states, brand: "Dolomite", words: LEDGER_WORDS }),

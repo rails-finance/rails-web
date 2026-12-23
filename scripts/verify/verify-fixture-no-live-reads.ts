@@ -50,6 +50,7 @@ import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixt
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
 import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
+import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
 import { eventRowId } from "../../lib/lido/history";
@@ -111,17 +112,20 @@ function forkTrovePage(fork: string, name: string): FixturePage {
 }
 
 /** A position page fixture's full page and first view, at the account the
- *  file was read for (`key` names it; `extra` adds the file's market). */
+ *  file was read for (`key` names it, its parts in order; `extra` adds the file's market). */
 function positionPages(
   family: string,
   dir: string,
   name: string,
   prefix: string,
-  key: string,
+  key: string | string[],
   extra?: (j: Record<string, unknown>) => string,
 ): FixturePage[] {
   const j = JSON.parse(readFileSync(path.join(ROOT, "scripts/fixtures", dir, `${name}.json`), "utf8"));
-  const href = `${prefix}/${String(j[key]).toLowerCase()}?fixture=${name}${extra ? extra(j) : ""}`;
+  const href = `${prefix}/${[key]
+    .flat()
+    .map((k) => String(j[k]).toLowerCase())
+    .join("/")}?fixture=${name}${extra ? extra(j) : ""}`;
   return [
     { family, url: href, noted: false },
     { family, url: `${href}&view=first`, noted: false },
@@ -189,6 +193,9 @@ const pages: FixturePage[] = [
   ),
   ...[...COMPOUND_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("compound-v2", "compound-v2-position-page", n, "/ethereum/compound-v2", "wallet"),
+  ),
+  ...[...DOLOMITE_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("dolomite", "dolomite-position-page", n, "/ethereum/dolomite", ["owner", "accountNumber"]),
   ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The rail map shape page: every shape, then each opened.

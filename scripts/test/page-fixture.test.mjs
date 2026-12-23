@@ -96,6 +96,15 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       assert.match(src("app/(app)/ethereum/compound-v2/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
       continue;
     }
+    // Dolomite's event route draws the account's page, which mounts the context.
+    if (/return DolomitePositionPage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/dolomite/[owner]/[accountNumber]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
     // SparkLend's event route draws the account's page, which mounts the context.
     if (/return SparkPositionPage\(/.test(s)) continue;
     assert.match(s, /<PageFixtureProvider value=\{/, p);
