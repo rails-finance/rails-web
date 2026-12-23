@@ -233,8 +233,10 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   out.push("");
 
   // Per-asset liquidation prices (collateral assets only — those that back debt).
+  // Where some of the collateral is also borrowed the position has no single
+  // price, so even one asset's is listed, worked out with both sides moving.
   const collateralLiq = card.assetLiqPrices.filter((a) => a.liqPrice != null && a.liqPrice > 0);
-  if (collateralLiq.length > 1) {
+  if (collateralLiq.length > (buf.borrowedCollateral && !buf.sameAsset ? 0 : 1)) {
     out.push("### Collateral liquidation prices");
     for (const a of collateralLiq) {
       let line = `- **${a.symbol}:** ${usd(a.liqPrice!)} (current ${usd(a.currentPrice)}`;
