@@ -123,6 +123,7 @@ export interface RawFxTransferRow {
 export interface RawFxSocializedRow {
   block_number: string;
   block_timestamp: string | null;
+  tx_index?: number | null;
   log_index: number;
   tx_hash: string;
   tx_from: string | null;
@@ -197,6 +198,33 @@ const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
 /** Strict (block, logIndex) order key. */
 const orderKey = (block: string | number, logIndex: number): number => Number(block) * 100000 + logIndex;
 
+/** The order events happened in: by block, transaction and log. A log index is
+ *  counted within its transaction, so where a block holds a row with no
+ *  transaction index, that whole block keeps the order of its log indexes. */
+function byChainOrder(resp: RawFxTimelineResponse): (a: BaseActivityEvent, b: BaseActivityEvent) => number {
+  const txIndex = new Map<string, number>();
+  const unplaced = new Set<number>();
+  for (const r of [...resp.events, ...(resp.transfers ?? []), ...(resp.socialized ?? [])])
+    if (r.tx_index != null) txIndex.set(r.tx_hash, r.tx_index);
+  for (const r of [...resp.events, ...(resp.transfers ?? []), ...(resp.socialized ?? [])])
+    if (!txIndex.has(r.tx_hash)) unplaced.add(Number(r.block_number));
+  const log = (e: BaseActivityEvent) => Number(e.id.split(":")[1]);
+  return (a, b) =>
+    a.blockNumber - b.blockNumber ||
+    (unplaced.has(a.blockNumber) ? 0 : txIndex.get(a.txHash)! - txIndex.get(b.txHash)!) ||
+    log(a) - log(b);
+}
+
+/** Whether a row left the position with nothing: by its snapshot's collateral
+ *  shares, else by the pool's reading at its block. */
+const leavesNothing = (r: RawFxTimelineRow): boolean =>
+  r.empties_position ||
+  (r.snap_coll_shares == null &&
+    r.chain_colls_after != null &&
+    r.chain_debts_after != null &&
+    BigInt(r.chain_colls_after) === ZERO &&
+    BigInt(r.chain_debts_after) === ZERO);
+
 /** Build the position timeline from the rails route's raw rows. */
 export function buildFxTimeline(resp: RawFxTimelineResponse): FxTimelineResult {
   const position = resp.position ? toFxSummary(resp.position) : null;
@@ -270,7 +298,7 @@ export function buildFxTimeline(resp: RawFxTimelineResponse): FxTimelineResult {
 
     const { actionType, actionLabel } = isLiq
       ? { actionType: "liquidatePosition", actionLabel: "Liquidated" }
-      : labelFor(collDelta, debtDelta, r.is_open_event, r.empties_position);
+      : labelFor(collDelta, debtDelta, r.is_open_event, leavesNothing(r));
 
     const flows: AssetFlow[] = [];
     if (!isLiq && collDelta !== ZERO) {
@@ -333,7 +361,7 @@ export function buildFxTimeline(resp: RawFxTimelineResponse): FxTimelineResult {
       impliedDebtAfter: fmtUnits(r.implied_debt_after, 18),
       ...chainFigures(r, debtDelta),
       isOpen: r.is_open_event || undefined,
-      emptiesPosition: r.empties_position || undefined,
+      emptiesPosition: leavesNothing(r) || undefined,
       ...(r.tx_from ? { txFrom: r.tx_from.toLowerCase() } : {}),
       ...ownerFacts(orderKey(r.block_number, r.log_index)),
     };
@@ -469,9 +497,7 @@ export function buildFxTimeline(resp: RawFxTimelineResponse): FxTimelineResult {
     });
   }
 
-  events.sort(
-    (a, b) => orderKey(a.blockNumber, Number(a.id.split(":")[1])) - orderKey(b.blockNumber, Number(b.id.split(":")[1])),
-  );
+  events.sort(byChainOrder(resp));
 
   // Loans on one NFT: closing or liquidating empties the position but keeps
   // the NFT, and a later deposit funds the same id again (wsteth-137 closed

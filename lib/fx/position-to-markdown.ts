@@ -136,7 +136,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   );
   if (earlier)
     lines.push(
-      `- **Earlier loans on this NFT:** liquidated ${earlier.liquidations > 1 ? `${earlier.liquidations}×, last` : "once,"} on ${fmtUtc(earlier.last)}`,
+      `- **Earlier loans on this NFT:** liquidated ${earlier.liquidations > 1 ? `${earlier.liquidations}×` : "once"}${earlier.last != null ? `, ${earlier.liquidations > 1 ? "last " : ""}on ${fmtUtc(earlier.last)}` : ""}`,
     );
   // The tick only means something while the position still holds shares.
   if (view.lastTick != null && view.status === "open")

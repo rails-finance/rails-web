@@ -1,4 +1,4 @@
-// The states fx-last-loan.test.mjs reads: raw rows through the page's own
+// The states fx-last-loan.test.mjs reads: raw rows through the page's
 // timeline builder, then the card, its Explanation, the share image's word and
 // the export. Run through tsx, because the components import through `@/`.
 import React from "react";
@@ -114,6 +114,33 @@ process.stdout.write(
     keeperBetween: read([fund(1), seize(2), nothing(3), fund(4), close(5)]),
     keeperBetweenBare: read([fund(1), seize(2), nothing(3, noSnapshot), fund(4), close(5)]),
     windowed: read([fund(3), close(4)], { cutoffBlock: 3 }),
+    severalEarlier: read([fund(1), seize(2), fund(3), seize(4), fund(5), close(6)], { liquidations: 2 }),
+    // One block: the liquidation is in the earlier transaction, at the higher log.
+    oneBlock: read([fund(1), { ...seize(2), log_index: 9 }, { ...fund(2), tx_index: 2, tx_hash: hash(22) }, close(3)]),
+    // The same with a row whose transaction is not placed: the log order stands.
+    oneBlockUnplaced: read([
+      fund(1),
+      { ...seize(2), log_index: 1, tx_index: null },
+      { ...fund(2), log_index: 9, tx_hash: hash(22) },
+      close(3),
+    ]),
+    // The row that emptied it has no snapshot: unknown, unless the pool was read there.
+    emptyingUnread: read([fund(1), { ...seize(2), ...noSnapshot }, fund(3), close(4)]),
+    emptyingUnreadThenKeeper: read([
+      fund(1),
+      { ...seize(2), ...noSnapshot },
+      nothing(3, noSnapshot),
+      fund(4),
+      close(5),
+    ]),
+    emptyingRead: read([
+      fund(1),
+      { ...seize(2), ...noSnapshot, chain_colls_after: "0", chain_debts_after: "0" },
+      fund(3),
+      close(4),
+    ]),
+    closingUnread: read([fund(1), seize(2), fund(3), { ...close(4), ...noSnapshot }]),
+    undated: read([fund(1), { ...seize(2), block_timestamp: null }, fund(3), close(4)]),
     reopeningUnlisted: read([fund(1), seize(2)], { closed: false }),
   }),
 );

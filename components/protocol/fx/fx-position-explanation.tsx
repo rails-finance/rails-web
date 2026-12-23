@@ -493,15 +493,16 @@ export function FxPositionExplanation({
   if (earlier) {
     bullets.push(
       <span key="liq-earlier">
-        An earlier loan on this NFT was liquidated{" "}
-        {earlier.liquidations === 1 ? (
-          <>on {formatDate(earlier.last)}</>
-        ) : (
+        {earlier.loans === 1 ? "An earlier loan on this NFT was" : "Earlier loans on this NFT were"} liquidated
+        {earlier.liquidations > 1 ? (
           <>
-            <H>{earlier.liquidations}</H> times, last on {formatDate(earlier.last)}
+            {" "}
+            <H>{earlier.liquidations}</H> times{earlier.last != null ? `, last on ${formatDate(earlier.last)}` : ""}
           </>
-        )}
-        . The position was later emptied and funded again.
+        ) : earlier.last != null ? (
+          ` on ${formatDate(earlier.last)}`
+        ) : null}
+        . The NFT has been funded again since.
       </span>,
     );
   }
