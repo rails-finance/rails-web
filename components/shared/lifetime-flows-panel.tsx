@@ -59,14 +59,9 @@ import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { createPortal } from "react-dom";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import type { FlowsRead } from "@/lib/shared/flows-read";
 
-/** Where the scrubber's timeline read stands. `withheld`: the page made no
- *  read, because the history it holds is not whole (a capped sweep, a horizon,
- *  rows cut below the newest), and a replay of part of a history would state
- *  the wrong lifetime; the panel draws nothing, and the timeline's coverage
- *  line says the history is capped (rails-ops TO-DO-ui-jobs.md item 415).
- *  `failed` is a read that was made and failed. */
-export type FlowsRead = "reading" | "failed" | "withheld" | "done";
+export type { FlowsRead };
 
 export interface LifetimeFlowsPanelProps {
   /** `<LifetimeFlowsScrubber>`, or null while its timeline is not in hand. */
@@ -104,6 +99,21 @@ export interface LifetimeFlowsPanelProps {
 }
 
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
+
+/** What the pane's Chart and Flows tabs say where the life draws nothing there. */
+const BARE_TABS: Record<FlowsLife | "withheld" | "empty", { noChart: string | null; noFlows: string | null }> = {
+  full: { noChart: null, noFlows: null },
+  price: { noChart: null, noFlows: "Every event is on one day, so no flows are drawn." },
+  none: {
+    noChart: "Every event is on one day, so no chart is drawn.",
+    noFlows: "Every event is on one day, so no flows are drawn.",
+  },
+  withheld: {
+    noChart: "No chart is drawn, because part of the history is not loaded.",
+    noFlows: "No flows are drawn, because part of the history is not loaded.",
+  },
+  empty: { noChart: "There is no history to chart.", noFlows: "There are no flows to draw." },
+};
 
 const BARS_HELP = lifetimeFlowsBarsContent();
 
@@ -204,6 +214,11 @@ export function LifetimeFlowsPanel({
   // Explanation stands under the pane's charts (event-pane.tsx).
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
+  // A tab with nothing to draw says why.
+  const bare = scrubber == null ? (read === "withheld" ? "withheld" : read === "done" ? "empty" : null) : life;
+  useLayoutEffect(() => {
+    pane?.set(BARE_TABS[bare ?? "full"]);
+  }, [pane, bare]);
   const reportChartsShown = useContext(FlowsChartsShownContext);
   useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
   // The line against holding goes with the figures; the Explanation's bullet

@@ -55,7 +55,7 @@ import { pairLabel, shortAddress } from "@/lib/fluid/asset-catalog";
 import { formatNumber, formatExactDecimal, formatExactFromString } from "@/lib/utils/format";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
 import { fmtHeaderMagnitude } from "@/lib/shared/header-values";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useFluidLedgerCells } from "./fluid-ledger";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -213,8 +213,7 @@ export function useFluidCells({
   // them; while the model is on its way, the cells that will open stand as
   // placeholder rows.
   const cells = useFluidLedgerCells();
-  const focus = useFlowFocus();
-  const flowsPending = !!focus && !focus.model;
+  const flowsPending = useFlowModelPending();
   const owes = (Number(ctx.debtAfter ?? "0") || 0) > 0 || (Number(ctx.debtBefore ?? "0") || 0) > 0;
   const collLedger = cells != null || flowsPending ? { ledger: "collateral" as const } : {};
   const debtLedger = cells?.debt || (flowsPending && owes) ? { ledger: "debt" as const } : {};

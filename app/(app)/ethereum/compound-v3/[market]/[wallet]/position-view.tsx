@@ -28,6 +28,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import Link from "next/link";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -407,26 +408,16 @@ export default function CompoundPositionView({
   }, [cutoffBlock, opening, openingFailed]);
 
   // The live Comet read (health / capacity / rates) for this market, off the
-  // critical path. Its wait ends on an answer, on a stale one and on a
-  // throw: the figures it feeds then draw a dash while the index-derived
-  // layer still renders.
+  // critical path (lib/shared/live-read.ts): its wait ends on an answer, on a
+  // stale one and on a throw, and the figures it feeds then draw a dash while
+  // the index-derived layer still renders.
   useEffect(() => {
     if (!wallet || !market) return;
-    let cancelled = false;
     setChainSettled(false);
-    (async () => {
-      try {
-        const data = await fetchCompoundPosition({ wallet, market });
-        if (!cancelled && !data.chainStale) setChain(data);
-      } catch {
-        // The indexed figures stand.
-      } finally {
-        if (!cancelled) setChainSettled(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    return startLiveRead(() => fetchCompoundPosition({ wallet, market }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
   }, [wallet, market]);
   const live: CompoundLiveRead = chain ?? (chainSettled ? "failed" : null);
 

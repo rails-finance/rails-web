@@ -64,9 +64,9 @@ export interface LiquityFamilyFirstViewProps {
   protocol: { icon: string; name: string };
   /** The collateral's symbol, which names the market where there is one. */
   collSymbol: string;
-  /** The headlines' symbols for the summary, where the card's figure
-   *  leaves its asset to the icon; null where the figure names it. */
-  said: { coll: string; debt: string } | null;
+  /** The headlines' symbols for the summary: the card's figure leaves its
+   *  asset to the icon. */
+  said: { coll: string; debt: string };
   /** Whether the heading names a market (a branch). */
   market: boolean;
   /** The Trove's ID; null where the wallet names the Trove (Liquity V1). */
@@ -95,6 +95,8 @@ export interface LiquityFamilyFirstViewProps {
   priceReason?: string;
   /** A closed Trove's prices are its closing row's. */
   pricesAt?: PricesAt;
+  /** What an ended Trove left its owner, said after how it ended. */
+  kept?: ReactNode;
   readBlock: number | null;
   /** The Trove's ⋯ menu (`DetailMenu` with `pill`). */
   menu: ReactNode;
@@ -162,7 +164,16 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
       note: coverage,
     };
     const ending = told ? endingNode(p, told) : null;
-    if (told && ending) return { ...base, history: { facts: historyFacts(p, told, false), close: ending } };
+    if (told && ending) {
+      const close = p.kept ? (
+        <>
+          {ending} {p.kept}
+        </>
+      ) : (
+        ending
+      );
+      return { ...base, history: { facts: historyFacts(p, told, false), close } };
+    }
     return {
       ...base,
       summary: words.endedSummary({
@@ -176,16 +187,14 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   }
   // The summary says each amount with its asset, as the card's icon shows it.
   const said = p.said;
-  const headlines = said
-    ? slots.headlines.map((h) => ({
-        ...h,
-        said: (
-          <>
-            {h.value} {h.hook === "debt" ? said.debt : said.coll}
-          </>
-        ),
-      }))
-    : slots.headlines;
+  const headlines = slots.headlines.map((h) => ({
+    ...h,
+    said: (
+      <>
+        {h.value} {h.hook === "debt" ? said.debt : said.coll}
+      </>
+    ),
+  }));
   const figures = cardFigures(card, slots, p.figures);
   const open: FirstViewSlots = { ...slots, headlines, figures, note: coverage };
   if (!told) return open;

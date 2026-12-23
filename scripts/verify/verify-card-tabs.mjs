@@ -7,8 +7,8 @@
 // `data-card-tab-open`. Each card keeps its own tab; the Display preference
 // "Figures first" (`figuresFirst` in localStorage `timeline-display-v3`) is the
 // tab a card opens on. The event page draws no strip: the explanation (T3)
-// stands open above the sheet. This script proves, on a Polaris, an Ebisu
-// and an Aave V3 card:
+// stands open above the sheet. This script proves, on a Polaris, a Basedollar
+// and a SparkLend card:
 //
 //   a. an opened card draws the strip with exactly the two tabs, Explanation
 //      then Figures, open on Explanation (1280; and at 390, opened by a tap);
@@ -27,11 +27,11 @@
 //      the sheet; on Explanation the card holds no switch;
 //   h. at 390 the strip holds the switch on Figures too.
 //
-// On Liquity V2's Trove the tabs are the pane's beside the timeline (P), at 1280
-// and 390:
+// On a Liquity V2 and an Ebisu Trove and an Aave V3 account the tabs are the
+// pane's beside the timeline (P), at 1280 and 390:
 //
-//   p. they read Chart, Flows, Redemptions, Explanation, Figures (then Map,
-//      where maps are drawn), each a tab controlling the one panel; the event
+//   p. they read Chart, Flows, Redemptions (on a Trove), Explanation, Figures
+//      (then Map, where maps are drawn), each a tab controlling the one panel; the event
 //      selected draws its explanation with Learn more inside it, no part of its
 //      sheet in the DOM; on Figures its sheet alone shows, with one breakdown
 //      switch, on the strip at 1280 and under it in the sheet at 390;
@@ -43,6 +43,7 @@ import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
 
 const SUBJECTS = [
   {
@@ -51,14 +52,9 @@ const SUBJECTS = [
     id: "cdp_updated:0x4a7513ae28ac742b88cc9a88e4a6ddce7ab815da3dc7f4893582824252e37233:307",
   },
   {
-    name: "Ebisu WBTC …647638",
-    path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
-    id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
-  },
-  {
-    name: "Spark 0x1601…347e",
-    path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
-    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
+    name: "Basedollar wstETH …500874",
+    path: "/base/basedollar/wstETH/35503968854505941585891917177059866138830265432583817156640567483056892500874",
+    id: "0x81c3c97a12ae9b68adfa808ef542f7cfb157f5fd0890e7eb37b21336e5e0f757-2",
   },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`
@@ -72,9 +68,21 @@ const PANE_SUBJECTS = [
     map: true,
   },
   {
+    name: "Ebisu WBTC …647638",
+    path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
+    id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
+    tabs: ["Chart", "Flows", "Redemptions", "Explanation", "Figures"],
+  },
+  {
     name: "Aave V3 0xc593…5948",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
+    tabs: ["Chart", "Flows", "Explanation", "Figures"],
+  },
+  {
+    name: "SparkLend 0x1601…347e",
+    path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
+    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
     tabs: ["Chart", "Flows", "Explanation", "Figures"],
   },
 ];
@@ -94,6 +102,11 @@ function check(name, ok, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   return ok;
 }
+
+// A subject on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+const shown = (s) => shownRoute(s.path);
+for (const s of SUBJECTS.filter((s) => !shown(s)))
+  notChecked(`${s.name}: a fork's card opened in place (a, c, e, f, g) and its event page (d)`);
 
 const browser = await chromium.launch();
 
@@ -189,7 +202,7 @@ const textLeft = (loc) =>
     .catch(() => null);
 
 // ── a, e, f: each subject's card at 1280 ─────────────────────────────────
-for (const s of SUBJECTS) {
+for (const s of SUBJECTS.filter(shown)) {
   const { ctx, page, errors } = await open(1280, landing(s));
   const row = page.locator(rowSel(s.id)).first();
   const drawn = await waitStrip(row);
@@ -383,7 +396,7 @@ for (const s of SUBJECTS) {
 }
 
 // ── c: "Figures first" stored, a fresh card opens on Figures ─────────────
-for (const s of SUBJECTS.slice(0, 2)) {
+for (const s of SUBJECTS.slice(0, 2).filter(shown)) {
   const { ctx, page, errors } = await open(1280, landing(s), { figuresFirst: true });
   const row = page.locator(rowSel(s.id)).first();
   await waitStrip(row);
@@ -505,7 +518,7 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
 }
 
 // ── d: the event page stands the explanation above the sheet, no strip ───
-for (const s of [...SUBJECTS.slice(0, 2), PANE_SUBJECTS[0]]) {
+for (const s of [...SUBJECTS.slice(0, 2).filter(shown), ...PANE_SUBJECTS.slice(0, 2)]) {
   const { ctx, page, errors } = await open(1280, eventPage(s));
   await page
     .locator(`[data-anatomy~="T2"] ${SHEET}`)
@@ -552,4 +565,4 @@ if (checked === 0) {
   console.log("CRASH — zero checks ran");
   process.exit(2);
 }
-process.exit(failures ? 1 : 0);
+process.exit(failures ? 1 : passExit(checked));

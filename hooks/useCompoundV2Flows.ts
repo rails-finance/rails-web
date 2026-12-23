@@ -307,7 +307,6 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   );
   const focusEvents = useMemo(() => (replay ? ctokenFocusEvents(replay) : []), [replay]);
   const states = useMemo(() => (replay && opts ? ctokenEventStates(replay, opts) : null), [replay, opts]);
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo<CompoundV2FlowsFacts | null>(() => {
     if (!replay || !rows) return null;
     const pricing = ctokenPricing(replay);
@@ -334,5 +333,6 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       : now == null || (source != null && prices == null) || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
   return { timeline, read: state, focus, facts, states, prices, replay };
 }

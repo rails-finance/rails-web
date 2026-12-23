@@ -21,11 +21,14 @@ import { scaleRaw } from "@/lib/shared/scale-raw";
 import type { AaveV3EventLeg, FlowLeg } from "@/lib/aave-v3/chain-truth-tower";
 import {
   AAVE_V3_FLOW_BUCKETS,
+  AAVE_V3_FLOW_LABELS,
   LIQUIDATIONS_NOT_COUNTED,
   aaveV3FlowLive,
   flowEventsFromLegs,
+  flowMarks,
   flowSeriesTimeline,
   focusEventsFromLegs,
+  unitPrices,
   withATokenRepayLeg,
   type FlowEventLeg,
   type StatedBalance,
@@ -158,6 +161,12 @@ export function sparkFlowEvents(
   });
 }
 
+/** The strip's marks for these events alone (`aaveV3FlowMarks`). */
+export function sparkFlowMarks(events: BaseActivityEvent[]): FlowTimeline | null {
+  const legs = events.filter(isSparkEvent).flatMap((e) => sparkFlowLegs(e, new Set()));
+  return flowMarks(sparkFlowEvents(events, unitPrices(legs))?.events ?? []);
+}
+
 /** A SparkLend page's events for the flow lines (lib/shared/flow-focus.ts). */
 export function sparkFocusEvents(
   events: BaseActivityEvent[],
@@ -181,11 +190,12 @@ export function sparkFlowSeriesTimeline(
   tower: ChainTruthTowerData | null,
   todayPrices: Record<string, number> | undefined,
 ): FlowTimeline | null {
-  return flowSeriesTimeline(
+  const t = flowSeriesTimeline(
     series,
     AAVE_V3_FLOW_BUCKETS,
     tower?.valued === true ? aaveV3FlowLive(tower) : null,
     todayPrices,
     AAVE_V3_SERVED_NOTE,
   );
+  return t && { ...t, labels: AAVE_V3_FLOW_LABELS };
 }

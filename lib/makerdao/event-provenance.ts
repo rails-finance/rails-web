@@ -772,7 +772,7 @@ export const auctionProv = (
       via: "last Take.lot where Take.tab = 0",
     },
     shortfall: {
-      summary: `Debt the auction did not cover — the tab left when the lot ran out${where}; the protocol absorbs it.`,
+      summary: `The part of the debt and penalty the auction did not raise — the tab left when the lot ran out${where}.`,
       via: "last Take.tab where Take.lot = 0",
     },
   };

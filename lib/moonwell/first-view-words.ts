@@ -16,6 +16,7 @@ export const MOONWELL_FIRST_VIEW = {
     cf
       ? `${GLANCE} The orange mark is the credit limit, the collateral factors weighted by value, ${cf}: at it the account can be liquidated.`
       : GLANCE,
+  suppliedOnly: "This account on Moonwell supplies {supplied}, none of it entered as collateral.",
   outcome: "Outcome",
   ended: {
     closed: "This account on Moonwell was closed on {ended}. At its peak it supplied {supplied} and owed {debt}.",

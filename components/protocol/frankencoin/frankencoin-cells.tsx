@@ -61,7 +61,7 @@ import {
   termText,
 } from "@/lib/frankencoin/figures";
 import { frankencoinZchfSplit, useFrankencoinEventRead } from "@/lib/frankencoin/use-event-read";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useFrankencoinLedgerCells } from "./frankencoin-ledger";
 import { dateTimeText, phaseText, spanText, useFrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import { formatDate } from "@/lib/date";
@@ -175,8 +175,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
   // Collateral and Debt, where the page has them; while the model is on its
   // way, they stand as placeholder rows.
   const cells = useFrankencoinLedgerCells();
-  const focus = useFlowFocus();
-  const flowsPending = !!focus && !focus.model;
+  const flowsPending = useFlowModelPending();
   const ledgerRow = ctx.raw?.collateral != null || ctx.raw?.minted != null;
   const collLedger = ledgerRow && (cells != null || flowsPending) ? { ledger: "collateral" as const } : {};
   const debtLedger = ledgerRow && (cells?.debt || flowsPending) ? { ledger: "debt" as const } : {};

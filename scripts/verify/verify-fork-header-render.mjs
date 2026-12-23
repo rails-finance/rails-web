@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
+import { openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -38,8 +39,7 @@ async function load(page, url) {
   for (let i = 0; i < 3; i++) {
     await page.goto(BASE + url, { waitUntil: "networkidle" });
     await page.waitForTimeout(1500);
-    const cards = await page.locator("text=/Trove state|Plain English|Interest rate/i").count();
-    if (cards > 0) return true;
+    if ((await page.locator("[data-pane-card] [data-pane-title]").count()) > 0) return true;
   }
   return false;
 }
@@ -103,6 +103,7 @@ async function run(name, fn) {
     viewport: { width: 1280, height: 1600 },
     colorScheme: "light",
   });
+  await ungroupBesidePane(page);
   try {
     await fn(page);
   } catch (e) {
@@ -165,26 +166,27 @@ await run("ebisu individual pill + detail", async (page) => {
   const m = indiv.color.match(/\d+/g).map(Number);
   assert(!(m[0] > 150 && m[1] < 90), `individual pill NOT pink (neutral ${indiv.color})`);
   assert(indiv.visible, "individual pill visible at 1280px");
-  // Expand the "Adjusted rate" card (the head's participle, rails-ops decision
-  // 0045) → its detail grid carries the paired "Interest rate" stat with the
-  // same 2-dp value (the receipt identity). The card's hidden label span
-  // carries the words too since 309 (`7bfc37d`); the press goes to the visible
-  // head.
-  const header = page
-    .locator('[data-anatomy~="T1"]')
-    .getByText(/^Adjusted rate$/)
-    .locator("visible=true")
-    .first();
-  assert((await header.count()) > 0, 'head reads "Adjusted rate"');
-  await header.click();
-  await page.waitForTimeout(600);
-  const rateStat = await page
-    .locator("text=/^Interest rate$/i")
-    .count()
-    .catch(() => 0);
-  assert(rateStat > 0, "detail grid shows the paired 'Interest rate' stat (pill+grid one receipt)");
-  const stat230 = await page.locator("text=/2\\.30%/").count();
-  assert(stat230 > 0, "detail rate stat shows 2.30% (matches the pill's echo key)");
+  // Select the "Adjusted rate" row that carries the pill (the head's
+  // participle, rails-ops decision 0045): its sheet in the pane's Figures tab
+  // carries the paired "Interest rate" stat with the same 2-dp value (the
+  // receipt identity).
+  const id = await page.evaluate((pill) => {
+    const row = [...document.querySelectorAll("[data-event-id]")].find(
+      (r) =>
+        r.querySelector("[data-pane-title]")?.textContent.trim() === "Adjusted rate" &&
+        [...r.querySelectorAll('[data-anatomy="L3"] span')].some((e) => e.textContent.trim() === pill),
+    );
+    return row?.getAttribute("data-event-id") ?? null;
+  }, SPECIMENS.ebisuIndividual.pill);
+  assert(id != null, `a row reads "Adjusted rate" with the ${SPECIMENS.ebisuIndividual.pill} pill`);
+  assert(await selectRow(page, id), "a press selects the row");
+  assert(await openPaneTab(page, "figures"), "the pane's Figures tab shows");
+  const sheet = await paneBody(page, "figures", id).innerText();
+  assert(
+    /^Interest rate$/im.test(sheet),
+    "the sheet shows the paired 'Interest rate' stat (pill and sheet one receipt)",
+  );
+  assert(sheet.includes(SPECIMENS.ebisuIndividual.pill), "the sheet's rate shows 2.30% (matches the pill's echo key)");
 });
 
 // ── 3. Redemption run folder — its header's Σ against the grouped answer ──
@@ -222,7 +224,7 @@ await run("asymmetry run folder", async (page) => {
   // Since ui-jobs 250 (`9301aba`) a folder is a group frame (lib/group-rows.mjs):
   // its header is named "72 redemptions, 1 Sep 2026 to 27 Sep 2026: cleared
   // 2,010 USDaf, reduced 1,798 sUSDS" (the sums at `spokenAmount`'s places),
-  // and its ⋮ "Show 72 grouped events" opens the members.
+  // and its pill under the node opens the members.
   const frames = page.locator(CLOSED_GROUP, { has: page.locator(`${HEADER_IN_GROUP}[aria-label*=" redemptions, "]`) });
   assert((await frames.count()) > 0, `run folder rows rendered, named by their members (${await frames.count()})`);
   const frame = frames.first();
@@ -251,7 +253,7 @@ await run("asymmetry run folder", async (page) => {
     "the row names the debt first (cleared before reduced)",
   );
 
-  assert(await openGroup(page, frame), 'the folder\'s ⋮ "Show grouped events" opens the members');
+  assert(await openGroup(page, frame), "the folder's pill opens the members");
 });
 
 // ── 4. V2 regression — the shared-module pills still render on V2 ──
