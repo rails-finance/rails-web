@@ -51,7 +51,7 @@ const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctok
 const { MoonwellFirstView } = await import("@/components/protocol/moonwell/moonwell-first-view");
 const { moonwellFlowRows } = await import("@/lib/moonwell/flows");
 const { MOONWELL_MARKET_BY_KEY } = await import("@/lib/moonwell/asset-catalog");
-const { ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
+const { ctokenEndedInLiquidation, ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
 const h = React.createElement;
 
@@ -576,6 +576,18 @@ function cv3Replay(name) {
     live: null,
   });
 }
+/** The replay with a row more per base balance given, a day apart. */
+const cv3Later = (replay, bases) => {
+  const { replayed } = replay;
+  const last = replayed.at(-1);
+  const more = bases.map((base, i) => ({
+    ...last,
+    base,
+    legs: [],
+    ev: { ...last.ev, id: `later-${i}`, ts: last.ev.ts + 86400 * (i + 1), kind: base < 0 ? "withdraw" : "supply" },
+  }));
+  return { ...replay, replayed: [...replayed, ...more] };
+};
 const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
 const compound = (v, live, replay = null, read = replay ? "done" : "failed") =>
   draw(
@@ -893,10 +905,10 @@ const mwChain = {
   chainStale: false,
 };
 const MW_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/moonwell-flows.json", "utf8")).fixtures;
-function mwFlows(name) {
+function mwFlows(name, to = Infinity) {
   const f = MW_FLOWS.find((x) => x.name === name);
   const rows = moonwellFlowRows(
-    f.events,
+    f.events.filter((e) => e.blockNumber <= to),
     (m) => MOONWELL_MARKET_BY_KEY[m]?.mtoken ?? m,
     () => null,
   );
@@ -1104,18 +1116,47 @@ process.stdout.write(
       compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
     ),
     // An absorb left the account lending: open, no debt, the note says how
-    // its borrowing ended.
-    compoundSurvivor: compound(
-      compoundView({
-        baseAmount: 50000,
-        collateral: [],
-        everLiquidated: true,
-        liquidationCount: 1,
-        lastLiquidationAt: T0 - 86400 * 30,
-        peak: { collateral: [cv3Weth(20)], lentBase: 50000, borrowedBase: 40000 },
-      }),
-      compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+    // its borrowing ended; borrowed again and repaid, or on a history not
+    // read, the note dates the absorb.
+    ...Object.fromEntries(
+      [
+        ["compoundSurvivor", cv3Replay("usdt-unlogged")],
+        ["compoundSurvivorRepaid", cv3Later(cv3Replay("usdt-unlogged"), [-100, 9])],
+        ["compoundSurvivorUnread", null],
+      ].map(([k, replay]) => [
+        k,
+        compound(
+          compoundView({
+            baseAmount: 50000,
+            collateral: [],
+            everLiquidated: true,
+            liquidationCount: 1,
+            lastLiquidationAt: T0 - 86400 * 30,
+            peak: { collateral: [cv3Weth(20)], lentBase: 50000, borrowedBase: 40000 },
+          }),
+          compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+          replay,
+        ),
+      ]),
     ),
+    endedBorrowing: {
+      text: JSON.stringify({
+        v2: ctokenEndedInLiquidation(v2Flows("liquidated-protocol-share")),
+        // Its liquidation at block 25602701 left debt, which its owner repaid.
+        moonwell: ctokenEndedInLiquidation(mwFlows("eth-liquidated-closed", 25_602_701)),
+        moonwellThenRepaid: ctokenEndedInLiquidation(mwFlows("eth-liquidated-closed")),
+        partThenRepaid: ctokenEndedInLiquidation({
+          read: "done",
+          replay: ctRows([
+            [1, 1, "borrow", 9, 5],
+            [2, 2, "liquidation", 7, 3],
+            [3, 3, "repay", 7, 1],
+          ]),
+        }),
+        reading: ctokenEndedInLiquidation({ read: "reading", replay: null }),
+      }),
+      html: "",
+    },
     compoundPastPoint: compound(compoundView({ baseAmount: -27000 }), compoundLive({ borrow: 27000 })),
     compoundReading: compound(compoundView(), null),
     compoundFailed: compound(compoundView(), {
