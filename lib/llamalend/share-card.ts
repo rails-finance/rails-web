@@ -8,6 +8,7 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { formatUsd } from "@/lib/shared/format-event";
 import { shortSubject } from "@/lib/shared/page-metadata";
 import { fmtHealth } from "@/lib/llamalend/event-figures";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import type { PositionCardModel } from "@/lib/share/position-card";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -31,7 +32,7 @@ export function llamalendShareCardModel(
     // USD only on crvUSD-borrowed markets, same gate the detail card's own
     // headline applies; every other market states its own token stack.
     // The dollars count what the AMM converted from the collateral too.
-    const converted = position.converted ?? 0;
+    const converted = llamalendConverted(position.converted);
     const holds = position.collateral != null && (position.collateral > 0 || converted > 0);
     if (position.collateralUsd != null && holds) {
       stats.push({ label: CARD_VOCAB.collateral, value: formatUsd(position.collateralUsd) });

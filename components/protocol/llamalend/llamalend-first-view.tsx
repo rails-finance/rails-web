@@ -37,6 +37,7 @@ import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import { formatDate } from "@/lib/date";
+import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import { LLAMALEND_FIRST_VIEW as W } from "@/lib/llamalend/first-view-words";
 import { LLAMALEND_LIFE_PROV, llamalendLifeOf, type LlamalendLife } from "@/lib/llamalend/life";
 import { llamalendBandDistanceProv } from "@/lib/llamalend/live-provenance";
@@ -134,8 +135,9 @@ function convertedSummary(
   v: LlamalendPositionView,
   health: ReactNode,
 ): ReactNode | null {
-  const { collateral, converted, priceOracle: price } = chain ?? {};
-  if (!chain || collateral == null || !converted) return null;
+  const { collateral, priceOracle: price } = chain ?? {};
+  const converted = llamalendConverted(chain?.converted ?? null);
+  if (!chain || collateral == null || converted === 0) return null;
   const sym = v.borrowedSymbol;
   const total = price != null ? collateral * price + converted : null;
   return fillNodes(
@@ -158,7 +160,8 @@ function convertedSummary(
 function bandSentence(chain: LlamalendChainResponse | null): ReactNode {
   const { priceOracle: price, pUp, pDown } = chain ?? {};
   if (!chain || price == null || pUp == null || pDown == null || !(pUp > 0)) return null;
-  if (price <= pDown) return W.below;
+  // A summary that says all of it is converted leaves only the price to state.
+  if (price <= pDown) return chain.collateral === 0 && llamalendConverted(chain.converted) > 0 ? W.belowBands : W.below;
   if (price <= pUp) return W.inside;
   return fillNodes(
     W.above,

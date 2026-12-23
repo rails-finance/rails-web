@@ -107,6 +107,7 @@ process.stdout.write(
       part: held({}),
       all: held({ ...all, fullyConverted: true }),
       nothing: held(nothing),
+      dust: held({ converted: 1e-15, convertedRaw: "1000" }),
       notDollars: held({ borrowedIsCrvusd: false, borrowedSymbol: "CRV" }),
     },
   }),

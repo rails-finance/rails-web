@@ -57,7 +57,7 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
-import { llamalendHeldUsd } from "@/lib/llamalend/held-usd";
+import { llamalendConverted, llamalendHeldUsd } from "@/lib/llamalend/held-usd";
 import { llamalendConvertedProv } from "@/lib/llamalend/live-provenance";
 import {
   LlamalendHealth,
@@ -180,7 +180,7 @@ function usdLine(
   // price_oracle at head as shown, what the AMM converted from it and the debt
   // at crvUSD's $1 face.
   const coll = what === "Collateral";
-  const converted = coll && v.converted != null && v.converted > 0 ? v.converted : 0;
+  const converted = coll ? llamalendConverted(v.converted) : 0;
   const r =
     coll && (v.collateral == null || (v.priceOracle == null && !(v.collateral === 0 && converted > 0)))
       ? null
@@ -331,8 +331,9 @@ export function useLlamalendCardSlots({
     const hasColl = v.collateral != null && v.collateral > 0;
     // What the AMM converted still backs the loan: beside the collateral left,
     // or the whole of the figure once none is.
+    const convertedAmount = llamalendConverted(v.converted);
     const converted =
-      v.converted != null && v.converted > 0 ? (
+      convertedAmount > 0 ? (
         <Prov
           info={llamalendConvertedProv(
             v.borrowedSymbol,
@@ -342,7 +343,7 @@ export function useLlamalendCardSlots({
           )}
         >
           <AssetAmount
-            value={v.converted}
+            value={convertedAmount}
             symbol={v.borrowedSymbol}
             exact={v.convertedRaw != null ? formatUnitsExact(v.convertedRaw, v.borrowedDecimals) : undefined}
             {...(hasColl ? { iconSize: 14 } : {})}
@@ -376,11 +377,17 @@ export function useLlamalendCardSlots({
         ...(converted && v.collateral != null
           ? {
               below: hasColl ? (
-                <span className="inline-flex items-center gap-1" data-llamalend-converted="">
+                <span
+                  className="inline-flex items-center gap-1"
+                  data-anatomy="C25·llamalend"
+                  data-llamalend-converted=""
+                >
                   and {converted} converted
                 </span>
               ) : (
-                <span data-llamalend-converted="">all converted from {v.collateralSymbol}</span>
+                <span data-anatomy="C25·llamalend" data-llamalend-converted="">
+                  all converted from {v.collateralSymbol}
+                </span>
               ),
             }
           : {}),

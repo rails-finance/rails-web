@@ -289,11 +289,14 @@ test("a wholly converted loan's collateral is what the AMM holds for it", () => 
   assert.equal(all.share[0].value, "$50,000");
 });
 
-test("with nothing converted the collateral stands alone", () => {
-  const { nothing } = NOTICE().held;
-  assert.equal(nothing.usd, 42_000);
-  assert.match(flat(nothing.overview), /holds 17\.50 WETH of collateral and 44\.0K crvUSD of debt\./);
-  assert.ok(!/data-llamalend-converted/.test(nothing.overview + nothing.listing));
+test("with nothing converted, or a dust balance, the collateral stands alone", () => {
+  const { nothing, dust } = NOTICE().held;
+  for (const at of [nothing, dust]) {
+    assert.equal(at.usd, 42_000);
+    assert.match(flat(at.overview), /holds 17\.50 WETH of collateral and 44\.0K crvUSD of debt\./);
+    assert.ok(!/data-llamalend-converted/.test(at.overview + at.listing));
+    assert.equal(at.share[0].value, "$42,000");
+  }
 });
 
 test("each figure the notice states carries its receipt", () => {

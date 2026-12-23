@@ -25,6 +25,7 @@ export const LLAMALEND_FIRST_VIEW = {
   above: "The price would have to fall {fall} for the AMM to start converting its collateral.",
   inside: "The price is inside its bands, so the AMM is converting its collateral.",
   below: "The price is below its bands, so the AMM has converted all of its collateral.",
+  belowBands: "The price is below its bands.",
   unstated: "an unstated amount",
   outcome: "Outcome",
   liquidatedTip:
