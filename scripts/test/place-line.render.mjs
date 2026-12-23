@@ -15,6 +15,15 @@ console.log(
         [placeWords(one, t, null, "Today"), placeWords(one, t, day, "3 Dec '26")],
       ]),
     ),
+    held: Object.fromEntries(
+      ["chart", "flows", "activity"].map((t) => [
+        t,
+        [
+          placeWords(one, t, Math.floor(ts / 86_400), "20 Nov '26"),
+          placeWords(one, t, Math.floor(ts / 86_400), "20 Nov '26", ts),
+        ],
+      ]),
+    ),
     run: {
       figures: placeWords(run, "figures", null, "Today"),
       chartToday: placeWords(run, "chart", null, "Today"),

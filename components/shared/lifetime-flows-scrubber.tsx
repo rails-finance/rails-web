@@ -24,6 +24,7 @@
 // width that takes comes off the largest segments, and the bar's total length
 // stays exact on the axis (`layoutStrip`).
 
+import { useEventPaneState } from "@/components/shared/event-pane";
 import {
   createContext,
   useCallback,
@@ -61,6 +62,7 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
   assetsAt,
   buildFlowModel,
+  flowsAfter,
   DAY_MS,
   dayStart,
   longDay,
@@ -94,7 +96,7 @@ import {
   TrackEnds,
   type FlowsTotalsData,
 } from "@/components/shared/lifetime-flows-busy";
-import { type StripMark, CombinedFlows, FLOW_TICK } from "@/components/shared/lifetime-flows-combined";
+import { type FlowsAfter, type StripMark, CombinedFlows, FLOW_TICK } from "@/components/shared/lifetime-flows-combined";
 import {
   binInputFromTimeline,
   binSeries,
@@ -614,6 +616,23 @@ export function LifetimeFlowsScrubber({
   const from = model ? windowFromDay(model.eventDays) : 0;
   const bars = useMemo(() => (model ? windowModel(model, from) : null), [model, from]);
   const busy = bars ? isBusy(bars) : false;
+  // Beside a pane, the position just after the event at the line.
+  const events = useEventPaneState((s) => s.events);
+  const after = useMemo((): FlowsAfter | null => {
+    const at = bars && flowsAfter(timeline, events);
+    const built = at && buildFlowModel(at.timeline);
+    if (!built) return null;
+    // Priced by the event alone, the receipts say so.
+    const m = { ...built, daily: !!built.heldAt[built.lastDay]?.some((h) => h.priced?.series) };
+    const { axis, sideAxes, today } = bars;
+    return {
+      day: at.day,
+      ts: at.ts,
+      last: at.last,
+      model: m,
+      bars: { ...windowModel(m, from), axis, sideAxes, today },
+    };
+  }, [timeline, events, bars, from]);
   const reportKey = useContext(FlowsKeyContext);
   // A page that ties the panel to its timeline: the words say a tap lists events.
   const focused = useFlowFocus() != null;
@@ -733,8 +752,17 @@ export function LifetimeFlowsScrubber({
           priceOnly={life === "price"}
           chartAlone={life === "full" && timeline.chartAlone === true}
           marks={marks ?? null}
-          renderBars={(stop, when, isLive, atLive) => (
-            <PlainBars model={bars} stop={stop} when={when} isLive={isLive} atLive={atLive} onKey={setHatches} />
+          after={after}
+          renderBars={(shown, stop, when, isLive, atLive) => (
+            <PlainBars
+              model={shown}
+              keyOf={bars}
+              stop={stop}
+              when={when}
+              isLive={isLive}
+              atLive={atLive}
+              onKey={setHatches}
+            />
           )}
         />
       </FlowSideUnitsContext.Provider>
@@ -818,6 +846,7 @@ function keyHatches(model: FlowModel): { side: FlowSide; s: FlowSegment }[] {
  *  stop. */
 function PlainBars({
   model,
+  keyOf,
   stop,
   when,
   isLive,
@@ -825,6 +854,8 @@ function PlainBars({
   onKey,
 }: {
   model: FlowModel;
+  /** The model the Key's items are read from. */
+  keyOf: FlowModel;
   stop: number;
   when: string;
   isLive: boolean;
@@ -839,7 +870,7 @@ function PlainBars({
   const s = stateAt(model, stop);
   const assets = useMemo(() => assetsAt(model, stop), [model, stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
-  const keyItems = useMemo(() => keyHatches(model), [model]);
+  const keyItems = useMemo(() => keyHatches(keyOf), [keyOf]);
   useEffect(() => {
     onKey({ items: keyItems, outline: null });
   }, [onKey, keyItems]);

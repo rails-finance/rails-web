@@ -18,17 +18,24 @@ export interface PlaceAt {
 
 /** The line's date, and the time it was, as unix seconds, where the figures
  *  under it are one event's. The Chart, Flows and activity tabs draw the
- *  cursor's day, whose figures are the day's last: `word` is that day, or
- *  "Today". Every other tab describes the selected event, or its run. */
+ *  cursor's day, `word` ("Today" at today). `after` is the moment the Flows
+ *  tab's figures stand at, where it draws the position just after the event;
+ *  `close` says the figures are the day's last and the event may not be. Every
+ *  other tab describes the selected event, or its run. */
 export function placeWords(
   at: PlaceAt | null,
   tab: PaneTab,
   day: number | null,
   word: string,
-): { word: string; time: number | null } {
+  after: number | null = null,
+): { word: string; time: number | null; close?: true } {
   const run = at != null && at.lo !== at.hi;
   const moment = tab === "chart" || tab === "flows" || tab === "activity";
-  if (!at || (moment && (day == null || !run))) return { word, time: null };
+  if (tab === "flows" && after != null && !run) return { word: dayStamp(after), time: after };
+  if (!at || (moment && (day == null || !run))) {
+    const here = day != null && at?.ts != null && Math.floor(at.ts / 86_400) === day;
+    return { word, time: null, ...(here && tab !== "activity" ? { close: true as const } : {}) };
+  }
   if (run) return { word: daySpan(at.from, at.to), time: null };
   return { word: dayStamp(at.ts ?? at.from), time: at.ts };
 }

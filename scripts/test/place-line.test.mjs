@@ -30,6 +30,16 @@ test("Chart and Flows name the cursor's day, with no event's time over the day's
     ]);
 });
 
+test("on the event's day, Flows gives its time where the figures are the event's; the day's close is said to be", () => {
+  const close = { word: "20 Nov '26", time: null, close: true };
+  assert.deepEqual(got.held.flows, [close, { word: "20 Nov '26", time: got.ts }]);
+  assert.deepEqual(got.held.chart, [close, close]);
+  assert.deepEqual(got.held.activity, [
+    { word: "20 Nov '26", time: null },
+    { word: "20 Nov '26", time: null },
+  ]);
+});
+
 test("a run says its first and last day, but not on a chart at today", () => {
   assert.deepEqual(got.run.figures, { word: "10 Nov – 20 Nov '26", time: null });
   assert.deepEqual(got.run.chartToday, { word: "Today", time: null });

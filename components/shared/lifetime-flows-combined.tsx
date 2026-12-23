@@ -479,6 +479,16 @@ const dayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}
 /** A day the events row marks, as the model's ticks with an absolute UTC day. */
 export type StripMark = FlowModel["ticks"][number];
 
+/** The history as one event left it (`flowsAfter`): its day, whether it was
+ *  the day's last, and the model and the bars' window to there. */
+export interface FlowsAfter {
+  day: number;
+  ts: number;
+  last: boolean;
+  model: FlowModel;
+  bars: FlowModel;
+}
+
 export interface CombinedFlowsProps {
   /** The whole life's model: the headlines and the line. */
   model: FlowModel;
@@ -502,9 +512,12 @@ export interface CombinedFlowsProps {
   chartAlone?: boolean;
   /** The days marked where the timeline's filters narrow them, beside a pane. */
   marks?: readonly StripMark[] | null;
-  /** The plain bars at a stop of `bars` (the scrubber's); `atLive` is the
+  /** The position just after the event at the pane's line, or null where the
+   *  history does not say. */
+  after?: FlowsAfter | null;
+  /** The plain bars at a stop of a model's window (the scrubber's); `atLive` is the
    *  last stop, where no outline of today's length is drawn. */
-  renderBars: (barStop: number, when: string, isLive: boolean, atLive: boolean) => ReactNode;
+  renderBars: (bars: FlowModel, barStop: number, when: string, isLive: boolean, atLive: boolean) => ReactNode;
 }
 
 export function CombinedFlows({
@@ -518,6 +531,7 @@ export function CombinedFlows({
   priceOnly = false,
   chartAlone = false,
   marks: shownMarks = null,
+  after: afterEvent = null,
   renderBars,
 }: CombinedFlowsProps) {
   // A cut restored from the address bar puts the cursor on its day, which
@@ -721,8 +735,19 @@ export function CombinedFlows({
   }, [stops, restore]);
 
   const cur: CombinedStop = stops[Math.min(at, last)];
-  const { head, bars: barState } = combinedAt(model, bars, cur);
-  const assets = useMemo(() => assetsAt(model, cur.stop), [model, cur.stop]);
+  // The axis's last day: today, or a closed position's close day.
+  const today = axisEndDay(model, series?.today ?? startDay + model.liveStop);
+  // Beside a pane the figures are the position just after the event at its line, on that
+  // event's day; today and the close keep their own figures for the
+  // day's last event.
+  const curDay = cur.live ? today : startDay + cur.stop;
+  const after = split && afterEvent?.day === curDay && !(cur.live && afterEvent.last) ? afterEvent : null;
+  const on = after ? { stop: after.day - startDay, barStop: after.day - startDay - from, live: false } : cur;
+  const barOn = on.barStop != null && on.barStop >= 0 ? on.barStop : null;
+  const headModel = after?.model ?? model;
+  const barModel = after?.bars ?? bars;
+  const { head, bars: barState } = combinedAt(headModel, barModel, { stop: on.stop, barStop: barOn });
+  const assets = useMemo(() => assetsAt(headModel, on.stop), [headModel, on.stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   const closeDay = dayStamp(dayStart(model, model.lastDay));
   const atClose = head.isLive && closed;
@@ -732,19 +757,20 @@ export function CombinedFlows({
     ? `${model.words.close ?? "At close"}, ${closeDay}`
     : head.isLive
       ? (model.words.live ?? "At the latest block's price")
-      : dayStamp(dayStart(model, cur.stop));
-  const when = atClose ? `the close on ${closeDay}` : head.isLive ? "now" : `the end of ${dateText}`;
+      : dayStamp(dayStart(model, on.stop));
+  const moment = after ? `${dateText}, ${formatTimestamp(after.ts)}` : dateText;
+  const when = atClose ? `the close on ${closeDay}` : head.isLive ? "now" : after ? moment : `the end of ${dateText}`;
   // The readout states the date alone (Miles, 1 Oct 2026).
   const dateLine = head.isLive && !atClose ? (model.words.live ?? "Today") : dateText;
   const liveReceipts = head.isLive && !closed;
   const outside = barState == null;
   // What the headline's figure and the bar under it rest on that the page
   // could not read, for the headline's mark.
-  const partialOf = (side: "collateral" | "debt") => partialAt(model, head.isLive ? model.liveStop : cur.stop, side);
+  const partialOf = (side: "collateral" | "debt") => partialAt(headModel, head.isLive ? model.liveStop : on.stop, side);
   const windowDay = dayStamp(dayStart(model, from));
   // Outside the window the bars hold the window's first day, greyed.
-  const barStop = cur.barStop ?? 0;
-  const barAssets = useMemo(() => assetsAt(bars, barStop), [bars, barStop]);
+  const barStop = barOn ?? 0;
+  const barAssets = useMemo(() => assetsAt(barModel, barStop), [barModel, barStop]);
   const btn = `${CTRL_GHOST} ${CTRL_OFF} size-9 shrink-0 rounded-md sm:size-7 pointer-coarse:size-9${split ? " max-[359.98px]:w-7 pointer-coarse:max-[359.98px]:w-7" : ""}`;
   const tickHere = !cur.live ? ticks.find((t) => t.day === cur.stop) : undefined;
   // What an open segment panel reads: the date in words and the cursor's
@@ -755,7 +781,7 @@ export function CombinedFlows({
         ? `${model.words.close ? closeWord.toLowerCase() : "at close"}, ${closeDay}`
         : head.isLive
           ? `today (${dayStamp(Date.now() / 1000)})`
-          : `at ${dateText}`,
+          : `at ${moment}`,
       prev: stepBack,
       next: stepOn,
       canPrev: eventStep(stepStops, at, -1) !== at,
@@ -764,12 +790,10 @@ export function CombinedFlows({
     }),
     // `go` closes over `last`, listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [atClose, closeDay, head.isLive, dateText, at, last, outside, byDays, stops, stepStops],
+    [atClose, closeDay, head.isLive, moment, at, last, outside, byDays, stops, stepStops],
   );
 
   const [stripRef, w] = useWidth();
-  // The axis's last day: today, or a closed position's close day.
-  const today = axisEndDay(model, series?.today ?? startDay + model.liveStop);
   const span = axisSpanDays(startDay, today);
   const lineScale = useMemo(() => flowLineScale(model, series), [model, series]);
   const priceScales = useMemo(() => {
@@ -927,7 +951,7 @@ export function CombinedFlows({
   };
 
   const valueText = tickHere?.kinds.length ? `${dateLine}: ${tickHere.kinds.join(", ")}` : dateLine;
-  const cursorWord = atClose ? closeWord : head.isLive ? "Today" : dayStamp(dayStart(model, cur.stop));
+  const cursorWord = cur.live ? (closed ? closeWord : "Today") : dayStamp(dayStart(model, cur.stop));
   const dateProps: CursorDateProps = {
     word: cursorWord,
     byDays,
@@ -984,7 +1008,7 @@ export function CombinedFlows({
     <Headline
       side={side}
       st={head[side]}
-      model={model}
+      model={headModel}
       when={when}
       isLive={liveReceipts}
       assets={assets}
@@ -1037,7 +1061,7 @@ export function CombinedFlows({
 
   const barsBlock = (
     <div className="relative" data-flow-combined-bars={outside ? "outside" : "inside"} data-anatomy="F3">
-      <OldPriceLabel note={head.isLive ? null : oldPriceAt(model, cur.stop)} />
+      <OldPriceLabel note={head.isLive ? null : oldPriceAt(headModel, on.stop)} />
       <div
         className={outside ? "pointer-events-none opacity-35 grayscale" : undefined}
         aria-hidden={outside || undefined}
@@ -1046,17 +1070,17 @@ export function CombinedFlows({
         <FlowBarsHeadsContext.Provider value={heads}>
           {busy ? (
             <Rescaled
-              model={bars}
+              model={barModel}
               s={barState ?? combinedAt(model, bars, { stop: from, barStop: 0 }).bars!}
               hasDebt={hasDebt}
               when={when}
               isLive={liveReceipts}
               assets={barAssets}
               headlines={false}
-              outline={!cur.live}
+              outline={!on.live}
             />
           ) : (
-            renderBars(barStop, when, liveReceipts, cur.live)
+            renderBars(barModel, barStop, when, liveReceipts, on.live)
           )}
         </FlowBarsHeadsContext.Provider>
         {/* Bars in two tokens that nothing prices in each other (Frankencoin,
@@ -1165,7 +1189,9 @@ export function CombinedFlows({
   );
   // Protocol activity: its own chart on the chart's time axis, while the
   // charts are shown.
-  const placeLine = split ? <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} steps={steps} /> : null;
+  const placeLine = split ? (
+    <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} after={after?.ts ?? null} steps={steps} />
+  ) : null;
   const activityNode = model.activity && shown && !priceOnly && (
     <ProtocolActivityChart
       activity={model.activity}
@@ -2370,13 +2396,24 @@ function StripMonths({
  *  timeline it is the pane's first row, over its tabs; with a sheet it stands
  *  under the strip, and states the event's number while the sheet is shut.
  *  The pane's foot states the rest. */
-function PlaceLine({ word, day, steps }: { word: string; day: number | null; steps: ReactNode }) {
+function PlaceLine({
+  word,
+  day,
+  after,
+  steps,
+}: {
+  word: string;
+  day: number | null;
+  /** The moment the Flows tab's figures stand at, where it is an event's. */
+  after: number | null;
+  steps: ReactNode;
+}) {
   const at = useEventPaneState((s) => s.at);
   const side = useEventPaneState((s) => s.place === "side");
   const seat = useEventPaneState((s) => s.slots.place);
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   const tab = useEventPaneState((s) => s.tab);
-  const said = placeWords(at, tab, day, word);
+  const said = placeWords(at, tab, day, word, after);
   const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
     <div
@@ -2393,6 +2430,11 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
         {time && (
           <span className="min-w-[2.25rem] text-rb-500" data-strip-time="">
             {time}
+          </span>
+        )}
+        {said.close && !shut && (
+          <span className="text-rb-500" data-strip-close="">
+            at the day&rsquo;s close
           </span>
         )}
         {shut && <PlaceCount />}
