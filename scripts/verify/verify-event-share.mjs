@@ -752,6 +752,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x100d…/0xe32a…",
       path: "/ethereum/llamalend/0x100daa78fc509db39ef7d04de0c1abd299f4c6ce/0xe32a8cf93af8661ec4708ef627b255801184ad2f",
+      pane: true,
       // 29 Jul 2026, a Repay.
       event: "repay:8acd69cf7e9ec31a63b7a6f3c93f7642826a266dc60b578707d0d072a69697b4:732:self",
       second: "borrow:73d5f7a54ab2338d01859dbf7f175d64ffebe95f1896c37bc962da3a85f5abec:384:self",
@@ -2256,6 +2257,7 @@ await verifySheet("dolomite");
 await verifyFamily("llamalend", {
   listingPath: "/ethereum/llamalend",
   rowHrefRe: /^\/ethereum\/llamalend\/0x[0-9a-fA-F]{40}\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("llamalend");
 /** A closed account's position path, read off the family's own listing API
@@ -2268,9 +2270,9 @@ async function closedSubject(name, apiPath, toHref) {
   const row = (body?.data ?? []).find((r) => r.status === "closed" && (r.eventCount ?? 0) > 0);
   return row ? toHref(row) : null;
 }
-// A closed Dolomite or LlamaLend account has no Explanation of its own to
-// narrate; the card still receives one (narrating nothing) so the copy-view
-// link draws. Pinned to a closed account so the listing's open rows cannot
+// A closed Dolomite account has no Explanation of its own to narrate; the card
+// still receives one (narrating nothing) so the copy-view link draws. Both
+// families are pinned to a closed account, so the listing's open rows cannot
 // stand in for it.
 const dolomiteClosed = await closedSubject(
   "dolomite-closed",
@@ -2288,6 +2290,7 @@ const llamalendClosed = await closedSubject(
 );
 await verifyFamily("llamalend-closed", {
   subjectHref: llamalendClosed,
+  linkFrom: "pane",
   skip: llamalendClosed ? undefined : "no closed account answered /api/llamalend/positions?status=closed",
 });
 await verifyFamily("pwn", {

@@ -138,7 +138,7 @@
 import { chromium } from "playwright";
 import { BASE as HOST_BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { drawsPane, FLOWS, openPaneTab, PANE } from "./lib/event-pane.mjs";
+import { drawsPane, FLOWS, openPaneTab, PANE, settledDate } from "./lib/event-pane.mjs";
 
 const BASE = (process.env.BASE_URL ?? HOST_BASE).replace(/\/$/, "");
 /** Morpho's view (step 6): the card's LTV and LLTV, on the line under its
@@ -1993,6 +1993,25 @@ async function checkBand(page, tag, pg, width) {
   const u = new URL(`${BASE}${pg.path}`);
   const [, , , controller, user] = u.pathname.split("/");
   const picker = page.locator("button[data-price-picker]");
+  // Beside a pane the health and the bands are read once the reader asks, and
+  // the bands' edges at a day are the drawn runs': there is no tip.
+  const pane = await inPane(page);
+  if (pane) {
+    const ask = page.locator(`${PANE} [data-flow-level-toggle="ask"]`);
+    if ((await ask.count()) > 0) {
+      check(
+        `${tag}: no band is drawn until the reader asks`,
+        (await page.locator("[data-band-run]").count()) === 0 && /bands/i.test((await ask.textContent()) ?? ""),
+      );
+      await ask.click();
+    }
+    await page.waitForSelector(`${PANE} [data-flow-band-name]`, { timeout: 120000 }).catch(() => {});
+    check(
+      `${tag}: the chart's heading names the bands it draws`,
+      (await page.locator(`${PANE} [data-flow-band-name]`).count()) === 1 &&
+        (await page.locator(`${PANE} [data-flow-level-none]`).count()) === 0,
+    );
+  }
   await picker.click();
   await page.waitForSelector('[role="listbox"] [data-price-asset]', { timeout: 5000 }).catch(() => {});
   const listed = await page.$$eval("[data-price-asset]", (bs) => bs.map((b) => b.dataset.priceAsset));
@@ -2004,7 +2023,7 @@ async function checkBand(page, tag, pg, width) {
   );
   const sl = page.locator(PRICE_STRIP).first();
   const tip = () =>
-    page.$eval("[data-price-heading]", (h) => {
+    page.$eval(pane ? PANE : "[data-price-heading]", (h) => {
       const ro = h.querySelector("[data-price-readout]");
       const bv = h.querySelector("[data-band-readout]");
       return {
@@ -2024,7 +2043,9 @@ async function checkBand(page, tag, pg, width) {
   const at = async (key) => {
     await sl.focus();
     await page.keyboard.press(key);
-    await page.waitForTimeout(250);
+    // Beside a pane the cursor follows the list there.
+    if (pane) await settledDate(page);
+    else await page.waitForTimeout(250);
     return tip();
   };
   const pct = (t) =>
@@ -2037,17 +2058,32 @@ async function checkBand(page, tag, pg, width) {
   const toggle = page.locator("[data-flow-level-toggle]");
   if ((await toggle.getAttribute("aria-pressed").catch(() => null)) !== "true") await toggle.click().catch(() => {});
   await page.waitForTimeout(150);
+  if (pane) {
+    await picker.click();
+    await page.locator('[role="listbox"] [data-price-asset="Health"]').first().click();
+    await page.waitForTimeout(400);
+  }
   const end = await at("End");
-  const headTip = await page.$eval("[data-price-heading]", headingText).catch(() => "");
+  const headTip = await page
+    .$eval(pane ? `${PANE} [data-price-lines]` : "[data-price-heading]", headingText)
+    .catch(() => "");
+  const line0 = await page.$eval(`${PANE} [data-liq-readout]`, (e) => e.textContent?.trim() ?? "").catch(() => "");
+  // A closed life's last day has no loan, and no line there.
   check(
-    `${tag}: the chart opens on Health, its line "Liquidates below" at 0`,
-    /Health/.test(headTip) && /Liquidates below(, explain)?\s*0\.00%/.test(headTip),
+    `${tag}: ${pane ? "the health chart's" : "the chart opens on Health, its"} line "Liquidates below" at 0`,
+    /Health/.test(headTip) &&
+      (pane ? want.closed || /^0(\.0+)?%?$/.test(line0) : /Liquidates below(, explain)?\s*0\.00%/.test(headTip)),
     headTip,
   );
   const live = await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${controller}&user=${user}`)
     .then((r) => r.json())
     .catch(() => null);
-  const card = await page.$eval('[data-card-head="health"]', (h) => h.textContent ?? "").catch(() => null);
+  const card = await page
+    .$eval(
+      pane ? '[data-first-view-figure="Health"] > :last-child' : '[data-card-head="health"]',
+      (h) => h.textContent ?? "",
+    )
+    .catch(() => null);
   if (!want.closed) {
     check(
       `${tag}: today's health is the card's`,
@@ -2106,6 +2142,7 @@ async function checkBand(page, tag, pg, width) {
       `ends ${last?.to}, last event ${lastEventDay}`,
     );
   const lv = await at("End");
+  if (pane && last) Object.assign(lv, { hi: last.hi, lo: last.lo, bandBlock: "" });
   if (!want.closed) {
     const pUp = live?.pUp;
     const pDown = live?.pDown;
@@ -2114,7 +2151,12 @@ async function checkBand(page, tag, pg, width) {
       lv.bandBlock === "" && pUp > 0 && Math.abs(lv.hi - pUp) <= 1e-6 * pUp && Math.abs(lv.lo - pDown) <= 1e-6 * pDown,
       `chart ${lv.hi} → ${lv.lo} (block ${lv.bandBlock}), read ${pUp} → ${pDown}`,
     );
-    const bandsRow = await page.$eval('[data-panel-row="bands"] dd', (d) => d.textContent ?? "").catch(() => "");
+    const bandsRow = await page
+      .$eval(
+        pane ? '[data-first-view-figure="Bands"] > :last-child' : '[data-panel-row="bands"] dd',
+        (d) => d.textContent ?? "",
+      )
+      .catch(() => "");
     const f = (v) => formatLiquidationPrice(v).replace("$", "");
     check(
       `${tag}: today's band is the card's Bands`,
@@ -2129,28 +2171,29 @@ async function checkBand(page, tag, pg, width) {
     const half = 0.5 * 10 ** -(String(lv.text).match(/\.(\d+)/)?.[1].length ?? 0);
     const placeAt = (p) => (p < lv.lo ? "below" : p <= lv.hi ? "inside" : null);
     const places = new Set([placeAt(lv.price - half), placeAt(lv.price), placeAt(lv.price + half)]);
-    if (lv.place !== (want.place ?? null))
+    if (!pane && lv.place !== (want.place ?? null))
       console.log(
         `NOTE  ${tag}: today's price is ${lv.place ?? "above the band"}, not ${want.place ?? "above"} as picked`,
       );
-    check(
-      `${tag}: the tip's band words at today (${want.place ?? "above the band: none"})`,
-      places.has(lv.place) && (lv.place !== "inside" || /soft liquidation/.test(lv.placeText)),
-      `place ${lv.place} "${lv.placeText}", price ${lv.price}, band ${lv.hi} → ${lv.lo}`,
-    );
+    if (!pane)
+      check(
+        `${tag}: the tip's band words at today (${want.place ?? "above the band: none"})`,
+        places.has(lv.place) && (lv.place !== "inside" || /soft liquidation/.test(lv.placeText)),
+        `place ${lv.place} "${lv.placeText}", price ${lv.price}, band ${lv.hi} → ${lv.lo}`,
+      );
   }
   // The drawn rectangles against the scales' placing, at All, zoomed, panned.
   const drawnVsPlaced = () =>
-    page.evaluate(() => {
-      const box = document.querySelector("[data-flows-combined] [data-flow-lw-box]");
-      const hook = document.querySelector("[data-flows-combined] [data-flow-band-drawn]");
+    page.evaluate((flows) => {
+      const box = document.querySelector(`${flows} [data-flow-lw-box]`);
+      const hook = document.querySelector(`${flows} [data-flow-band-drawn]`);
       const drawn = (hook?.getAttribute("data-flow-band-drawn") ?? "")
         .split(",")
         .filter(Boolean)
         .map((t) => t.split(":").map(Number));
       const placed = box?.flowBandPlace ? box.flowBandPlace() : [];
       return { drawn, placed };
-    });
+    }, FLOWS);
   const agree = (d) => {
     if (d.drawn.length === 0) return false;
     return d.drawn.every(([day, x0, x1, yHi, yLo]) => {
@@ -2160,7 +2203,7 @@ async function checkBand(page, tag, pg, width) {
   };
   const sig = (d) => d.drawn.map((r) => r.join(":")).join(",");
   await page
-    .locator('[data-flows-combined] [data-flow-range="All"]')
+    .locator(`${FLOWS} [data-flow-range="All"]`)
     .first()
     .click()
     .catch(() => {});
@@ -2171,12 +2214,12 @@ async function checkBand(page, tag, pg, width) {
     agree(all),
     `${all.drawn.length} drawn`,
   );
-  const ranges = await page.$$eval("[data-flows-combined] [data-flow-range]", (bs) =>
+  const ranges = await page.$$eval(`${FLOWS} [data-flow-range]`, (bs) =>
     bs.map((b) => b.getAttribute("data-flow-range")),
   );
   const zoom = ranges.find((r) => r !== "All");
   if (zoom) {
-    await page.locator(`[data-flows-combined] [data-flow-range="${zoom}"]`).first().click();
+    await page.locator(`${FLOWS} [data-flow-range="${zoom}"]`).first().click();
     await page.waitForTimeout(900);
     const z = await drawnVsPlaced();
     check(
@@ -2185,7 +2228,7 @@ async function checkBand(page, tag, pg, width) {
       `${z.drawn.length} drawn`,
     );
     if (width >= 640) {
-      const box = page.locator("[data-flows-combined] [data-flow-lw-box]").first();
+      const box = page.locator(`${FLOWS} [data-flow-lw-box]`).first();
       await box.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 160));
       await page.waitForTimeout(300);
       const b = await box.boundingBox();
@@ -2202,7 +2245,7 @@ async function checkBand(page, tag, pg, width) {
         `${pz.drawn.length} drawn`,
       );
     }
-    await page.locator('[data-flows-combined] [data-flow-range="All"]').first().click();
+    await page.locator(`${FLOWS} [data-flow-range="All"]`).first().click();
     await page.waitForTimeout(600);
   }
   const help = await howToRead(page);
@@ -4863,7 +4906,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     const asks = !!pg.health && (await inPane(page));
     if (pg.health && !asks) await waitForHealth(page, healthView(pg).label);
     if (pg.ratio) await waitForHealth(page, pg.ratio.label);
-    if (pg.band) await waitForHealth(page, "Health");
+    if (pg.band && !(await inPane(page))) await waitForHealth(page, "Health");
     // The protocol activity panel lands with its own read; beside a pane it
     // is read once its tab is chosen (checkPace).
     if (pg.pace && !(await inPane(page)))
