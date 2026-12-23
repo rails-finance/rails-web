@@ -169,7 +169,7 @@ export function AaveV3PositionExplanation({
           drop,
         }),
       );
-    else if (!same && drop) add("risk", "liq", positionNodes("liq_basket", { drop }));
+    else if (!same && drop && liqRead?.dropPct != null) add("risk", "liq", positionNodes("liq_basket", { drop }));
     // Under a cent the room prints as "< $0.01" and says nothing.
     if (chain.availableBorrowsUsd >= 0.01)
       add(

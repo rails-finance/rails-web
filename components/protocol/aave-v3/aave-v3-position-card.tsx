@@ -69,12 +69,8 @@ import {
 } from "@/lib/aave-v3/position-provenance";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
-import {
-  aaveV3LiquidationRead,
-  aaveV3SameAssetOfView,
-  aaveV3SingleCollateral,
-  type AaveV3CardCaptions,
-} from "@/lib/aave-v3/chain-truth-tower";
+import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
+import { sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
   AaveV3CardDeploymentProvider,
   useAaveV3CardDeployment,
@@ -897,7 +893,7 @@ export function useAaveV3CardSlots({
 
   // The liquidation read, a pure function of the traced health factor and the
   // oracle prices: one collateral reserve carrying ≥99.5% of the priced
-  // collateral (aaveV3SingleCollateral) anchors a liquidation price; otherwise
+  // collateral (singleCollateral) anchors a liquidation price; otherwise
   // the drop the whole collateral can take.
   const liq = hfRead && !noDebtRead ? aaveV3LiquidationRead(v, notCollateral ?? null) : null;
   const liqRow: PositionPanelRow | null = !liq
@@ -1037,7 +1033,7 @@ export function useAaveV3CardSlots({
   // several borrows weighs by them, and they decide between a liquidation
   // price and a drop, so those rows stay held until the prices are in too.
   // The held liquidation label follows the read's rule: the ≥99.5% share
-  // (aaveV3SingleCollateral) once every collateral reserve is priced, and before
+  // (singleCollateral) once every collateral reserve is priced, and before
   // that the one reserve that passes it whatever its price; until the
   // collateral split lands, every supply is taken for collateral. Once the
   // reads settle, a liquidation row the read leaves empty keeps its cell with
@@ -1049,8 +1045,8 @@ export function useAaveV3CardSlots({
   const readPending = detail && hfPending && v.borrows.length > 0;
   const pricePending = detail && pricesPending && v.borrows.length > 0;
   const heldSplit = notCollateral ?? new Set<string>();
-  const sameAsset = aaveV3SameAssetOfView(v, heldSplit) != null;
-  const anchor = aaveV3SingleCollateral(v, heldSplit);
+  const sameAsset = sameAssetOf(v, heldSplit) != null;
+  const anchor = singleCollateral(v, heldSplit);
   const anchored =
     anchor === undefined
       ? v.supplies.filter((r) => r.amount > 0 && !heldSplit.has(r.address.toLowerCase())).length === 1
@@ -1068,7 +1064,9 @@ export function useAaveV3CardSlots({
             ? "health factor unavailable"
             : hfNow != null && hfNow >= 100
               ? "no liquidation price"
-              : true,
+              : liq?.borrowedCollateral
+                ? "collateral also borrowed"
+                : true,
         };
   const heldOf: [id: string, label: string, hold: boolean][] = [
     [

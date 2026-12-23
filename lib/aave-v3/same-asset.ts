@@ -4,7 +4,7 @@
 // two interest rates move it, at about (supply APR − borrow APR) a year in
 // log terms. The card and its explanation state that in place of a
 // liquidation price (the view-side twin of this rule is
-// aaveV3SameAssetOfView in chain-truth-tower.ts).
+// `sameAssetOf` in lib/aave-family/liquidation-read.ts).
 //
 // Client-safe.
 
