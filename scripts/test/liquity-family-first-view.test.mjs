@@ -1,0 +1,119 @@
+// The Liquity family's position overview on Ebisu, Asymmetry, Base Dollar
+// and Liquity V1 (components/protocol/liquity-family/liquity-family-first-view.tsx):
+// the card's amounts lead, its ratio, rate and panel rows fill the figures
+// with "—" where the page has not read them, each deployment says its own
+// ratio, and a closed Trove shows its outcome and peaks. The states are
+// drawn in scripts/test/liquity-family-first-view.render.mjs, run through
+// tsx because the components import through `@/`.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/liquity-family-first-view.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  ),
+);
+
+const has = (state, words) => assert.ok(got[state].text.includes(words), `${state} lacks "${words}"`);
+const lacks = (state, words) => assert.ok(!got[state].text.includes(words), `${state} has "${words}"`);
+
+test("each fork's overview carries its own hook and draws no map row", () => {
+  assert.match(got.asymmetryLive.html, /data-asymmetry-first-view=""/);
+  assert.match(got.ebisuShut.html, /data-ebisu-first-view=""/);
+  assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
+  assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
+  for (const s of Object.values(got)) assert.doesNotMatch(s.html, /data-first-view-map/);
+});
+
+test("an open Trove read live: the card's amounts lead and four figures follow", () => {
+  assert.match(got.asymmetryLive.html, /data-first-view-headline="collateral"[\s\S]*data-first-view-headline="debt"/);
+  has("asymmetryLive", "holds 0.059886 tBTC of collateral and 3.2K USDaf of debt");
+  has("asymmetryLive", "its LTV is 54.5 % and its interest rate is 5 %");
+  has("asymmetryLive", "Liquidates at");
+  has("asymmetryLive", "~160.00");
+});
+
+test("each deployment states its ratio its docs' way", () => {
+  // Asymmetry and Base Dollar: an LTV against the branch's Max LTV.
+  has("asymmetryLive", "The orange mark is the borrow market's Max LTV, 83.33%");
+  has("asymmetryLive", "(tBTC borrow market)");
+  has("basedollarUnread", "The orange mark is the branch's Max LTV, 90.91%");
+  // Ebisu: a collateralization ratio against its minimum.
+  has("ebisuShut", "falls to the branch's Minimum Collateral Ratio (MCR), 135%");
+  has("ebisuShut", "Its collateralization ratio is 183.3 %");
+  // Liquity V1: one collateral, so no market, and its 110% minimum.
+  has("v1Open", "falls to Liquity V1's Minimum Collateral Ratio (MCR), 110%");
+  lacks("v1Open", "branch");
+});
+
+test("a figure the page has not read keeps its place with a dash", () => {
+  // No live read: no costs row in the card's panel.
+  has("basedollarUnread", "Costs per year —");
+  // A shut-down Ebisu branch accrues no interest: no costs row either.
+  has("ebisuShut", "Costs per year —");
+  has("v1Open", "Collateral ratio — Room to borrow — Liquidates at — Debt in front —");
+});
+
+test("a closed Trove: outcome in the glance's place and its peaks", () => {
+  assert.doesNotMatch(got.basedollarClosed.html, /data-first-view-eyeball/);
+  has("basedollarClosed", "Peak collateral 0.08 Peak debt 4.1K Outcome Closed 17 Nov 2026");
+  has("ebisuLiquidated", "Outcome Liquidated 2 Mar 2026");
+  has("v1Redeemed", "Outcome Fully redeemed 21 Jan 2026");
+  lacks("v1Redeemed", "Collateral ratio");
+});
+
+test("a closed Trove's four lifetime figures come from its whole history", () => {
+  // Open for, last rate, redemptions, and interest by difference: 4,180
+  // repaid less 4,080 borrowed, the 20 BD fee included.
+  has("basedollarClosed", "Open for");
+  has("basedollarClosed", "10 months");
+  has("basedollarClosed", "Last rate");
+  has("basedollarClosed", "5.0%");
+  has("basedollarClosed", "None");
+  has("basedollarClosed", "Interest paid");
+  has("basedollarClosed", "100 BD");
+  // A liquidation: the collateral seized, its surplus in the tip.
+  has("ebisuLiquidated", "Collateral seized");
+  has("ebisuLiquidated", "0.004 LBTC over the debt's value was left for the owner to claim");
+  // Liquity V1: no rate; redemptions and the borrowing fees.
+  lacks("v1Redeemed", "Last rate");
+  has("v1Redeemed", "3 · 11,000 LUSD");
+  has("v1Redeemed", "Fees paid");
+  has("v1Redeemed", "50 LUSD");
+  // Unread, each figure keeps its place with a dash and says why.
+  const unread = got.basedollarClosedUnread.text;
+  assert.equal((unread.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
+});
+
+test("the history is told from the events, with how much of it the page holds", () => {
+  has("asymmetryLive", "This Trove on Asymmetry (tBTC borrow market) opened on 21 Jan 2026 with 0.08 tBTC");
+  has("asymmetryLive", "It was redeemed once");
+  has("asymmetryLive", "clearing 100.00 USDaf of its debt");
+  // 100 redeemed + 3,201 owed − 3,000 borrowed.
+  has("asymmetryLive", "It has been charged 301.00 USDaf of interest and changed its interest rate once");
+  has("asymmetryLive", "Today it holds 0.059886 tBTC of collateral");
+  has("asymmetryLive", "Told from all 3 of its events.");
+  has("basedollarClosed", "It closed on 17 Nov 2026");
+  has("ebisuLiquidated", "It was liquidated on 2 Mar 2026");
+  has("ebisuLiquidated", "leaving 0.004 LBTC for the owner to claim");
+  has("v1Redeemed", "It was redeemed 3 times");
+  has("v1Redeemed", "It paid 50.00 LUSD of borrowing fees");
+  has("v1Redeemed", "It closed on 21 Jan 2026");
+  has("v1Redeemed", "when redemptions cleared the last of its debt");
+  // Before the history is read, the summary says so.
+  has("basedollarUnread", "Its history is not read yet, so this tells today's figures alone.");
+  has("basedollarClosedUnread", "was closed on 17 Nov 2026. At its peak it held 0.08 WETH against 4.1K BD of debt.");
+  has("basedollarClosedUnread", "Its history is not read yet, so the figures that need it wait for it.");
+});

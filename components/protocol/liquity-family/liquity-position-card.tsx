@@ -233,7 +233,7 @@ const v2Ops: LiquityFamilyCardOps = {
 };
 
 // ── The fork trio (Asymmetry / Ebisu / Basedollar) ──────────────────────
-type ForkProtocol = "asymmetry" | "ebisu" | "basedollar";
+export type ForkProtocol = "asymmetry" | "ebisu" | "basedollar";
 
 interface ForkCardDeps {
   shortId: (id: string) => string;
@@ -453,6 +453,22 @@ const OPS: Record<LiquityFamilyId, LiquityFamilyCardOps> = {
     peakDebtProv: basedollarPeakDebtProv,
   }),
 };
+
+/** A deployment's branch lookups the overview shares with the card: the
+ *  Trove's short ID, the collateral's symbol and the branch's MCR. */
+export function liquityFamilyBranch(protocol: LiquityFamilyId, collateralType: string) {
+  const ops = OPS[protocol];
+  return {
+    shortId: ops.shortId,
+    collSymbol: ops.collateralSymbol(collateralType),
+    mcrPct: ops.mcrPct(collateralType) ?? null,
+  };
+}
+
+/** The receipts of a Trove's peaks, as its closed card states them. */
+export function liquityFamilyPeakProvs(protocol: LiquityFamilyId, v: LiquityTroveView) {
+  return { coll: OPS[protocol].peakCollateralProv(v), debt: OPS[protocol].peakDebtProv(v) };
+}
 
 /** Each fork's zombie state for a listing row. Ebisu reads the server's
  *  served flag (ui-jobs 420: a redemption there can leave a Trove below
