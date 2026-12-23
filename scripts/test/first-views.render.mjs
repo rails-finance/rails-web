@@ -1793,6 +1793,7 @@ process.stdout.write(
     makerLedgerFailed: ledger("failed"),
     makerQuiet: notice(makerView(), 1.5),
     makerUnder: maker(makerView({ priceUsd: 1400, collateralUsd: 14000 })),
+    makerNearLine: maker(makerView({ priceUsd: 1560, collateralUsd: 15600 })),
     makerCapped: maker(makerView({ priceCap: { capUsd: 3000, oracleUsd: 3500 } })),
     makerNoDebt: maker(makerView(NO_DEBT)),
     makerLiquidated: maker(
@@ -1906,6 +1907,7 @@ process.stdout.write(
     morphoLive: morpho(morphoView(), morphoLive),
     // A 4.76% fall to the line: one place under 10%, as the event card states it.
     morphoNearLine: morpho(morphoView(), { ...morphoLive, healthFactor: 1.05 }),
+    morphoAtLine: morpho(morphoView(), { ...morphoLive, healthFactor: 1.0004 }),
     morphoNoDebt: morpho(morphoView({ borrowed: 0, borrowSharesRaw: "0", currentDebt: null }), {
       ...morphoLive,
       borrowSharesRaw: "0",

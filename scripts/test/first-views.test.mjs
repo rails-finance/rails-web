@@ -119,6 +119,9 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   has("morphoLive", "a liquidator takes a 1.68% bonus in collateral");
   has("morphoLive", "Liquidates on a drop of");
   has("morphoNearLine", "can be liquidated. 4.8%");
+  // At hf 1.0004 the fall would read "0.0%": the slot stays empty, as the Explanation does.
+  assert.doesNotMatch(got.morphoAtLine.text, /0\.0%/);
+  has("morphoAtLine", "Liquidates on a drop of —");
 });
 
 const LTV_LINE = "Borrowing stands at";
@@ -264,6 +267,8 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerLive", "before liquidation. $1,485.00");
   // The debt is art × the Vat's rate, which holds the fee up to the ilk's last drip.
   has("makerLive", "plus the stability fee up to the last update of ETH-A's rate");
+  // A fall under 10% keeps one decimal: 1 − 1,485 ÷ 1,560 is 4.81%.
+  has("makerNearLine", "The price can fall 4.8% before liquidation.");
 });
 
 test("Maker: no debt drops the debt side, the glance and the debt's figures", () => {
