@@ -74,7 +74,8 @@ const leg = (amount, decimals) => {
 };
 
 /** The read around one event: `held` maps a token to what is supplied and owed
- *  of it, and whether its supply is on as collateral (`on`, null: not read). */
+ *  of it, whether its supply is on as collateral (`on`, null: not read), and
+ *  its decimals where they are not the token's (null: not read). */
 function stateOf(held, hf, txHash = "0xaa") {
   const wad = String(BigInt(Math.round(hf * 1e4)) * BigInt(10) ** BigInt(14));
   const side = {
@@ -93,12 +94,12 @@ function stateOf(held, hf, txHash = "0xaa") {
     txIndex: 0,
     blockTimestamp: 1_769_000_000,
     complete: true,
-    reserves: Object.entries(held).map(([symbol, { supplied = 0, owed = 0, on = true }]) => {
+    reserves: Object.entries(held).map(([symbol, { supplied = 0, owed = 0, on = true, decimals }]) => {
       const t = TOKENS[symbol];
       return {
         reserve: t.reserve,
         symbol,
-        decimals: t.decimals,
+        decimals: decimals === undefined ? t.decimals : decimals,
         supply: leg(supplied, t.decimals),
         debt: leg(owed, t.decimals),
         collateral: on == null ? null : { before: on, after: on },
@@ -195,6 +196,15 @@ test("where the collateral flags are not read, every supply counts", () => {
   const held = { WETH: { supplied: 10, owed: 3, on: null }, USDC: { owed: 14000, on: null } };
   assert.doesNotMatch(prose(held, 1.05), /fall/);
   assert.equal(fallOf(held, 1.15).value.none, "Collateral also borrowed");
+});
+
+test("a reserve of unknown decimals that is collateral and owed states no fall", () => {
+  const one = { WETH: { supplied: 10, owed: 8, decimals: null } };
+  assert.equal(fallOf(one, 1.05).value.none, "One asset on both sides");
+  assert.doesNotMatch(prose(one, 1.05), /fall/);
+  const basket = { WETH: { supplied: 5, owed: 2, decimals: null }, wstETH: { supplied: 5 }, USDC: { owed: 14000 } };
+  assert.equal(fallOf(basket, 1.15).value.none, "Collateral also borrowed");
+  assert.doesNotMatch(prose(basket, 1.15), /fall/);
 });
 
 test("the fall's change needs a fall at the previous event too", () => {

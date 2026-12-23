@@ -179,6 +179,10 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
     out.push(
       `- **Liquidation price:** none — collateral and debt are both ${buf.sameAsset.symbol}, so its price moves both sides alike; only interest moves the health factor`,
     );
+  } else if (buf.borrowedCollateral) {
+    out.push(
+      `- **Liquidation price:** none for the whole position — some of the collateral is also borrowed, so its price moves both sides`,
+    );
   } else if (buf.single) {
     let line = `- **Liquidation price:** ${usd(buf.single.liqPrice)} / ${buf.single.symbol} (current ${usd(buf.single.currentPrice)}`;
     if (buf.dropPct != null) line += ` — a ${num(buf.dropPct, 1)}% drop reaches liquidation`;

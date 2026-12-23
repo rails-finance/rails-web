@@ -10,6 +10,7 @@ import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import {
   baseToUsd,
   beforeAtBlockPrices,
+  big,
   findReserve,
   hfMoveParts,
   humanOf,
@@ -74,22 +75,23 @@ function indexGrowth(from: string, to: string): number | null {
 const atBlock = (s: AaveV3PositionState) => s.sources.balances === "chain-read-at-block";
 
 /** Whether more than dust of the collateral the transaction left was also
- *  owed, by the card's rule; every supply counts where the flags are unread. */
+ *  owed, by the card's rule; every supply counts where the flags are unread. A
+ *  reserve of unknown decimals has no dollars, so it counts as one unpriced. */
 export function collateralOwedAfter(s: AaveV3PositionState): boolean {
   const held = (side: "supply" | "debt") =>
-    s.reserves
-      .filter((r) => r.decimals != null)
-      .map((r) => ({
-        symbol: r.symbol ?? r.reserve.slice(0, 6),
-        address: r.reserve,
-        amount: Number(humanOf(r[side].after, r.decimals!)),
-      }));
+    s.reserves.map((r) => ({
+      symbol: r.symbol ?? r.reserve.slice(0, 6),
+      address: r.reserve,
+      amount: r.decimals == null ? Number(big(r[side].after)) : Number(humanOf(r[side].after, r.decimals)),
+    }));
   return collateralBorrowed(
     {
       supplies: held("supply"),
       borrows: held("debt"),
       priceByAddress: Object.fromEntries(
-        s.reserves.flatMap((r) => (r.priceBase == null ? [] : [[r.reserve.toLowerCase(), Number(r.priceBase)]])),
+        s.reserves.flatMap((r) =>
+          r.priceBase == null || r.decimals == null ? [] : [[r.reserve.toLowerCase(), Number(r.priceBase)]],
+        ),
       ),
     },
     new Set(s.reserves.filter((r) => r.collateral?.after === false).map((r) => r.reserve.toLowerCase())),

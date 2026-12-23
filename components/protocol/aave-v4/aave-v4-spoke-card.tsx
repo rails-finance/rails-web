@@ -242,7 +242,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     return {
       id: "liquidation",
       label: "Liquidation",
-      tip: "The health factor is above 1 by less than the card can show as a drop: the position is at the line where it can be liquidated.",
+      tip: "The health factor is at 1 or just above it; below 1 the position can be liquidated.",
       value: "At the liquidation line",
     };
   if (buf.sameAsset)
