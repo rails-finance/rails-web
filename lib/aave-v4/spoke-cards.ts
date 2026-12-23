@@ -1242,13 +1242,13 @@ export function liquidationBuffer(spoke: AaveSpokeCardInfo): LiquidationBuffer {
 }
 
 /** Whether more than dust of the collateral is also borrowed; any of it where
- *  a collateral's share is not known. */
+ *  a collateral has no price or its share is not known. */
 function collateralBorrowed(
-  collateral: { symbol: string; address?: string; usdShare?: number }[],
+  collateral: { symbol: string; address?: string; currentPrice: number; usdShare?: number }[],
   debts: { symbol: string; address?: string }[],
 ): boolean {
   const both = collateral.filter((a) => debts.some((d) => sameToken(a, d)));
-  if (both.length === 0 || collateral.some((a) => a.usdShare == null)) return both.length > 0;
+  if (both.length === 0 || collateral.some((a) => a.usdShare == null || !(a.currentPrice > 0))) return both.length > 0;
   const sum = (xs: typeof collateral) => xs.reduce((n, a) => n + a.usdShare!, 0);
   return sum(both) > sum(collateral) * (1 - SINGLE_COLLATERAL_SHARE);
 }
@@ -1279,12 +1279,13 @@ export function liquidationBufferFrom(
   if (healthFactor < 1) return { ...none, ...plain, dropPct: 0, liquidatable: true };
 
   const dropPct = (1 - 1 / healthFactor) * 100;
-  const collateral = assetLiqPrices.filter((a) => a.liqPrice != null && a.currentPrice > 0);
+  const backing = assetLiqPrices.filter((a) => a.liqPrice != null);
+  const collateral = backing.filter((a) => a.currentPrice > 0);
   const debts = (debtLegs ?? []).filter((d) => d.amount > 0);
   const atLine = healthFactor < AT_LINE_HF;
-  if (collateralBorrowed(collateral, debts)) {
-    const same = collateral.length === 1 && debts.length === 1;
-    return { ...none, atLine, sameAsset: same ? { symbol: collateral[0].symbol } : null, borrowedCollateral: true };
+  if (collateralBorrowed(backing, debts)) {
+    const same = backing.length === 1 && debts.length === 1;
+    return { ...none, atLine, sameAsset: same ? { symbol: backing[0].symbol } : null, borrowedCollateral: true };
   }
   let single: LiquidationBuffer["single"] = null;
   if (collateral.length === 1) {

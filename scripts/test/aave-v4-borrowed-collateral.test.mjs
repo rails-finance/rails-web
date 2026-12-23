@@ -169,7 +169,11 @@ test("one collateral owed beside another debt: no price, no drop, and the card s
   assert.match(card(c), /Liquidation collateral also borrowed/);
   assert.doesNotMatch(card(c), /Liquidation price|Liquidates on a drop/);
   assert.doesNotMatch(pane(c), /falls about|can fall/);
-  assert.doesNotMatch(markdown(c), /Liquidation price|Liquidation buffer/);
+  assert.match(
+    markdown(c),
+    /Liquidation price:\*\* none for the whole position — some of the collateral is also borrowed/,
+  );
+  assert.doesNotMatch(markdown(c), /Liquidation buffer|drop reaches/);
 });
 
 test("one token on both sides: only interest moves it", () => {
@@ -194,6 +198,21 @@ test("a basket states its drop unless more than dust of it is owed", () => {
   assert.ok(P.liquidationBuffer(dust).dropPct > 0, "0.03% of the collateral is owed");
 });
 
+test("a collateral with no price counts as owed where any collateral is", () => {
+  const at = (wbtc) =>
+    P.liquidationBufferFrom(
+      2,
+      100,
+      [
+        { symbol: "WETH", currentPrice: 2000, liqPrice: 1000, usdShare: 99.9 },
+        { symbol: "WBTC", currentPrice: wbtc, liqPrice: 0, usdShare: 0.1 },
+      ],
+      [{ symbol: "WBTC", amount: 0.001, price: wbtc }],
+    ).borrowedCollateral;
+  assert.equal(at(60000), false, "0.1% is dust");
+  assert.equal(at(0), true);
+});
+
 test("a token is matched by its address where both sides carry one, else by its symbol", () => {
   const legs = (a, d) =>
     P.liquidationBufferFrom(
@@ -212,8 +231,10 @@ test("under 1 and at the line, the words are the health factor's", () => {
   assert.match(card(under), /Liquidatable at this block/);
   const line = cardOf({ coll: { WETH: 10 }, debt: { WETH: 2, USDC: 11999 } });
   assert.match(card(line), /At the liquidation line/);
-  assert.match(pane(line), /added interest alone can take it below 1/);
-  assert.doesNotMatch(pane(line), /small fall/);
+  assert.match(pane(line), /a small move in the collateral's price or added interest can take it below 1/);
+  assert.doesNotMatch(pane(line), /small fall|interest alone/);
+  const same = cardOf({ coll: { WETH: 10 }, debt: { WETH: 7.999 } });
+  assert.match(pane(same), /added interest alone can take it below 1/);
 });
 
 test("the chart's level for a borrowed collateral brings the health factor to 1", () => {
