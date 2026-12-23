@@ -8,6 +8,7 @@
 
 import { Suspense } from "react";
 import { LiquityEventMapLoad } from "@/components/protocol/liquity/liquity-event-map-load";
+import { EVENT_MAPS_ON } from "@/lib/shared/position-maps";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import type { Metadata } from "next";
@@ -30,14 +31,15 @@ import { LIQUITY_V2_SP } from "@/lib/liquity-v2/sp-deployment";
 
 /** An event page's rail map (ui-jobs 947): the event's transaction, from
  *  its row, or from its key (`sp_op:<hash>_<log>`) where the rows read stop
- *  short of it, for the depositor; read after the page, under Suspense. */
+ *  short of it, for the depositor; read after the page, under Suspense, and
+ *  none while event maps are off (EVENT_MAPS_ON). */
 function eventMapOf(
   initial: Awaited<ReturnType<typeof loadLiquityV2Deposit>>,
   rawEventId: string | undefined,
   branch: string,
   depositor: string,
 ) {
-  if (!rawEventId) return null;
+  if (!EVENT_MAPS_ON || !rawEventId) return null;
   const id = decodeEventId(rawEventId);
   const row = initial && initial !== "missing" ? initial.rows.find((r) => r.event_key === id) : undefined;
   const tx = row?.tx_hash ?? id.match(/0x[0-9a-fA-F]{64}/)?.[0];

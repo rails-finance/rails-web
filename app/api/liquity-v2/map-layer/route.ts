@@ -18,7 +18,8 @@ const TROVE = /^(?:[0-9]{1,80}|0x[0-9a-fA-F]{1,64})$/;
 const FIXTURE = /^[a-z0-9-]{1,40}$/;
 
 export async function GET(request: NextRequest) {
-  if (!positionMapsShown()) return NextResponse.json({ error: "Not found", code: "not_found" }, { status: 404 });
+  if (!positionMapsShown("liquity-v2"))
+    return NextResponse.json({ error: "Not found", code: "not_found" }, { status: 404 });
   const params = request.nextUrl.searchParams;
   const owner = params.get("owner");
   const branch = params.get("branch");

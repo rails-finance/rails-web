@@ -110,7 +110,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // the default page stays the full one until Miles rules. It draws the
   // account's market on the map, streamed; where maps are held, `?view=first`
   // is ignored.
-  const maps = positionMapsShown();
+  const maps = positionMapsShown("aave-v3");
   const view = positionView(maps ? sp.view : undefined, false);
   const first = !view.detail;
   const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;

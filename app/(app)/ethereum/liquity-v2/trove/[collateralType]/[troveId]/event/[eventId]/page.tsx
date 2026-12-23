@@ -6,6 +6,7 @@ import { loadTroveHistory } from "@/lib/liquity/trove-page-data";
 import { eventPagePlace, troveChangedHands, troveHolder } from "@/lib/liquity/event-page";
 import { troveHolderAt } from "@/lib/liquity/trove-holder";
 import { LiquityEventMapLoad } from "@/components/protocol/liquity/liquity-event-map-load";
+import { EVENT_MAPS_ON } from "@/lib/shared/position-maps";
 import { liquityV2Explorer } from "@/lib/liquity/explorer";
 import type { OraclePricesData } from "@/types/api/oracle";
 import { FocusSourceGate } from "@/components/shared/aim-gate";
@@ -63,7 +64,8 @@ export default async function LiquityV2EventPage({ params }: Props) {
   const history = await loadTroveHistory(collateralType, troveId);
   if (history.missing) notFound();
   // Under the event, its transaction's rail map (ui-jobs 947), for the
-  // Trove's holder at the event; read after the page, under Suspense.
+  // Trove's holder at the event; read after the page, under Suspense, and
+  // neither drawn nor read while event maps are off (EVENT_MAPS_ON).
   const decoded = decodeEventId(eventId);
   const event = history.events?.find((e) => e.id === decoded) ?? null;
   const events = history.events ?? [];
@@ -71,7 +73,7 @@ export default async function LiquityV2EventPage({ params }: Props) {
     ? troveHolderAt(events, event, troveHolder(history.trove, troveChangedHands(events)).address)
     : null;
   const map =
-    event && holder ? (
+    EVENT_MAPS_ON && event && holder ? (
       <Suspense fallback={null}>
         <LiquityEventMapLoad address={holder} tx={event.txHash} branch={collateralType.toLowerCase()} />
       </Suspense>
