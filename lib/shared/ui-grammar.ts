@@ -533,6 +533,9 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
  *  every dropdown. */
 export const HEADER_BAND = {
   band: "fixed inset-x-0 top-0 z-30 md:left-14",
+  /** Where a docking strip pushes it off: sticky in a run of the page. */
+  run: "absolute z-30 pointer-events-none",
+  pushed: "sticky top-0 pointer-events-auto",
 } as const;
 
 export const FIRST_VIEW = {

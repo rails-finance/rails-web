@@ -3345,10 +3345,14 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    sticks at its place over it. */
 html[data-header-fixed] {
   --header-compact-h: var(--header-stuck-h);
-  scroll-padding-top: var(--header-compact-h);
+  scroll-padding-top: var(--header-stuck-h);
 }
+/* A strip that docks takes the header's place at the window's top. */
 html[data-header-fixed][data-pane-page] {
-  --header-compact-h: calc(var(--header-stuck-h) - var(--header-title-h, 0px));
+  --header-compact-h: 0px;
+}
+html[data-header-fixed][data-pane-docked] {
+  scroll-padding-top: 0;
 }
 /* The profile control and its menu stand over the band, inside that padding:
    with it, each focus they take would scroll the page. */
@@ -3357,67 +3361,44 @@ html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
 }
 /* The header and the docked strip on glass. The ground is a layer of its own
    behind the content, so a menu opened from either is not inside the filter,
-   and it stands only while the page passes under it. Under a docked strip one
-   layer, the strip's, covers both, so no seam shows where they meet. */
+   and it stands only while the page passes under it, or while a part of the
+   strip is open over the rows. */
 :root {
   --glass: color-mix(in srgb, var(--glass-color) var(--glass-opacity), transparent);
   --glass-ease: 0.24s cubic-bezier(0.28, 0.11, 0.32, 1);
 }
-@property --strip-ground {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
-}
 .header-glass::before,
-[data-pane-strip]::before {
+[data-strip-ground]::before {
   content: "";
-  z-index: -1;
-  border-bottom: 1px solid transparent;
-  pointer-events: none;
-}
-.header-glass::before {
   position: absolute;
   inset: 0;
+  z-index: -1;
+  border-bottom: 1px solid transparent;
   background-color: var(--header-stuck-bg);
+  pointer-events: none;
   transition:
     background-color var(--glass-ease),
     border-color var(--glass-ease);
 }
-:is([data-header-compact] .header-glass, .header-glass-on)::before {
+[data-strip-ground] {
+  position: relative;
+}
+[data-strip-ground]::before {
+  inset-inline: var(--strip-l, 0px) var(--strip-r, 0px);
+  background-color: transparent;
+}
+:is([data-header-compact] .header-glass, .header-glass-on)::before,
+:is([data-pane-docked] [data-pane-strip], [data-strip-open]) > [data-strip-ground]::before {
   background-color: var(--glass);
   border-color: var(--glass-edge);
   backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
 }
-[data-pane-docked] .header-glass::before {
-  visibility: hidden;
-}
-[data-pane-strip]::before {
-  position: fixed;
-  inset: 0 0 auto;
-  height: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
-  transition:
-    --strip-ground var(--glass-ease),
-    border-color var(--glass-ease);
-}
-[data-pane-docked] [data-pane-strip] {
+:is([data-pane-docked] [data-pane-strip], [data-strip-open]) {
   --pill-fade: var(--glass-color);
 }
-[data-pane-docked] [data-pane-strip]::before {
-  --strip-ground: var(--glass);
-  background-image: linear-gradient(
-    var(--glass) var(--header-compact-h, 0px),
-    var(--strip-ground) var(--header-compact-h, 0px)
-  );
-  border-color: var(--glass-edge);
-  backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
-}
 @media (min-width: 768px) {
-  [data-pane-strip] {
+  [data-strip-ground] {
     padding-bottom: 0.5rem;
-  }
-  /* Beside the rail, as the header's band stands. */
-  [data-pane-strip]::before {
-    left: 3.5rem;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -3433,7 +3414,7 @@ html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
 }
 @media (prefers-reduced-motion: reduce) {
   .header-glass::before,
-  [data-pane-strip]::before {
+  [data-strip-ground]::before {
     transition: none;
   }
 }
@@ -3442,9 +3423,26 @@ html[data-header-fixed] [data-profile-frame] {
   top: calc(-1 * var(--app-pull));
   z-index: 40;
 }
+/* Pushed off with the header: it sticks in the same run, and leaves as far
+   above the run's end as it stands above the header's foot. */
+html[data-header-fixed][data-pane-page] [data-profile-frame] {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--profile-run, 0px);
+  margin-inline: 0;
+  pointer-events: none;
+}
+html[data-header-fixed][data-pane-page] [data-profile-frame] > [data-profile-corner] {
+  --stuck-top: calc(var(--corner-top) - var(--app-pull));
+  position: sticky;
+  top: var(--stuck-top) !important;
+  width: max-content;
+  margin: var(--corner-top) 0.875rem calc(var(--header-stuck-h) - var(--stuck-top) - 38px) auto;
+  pointer-events: auto;
+}
 
 /* The position page beside its pane (components/shared/event-pane.tsx, a
-   prototype on Liquity V2). The strip docks under the fixed header and the
+   prototype on Liquity V2). The strip docks at the window's top and the
    pane under the strip, or below 768px at the foot of the screen as a sheet.
    A row of the list is its drawing, its word and its stamp, the same at every
    width; its head stands over the whole row, unseen, as the control and the
@@ -3452,8 +3450,19 @@ html[data-header-fixed] [data-profile-frame] {
 [data-pane-strip] {
   position: sticky;
   top: var(--header-compact-h, 0px);
-  /* Under the fixed header (30), whose menu opens down over it. */
+  /* Its height with no part open: an open part runs on over the rows. */
+  height: var(--pane-strip-h, auto);
   z-index: 29;
+}
+/* A part open in the strip scrolls inside the window, clear of the sheet. */
+[data-strip-part-scroll] {
+  max-height: calc(100dvh - var(--pane-strip-h, 9rem) - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+body:has([data-pane-sheet]) [data-strip-part-scroll] {
+  max-height: calc(100dvh - var(--pane-strip-h, 9rem) - var(--pane-peek) - 0.5rem);
 }
 [data-pane-slot="filters"] {
   padding-block: 0.5rem;

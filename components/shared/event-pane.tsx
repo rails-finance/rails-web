@@ -84,6 +84,8 @@ interface PaneState {
   total: number;
   /** What the Chart and the Flows tab have to draw (lib/shared/pane-tabs.ts). */
   parts: PaneParts;
+  /** A part of the strip is open in it: the filters, Display or the dates. */
+  stripOpen: boolean;
   /** Whether the pane's foot states the transaction (Display). */
   showTx: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -138,6 +140,7 @@ function createPane(still = false): EventPane {
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
     showTx: true,
+    stripOpen: false,
     slots: {},
   };
   const subs = new Set<() => void>();
@@ -209,22 +212,35 @@ export function EventPaneRoot({ children, still = false }: { children: ReactNode
   return <PaneContext.Provider value={on ? pane : null}>{children}</PaneContext.Provider>;
 }
 
-/** The Events strip's seat: it docks under the fixed header, and states its
- *  height for the pane under it. */
+/** The Events strip's seat: it docks at the window's top, and states its
+ *  height for the pane under it. A part that opens in it (`stripOpen`,
+ *  strip-part.tsx) makes the strip's ground taller over the rows and is no part
+ *  of that height, so nothing on the page moves. */
 export function PaneStrip({ children }: { children: ReactNode }) {
   const pane = useEventPane();
   const ref = useRef<HTMLDivElement>(null);
   const docks = pane != null && !pane.still;
+  const open = useEventPaneState((s) => s.stripOpen);
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el = ref.current?.firstElementChild as HTMLElement | null | undefined;
     if (!docks || !el) return;
     const root = document.documentElement;
-    const ro = new ResizeObserver(() => root.style.setProperty("--pane-strip-h", `${el.offsetHeight}px`));
+    const measure = () => {
+      const part = el.querySelector<HTMLElement>("[data-strip-part]")?.offsetHeight ?? 0;
+      root.style.setProperty("--pane-strip-h", `${el.offsetHeight - part}px`);
+      // Its ground runs from edge to edge of the window, under the rail.
+      const { left, right } = el.getBoundingClientRect();
+      el.style.setProperty("--strip-l", `${-left}px`);
+      el.style.setProperty("--strip-r", `${right - root.clientWidth}px`);
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    // The header leaves the strip its heading's line (header-band.tsx).
+    window.addEventListener("resize", measure);
+    // The heading takes no band here (header-band.tsx).
     root.dataset.panePage = "";
     return () => {
       ro.disconnect();
+      window.removeEventListener("resize", measure);
       delete root.dataset.panePage;
       root.style.removeProperty("--pane-strip-h");
     };
@@ -233,9 +249,14 @@ export function PaneStrip({ children }: { children: ReactNode }) {
     <>
       {/* Where the strip stands before it docks (pane-scroll.tsx). */}
       {docks && <div data-pane-dock="" />}
-      <div ref={ref} {...(docks ? { "data-pane-strip": "", "data-anatomy": "Z2" } : {})}>
-        {pane && <Slot name="filters" pane={pane} />}
-        {children}
+      <div
+        ref={ref}
+        {...(docks ? { "data-pane-strip": "", "data-anatomy": "Z2", "data-strip-open": open ? "" : undefined } : {})}
+      >
+        <div {...(docks ? { "data-strip-ground": "" } : {})}>
+          {pane && <Slot name="filters" pane={pane} />}
+          {children}
+        </div>
       </div>
     </>
   );

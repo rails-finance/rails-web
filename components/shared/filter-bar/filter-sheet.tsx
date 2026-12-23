@@ -102,6 +102,12 @@ export interface FilterSheetProps<F> {
   /** Told when the panel in the page opens and closes, so the toolbar can
    *  set its other controls back while the filters hold the focus. */
   onPanelOpenChange?: (open: boolean) => void;
+  /** The slot is a part of a docked strip (strip-part.tsx): the filters open in
+   *  it at every width, on the strip's ground. */
+  inStrip?: boolean;
+  /** Another part of the strip has opened: the filters close, and leave the
+   *  focus where it is. */
+  yields?: boolean;
 }
 
 /** The `history.state` key the sheet's entries carry: "list" or "view". */
@@ -186,11 +192,13 @@ export function FilterSheet<F>({
   nounFor,
   slot,
   onPanelOpenChange,
+  inStrip = false,
+  yields = false,
 }: FilterSheetProps<F>) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const phone = usePhone();
-  const inline = slot != null && phone === false;
+  const inline = slot != null && (inStrip || phone === false);
   // The open sheet's close, so a second press on the button leaves through
   // the sheet's history entries.
   const requestClose = useRef<(() => void) | null>(null);
@@ -201,6 +209,9 @@ export function FilterSheet<F>({
   useLayoutEffect(() => {
     if (open && openedInline.current !== inline) requestClose.current?.();
   }, [open, inline]);
+  useLayoutEffect(() => {
+    if (yields) setOpen(false);
+  }, [yields]);
   const panelOpen = open && inline;
   const onPanelOpenChangeRef = useRef(onPanelOpenChange);
   onPanelOpenChangeRef.current = onPanelOpenChange;
@@ -286,6 +297,7 @@ export function FilterSheet<F>({
           countFor={countFor}
           nounFor={nounFor}
           inline={openedInline.current}
+          inStrip={inStrip}
           slot={slot}
           regionId={regionId}
           buttonRef={buttonRef}
@@ -309,6 +321,7 @@ function Sheet<F>({
   countFor,
   nounFor,
   inline,
+  inStrip,
   slot,
   regionId,
   buttonRef,
@@ -317,6 +330,7 @@ function Sheet<F>({
 }: {
   /** Opened as the panel in the page; fixed for the sheet's life. */
   inline: boolean;
+  inStrip: boolean;
   slot?: HTMLElement | null;
   regionId: string;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
@@ -714,11 +728,19 @@ function Sheet<F>({
         id={regionId}
         role="region"
         aria-labelledby="filter-sheet-title"
-        className="mt-3 rounded-2xl bg-raised p-6 text-foreground dark:bg-rb-900 [&_.overlay-search]:bg-raised! dark:[&_.overlay-search]:bg-rb-900!"
+        className={
+          inStrip
+            ? "pt-1 pb-4 text-foreground"
+            : "mt-3 rounded-2xl bg-raised p-6 text-foreground dark:bg-rb-900 [&_.overlay-search]:bg-raised! dark:[&_.overlay-search]:bg-rb-900!"
+        }
         data-filter-sheet="inline"
         data-anatomy="N1.8"
       >
-        <h2 id="filter-sheet-title" className="pb-4 text-base font-semibold" data-anatomy="N1.8.2">
+        <h2
+          id="filter-sheet-title"
+          className={inStrip ? "sr-only" : "pb-4 text-base font-semibold"}
+          data-anatomy="N1.8.2"
+        >
           Filters
         </h2>
         <div className={`grid gap-y-4 ${columns} lg:divide-x lg:divide-rb-200 dark:lg:divide-rb-800`}>
@@ -768,7 +790,14 @@ function Sheet<F>({
                 <ul className={LAST_ROW_OPEN}>{sectionB.map(dimRow)}</ul>
               </>
             )}
-            <div className="mt-auto flex items-center justify-end gap-4 pt-6" data-anatomy="N1.8.8">
+            <div
+              className={`mt-auto flex items-center justify-end gap-4 ${
+                inStrip
+                  ? "pt-4 max-lg:sticky max-lg:z-10 max-lg:bottom-0 max-lg:-mb-4 max-lg:bg-(--glass-color) max-lg:py-3"
+                  : "pt-6"
+              }`}
+              data-anatomy="N1.8.8"
+            >
               {anyActive && (
                 <button
                   type="button"

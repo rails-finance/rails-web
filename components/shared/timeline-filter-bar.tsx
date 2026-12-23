@@ -136,7 +136,13 @@ export function TimelineFilterSheet({
   countFor,
   slot,
   onPanelOpenChange,
+  inStrip,
+  yields,
 }: {
+  /** The slot is a part of the docked strip, and another part has opened
+   *  (FilterSheet). */
+  inStrip?: boolean;
+  yields?: boolean;
   onPanelOpenChange?: (open: boolean) => void;
   model: TimelineFilterModel;
   count?: { total: number; noun: string };
@@ -154,6 +160,8 @@ export function TimelineFilterSheet({
       countFor={countFor}
       slot={slot}
       onPanelOpenChange={onPanelOpenChange}
+      inStrip={inStrip}
+      yields={yields}
     />
   );
 }

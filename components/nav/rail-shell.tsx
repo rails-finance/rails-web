@@ -61,7 +61,7 @@ export function RailShell({
             >
               <div
                 className="absolute right-3.5 z-10 hidden items-center gap-2 md:flex"
-                style={{ top: PROFILE_CORNER.top }}
+                style={{ top: PROFILE_CORNER.top, "--corner-top": `${PROFILE_CORNER.top}px` } as CSSProperties}
                 data-profile-corner=""
               >
                 <ProfileMenu />

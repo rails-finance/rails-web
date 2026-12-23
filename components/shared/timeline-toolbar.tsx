@@ -18,7 +18,8 @@
 
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { useEventPane } from "@/components/shared/event-pane";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { StripPart } from "@/components/shared/strip-part";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -320,7 +321,14 @@ const PLACE_TX_ITEM: TimelineDisplayItem = { key: "showTxHash", label: "Transact
 /** The shared display "eye" menu — one FilterDropdown: the row's stamp, then a
  *  chosen subset of the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
  *  copies; callers pass only the flags that have a render path on their cards. */
-export function TimelineDisplayMenu({ items: given }: { items: TimelineDisplayItem[] }) {
+export function TimelineDisplayMenu({
+  items: given,
+  strip,
+}: {
+  items: TimelineDisplayItem[];
+  /** Beside a pane, where the options open (FilterDropdown `strip`). */
+  strip?: ComponentProps<typeof FilterDropdown>["strip"];
+}) {
   const display = useTimelineDisplay();
   // Beside a pane the strip's line states the row's number, date and hash
   // (lifetime-flows-combined.tsx), and the pane's tab is the one shown.
@@ -348,6 +356,7 @@ export function TimelineDisplayMenu({ items: given }: { items: TimelineDisplayIt
       triggerTitle={pane ? "Choose what the timeline shows" : "Choose what each timeline row shows"}
       align="right"
       variant="pill"
+      strip={strip}
       triggerIcon={<DisplaySettingsIcon size={16} />}
       onToggle={(key) => {
         const chosen = ROW_STAMP_OPTIONS.find((o) => o.key === key);
@@ -369,7 +378,8 @@ export interface TimelineToolbarProps {
   /** Optional left-side eyebrow (e.g. "replayed from chain"). */
   leading?: React.ReactNode;
   /** One line for a docked bar (event-pane.tsx): the display controls close
-   *  the pill row, and the filters open over what stands under it. */
+   *  the pill row, and the filters, Display and the dates open as a part of
+   *  the bar, one at a time (strip-part.tsx). */
   oneRow?: boolean;
   /** A control beside Display, before it (the "Sync to chart" button). */
   beforeDisplay?: React.ReactNode;
@@ -613,7 +623,7 @@ export function TimelineToolbar({
   const monthLabel = (idx: number) => `${MONTH_SHORT[idx % 12]} ${Math.floor(idx / 12)}`;
   // On a phone the panel is a live sheet rather than a dropdown — the same
   // register as the filter menus beside it.
-  const isPhone = useMediaQuery(PHONE_QUERY);
+  const isPhone = useMediaQuery(PHONE_QUERY) && !oneRow;
   // A direct filter that IS one calendar month reads as that month — "Jul
   // 2023" — the same as a segment read does, since the reader picked the same
   // kind of thing either path (`dateRangeLabel`).
@@ -640,6 +650,8 @@ export function TimelineToolbar({
   const [sheetSlot, setSheetSlot] = useState<HTMLDivElement | null>(null);
   // While that panel is open the row's other controls stand back (ui-jobs 801).
   const [panelOpen, setPanelOpen] = useState(false);
+  const [displaySlot, setDisplaySlot] = useState<HTMLDivElement | null>(null);
+  const [displayOpen, setDisplayOpen] = useState(false);
 
   // The axes as the listings' pills (ui-jobs 735); see timeline-filter-bar.tsx.
   const model = timelineFilterModel(tl);
@@ -750,7 +762,23 @@ export function TimelineToolbar({
       {/* The 30-day projection's switch (ui-jobs 733): outside Clear all and
           the URL, so it sits with the display controls. */}
       {projection}
-      {displayItems.length > 0 && <TimelineDisplayMenu items={displayItems} />}
+      {displayItems.length > 0 && (
+        <TimelineDisplayMenu
+          items={displayItems}
+          strip={
+            oneRow
+              ? {
+                  slot: displaySlot,
+                  open: displayOpen,
+                  onOpenChange: (o) => {
+                    setDisplayOpen(o);
+                    if (o && tl.heatmapOpen) tl.toggleHeatmap();
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 
@@ -793,8 +821,11 @@ export function TimelineToolbar({
                 count={draftBase}
                 countFor={countFor}
                 slot={sheetSlot}
+                inStrip={oneRow}
+                yields={displayOpen}
                 onPanelOpenChange={(o) => {
                   setPanelOpen(o);
+                  if (o) setDisplayOpen(false);
                   // One editor at a time: the Date navigator closes.
                   if (o && tl.heatmapOpen) tl.toggleHeatmap();
                 }}
@@ -875,16 +906,19 @@ export function TimelineToolbar({
             <span className="min-w-0 sm:ml-auto">{countNode}</span>
           </div>
           {oneRow && displayControls}
-          <div
-            ref={setSheetSlot}
-            className={
-              oneRow
-                ? "absolute inset-x-0 top-full z-40 max-h-[calc(100vh-var(--header-compact-h,0px)-4rem)] overflow-y-auto rounded-xl bg-background shadow-lg empty:hidden"
-                : "basis-full empty:hidden"
-            }
-            data-filter-sheet-slot=""
-          />
+          {!oneRow && <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />}
         </div>
+      )}
+      {oneRow && !still && (
+        <StripPart open={panelOpen ? "filters" : displayOpen ? "display" : dropdownOpen ? "dates" : null}>
+          <div ref={setSheetSlot} data-filter-sheet-slot="" />
+          <div ref={setDisplaySlot} />
+          {tl.datesAxis && dropdownOpen && (
+            <div data-nav-dropdown="" data-anatomy="L1.8" className="pt-1 pb-4">
+              <TimelineNavigatorPanel tl={tl} reach={monthReach} loadOlder={loadOlder} />
+            </div>
+          )}
+        </StripPart>
       )}
 
       {/* THE NAVIGATOR PANEL — a dropdown, not a section. Absolutely
@@ -893,7 +927,8 @@ export function TimelineToolbar({
           hangs from: the month matrix is a twelve-column grid and a
           button-width popover would make each month four pixels wide.
           z-40 clears the spine's z-20. */}
-      {tl.datesAxis &&
+      {!oneRow &&
+        tl.datesAxis &&
         tl.heatmapOpen &&
         (isPhone ? (
           <MobileSheet
