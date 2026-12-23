@@ -73,16 +73,13 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     const s = src(p);
     // The Lido event route hands its fixture name to LidoEventPage, which mounts the context.
     if (/<LidoEventPage\b/.test(s)) continue;
-<<<<<<< HEAD
     // Aave V3's event page draws the position's page, which mounts the context.
     if (/import AaveV3PositionPage from "\.\.\/\.\.\/page"/.test(s)) {
       assert.match(src("app/(app)/ethereum/aave-v3/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
       continue;
     }
-=======
     // SparkLend's event route draws the account's page, which mounts the context.
     if (/return SparkPositionPage\(/.test(s)) continue;
->>>>>>> origin/preview
     assert.match(s, /<PageFixtureProvider value=\{/, p);
   }
   assert.match(src("app/(app)/ethereum/lido-lend/layout.tsx"), /<PageFixtureProvider value=\{lidoLendFixtures\(\)/);
