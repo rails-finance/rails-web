@@ -1,7 +1,7 @@
 "use client";
 
-// The notice's statement of what other Troves' liquidations added to an open
-// Trove since its last event: in the live figures, and in no event yet.
+// The notice's statement of what other Troves' liquidations have added to an
+// open Trove: in the live figures, and in no event yet.
 
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
@@ -23,7 +23,10 @@ const gainProv = (side: "Collateral" | "Debt", read: Side["read"]): Provenance =
 
 /** Nothing where nothing waits. */
 export function redistributionWaiting(coll: Side, debt: Side): ReactNode[] {
-  if (!(coll.amount > 1e-6 || debt.amount > 0.01)) return [];
+  const hasColl = coll.amount > 1e-6;
+  const hasDebt = debt.amount > 0.01;
+  if (!hasColl && !hasDebt) return [];
+  const both = hasColl && hasDebt;
   const figure = (side: "Collateral" | "Debt", s: Side) => (
     <Prov info={gainProv(side, s.read)}>
       <H>
@@ -33,9 +36,11 @@ export function redistributionWaiting(coll: Side, debt: Side): ReactNode[] {
   );
   return [
     <span key="redistribution">
-      {figure("Collateral", coll)} of collateral and {figure("Debt", debt)} of debt reached this Trove from other
-      Troves&rsquo; liquidations since its last event. The figures above include them; the contract records them at the
-      Trove&rsquo;s next change.
+      {hasColl && <>{figure("Collateral", coll)} of collateral</>}
+      {both && " and "}
+      {hasDebt && <>{figure("Debt", debt)} of debt</>} from other Troves&rsquo; liquidations {both ? "have" : "has"}{" "}
+      reached this Trove. The figures above include {both ? "them" : "it"}; the contract records {both ? "them" : "it"}{" "}
+      at the Trove&rsquo;s next change.
     </span>,
   ];
 }
