@@ -93,6 +93,12 @@ const MOVED = {
     fixture:
       "/ethereum/lido-lend/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29-0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1?fixture=sample",
   },
+  "ethereum/llamalend/[controller]/[user]": {
+    file: "components/protocol/llamalend/position-page.tsx",
+    component: "LlamalendPositionPage",
+    fixture:
+      "/ethereum/llamalend/0x5a7e00000000000000000000000000000000c0de/0x2222222222222222222222222222222222222222?fixture=sample",
+  },
   "ethereum/spark/[wallet]": {
     file: "components/protocol/spark/position-page.tsx",
     component: "SparkPositionPage",
@@ -122,7 +128,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
-  "ethereum/llamalend/[controller]/[user]",
   "ethereum/maple/[wallet]",
   "ethereum/moonwell/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",

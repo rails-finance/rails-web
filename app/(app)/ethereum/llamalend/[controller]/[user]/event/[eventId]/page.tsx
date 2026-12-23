@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { normalizeAddressParam } from "@/lib/llamalend/asset-catalog";
 import { loadLlamalendPositionTail } from "@/lib/llamalend/position-page-data";
+import { llamalendPageFixturePath } from "@/lib/llamalend/position-page-fixture";
 import { llamalendEventHeading, llamalendEventPageDescription } from "@/lib/llamalend/explorer";
 import { llamalendLoanMarks } from "@/lib/llamalend/event-figures";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
@@ -9,6 +10,8 @@ import LlamalendPositionPage from "../../page";
 
 interface Props {
   params: Promise<{ controller: string; user: string; eventId: string }>;
+  /** The parent position page reads `?fixture=` off this. */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Restated (not re-exported — see twitter-image.tsx's own header on why Next
@@ -21,12 +24,15 @@ export const dynamic = "force-dynamic";
 // `loadLlamalendPositionTail` is the same `cache()`-wrapped read the parent
 // page and its own opengraph-image already call, so finding the event here
 // costs no second backend round trip within one request.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { controller: rawController, user: rawUser, eventId } = await params;
   const decoded = decodeEventId(eventId);
   const controller = normalizeAddressParam(rawController ?? "");
   const user = normalizeAddressParam(rawUser ?? "");
-  const tail = controller && user ? await loadLlamalendPositionTail(controller, user) : null;
+  // A fixture page reads nothing live, for its title either.
+  const { fixture } = await searchParams;
+  const file = llamalendPageFixturePath(Array.isArray(fixture) ? fixture[0] : fixture, process.env, process.cwd());
+  const tail = controller && user && !file ? await loadLlamalendPositionTail(controller, user) : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   // Which row opens or closes a loan, read over the whole history only, as the
   // page reads it: the title is the Explanation's first sentence.
@@ -48,6 +54,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // server half, same params; its client half (`LlamalendPositionView`) reads
 // `eventId` from the route and draws the sub-nav and the event's card in page
 // mode with the shared column (`ChainTruthTimeline`'s `eventPage`).
-export default async function LlamalendEventPage({ params }: Props) {
-  return LlamalendPositionPage({ params });
+export default async function LlamalendEventPage(props: Props) {
+  return LlamalendPositionPage(props);
 }
