@@ -55,9 +55,9 @@ export function useLiquityForkFlows(p: LiquityForkFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
   events: LiquityFlowEvent[];
-  /** The Trove's whole history as events, null until it is read: the
+  /** `events` once the whole history is held, null until then: the
    *  overview's history and lifetime figures read it. */
-  history: BaseActivityEvent[] | null;
+  flowEvents: LiquityFlowEvent[] | null;
   focus: FlowFocusValue;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
@@ -137,7 +137,7 @@ export function useLiquityForkFlows(p: LiquityForkFlowsInput): {
     timeline,
     read: now == null ? "reading" : p.wholeEvents != null ? "done" : fetched.read,
     events,
-    history: source,
+    flowEvents: source ? events : null,
     focus,
   };
 }

@@ -46,6 +46,7 @@ export function SparkFirstView({ chain, priceAssets, menu, ...card }: SparkFirst
       chain={read}
       figures={FIGURES}
       lives={card.lives ?? null}
+      liquidated={card.v.status === "liquidated"}
       priceAssets={priceAssets}
       menu={menu}
     />

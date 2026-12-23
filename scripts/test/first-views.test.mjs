@@ -1,4 +1,4 @@
-// The position overviews built from each family's card (1124): the card's
+// The position overviews built from each family's card: the card's
 // amounts lead, its figures follow in a fixed order with "—" where unread, a
 // position with no debt drops the debt's parts, and a closed one shows its
 // outcome, peaks and lifetime figures. The states are drawn in
@@ -78,4 +78,8 @@ test("Morpho: a closed position's outcome, peaks, summary and time open", () => 
   has("morphoClosed", "Open for");
   has("morphoClosed", "45 days");
   assert.doesNotMatch(got.morphoClosed.html, /data-first-view-eyeball/);
+});
+
+test("SparkLend's lives: a row that leaves an empty account empty starts none and moves no end", () => {
+  assert.deepEqual(got.sparkTrailing, [{ from: 1_769_000_000 - 86400 * 30, to: 1_769_000_000 }]);
 });
