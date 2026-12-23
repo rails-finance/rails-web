@@ -97,7 +97,6 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
                 }
               : null,
           figures: FIGURES,
-          lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, "Compound"),
           borrowedAtPeak: v.peakBorrows.length > 0,

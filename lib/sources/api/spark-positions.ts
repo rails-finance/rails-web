@@ -113,6 +113,8 @@ export interface RawSparkWalletRow {
   txCount: number;
   liquidationCount: number;
   lastLiquidationAt: number | null;
+  /** Absent on an older server. */
+  status?: string;
   /** Coverage flag from the spark_position_chain LEFT JOIN — true-stale when
    *  the snapshot doesn't cover the wallet. */
   chainHfStale?: boolean;
@@ -130,9 +132,12 @@ function bigintOf(raw: string | null): bigint {
   }
 }
 
-function statusOf(hasOpen: boolean, liquidationCount: number): SparkPositionStatus {
+/** Open where a reserve is held, else the served word: Liquidated where the latest life holds a
+ *  liquidation; an older server leaves it out, and any liquidation counts. */
+function statusOf(row: Pick<RawSparkWalletRow, "status" | "liquidationCount">, hasOpen: boolean): SparkPositionStatus {
   if (hasOpen) return "open";
-  return liquidationCount > 0 ? "liquidated" : "closed";
+  if (row.status === "closed" || row.status === "liquidated") return row.status;
+  return row.liquidationCount > 0 ? "liquidated" : "closed";
 }
 
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
@@ -282,7 +287,7 @@ export async function buildSparkPositionRows(raw: RawSparkWalletRow[]): Promise<
     const hasOpen = supplies.length > 0 || borrows.length > 0;
     return {
       wallet: w.wallet,
-      status: statusOf(hasOpen, w.liquidationCount),
+      status: statusOf(w, hasOpen),
       supplies: supplies.map(strip),
       borrows: borrows.map(strip),
       peakSupplies: peakSupplies.map(strip),
