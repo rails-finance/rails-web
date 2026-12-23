@@ -6,11 +6,13 @@
 // liquidation, the ETH it left in the CollSurplusPool with its claim status
 // (/api/chain/liquity-family/coll-surplus). A mined transaction never changes,
 // so each answer is kept per page load and shared by the card's grid, its
-// explanation and its header. A fixture page is handed its answers
+// explanation and its header. A read the timeline served on its row is kept the
+// same way (`keepServedReads`), and only the others are asked for. A fixture page is handed its answers
 // (`seedLiquityV1Reads`) and asks the routes for none.
 
 import { useEffect, useState } from "react";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
+import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { CollSurplusRead, CollSurplusClaim } from "@/lib/sources/chain/liquity-coll-surplus";
 
 export type { LiquityV1EventRead };
@@ -63,7 +65,23 @@ const isEventRead = (d: unknown): d is LiquityV1EventRead =>
   d != null && typeof d === "object" && "blockNumber" in d && "lusdMintedToOwner" in d;
 
 const eventReadUrl = (txHash?: string | null, wallet?: string | null): string | null =>
-  txHash && wallet ? `/api/chain/liquity-v1/event?tx=${txHash}&wallet=${wallet.toLowerCase()}` : null;
+  txHash && wallet ? `/api/chain/liquity-v1/event?tx=${txHash.toLowerCase()}&wallet=${wallet.toLowerCase()}` : null;
+
+/** One transaction's event read: the page's own copy, else the route's answer;
+ *  null where it failed. */
+export const loadLiquityV1EventRead = (txHash: string, wallet: string): Promise<LiquityV1EventRead | null> =>
+  load(eventReadUrl(txHash, wallet) as string, isEventRead);
+
+/** Keeps the reads a timeline served on its rows, in the browser alone: the
+ *  server keeps one cache for every page. A read already held stays. */
+export function keepServedReads(wallet: string, events: readonly BaseActivityEvent[]): void {
+  if (typeof window === "undefined") return;
+  for (const e of events) {
+    const read = isLiquityV1Event(e) ? e.context.data.eventRead : undefined;
+    const url = eventReadUrl(e.txHash, wallet);
+    if (url && isEventRead(read) && !cache.has(url)) cache.set(url, Promise.resolve(read));
+  }
+}
 
 /** The receipt read for one event with its loading state: null while loading
  *  or when it failed, and `pending` tells the two apart. */
@@ -87,7 +105,7 @@ export function useLiquityV1EventReads(
     if (!key || !wallet) return;
     let live = true;
     const txs = key.split(",");
-    Promise.all(txs.map((tx) => load(eventReadUrl(tx, wallet) as string, isEventRead))).then((reads) => {
+    Promise.all(txs.map((tx) => loadLiquityV1EventRead(tx, wallet))).then((reads) => {
       if (!live) return;
       const m = new Map<string, LiquityV1EventRead>();
       reads.forEach((r, i) => {
@@ -180,7 +198,7 @@ export function useLiquityV1FlowReads(
     const worker = async () => {
       while (live && next < txs.length) {
         const tx = txs[next++];
-        const r = await load(eventReadUrl(tx, wallet) as string, isEventRead);
+        const r = await loadLiquityV1EventRead(tx, wallet);
         if (r) m.set(tx, r);
       }
     };
