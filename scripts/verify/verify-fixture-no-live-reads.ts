@@ -46,6 +46,7 @@ import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
+import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
 import { eventRowId } from "../../lib/lido/history";
 import { lidoEventHref } from "../../lib/lido/explorer";
@@ -169,6 +170,9 @@ const pages: FixturePage[] = [
   ),
   ...[...MORPHO_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("morpho", "morpho-position-page", n, "/ethereum/morpho", "positionId"),
+  ),
+  ...[...SPARK_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("spark", "spark-position-page", n, "/ethereum/spark", "wallet"),
   ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The rail map shape page: every shape, then each opened.

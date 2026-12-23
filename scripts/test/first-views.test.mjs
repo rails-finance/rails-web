@@ -45,12 +45,38 @@ test("SparkLend: before the Pool read the threshold mark waits and the rows read
   has("sparkReading", "Room to borrow — Liquidates at —");
 });
 
+test("SparkLend: the health factor says it was not read only once the Pool read has failed", () => {
+  lacks("sparkReading", "not read");
+  assert.doesNotMatch(got.sparkUnread.html, /animate-pulse|data-card-pending/);
+  has("sparkUnread", "not read, reload to try again");
+  has("sparkUnread", "Room to borrow — Liquidates at —");
+});
+
+test("SparkLend: several supplies that back no borrowing open to their assets", () => {
+  const note = got.sparkApartSeveral.html.split("Supplied, not collateral").slice(1).join("");
+  assert.match(note, /USDC/);
+  assert.match(note, /DAI/);
+  assert.match(note, /<button[^>]*aria-expanded="false"/);
+});
+
+test("SparkLend: a closed account whose balances moved away says so", () => {
+  has("sparkTransferred", "Its last supplied balance moved to another account as an spToken transfer.");
+  lacks("sparkClosed", "spToken transfer");
+});
+
+test("SparkLend: a closed account's peak labels say what a peak is", () => {
+  const several = /Peaks of different reserves need not coincide/g;
+  assert.equal(got.sparkPeaks.html.match(several)?.length, 1, "the side with two assets alone");
+  has("sparkPeaks", "The largest balance it reached at any event, interest to then included.");
+});
+
 test("SparkLend: no debt drops the debt side, the glance and the debt's figures", () => {
   assert.doesNotMatch(got.sparkNoDebt.html, /data-first-view-headline="debt"/);
   assert.doesNotMatch(got.sparkNoDebt.html, /data-first-view-eyeball/);
   lacks("sparkNoDebt", "Health factor");
   lacks("sparkNoDebt", "Liquidates at");
-  has("sparkNoDebt", "Room to borrow");
+  lacks("sparkNoDebt", "Room to borrow");
+  lacks("sparkSuppliedOnly", "Room to borrow");
 });
 
 test("SparkLend: a closed account's outcome, peaks, summary and time open", () => {
@@ -157,6 +183,25 @@ test("Morpho: a closed position's outcome, peaks, summary and time open", () => 
   has("morphoClosed", "45 days");
   has("morphoClosed", "The most it held was 25.00 wstETH and the most it owed was 21.00 WETH");
   assert.doesNotMatch(got.morphoClosed.html, /data-first-view-eyeball/);
+});
+
+test("SparkLend: what backs no borrowing stands under the summary, or leads alone", () => {
+  assert.match(got.sparkApart.html, /data-first-view-note=""[\s\S]*data-spark-not-collateral=""/);
+  has("sparkApart", "Supplied, not collateral");
+  // One reserve backs the debt: its price is what falls to the line.
+  has("sparkApart", "Liquidates at");
+  has("sparkApart", "$1.46K");
+  assert.doesNotMatch(got.sparkSuppliedOnly.html, /data-first-view-note/);
+  has("sparkSuppliedOnly", "which backs no borrowing.");
+  lacks("sparkSuppliedOnly", "Supplied, not collateral");
+});
+
+test("SparkLend: the card names the account, so the heading and its menu are drawn", () => {
+  assert.deepEqual(got.sparkHeading, ["Ethereum"]);
+});
+
+test("SparkLend: a closed account with grouped rows reads its first event to its last", () => {
+  has("sparkClosedUnread", "First to last event");
 });
 
 test("SparkLend's lives: a row that leaves an empty account empty starts none and moves no end", () => {
