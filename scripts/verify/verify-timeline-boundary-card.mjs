@@ -177,7 +177,7 @@
 //   ONLY=rewind               the rewind run alone (below)
 //
 // ── THE REWIND RUN (ui-jobs 305) ───────────────────────────────────────────
-//   On an open Ebisu Trove, the cut the Lifetime flows chart puts on
+//   On an open Basedollar Trove, the cut the Lifetime flows chart puts on
 //   the timeline through the toolbar's sync button beside Display
 //   (`[data-flow-sync]`; locked, `[data-flow-follow="on"]`, stored as
 //   `followChart` in timeline-display-v3):
@@ -1168,7 +1168,12 @@ const selected = FIXTURES.filter((f) => !ONLY || ONLY.has(f.id));
 const paused = selected.filter((f) => !onShownChain(f));
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.id).join(", ")})`));
-const runsRewind = !ONLY || ONLY.has("rewind");
+/** An open Trove on a page with "Sync to chart", which no page with a pane draws. */
+const REWIND_PATH =
+  "/base/basedollar/cbeth/68469010491365517650601323854262902343759121653681014133081846278487342428277";
+const asksRewind = !ONLY || ONLY.has("rewind");
+const runsRewind = asksRewind && shownRoute(REWIND_PATH);
+if (asksRewind && !runsRewind) console.log(pausedReason("skipped the rewind run"));
 if (selected.length === paused.length && !runsRewind) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
   process.exit(2);
@@ -1773,8 +1778,6 @@ for (const f of FIXTURES) {
 }
 
 // ── The rewind run (ui-jobs 305) ───────────────────────────────────────────
-const REWIND_PATH =
-  "/ethereum/ebisu/stcusd/6774201543947923016744174294482881587816035374101342731108014726689376691497";
 /** The rewind's state as the page draws it. */
 const rewindRead = (page) =>
   page.evaluate(() => {
@@ -1807,7 +1810,7 @@ const dayOfWord = (w) => {
     Date.UTC(2000 + Number(m[3]), "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[2]) / 3, Number(m[1])) / 86_400_000
   );
 };
-for (const follow of ONLY && !ONLY.has("rewind") ? [] : [false, true]) {
+for (const follow of runsRewind ? [false, true] : []) {
   const mode = follow ? "on" : "off";
   const rctx = await browser.newContext({
     extraHTTPHeaders: bypassHeaders(),
