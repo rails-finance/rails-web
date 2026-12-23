@@ -179,10 +179,13 @@ const morphoLive = {
   healthy: true,
   utilization: 0.9,
   borrowApr: 0.04,
+  supplyApr: 0.036,
+  fee: 0,
+  lif: 1.0168,
   chainStale: false,
 };
-const morpho = (v, live, span = null) =>
-  draw(h(MorphoFirstView, { v, live, span, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+const morpho = (v, live, lives = null) =>
+  draw(h(MorphoFirstView, { v, live, lives, events: [], priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
 
 // A Maker ETH-A vault read live at a 150% minimum.
 function makerView(o = {}) {
@@ -299,7 +302,7 @@ process.stdout.write(
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
       null,
-      { from: T0 - 86400 * 45, to: T0 },
+      [{ from: T0 - 86400 * 45, to: T0 }],
     ),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),

@@ -65,18 +65,21 @@ test("SparkLend: a closed account's outcome, peaks, summary and time open", () =
 test("Morpho: the market's LTV against its LLTV on the glance, the card's figures beside it", () => {
   assert.match(got.morphoLive.html, /data-morpho-first-view=""/);
   has("morphoLive", "The orange mark is the market's LLTV, 94.5%");
-  has("morphoLive", "This position on Morpho (wstETH / WETH) holds");
+  has("morphoLive", "This position on Morpho Blue (wstETH / WETH) holds");
   has("morphoLive", "Health factor");
   has("morphoLive", "1.25");
-  assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\d\.\d+%/);
+  // The read's rate is a fraction a year, 0.04, compounded per second.
+  assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\b4\.08%/);
+  has("morphoLive", "a liquidator takes a 1.68% bonus in collateral");
   has("morphoLive", "Liquidates on a drop of");
 });
 
 test("Morpho: a closed position's outcome, peaks, summary and time open", () => {
   has("morphoClosed", "Outcome Closed 21 Jan 2026");
-  has("morphoClosed", "This position on Morpho (wstETH / WETH) was closed on 21 Jan 2026.");
+  has("morphoClosed", "This position on Morpho Blue (wstETH / WETH) was closed on 21 Jan 2026.");
   has("morphoClosed", "Open for");
   has("morphoClosed", "45 days");
+  has("morphoClosed", "The most it held was 25.00 wstETH and the most it owed was 21.00 WETH");
   assert.doesNotMatch(got.morphoClosed.html, /data-first-view-eyeball/);
 });
 
