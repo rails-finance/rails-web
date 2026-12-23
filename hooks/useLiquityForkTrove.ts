@@ -22,6 +22,7 @@ import {
 } from "@/components/protocol/liquity-family/liquity-position-card";
 import type { LiquityTroveView } from "@/components/protocol/liquity-family/types";
 import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate-cooldown-row";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";
@@ -118,6 +119,8 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
   const [chain, setChain] = useState<LiquityForkTroveChainResponse | null>(seed.initialChain ?? null);
+  // The live read has ended, whatever came; a fixture's is in from the start.
+  const [chainSettled, setChainSettled] = useState(fixture);
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
 
   // The ref keeps React's development double-invoke from reading twice.
@@ -177,17 +180,10 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
   useEffect(() => {
     // The live figures are an open Trove's.
     if (fixture || !open) return;
-    let cancelled = false;
-    fetchLiquityForkPosition({ protocol, branch: collateralType, troveId })
-      .then((data) => {
-        if (!cancelled && !data.chainStale) setChain(data);
-      })
-      .catch(() => {
-        // The indexed figures stand.
-      });
-    return () => {
-      cancelled = true;
-    };
+    return startLiveRead(() => fetchLiquityForkPosition({ protocol, branch: collateralType, troveId }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
   }, [fixture, open, protocol, collateralType, troveId]);
 
   const forkEvents = useMemo(() => events.filter(is), [events, is]);
@@ -307,6 +303,8 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
     retry: useCallback(() => setTailTry((n) => n + 1), []),
     /** The branch's live read, on an open Trove. */
     chain: open ? chain : null,
+    /** That read is still out. */
+    chainPending: open && !chainSettled,
     events: forkEvents,
     folders,
     opening,

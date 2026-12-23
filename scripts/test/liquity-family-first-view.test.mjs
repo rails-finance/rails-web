@@ -67,6 +67,24 @@ test("a figure the page has not read keeps its place with a dash", () => {
   has("v1Open", "Collateral ratio — Room to borrow — Liquidates at — Debt in front —");
 });
 
+test("a fork's figures hold a bar while its live read is out, and none once it has ended", () => {
+  const bars = (name) => (got[name].html.match(/data-first-view-pending=""/g) ?? []).length;
+  // The listing's price stands: the costs alone wait.
+  assert.equal(bars("asymmetryWaiting"), 1);
+  has("asymmetryWaiting", "Its LTV is 54.5 % and its interest rate");
+  lacks("asymmetryWaiting", "—");
+  // No price yet: the LTV waits too, and nothing says it is unavailable.
+  assert.equal(bars("asymmetryWaitingUnpriced"), 2);
+  lacks("asymmetryWaitingUnpriced", "unavailable");
+  // The read ended without an answer.
+  assert.equal(bars("asymmetryFailedUnpriced"), 0);
+  has("asymmetryFailedUnpriced", "price unavailable");
+  has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
+  has("asymmetryFailedUnpriced", "Costs per year —");
+  // A shut-down branch has no costs to wait for.
+  assert.equal(bars("ebisuWaiting"), 0);
+});
+
 test("a closed Trove: outcome in the glance's place and its peaks", () => {
   assert.doesNotMatch(got.basedollarClosed.html, /data-first-view-eyeball/);
   has("basedollarClosed", "Peak collateral 0.08 Peak debt 4.1K Outcome Closed 17 Nov 2026");

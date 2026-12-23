@@ -34,12 +34,20 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 const PROV_EXEMPT =
   "an entry to the family's overview (LiquityFamilyFirstView), which holds the receipts scope its card's figures draw in";
 
+/** The panel while its read is out: the one row of it the overview draws. */
+const COSTS_PENDING: PositionPanelColumns = [
+  [],
+  [{ id: "costs", label: "Costs per year", value: null, pending: true }],
+];
+
 export interface LiquityForkFirstViewProps {
   protocol: ForkProtocol;
   /** The Trove's card view (`viewFromSummary`). */
   v: LiquityTroveView;
   /** The page's live branch read (`liveFromForkChain`), open Trove only. */
   live?: LiquityTroveLive | null;
+  /** That read is still out: a figure only it can give holds a bar. */
+  livePending?: boolean;
   /** The panel's rows from the live read (`liquityForkPanelColumns`). */
   panel?: PositionPanelColumns;
   surplus?: LiquityTroveSurplus | null;
@@ -59,6 +67,7 @@ export function LiquityForkFirstView({
   protocol,
   v,
   live,
+  livePending = false,
   panel,
   surplus,
   shutdown,
@@ -70,7 +79,17 @@ export function LiquityForkFirstView({
   flowEvents,
 }: LiquityForkFirstViewProps) {
   // The card's menu is the overview's ⋯; its exports stay on the menu.
-  const card = useLiquityCardSlots({ protocol, v, surface: "detail", live, surplus, panel, shutdown, exports: null });
+  const unpriced = v.status === "open" && (live ? live.priceUsd : v.priceUsd) == null;
+  const card = useLiquityCardSlots({
+    protocol,
+    v: { ...v, pricePending: unpriced && livePending, priceUnavailable: unpriced && !livePending },
+    surface: "detail",
+    live,
+    surplus,
+    panel: panel ?? (livePending ? COSTS_PENDING : undefined),
+    shutdown,
+    exports: null,
+  });
   const cfg = LIQUITY_FORK_CARD_CONFIGS[protocol];
   const terms = liquityFamilyTerms(protocol);
   const branch = liquityFamilyBranch(protocol, v.collateralType);

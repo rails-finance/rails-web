@@ -332,15 +332,15 @@ export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; 
   // An amount or figure still being read waits for its read; the summary
   // says what has come.
   const held = headlines
-    .filter((h) => !h.pending)
+    .filter((h) => !h.pending && (!h.unavailable || h.said != null))
     .map((h) => (
       <Fragment key={h.hook}>
         {h.said ?? h.value} of {inSentence(h.label)}
       </Fragment>
     ));
-  // A figure not read is left out, and none is promoted into its place.
+  // A figure not read or unavailable is left out, and none is promoted into its place.
   const read = figures.slice(0, 2).filter((f) => {
-    if (f.pending) return false;
+    if (f.pending || (f.unavailable && f.said == null)) return false;
     const v = f.said ?? f.value;
     return v != null && v !== "" && v !== "—";
   });

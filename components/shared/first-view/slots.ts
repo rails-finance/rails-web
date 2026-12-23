@@ -93,6 +93,9 @@ export interface FirstViewHeadline {
   /** The amount waits on a read: a placeholder bar stands in its place
    *  until the read ends (the card's `PositionCardHead.pending`). */
   pending?: boolean;
+  /** The read ended without it: `value` says why, and the summary takes
+   *  `said` alone. */
+  unavailable?: true;
   /** A small line under the amount: a closed side's other assets. */
   below?: ReactNode;
   /** The assets behind the amount, opened by a press on it. */
@@ -144,6 +147,9 @@ export interface FirstViewFigure {
   /** The value waits on a read: a placeholder bar until the read ends, and
    *  the summary leaves it out. */
   pending?: boolean;
+  /** The read ended without it: `value` says why, and the summary takes
+   *  `said` alone. */
+  unavailable?: true;
 }
 
 /** One fact of a position's history, for the summary. */
@@ -231,8 +237,12 @@ const shown = (v: ReactNode | null, unavailable?: true | string): ReactNode =>
   unavailable ? unavailableWords(unavailable) : (v ?? "—");
 
 /** A head or row still waiting on its read carries the wait over: the
- *  shell draws the card's bar for it, and "—" only once the read ends. */
-const waits = (x: { pending?: boolean }): { pending?: true } => (x.pending ? { pending: true } : {});
+ *  shell draws the card's bar for it, and "—" only once the read ends. One
+ *  whose read ended without it says why (`unavailable`). */
+const waits = (x: { pending?: boolean; unavailable?: true | string }): { pending?: true; unavailable?: true } => ({
+  ...(x.pending ? { pending: true as const } : {}),
+  ...(x.unavailable ? { unavailable: true as const } : {}),
+});
 
 /** A headline's assets part, where the side holds two or more assets or
  *  rows of the card belong to it; none while its figure waits on a read or
