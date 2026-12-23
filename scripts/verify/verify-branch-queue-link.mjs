@@ -30,13 +30,18 @@ import { chromium } from "playwright";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
-/** How many of the queue's front troves to compare. The listing pages at 20. */
+/** How many of the queue's front troves to compare. */
 const SAMPLE = Number(process.env.SAMPLE ?? 12);
-/** The listing's page size — a full page means there is a page 2 behind it. */
+/** A listing's page size where its row states none — a full page means there is
+ *  a page 2 behind it. */
 const PAGE_SIZE = Number(process.env.PAGE_SIZE ?? 20);
 
 const EXPLORERS = {
-  "liquity-v2": { branchesPath: "/ethereum/liquity-v2/branches", chainApi: "/api/chain/liquity-v2/branches" },
+  "liquity-v2": {
+    branchesPath: "/ethereum/liquity-v2/branches",
+    chainApi: "/api/chain/liquity-v2/branches",
+    pageSize: 50,
+  },
   ebisu: { branchesPath: "/ethereum/ebisu/branches", chainApi: "/api/chain/ebisu/branches" },
   asymmetry: { branchesPath: "/ethereum/asymmetry/branches", chainApi: "/api/chain/asymmetry/branches" },
   basedollar: { branchesPath: "/base/basedollar/branches", chainApi: "/api/chain/basedollar/branches" },
@@ -143,11 +148,11 @@ for (const [proto, cfg] of targets) {
     // separators ("Debt10.1k1.5% interest rate"), so a pattern scanning the row
     // silently reads a debt figure's digits into the rate and the check goes
     // green on a number that was never on the page.
-    const listed = await listing.locator("a.group\\/listing-row").evaluateAll((els) =>
+    const listed = await listing.locator("a.group\\/listing-row, tr[data-position-row]").evaluateAll((els) =>
       els.map((el) => {
-        // The trove id from the row's link: Liquity V2's card prints its owner
-        // in mono since `fcee3e1`, so the id is read where every card states it.
-        const id = (el.getAttribute("href") ?? "").split("?")[0].split("/").pop() || null;
+        // The trove id from the row's link, where every listing states it.
+        const link = el.querySelector("a[data-row-link]") ?? el;
+        const id = (link.getAttribute("href") ?? "").split("?")[0].split("/").pop() || null;
         let rate = null;
         for (const node of el.querySelectorAll("*")) {
           const m = node.textContent
@@ -156,16 +161,11 @@ for (const [proto, cfg] of targets) {
             .match(/^([\d.]+)% interest rate$/);
           if (m) rate = Number(m[1]);
         }
-        // Liquity V2's card states the rate as a headline cell since `fcee3e1`:
-        // "Interest rate" over "0.5%".
-        if (rate == null)
-          for (const cell of el.querySelectorAll("div")) {
-            if (cell.firstElementChild?.textContent?.trim() !== "Interest rate") continue;
-            const m = (cell.firstElementChild.nextElementSibling?.textContent ?? "")
-              .replace(/\s+/g, "")
-              .match(/^([\d.]+)%$/);
-            if (m) rate = Number(m[1]);
-          }
+        // Liquity V2's table states the rate in its measure column.
+        if (rate == null) {
+          const m = (el.querySelector('[data-col="measure"]')?.textContent ?? "").match(/([\d.]+)%/);
+          if (m) rate = Number(m[1]);
+        }
         return { id, rate };
       }),
     );
@@ -205,7 +205,7 @@ for (const [proto, cfg] of targets) {
     // comparing would fail for a reason that is not a defect.
     if (listRows.length > 0) {
       const chainComplete = !branch.queueCapped && chainAll.length <= SAMPLE;
-      const listComplete = listRows.length < PAGE_SIZE;
+      const listComplete = listRows.length < (cfg.pageSize ?? PAGE_SIZE);
       const [chainCmp, listCmp, where] =
         chainComplete && listComplete
           ? [chainRows.map((r) => r.id), listRows.map((r) => r.id), "in full"]

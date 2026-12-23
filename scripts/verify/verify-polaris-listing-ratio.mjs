@@ -1,40 +1,17 @@
-// Polaris — the collateral ratio on the listing card, its tooltip, the ≈, the
-// share-card stat and the position page's price strip.
+// Polaris — the listing table's stored dollars and its sorts, the share card's
+// ratio and the position page's price strip.
 // ---------------------------------------------------------------------------
-// Scaffold of verify-polaris-equity.mjs. Checks:
-//
-//   1. First page of /sepolia/polaris: every open card carrying debt states a
-//      ratio marked ≈ and equal to the RESTATED formula within 0.05 pp, a
-//      "Minimum ratio …%" sub line, and an Interest rate head at the board's
-//      rate. A zero-debt card has no ratio column.
-//   2. Hovering one ratio reveals the tooltip sentence.
-//   3. No card anywhere says "from the live figures" (the retired caption).
-//   4. The ?q=<owner of usdp/8> view: the usdp/8 card's ratio matches.
+//   1. First page of /sepolia/polaris: every row's collateral and debt dollars
+//      are the ones /api/polaris/positions?withUsd=1 answers, and the page makes
+//      no /api/chain/polaris/markets read.
 //   5. The OG image route returns 200 + image/png; the share-card MODEL is
 //      asserted directly in a node child (a PNG cannot be read for text) with
 //      a stubbed overlay — present, stale, and absent — and with a stubbed live
-//      window: an open CDP's card states the window's three figures in the
-//      row's words and order, stamped at the head block's time; a closed CDP's
-//      card is unchanged by one.
+//      window.
 //   6. /sepolia/polaris/usdp/8's price strip lists pETH and USDp.
-//   7. Fail-first: with /api/chain/polaris/markets aborted, every ratio slot
-//      is a dash — no ≈ and no rate figure.
+//   8. The ratio sort orders one market's rows by coll ÷ debt.
+//   9. The Debt $0 range lists collateral-only rows.
 //
-// Repointed (ui-jobs 432): 1d reads the head's "Minimum ratio" sub, 1g and 7 the
-// `interest-rate` head; the listing's liquidation price (1d's second half, 1f) is
-// dropped, since the card shell (TO-DO-position-card 322) and decision 0018 left it off the listing.
-//
-// THE EXPECTED VALUES ARE RESTATED HERE, never imported and never read off the
-// page: icrPct = coll × pethInDebt ÷ debt × 100 and the minimum ratio, MCR in
-// every mode (defensiveMcr gates opens only), both on the row's own market,
-// from the same two responses the page reads — /api/polaris/positions and
-// /api/chain/polaris/markets — fetched by this script itself. Neither the
-// rows nor the price legs are pinned: the roster gains CDPs every few blocks
-// and the feed ticks every block, so a pinned figure would be stale by the
-// time it ran. Tolerance 0.05 pp (the page may have read the board a block
-// either side).
-//
-// claude-in-chrome cannot reach localhost — this script is the check.
 // Run:  BASE=http://localhost:3414 node scripts/verify/verify-polaris-listing-ratio.mjs
 
 import { chromium } from "playwright";
@@ -69,217 +46,58 @@ async function api(path_, tries = 4) {
   throw last ?? new Error(`failed ${path_}`);
 }
 
-// ── the restated formulas ──────────────────────────────────────────────────
-const floorMcr = (m) => m.mcr;
-const expectedIcrPct = (row, m) => ((row.coll * m.price.pethInDebt) / row.debt) * 100;
-const parseNum = (s) => Number(String(s).replace(/,/g, "").replace(/−/g, "-"));
+/** Every row of the table: its (market, cdpId) and its two stored dollars. */
+const readRows = (page) =>
+  page.$$eval("tr[data-position-row]", (trs) =>
+    trs.map((tr) => {
+      const href = tr.querySelector("a[data-row-link]")?.getAttribute("href") ?? "";
+      const id = /\/sepolia\/polaris\/(usdp|goldp)\/(\d+)(?:[?#]|$)/.exec(href);
+      const usd = (col) =>
+        tr.querySelector(`[data-col="${col}"] [data-stored-usd]`)?.getAttribute("data-stored-usd") ?? null;
+      return { key: id ? `${id[1]}:${id[2]}` : null, coll: usd("supplied"), debt: usd("debt") };
+    }),
+  );
 
-/** Read every listing card on the page: its (market, cdpId), the ratio slot's
- *  text, whether that slot is a placeholder bar, and the ratio column's
- *  footnote text. */
-async function readCards(page) {
-  return page.evaluate(() => {
-    const out = [];
-    for (const card of document.querySelectorAll('[data-skel-section="listing-row"]')) {
-      const text = (card.textContent ?? "").replace(/\s+/g, " ").trim();
-      // The row's identity comes from its own <Link href>, not the card text:
-      // the id runs straight into the meta cluster ("CDP #16711 minute ago"),
-      // so a text regex silently swallows a digit.
-      const href = card.closest("a")?.getAttribute("href") ?? "";
-      const idm = /\/sepolia\/polaris\/(usdp|goldp)\/(\d+)(?:[?#]|$)/.exec(href);
-      // The ratio column, by its head hook: its first child is the label.
-      const col = card.querySelector('[data-card-head="collateral-ratio"]');
-      const valueEl = col?.querySelector('[data-figure="collateral-ratio"]') ?? null;
-      const valueText = (valueEl?.textContent ?? "").replace(/\s+/g, " ").trim();
-      const dash = col ? /—/.test(col.textContent ?? "") && valueEl == null : false;
-      const pulse = col ? col.querySelector("[data-skel-bar]") != null : false;
-      let footnote = "";
-      if (col) {
-        const parts = [];
-        for (const kid of col.children) {
-          const t = (kid.textContent ?? "").replace(/\s+/g, " ").trim();
-          if (kid === col.firstElementChild || (valueEl && kid.contains(valueEl))) continue;
-          if (t) parts.push(t);
-        }
-        footnote = parts.join(" ");
-      }
-      const rateHead = card.querySelector('[data-card-head="interest-rate"]');
-      out.push({
-        market: idm ? idm[1] : null,
-        cdpId: idm ? idm[2] : null,
-        valueText,
-        dash,
-        pulse,
-        footnote,
-        rateText: rateHead ? (rateHead.textContent ?? "").replace(/\s+/g, " ").trim() : null,
-        cardText: text,
-      });
-    }
-    return out;
-  });
-}
-
-async function openListing(context, url, { stubMarkets = false } = {}) {
+async function openListing(context, url) {
   const page = await context.newPage();
-  if (stubMarkets) await page.route("**/api/chain/polaris/markets", (route) => route.abort());
+  const boardReads = [];
+  page.on("request", (r) => r.url().includes("/api/chain/polaris/markets") && boardReads.push(r.url()));
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
-  await page.locator('[data-skel-section="listing-row"]').first().waitFor({ state: "visible", timeout: 120000 });
-  // The board side-fetch lands after first paint; the cards re-render with it.
+  await page.locator("tr[data-position-row]").first().waitFor({ state: "visible", timeout: 120000 });
   await page.waitForTimeout(3000);
-  return page;
+  return { page, boardReads };
 }
 
-console.log("Polaris — the listing's approximate collateral ratio\n");
+console.log("Polaris — the listing's stored dollars and sorts\n");
 console.log(`BASE ${BASE}\n`);
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 1600 } });
 
-// ── the two responses the page itself reads ────────────────────────────────
-const board = await api("/api/chain/polaris/markets");
-const byMarket = Object.fromEntries((board.markets ?? []).map((m) => [m.market, m]));
-check("0a. the market board answers and is not stale", board.chainStale === false && board.markets?.length === 2);
-console.log(
-  `(info) board @ block ${board.blockNumber}: ` +
-    (board.markets ?? [])
-      .map((m) => `${m.market} price ${m.price.pethInDebt} mcr ${floorMcr(m)} rate ${m.interestRate}`)
-      .join(" | "),
-);
-
-// The rows the page reads: open CDPs, recent first (POLARIS_LIST_DEFAULTS). The
-// page shows the top 20; this asks for the top 100 and asks TWICE — before and
-// after the page is read — because a campaign is minting CDPs every few blocks
-// and the top of "recent" rotates mid-run. The union is what the page's own
-// first page must be a subset of.
-const LISTING_Q = "/api/polaris/positions?status=open&sortBy=recent&sortOrder=desc&limit=100&offset=0";
-const listing = await api(LISTING_Q);
-const rows = Object.fromEntries((listing.data ?? []).map((r) => [`${r.market}:${r.cdpId}`, r]));
-check(
-  "0b. the listing route answers with a first page",
-  (listing.data ?? []).length > 0,
-  `${listing.data?.length} rows`,
-);
-
 // ── 1. the first page of the listing ───────────────────────────────────────
-const page1 = await openListing(context, `${BASE}/sepolia/polaris`);
-const cards = await readCards(page1);
-for (const r of (await api(LISTING_Q)).data ?? []) rows[`${r.market}:${r.cdpId}`] ??= r;
-check("1a. the first page renders listing cards", cards.length > 0, `${cards.length} cards`);
-
-let matched = 0;
-let zeroDebtSeen = 0;
-const ratioBad = [];
-const footnoteBad = [];
-const dashBad = [];
-for (const c of cards) {
-  const row = c.market && c.cdpId ? rows[`${c.market}:${c.cdpId}`] : null;
-  if (!row) continue; // the roster moved between the two reads — not this card's fault
-  const m = byMarket[row.market];
-  matched++;
-  if (row.debt > 0 && row.coll > 0) {
-    const want = expectedIcrPct(row, m);
-    const got = parseNum((c.valueText.match(/([\d,]+\.\d+)%/) ?? [])[1]);
-    // Above 10,000% the card states ">10k%" (lib/polaris/ratio-format.ts,
-    // POLARIS_RATIO_CEILING_PCT).
-    const capped = want > 10_000;
-    if (
-      !c.valueText.includes("≈") ||
-      (capped ? !c.valueText.includes(">10k%") : !Number.isFinite(got) || Math.abs(got - want) > 0.05)
-    ) {
-      ratioBad.push(`${row.market}/${row.cdpId}: shown "${c.valueText}" vs expected ≈ ${want.toFixed(1)}%`);
-    }
-    // The card's pctShort: one place, trailing zero dropped.
-    const wantMin = `Minimum ratio ${Number((floorMcr(m) * 100).toFixed(1))}%`;
-    if (!c.footnote.includes(wantMin)) {
-      footnoteBad.push(`${row.market}/${row.cdpId}: footnote "${c.footnote}" wanted "${wantMin}"`);
-    }
-  } else {
-    zeroDebtSeen++;
-    // A listing row with no recorded debt drops the ratio column.
-    if (c.valueText !== "" || c.footnote !== "") {
-      dashBad.push(`${row.market}/${row.cdpId} (debt ${row.debt}): "${c.valueText}" dash=${c.dash}`);
-    }
-  }
-}
-check(
-  "1b. cards on the page matched rows in the listing response",
-  matched > 0,
-  `${matched} of ${cards.length} matched`,
-);
-check(
-  "1c. every open card with debt shows ≈ and the restated ratio (0.05 pp)",
-  ratioBad.length === 0,
-  ratioBad.join(" ; "),
-);
-check("1d. …and the head's sub line states the minimum ratio", footnoteBad.length === 0, footnoteBad.join(" ; "));
-check(
-  "1e. a zero-debt card has no ratio column",
-  dashBad.length === 0,
-  dashBad.length
-    ? dashBad.join(" ; ")
-    : zeroDebtSeen === 0
-      ? "(no zero-debt row on this page — vacuously true)"
-      : `${zeroDebtSeen} checked`,
-);
-// Dropped: 1f "no listing card states a liquidation price in dollars"; the listing card states no liquidation price (322, decision 0018).
-// A card with debt states the board's rate; a collateral-only card states
-// none (nothing accrues on a debt of "none").
-check(
-  "1g. the rate line renders on a card with debt from the board's own rate, and not on a debt-free card",
-  cards
-    .filter((c) => c.market)
-    .every((c) => {
-      const m = byMarket[c.market];
-      const row = c.cdpId ? rows[`${c.market}:${c.cdpId}`] : null;
-      if (!m || !row) return true;
-      // The Interest rate head (`data-card-head="interest-rate"`), drawn only on a card with debt.
-      const has = (c.rateText ?? "").includes(`${(m.interestRate * 100).toFixed(2)}%`);
-      return row.debt > 0 ? has : c.rateText == null;
-    }),
-  `usdp ${(byMarket.usdp.interestRate * 100).toFixed(2)}% / goldp ${(byMarket.goldp.interestRate * 100).toFixed(2)}%`,
-);
-
-// ── 2. the tooltip ─────────────────────────────────────────────────────────
-// Listing cards silence their tips; the estimated ratio's label keeps its own.
-const TIP_FRAGMENT = "Estimated, without interest";
-await page1.getByText("Estimated collateral ratio", { exact: true }).first().click();
-await page1.waitForTimeout(400);
-const tipText = await page1
-  .locator('[role="tooltip"]')
-  .first()
-  .innerText()
-  .catch(() => "");
-check(
-  "2. clicking the ratio label reveals its tip",
-  tipText.replace(/\s+/g, " ").includes(TIP_FRAGMENT),
-  tipText.slice(0, 160),
-);
-
-// ── 3. the retired caption ─────────────────────────────────────────────────
-const bodyText = (await page1.locator("body").innerText()).replace(/\s+/g, " ");
-check('3. no card says "from the live figures"', !/from the live figures/i.test(bodyText));
-await page1.close();
-
-// ── 4. the wallet view: usdp/8 ─────────────────────────────────────────────
-const one = await api("/api/polaris/positions?market=usdp&id=8&status=open,closed,liquidated&limit=1");
-const row8 = one.data?.[0]?.cdpId === "8" ? one.data[0] : null;
-if (!row8) {
-  check("4a. usdp/8's row is readable (precondition)", false, "the route did not answer with cdpId 8");
-} else {
-  const page4 = await openListing(context, `${BASE}/sepolia/polaris?q=${row8.owner}`);
-  const cards4 = await readCards(page4);
-  const c8 = cards4.find((c) => c.market === "usdp" && c.cdpId === "8");
-  check("4a. the ?q=<holder> view lists usdp/8", c8 != null, `${cards4.length} cards for ${row8.owner}`);
-  if (c8) {
-    const want = expectedIcrPct(row8, byMarket.usdp);
-    const got = parseNum((c8.valueText.match(/([\d,]+\.\d+)%/) ?? [])[1]);
-    check(
-      "4b. usdp/8's card ratio matches the restated formula (0.05 pp)",
-      c8.valueText.includes("≈") && Number.isFinite(got) && Math.abs(got - want) <= 0.05,
-      `shown "${c8.valueText}" vs expected ≈ ${want.toFixed(1)}%`,
-    );
-  }
-  await page4.close();
+// Asked before and after the page is read, since the top of "recent" rotates.
+const LISTING_Q = "/api/polaris/positions?status=open&sortBy=recent&sortOrder=desc&limit=100&offset=0&withUsd=1";
+const stored = {};
+const readStored = async () => {
+  for (const r of (await api(LISTING_Q)).data ?? []) (stored[`${r.market}:${r.cdpId}`] ??= []).push(r);
+};
+await readStored();
+{
+  const { page, boardReads } = await openListing(context, `${BASE}/sepolia/polaris`);
+  const rows = await readRows(page);
+  await readStored();
+  const known = rows.filter((r) => stored[r.key]);
+  // An empty side draws no dollars.
+  const same = (shown, usd) => (shown == null ? !(usd > 0) : Math.abs(Number(shown) - usd) <= 0.01 * usd);
+  const off = known.filter((r) => !stored[r.key].some((s) => same(r.coll, s.collUsd) && same(r.debt, s.debtUsd)));
+  check("1a. the first page's rows are the route's", known.length > 0, `${known.length} of ${rows.length} matched`);
+  check(
+    "1b. every row's dollars are the route's stored ones",
+    known.length > 0 && known.some((r) => Number(r.coll) > 0) && off.length === 0,
+    off.map((r) => `${r.key} ${r.coll}/${r.debt}`).join(" ; "),
+  );
+  check("1c. the listing reads no market board", boardReads.length === 0, `${boardReads.length} reads`);
+  await page.close();
 }
 
 // ── 5. the share card ──────────────────────────────────────────────────────
@@ -430,18 +248,6 @@ check(
 );
 await page6.close();
 
-// ── 7. fail-first: the board never answers ─────────────────────────────────
-const page7 = await openListing(context, `${BASE}/sepolia/polaris`, { stubMarkets: true });
-const cards7 = await readCards(page7);
-check(
-  "7. with the board aborted every ratio slot is a dash — no ≈, no rate figure",
-  cards7.length > 0 &&
-    cards7.every((c) => !c.valueText.includes("≈") && !c.pulse) &&
-    !cards7.some((c) => /\d\.\d{2}%/.test(c.rateText ?? "")),
-  `${cards7.length} cards; first slot "${cards7[0]?.valueText}" footnote "${cards7[0]?.footnote}"`,
-);
-await page7.close();
-
 // ── 8. the ratio sort (server 71a0e40): within one market the ratio order is
 //       the coll ÷ debt order, so the index sorts it with no price. Ascending
 //       surfaces the CDPs nearest the floor; a zero-debt CDP has no ratio and
@@ -469,7 +275,7 @@ await page7.close();
     tailRows.map((r) => `${r.cdpId}: debt ${r.debt}`).join(", "),
   );
 
-  const page8 = await openListing(context, `${BASE}/sepolia/polaris?market=usdp&sortBy=ratio&sortOrder=asc`);
+  const { page: page8 } = await openListing(context, `${BASE}/sepolia/polaris?market=usdp&sortBy=ratio&sortOrder=asc`);
   // The sort is one pill (N1.3, ui-jobs 681), found by its hook. The resting
   // sort draws its arrow alone (ui-jobs 801), so the key's label is read from
   // the accessible name, "Sort: Ratio, ascending".
@@ -480,26 +286,16 @@ await page7.close();
     });
   const sortLabel = await readSortLabel(page8);
   check("8c. the sort control reads Ratio with a market chosen", sortLabel === "Ratio", `"${sortLabel}"`);
-  const cards8 = await readCards(page8);
-  const shown = cards8.map((c) => {
-    const m = /≈\s*([\d.,]+)%/.exec(c.valueText);
-    return m ? Number(m[1].replace(/,/g, "")) : null;
-  });
-  const usdp = byMarket.usdp;
-  const wantFirst = qs[0] * Number(usdp.price.pethInDebt) * 100;
+  const rows8 = await readRows(page8);
+  const want8 = rowsAsc.slice(0, rows8.length).map((r) => `usdp:${r.cdpId}`);
   check(
-    "8d. the first card is the index's lowest-ratio CDP, and its ≈ ratio is that quotient at the board's price",
-    cards8[0]?.cdpId === String(rowsAsc[0]?.cdpId) && shown[0] != null && Math.abs(shown[0] - wantFirst) <= 0.05,
-    `card ${cards8[0]?.market}/${cards8[0]?.cdpId} "${cards8[0]?.valueText}" vs usdp/${rowsAsc[0]?.cdpId} ≈ ${wantFirst.toFixed(1)}%`,
-  );
-  check(
-    "8e. the page's ≈ ratios run ascending, nearest the floor first",
-    shown.length > 1 && shown.every((v, i) => i === 0 || v == null || shown[i - 1] == null || shown[i - 1] <= v + 0.05),
-    shown.slice(0, 6).join(" ≤ "),
+    "8d. the page's rows are the index's, lowest ratio first",
+    rows8.length > 0 && rows8.map((r) => r.key).join() === want8.join(),
+    `first ${rows8[0]?.key} vs ${want8[0]}`,
   );
   await page8.close();
 
-  const page8b = await openListing(context, `${BASE}/sepolia/polaris?sortBy=ratio&sortOrder=asc`);
+  const { page: page8b } = await openListing(context, `${BASE}/sepolia/polaris?sortBy=ratio&sortOrder=asc`);
   const bareLabel = await readSortLabel(page8b);
   check(
     "8f. with no market chosen the ratio sort is not offered (the two markets' quotients are not comparable)",
@@ -532,12 +328,12 @@ await page7.close();
     `${rowsC.length} rows; first ${rowsC[0]?.cdpId} coll ${rowsC[0]?.coll} debt ${rowsC[0]?.debt}`,
   );
 
-  const page9 = await openListing(context, `${BASE}/sepolia/polaris?debt=collateral-only`);
-  const cards9 = await readCards(page9);
+  const { page: page9 } = await openListing(context, `${BASE}/sepolia/polaris?debt=collateral-only`);
+  const rows9 = await readRows(page9);
   check(
-    "9c. the Collateral-only view's cards carry no ratio column",
-    cards9.length > 0 && cards9.every((c) => c.valueText === "" && c.footnote === ""),
-    `${cards9.length} cards; first "${cards9[0]?.valueText}" footnote "${cards9[0]?.footnote}"`,
+    "9c. the Collateral-only view's rows carry no debt dollars",
+    rows9.length > 0 && rows9.every((r) => r.debt == null),
+    `${rows9.length} rows`,
   );
   const chrome9 = await page9.evaluate(() => {
     const text = (document.body.innerText ?? "").replace(/\s+/g, " ");
@@ -567,9 +363,5 @@ await page7.close();
 await context.close();
 await browser.close();
 
-console.log(
-  failures
-    ? `\n${failures} CHECK(S) FAILED of ${checked}`
-    : `\nALL ${checked} CHECKS PASS — the listing states an approximate ratio and says so`,
-);
+console.log(failures ? `\n${failures} CHECK(S) FAILED of ${checked}` : `\nALL ${checked} CHECKS PASS`);
 process.exit(failures ? 1 : 0);

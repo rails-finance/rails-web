@@ -57,6 +57,7 @@ import type { PolarisPositionSort } from "@/lib/sources/api/polaris-positions";
 import { normalizeMarket } from "@/lib/polaris/asset-catalog";
 import { parsePolarisSearch } from "@/lib/polaris/search";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { sizeDimensions, usdBounds } from "@/lib/shared/size-dimensions";
 import {
   defaultStatusChoice,
@@ -66,7 +67,7 @@ import {
 } from "@/lib/polaris/listing-visibility";
 import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
-export const POLARIS_ITEMS_PER_PAGE = 20;
+export const POLARIS_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest CDP
  *  (59 transactions, 16 Oct 2026). */

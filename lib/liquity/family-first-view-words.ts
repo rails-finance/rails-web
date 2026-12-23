@@ -85,8 +85,9 @@ export interface FamilyFirstViewWords {
     liquidatedSeized: string;
     liquidatedSeizedSurplus: string;
     /** How much of the history the summary tells. */
-    /** `events`: the last life's; `total`: the whole history's. */
-    whole: (events: number, total: number) => string;
+    /** `events`: the last life's; `total`: the whole history's;
+     *  `reopened`: an earlier life came before it. */
+    whole: (events: number, total: number, reopened: boolean) => string;
     notRead: string;
     notReadClosed: string;
   };
@@ -173,9 +174,11 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       liquidatedSeized: "It was liquidated on {closed}, which seized {coll_seized} of collateral.",
       liquidatedSeizedSurplus:
         "It was liquidated on {closed}, which seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.",
-      whole: (k, total) =>
+      whole: (k, total, reopened) =>
         k < total
-          ? `Told from the ${k === 1 ? "one event" : `${k} events`} of its last opening, of ${total} in its history.`
+          ? reopened
+            ? `Told from the ${k === 1 ? "one event" : `${k} events`} of its last opening, of ${total} in its history.`
+            : `Told from its ${k === 1 ? "one event" : `${k} events`} up to its end, of ${total} in its history.`
           : k === 1
             ? "Told from its one event."
             : `Told from all ${k} of its events.`,
