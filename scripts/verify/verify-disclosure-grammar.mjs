@@ -930,6 +930,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Liquity V1",
     path: "/ethereum/liquity-v1/0x8eb2e0cebcd191625037a042c9edf67b7f7fd74c",
+    pane: true,
     id: "0x279c6976b089bdb2fde79c11eea756c46ef01dd8dc1ea1e05b4049cd893137d6-420",
     risk: ["Collateral ratio", "Liquidates at"],
     limits: ["LUSD to the minimum"],

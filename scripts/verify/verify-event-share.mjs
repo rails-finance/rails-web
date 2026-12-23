@@ -8,7 +8,7 @@
 //
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V2, Ebisu, Asymmetry and
+//      menu's "Copy link to event page"; on Liquity V1 and V2, Ebisu, Asymmetry and
 //      Aave V3, whose rows have no menu, the pane's foot, "Open event page" for
 //      the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
@@ -22,8 +22,8 @@
 //      `cache-control` containing `immutable`. The same route with a
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
-//      its detail open, and `at` gone from `location.search`. On Liquity V2,
-//      Ebisu, Asymmetry and Aave V3 the row is the one selected and its
+//      its detail open, and `at` gone from `location.search`. On Liquity V1 and
+//      V2, Ebisu, Asymmetry and Aave V3 the row is the one selected and its
 //      explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
@@ -595,6 +595,7 @@ const SHEET_SUBJECTS = {
       // The open, 28 Aug 2021.
       first: "0x6f54fef7f4a201edd128d9224910678961d2279042a232b941e58c1647ceb0b1-139",
       sides: ["collateral", "debt", "reserve"],
+      pane: true,
     },
   ],
   ebisu: [
@@ -2287,6 +2288,7 @@ await verifySheet("pwn");
 await verifyFamily("liquity-v1", {
   listingPath: "/ethereum/liquity-v1",
   rowHrefRe: /^\/ethereum\/liquity-v1\/0x[0-9a-fA-F]{40}\?epoch=/,
+  linkFrom: "pane",
 });
 await verifySheet("liquity-v1");
 await verifyFamily("morpho", {

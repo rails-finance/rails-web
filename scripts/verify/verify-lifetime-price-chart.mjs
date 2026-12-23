@@ -2567,8 +2567,8 @@ async function checkNoChanges(page, tag) {
 }
 
 /** Liquity V1 (ui-jobs 328 step 5): Liquity V2's view, the ETH price with the
- *  Trove's level at 110 %. On an open Trove today's level is the card's
- *  "Liquidates at"; on a liquidated life the level ends on the liquidation's
+ *  Trove's level at 110 %. On an open Trove today's level is the
+ *  overview's "Liquidates at"; on a liquidated life the level ends on the liquidation's
  *  day; every level day is debt × 1.1 ÷ coll of a row, so it lies under the
  *  price where the Trove stood above 110 %; the how-to-read names Recovery
  *  Mode as not drawn. */
@@ -2581,11 +2581,12 @@ async function checkV1Level(page, tag, pg) {
   await sl.focus();
   await page.keyboard.press("End");
   await page.waitForTimeout(250);
-  const end = await page.$eval("[data-price-heading]", (h) => {
-    const lv = h.querySelector("[data-liq-readout]");
+  check(`${tag}: End takes the cursor to the last day`, await atLastStop(page, sl));
+  const end = await page.$eval(PANE, (p) => {
+    const lv = p.querySelector("[data-pane-charts] [data-liq-readout]");
     return {
       line: lv ? Number(lv.getAttribute("data-liq-value")) : null,
-      asset: h.querySelector("[data-price-asset]")?.getAttribute("data-price-asset"),
+      asset: p.querySelector("[data-price-lines] [data-price-asset]")?.getAttribute("data-price-asset"),
     };
   });
   check(`${tag}: the price is ETH's`, end.asset === "ETH", end.asset);
@@ -2594,13 +2595,15 @@ async function checkV1Level(page, tag, pg) {
   );
   check(`${tag}: the level is drawn`, days.length > 0, `${days.length} days`);
   if (pg.v1 === "open") {
-    const card = await page.$eval('[data-panel-row="liquidates-at"] dd', (d) => d.textContent ?? "").catch(() => "");
+    const card = await page
+      .locator('[data-first-view-figure="Liquidates at"]')
+      .evaluateAll((els) => els[0]?.lastElementChild?.textContent ?? "");
     const m = card.replace(/,/g, "").match(/\$(\d+(?:\.\d+)?)(K?)/);
     const cardV = m ? Number(m[1]) * (m[2] ? 1000 : 1) : NaN;
     check(
-      `${tag}: today's level is the card's "Liquidates at"`,
+      `${tag}: today's level is the overview's "Liquidates at"`,
       end.line != null && Math.abs(end.line - cardV) <= (m?.[2] ? 50 : 0.006),
-      `chart ${end.line}, card ${card}`,
+      `chart ${end.line}, overview ${card}`,
     );
   } else {
     // The liquidation's day, from the listing's last activity of the life.
