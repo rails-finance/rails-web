@@ -32,3 +32,14 @@ export function healthReadsWanted({ chartsShown, eventTimes, timeline }: HealthR
   if (new Set(eventTimes.map((t) => Math.floor(t / DAY_S))).size <= 1) return true;
   return !Object.values(timeline.dailyPrices ?? {}).some((obs) => obs.length > 0);
 }
+
+/** Whether the asked-for reads are in: the replay carries their view, or says
+ *  they gave none, or the page makes none. */
+export function levelsRead(flows: {
+  read?: string;
+  noReader?: boolean;
+  timeline: { health?: unknown; noLevels?: true } | null | undefined;
+}): boolean {
+  if (flows.read === "reading") return false;
+  return flows.noReader === true || flows.timeline?.health != null || flows.timeline?.noLevels === true;
+}

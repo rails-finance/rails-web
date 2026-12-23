@@ -22,13 +22,11 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPwnEvent } from "@/lib/shared/types/event-shape";
 import { fetchPwnPositions } from "@/lib/api/fetch-pwn-positions";
 import { fetchPwnTimeline } from "@/lib/api/fetch-pwn-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import {
   TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
   lifetimeFiguresKnown,
   type TimelineOpeningBalance,
-  type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { fetchPwnBundleContents, type PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
 import { isPwnBundler } from "@/lib/pwn/asset-catalog";
@@ -119,8 +117,6 @@ export default function PwnLoanView({
   // under TIMELINE_WINDOW_ROWS — so `cutoffBlock` comes back null and this
   // page reads exactly as it did before for every real position.
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
   // The body waits for the timeline; a roster read alone lands in place.
   const [loading, setLoading] = useState(initialEvents == null);
   // The client read of the tail failed too (the server's had already): the
@@ -211,42 +207,12 @@ export default function PwnLoanView({
     };
   }, [wallet, tailTry]);
 
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's
-  // arithmetic as a lifetime. A failure is a stated failure for the same
-  // reason. PWN has no lifetime Σ and no actor split — both arrive omitted in
-  // the response — so there is no merge to seed downstream of this; the tenure,
-  // the numbering offset and both filter menus' counts are all this unlocks.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — re-requesting it would
-    // blank the whole-history figures for a round trip and put them back
-    // unchanged. Only a server-side failure leaves it null with a cutoff block
-    // set, which is exactly the case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/pwn/timeline/summary",
-      params: { wallet },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/pwn/timeline/summary",
+    params: { wallet },
+  });
 
   // Which loan this page shows: the ?loan= id if it resolves, else the wallet's
   // most recently created loan. Old links without ?loan land on the latest.

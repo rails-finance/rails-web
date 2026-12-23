@@ -20,7 +20,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -29,13 +29,15 @@ import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
 import { fetchDolomitePositions } from "@/lib/api/fetch-dolomite-positions";
 import type { DolomitePositionSummary } from "@/lib/sources/api/dolomite-positions";
 import { fetchDolomiteTimeline } from "@/lib/api/fetch-dolomite-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
 import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
   type TimelineOpeningBalance,
-  type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchDolomiteChainPosition, type DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
@@ -62,10 +64,8 @@ import { dolomiteLatestLife } from "@/lib/dolomite/latest-life";
 import { dolomiteLiveView } from "@/lib/dolomite/live-view";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
-import { startLiveRead } from "@/lib/shared/live-read";
 import { useDolomiteFlows, type DolomiteFixturePrices } from "@/hooks/useDolomiteFlows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
@@ -109,129 +109,40 @@ export default function DolomitePositionView({
   fixtureChain,
   fixturePrices,
 }: DolomitePositionViewProps) {
-  // Seeded by leg. The timeline is keyed on its events; the row on the
-  // timeline too, since an unseen key is a real answer the server can seed
-  // (`initialPosition` null), unless the server's positions read failed beside it.
-  // The legs still to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<DolomitePositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on an account that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On an account that does not — the
-  // overwhelming majority — `cutoffBlock` comes back null, no second request
-  // is made and the page is byte-for-byte what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
-  // The body waits for the timeline; a row read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<DolomiteChainResponse | null>(fixtureChain ?? null);
-  // A page fixture's read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
-  // The card's stamp follows the live read once it lands (ui-jobs 512).
-  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  const [chainSettled, setChainSettled] = useState(fixtured);
-
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A
-  // retry (`tailTry`) reads the legs that failed.
-  useEffect(() => {
-    if (!owner || accountNumber == null) return;
-    if (!need.current.positions && !need.current.timeline) return;
-    let cancelled = false;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      const got = await readTailLegs(need.current, {
-        positions: () => fetchDolomitePositions({ owner, accountNumber, limit: 1 }),
-        timeline: () => fetchDolomiteTimeline(owner, accountNumber, { recent: TIMELINE_WINDOW_ROWS }),
-      });
-      if (cancelled) return;
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        const summary = got.positions.data[0] ?? null;
-        setView(summary ? viewFromSummary(summary) : null);
-      }
-      if (got.timeline) {
-        setEvents(got.timeline.events ?? []);
-        setCutoffBlock(got.timeline.cutoffBlock ?? null);
-      }
-      // The chain lane below is independent and still reads.
-      if (got.errors.length) {
-        console.error("dolomite detail index fetch failed:", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [owner, accountNumber, tailTry]);
-
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's
-  // arithmetic as a lifetime. A failure is a stated failure for the same
-  // reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — only a server-side
-    // failure leaves it null with a cutoff block set, which is exactly the
-    // case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/dolomite/timeline/summary",
-      params: { owner, accountNumber },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner, accountNumber, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
-
   // The live per-account read (balances at the accruing index, the core's own
   // values, the account's margin line), off the critical path
   // (lib/shared/live-read.ts): its wait ends on an answer, on a stale one and
   // on a throw, and the figures it feeds then draw a dash.
-  useEffect(() => {
-    if (!owner || accountNumber == null || fixtured) return;
-    setChain(null);
-    setChainSettled(false);
-    return startLiveRead(() => fetchDolomiteChainPosition({ owner, accountNumber }), {
-      answer: setChain,
-      settled: () => setChainSettled(true),
-    });
-  }, [owner, accountNumber, fixtured]);
+  const { chain, settled: chainSettled } = useLivePosition<DolomiteChainResponse>({
+    position: owner && accountNumber != null ? `${owner}:${accountNumber}` : null,
+    fixture: fixtureChain,
+    read: () => fetchDolomiteChainPosition({ owner, accountNumber }),
+  });
+  // The card's stamp follows the live read once it lands (ui-jobs 512).
+  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
+
+  const { events, cutoffBlock, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
+    name: "dolomite",
+    position: owner && accountNumber != null ? `${owner}:${accountNumber}` : null,
+    seeded: { events: initialEvents, cutoffBlock: initialCutoffBlock, positionsFailed: initialPositionsFailed },
+    positions: () => fetchDolomitePositions({ owner, accountNumber, limit: 1 }),
+    onPositions: (got) => setView(got.data[0] ? viewFromSummary(got.data[0]) : null),
+    flat: () => fetchDolomiteTimeline(owner, accountNumber, { recent: TIMELINE_WINDOW_ROWS }),
+  });
+
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/dolomite/timeline/summary",
+    params: { owner, accountNumber },
+  });
+
   const live: DolomiteLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   const dolomiteEvents = useMemo(() => events.filter(isDolomiteEvent), [events]);
@@ -336,7 +247,7 @@ export default function DolomitePositionView({
   // short is a failed read.
   // The margin ratio view's reads wait until the reader asks for them
   // (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flows = useDolomiteFlows({
     owner,
     accountNumber,
@@ -344,18 +255,10 @@ export default function DolomitePositionView({
     wholeEvents: historyWindow.state === "whole" ? dolomiteEvents : null,
     fetchAll: fetchAllHistory,
     chain,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
     fixturePrices,
   });
-  // The reads are in once the replay carries their view, or says they gave none.
-  const levelsSettled =
-    levelsAsked &&
-    flows.read !== "reading" &&
-    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, levelsRead(flows));
 
   const captions = liveView ? computeDolomiteCardCaptions(liveView) : null;
 
@@ -434,7 +337,7 @@ export default function DolomitePositionView({
   if (!liveView && positionsLeg === "ready" && events.length === 0)
     return bare(
       tailFailed ? (
-        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={retryTail} />
       ) : (
         <div className="py-12 text-center">
           <p className="mb-3 text-lg text-foreground">
@@ -484,7 +387,7 @@ export default function DolomitePositionView({
             }
           />
         ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
         )
       }
       positionNotice={cardView && <DolomiteAccountNotice view={cardView} live={live} actedByOther={actedByOther} />}
@@ -495,7 +398,7 @@ export default function DolomitePositionView({
       levels={levels}
       tl={tl}
       closed={closed}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />
   );
 }

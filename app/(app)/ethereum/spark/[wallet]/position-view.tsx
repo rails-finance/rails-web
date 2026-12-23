@@ -34,13 +34,15 @@ import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 import { fetchSparkPositions } from "@/lib/api/fetch-spark-positions";
 import { fetchSparkTimeline } from "@/lib/api/fetch-spark-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
 import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
   type TimelineOpeningBalance,
-  type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import {
   fetchSparkPosition,
@@ -49,7 +51,7 @@ import {
 } from "@/lib/api/fetch-spark-position";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { fetchSparkGroupedTimeline, type SparkGroupedTimelineResult } from "@/lib/api/fetch-spark-timeline";
-import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
+import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { neverCollateral, notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import {
@@ -116,7 +118,6 @@ import {
 import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fetch-aave-family-reserve-rates";
 import { SPARK_ADDRESSES } from "@/lib/spark/asset-catalog";
 import type { MarketNote } from "@/lib/shared/market-note";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
@@ -181,176 +182,45 @@ export default function SparkPositionDetail({
   fixtureChain,
   fixtureFlows,
 }: SparkPositionDetailProps) {
-  // Seeded by leg. The timeline is keyed on its events; the summary on the
-  // timeline too, since a wallet with no SparkLend position is a real answer
-  // the server can seed (`initialPosition` null), unless the server's
-  // positions read failed beside it.
-  // The legs still to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [view, setView] = useState<SparkPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // ── The same history as ROWS, asked for on `?folders=1` ────────────────
-  //
-  // Decision 0019's evening amendment: repetitive stretches arrive as FOLDERS
-  // carrying their members' aggregate, ungrouped events arrive as themselves,
-  // and the cut counts rows. SparkLend is one of the two families the index can
-  // group, because `spark_events_served` carries each event's own
-  // `supply_before/after` and `debt_before/after` — so a folder standing in for
-  // a hundred rows leaves nothing here to reconstruct.
-  //
-  // ONE READ, NOT TWO. The grouped answer REPLACES the flat window rather than
-  // arriving beside it: `events` above holds its ungrouped events, this holds
-  // the row plan and the folders, and the two always move together — which is
-  // what keeps two different partitions off one page. The Aave V3 twin carries
-  // the argument in full.
-  const [groupedTail, setGroupedTail] = useState<SparkGroupedTimelineResult | null>(initialGrouped);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on a position that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On a position that does not — the
-  // overwhelming majority of the index's SparkLend wallets — `cutoffBlock`
-  // comes back null, no second request is made and the page is byte-for-byte
-  // what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [laneInterest, setLaneInterest] = useState<AaveLaneInterest[] | null>(initialLaneInterest ?? null);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
-  // The body waits for the timeline; a summary read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
-  // A page fixture's Pool read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture() != null;
-  const [chain, setChain] = useState<SparkPositionChainResponse | null>(fixtureChain ?? null);
-  // The card's stamp follows the live read once it lands (ui-jobs 512).
-  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // Whether the live Pool read has ANSWERED, separate from whether it gave us
-  // anything: a stale read leaves `chain` null, and the market notes have to
-  // tell "still waiting" from "asked, and there is nothing".
-  const [chainSettled, setChainSettled] = useState(fixtured);
-
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A retry
-  // (`tailTry`) reads the legs that failed. The ref keeps React's development
-  // double-invoke from issuing the read twice.
-  const startedTail = useRef(false);
-  useEffect(() => {
-    if (!need.current.positions && !need.current.timeline) return;
-    if (startedTail.current && tailTry === 0) return;
-    startedTail.current = true;
-    if (!wallet) return;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      // The SAME choice the server half made (`position-page-data.ts`), for
-      // the SSR miss that lands here: ONE timeline read, in the shape the URL
-      // asked for. Exactly one of the two below is ever made, and a grouped
-      // answer seeds the row plan in the same breath as the events it
-      // interleaves.
-      // A one map line's filter reads the flat history, on the server
-      // half's test (page.tsx).
-      const asked = servedFoldersEnabled() && !boxAsked;
-      const got = await readTailLegs(need.current, {
-        positions: () => fetchSparkPositions({ wallet, limit: 1 }),
-        timeline: async () => {
-          const [flat, grouped] = await Promise.all([
-            asked ? null : fetchSparkTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
-            asked ? fetchSparkGroupedTimeline(wallet) : null,
-          ]);
-          return { flat, grouped };
-        },
-      });
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        const summary = got.positions.data[0] ?? null;
-        setView(summary ? viewFromSummary(summary) : null);
-      }
-      if (got.timeline) {
-        const { grouped } = got.timeline;
-        const tData = grouped ?? got.timeline.flat;
-        setEvents(tData?.events ?? []);
-        setCutoffBlock(tData?.cutoffBlock ?? null);
-        setLaneInterest(tData?.laneInterest ?? null);
-        setGroupedTail(grouped);
-      }
-      if (got.errors.length) {
-        console.error("spark position: the tail read failed", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setLoading(false);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tailTry]);
-
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's arithmetic
-  // as a lifetime. A failure is a stated failure for the same reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — re-requesting it would
-    // blank the whole-history figures for a round trip and put them back
-    // unchanged. The server read it for the same reason the client does, and
-    // only a server-side failure leaves it null with a cutoff block set, which
-    // is exactly the case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/spark/timeline/summary",
-      params: { wallet },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
-
   // The live Pool read (HF / LTV / rates) — off the critical path; a failure
   // returns chainStale and the risk surfaces stay unrendered.
-  useEffect(() => {
-    if (!wallet || fixtured) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchSparkPosition({ wallet });
-        if (!cancelled) {
-          if (!data.chainStale) setChain(data);
-          setChainSettled(true);
-        }
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-        if (!cancelled) setChainSettled(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      setChainSettled(false);
-    };
-  }, [wallet, fixtured]);
+  const { chain, settled: chainSettled } = useLivePosition<SparkPositionChainResponse>({
+    position: wallet || null,
+    fixture: fixtureChain,
+    read: () => fetchSparkPosition({ wallet }),
+  });
+  // The card's stamp follows the live read once it lands (ui-jobs 512).
+  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
+
+  const { events, cutoffBlock, laneInterest, groupedTail, loading, positionsLeg, tailFailed, retryTail } =
+    usePositionTail({
+      name: "spark",
+      position: wallet || null,
+      seeded: {
+        events: initialEvents,
+        cutoffBlock: initialCutoffBlock,
+        grouped: initialGrouped,
+        laneInterest: initialLaneInterest,
+        positionsFailed: initialPositionsFailed,
+      },
+      positions: () => fetchSparkPositions({ wallet, limit: 1 }),
+      onPositions: (got) => setView(got.data[0] ? viewFromSummary(got.data[0]) : null),
+      flat: () => fetchSparkTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+      // One map line's filter reads the events, as the server's half does.
+      grouped: boxAsked ? null : () => fetchSparkGroupedTimeline(wallet),
+    });
+
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/spark/timeline/summary",
+    params: { wallet },
+  });
 
   // Memoized: this feeds effect dependency arrays (the oracle-price merge
   // below) — a fresh array identity every render would cancel the in-flight
@@ -747,7 +617,7 @@ export default function SparkPositionDetail({
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices
   // (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market: "spark",
@@ -755,15 +625,9 @@ export default function SparkPositionDetail({
     events: sparkEvents,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
   });
-  // The reads are in once the replay carries their view, or says they gave
-  // none. A fixture page makes none.
-  const levelsSettled = levelsAsked && (fixture || flowTimeline?.health != null || flowTimeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, fixture || levelsRead({ timeline: flowTimeline }));
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
@@ -916,7 +780,7 @@ export default function SparkPositionDetail({
             }
           />
         ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
         )
       }
       positionNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
@@ -939,7 +803,7 @@ export default function SparkPositionDetail({
       liveNotesPending={liveNotesPending}
       segments={segments}
       readFolderMembers={readMembers}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
       notice={
         lineFilter.clear && boxFilter ? (
           <RailRouteFilterNotice
