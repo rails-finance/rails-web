@@ -73,8 +73,9 @@ function draw(node: ReactNode) {
     );
   },
   /** An event's card on its event page; `read` is where the page's flow
-   *  history stands, with no model. */
-  event(data: Record<string, unknown>, read?: "reading" | "failed") {
+   *  history stands, with no model. "row" draws it as a timeline row, with
+   *  its spine. */
+  event(data: Record<string, unknown>, read?: "reading" | "failed" | "row") {
     const event = {
       id: `${TX}:44`,
       txHash: TX,
@@ -115,6 +116,7 @@ function draw(node: ReactNode) {
         description: "",
       },
     };
+    if (read === "row") return draw(h(LlamalendEventCard, { event } as never));
     const card = h(EventPageContext.Provider, { value: shell as never }, h(LlamalendEventCard, { event } as never));
     const focus = read && { store: createFlowFocusStore(), model: null, events: [], read };
     draw(focus ? h(FlowFocusContext.Provider, { value: focus }, card) : card);

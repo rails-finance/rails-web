@@ -9,7 +9,9 @@ import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { convertedTakenOf, llamalendEventFigures } = await import("../../lib/llamalend/event-figures.ts");
+const { convertedTakenOf, llamalendEventFigures, llamalendSpineLegs } = await import(
+  "../../lib/llamalend/event-figures.ts"
+);
 const { buildLlamalendTimeline } = await import("../../lib/sources/api/llamalend-timeline.ts");
 const { liquidationConvertedProv } = await import("../../lib/llamalend/event-provenance.ts");
 const { llamalendConverted } = await import("../../lib/llamalend/held-usd.ts");
@@ -285,6 +287,48 @@ test("the liquidator's own row names what the liquidator paid", opts, async () =
     const words = await told({ convertedTaken: "1200", ...gap });
     assert.doesNotMatch(words, /liquidator paid|NaN/, JSON.stringify(gap));
     assert.match(words, /Acted as the liquidator of another position/);
+  }
+});
+
+const legsOf = (data) =>
+  llamalendSpineLegs({ ...LIQUIDATION, ...data }).map(
+    (l) => `${l.token} ${l.to} ${l.value}${l.verb ? ` ${l.verb}` : ""}`,
+  );
+test("the spine's borrowed leg is what was paid in, or what was left over", () => {
+  for (const collateralDelta of ["-2", "2"]) {
+    const at = (convertedTaken, more) => legsOf({ collateralDelta, convertedTaken, ...more });
+    const out = "collateral wallet 2";
+    assert.deepEqual(at("1200"), [out, "borrowed position 1800 paid in"], "shortfall");
+    assert.deepEqual(at("0"), [out, "borrowed position 3000 paid in"], "nothing converted");
+    assert.deepEqual(at("3000"), [out], "full cover");
+    assert.deepEqual(at("3500"), [out, "borrowed wallet 500"], "leftover");
+    assert.deepEqual(at(undefined), [out], "converted amount missing");
+    assert.deepEqual(at("1200", { debtDelta: undefined }), [out], "debt missing");
+  }
+  assert.deepEqual(legsOf({ ...REPAY, collateralDelta: "-2" }), ["collateral wallet 2", "borrowed position 1000"]);
+  assert.deepEqual(legsOf({ eventType: "borrow", collateralDelta: "2", debtDelta: "1000" }), [
+    "collateral position 2",
+    "borrowed wallet 1000",
+  ]);
+});
+
+test("the card's spine draws those legs", opts, async () => {
+  const flanks = async (data) => {
+    const { ctx, page } = await open(REAL, "0", NO_LOAN);
+    await page.evaluate((d) => window.t.event(d, "row"), { ...LIQUIDATION, ...data });
+    const text = await page
+      .locator("[data-spine-node]")
+      .first()
+      .evaluate((n) => n.parentElement.textContent);
+    await ctx.close();
+    return text;
+  };
+  for (const who of [SELF, { role: "liquidator", collateralDelta: "2" }]) {
+    const short = await flanks({ ...who, convertedTaken: "1200" });
+    assert.match(short, /1\.8K|1,800/, who.role);
+    assert.doesNotMatch(short, /3K|3,000/, who.role);
+    assert.match(await flanks({ ...who, convertedTaken: "3500" }), /500/, who.role);
+    assert.doesNotMatch(await flanks({ ...who, convertedTaken: undefined }), /3K|3,000/, who.role);
   }
 });
 

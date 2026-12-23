@@ -69,6 +69,45 @@ export function convertedAgainstDebt(
   return { taken, debt, short: Math.max(0, debt - taken), left: llamalendConverted(taken - debt) };
 }
 
+/** One token move of the event as the spine draws it: into the position, or
+ *  out to the page's wallet. */
+export interface LlamalendSpineLeg {
+  token: "collateral" | "borrowed";
+  to: "position" | "wallet";
+  value: number;
+  /** The word for a move the wallet may not have made. */
+  verb?: string;
+}
+
+/** What the event moved between the page's wallet and the position. On a
+ *  self-liquidation, or a row where the wallet liquidated someone else, the
+ *  collateral comes out to the wallet, the debt paid beside the converted
+ *  token goes in, and converted token above the debt comes out. A callback
+ *  contract may have paid that debt, so its verb is "paid in". Where the row
+ *  is missing the debt or the converted amount, the borrowed token has no leg. */
+export function llamalendSpineLegs(
+  ctx: Pick<LlamalendContext, "eventType" | "collateralDelta" | "debtDelta" | "convertedTaken">,
+): LlamalendSpineLeg[] {
+  const coll = Number(ctx.collateralDelta ?? "0") || 0;
+  const liquidation = ctx.eventType === "liquidation";
+  const legs: LlamalendSpineLeg[] = [];
+  if (coll !== 0)
+    legs.push({
+      token: "collateral",
+      to: liquidation || coll < 0 ? "wallet" : "position",
+      value: Math.abs(coll),
+    });
+  if (liquidation) {
+    const paid = convertedAgainstDebt(ctx);
+    if (paid && paid.short > 0) legs.push({ token: "borrowed", to: "position", value: paid.short, verb: "paid in" });
+    if (paid && paid.left > 0) legs.push({ token: "borrowed", to: "wallet", value: paid.left });
+    return legs;
+  }
+  const debt = Number(ctx.debtDelta ?? "0") || 0;
+  if (debt !== 0) legs.push({ token: "borrowed", to: debt > 0 ? "wallet" : "position", value: Math.abs(debt) });
+  return legs;
+}
+
 export interface LlamalendEventFigures {
   /** The position had a loan at block − 1. */
   hadLoan: boolean;
