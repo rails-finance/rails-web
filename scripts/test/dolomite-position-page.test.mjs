@@ -166,6 +166,12 @@ const NOTICE = () =>
     ),
   ));
 const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
+/** The notice as it reads, without its marks. */
+const text = (html) =>
+  html
+    .replace(/<[^>]*>/g, "")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("’", "'");
 const said = (html) => [...html.matchAll(/<span data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 
 test("the notice says nothing over a read still out or a closed account", () => {
@@ -177,7 +183,7 @@ test("a borrower over its line reads its premiums and what its supplies earn, an
   assert.deepEqual(warned(n.sample), []);
   assert.deepEqual(said(n.sample), ["premiums", "earns"]);
   for (const b of n.chain.balances.filter((x) => x.marginPremium > 0)) {
-    assert.ok(n.sample.includes(`${b.symbol} (${(b.marginPremium * 100).toFixed(1)}%)`), b.symbol);
+    assert.ok(text(n.sample).includes(`${b.symbol} (${(b.marginPremium * 100).toFixed(1)}%)`), b.symbol);
   }
   assert.deepEqual(said(n.plain), ["earns"]);
 });
@@ -195,16 +201,16 @@ test("a failed or stale read says what is not known, and only of an account that
 test("an account under its line is warned with who may act, for what, and how much they repay", () => {
   const n = NOTICE();
   assert.deepEqual(warned(n.past), ["past", "next", "next-repay"]);
-  assert.match(n.past, /at least 5%/);
-  assert.match(n.pastOverride, /111\.11% line/);
-  assert.match(n.pastOverride, /plus 4%\./);
+  assert.match(text(n.past), /at least 5%/);
+  assert.match(text(n.pastOverride), /111\.11% line/);
+  assert.match(text(n.pastOverride), /plus 4%\./);
 });
 
 test("the account's risk terms name its line only where it differs from the global one", () => {
   const n = NOTICE();
   assert.deepEqual(said(n.override), ["override", "earns"]);
-  assert.match(n.override, /its line is 111\.11% in place of the global/);
-  assert.doesNotMatch(n.overrideSameLine, /in place of/);
+  assert.match(text(n.override), /its line is 111\.11% in place of the global/);
+  assert.doesNotMatch(text(n.overrideSameLine), /in place of/);
 });
 
 test("nothing owed, a status the core set, another address and a missing price are each said once", () => {
@@ -219,4 +225,20 @@ test("the liquidation line's tip says how a liquidation pays, and the dollar lin
   const rows = Object.fromEntries(NOTICE().rows.map((r) => [r.id, r.tip]));
   assert.match(rows["liquidation-line"], /plus at least 5%: half where the health factor is 0\.95 or above/);
   assert.match(rows["liquidation-debt"], /The debt after the same adjustments is \$/);
+});
+
+test("each status names the operation that sets it", () => {
+  const n = NOTICE();
+  assert.match(text(n.status), /is Liquid, which a liquidation sets\./);
+  assert.match(text(n.vapor), /is Vapor, which a vaporization sets when it writes off a debt\./);
+});
+
+test("every percentage the notice reads from the core carries a receipt", () => {
+  const n = NOTICE();
+  // 0.95 is Dolomite's constant; the rest are the core's reads.
+  for (const k of ["sample", "plain", "past", "pastOverride", "override"]) {
+    const bare = n[k].replace(/<span[^>]*data-prov[^>]*>.*?<\/span>/gs, "");
+    assert.match(text(n[k]), /\d%/, k);
+    assert.doesNotMatch(text(bare), /\d%/, k);
+  }
 });

@@ -123,3 +123,82 @@ export function dolomiteDropProv(readBy?: ServerRead | null): Provenance {
     readBy,
   );
 }
+
+/** The core's global minimum, where the account's override sets another. */
+export function dolomiteGlobalLineProv(readBy?: ServerRead | null): Provenance {
+  return stampServerRead(
+    {
+      kind: "chain",
+      pclass: "state",
+      verify: recompute("getMarginRatio"),
+      summary:
+        "The global liquidation line. It is 1 plus the core's `getMarginRatio`, the margin ratio an account with no risk override must keep.",
+      contract: MARGIN,
+      via: `${LANE_VIA} · 1 + getMarginRatio @ head`,
+    },
+    readBy,
+  );
+}
+
+/** What a liquidation pays over the debt it repays: the account's override's
+ *  spread where it sets one, else the global one. */
+export function dolomiteSpreadProv(overridden: boolean, readBy?: ServerRead | null): Provenance {
+  const method = overridden ? "getAccountRiskOverrideByAccount" : "getLiquidationSpread";
+  return stampServerRead(
+    {
+      kind: "chain",
+      pclass: "state",
+      verify: recompute(method),
+      summary: overridden
+        ? "The liquidation spread for this account. It is read from the core's risk override for the account, and is what a liquidator receives over the debt it repays."
+        : "The global liquidation spread. It is read from the core, and is what a liquidator receives over the debt it repays before any market's spread premium raises it.",
+      contract: MARGIN,
+      via: `${LANE_VIA} · ${method} @ head`,
+    },
+    readBy,
+  );
+}
+
+/** One market's margin premium. */
+export function dolomiteMarginPremiumProv(symbol: string, marketId: number, readBy?: ServerRead | null): Provenance {
+  return stampServerRead(
+    {
+      kind: "chain",
+      pclass: "state",
+      verify: recompute(`getMarketMarginPremium(${marketId})`),
+      summary: `The ${symbol} margin premium. It is read from the core for market ${marketId}: a supply's value is divided by 1 plus it, and a debt's value multiplied by 1 plus it.`,
+      contract: MARGIN,
+      via: `${LANE_VIA} · getMarketMarginPremium @ head`,
+    },
+    readBy,
+  );
+}
+
+/** One market's supply rate: Dolomite's formula over core reads. */
+export function dolomiteSupplyRateProv(symbol: string, marketId: number, readBy?: ServerRead | null): Provenance {
+  return stampServerRead(
+    {
+      kind: "chain-derived",
+      pclass: "state",
+      verify: {
+        kind: "recompute",
+        text: `Re-run DolomiteMargin.getMarketInterestRate(${marketId}), getMarketTotalPar, getMarketCurrentIndex and getEarningsRate, then multiply the yearly borrow rate by utilisation and the earnings rate.`,
+      },
+      summary: `The ${symbol} supply APR. It is the market's borrow APR times its utilisation times the share of borrow interest Dolomite pays to suppliers, all from core reads at one block.`,
+      contract: MARGIN,
+      via: `${LANE_VIA} · borrow APR × utilisation × getEarningsRate @ head`,
+      formula: "borrow APR × utilisation × earnings rate",
+      inputs: [
+        {
+          label: "borrow APR",
+          kind: "chain-derived",
+          pclass: "state",
+          note: "getMarketInterestRate × seconds/year @ head",
+        },
+        { label: "utilisation", kind: "chain-derived", pclass: "state", note: "borrowed ÷ supplied @ head" },
+        { label: "earnings rate", kind: "chain", pclass: "state", note: "getEarningsRate @ head" },
+      ],
+    },
+    readBy,
+  );
+}

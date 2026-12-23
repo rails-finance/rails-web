@@ -45,13 +45,17 @@ const DROP_TIP =
 const LINE_TIP =
   "The margin ratio this account must keep, read from the Dolomite core for this account: the account's override where one is set, the global ratio otherwise. Below it the account can be liquidated.";
 
-/** The spread a liquidation pays over the debt it repays, in words: the
- *  override's where it sets one, else the global one, which a market's spread
- *  premium can raise. */
-export function dolomiteSpreadWords(chain: DolomiteChainResponse): string {
+/** The spread a liquidation pays over the debt it repays: the override's where
+ *  it sets one, else the global one, which a market's spread premium can raise
+ *  ("at least"). */
+export function dolomiteSpread(chain: DolomiteChainResponse): { overridden: boolean; pct: string } {
   const set = chain.override.active ? chain.override.liquidationSpread : null;
-  const pct = `${Number(((set ?? chain.liquidationSpread) * 100).toFixed(2))}%`;
-  return set != null ? pct : `at least ${pct}`;
+  return { overridden: set != null, pct: `${Number(((set ?? chain.liquidationSpread) * 100).toFixed(2))}%` };
+}
+
+function spreadWords(chain: DolomiteChainResponse): string {
+  const { overridden, pct } = dolomiteSpread(chain);
+  return overridden ? pct : `at least ${pct}`;
 }
 
 /** The rows the overview of an account with debt holds before the read
@@ -97,7 +101,7 @@ export function dolomiteRiskRows(chain: DolomiteChainResponse): PositionPanelRow
           {chain.override.active ? " (account override)" : ""}
         </Prov>
       ),
-      tip: `${LINE_TIP} A liquidation repays half or all of the debt and takes collateral worth the repayment plus ${dolomiteSpreadWords(chain)}: half where the health factor is 0.95 or above and the collateral market allows it, all of it otherwise.`,
+      tip: `${LINE_TIP} A liquidation repays half or all of the debt and takes collateral worth the repayment plus ${spreadWords(chain)}: half where the health factor is 0.95 or above and the collateral market allows it, all of it otherwise.`,
     },
     {
       id: "liquidation-debt",
