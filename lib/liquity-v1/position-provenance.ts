@@ -185,16 +185,16 @@ export function borrowHeadroomProv(threshold: string): Provenance {
   };
 }
 
-/** A system-wide state read — the total collateral ratio, the recovery-mode
- *  flag, or the open-trove count. */
-export function systemStateProv(what: string, call: string): Provenance {
+/** The system's total collateral ratio at the live read's block. */
+export function totalRatioProv(): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
-    summary: `${what} — read from the TroveManager at the latest block (${call}). System-wide protocol state, not this Trove's own.`,
+    summary:
+      "Total collateral ratio — read from the TroveManager at the latest block (getTCR(price)). System-wide protocol state, not this Trove's own.",
     contract: TROVE_MANAGER,
-    via: `${CHAIN_VIA} · TroveManager.${call} @ head`,
+    via: `${CHAIN_VIA} · TroveManager.getTCR(price) @ head`,
   };
 }
 

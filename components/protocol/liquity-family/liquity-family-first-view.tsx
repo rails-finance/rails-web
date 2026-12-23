@@ -64,9 +64,9 @@ export interface LiquityFamilyFirstViewProps {
   protocol: { icon: string; name: string };
   /** The collateral's symbol, which names the market where there is one. */
   collSymbol: string;
-  /** The headlines' symbols for the summary, where the card's figure
-   *  leaves its asset to the icon; null where the figure names it. */
-  said: { coll: string; debt: string } | null;
+  /** The headlines' symbols for the summary: the card's figure leaves its
+   *  asset to the icon. */
+  said: { coll: string; debt: string };
   /** Whether the heading names a market (a branch). */
   market: boolean;
   /** The Trove's ID; null where the wallet names the Trove (Liquity V1). */
@@ -176,16 +176,14 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   }
   // The summary says each amount with its asset, as the card's icon shows it.
   const said = p.said;
-  const headlines = said
-    ? slots.headlines.map((h) => ({
-        ...h,
-        said: (
-          <>
-            {h.value} {h.hook === "debt" ? said.debt : said.coll}
-          </>
-        ),
-      }))
-    : slots.headlines;
+  const headlines = slots.headlines.map((h) => ({
+    ...h,
+    said: (
+      <>
+        {h.value} {h.hook === "debt" ? said.debt : said.coll}
+      </>
+    ),
+  }));
   const figures = cardFigures(card, slots, p.figures);
   const open: FirstViewSlots = { ...slots, headlines, figures, note: coverage };
   if (!told) return open;

@@ -1,0 +1,149 @@
+"use client";
+
+// What a reader of a Liquity V1 Trove is warned of: a Trove the chain has
+// closed and the index has open, Recovery Mode, a Trove that can be liquidated
+// now or once the system's ratio rises over its own, and ETH an ending left
+// waiting for its owner. The words are content/liquity-v1/event-prose.yaml's
+// `position_words`.
+
+import type { ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
+import { AmountText } from "@/components/shared/amount-text";
+import { LearnMore } from "@/components/shared/learn-more-modal";
+import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { pct } from "@/components/shared/ratio-bar";
+import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
+import { LIQUITY_V1_COLL_COMPENSATION, LIQUITY_V1_RESERVE } from "@/lib/liquity-v1/event-figures";
+import { recoveryRatioProv, surplusClaimableProv } from "@/lib/liquity-v1/event-provenance";
+import { liquityV1Modal } from "@/lib/liquity-v1/event-templates";
+import { positionNodes } from "@/lib/liquity-v1/position-nodes";
+import { icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
+import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
+import { H } from "@/lib/shared/explainer-prose";
+import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
+import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
+
+type Chain = LiquityV1PositionChainResponse;
+
+/** The index has the Trove open and the chain does not. */
+function supersededStatements(chain: Chain): ReactNode[] {
+  const said =
+    chain.troveStatus === "closedByOwner"
+      ? positionNodes("superseded_owner")
+      : chain.troveStatus === "closedByRedemption"
+        ? positionNodes("superseded_redeemed")
+        : chain.troveStatus === "closedByLiquidation"
+          ? positionNodes("superseded_liquidated")
+          : positionNodes("superseded_none");
+  return [
+    <>
+      {said} {positionNodes("superseded_lag")} {positionNodes("superseded_joins")}
+    </>,
+  ];
+}
+
+/** An active Trove's: Recovery Mode while it is on, and what opens the Trove
+ *  to liquidation. Under the 110% minimum anyone can liquidate it. In Recovery
+ *  Mode so can a Trove at or over the minimum and under the total ratio, where
+ *  the Stability Pool covers its debt (TroveManager `_liquidateRecoveryMode`);
+ *  a Trove from the total ratio up to 150% joins it if other Troves' activity
+ *  lifts the total over its own. */
+function riskStatements(chain: Chain): ReactNode[] {
+  const said: ReactNode[] = [];
+  const by = serverReadOf(chain);
+  const { icr, mcr, ccr, tcr, recoveryMode } = chain;
+  const recovery = recoveryMode && tcr > 0;
+  if (recovery)
+    said.push(
+      <>
+        {positionNodes("recovery_on", {
+          tcr: (
+            <Prov info={stampServerRead(totalRatioProv(), by)}>
+              <H>{pct(tcr)}</H>
+            </Prov>
+          ),
+          ccr: <Prov info={recoveryRatioProv()}>{`${Math.round(ccr * 100)}%`}</Prov>,
+        })}
+        <span className="ml-1 inline-flex align-middle">
+          <LearnMore inline content={liquityV1Modal("liquidation")} />
+        </span>
+      </>,
+    );
+  if (chain.debt <= 0 || icr == null) return said;
+  const band = recovery && icr >= mcr && icr < tcr;
+  if (icr < mcr || band) {
+    const next = liquidationNext({
+      who: "anyone",
+      repay: "all",
+      // In the band the Trove gives up collateral worth its debt times the
+      // 110% minimum; under it the liquidator's reward is the fixed one.
+      bonus: band ? { kind: "figure", value: mcr - 1 } : null,
+      pause: { state: "none" },
+    });
+    said.push(
+      positionNodes(sayKey(next.key, ["next_anyone_all", "next_anyone_all_figure"]), {
+        reserve: `${LIQUITY_V1_RESERVE.toLocaleString("en-US")} LUSD`,
+        coll_comp: liquidationPct(LIQUITY_V1_COLL_COMPENSATION),
+        bonus: next.vars.bonus,
+      }),
+    );
+    if (next.pauseKey) said.push(positionNodes(sayKey(next.pauseKey, ["pause_none"])));
+  } else if (recovery && icr < ccr)
+    said.push(
+      positionNodes("recovery_tcr_route", {
+        icr: (
+          <Prov info={stampServerRead(icrProv(), by)}>
+            <H>{(icr * 100).toFixed(1)}%</H>
+          </Prov>
+        ),
+      }),
+    );
+  return said;
+}
+
+/** The position page's notice; nothing where nothing is to be said. */
+export function LiquityV1PositionNotice({
+  chain,
+  surplus,
+}: {
+  /** The live read, on an open life. */
+  chain: Chain | null;
+  /** What the life's ending left in the surplus pool. */
+  surplus: LiquityV1Surplus | null;
+}) {
+  const registry = useReceiptRegistry();
+  const said =
+    surplus != null && surplus.claimable > 0
+      ? [
+          positionNodes("surplus_waiting", {
+            surplus: (
+              <Prov info={surplusClaimableProv(surplus)}>
+                <H>
+                  <AmountText value={surplus.claimable} />
+                </H>
+              </Prov>
+            ),
+          }),
+        ]
+      : chain == null || chain.chainStale
+        ? []
+        : chain.troveStatus === "active"
+          ? riskStatements(chain)
+          : supersededStatements(chain);
+  if (said.length === 0) return null;
+  return (
+    <ProvReceiptsScope registry={registry} bounds={false}>
+      <div
+        className="notice-caution flex items-start gap-2 p-3 text-sm leading-relaxed text-caution-700 dark:text-caution-400"
+        data-liquity-v1-position-notice=""
+      >
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <div className="min-w-0 flex-1 space-y-1">
+          {said.map((s, i) => (
+            <p key={i}>{s}</p>
+          ))}
+        </div>
+      </div>
+    </ProvReceiptsScope>
+  );
+}

@@ -95,8 +95,7 @@ export function LiquityV1FirstView({
       noun={POSITION_NOUN["liquity-v1"]}
       protocol={{ icon: "liquity-v1", name: "Liquity V1" }}
       collSymbol={COLLATERAL_SYMBOL}
-      // The card's figures name their asset.
-      said={null}
+      said={{ coll: COLLATERAL_SYMBOL, debt: DEBT_SYMBOL }}
       market={false}
       // The wallet holds one Trove and names it.
       troveId={null}

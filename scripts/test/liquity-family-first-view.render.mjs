@@ -21,6 +21,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 };
 const { LiquityForkFirstView } = await import("@/components/protocol/liquity-fork/liquity-fork-first-view");
 const { LiquityForkPositionNotice } = await import("@/components/protocol/liquity-fork/liquity-fork-position-notice");
+const { LiquityV1PositionNotice } = await import("@/components/protocol/liquity-v1/liquity-v1-position-notice");
 const { LiquityV1FirstView } = await import("@/components/protocol/liquity-v1/liquity-v1-first-view");
 const { viewFromForkSummary, liveFromForkChain } = await import(
   "@/components/protocol/liquity-family/liquity-position-card"
@@ -246,6 +247,14 @@ function notice(protocol, s, live, over = {}, surplus = null) {
   return { text: text(el), html: markup(el) };
 }
 
+const V1_CHAIN = JSON.parse(
+  readFileSync(new URL("../fixtures/liquity-v1-trove-page/sample.json", import.meta.url), "utf8"),
+).chain;
+function v1Notice(over, surplus = null) {
+  const el = h(LiquityV1PositionNotice, { chain: over ? { ...V1_CHAIN, ...over } : null, surplus });
+  return { text: text(el), html: markup(el) };
+}
+
 // Each draw's receipt read, with its borrowing fee.
 const v1Flow = (rows) =>
   liquityV1FlowEvents({
@@ -257,7 +266,7 @@ const v1Flow = (rows) =>
     surplus: null,
   });
 
-function v1(o, endedBy, history = null) {
+function v1(o, endedBy, history = null, live = null) {
   const v = {
     wallet: "0x0000000000000000000000000000000000000002",
     status: "open",
@@ -274,6 +283,7 @@ function v1(o, endedBy, history = null) {
   const el = h(LiquityV1FirstView, {
     v,
     priceUsd: 3000,
+    ...(live ? { live: true, chain: live } : {}),
     endedBy,
     priceAssets: [{ symbol: "ETH", price: 3000 }],
     readBlock: null,
@@ -324,6 +334,11 @@ process.stdout.write(
       0,
       EBISU_NO_OP_OPEN,
     ),
+    v1Live: v1({}, null, V1_REOPENED, V1_CHAIN),
+    v1NoticeNone: v1Notice({}),
+    v1NoticeRecovery: v1Notice({ recoveryMode: true, tcr: 1.42, icr: 1.45 }),
+    v1NoticeBand: v1Notice({ recoveryMode: true, tcr: 1.42, icr: 1.3 }),
+    v1NoticeSuperseded: v1Notice({ troveStatus: "closedByRedemption" }),
     noticeNone: notice("asymmetry", { collateralType: "tBTC" }, 18),
     noticeWarned: notice("asymmetry", { collateralType: "tBTC" }, 18, {
       status: "zombie",

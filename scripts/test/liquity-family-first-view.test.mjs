@@ -152,3 +152,20 @@ test("a fork Trove's notice says what the reader is warned of, and is off with n
   has("noticeWarned", "didn’t refresh on this load");
   has("noticeSurplus", "0.004 LBTC left over in the surplus pool, claimable by the owner's wallet");
 });
+
+test("a Liquity V1 Trove's notice: Recovery Mode, a liquidation open now, a Trove the chain has closed", () => {
+  assert.equal(got.v1NoticeNone.text, "");
+  has("v1NoticeRecovery", "142");
+  has("v1NoticeRecovery", "145.0%");
+  has("v1NoticeBand", "lets anyone liquidate the Trove");
+  lacks("v1NoticeBand", "130.0%");
+  assert.match(got.v1NoticeSuperseded.html, /data-liquity-v1-position-notice=""/);
+});
+
+test("a live Liquity V1 Trove's summary names both assets and holds no block element", () => {
+  has("v1Live", "ETH of collateral");
+  has("v1Live", "LUSD of debt; its collateral ratio is 640.4 % and its room to borrow is 799.8K LUSD");
+  const summary = /<p[^>]*data-first-view-summary[^>]*>(.*?)<\/p>/s.exec(got.v1Live.html)?.[1] ?? "";
+  assert.ok(summary.length > 0);
+  assert.doesNotMatch(summary, /<div/);
+});

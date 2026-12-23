@@ -8,17 +8,14 @@
 //   • the panel's queue rows: redemptions take the lowest-ratio Troves first,
 //     so the ratio sets the Trove's place (the debt and Troves in front);
 //   • "Liquidates at" the ETH price that brings the ratio to the 110% minimum;
-//   • the room left to borrow before the active minimum;
-//   • Recovery Mode, while it is on, as the card's notice.
+//   • the room left to borrow before the active minimum.
 //
-// The redemption fees and the system ratio are protocol-wide context and live
-// on the system view and in the Explanation.
+// Recovery Mode is the position page's notice (liquity-v1-position-notice.tsx);
+// the redemption fees live on the system view.
 
 import { formatExact } from "@/lib/utils/format";
-import { AlertTriangle } from "lucide-react";
 import { Prov } from "@/components/shared/provenance";
 import { pct } from "@/components/shared/ratio-bar";
-import { StatValue } from "@/components/shared/stat-value";
 import { AmountText } from "@/components/shared/amount-text";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { FadeNumber } from "@/components/ui/FadeNumber";
@@ -28,9 +25,7 @@ import { fmtPrice } from "@/components/shared/price-pill";
 import type { PositionPanelColumns } from "@/components/shared/position-card";
 import {
   icrProv,
-  ratioConstantProv,
   borrowHeadroomProv,
-  systemStateProv,
   liquidationPriceProv,
   queueShareProv,
   debtInFrontProv,
@@ -51,11 +46,9 @@ export function liquityV1HasRisk(chain: LiquityV1PositionChainResponse): boolean
 export function LiquityV1RiskHeadline({ chain }: { chain: LiquityV1PositionChainResponse }) {
   if (chain.icr == null) return null;
   return (
-    <StatValue>
-      <Prov info={stampServerRead(icrProv(), serverReadOf(chain))}>
-        <FadeNumber value={chain.icr * 100} decimals={1} />%
-      </Prov>
-    </StatValue>
+    <Prov info={stampServerRead(icrProv(), serverReadOf(chain))}>
+      <FadeNumber value={chain.icr * 100} decimals={1} />%
+    </Prov>
   );
 }
 
@@ -153,30 +146,10 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
             value={formatExact(headroomLusd)}
             info={stampServerRead(borrowHeadroomProv(activeLabel), serverReadOf(chain))}
           >
-            <AmountText value={headroomLusd} format="compact" />
+            <AmountText value={headroomLusd} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         ),
-        asset: { symbol: DEBT_SYMBOL, figure: `${fmtLusd(headroomLusd)} ${DEBT_SYMBOL}` },
       },
     ],
   ];
-}
-
-/** Recovery Mode while it is on: the minimum that puts a Trove at risk rises
- *  to the system ratio. Null otherwise. */
-export function liquityV1RecoveryNotice(chain: LiquityV1PositionChainResponse) {
-  if (!liquityV1HasRisk(chain) || !chain.recoveryMode) return null;
-  return (
-    <div className="notice-caution flex items-start gap-2 p-3 mb-2 text-sm text-caution-700 dark:text-caution-400">
-      <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-      <p>
-        Recovery Mode is on. The system ratio is{" "}
-        <Prov info={stampServerRead(systemStateProv("Total collateral ratio", "getTCR(price)"), serverReadOf(chain))}>
-          {pct(chain.tcr)}
-        </Prov>
-        , under the <Prov info={ratioConstantProv("Critical collateral ratio", "CCR")}>{pct(chain.ccr)}</Prov> critical
-        ratio, and a Trove below the system ratio is at risk of liquidation.
-      </p>
-    </div>
-  );
 }
