@@ -11,7 +11,7 @@ import { readerIpFromRequest } from "@/lib/api/reader-ip";
 //
 // Each server instance keeps an answer for a minute and a failure for fifteen
 // seconds; concurrent stamps share one request, the listing's page query for
-// one row, count included.
+// one row, count included. The edge keeps an answer for the same minute.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,6 +50,6 @@ export async function GET(request: NextRequest) {
     kept = { value, until: Date.now() + (value ? KEEP_MS : KEEP_FAILED_MS) };
   }
   return kept.value
-    ? NextResponse.json(kept.value)
+    ? NextResponse.json(kept.value, { headers: { "Cache-Control": "public, s-maxage=60" } })
     : NextResponse.json({ error: "The refresh could not be read" }, { status: 502 });
 }

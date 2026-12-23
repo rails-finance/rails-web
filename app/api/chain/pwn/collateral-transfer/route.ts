@@ -4,7 +4,8 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 
 // Chain arm of the PWN collateral-return read: how an NFT collateral came back
 // to a borrower between an earlier loan's default claim and a new loan
-// (lib/sources/chain/pwn-collateral-transfer.ts). Node runtime, no edge caching.
+// (lib/sources/chain/pwn-collateral-transfer.ts). Node runtime. A
+// past span's transfers do not change: an answer is kept a day at the edge.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
       fromBlock,
       toBlock,
     });
-    return NextResponse.json({ transfers });
+    return NextResponse.json({ transfers }, { headers: { "Cache-Control": "public, s-maxage=86400" } });
   } catch (error) {
     console.error("PWN collateral transfer read failed:", error);
     return NextResponse.json({ error: publicErrorMessage(error, "read failed") }, { status: 500 });
