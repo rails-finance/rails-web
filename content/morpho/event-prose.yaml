@@ -404,6 +404,17 @@ position_words:
     Liquidators seized collateral {seizures}; the owner then closed the position.
   bad_debt: |-
     {bad_debt} {loan_symbol} of the debt had no collateral left, a loss realized by the market's lenders.
+  # ── The position page's overview ──
+  peak_owed: |-
+    The peak debt is the most owed at an event, interest included.
+  peak_principal: |-
+    The peak debt is the principal: accrued interest is not included.
+  supplies_too: |-
+    This position also supplies {supply} {loan_symbol} to the market, at a Supply APY of {apr} now.
+  supplies_only: |-
+    This position supplies {supply} {loan_symbol} to Morpho Blue's {market} market, at a Supply APY of {apr} now.
+  supply_events: |-
+    Supply and withdraw events are not listed on Ethereum yet.
 
 # ── Sentences more than one template says ──
 shared_sentences:

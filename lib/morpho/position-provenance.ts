@@ -18,6 +18,7 @@ import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read"
 import type { Provenance } from "@/components/shared/provenance";
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { publishedText } from "./oracle-age";
+import { MORPHO_APY_FORMULA } from "./terms";
 import { formatExact, formatUnitsExact } from "@/lib/utils/format";
 import type { MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
 
@@ -94,6 +95,54 @@ export const morphoHealthFactorProv = (
           kind: "chain-derived",
           note: "the figure on the card",
         },
+        ...marketInputs(c),
+      ],
+    },
+    readBy,
+  );
+
+/** What the account's supply shares are worth at the read block. */
+export const morphoSupplyNowProv = (
+  p: { loanSymbol: string; supplySharesRaw: string; totalSupplyAssetsRaw: string; totalSupplySharesRaw: string },
+  c?: MorphoChainCoords,
+  readBy?: ServerRead | null,
+): Provenance =>
+  stampServerRead(
+    {
+      kind: "chain-derived",
+      pclass: "state",
+      summary: `Supplied (${p.loanSymbol})${marketNote(c)}. The position's supply shares at the market's supply totals, interest accrued to the read block, rounded down as Morpho rounds a lender's claim.`,
+      contract: blueOf(c),
+      via: `${LANE} · position(id, user).supplyShares × market(id) supply totals`,
+      formula: "floor(shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6))",
+      inputs: [
+        { label: "supply shares", value: p.supplySharesRaw, kind: "chain", note: "position slot" },
+        { label: "totalSupplyAssets", value: p.totalSupplyAssetsRaw, kind: "chain", note: "accrued to the block" },
+        { label: "totalSupplyShares", value: p.totalSupplySharesRaw, kind: "chain", note: "accrued to the block" },
+        ...marketInputs(c),
+      ],
+    },
+    readBy,
+  );
+
+/** The market's Supply APY at the read block. */
+export const morphoSupplyRateNowProv = (
+  p: { borrowApr: number; utilization: number; fee: number },
+  c?: MorphoChainCoords,
+  readBy?: ServerRead | null,
+): Provenance =>
+  stampServerRead(
+    {
+      kind: "chain-derived",
+      pclass: "state",
+      summary: `Supply APY now${marketNote(c)}. The market's per-second borrow rate times utilization, less the market's fee, compounded over a year as Morpho's docs state it. It moves with the market's utilization.`,
+      contract: blueOf(c),
+      via: `${LANE} · borrowRateView × utilization × (1 − fee) · ${MORPHO_APY_FORMULA}`,
+      formula: "e^(borrowRateView × utilization × (1 − fee) × 31,536,000) − 1",
+      inputs: [
+        { label: "borrow rate a year", value: String(p.borrowApr), kind: "chain", note: "before compounding" },
+        { label: "utilization", value: `${(p.utilization * 100).toFixed(4)}%`, kind: "chain-derived" },
+        { label: "fee", value: `${(p.fee * 100).toFixed(2)}%`, kind: "chain", note: "market(id).fee" },
         ...marketInputs(c),
       ],
     },

@@ -40,6 +40,7 @@
 import { actedByOther } from "@/lib/shared/external-actor";
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
+import { accountLives, type AccountLife } from "@/lib/aave-family/account-lives";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, MorphoContext, MorphoEventType } from "@/lib/shared/types/event-shape";
@@ -496,14 +497,11 @@ const COLL = "coll";
 const SUPPLY = "supply";
 const DEBT = "debt";
 
-/** The position's rows as the Lifetime flows panel's timeline, in the loan
- *  token. Null with no rows. */
-export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptions): FlowTimeline | null {
-  if (events.length === 0) return null;
-  const rp = morphoFlowReplay(events, o);
-  const { replayed, roles, grain: G, scale } = rp;
-  const buckets = morphoFlowBuckets(roles);
-  const flowEvents: FlowEvent[] = replayed.map((r) => {
+/** The replayed rows as the timeline's events: each one's legs, balances and
+ *  prices in the model's figures. */
+function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
+  const { replayed, roles, grain: G } = rp;
+  return replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (ACCRUAL_KEYS.has(l.bucket)) continue;
@@ -558,6 +556,55 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
       prices,
     };
   });
+}
+
+/** The days the events in `only` fall on and the side each moved: the strip's
+ *  marks under a filter. A row's legs are its difference from the row before,
+ *  so the whole history is replayed and then cut. Its values are not read. */
+export function morphoFlowMarks(
+  rp: MorphoFlowReplay,
+  o: MorphoFlowOptions,
+  only: ReadonlySet<string>,
+): FlowTimeline | null {
+  const left = flowRows(rp, o).filter((r) => only.has(r.id));
+  if (left.length === 0) return null;
+  const buckets = morphoFlowBuckets(rp.roles);
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: left.length,
+  };
+}
+
+/** What a repayment in full can leave of a debt: Morpho rounds it up a base
+ *  unit against the borrower. */
+const DEBT_DUST = 2e-6;
+
+/** A closed position's lives, from the balances its rows state; null where
+ *  they do not end empty. `events` must be the whole history. */
+export function morphoClosedLives(events: MorphoFlowEvent[]): AccountLife[] | null {
+  // The incentive sizes bad debt alone, which no balance reads.
+  const lives = accountLives(
+    replayMorpho(events, 1).map((r) => ({
+      timestamp: r.ev.ts,
+      holds: r.coll > DUST || r.debt > DEBT_DUST || r.supply > DUST,
+    })),
+  );
+  return lives.length > 0 && lives[lives.length - 1].to != null ? lives : null;
+}
+
+/** The position's rows as the Lifetime flows panel's timeline, in the loan
+ *  token. Null with no rows. */
+export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptions): FlowTimeline | null {
+  if (events.length === 0) return null;
+  const rp = morphoFlowReplay(events, o);
+  const { replayed, roles, grain: G, scale } = rp;
+  const buckets = morphoFlowBuckets(roles);
+  const flowEvents = flowRows(rp, o);
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,

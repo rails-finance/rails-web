@@ -11,6 +11,7 @@ import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-pos
 import { blockTimeText } from "@/lib/morpho/oracle-age";
 import { fmtMorphoAmount } from "@/lib/morpho/figure-format";
 import { ARBITRUM_CHAIN_ID } from "@/lib/shared/chains";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { morphoLiqPrice } from "@/lib/morpho/flows-health";
 
 export { fmtMorphoAmount };
@@ -52,8 +53,10 @@ function load(marketId: string, block: number, chainId: number) {
 
 export function useMorphoAtBlock(marketId: string | undefined, block: number | undefined, chainId: number) {
   const [state, setState] = useState<MorphoAtBlock>({ status: "loading" });
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (!marketId || block == null) {
+    if (!marketId || block == null || fixture) {
       setState({ status: "miss" });
       return;
     }
@@ -65,7 +68,7 @@ export function useMorphoAtBlock(marketId: string | undefined, block: number | u
     return () => {
       live = false;
     };
-  }, [marketId, block, chainId]);
+  }, [marketId, block, chainId, fixture]);
   return state;
 }
 

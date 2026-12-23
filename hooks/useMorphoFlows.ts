@@ -13,16 +13,19 @@
 // It also gives the page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
+import type { AccountLife } from "@/lib/aave-family/account-lives";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
 import { MORPHO_COLL_KEY, morphoHealthSource, morphoLiqPrice, morphoLltvReads } from "@/lib/morpho/flows-health";
 import {
   MO,
+  morphoClosedLives,
   morphoFlowEvents,
+  morphoFlowMarks,
   morphoFlowReplay,
   morphoFlowTimeline,
   morphoFocusEvents,
@@ -75,6 +78,8 @@ export interface MorphoFlowsInput {
   /** The card's risk figures from the live read, for the health view; null
    *  where the card states no LTV. */
   risk?: MorphoRisk | null;
+  /** A page fixture's oracle prices by block, in place of the price read. */
+  fixturePrices?: [number, number][];
 }
 
 /** The card's risk figures now (lib/sources/chain/morpho-position.ts). */
@@ -113,6 +118,11 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: MorphoFlowsNoteFacts | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** A closed position's lives; null while its whole history is not in hand
+   *  or where it does not end empty. */
+  lives: AccountLife[] | null;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -150,8 +160,13 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   }, [bare]);
   const blocksKey = `${p.marketId}:${p.chainId}:${blocks.join(",")}`;
   const [prices, setPrices] = useState<{ key: string; map: Map<number, number> } | null>(null);
+  const { fixturePrices } = p;
   useEffect(() => {
     if (source == null) return;
+    if (fixturePrices) {
+      setPrices({ key: blocksKey, map: morphoDayPriceMap(bare, new Map(fixturePrices)) });
+      return;
+    }
     let live = true;
     const chunks = morphoPriceChunks(blocks);
     const reads = new Map<number, number>();
@@ -197,6 +212,11 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     [now, p.loanSymbol, p.collSymbol, p.loanAddress, p.collAddress, p.lltv, p.open, p.live],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? morphoFlowReplay(rows, opts) : null), [rows, opts]);
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? morphoFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
+  const lives = useMemo(() => (p.open ? null : morphoClosedLives(bare)), [p.open, bare]);
   const replayedTimeline = useMemo(() => (rows && opts ? morphoFlowTimeline(rows, opts) : null), [rows, opts]);
   // The health view in the card's terms (ui-jobs 328 step 6;
   // lib/morpho/flows-health.ts): the LTV against the market's LLTV.
@@ -257,5 +277,5 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       : now == null || (source != null && priced == null)
         ? "reading"
         : "done";
-  return { timeline, read, focus, facts };
+  return { timeline, read, focus, facts, over, lives };
 }

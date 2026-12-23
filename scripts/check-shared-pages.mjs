@@ -49,6 +49,12 @@ const MOVED = {
     component: "AaveV3PositionPage",
     fixture: "/ethereum/aave-v3/0x1111111111111111111111111111111111111111?market=prime&fixture=sample",
   },
+  "ethereum/morpho/[positionId]": {
+    file: "components/protocol/morpho/position-page.tsx",
+    component: "MorphoPositionPage",
+    fixture:
+      "/ethereum/morpho/f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7-0x2222222222222222222222222222222222222222?fixture=sample",
+  },
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]": {
     file: "components/protocol/liquity/position-page.tsx",
     component: "LiquityV2PositionPage",
@@ -83,7 +89,6 @@ const NOT_YET = [
   "ethereum/makerdao/[vault]",
   "ethereum/maple/[wallet]",
   "ethereum/moonwell/[wallet]",
-  "ethereum/morpho/[positionId]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "ethereum/spark/[wallet]",
