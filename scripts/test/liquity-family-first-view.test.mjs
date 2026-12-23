@@ -150,5 +150,10 @@ test("a fork Trove's notice says what the reader is warned of, and is off with n
   has("noticeWarned", "so the next redemption on the branch takes it first");
   has("noticeWarned", "below its 150% Critical Collateral Ratio (CCR)");
   has("noticeWarned", "didn’t refresh on this load");
-  has("noticeSurplus", "0.004 LBTC left over in the surplus pool, claimable by the owner's wallet");
+  has(
+    "noticeSurplus",
+    "0.004 LBTC is left over from the liquidation. The wallet that owned the Trove then can claim it",
+  );
+  has("noticeSurplus", "Read at block ");
+  assert.equal(got.noticeClaimed.text, "");
 });

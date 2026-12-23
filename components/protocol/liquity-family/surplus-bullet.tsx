@@ -4,6 +4,7 @@
 // forks: a liquidation's leftover collateral, claimable or claimed. A brief
 // bullet, figure first (explanation-copy-charter §4).
 
+import type { ReactNode } from "react";
 import { Prov } from "@/components/shared/provenance";
 import { formatNum } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
@@ -24,13 +25,19 @@ export function SurplusBullet({ surplus, symbol }: { surplus: LiquityTroveSurplu
     );
   }
   return (
-    <span className="text-rb-500">
+    <span>
       <Prov info={collSurplusClaimableProv(surplus, symbol)}>
         <span className="font-semibold text-foreground">
           {formatNum(surplus.claimable, 4)} {symbol}
         </span>
       </Prov>{" "}
-      left over in the surplus pool, claimable by the owner&apos;s wallet with claimCollateral()
+      is left over from the liquidation. The wallet that owned the Trove then can claim it with claimCollateral(). Read
+      at block {surplus.blockNumber.toLocaleString("en-US")}.
     </span>
   );
 }
+
+/** The notice's statement while collateral waits to be claimed; none once it
+ *  is claimed, or while the surplus is not read. */
+export const surplusWaiting = (surplus: LiquityTroveSurplus | null, symbol: string): ReactNode[] =>
+  surplus != null && surplus.claimable > 0 ? [<SurplusBullet key="surplus" surplus={surplus} symbol={symbol} />] : [];
