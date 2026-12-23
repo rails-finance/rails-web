@@ -27,6 +27,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { accountLabel, formatDolomitePrice, otherAccountName } from "@/lib/dolomite/asset-catalog";
 import { LinkedValue } from "@/components/shared/linked-value";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import type { DolomiteContext } from "@/lib/shared/types/event-shape";
 import type { ChainTruthStat, ChainTruthTransition } from "@/components/shared/chain-truth-event";
 import { useStatCells } from "@/components/shared/chain-truth-stat-cell";
@@ -128,9 +129,9 @@ function legSourceOf(d: Record<string, unknown>, leg: "held" | "owed"): Dolomite
   return named === "transaction" ? "transaction" : named === "chain" ? "server-chain" : "unnamed";
 }
 
-/** The at-block reads for a liquidation row — fetched once on mount (the
- *  detail mounts on expand). `undefined` while loading or after a miss: the
- *  card renders without the forensics block, which is the safe state. */
+/** The at-block reads for an open liquidation card, none on a fixture page.
+ *  `undefined` while loading or after a miss: the card renders without the
+ *  forensics block, which is the safe state. */
 function useLiqPricesAtBlock(
   enabled: boolean,
   blockNumber: number | undefined,
@@ -371,7 +372,11 @@ export function useDolomiteCells({
   event,
   siblings,
   accountNumber,
-}: DolomiteCellsInput): { cells: EventCells; ledgers: EventCardLedgers; notes: ReactNode; prices: EventPriceChip[] } {
+  opened,
+}: DolomiteCellsInput & {
+  /** The card is open: a liquidation's prices at its block are read. */
+  opened: boolean;
+}): { cells: EventCells; ledgers: EventCardLedgers; notes: ReactNode; prices: EventPriceChip[] } {
   const coords: DolomiteCoords = {
     txHash,
     blockNumber,
@@ -407,8 +412,9 @@ export function useDolomiteCells({
       : bothLegs?.held.counterparty != null && bothLegs.held.counterpartyAccountNumber != null
         ? { owner: bothLegs.held.counterparty, number: bothLegs.held.counterpartyAccountNumber }
         : undefined;
+  const fixture = usePageFixture() != null;
   const atBlock = useLiqPricesAtBlock(
-    canValue,
+    opened && canValue && !fixture,
     blockNumber,
     bothLegs?.held.marketId,
     bothLegs?.owed.marketId,

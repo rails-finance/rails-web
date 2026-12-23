@@ -82,6 +82,11 @@ const MOVED = {
     component: "CompoundV2PositionPage",
     fixture: "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/dolomite/[owner]/[accountNumber]": {
+    file: "components/protocol/dolomite/position-page.tsx",
+    component: "DolomitePositionPage",
+    fixture: "/ethereum/dolomite/0x1111111111111111111111111111111111111111/101?fixture=sample",
+  },
   "ethereum/compound-v3/[market]/[wallet]": {
     file: "components/protocol/compound/position-page.tsx",
     component: "CompoundV3PositionPage",
@@ -113,7 +118,6 @@ const NOT_YET = [
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
-  "ethereum/dolomite/[owner]/[accountNumber]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
   "ethereum/frankencoin/[position]",

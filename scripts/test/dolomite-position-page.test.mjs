@@ -1,7 +1,9 @@
 /* The Dolomite account page: what its strip marks under a filter
- * (lib/dolomite/flows.ts) and its fixtures
- * (lib/dolomite/position-page-fixture.ts). */
+ * (lib/dolomite/flows.ts), its fixtures
+ * (lib/dolomite/position-page-fixture.ts), and its notice over each live
+ * read. */
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -147,4 +149,74 @@ test("the sample's core read is the core's arithmetic", () => {
     ),
   );
   near(c.collateralization, c.adjSupplyValueUsd / c.adjBorrowValueUsd);
+});
+
+let notices;
+const NOTICE = () =>
+  (notices ??= JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+        "--tsconfig",
+        "tsconfig.json",
+        "scripts/test/dolomite-position-page.render.mjs",
+      ],
+      { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    ),
+  ));
+const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
+const said = (html) => [...html.matchAll(/<span data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
+
+test("the notice says nothing over a read still out or a closed account", () => {
+  for (const name of ["waiting", "closed"]) assert.equal(NOTICE()[name], "", name);
+});
+
+test("a borrower over its line reads its premiums and what its supplies earn, and no warning", () => {
+  const n = NOTICE();
+  assert.deepEqual(warned(n.sample), []);
+  assert.deepEqual(said(n.sample), ["premiums", "earns"]);
+  for (const b of n.chain.balances.filter((x) => x.marginPremium > 0)) {
+    assert.ok(n.sample.includes(`${b.symbol} (${(b.marginPremium * 100).toFixed(1)}%)`), b.symbol);
+  }
+  assert.deepEqual(said(n.plain), ["earns"]);
+});
+
+test("a failed or stale read says what is not known, and only of an account that owes", () => {
+  const n = NOTICE();
+  for (const k of ["failed", "stale"]) {
+    assert.deepEqual(said(n[k]), ["unread"], k);
+    assert.match(n[k], /whether it can be liquidated is not stated/);
+  }
+  assert.deepEqual(said(n.failedNoDebt), ["unread", "no-debt"]);
+  assert.doesNotMatch(n.failedNoDebt, /whether it can be liquidated/);
+});
+
+test("an account under its line is warned with who may act, for what, and how much they repay", () => {
+  const n = NOTICE();
+  assert.deepEqual(warned(n.past), ["past", "next", "next-repay"]);
+  assert.match(n.past, /at least 5%/);
+  assert.match(n.pastOverride, /111\.11% line/);
+  assert.match(n.pastOverride, /plus 4%\./);
+});
+
+test("the account's risk terms name its line only where it differs from the global one", () => {
+  const n = NOTICE();
+  assert.deepEqual(said(n.override), ["override", "earns"]);
+  assert.match(n.override, /its line is 111\.11% in place of the global/);
+  assert.doesNotMatch(n.overrideSameLine, /in place of/);
+});
+
+test("nothing owed, a status the core set, another address and a missing price are each said once", () => {
+  const n = NOTICE();
+  assert.deepEqual(said(n.lends), ["no-debt", "earns"]);
+  assert.deepEqual(said(n.status), ["status", "earns"]);
+  assert.deepEqual(said(n.operated), ["earns", "operators"]);
+  assert.deepEqual(said(n.oneUnpriced), ["earns", "no-price"]);
+});
+
+test("the liquidation line's tip says how a liquidation pays, and the dollar line's the adjusted debt", () => {
+  const rows = Object.fromEntries(NOTICE().rows.map((r) => [r.id, r.tip]));
+  assert.match(rows["liquidation-line"], /plus at least 5%: half where the health factor is 0\.95 or above/);
+  assert.match(rows["liquidation-debt"], /The debt after the same adjustments is \$/);
 });

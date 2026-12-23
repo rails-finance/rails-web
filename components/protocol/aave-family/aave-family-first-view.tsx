@@ -253,19 +253,20 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
 }
 
 /** The rows of the page's ⋯ menu (`FirstViewMenuRows`): the position's status
- *  and save, and the page's link. An account has no ID: the wallet and the
- *  market name it. */
+ *  and save, and the page's link. An account has no ID, the wallet and the
+ *  market name it, except on Dolomite, where a wallet numbers its accounts. */
 export function AaveFamilyHeadingMenuRows({
   status,
+  id = null,
   ...rest
-}: { status: keyof typeof AAVE_FAMILY_STATUS_WORD } & Pick<
+}: { status: keyof typeof AAVE_FAMILY_STATUS_WORD; id?: Parameters<typeof FirstViewMenuRows>[0]["id"] } & Pick<
   Parameters<typeof FirstViewMenuRows>[0],
   "noun" | "wallet" | "pagePath" | "identityText" | "name"
 >) {
   return (
     <FirstViewMenuRows
       {...rest}
-      id={null}
+      id={id}
       status={{
         key: status,
         word: AAVE_FAMILY_STATUS_WORD[status],

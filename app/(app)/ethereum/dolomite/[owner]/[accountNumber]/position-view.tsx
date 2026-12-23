@@ -1,32 +1,28 @@
 "use client";
 
-// Dolomite position detail — reference depth, chain-state-first, the
-// 3-section anatomy (card → economics → timeline). The route is TWO segments
-// because that is literally Account.Info = (owner, uint256 accountNumber):
-// Dolomite is cross-margin WITHIN an account number and isolated ACROSS them,
-// so one page per owner would assert a single collateralisation across
-// accounts that are independently liquidated. /dolomite/[owner] alone 404s
-// deliberately — no page exists for it.
+// Dolomite position detail: one account. The route is TWO segments because
+// that is Account.Info = (owner, uint256 accountNumber): Dolomite is
+// cross-margin WITHIN an account number and isolated ACROSS them, so one page
+// per owner would assert a single collateralisation across accounts that are
+// independently liquidated. /dolomite/[owner] alone 404s deliberately.
 //
-// Every value is chain-direct or chain-derived: position state + timeline
-// replayed from the captured margin-core events (the emitted newPar absolutes
-// — the slot itself), and the risk surfaces (runway, margin card, the
-// narration) read live from the core via /api/chain/dolomite/position —
-// getAccountBalances (par + wei at the accruing index), the core's own raw
-// and adjusted values, getAccountStatus, and ⚠️ the account's own margin line
-// (getAccountRiskOverrideByAccount — the LST/ETH carve-out — else the global
-// ratio, cross-checked against getMarginRatioForAccount). The first paint
-// (card + timeline from the index) never waits on RPC round-trips;
-// the risk surfaces stream in when the read lands, and a chainStale response
-// simply leaves them unrendered. The balance legs upgrade from the listing's
-// market-state read to the live getAccountBalances wei when the chain read
-// lands.
+// Every value is chain-direct or chain-derived: position state and timeline
+// replayed from the captured margin-core events (the emitted newPar absolutes,
+// the slot itself), and the risk figures and the notice read live from the
+// core via /api/chain/dolomite/position: getAccountBalances (par + wei at the
+// accruing index), the core's raw and adjusted values, getAccountStatus, and
+// the account's margin line (getAccountRiskOverrideByAccount, the LST/ETH
+// carve-out, else the global ratio, cross-checked against
+// getMarginRatioForAccount). The read is off the critical path: the overview
+// and the timeline draw from the index first, and the balances take the live
+// wei when it lands. The page's parts are drawn by
+// components/protocol/dolomite/position-page.tsx.
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
@@ -43,59 +39,38 @@ import {
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchDolomiteChainPosition, type DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { DOLOMITE_LIQUIDATION_RUNS } from "@/lib/dolomite/timeline-runs";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { dolomiteExplorer } from "@/lib/dolomite/explorer";
-import { DolomiteEventCard } from "@/components/protocol/dolomite/dolomite-event-card";
-import {
-  DolomitePositionCard,
-  viewFromSummary,
-  type DolomitePositionView,
-} from "@/components/protocol/dolomite/dolomite-position-card";
-import {
-  DolomitePositionExplanation,
-  DolomiteClosedPositionExplanation,
-} from "@/components/protocol/dolomite/dolomite-position-explanation";
+import { viewFromSummary, type DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
+import { DolomiteAccountNotice } from "@/components/protocol/dolomite/dolomite-account-notice";
+import { DolomiteFirstView, DolomiteHeadingMenuRows } from "@/components/protocol/dolomite/dolomite-first-view";
+import type { DolomiteLiveRead } from "@/components/protocol/dolomite/dolomite-risk-slot";
+import { DolomitePositionPage } from "@/components/protocol/dolomite/position-page";
+import { accountNumberId, dolomiteNameParts } from "@/lib/dolomite/asset-catalog";
+import { dolMarketPriceProv } from "@/lib/dolomite/markets-provenance";
+import { actedByOther as actedByOtherOf } from "@/lib/shared/external-actor";
+import { shortAddr } from "@/lib/shared/format-event";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { DetailMenu } from "@/components/shared/position-card";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { dolomiteLiquidationStories, withTokenPeaks } from "@/lib/dolomite/closed-record";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { dolomiteLatestLife } from "@/lib/dolomite/latest-life";
 import { dolomiteLiveView } from "@/lib/dolomite/live-view";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { CTokenLedgerContext, type CTokenLedgerData } from "@/components/shared/ctoken-event-ledger";
-import { DolomiteFlowsNote, dolomiteFlowsContent } from "@/components/protocol/dolomite/dolomite-flows-note";
 import { startLiveRead } from "@/lib/shared/live-read";
 import { useDolomiteFlows, type DolomiteFixturePrices } from "@/hooks/useDolomiteFlows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
-import type { PriceStripAsset } from "@/components/shared/price-strip";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, DolomitePositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
-
-/** How the account cells' receipts name a market's balance. */
-const LEDGER_WORDS: CTokenLedgerData["words"] = {
-  held: {
-    collateral: "balance above zero (the par × the market's supply index)",
-    debt: "balance below zero (the par × the market's borrow index)",
-  },
-  token: {
-    collateral: "balance (the par × the market's supply index at the block)",
-    debt: "debt (the par below zero × the market's borrow index at the block)",
-  },
-};
+  "a page shell: its figures render inside the overview, the pane and the timeline's cards, which hold the receipts scopes";
 
 interface DolomitePositionViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
@@ -141,8 +116,8 @@ export default function DolomitePositionView({
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   // The card slot while the positions leg alone is read or failed.
   const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
-  // The event route draws the sub-nav and the event's card beside the shared
-  // column (ui-jobs 236): no position card, no flows panel.
+  // The event route draws the heading and the event's card in page mode with
+  // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<DolomitePositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
@@ -169,10 +144,7 @@ export default function DolomitePositionView({
   const fixtured = fixtureChain !== undefined;
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // The core read is in flight: the card's margin ratio waits behind a pulsing bar.
-  const [chainPending, setChainPending] = useState(!fixtured);
-  // Standing display framing (risk view) — a global preference, so the
-  // reader's choice on one position carries to the next.
+  const [chainSettled, setChainSettled] = useState(fixtured);
 
   // Mount. Each leg the server did not seed is read on its own, so one
   // failing does not drop the other; a seeded view leaves this alone. A
@@ -248,17 +220,19 @@ export default function DolomitePositionView({
   }, [cutoffBlock, opening, openingFailed]);
 
   // The live per-account read (balances at the accruing index, the core's own
-  // values, the account's own margin line) — off the critical path; a failure
-  // returns chainStale and the risk surfaces simply stay unrendered.
+  // values, the account's margin line), off the critical path
+  // (lib/shared/live-read.ts): its wait ends on an answer, on a stale one and
+  // on a throw, and the figures it feeds then draw a dash.
   useEffect(() => {
     if (!owner || accountNumber == null || fixtured) return;
     setChain(null);
-    setChainPending(true);
+    setChainSettled(false);
     return startLiveRead(() => fetchDolomiteChainPosition({ owner, accountNumber }), {
       answer: setChain,
-      settled: () => setChainPending(false),
+      settled: () => setChainSettled(true),
     });
   }, [owner, accountNumber, fixtured]);
+  const live: DolomiteLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   const dolomiteEvents = useMemo(() => events.filter(isDolomiteEvent), [events]);
 
@@ -280,29 +254,16 @@ export default function DolomitePositionView({
   // narrator (the debt leg) can name the collateral seized on a sibling leg.
   const siblingsByTx = useMemo(() => groupEventsByTx(dolomiteEvents), [dolomiteEvents]);
 
-  // Who executed this account's events — the SAME externalActor() verdict each
-  // event card renders on its spine (txFrom vs the leg's own party), reduced
-  // over the whole history so the Explanation can state it once. Derived from
-  // the events already on the page; no new field on the position response.
-  const externalActivity = useMemo(
+  // Whether an address other than the owner has executed an event here: the
+  // verdict each event card's spine gives (lib/shared/external-actor.ts), over
+  // the loaded rows and, on a windowed page, the opening balance's.
+  const actedByOther = useMemo(
     () =>
-      summariseExternalActors(
-        dolomiteEvents.map((e) => ({
-          txFrom: e.context.data.txFrom,
-          poolCaller: e.context.data.caller,
-          wallet: e.wallet,
-        })),
+      (opening?.actors?.external ?? 0) > 0 ||
+      dolomiteEvents.some((e) =>
+        actedByOtherOf({ txFrom: e.context.data.txFrom, poolCaller: e.context.data.caller }, e.wallet),
       ),
-    [dolomiteEvents],
-  );
-
-  // On a windowed page the opening balance's own split is added: rails-server
-  // reconstructs the same externalActor(txFrom, caller) verdict against the
-  // owner, with no action exclusions — exactly this reduction — so both
-  // halves judge on the same fact and never count one event twice.
-  const externalActivityWithOpening = useMemo(
-    () => withOpeningActors(externalActivity, opening?.actors, opening?.totalEvents ?? 0),
-    [externalActivity, opening],
+    [dolomiteEvents, opening],
   );
 
   const tl = useTimelineEvents(dolomiteEvents, {
@@ -373,8 +334,9 @@ export default function DolomitePositionView({
   // (lib/dolomite/flows.ts): the page's rows where they are all of it, else
   // the flat history read once (the CSV's read); a read the row ceiling cut
   // short is a failed read.
-  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
-  const [flowChartsShown, setFlowChartsShown] = useState(false);
+  // The margin ratio view's reads wait until the reader asks for them
+  // (lib/shared/health-read-gate.ts).
+  const [levelsAsked, setLevelsAsked] = useState(false);
   const flows = useDolomiteFlows({
     owner,
     accountNumber,
@@ -382,12 +344,17 @@ export default function DolomitePositionView({
     wholeEvents: historyWindow.state === "whole" ? dolomiteEvents : null,
     fetchAll: fetchAllHistory,
     chain,
-    chartsShown: flowChartsShown,
+    chartsShown: levelsAsked,
     fixturePrices,
   });
-  const ledgerData = useMemo<CTokenLedgerData>(
-    () => ({ states: flows.states, brand: "Dolomite", words: LEDGER_WORDS }),
-    [flows.states],
+  // The reads are in once the replay carries their view, or says they gave none.
+  const levelsSettled =
+    levelsAsked &&
+    flows.read !== "reading" &&
+    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
+  const levels = useMemo(
+    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
+    [levelsAsked, levelsSettled],
   );
 
   const captions = liveView ? computeDolomiteCardCaptions(liveView) : null;
@@ -415,154 +382,120 @@ export default function DolomitePositionView({
 
   // The top row's price dropdown: the core's own oracle price of each
   // market the account currently touches, deduped by token.
-  const stripAssets = useMemo<PriceStripAsset[]>(() => {
+  const stripAssets = useMemo<LatestPriceAsset[]>(() => {
     if (!chain || chain.chainStale) return [];
     const seen = new Set<string>();
-    const out: PriceStripAsset[] = [];
+    const out: LatestPriceAsset[] = [];
     for (const b of chain.balances) {
       if (seen.has(b.token)) continue;
       seen.add(b.token);
       if (typeof b.priceUsd === "number" && b.priceUsd > 0)
-        out.push({ symbol: b.symbol, address: b.token, price: b.priceUsd });
+        out.push({
+          symbol: b.symbol,
+          address: b.token,
+          price: b.priceUsd,
+          info: dolMarketPriceProv({ symbol: b.symbol, marketId: b.marketId, blockNumber: chain.blockNumber }),
+        });
     }
     return out;
   }, [chain]);
 
-  if (accountNumber == null) {
-    return (
-      <div className="py-8">
-        <p className="text-sm text-rb-500">Not a Dolomite account: the account number is not a uint256.</p>
-      </div>
-    );
-  }
+  // The name the overview's heading and the page's title give the account.
+  const parts = dolomiteNameParts(accountNumber);
+  const noun = parts.noun ?? POSITION_NOUN.dolomite;
+  const named = { market: parts.market, noun, id: accountNumberId(accountNumber) };
+  const identityText = () => positionTitle("Dolomite", named);
+  const name = positionName(named).text;
+  const closed = liveView ? liveView.status !== "open" : undefined;
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="dolomite"
+      wallet={owner}
+      owner={{ wallet: owner }}
+      assets={stripAssets}
+      closed={closed ?? false}
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  // A page with no position to draw: its heading over what the reads said.
+  const bare = (body: ReactNode) => (
+    <div className="space-y-6 py-8">
+      {topRow}
+      {body}
+    </div>
+  );
 
-  return (
-    <FlowFocusContext.Provider value={flows.focus}>
-      <CTokenLedgerContext.Provider value={ledgerData}>
-        <div className="py-8 space-y-6">
-          <DetailTopRow
-            closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-            session="dolomite"
-            wallet={owner}
-            owner={{ wallet: owner }}
-            assets={stripAssets}
-            closed={liveView != null && liveView.status !== "open"}
-            // The card's ⋮ carries the menu; an event page draws no Tools.
-            tools={false}
-          />
-
-          {loading ? (
-            <DetailBodySkeleton />
-          ) : (
-            <>
-              {!onEventPage && !(liveView && cardView) && (
-                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-              )}
-              {!onEventPage && liveView && cardView && (
-                <DolomitePositionCard
-                  // A closed card's peak value per side reads the panel's timeline.
-                  flows={{ read: flows.read, timeline: flows.timeline }}
-                  v={cardView}
-                  surface="detail"
-                  captions={captions ?? undefined}
-                  // The margin ratio from the core read is the third headline;
-                  // its line and the fall to it are panel rows.
-                  chain={chain}
-                  chainPending={chainPending}
-                  exports={exports}
-                  // The Explanation is layman prose about the face figures; it
-                  // states the adjusted debt and the borrow capacity. The
-                  // per-market rates live on the market view.
-                  // Passed whatever the status and before the chain read lands:
-                  // the pane, and the copy-view link at its foot, mount with the
-                  // card. A closed account, or an open one whose read is pending,
-                  // narrates nothing.
-                  explanation={
-                    liveView.status === "open" ? (
-                      <DolomitePositionExplanation
-                        chain={chain}
-                        liquidationCount={liveView.liquidationCount}
-                        txCount={liveView.txCount}
-                        eventTotal={eventTotal}
-                        externalActivity={externalActivityWithOpening}
-                        lastLife={lastLife}
-                      />
-                    ) : (
-                      <DolomiteClosedPositionExplanation v={cardView} lastLife={lastLife} />
-                    )
-                  }
-                />
-              )}
-              {/* Lifetime flows: the bars and the line over the account's replay
-          (lib/dolomite/flows.ts), in place of the tower (TO-DO-ui-jobs 206). */}
-              {!onEventPage && liveView && (
-                <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
-                  <LifetimeFlowsPanel
-                    againstHolding={{
-                      off: "No against-holding line is stated for this position yet.",
-                      standard: "S86",
-                    }}
-                    scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                    read={flows.read}
-                    explanation={
-                      <div className="space-y-2 text-sm text-rb-500">
-                        <DolomiteFlowsNote facts={flows.facts} />
-                      </div>
-                    }
-                    learnMore={dolomiteFlowsContent()}
-                  />
-                </FlowsChartsShownContext.Provider>
-              )}
-              <ChainTruthTimeline
-                liveWindow={{
-                  off: "No live row is built for this family's head yet.",
-                  standard: "S106",
-                }}
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
-                csvExportCeiling={DRAINED_ROW_CEILING}
-                // Matches `DolomiteEventCard`'s own `persistKey={`dolomite:${event.id}`}`
-                // — lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="dolomite"
-                eventPage={(slot) => dolomiteExplorer.eventPage({ ...slot, owner, accountNumber })}
-                closed={liveView ? liveView.status !== "open" : undefined}
-                tl={tl}
-                runs={DOLOMITE_LIQUIDATION_RUNS}
-                toolbarLeading={
-                  liveView ? (
-                    <TimelineActivityHeader
-                      events={dolomiteEvents}
-                      closed={liveView.status !== "open"}
-                      // When the account actually opened, not when the window does.
-                      firstAt={opening?.firstTimestamp}
-                      tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                    />
-                  ) : undefined
-                }
-                renderCard={(event, meta) =>
-                  isDolomiteEvent(event) ? (
-                    <DolomiteEventCard
-                      event={event}
-                      eventNumber={meta.eventNumber}
-                      isLast={meta.isLast}
-                      siblings={siblingsByTx.get(event.txHash) ?? [event]}
-                      accountNumber={accountNumber ?? undefined}
-                    />
-                  ) : null
-                }
-              />
-              {/* Ambient oracle-price pill, fixed bottom-right. */}
-              <ProvInspectorLayer />
-            </>
-          )}
+  if (loading) return bare(<DetailBodySkeleton />);
+  // The timeline stands under the overview, or under the position's slot while
+  // the positions leg is read or failed; the "holds nothing" line is for a
+  // positions read that answered with no row beside an empty timeline.
+  if (!liveView && positionsLeg === "ready" && events.length === 0)
+    return bare(
+      tailFailed ? (
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+      ) : (
+        <div className="py-12 text-center">
+          <p className="mb-3 text-lg text-foreground">
+            <span className="font-mono">{shortAddr(owner)}</span> has no Dolomite position under this account number
+          </p>
+          <p className="text-sm text-rb-500">
+            <Link href="/ethereum/dolomite" className={FOOT_LINK}>
+              Browse Dolomite positions
+            </Link>
+          </p>
         </div>
-      </CTokenLedgerContext.Provider>
-    </FlowFocusContext.Provider>
+      ),
+    );
+  return (
+    <DolomitePositionPage
+      owner={owner}
+      accountNumber={accountNumber}
+      heading={topRow}
+      overview={
+        cardView ? (
+          <DolomiteFirstView
+            v={cardView}
+            live={live}
+            captions={captions ?? undefined}
+            flows={flows}
+            priceAssets={stripAssets}
+            menu={
+              <DetailMenu
+                pill={{ noun }}
+                menu={{
+                  leading: () => (
+                    <DolomiteHeadingMenuRows
+                      v={cardView}
+                      flows={flows}
+                      noun={noun}
+                      wallet={owner}
+                      pagePath={`/ethereum/dolomite/${owner}/${accountNumber}`}
+                      identityText={identityText}
+                      name={name}
+                    />
+                  ),
+                  exports: exports ?? undefined,
+                }}
+                identityText={identityText}
+                name={name}
+              />
+            }
+          />
+        ) : (
+          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+        )
+      }
+      accountNotice={cardView && <DolomiteAccountNotice view={cardView} live={live} actedByOther={actedByOther} />}
+      onEventPage={onEventPage}
+      siblings={siblingsByTx}
+      read={liveView != null}
+      flows={flows}
+      levels={levels}
+      tl={tl}
+      closed={closed}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+    />
   );
 }

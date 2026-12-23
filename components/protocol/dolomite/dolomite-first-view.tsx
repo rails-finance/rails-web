@@ -9,7 +9,12 @@
 
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { aaveFamilyFirstViewSlots, headUnpriced } from "@/components/protocol/aave-family/aave-family-first-view";
+import {
+  AaveFamilyHeadingMenuRows,
+  aaveFamilyFirstViewSlots,
+  headUnpriced,
+} from "@/components/protocol/aave-family/aave-family-first-view";
+import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { useDolomiteCardSlots, type DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 import {
   dolomiteHasRisk,
@@ -30,6 +35,7 @@ import { accountLabelTip, accountNumberId } from "@/lib/dolomite/asset-catalog";
 import type { DolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { DOLOMITE_FIRST_VIEW as W } from "@/lib/dolomite/first-view-words";
 import { DOLOMITE_LIFE_PROV, dolomiteLifeOf, type DolomiteLifeFlows } from "@/lib/dolomite/life";
+import { pickMainAsset } from "@/lib/shared/main-asset";
 import { shortPositionId } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -68,6 +74,37 @@ function overviewCard(card: PositionCardSlots, v: DolomitePositionView, live: Do
   return { ...card, panel: [left, [...right, ...dolomiteHeldRows(live === null)]] };
 }
 
+/** A closed side's largest market at its peak, as the summary says it. */
+function saidPeaks(v: DolomitePositionView): Record<string, ReactNode> {
+  const peak = (lines: DolomitePositionView["peakSupplies"]) => {
+    const main = pickMainAsset(
+      lines.filter((r) => r.tokens).map((r) => ({ ...r, key: String(r.marketId) })),
+      v.priceByMarket,
+    )?.main;
+    return main ? saidAmounts([main]) : null;
+  };
+  return { "peak-collateral": peak(v.peakSupplies), "peak-debt": peak(v.peakBorrows) };
+}
+
+/** The rows of the page's ⋯ menu, the status the overview's, with the account
+ *  number to copy. */
+export function DolomiteHeadingMenuRows({
+  v,
+  flows,
+  ...rest
+}: Pick<DolomiteFirstViewProps, "v" | "flows"> &
+  Omit<Parameters<typeof AaveFamilyHeadingMenuRows>[0], "status" | "id">) {
+  const { life } = useMemo(() => dolomiteLifeOf(flows), [flows]);
+  const { liquidated } = ctokenLifeRead(v.status, life, flows.read);
+  return (
+    <AaveFamilyHeadingMenuRows
+      {...rest}
+      id={{ full: v.accountNumber, short: shortPositionId(accountNumberId(v.accountNumber)) }}
+      status={v.status === "open" ? "open" : liquidated ? "liquidated" : "closed"}
+    />
+  );
+}
+
 export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu }: DolomiteFirstViewProps) {
   const chain = dolomiteLiveAnswer(live);
   const slotsOfCard = useDolomiteCardSlots({
@@ -76,7 +113,6 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
     chain,
     chainPending: live === null,
     captions,
-    exports: null,
     flows: { read: flows.read, timeline: flows.timeline },
   });
   const card = overviewCard(slotsOfCard, v, live);
@@ -121,7 +157,10 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
                 }
               : null,
           figures: FIGURES,
+          // The debt at which the account can be liquidated, in dollars.
+          besides: { debt: ["liquidation-debt"] },
           closedHeadlines: PEAKS,
+          said: saidPeaks(v),
           peakUnpriced: headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, DOLOMITE_LIFE_PROV),
           borrowedAtPeak: v.peakBorrows.length > 0,

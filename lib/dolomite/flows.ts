@@ -246,6 +246,8 @@ export interface DolomiteFlowRow {
   /** The market id, the asset of the model. */
   market: string;
   symbol: string;
+  /** The market's token, for its icon. */
+  token?: string;
   decimals: number;
   /** The market's balance just before and after the row, signed. */
   before: number;
@@ -300,6 +302,7 @@ export function dolomiteFlowRows(events: readonly BaseActivityEvent[], owner: st
       kind: c.eventType,
       market: String(c.marketId),
       symbol: c.marketSymbol,
+      ...(c.marketToken ? { token: c.marketToken } : {}),
       decimals: c.decimals,
       before,
       after,
@@ -852,9 +855,11 @@ export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOpt
     if (p != null && p > 0) todayPrices[m] = p;
   }
 
+  const addresses = Object.fromEntries(rows.flatMap((r) => (r.token ? [[r.symbol, r.token]] : [])));
   return {
     buckets,
     days,
+    ...(Object.keys(addresses).length > 0 ? { addresses } : {}),
     live: { collateralUsd, debtUsd, assets },
     todayPrices,
     dailyPrices,

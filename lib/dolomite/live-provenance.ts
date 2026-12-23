@@ -74,6 +74,31 @@ export function dolomiteCollateralizationProv(readBy?: ServerRead | null): Prove
   );
 }
 
+/** The adjusted debt at which the account reaches its line: adjusted supply ÷
+ *  line, over the same two core reads. */
+export function dolomiteDebtLineProv(readBy?: ServerRead | null): Provenance {
+  return stampServerRead(
+    {
+      kind: "chain-derived",
+      pclass: "state",
+      verify: {
+        kind: "recompute",
+        text: "Re-run DolomiteMargin.getAdjustedAccountValues and getMarginRatioForAccount, and divide the supply value by 1 plus the ratio.",
+      },
+      summary:
+        "The debt at which this account reaches its liquidation line. It is the supply value after the core's risk adjustments, in dollars, divided by the line. Both inputs are the core's reads at the same block; the division is client arithmetic.",
+      contract: MARGIN,
+      via: `${LANE_VIA} · adjusted supply ÷ (1 + getMarginRatioForAccount)`,
+      formula: "adjusted supply ÷ line",
+      inputs: [
+        { label: "adjusted supply", kind: "chain", pclass: "state", note: "getAdjustedAccountValues @ head" },
+        { label: "liquidation line", kind: "chain", pclass: "state", note: "getMarginRatioForAccount @ head" },
+      ],
+    },
+    readBy,
+  );
+}
+
 /** The fall to the line: 1 − line ÷ collateralisation, over the two core
  *  reads above. */
 export function dolomiteDropProv(readBy?: ServerRead | null): Provenance {
