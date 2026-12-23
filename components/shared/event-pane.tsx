@@ -31,13 +31,13 @@ import {
   type RefObject,
 } from "react";
 import Link from "next/link";
+import { hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab } from "@/lib/shared/pane-tabs";
 import { ArrowUpRight } from "lucide-react";
 import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 
 const PANE_QUERY = "(min-width: 768px)";
 
-export type PaneTab = "chart" | "flows" | "activity" | "explanation" | "figures" | "map";
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot =
   | "filters"
@@ -68,7 +68,10 @@ interface PaneState {
   place: "side" | "sheet";
   /** The sheet is raised. */
   open: boolean;
+  /** The tab that shows, and the one last asked for: a tab the position does
+   *  not have gives way to its first. */
   tab: PaneTab;
+  asked: PaneTab;
   /** The card whose body the pane draws, set once the scroll rests, and its
    *  transaction (null for a group, which holds several). */
   card: string | null;
@@ -79,10 +82,8 @@ interface PaneState {
   at: PanePlace | null;
   /** How many events the timeline holds. */
   total: number;
-  /** Why the Chart and the Flows tab have nothing to draw, each null where it
-   *  draws (lifetime-flows-panel.tsx). */
-  noChart: string | null;
-  noFlows: string | null;
+  /** What the Chart and the Flows tab have to draw (lib/shared/pane-tabs.ts). */
+  parts: PaneParts;
   /** Whether the pane's foot states the transaction (Display). */
   showTx: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -119,7 +120,8 @@ export interface EventPane {
    *  row, or goes to the nearest left, which takes the focus. */
   keepRow: () => void;
   get: () => PaneState;
-  set: (patch: Partial<PaneState>) => void;
+  /** `tab` asks for a tab. */
+  set: (patch: Partial<Omit<PaneState, "asked">>) => void;
   subscribe: (fn: () => void) => () => void;
 }
 
@@ -128,13 +130,13 @@ function createPane(still = false): EventPane {
     place: "side",
     open: false,
     tab: "chart",
+    asked: "chart",
     card: null,
     tx: null,
     events: [],
     at: null,
     total: 0,
-    noChart: null,
-    noFlows: null,
+    parts: { chart: "drawn", flows: "drawn" },
     showTx: true,
     slots: {},
   };
@@ -160,8 +162,10 @@ function createPane(still = false): EventPane {
     keepRow: () => {},
     get: () => state,
     set: (patch) => {
-      if ((Object.keys(patch) as (keyof PaneState)[]).every((k) => state[k] === patch[k])) return;
-      state = { ...state, ...patch };
+      const asked = patch.tab ?? state.asked;
+      const next = { ...state, ...patch, asked, tab: shownPaneTab(asked, patch.parts ?? state.parts) };
+      if ((Object.keys(next) as (keyof PaneState)[]).every((k) => state[k] === next[k])) return;
+      state = next;
       subs.forEach((fn) => fn());
     },
     subscribe: (fn) => {
@@ -259,15 +263,22 @@ export interface PaneActivity {
  *  (`useEventPaneState`), and is left out where maps are held. */
 export function PaneSplit({
   children,
+  flows,
   map,
   activity,
 }: {
   children: ReactNode;
+  /** What the Chart and Flows tabs have where no flows panel is on the page to
+   *  say; null where one is (lifetime-flows-panel.tsx). */
+  flows: PaneParts | null;
   map?: ReactNode;
   activity?: PaneActivity;
 }) {
   const pane = useEventPane();
   const side = useEventPaneState((s) => s.place === "side");
+  useLayoutEffect(() => {
+    if (flows) pane?.set({ parts: flows });
+  }, [pane, flows]);
   return (
     <div
       className={
@@ -303,10 +314,8 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const card = useEventPaneState((s) => s.card);
   const sheet = useEventPaneState((s) => s.place === "sheet");
   const open = useEventPaneState((s) => s.open);
-  // The activity series runs on the chart's axis, so it goes with the chart.
-  const none = useEventPaneState((s) =>
-    s.tab === "flows" ? s.noFlows : s.tab === "chart" || s.tab === "activity" ? s.noChart : null,
-  );
+  const parts = useEventPaneState((s) => s.parts);
+  const none = paneWhy(tab, parts);
   const shut = sheet && !open;
   const hasMap = map != null;
   const activityWord = activity?.label;
@@ -316,10 +325,11 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   }, [tab, openActivity]);
   const tabs = useMemo(
     () =>
-      TABS.filter((t) => (t.key !== "map" || hasMap) && (t.key !== "activity" || activityWord != null)).map((t) =>
-        t.key === "activity" ? { ...t, label: activityWord! } : t,
-      ),
-    [hasMap, activityWord],
+      TABS.filter(
+        (t) =>
+          hasPaneTab(t.key, parts) && (t.key !== "map" || hasMap) && (t.key !== "activity" || activityWord != null),
+      ).map((t) => (t.key === "activity" ? { ...t, label: activityWord! } : t)),
+    [hasMap, activityWord, parts],
   );
   const box = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);

@@ -133,6 +133,8 @@ const CURSOR_SKIN =
 
 /** The triangle pip's size: large enough to read as a triangle. */
 const PIP_TRIANGLE = 7;
+/** A pip on the row's first or last day stands inside its ends. */
+const pipX = (x: number, w: number) => Math.max(PIP_TRIANGLE / 2 + 1, Math.min(w - PIP_TRIANGLE / 2 - 1, x));
 
 /** The external act's mark (rails-ops reference/lifetime-flows-scrubber.md):
  *  a filled diamond in the party pink, for an act on the position that the
@@ -2359,7 +2361,8 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   // Between two rows the date is no event's.
   const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
-  const run = at != null && at.lo !== at.hi;
+  // At today the newest row stands under the line and is not reached yet.
+  const run = day != null && at != null && at.lo !== at.hi;
   const line = (
     <div
       className={`flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9 ${side ? "mt-4" : "mt-1"}`}
@@ -2533,7 +2536,7 @@ function PipRow({
               data-flow-pips-elapsed=""
             />
           )}
-          {place && w > 0 && <PlaceRange xClose={xClose} />}
+          {place && w > 0 && <PlaceRange xClose={(day) => pipX(xClose(day), w)} />}
           <div aria-hidden>
             {w > 0 &&
               visiblePips(
@@ -2550,7 +2553,7 @@ function PipRow({
                   tick={t.tick}
                   flow={t.flow}
                   byOther={t.byOther}
-                  left={xClose(startDay + t.day)}
+                  left={pipX(xClose(startDay + t.day), w)}
                   opacity={dim && xClose(startDay + t.day) > cx + 0.5 ? 0.35 : 1}
                 />
               ))}

@@ -4437,8 +4437,16 @@ async function checkLwWheel(page, tag) {
   await page.waitForTimeout(600);
   const box = page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-box]").first();
   // The chart in the viewport's upper half, so the page has room to scroll.
+  // In a pane it stands where the page docks: scrolled further down a short
+  // list, the strip covers its top.
   const place = async () => {
-    await box.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 160));
+    await box.evaluate((el) => {
+      const dock = el.closest("[data-event-pane]") && document.querySelector("[data-pane-dock]");
+      window.scrollTo(
+        0,
+        window.scrollY + (dock ? dock.getBoundingClientRect().top : el.getBoundingClientRect().top - 160),
+      );
+    });
     await page.waitForTimeout(300);
     // Beside a pane the docked strip covers the chart's top at the foot of a
     // short list: back up until the point the pointer takes is the chart's.
