@@ -1,13 +1,10 @@
 "use client";
 
-// The Liquity V2 Trove page's body: the top row, the position card, the
-// Lifetime flows panel and the timeline, in the page's order and wrappers. The
-// Trove page (app/(app)/ethereum/liquity-v2/trove/…/trove-view.tsx) and the home
-// page's live example (components/home/live-example-frame.tsx) both render it,
-// so the example draws what the page draws (rails-ops TO-DO-ui-jobs 335). What
-// differs is data: the page reads its events, the head and the daily prices in
-// the browser; the example's arrive with the home page, and it draws no top
-// row, no export shapes and a still timeline toolbar.
+// The home page's live example of a Trove (components/home/live-example-frame.tsx):
+// the position card, the Lifetime flows panel and the timeline's newest rows.
+// Its data arrives with the home page, so it draws no top row, no export
+// shapes and a still timeline toolbar. The Trove page draws the shared
+// position page (components/protocol/liquity/position-page.tsx).
 
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import { useCallback, useMemo, type ReactNode } from "react";
@@ -17,7 +14,7 @@ import type { OraclePricesData } from "@/types/api/oracle";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCollSurplusClaimEvent, isLiquityEvent } from "@/lib/shared/types/event-shape";
 import type { DayObs } from "@/lib/shared/price-series";
-import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
 import type { TimelineLoadOlder } from "@/lib/shared/timeline-size";
@@ -27,11 +24,9 @@ import type { LiquityTroveSurplus } from "@/components/protocol/liquity-family/t
 import { troveWords } from "@/lib/liquity/event-templates";
 import { useTroveAgainstHolding, wadOf } from "@/components/trove/use-trove-against-holding";
 import type { BoldPriceState } from "@/lib/liquity-v2/use-bold-price";
-import { EventPaneRoot, PaneSplit, PaneStrip } from "@/components/shared/event-pane";
 import { TroveSummaryStack } from "@/components/trove/TroveSummaryStack";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
-import { PositionMapStripSlotAt } from "@/components/shared/rail-map/position-map-strip";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import {
   liquityFlowTimeline,
@@ -203,19 +198,11 @@ export interface TroveBodyProps {
   /** The home page's picture of the page: the Lifetime flows panel keeps no
    *  collapse state and the timeline toolbar draws no controls. */
   still?: boolean;
-  /** The Trove's map strip (ui-jobs 987), drawn at the slot
-   *  POSITION_MAP_STRIP_AT names. */
-  mapStrip?: ReactNode;
   /** For the "Against holding" line (lib/liquity/against-holding.ts): whether
    *  the Trove changed hands, and the page's BOLD price at head (null where
    *  the page makes no head read: BOLD then counts at its $1 face). Absent:
    *  no line. */
   holding?: { ownerChanged: boolean; bold: BoldPriceState | null } | null;
-  /** The position overview, in the card's place: the strip then docks under
-   *  the header and the timeline stands beside a tabbed pane. */
-  overview?: ReactNode;
-  /** The Trove's map for the pane's Map tab; none where maps are held. */
-  paneMap?: ReactNode;
 }
 
 export function TroveBody({
@@ -252,9 +239,6 @@ export function TroveBody({
   troveMeta,
   still,
   holding,
-  mapStrip,
-  overview,
-  paneMap,
 }: TroveBodyProps) {
   const currentPrice = prices?.[trove.collateralType.toLowerCase() as keyof OraclePricesData];
   const closed = trove.status !== "open";
@@ -319,146 +303,107 @@ export function TroveBody({
     batched: trove.batch?.isMember === true,
   });
 
-  // The strip marks what the timeline's filters leave.
-  const { isFiltered, displayedEvents } = tl;
-  const marks = useMemo(() => {
-    if (!overview || !isFiltered || !flowTimeline) return null;
-    const left = liquityFlowTimeline(flowEvents, {
-      collSymbol,
-      debtSymbol,
-      surplusClaimed,
-      now,
-      live: null,
-      only: new Set(displayedEvents.map((e) => e.id)),
-    });
-    const m = left && left.days.length > 0 ? buildFlowModel(left) : null;
-    return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
-    // `overview` is a node the page makes each render: whether there is one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overview != null, isFiltered, displayedEvents, flowTimeline, flowEvents, collSymbol, debtSymbol, surplusClaimed]);
-
-  const body = (
+  return (
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
         {topRow}
-        <PositionMapStripSlotAt at="above-card" strip={mapStrip} />
-        {overview ? (
-          <>
-            {overview}
-            {branchNotice}
-          </>
-        ) : (
-          <TroveSummaryStack
-            trove={trove}
-            liveState={liveState}
-            prices={prices}
-            debtInFront={debtInFront}
-            trovesAhead={trovesAhead}
-            queueDebtTotal={queueDebtTotal}
-            redeemedFirst={redeemedFirst}
-            debtInFrontLoading={debtInFrontLoading}
-            priceFailed={priceFailed}
-            surplus={surplus}
-            shutdown={shutdown}
-            branchNotice={branchNotice}
-            exports={exports}
-            still={still}
-            loadingStatus={{ message: loadingMessage, snapshotDate: lastEventTs ?? undefined }}
-          />
-        )}
-
-        <PositionMapStripSlotAt at="above-flows" strip={mapStrip} />
+        <TroveSummaryStack
+          trove={trove}
+          liveState={liveState}
+          prices={prices}
+          debtInFront={debtInFront}
+          trovesAhead={trovesAhead}
+          queueDebtTotal={queueDebtTotal}
+          redeemedFirst={redeemedFirst}
+          debtInFrontLoading={debtInFrontLoading}
+          priceFailed={priceFailed}
+          surplus={surplus}
+          shutdown={shutdown}
+          branchNotice={branchNotice}
+          exports={exports}
+          still={still}
+          loadingStatus={{ message: loadingMessage, snapshotDate: lastEventTs ?? undefined }}
+        />
 
         {/* Lifetime flows: the bars and the line over the Trove's own event
             replay (lib/shared/liquity-flows.ts). The runway that used to share
             this panel lives in the position card with the current-state
             stats. */}
         {economics && (
-          <PaneStrip>
-            <LifetimeFlowsPanel
-              scrubber={flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} marks={marks} /> : null}
-              read={flowsRead}
-              explanation={
-                <LiquityFlowsExplanation
-                  economics={economics.economics}
-                  meta={economics.economics._meta}
-                  now={accrualNow}
-                  shutDown={shutdown != null}
-                  currentPrice={currentPrice}
-                  surplusClaimed={surplusClaimed}
-                  unpriced={unpricedEvents(flowEvents)}
-                  lives={troveLives(flowEvents)}
-                  daily={daily}
-                />
-              }
-              learnMore={liquityLifetimeFlowsContent({ isBatched: economics.economics._meta.isInBatch })}
-              againstHolding={againstHolding ?? undefined}
-              // Stated, not left to the route (ui-jobs 61): the home page belongs
-              // to no protocol, so it has no collapse setting of its own to read
-              // and must not borrow the Trove page's.
-              {...(still ? { collapseKey: null } : {})}
-            />
-          </PaneStrip>
+          <LifetimeFlowsPanel
+            scrubber={flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} /> : null}
+            read={flowsRead}
+            explanation={
+              <LiquityFlowsExplanation
+                economics={economics.economics}
+                meta={economics.economics._meta}
+                now={accrualNow}
+                shutDown={shutdown != null}
+                currentPrice={currentPrice}
+                surplusClaimed={surplusClaimed}
+                unpriced={unpricedEvents(flowEvents)}
+                lives={troveLives(flowEvents)}
+                daily={daily}
+              />
+            }
+            learnMore={liquityLifetimeFlowsContent({ isBatched: economics.economics._meta.isInBatch })}
+            againstHolding={againstHolding ?? undefined}
+            // Stated, not left to the route (ui-jobs 61): the home page belongs
+            // to no protocol, so it has no collapse setting of its own to read
+            // and must not borrow the Trove page's.
+            {...(still ? { collapseKey: null } : {})}
+          />
         )}
 
-        <PositionMapStripSlotAt at="above-timeline" strip={mapStrip} />
-
-        <PaneSplit map={paneMap}>
-          <CollSurplusCtx.Provider value={surplusState}>
-            <LiquityTroveMetaContext.Provider value={troveMeta}>
-              <PreviousEventContext.Provider value={previousOf}>
-                <ChainTruthTimeline
-                  // Matches `LiquityEventCard`'s own `persistKey={`liquity-v2:${event.id}`}`
-                  // — lets pinned mode (the per-event share route) force a landed
-                  // card's detail panel open on its first mount.
-                  persistKeyPrefix="liquity-v2"
-                  closed={closed}
-                  liveWindow={cooldownWindow}
-                  tl={tlWithGlyph}
-                  boundary={boundary}
-                  loadOlder={loadOlder}
-                  runs={LIQUITY_TIMELINE_RUNS}
-                  displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
-                  emptyLabel={historyNotice ?? troveWords("history_empty")}
-                  notice={timelineNotice}
-                  still={still}
-                  toolbarLeading={
-                    <TimelineActivityHeader
-                      events={liquityEvents}
-                      closed={closed}
-                      firstAt={trove.activity?.createdAt}
-                    />
-                  }
-                  renderCard={(event, meta) => {
-                    if (isCollSurplusClaimEvent(event))
-                      return (
-                        <CollSurplusClaimCard
-                          event={event}
-                          isLast={meta.isLast}
-                          eventNumber={meta.eventNumber}
-                          persistPrefix="liquity-v2"
-                        />
-                      );
-                    if (!isLiquityEvent(event)) return null;
-                    const idx = chronoIndex.get(event.id);
-                    const previousEvent = idx != null && idx > 0 ? chrono[idx - 1] : undefined;
+        <CollSurplusCtx.Provider value={surplusState}>
+          <LiquityTroveMetaContext.Provider value={troveMeta}>
+            <PreviousEventContext.Provider value={previousOf}>
+              <ChainTruthTimeline
+                // Matches `LiquityEventCard`'s own `persistKey={`liquity-v2:${event.id}`}`
+                // — lets pinned mode (the per-event share route) force a landed
+                // card's detail panel open on its first mount.
+                persistKeyPrefix="liquity-v2"
+                closed={closed}
+                liveWindow={cooldownWindow}
+                tl={tlWithGlyph}
+                boundary={boundary}
+                loadOlder={loadOlder}
+                runs={LIQUITY_TIMELINE_RUNS}
+                displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
+                emptyLabel={historyNotice ?? troveWords("history_empty")}
+                notice={timelineNotice}
+                still={still}
+                toolbarLeading={
+                  <TimelineActivityHeader events={liquityEvents} closed={closed} firstAt={trove.activity?.createdAt} />
+                }
+                renderCard={(event, meta) => {
+                  if (isCollSurplusClaimEvent(event))
                     return (
-                      <LiquityEventCard
+                      <CollSurplusClaimCard
                         event={event}
                         isLast={meta.isLast}
-                        previousEvent={previousEvent}
                         eventNumber={meta.eventNumber}
-                        currentPrice={currentPrice}
+                        persistPrefix="liquity-v2"
                       />
                     );
-                  }}
-                />
-              </PreviousEventContext.Provider>
-            </LiquityTroveMetaContext.Provider>
-          </CollSurplusCtx.Provider>
-        </PaneSplit>
+                  if (!isLiquityEvent(event)) return null;
+                  const idx = chronoIndex.get(event.id);
+                  const previousEvent = idx != null && idx > 0 ? chrono[idx - 1] : undefined;
+                  return (
+                    <LiquityEventCard
+                      event={event}
+                      isLast={meta.isLast}
+                      previousEvent={previousEvent}
+                      eventNumber={meta.eventNumber}
+                      currentPrice={currentPrice}
+                    />
+                  );
+                }}
+              />
+            </PreviousEventContext.Provider>
+          </LiquityTroveMetaContext.Provider>
+        </CollSurplusCtx.Provider>
       </div>
     </FlowFocusContext.Provider>
   );
-  return overview ? <EventPaneRoot>{body}</EventPaneRoot> : body;
 }

@@ -72,8 +72,6 @@ interface PaneState {
   total: number;
   /** Whether the pane's foot states the transaction (Display). */
   showTx: boolean;
-  /** The Activity tab's word ("Redemptions"), where the page has a series. */
-  activity: string | null;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
 }
 
@@ -120,7 +118,6 @@ function createPane(): EventPane {
     at: null,
     total: 0,
     showTx: true,
-    activity: null,
     slots: {},
   };
   const subs = new Set<() => void>();
@@ -222,10 +219,29 @@ const TABS: { key: PaneTab; label: string }[] = [
   { key: "map", label: "Map" },
 ];
 
+/** The tab for what the whole market does on the strip's axis. */
+export interface PaneActivity {
+  /** The tab's word ("Redemptions"). */
+  label: string;
+  /** Its series is in hand: the flow history carries it
+   *  (`FlowTimeline.activity`), and the pane draws it. */
+  read: "reading" | "failed" | "done";
+  /** Told when the tab opens: the page reads the series then. */
+  onOpen: () => void;
+}
+
 /** The timeline beside its pane; the timeline alone where there is none.
  *  `map` draws the place's events on the position's map
  *  (`useEventPaneState`), and is left out where maps are held. */
-export function PaneSplit({ children, map }: { children: ReactNode; map?: ReactNode }) {
+export function PaneSplit({
+  children,
+  map,
+  activity,
+}: {
+  children: ReactNode;
+  map?: ReactNode;
+  activity?: PaneActivity;
+}) {
   const pane = useEventPane();
   const side = useEventPaneState((s) => s.place === "side");
   return (
@@ -243,30 +259,34 @@ export function PaneSplit({ children, map }: { children: ReactNode; map?: ReactN
         (side ? (
           // The foot sticks to the bottom of the window, under every tab.
           <div className="flex min-w-0 flex-col self-stretch">
-            <Pane pane={pane} map={map} />
+            <Pane pane={pane} map={map} activity={activity} />
             <PaneFoot />
           </div>
         ) : (
-          <Pane pane={pane} map={map} />
+          <Pane pane={pane} map={map} activity={activity} />
         ))}
     </div>
   );
 }
 
-function Pane({ pane, map }: { pane: EventPane; map?: ReactNode }) {
+function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
   const tab = useEventPaneState((s) => s.tab);
   const card = useEventPaneState((s) => s.card);
-  const activity = useEventPaneState((s) => s.activity);
   const sheet = useEventPaneState((s) => s.place === "sheet");
   const open = useEventPaneState((s) => s.open);
   const shut = sheet && !open;
   const hasMap = map != null;
+  const activityWord = activity?.label;
+  const openActivity = activity?.onOpen;
+  useEffect(() => {
+    if (tab === "activity") openActivity?.();
+  }, [tab, openActivity]);
   const tabs = useMemo(
     () =>
-      TABS.filter((t) => (t.key !== "map" || hasMap) && (t.key !== "activity" || activity != null)).map((t) =>
-        t.key === "activity" ? { ...t, label: activity! } : t,
+      TABS.filter((t) => (t.key !== "map" || hasMap) && (t.key !== "activity" || activityWord != null)).map((t) =>
+        t.key === "activity" ? { ...t, label: activityWord! } : t,
       ),
-    [hasMap, activity],
+    [hasMap, activityWord],
   );
   const box = useRef<HTMLDivElement>(null);
   // A new place or tab opens at its top.
@@ -320,6 +340,13 @@ function Pane({ pane, map }: { pane: EventPane; map?: ReactNode }) {
         >
           <Slot name="chart" pane={pane} />
         </div>
+        {tab === "activity" && activity && activity.read !== "done" && (
+          <p className="py-6 text-sm text-rb-500" role="status">
+            {activity.read === "failed"
+              ? `${activity.label} were not read. Reload to try again.`
+              : `Reading the ${activity.label.toLowerCase()}…`}
+          </p>
+        )}
         <Slot name="activity" pane={pane} hidden={show("activity")} />
         <div hidden={show("flows")}>
           <Slot name="flows" pane={pane} />

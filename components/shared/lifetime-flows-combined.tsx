@@ -565,14 +565,6 @@ export function CombinedFlows({
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const flowsSlot = useEventPaneState((s) => s.slots.flows);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
-  // The protocol's activity has a tab of its own beside a pane, named by
-  // what it counts.
-  const activityWord = split && model.activity ? model.activity.noun[1] : null;
-  useEffect(() => {
-    if (!pane) return;
-    pane.set({ activity: activityWord && activityWord[0].toUpperCase() + activityWord.slice(1) });
-    return () => pane.set({ activity: null });
-  }, [pane, activityWord]);
   // The days the events row marks: the timeline's filters narrow them beside
   // a pane, and the steps go by them.
   const ticks = useMemo(
@@ -1290,6 +1282,7 @@ export function CombinedFlows({
             )}
           {split &&
             activitySlot &&
+            activityNode &&
             paneTab === "activity" &&
             createPortal(
               <div className="text-sm" data-pane-activity="">

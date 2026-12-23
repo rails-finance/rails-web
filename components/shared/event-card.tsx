@@ -1009,8 +1009,8 @@ function EventCardView(props: EventCardProps) {
   const ownerIsAccount = useOwnerIsAccount(sent);
   const actedByOwner = byOwner ?? !(by || custody?.dir === "from" || sentByOther(sent && { ...sent, ownerIsAccount }));
   const rowSlot = useMemo(
-    () => ({ legsId: inTimeline ? legsId : undefined, target: rowTarget, byOwner: actedByOwner }),
-    [inTimeline, legsId, rowTarget, actedByOwner],
+    () => ({ legsId: inTimeline ? legsId : undefined, target: rowTarget, byOwner: actedByOwner, titled: pane != null }),
+    [inTimeline, legsId, rowTarget, actedByOwner, pane],
   );
   // A row whose column states no legs (an icon-only node) draws no legs
   // element, and a name pointing at it ends in an empty slot: it names
@@ -1167,7 +1167,7 @@ function EventCardView(props: EventCardProps) {
           {headMenu}
           {/* A timeline row's chevron, after the ⋮; the row is
               the click target, so a press on it opens the row. */}
-          {inTimeline && showChevron && group !== "summary" && (
+          {inTimeline && !pane && showChevron && group !== "summary" && (
             <span className="inline-flex items-center" data-anatomy="T5" data-evt-head-chev="">
               <DiscChevron isOpen={showDetail} />
             </span>
@@ -1309,7 +1309,7 @@ function EventCardView(props: EventCardProps) {
             className={`${
               pageMode
                 ? "flex w-full flex-col gap-4 md:flex-row md:items-stretch"
-                : `spine-row evt-row${showChevron ? " evt-row-target" : ""}${inTimeline ? " spine-seg" : ""}${showAvatar ? " spine-row-avatar" : ""}`
+                : `spine-row evt-row${showChevron ? " evt-row-target" : ""}${inTimeline ? " spine-seg" : ""}${showAvatar ? " spine-row-avatar" : ""}${pane ? " pane-row" : ""}`
             } relative ${scale.cardRounded} ${
               muted && !showDetail ? " opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""
             }`}
@@ -1369,7 +1369,7 @@ function EventCardView(props: EventCardProps) {
             {pane && (
               // Beside a pane the row states its word next to its drawing; a
               // group's and a run's is the one its caption opens on.
-              <div data-pane-title="" data-prov-exempt="">
+              <div className="pane-row-title" data-pane-title="" data-prov-exempt="">
                 {whole ? wholeTitle(whole.words, props.slots.spine.rateSpan) : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}

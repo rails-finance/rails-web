@@ -1171,6 +1171,9 @@ export function SpineColumn({
   // row is the card's click target the token chips drop their filter click.
   const spineRow = useSpineRow();
   const rowTarget = !!spineRow?.target;
+  // The room a phone's caption stands in; a row with its word beside it has
+  // no caption.
+  const captionFoot = spineRow?.titled ? "" : "max-sm:min-h-9";
   // A warning node's legs: the card's own, else the ones its header published.
   const publishedLegs = useContext(SpineLegsContext)?.legs ?? null;
   const adverseLegs = icon === "warning" ? (warningLegs ?? publishedLegs) : null;
@@ -1561,7 +1564,7 @@ export function SpineColumn({
       return (
         <>
           {shownActor !== "owner" && !(pane && (isDotted || rowDotted)) && (
-            <span className="relative inline-block shrink-0" style={{ width: 10, height: 10 }}>
+            <span className="relative inline-block shrink-0" style={{ width: 10, height: 10 }} data-t1-badge="">
               <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: 0, left: 0 }} />
             </span>
           )}
@@ -1646,7 +1649,7 @@ export function SpineColumn({
         data-spine-legs={effectiveIcon === "warning" && adverseLegs?.length ? adverseLegs.length : undefined}
       >
         <div className="spine-pill-grid">{cells}</div>
-        {!bare && <div className="relative flex-1 max-sm:min-h-9">{spineEl}</div>}
+        {!bare && <div className={`relative flex-1 ${captionFoot}`}>{spineEl}</div>}
         {legsEl}
       </div>
     );
@@ -1961,7 +1964,7 @@ export function SpineColumn({
           />
         )}
       </div>
-      {!bare && <div className="flex-1 relative max-sm:min-h-9">{spineEl}</div>}
+      {!bare && <div className={`relative flex-1 ${captionFoot}`}>{spineEl}</div>}
       {legsEl}
     </div>
   );

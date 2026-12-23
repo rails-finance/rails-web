@@ -179,7 +179,12 @@ export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; 
       {h.said ?? h.value} of {inSentence(h.label)}
     </Fragment>
   ));
-  const said = figures.slice(0, 2).map((f, i) => (
+  // A figure not read is left out, and none is promoted into its place.
+  const read = figures.slice(0, 2).filter((f) => {
+    const v = f.said ?? f.value;
+    return v != null && v !== "" && v !== "—";
+  });
+  const said = read.map((f, i) => (
     <Fragment key={f.label}>
       {i === 0 && !following ? "Its" : "its"} {inSentence(f.label)} is {f.said ?? f.value}
     </Fragment>
