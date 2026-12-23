@@ -58,7 +58,9 @@ import { makerVaultCollateralUsd, makerVaultDebtUsd } from "@/lib/makerdao/usd-r
 import { makerPositionModal } from "@/lib/makerdao/event-templates";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { makerdaoPanelColumns } from "./makerdao-risk-slot";
-import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { serverReadAt, stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import type { MakerVaultState } from "@/lib/sources/chain/makerdao-position";
+import type { MakerDripRead } from "@/lib/makerdao/drip";
 
 export interface MakerVaultView {
   cdpId: string | null;
@@ -69,8 +71,13 @@ export interface MakerVaultView {
   status: "open" | "closed" | "liquidated";
   ink: number;
   art: number;
+  /** The rate the debt is taken at (ray): on a live read, the Vat's carried
+   *  to the read block as Jug.drip would set it (`drip`). */
   rate: string | null;
   debtDai: number | null;
+  /** The live read's drip operands; absent on a replay or summary view, whose
+   *  debt counts the fee up to the ilk's last drip. */
+  drip?: MakerDripRead | null;
   priceUsd: number | null;
   collateralUsd: number | null;
   /** Highest recorded collateral (ink) + DAI debt over the vault's life — shown on
@@ -245,7 +252,8 @@ export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVa
   const debtSym = ilkDebtSymbol(v.ilk);
   // The dollars each head draws: the shown products (ui-jobs 743).
   const collUsd = makerVaultCollateralUsd(v);
-  const debtUsd = v.debtDai != null && v.rate && v.debtDai >= 0 ? makerVaultDebtUsd(debtSym, v.debtDai) : null;
+  const debtUsd =
+    v.debtDai != null && v.rate && v.debtDai >= 0 ? makerVaultDebtUsd(debtSym, v.debtDai, v.drip != null) : null;
   const ratio = collUsd && debtUsd && debtUsd.usd > 0 ? (collUsd.usd / debtUsd.usd) * 100 : null;
   // A capped feed valued at its cap: the oracle reads above it.
   const capBinds = v.priceCap != null && v.priceCap.oracleUsd != null && v.priceCap.oracleUsd > v.priceCap.capUsd;
@@ -403,10 +411,12 @@ export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVa
     {
       id: "debt",
       label: CARD_VOCAB.debt,
-      labelTip: `The ${debtSym} the vault owes: what it drew plus the stability fee up to the last update of ${v.ilk}'s rate (Jug.drip, which anyone can call).`,
+      labelTip: v.drip
+        ? `The ${debtSym} the vault owes: what it drew plus the stability fee up to the block it was read at.`
+        : `The ${debtSym} the vault owes: what it drew plus the stability fee up to the last update of ${v.ilk}'s rate (Jug.drip, which anyone can call).`,
       value:
         v.debtDai != null && v.rate ? (
-          <Prov info={stampServerRead(daiDebtProv(artHuman, v.rate, debtSym), v.readBy)}>
+          <Prov info={stampServerRead(daiDebtProv(artHuman, v.rate, debtSym, v.drip), v.readBy)}>
             <AssetAmount value={v.debtDai} symbol={debtSym} />
           </Prov>
         ) : (
@@ -490,4 +500,54 @@ export function viewFromSummary(s: MakerVaultSummary): MakerVaultView {
     source: "api",
     lse: s.lse,
   };
+}
+
+/** Merge the live chain state (authoritative ink/art/debt) with the replay
+ *  summary (status / liquidated flag, which the slot read can't infer). The
+ *  position page and the wallet card after its head read both take it. */
+export function mergeView(chain: MakerVaultState | null, summary: MakerVaultSummary | null): MakerVaultView | null {
+  if (chain) {
+    return {
+      cdpId: chain.cdpId,
+      urn: chain.urn,
+      ilk: chain.ilk,
+      collateralSymbol: chain.collateralSymbol,
+      owner: chain.owner,
+      status: summary?.status ?? (chain.ink > 0 || chain.art > 0 ? "open" : "closed"),
+      ink: chain.ink,
+      art: chain.art,
+      rate: chain.rate,
+      debtDai: chain.debtDai,
+      drip: chain.drip ?? null,
+      priceUsd: chain.priceUsd,
+      collateralUsd: chain.collateralUsd,
+      // Peak is a whole-life aggregate the slot read can't infer — carry it from
+      // the replay summary; fall back to the current live values.
+      peakInk: summary?.peak.collateral ?? chain.ink,
+      peakDebtDai: summary?.peak.debtDai ?? chain.debtDai,
+      eventCount: summary?.activity.eventCount ?? 0,
+      txCount: summary?.activity.txCount ?? 0,
+      lastActivityAt: summary?.activity.lastEventAt ?? null,
+      everLiquidated: summary?.everLiquidated ?? false,
+      source: "chain",
+      atBlock: chain.atBlock || undefined,
+      readBy: serverReadAt(chain.head, chain.atBlock),
+      lse: chain.lse || (summary?.lse ?? false),
+      // Live-overlay-only risk facts (runway / CR strip / fee captions).
+      matRatio: chain.matRatio,
+      liquidationPriceUsd: chain.liquidationPriceUsd,
+      stabilityFeeApr: chain.stabilityFeeApr,
+      dustDai: chain.dustDai,
+      lineDai: chain.lineDai,
+      ilkDebtDai: chain.ilkDebtDai,
+      systemLineDai: chain.systemLineDai,
+      systemDebtDai: chain.systemDebtDai,
+      maxLineDai: chain.maxLineDai,
+      autoline: chain.autoline,
+      priceCap: chain.priceCap ?? null,
+      auction: chain.auction ?? null,
+      lockstake: chain.lockstake ?? null,
+    };
+  }
+  return summary ? viewFromSummary(summary) : null;
 }

@@ -7,8 +7,8 @@
 // (/api/chain/liquity-family/coll-surplus). A mined transaction never changes,
 // so each answer is kept per page load and shared by the card's grid, its
 // explanation and its header. A read the timeline served on its row is kept the
-// same way (`keepServedReads`), and only the others are asked for. A fixture page is handed its answers
-// (`seedLiquityV1Reads`) and asks the routes for none.
+// same way (`keepServedReads`), and only the others are asked for. A fixture page
+// is handed its answers (`seedLiquityV1Reads`) and asks the routes for none.
 
 import { useEffect, useState } from "react";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
@@ -62,7 +62,12 @@ function useLoad<T>(url: string | null, ok: (d: unknown) => d is T): T | null {
 }
 
 const isEventRead = (d: unknown): d is LiquityV1EventRead =>
-  d != null && typeof d === "object" && "blockNumber" in d && "lusdMintedToOwner" in d;
+  d != null &&
+  typeof d === "object" &&
+  "blockNumber" in d &&
+  "lusdMintedToOwner" in d &&
+  "liquidation" in d &&
+  "priceUsd" in d;
 
 const eventReadUrl = (txHash?: string | null, wallet?: string | null): string | null =>
   txHash && wallet ? `/api/chain/liquity-v1/event?tx=${txHash.toLowerCase()}&wallet=${wallet.toLowerCase()}` : null;
@@ -73,13 +78,15 @@ export const loadLiquityV1EventRead = (txHash: string, wallet: string): Promise<
   load(eventReadUrl(txHash, wallet) as string, isEventRead);
 
 /** Keeps the reads a timeline served on its rows, in the browser alone: the
- *  server keeps one cache for every page. A read already held stays. */
+ *  server keeps one cache for every page. A read already held stays, and one
+ *  that is incomplete or another transaction's is left for the route. */
 export function keepServedReads(wallet: string, events: readonly BaseActivityEvent[]): void {
   if (typeof window === "undefined") return;
   for (const e of events) {
     const read = isLiquityV1Event(e) ? e.context.data.eventRead : undefined;
     const url = eventReadUrl(e.txHash, wallet);
-    if (url && isEventRead(read) && !cache.has(url)) cache.set(url, Promise.resolve(read));
+    if (!url || !isEventRead(read) || cache.has(url)) continue;
+    if (read.txHash?.toLowerCase() === e.txHash?.toLowerCase()) cache.set(url, Promise.resolve(read));
   }
 }
 

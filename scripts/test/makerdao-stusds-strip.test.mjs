@@ -88,6 +88,19 @@ test("rpow is x^n in ray, rounding half up as the contract does", () => {
   assert.ok(Math.abs(year - Math.pow(Number(STR) / 1e27, 31536000)) < 1e-7);
 });
 
+// Figures the strip gave with its own rpow, before it took Jug's from
+// lib/makerdao/drip.ts: the move changes none of them.
+test("the strip's figures are unchanged on Jug's shared rpow", () => {
+  assert.equal(rpow(STR, 31536000n), 1044999999999999999977849702n);
+  assert.equal(rpow(STR, 12345n), 1000017230883180748687205554n);
+  const out = stusdsStripOf("stusds", STUSDS_ADDRESS, CLIP, reads({ due: 2_000_000n * WAD * RAY }), terms());
+  assert.ok(out.strip);
+  assert.equal(out.strip.chiNowRaw, "1050005276009795008573304537");
+  assert.equal(out.strip.withdrawableRaw, "37000052399269014353305631");
+  assert.equal(out.strip.debtRad, "66000475201710486504024821880000000000000000000000000");
+  assert.equal(out.strip.depositsRad, "105000527600979500857330453700000000000000000000000000");
+});
+
 test("accrue carries an accumulator forward only past its last drip", () => {
   const chi = (105n * RAY) / 100n;
   assert.equal(accrue(chi, STR, T0, T0), chi);
