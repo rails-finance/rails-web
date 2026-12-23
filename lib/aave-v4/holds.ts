@@ -7,9 +7,9 @@ import { holdsNothingOnChain, type AaveV4SpokePositionChainResponse } from "@/li
 import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 /** Whether the position holds or owes anything: by the spoke's read, else by
- *  its shares after its last event, else by that event's snapshot of the
- *  spoke, else as the card has it. A price never decides it. `events`: the
- *  position's, oldest first. */
+ *  its shares after its last event, a trace left out, else by that event's
+ *  snapshot of the spoke, else as the card has it. A price never decides it.
+ *  `events`: the position's, oldest first. */
 export function aaveV4Holds(
   spoke: Pick<AaveSpokeCardInfo, "isClosed" | "lastLife" | "totalDebtUsd">,
   chain: AaveV4SpokePositionChainResponse | null,
@@ -20,10 +20,10 @@ export function aaveV4Holds(
       holds: !holdsNothingOnChain(chain.reserves),
       owes: chain.reserves.some((r) => /[1-9]/.test(r.debtBalanceRaw)),
     };
+  if (spoke.lastLife) return { holds: spoke.lastLife.holds, owes: spoke.lastLife.owes };
   const last = events.findLast((e) => isAaveV4Event(e) && e.context.data.allSupplies && e.context.data.allDebts);
   const after = last && isAaveV4Event(last) ? last.context.data : null;
   const owes = after ? (after.allDebts ?? []).length > 0 : spoke.totalDebtUsd > 0;
-  if (spoke.lastLife) return { holds: spoke.lastLife.to == null, owes };
   return { holds: after ? owes || (after.allSupplies ?? []).length > 0 : !spoke.isClosed, owes };
 }
 
@@ -41,7 +41,7 @@ export function aaveV4OpenState(
   const snapshot = events.some((e) => isAaveV4Event(e) && e.context.data.allSupplies && e.context.data.allDebts);
   if (!chain && !spoke.lastLife && !snapshot && !served) return null;
   const state = aaveV4Holds({ ...spoke, isClosed: served != null && served !== "open" }, chain, events);
-  if (chain || snapshot || !state.holds) return state;
+  if (chain || spoke.lastLife || snapshot || !state.holds) return state;
   // A residue under a billionth of the borrowing is the sum's rounding.
   const uncleared = spoke.debtReserveHistory?.some((r) => r.borrowed - r.repaid - r.liquidated > r.borrowed * 1e-9);
   return { ...state, owes: state.owes || uncleared === true };

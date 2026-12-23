@@ -87,7 +87,33 @@ const liq = (day, { supplyLeft = "0", debtLeft = "0", ...rest } = {}) =>
     raw: { supplySharesAfter: supplyLeft, drawnSharesAfter: debtLeft },
     ...rest,
   });
+// A row with its raw amount: `amount` moved, `after` left, both in WETH.
+const TRACE = "0.000000000000000003";
+const wei = (t) => String(BigInt(Math.round(Number(t) * 1e6)) * BigInt(1e12) || (t === TRACE ? 3 : 0));
+const moved = (day, eventType, amount, after) =>
+  v4(day, eventType, {
+    reserveId: 0,
+    amount,
+    supplyAfter: after,
+    raw: { amount: wei(amount), supplyAfter: wei(after), supplySharesAfter: wei(after) },
+  });
 const taken = (from) => [supply(from), debt(from + 1, "borrow", "1000"), liq(from + 2)];
+// Liquidated of all it supplied and owed, a few shares left on the supply.
+const seizedTrace = [
+  moved(0, "supply", "10", "10"),
+  v4(1, "borrow", {
+    reserveId: 1,
+    reserveSymbol: "USDC",
+    amount: "1000",
+    debtAfter: "1000",
+    raw: { amount: "1000000000", drawnSharesAfter: "1000" },
+  }),
+  liq(2, {
+    supplyAfter: TRACE,
+    debtAfter: "0",
+    raw: { amount: "1000000000", liquidatedCollateralAmount: wei("10"), supplySharesAfter: "3", drawnSharesAfter: "0" },
+  }),
+];
 const repaid = (from) => [
   supply(from),
   debt(from + 1, "borrow", "1000"),
@@ -179,6 +205,8 @@ const v4Open = (events, { total = null, served = null, chain = null, read = null
       }).match(/\*\*Status:\*\* (\w+)/)?.[1] ?? null,
   };
 };
+const WETH_ONLY = { "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3000 };
+const BOTH = { ...WETH_ONLY, "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1 };
 const FAILED = { prices: {}, blockNumber: null, blockTimestamp: null, failed: true };
 const reserve = (supplyBalanceRaw) => ({
   reserveId: 0,
@@ -353,12 +381,24 @@ console.log(
       open: {
         pricesOut: v4Open(holding),
         pricesFailed: v4Open(holding, { read: FAILED }),
+        debtUnpriced: v4Open(holding, { prices: WETH_ONLY, read: { ...FAILED, failed: false } }),
+        debtPriced: v4Open(holding, { prices: BOTH, read: { ...FAILED, failed: false } }),
         emptied: v4Open(repaid(0)),
         emptiedFailed: v4Open(repaid(0), { read: FAILED }),
         chainHolds: v4Open(repaid(0), { chain: chainOf("5000000000000000000") }),
         chainDust: v4Open(repaid(0), { chain: chainOf("1") }),
         chainEmpty: v4Open(holding, { chain: chainOf("0") }),
         sharesDust: v4Open([supply(0, "0.000000000000000001", "1")]),
+        // The owner took the principal and left a trace, then the interest.
+        trace: v4Open([moved(0, "supply", "10", "10"), moved(1, "withdraw", "10", TRACE)]),
+        interestLeft: v4Open([moved(0, "supply", "10", "10"), moved(1, "withdraw", "10", "0.5")]),
+        // 11 out of 10 supplied, then 0.5 supplied: the amounts add up to less than nothing.
+        deficit: v4Open([
+          moved(0, "supply", "10", "10"),
+          moved(1, "withdraw", "11", "0"),
+          moved(2, "supply", "0.5", "0.5"),
+        ]),
+        seizedTrace: v4Open(seizedTrace),
         servedOpen: v4Open(holding.map(bare), { served: "open" }),
         servedClosed: v4Open(repaid(0).map(bare), { served: "closed" }),
         snapshot: v4Open([bare(supply(0)), snap(debt(1, "borrow", "1000"), WETH10, USDC1000)]),
@@ -368,6 +408,7 @@ console.log(
       sentRow: eventRow(sent[0]),
       sentRepay: eventRow(sent[1]),
       ownRow: eventRow(supply(0)),
+      seizedTrace: v4State(seizedTrace),
       noShares: v4State([supply(0), noShares, liq(2), ...repaid(10)]),
     },
     dl: {

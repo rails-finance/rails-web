@@ -11,9 +11,18 @@ import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-
 export interface AaveV4LatestLife extends LatestLife {
   /** It owed something at some point. */
   borrowed: boolean;
+  /** What stands after its last event, a trace left out: shares whose event
+   *  amounts add up to nothing and that are worth `TRACE_TOKENS` or less. Its
+   *  `to` still goes by the shares, as the index's lives do, so a position with
+   *  only a trace left has ended while its life has not. */
+  holds: boolean;
+  owes: boolean;
   /** Its events that moved a balance, oldest first, a swap as its two legs. */
   events: BaseActivityEvent[];
 }
+
+/** The most of a token a trace is worth, the api snapshot's line. */
+const TRACE_TOKENS = 0.0001;
 
 /** `events`: the position's whole history, oldest first, a block's in the
  *  api's order (transaction, then log). Null where an event that moved a
@@ -21,22 +30,53 @@ export interface AaveV4LatestLife extends LatestLife {
  *  whose hub state it has not read. */
 export function aaveV4LatestLife(events: readonly BaseActivityEvent[], spokeName: string): AaveV4LatestLife | null {
   const held = new Set<string>();
+  // The event amounts added up per side and reserve, the index's test of open;
+  // null once an event states none. Interest is in no sum, so what is left can
+  // be real money at a sum of nothing.
+  const sums = new Map<string, bigint | null>();
+  const traces = new Set<string>();
   const rows: (LifeRow & { owes: boolean; event: BaseActivityEvent })[] = [];
   for (const e of expandAaveV4Swaps(events)) {
     if (!isAaveV4Event(e) || !isAaveV4PositionEvent(e, e.wallet, spokeName)) continue;
     const c = e.context.data;
     const liquidated = c.eventType === "liquidation";
     // A liquidation moves two reserves: the one it seizes and the one it repays.
-    const moved: [side: string, reserve: number | undefined, shares: string | undefined][] = [];
+    const moved: {
+      side: string;
+      reserve: number | undefined;
+      shares: string | undefined;
+      amount: string | undefined;
+      after: string | undefined;
+    }[] = [];
     if (liquidated || c.eventType === "supply" || c.eventType === "withdraw")
-      moved.push(["supply", liquidated ? c.collateralReserveId : c.reserveId, c.raw?.supplySharesAfter]);
+      moved.push({
+        side: "supply",
+        reserve: liquidated ? c.collateralReserveId : c.reserveId,
+        shares: c.raw?.supplySharesAfter,
+        amount: liquidated ? c.raw?.liquidatedCollateralAmount : c.raw?.amount,
+        after: c.supplyAfter,
+      });
     if (liquidated || c.eventType === "borrow" || c.eventType === "repay")
-      moved.push(["debt", c.reserveId, c.raw?.drawnSharesAfter]);
+      moved.push({
+        side: "debt",
+        reserve: c.reserveId,
+        shares: c.raw?.drawnSharesAfter,
+        amount: c.raw?.amount,
+        after: c.debtAfter,
+      });
+    const adds = c.eventType === "supply" || c.eventType === "borrow";
     if (moved.length === 0) continue;
-    for (const [side, reserve, shares] of moved) {
+    for (const { side, reserve, shares, amount, after } of moved) {
       if (reserve == null || shares == null) return null;
-      if (/[1-9]/.test(shares)) held.add(`${side}:${reserve}`);
-      else held.delete(`${side}:${reserve}`);
+      const key = `${side}:${reserve}`;
+      if (/[1-9]/.test(shares)) held.add(key);
+      else held.delete(key);
+      const before = sums.get(key) === undefined ? BigInt(0) : sums.get(key)!;
+      const stated = before != null && amount != null && /^\d+$/.test(amount);
+      const sum = stated ? (adds ? before + BigInt(amount) : before - BigInt(amount)) : null;
+      sums.set(key, sum);
+      if (sum != null && sum <= BigInt(0) && after != null && Number(after) <= TRACE_TOKENS) traces.add(key);
+      else traces.delete(key);
     }
     rows.push({
       timestamp: e.timestamp,
@@ -49,7 +89,14 @@ export function aaveV4LatestLife(events: readonly BaseActivityEvent[], spokeName
   const life = latestLife(rows, false);
   if (!life) return null;
   const last = rows.slice(life.first);
-  return { ...life, borrowed: last.some((r) => r.owes), events: last.map((r) => r.event) };
+  const left = [...held].filter((k) => !traces.has(k));
+  return {
+    ...life,
+    borrowed: last.some((r) => r.owes),
+    holds: left.length > 0,
+    owes: left.some((k) => k.startsWith("debt:")),
+    events: last.map((r) => r.event),
+  };
 }
 
 /** What an ended position is told by. */
