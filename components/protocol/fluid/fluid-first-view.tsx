@@ -36,10 +36,11 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { pct } from "@/components/shared/ratio-bar";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { formatDate } from "@/lib/date";
+import { actedByOther } from "@/lib/shared/external-actor";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { FLUID_LIFE_PROV, fluidLifeOf, type FluidLife } from "@/lib/fluid/life";
-import { fluidLiqPriceProv } from "@/lib/fluid/live-provenance";
+import { fluidLiqPriceProv, fluidRoomProv } from "@/lib/fluid/live-provenance";
 import { fluidLiveView } from "@/lib/fluid/live-view";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -108,6 +109,7 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
   const fall = fallOf(r);
   const drop = `−${(fall * 100).toFixed(1)}%`;
   const shares = r.isSmartCol || r.isSmartDebt;
+  const roomInfo = fluidRoomProv(coll, debt, r.vault, fluidPairText(v, r), serverReadOf(r));
   const room = Math.max(0, r.supply * r.oraclePriceLiquidateDebtPerCol * r.collateralFactor - r.borrow);
   return [
     {
@@ -122,7 +124,7 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
           </Prov>
         ),
     },
-    { label: W.room, tip: W.roomTip(limit(r.collateralFactor)), value: amount(room, debt, info) },
+    { label: W.room, tip: W.roomTip(limit(r.collateralFactor)), value: amount(room, debt, roomInfo) },
   ];
 }
 
@@ -162,16 +164,21 @@ function overviewCard(
 /** Both sides at the price the oracle gives liquidations, as the ratio is.
  *  `chain` is null while the vault's read is out, which the slots draw as a
  *  wait, and where it failed. */
-function glanceOf(chain: FluidPositionChainResponse | null, r: FluidRiskRead | null): FirstViewGlance {
-  if (!r)
+function glanceOf(chain: FluidPositionChainResponse | null): FirstViewGlance {
+  if (chain?.ratio == null)
     return {
       label: W.glance,
       tip: W.glanceTip,
       ...(chain ? glanceShare(chain.supply > 0 ? null : 0, null) : GLANCE_NOT_READ),
       mark: null,
     };
-  const mark = r.liquidationThreshold > 0 ? Math.min(1, r.liquidationThreshold) : null;
-  return { label: W.glance, tip: mark != null ? W.glanceTipMark : W.glanceTip, share: Math.min(1, r.ratio), mark };
+  const mark = chain.liquidationThreshold > 0 ? Math.min(1, chain.liquidationThreshold) : null;
+  return {
+    label: W.glance,
+    tip: mark != null ? W.glanceTipMark : W.glanceTip,
+    share: Math.min(1, chain.ratio),
+    mark,
+  };
 }
 
 /** The ratio's tip: what it is, the vault's three limits, and the tick. */
@@ -296,7 +303,7 @@ export function FluidFirstView({
       id: { text: shortPositionId(v.nftId), label: W.idLabel, tip: W.idTip },
       menu,
     },
-    glance: glanceOf(chain, risk),
+    glance: glanceOf(chain),
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     noDebt,
     figures: v.borrowSymbol == null ? SHARES_FIGURES : FIGURES,
@@ -347,6 +354,13 @@ export function FluidFirstView({
     const on = formatDate(told.liquidatedAt);
     notes.push(told.liquidations === 1 ? W.liquidatedOnce(on) : W.liquidatedOften(told.liquidations, on));
   }
+  if (
+    open &&
+    rows.some(({ context: { data: d }, wallet }) =>
+      actedByOther({ txFrom: d.txFrom, poolCaller: d.initiator }, d.ownerAt ?? wallet),
+    )
+  )
+    notes.push(W.operators);
   if (earlier) {
     const { count, when } = earlierTimes(earlier);
     notes.push(W.before(`${count ?? ""}${when}`));

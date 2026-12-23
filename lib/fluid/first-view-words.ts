@@ -6,7 +6,7 @@ export const FLUID_FIRST_VIEW = {
   protocolTip:
     "Fluid lends from vaults, each with one collateral and one debt. A position is an NFT: closing it leaves the NFT with its owner, who can fund it again.",
   marketTip: (pair: string) =>
-    `Each Fluid vault has its own pair, limits and rates. This position is in a ${pair} vault, whose oracle prices the collateral in the debt.`,
+    `Each Fluid vault has one pair, with its limits and rates. This position is in a ${pair} vault, whose oracle prices the collateral in the debt.`,
   idLabel: "Position number",
   idTip: "The id of the NFT Fluid minted for this position. All its vaults share one numbering.",
   glance: "At a glance",
@@ -46,6 +46,8 @@ export const FLUID_FIRST_VIEW = {
     both: "Its collateral and its debt are shares in Fluid DEX pools, which Rails has no price for.",
   },
   sharesRatio: " The ratio is the vault's.",
+  operators:
+    "Another address has acted on this position. Anyone may add collateral or repay the debt, and only the address holding its NFT may withdraw or borrow.",
   dust: "Only dust is left in it.",
   unstated: "an unstated amount",
   outcome: "Outcome",

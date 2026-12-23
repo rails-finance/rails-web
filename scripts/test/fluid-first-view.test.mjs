@@ -55,6 +55,16 @@ test("the glance waits with the read, says where it failed, and where the oracle
   lacks("failed", "price unavailable");
   has("noPrice", "price unavailable");
   lacks("noPrice", "not read");
+  lacks("noLiqPrice", "price unavailable");
+});
+
+test("another address's act is said once, with who may do what", () => {
+  has("paidIn", "Another address has acted on this position. Anyone may add collateral or repay the debt");
+  lacks("open", "Another address has acted");
+});
+
+test("the room to borrow carries a receipt for its formula", () => {
+  assert.match(got.roomFormula, /collateral factor − borrow/);
 });
 
 test("a position with no debt has no ratio, glance or bar", () => {

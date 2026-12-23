@@ -147,16 +147,38 @@ const SHARES = {
     },
   },
 };
+const { fluidRoomProv } = await import("@/lib/fluid/live-provenance");
 const liveOf = (name) => fixture(name).live;
 const life = (name, open = false) => fluidLifeOf(events(name), true, open);
 
 process.stdout.write(
   JSON.stringify({
+    roomFormula: fluidRoomProv("WBTC", "USDC", "0x" + "b".repeat(40)).formula,
     open: draw("liquidated-open"),
     never: draw("open-interest"),
     past: draw("open-interest", { c: { price: (liveOf("open-interest").debt / liveOf("open-interest").coll) * 1.05 } }),
     reading: draw("liquidated-open", { live: null, pending: true }),
     failed: draw("liquidated-open", { live: null }),
+    // A repayment another address signed and sent.
+    paidIn: draw("liquidated-open", {
+      events: events("liquidated-open").map((e) =>
+        e.context.data.eventType === "payback"
+          ? {
+              ...e,
+              context: {
+                ...e.context,
+                data: {
+                  ...e.context.data,
+                  ownerAt: "0x" + "a".repeat(40),
+                  txFrom: "0x" + "c".repeat(40),
+                  initiator: "0x" + "c".repeat(40),
+                },
+              },
+            }
+          : e,
+      ),
+    }),
+    noLiqPrice: draw("liquidated-open", { c: { chain: { liqPriceDebtPerCol: null } } }),
     noPrice: draw("liquidated-open", {
       c: {
         chain: { oraclePriceDebtPerCol: null, oraclePriceLiquidateDebtPerCol: null, ratio: null, colValueInDebt: null },
