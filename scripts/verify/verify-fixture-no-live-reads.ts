@@ -55,6 +55,7 @@ import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture"
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
 import { eventRowId } from "../../lib/lido/history";
 import { lidoEventHref } from "../../lib/lido/explorer";
+import { LIDO_LEND_PAGE_FIXTURE_NAMES } from "../../lib/lido-lend/position-page-fixture";
 import { FIXTURE_ACCOUNTS } from "../../lib/lido-lend/fixtures";
 import {
   LIDO_LEND_BASE_PATH,
@@ -178,6 +179,9 @@ const pages: FixturePage[] = [
   ),
   ...[...MORPHO_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("morpho", "morpho-position-page", n, "/ethereum/morpho", "positionId"),
+  ),
+  ...[...LIDO_LEND_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("lido-lend", "lido-lend-position-page", n, LIDO_LEND_BASE_PATH, "positionId"),
   ),
   ...[...MAKER_FIXTURE_NAMES].flatMap((n) =>
     positionPages("makerdao", "makerdao-position-page", n, "/ethereum/makerdao", "vault"),

@@ -4,11 +4,13 @@
 // slots, so each figure keeps the card's receipt. An account can borrow, supply
 // and hold vault shares in one market: the overview tells its borrowing while
 // that is open, else its supply, else its vault shares, and an ended position's
-// side that ended last; the other sides that hold something are the note's.
+// side that ended last; the other sides that hold something are the note's
+// and what puts the position at risk now is the page's notice.
 // A closed side's figures, status and summary are its latest life's
 // (lib/lido-lend/life.ts).
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type ComponentProps, type ReactNode } from "react";
+import { Check, Hash, Landmark } from "lucide-react";
 import { lidoLendCardSlots } from "@/components/protocol/lido-lend/lido-lend-position-card";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import {
@@ -19,12 +21,19 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
+import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { formatDate } from "@/lib/date";
-import { lidoLendMarket, WETH_WSTETH_MARKET, type LidoLendMarket } from "@/lib/lido-lend/deployment";
+import {
+  lidoLendMarket,
+  lidoLendMarketHref,
+  WETH_WSTETH_MARKET,
+  type LidoLendMarket,
+} from "@/lib/lido-lend/deployment";
 import { LIDO_LEND_FIRST_VIEW as W } from "@/lib/lido-lend/first-view-words";
 import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
@@ -50,12 +59,17 @@ const PROV_EXEMPT =
   "an overview entry: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its figures draw in";
 
 const NAME = "the Lido Lend overview's summary";
-const BORROW_FIGURES: CardFigure[] = [
-  { id: "ltv", label: "LTV", debt: true },
-  { id: "borrow-rate", label: "Borrow APY", debt: true },
-  { id: "borrow-capacity", label: "Borrow capacity" },
-  { id: "collateral-split", label: "Active collateral" },
+const ACTIVE: CardFigure = { id: "collateral-split", label: "Active collateral" };
+const DEBT_FIGURES: CardFigure[] = [
+  { id: "ltv", label: "LTV" },
+  { id: "liquidates-at", label: "Liquidates at" },
+  { id: "borrow-rate", label: "Borrow APY" },
+  ACTIVE,
 ];
+/** An open borrow position that owes nothing. */
+const IDLE_FIGURES: CardFigure[] = [{ id: "borrow-capacity", label: "Borrow capacity" }, ACTIVE];
+/** What a press on the debt adds: what its active collateral backs. */
+const BESIDES = { debt: ["borrow-capacity", "room-to-borrow"] };
 const HEAD = { borrow: "collateral", lend: "supplied", vault: "vault" } as const;
 
 const said = (n: number, sym: string) => (n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`);
@@ -66,11 +80,67 @@ const amount = (n: number, sym: string, info: Provenance) => (
   </Prov>
 );
 
-type Lives = Partial<Record<LidoLendPositionSide, LidoLendSideLife | null>>;
-
 /** The side the overview tells. */
 const sideTold = (p: LidoLendPositionSummary): LidoLendPositionSide =>
   (["borrow", "lend", "vault"] as const).find((s) => p[s]?.status === "open") ?? p.lastSide;
+
+/** The position as the page tells it: the head read on it, the side told and
+ *  that side's latest life and status. */
+function useTold(
+  served: LidoLendPositionSummary,
+  read: LidoLendHeadResponse | null | undefined,
+  rows: readonly LidoLendFlowRow[] | null,
+) {
+  // A read for another account, or without its position, gives nothing here.
+  const live = read && (read.user !== served.account || !read.position) ? undefined : read;
+  const p = useMemo(() => lidoLendLiveSummary(served, live), [served, live]);
+  const m = lidoLendMarket(p.marketId) ?? WETH_WSTETH_MARKET;
+  const side = sideTold(p);
+  const open = p[side]?.status === "open";
+  const life = useMemo(
+    () => (rows && p[side] ? lidoLendSideLife(rows, side, open, m) : null),
+    [rows, p, side, open, m],
+  );
+  const status: LidoLendStatus = open ? "open" : (life?.status ?? p[side]?.status ?? p.status);
+  return { p, live, m, side, open, life, status };
+}
+
+const MENU_STATUS = {
+  open: { key: "open", word: "Open", tone: "live" },
+  liquidated: { key: "liquidated", word: "Liquidated", tone: "danger" },
+  settled: { key: "settled", word: "Settled", tone: "muted" },
+  closed: { key: "closed", word: "Closed", tone: "muted" },
+} as const;
+
+/** The heading's ⋯ rows: the position's id and its market's page among the
+ *  shared rows. */
+export function LidoLendHeadingMenuRows({
+  p: served,
+  live: read,
+  rows,
+  ...rest
+}: Pick<LidoLendFirstViewProps, "p" | "live" | "rows"> &
+  Pick<ComponentProps<typeof FirstViewMenuRows>, "noun" | "wallet" | "pagePath" | "identityText" | "name">) {
+  const [copied, copy] = useCopied();
+  const { p, m, status } = useTold(served, read, rows);
+  return (
+    <FirstViewMenuRows {...rest} id={null} status={MENU_STATUS[status]}>
+      <ToolsMenuItem
+        icon={copied === "id" ? <Check size={16} /> : <Hash size={16} />}
+        title={copied === "id" ? "Copied" : "Copy the position ID"}
+        subtitle="The market's ID and the account"
+        onClick={() => copy("id", p.positionId)}
+      />
+      <ToolsMenuItem
+        icon={<Landmark size={16} />}
+        title={`${m.label} market`}
+        subtitle="Its totals, rates and settings"
+        href={lidoLendMarketHref(m.id)}
+        internal
+      />
+    </FirstViewMenuRows>
+  );
+}
 
 /** The card as the overview reads it: a closed side's heads are its latest
  *  life's peaks; what the head read gives an open borrow side is a bar while it is out. */
@@ -80,6 +150,7 @@ function overviewCard(
   life: LidoLendSideLife | null,
   m: LidoLendMarket,
   live: LidoLendHeadResponse | null | undefined,
+  figures: readonly CardFigure[],
 ): PositionCardSlots {
   if (card.surface !== "detail") return card;
   const P = LIDO_LIFE_PROV;
@@ -119,12 +190,14 @@ function overviewCard(
   if (side !== "borrow" || live !== null) return card;
   const rows = (card.panel ?? []).flat();
   const held = new Set([...card.heads.map((h) => h.id), ...rows.map((r) => r.id)]);
-  const bars = BORROW_FIGURES.filter((f) => !held.has(String(f.id))).map((f) => ({
-    id: String(f.id),
-    label: f.label,
-    value: null,
-    pending: true,
-  }));
+  const bars = figures
+    .filter((f) => !held.has(String(f.id)))
+    .map((f) => ({
+      id: String(f.id),
+      label: f.label,
+      value: null,
+      pending: true,
+    }));
   return { ...card, panel: [[...rows, ...bars], []] };
 }
 
@@ -164,8 +237,9 @@ function supplyFigures(
 /** How far the oracle's price is from the liquidation line, in words. */
 function fallSentence(live: LidoLendHeadResponse | null | undefined, m: LidoLendMarket, account: string): ReactNode {
   const pos = live?.position;
-  if (!live || !pos || pos.liquidationPrice == null || !(live.market.oraclePrice > 0)) return null;
-  if (pos.healthy === false) return W.past;
+  // Past the line, the page's notice says so.
+  if (!live || !pos || pos.healthy === false || pos.liquidationPrice == null || !(live.market.oraclePrice > 0))
+    return null;
   return fillNodes(
     W.fall,
     {
@@ -285,23 +359,12 @@ export interface LidoLendFirstViewProps {
 }
 
 export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, menu }: LidoLendFirstViewProps) {
-  // A read for another account, or without its position, gives nothing here.
-  const live = read && (read.user !== served.account || !read.position) ? undefined : read;
-  const p = useMemo(() => lidoLendLiveSummary(served, live), [served, live]);
-  const m = lidoLendMarket(p.marketId) ?? WETH_WSTETH_MARKET;
-  const lives = useMemo<Lives>(() => {
-    if (!rows) return {};
-    const of = (s: LidoLendPositionSide) => (p[s] ? lidoLendSideLife(rows, s, p[s]!.status === "open", m) : null);
-    return { borrow: of("borrow"), lend: of("lend"), vault: of("vault") };
-  }, [rows, p, m]);
-  const side = sideTold(p);
-  const life = lives[side] ?? null;
-  const open = p[side]?.status === "open";
-  const status: LidoLendStatus = open ? "open" : (life?.status ?? p[side]?.status ?? p.status);
+  const { p, live, m, side, open, life, status } = useTold(served, read, rows);
   const L = m.loan.symbol;
   const C = m.collateral.symbol;
   const { borrow: b, lend: l, vault } = p;
   const noDebt = side !== "borrow" || (b != null && BigInt(b.borrowShares) <= LIDO_DUST_SHARES);
+  const figures = side !== "borrow" ? [] : noDebt ? IDLE_FIGURES : DEBT_FIGURES;
   const supplyNow = side === "lend" ? (l?.supplied?.n ?? null) : side === "vault" ? (vault?.value?.n ?? null) : null;
   const missing = rows ? W.unlisted : W.unread;
   const card = lidoLendCardSlots({
@@ -314,11 +377,10 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     },
     surface: "detail",
     live,
-    exports: null,
   });
   const pos = live?.position;
   const slots = cardFirstViewSlots({
-    card: overviewCard(card, side, life, m, live),
+    card: overviewCard(card, side, life, m, live, figures),
     hook: "lido-lend-first-view",
     noun: POSITION_NOUN["lido-lend"],
     heading: {
@@ -336,7 +398,8 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     },
     headlines: { open: [HEAD[side], "debt"], closed: ["peak-first", "peak-debt"] },
     noDebt,
-    figures: side === "borrow" ? BORROW_FIGURES : [],
+    figures,
+    besides: BESIDES,
     closedFigures: closedFigures(side, life, status, m, missing),
     outcomeLabel: W.outcome,
     liquidated: status === "liquidated",
@@ -377,7 +440,6 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
       else if (b?.liquidated) notes.push(W.liquidatedSome);
     }
     if (!life && !open && status !== "liquidated" && b?.liquidated) notes.push(W.borrowingLiquidatedUndated);
-    if (open && pos?.isNextToSettle && !noDebt) notes.push(W.nextToSettle);
   } else {
     const past = rows && lidoLendBorrowLiquidations(rows);
     if (past) notes.push(W.borrowingLiquidated(times(past)));
@@ -386,7 +448,6 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
   if (side !== "lend" && l?.status === "open" && l.supplied) notes.push(W.alsoSupplied(said(l.supplied.n, L)));
   if (side !== "vault" && vault?.status === "open")
     notes.push(W.alsoVault(vault.value ? said(vault.value.n, L) : said(vault.shares.n, W.vaultShares)));
-  if (open && (pos?.banned ?? p.banned)) notes.push(W.banned);
 
   const outcome =
     status === "open"
@@ -406,20 +467,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     ? {
         ...slots,
         headlines: slots.headlines.map((h) => ({ ...h, said: amounts[h.hook] ?? h.said })),
-        // The card states these two beside their token's icon.
-        figures: (side === "borrow" ? slots.figures : supplyFigures(life, m, live, supplyNow, missing)).map((f) => {
-          const sym = f.label === "Borrow capacity" ? L : f.label === "Active collateral" ? C : null;
-          return sym == null || f.pending || f.value === "—"
-            ? f
-            : {
-                ...f,
-                value: (
-                  <>
-                    {f.value} {sym}
-                  </>
-                ),
-              };
-        }),
+        figures: side === "borrow" ? slots.figures : supplyFigures(life, m, live, supplyNow, missing),
       }
     : {
         ...slots,

@@ -87,6 +87,12 @@ const MOVED = {
     component: "CompoundV3PositionPage",
     fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/lido-lend/[positionId]": {
+    file: "components/protocol/lido-lend/position-page.tsx",
+    component: "LidoLendPositionPage",
+    fixture:
+      "/ethereum/lido-lend/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29-0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1?fixture=sample",
+  },
   "ethereum/llamalend/[controller]/[user]": {
     file: "components/protocol/llamalend/position-page.tsx",
     component: "LlamalendPositionPage",
@@ -118,7 +124,6 @@ const NOT_YET = [
   "ethereum/fluid/[nft]",
   "ethereum/frankencoin/[position]",
   "ethereum/fx/[position]",
-  "ethereum/lido-lend/[positionId]",
   "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",

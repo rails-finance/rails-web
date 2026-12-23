@@ -10,20 +10,33 @@ import { shortAddress } from "@/lib/shared/vault-amount-text";
 import { LIDO_LEND_POSITION_ID, lidoLendPositionHref, splitLidoLendPositionId } from "@/lib/lido-lend/deployment";
 import { lidoLendEventPageDescription, lidoLendEventPageTitle } from "@/lib/lido-lend/explorer";
 import { loadLidoLendPosition } from "@/lib/lido-lend/page-data";
+import { lidoLendPageFixturePath } from "@/lib/lido-lend/position-page-fixture";
 import LidoLendPositionPage from "../../page";
 
 interface Props {
   params: Promise<{ positionId: string; eventId: string }>;
+  /** The parent position page reads `?fixture=` off this. */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
+
+/** The request asks for a page fixture this deployment serves: such a page
+ *  reads nothing live, for its title and its redirect either. */
+const fixtured = async (searchParams: Props["searchParams"]) => {
+  const { fixture } = await searchParams;
+  return lidoLendPageFixturePath(Array.isArray(fixture) ? fixture[0] : fixture, process.env, process.cwd()) != null;
+};
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { positionId, eventId } = await params;
   const id = decodeURIComponent(positionId).toLowerCase();
   const { market, account } = splitLidoLendPositionId(id);
   const decoded = decodeEventId(eventId);
-  const data = LIDO_LEND_POSITION_ID.test(id) ? await loadLidoLendPosition(id).catch(() => null) : null;
+  const data =
+    LIDO_LEND_POSITION_ID.test(id) && !(await fixtured(searchParams))
+      ? await loadLidoLendPosition(id).catch(() => null)
+      : null;
   const shown = data?.timeline?.attached[decoded] ?? decoded;
   const event = data?.timeline?.events.find((e) => e.id === shown) ?? null;
   return eventMetadata({
@@ -35,10 +48,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function LidoLendEventPage({ params }: Props) {
+export default async function LidoLendEventPage({ params, searchParams }: Props) {
   const { positionId, eventId } = await params;
   const id = decodeURIComponent(positionId).toLowerCase();
-  if (LIDO_LEND_POSITION_ID.test(id)) {
+  if (LIDO_LEND_POSITION_ID.test(id) && !(await fixtured(searchParams))) {
     const data = await loadLidoLendPosition(id).catch(() => null);
     const core = data?.timeline?.attached[decodeEventId(eventId)];
     if (core) {
@@ -46,5 +59,5 @@ export default async function LidoLendEventPage({ params }: Props) {
       redirect(`${lidoLendPositionHref(market, account)}/event/${encodeURIComponent(core)}`);
     }
   }
-  return LidoLendPositionPage({ params: Promise.resolve({ positionId }) });
+  return LidoLendPositionPage({ params: Promise.resolve({ positionId }), searchParams });
 }

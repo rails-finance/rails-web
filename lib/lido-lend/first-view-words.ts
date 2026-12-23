@@ -9,8 +9,7 @@ type Ended = "liquidated" | "settled" | "closed";
 export const LIDO_LEND_FIRST_VIEW = {
   protocolTip:
     "Lido Lend lends WETH against wstETH on a fork of Morpho Blue. Each market has a controller that delays new collateral before it backs borrowing.",
-  marketTip: (market: string) =>
-    `This position is in the ${market} market, at the market's rate and ${MORPHO_TERMS.lltv}.`,
+  marketTip: (market: string) => `This position is in the ${market} market, at its rate and ${MORPHO_TERMS.lltv}.`,
   glance: "At a glance",
   glanceTip: "The collateral's value in blue and the debt in green, on one scale, both in WETH.",
   glanceTipLltv: (lltv: string) =>
@@ -20,7 +19,6 @@ export const LIDO_LEND_FIRST_VIEW = {
   inVault: "This position on Lido Lend ({market}) has {amount} in the market's lender vault, interest included.",
   /** After an open borrow position's shared summary. */
   fall: "The oracle's wstETH price would have to fall {fall} for anyone to be able to liquidate it.",
-  past: `It is past the market's ${MORPHO_TERMS.lltv}, so anyone can liquidate it.`,
   supplyApy: "Supply APY",
   supplyApyTip:
     "What the market's lenders earn now: its borrow rate times the share lent out, less the market's fee, compounded over a year.",
@@ -84,7 +82,4 @@ export const LIDO_LEND_FIRST_VIEW = {
   alsoSupplied: (amount: string) => `The account also has ${amount} supplied to the market.`,
   alsoVault: (amount: string) => `The account also has ${amount} in the market's lender vault.`,
   vaultShares: "shares",
-  banned:
-    "The market's guardians have banned the account: it cannot borrow, and its activating collateral stays inactive.",
-  nextToSettle: "It is next in the settlement queue: a lender's settlement reaches it first.",
 } as const;
