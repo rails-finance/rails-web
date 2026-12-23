@@ -851,7 +851,7 @@ test("Moonwell: a closed account whose history read failed names no peak", () =>
 });
 
 test("Aave V4: with nothing to say whether it is open, the overview says neither", () => {
-  has("v4Unknown", "The page has not read whether this position on Aave V4 (Main) still holds anything.");
+  has("v4Unknown", "The page has not read whether this position on Aave V4 (Main spoke) still holds anything.");
   for (const k of ["v4Unknown", "v4UnknownReading"]) {
     assert.doesNotMatch(got[k].html, /data-first-view-outcome/);
     lacks(k, "was closed");
@@ -957,7 +957,7 @@ test("Aave V4: a price never decides whether the position is open or owes", () =
   has("v4AllFailed", "holds an unpriced amount of collateral and an unpriced amount of debt.");
   has("v4DebtUnpriced", "1,000 USDC of debt.");
   has("v4RepaidFailed", "Outcome Closed 11 Jan 2026");
-  has("v4Supplier", "This position on Aave V4 (Main) supplies 1.00 1 WETH and owes nothing.");
+  has("v4Supplier", "This position on Aave V4 (Main spoke) supplies 1.00 1 WETH and owes nothing.");
   lacks("v4Supplier", "At a glance");
   has("v4Survivor", "Its borrowing ended in a liquidation on 6 Jan 2026.");
   has("v4SurvivorRepaid", "It was last liquidated on 6 Jan 2026.");
@@ -997,4 +997,14 @@ test("Aave V4: a position closed with a trace of shares left ended at its last e
   assert.ok(text.includes("Closed 11 Jan 2026"), text);
   assert.ok(text.includes("10 days"), text);
   assert.ok(!text.includes("not shown"), text);
+});
+
+test("Aave V4: a debt with no supply in the events states no collateral until the spoke is read", () => {
+  for (const id of ["v4Unsupplied", "v4UnsuppliedFailed"]) {
+    const { text } = got[id];
+    assert.ok(text.includes("This position on Aave V4 (Main spoke) owes 1.0K"), text);
+    assert.ok(!text.includes("of collateral"), text);
+  }
+  assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 4);
+  assert.ok(got.v4UnsuppliedFailed.text.startsWith("Collateral — Debt"), got.v4UnsuppliedFailed.text);
 });

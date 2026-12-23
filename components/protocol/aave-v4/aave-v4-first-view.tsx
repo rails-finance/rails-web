@@ -59,11 +59,14 @@ export type AaveV4LiveRead = AaveV4SpokePositionChainResponse | null | "failed";
  *  factor and the liquidation read rest on the spoke's read: a bar in each
  *  while it is out and "—" where it failed, since without it the card weighs
  *  the collateral at a fallback factor. The two that weigh dollars wait for
- *  the prices too. */
+ *  the prices too. `unseen`: it owes and no row supplied anything (a
+ *  liquidator can take collateral as shares, which no event states), so its
+ *  collateral is the read's to say. */
 function onLiveRead(
   card: PositionCardSlots,
   live: AaveV4LiveRead,
   prices: "pending" | "failed" | "answered",
+  unseen: boolean,
 ): PositionCardSlots {
   if (card.surface !== "detail" || !card.panel) return card;
   const spokeRead = live === null ? "pending" : live === "failed" ? "failed" : "answered";
@@ -81,6 +84,7 @@ function onLiveRead(
       ...(h.id === "health-factor" && spokeRead !== "answered"
         ? { value: null, pending: spokeRead === "pending" }
         : {}),
+      ...(h.id === "collateral" && unseen ? { value: null, pending: spokeRead === "pending" } : {}),
     })),
     panel:
       weighed === "answered"
@@ -156,10 +160,11 @@ export function AaveV4FirstView({
   const collateral = aaveV4SpokeSideUsd(spoke, "collateral");
   const debt = aaveV4SpokeSideUsd(spoke, "debt");
   const weighed = collateral?.prov != null && debt?.prov != null;
+  const unseen = !chain && owes && spoke.supplyingSymbols.length === 0 && spoke.totalSupplyUsd <= 0;
   const slots = aaveFamilyFirstViewSlots({
     card: card.outcome
       ? { ...card, outcome: { ...card.outcome, dates: [{ at: endedAt }] } }
-      : onLiveRead(card, live !== null && !chain ? "failed" : live, prices),
+      : onLiveRead(card, live !== null && !chain ? "failed" : live, prices, unseen),
     words: W,
     hook: "aave-v4-first-view",
     noun: POSITION_NOUN["aave-v4"],
@@ -212,16 +217,20 @@ export function AaveV4FirstView({
     headlines: slots.headlines.map((h) => (unpriced(h) ? { ...h, said: W.unpricedAmount } : h)),
   };
   const [supplied] = said.headlines;
+  const debtSaid = said.headlines.find((h) => h.hook === "debt" && !h.pending);
+  const summary = unseen ? (
+    debtSaid && fillNodes(W.owesOnly, { debt: debtSaid.said ?? debtSaid.value }, NAME)
+  ) : owes || !supplied || supplied.pending ? (
+    <FirstViewSummary slots={said} />
+  ) : (
+    fillNodes(W.suppliedOnly, { supplied: supplied.said ?? supplied.value }, NAME)
+  );
   return (
     <FirstViewWithReceipts
       slots={{
         ...said,
-        summary:
-          owes || !supplied || supplied.pending ? (
-            <FirstViewSummary slots={said} />
-          ) : (
-            fillNodes(W.suppliedOnly, { supplied: supplied.said ?? supplied.value }, NAME)
-          ),
+        summary,
+        ...(unseen && live !== null ? { glance: null } : {}),
         ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
       }}
     />

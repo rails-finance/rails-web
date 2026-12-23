@@ -117,6 +117,23 @@ test("Aave V4: a trace left behind is nothing held, and interest left behind is 
   assert.equal(v4.seizedTrace.earlierLine, null);
 });
 
+test("Aave V4: debt left when a liquidation takes the last collateral is written off", () => {
+  const { writtenOff, writtenOffSnapshot, writtenOffChain, collateralLeft } = v4.open;
+  for (const s of [writtenOff, writtenOffSnapshot])
+    assert.deepEqual([s.closed, s.outcome, s.share, s.md], [true, "Liquidated", "Liquidated", "Liquidated"]);
+  words(v4.writtenOff, "Liquidated");
+  assert.equal(v4.writtenOff.earlierLine, null);
+  // Never liquidated, its supply came with no Supply event: the debt stands.
+  const { neverLiquidated } = v4.open;
+  assert.deepEqual([neverLiquidated.closed, neverLiquidated.share, neverLiquidated.md], [false, "Open", "Open"]);
+  assert.match(neverLiquidated.card, /This position owes USDC \./);
+  assert.doesNotMatch(neverLiquidated.card, /no debt drawn|nothing borrowed|of collateral/);
+  // A chain read still decides, and with collateral left the debt stands.
+  for (const s of [writtenOffChain, collateralLeft])
+    assert.deepEqual([s.closed, s.share, s.md], [false, "Open", "Open"]);
+  assert.deepEqual(collateralLeft.heads, ["collateral", "debt", "health-factor"]);
+});
+
 test("Aave V4: no room to borrow is stated while a debt has no price", () => {
   const { debtUnpriced, debtPriced } = v4.open;
   assert.match(debtPriced.card, /more could be borrowed/);
