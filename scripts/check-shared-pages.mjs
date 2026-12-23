@@ -145,8 +145,6 @@ const NOT_YET = [
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
-  "ethereum/frankencoin/[position]",
-  "ethereum/fx/[position]",
   "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
