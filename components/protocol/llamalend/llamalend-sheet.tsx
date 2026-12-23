@@ -29,6 +29,7 @@ import {
 } from "@/components/shared/event-sheet";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
+import type { LlamalendLoanDiscountRead } from "@/lib/llamalend/config-log";
 import {
   convertedTakenOf,
   fmtBandPrice,
@@ -80,6 +81,8 @@ const WORDS = {
   liqDiscount: "Liquidation discount",
   noLoan: "No loan",
   unreadAtBlock: "Not read at this block",
+  unread: "Not read on this page",
+  reading: "Reading…",
   noPrice: "No price read at this block",
 };
 
@@ -156,7 +159,7 @@ export function llamalendSheet({
   coords: LlamalendCoords;
   previousStated?: LlamalendPreviousStated | null;
   /** The market's loan discount at the event's block; null leaves its row out. */
-  loanDiscount: { text: string; info: Provenance } | null;
+  loanDiscount: LlamalendLoanDiscountRead;
   collateralAddress?: string;
   borrowedAddress?: string;
 }): EventSheet {
@@ -684,7 +687,14 @@ export function llamalendSheet({
           : null,
     },
     ...(loanDiscount
-      ? [{ key: "loan-discount", label: WORDS.loanDiscount, tip: TIPS.loanDiscount, value: loanDiscount }]
+      ? [
+          {
+            key: "loan-discount",
+            label: WORDS.loanDiscount,
+            tip: TIPS.loanDiscount,
+            value: typeof loanDiscount === "string" ? { none: WORDS[loanDiscount] } : loanDiscount,
+          },
+        ]
       : []),
   ];
 

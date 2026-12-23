@@ -249,7 +249,7 @@ export function useLlamalendOpened({
   const cells = useLlamalendLedgerCells();
   const flowsPending = useFlowModelPending();
   // The market's setter logs, as the flows read them.
-  const changes = useFlowFocus()?.model?.changes;
+  const focus = useFlowFocus();
   const own = ctx.role !== "liquidator";
   const collLedger = own && (cells != null || flowsPending) ? { ledger: "collateral" as const } : {};
   const debtLedger = own && (cells?.debt || flowsPending) ? { ledger: "debt" as const } : {};
@@ -485,7 +485,7 @@ export function useLlamalendOpened({
             f,
             coords,
             previousStated,
-            loanDiscount: block != null ? llamalendLoanDiscountAt(changes, block) : null,
+            loanDiscount: block != null ? llamalendLoanDiscountAt(focus, block) : null,
             collateralAddress,
             borrowedAddress,
           })

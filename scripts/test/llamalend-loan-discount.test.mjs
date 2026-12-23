@@ -25,7 +25,11 @@ const log = (sets, before = { block: 99, loanDiscount: 0.09, liquidationDiscount
   before: { discounts: before, policy: null },
   sets,
 });
-const at = (l, block) => llamalendLoanDiscountAt(llamalendConfigChanges(l, [], "WETH/crvUSD"), block);
+const model = (l, changesUnavailable = false) => ({
+  model: { changes: llamalendConfigChanges(l, [], "WETH/crvUSD"), changesUnavailable },
+  read: "done",
+});
+const at = (l, block) => llamalendLoanDiscountAt(model(l), block);
 
 test("before the first set, at it, between two and after the last", () => {
   const l = log([set(100, 0.11, 0.08), set(200, 0.2, 0.12)]);
@@ -41,9 +45,23 @@ test("a set that moved the liquidation discount alone is no loan discount", () =
   assert.equal(at(log([set(100, 0.09, 0.045)]), 900), null);
 });
 
-test("no logs, no row; nor before a set whose earlier value is untold", () => {
-  assert.equal(at(null, 50), null);
-  assert.equal(llamalendLoanDiscountAt(undefined, 50), null);
-  assert.equal(at(log([set(100, 0.11, 0.08)], null), 50), null);
+test("while the flow model is out the discount is being read", () => {
+  assert.equal(llamalendLoanDiscountAt({ model: null, read: "reading" }, 50), "reading");
+  assert.equal(llamalendLoanDiscountAt({ model: null }, 50), "reading");
+});
+
+test("a log or a history that did not come back leaves it unread", () => {
+  assert.equal(llamalendLoanDiscountAt(model(null, true), 50), "unread");
+  assert.equal(llamalendLoanDiscountAt({ model: null, read: "failed" }, 50), "unread");
+  assert.equal(llamalendLoanDiscountAt({ model: null, read: "withheld" }, 50), "unread");
+});
+
+test("logs with no set of it leave the row out, as does a page with no flow model", () => {
+  assert.equal(at(log([]), 50), null);
+  assert.equal(llamalendLoanDiscountAt(null, 50), null);
+});
+
+test("before a set whose earlier value is untold it is unread", () => {
+  assert.equal(at(log([set(100, 0.11, 0.08)], null), 50), "unread");
   assert.equal(at(log([set(100, 0.11, 0.08)], null), 100).text, "11 %");
 });

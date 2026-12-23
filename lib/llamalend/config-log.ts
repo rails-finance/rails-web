@@ -37,6 +37,7 @@ import { logOrder } from "@/lib/shared/log-order";
 import { flowChange, pctWords, type FlowChange, type FlowChangeLink } from "@/lib/shared/flows-changes";
 import { explorerUrl } from "@/lib/shared/chains";
 import type { Provenance } from "@/components/shared/provenance";
+import { flowModelStanding, type FlowsRead } from "@/lib/shared/flows-read";
 
 export type LlamalendConfigSet =
   | {
@@ -362,16 +363,28 @@ export function llamalendConfigChanges(
 export const llamalendLifeHasDiscountChange = (changes: readonly FlowChange[], first: number, last: number): boolean =>
   changes.some((c) => c.name === NAME.liquidation && c.day >= first && c.day <= last);
 
+/** The loan discount as an event's sheet has it: the figure, its read still
+ *  out, or not read. Null leaves its row out. */
+export type LlamalendLoanDiscountRead = { text: string; info: Provenance } | "reading" | "unread" | null;
+
 /** The market's loan discount in force at the end of `block`: the last set's at
- *  or before it, else what the first later set replaced. Null where no set
- *  moved it, or none tells the value before. */
+ *  or before it, else what the first later set replaced. The sets are the
+ *  markers of the page's flow model (`focus`), so where that is still out, or
+ *  ended without its setter logs, the discount is too. Null where the logs hold
+ *  no set of it, and on a page with no flow model. */
 export function llamalendLoanDiscountAt(
-  changes: readonly FlowChange[] | undefined,
+  focus: {
+    model: { changes: readonly FlowChange[]; changesUnavailable: boolean } | null;
+    read?: FlowsRead;
+  } | null,
   block: number,
-): { text: string; info: Provenance } | null {
-  const sets = (changes ?? []).filter((c) => c.name === NAME.loan).sort((a, b) => a.block - b.block);
+): LlamalendLoanDiscountRead {
+  if (!focus) return null;
+  if (!focus.model) return flowModelStanding(focus) === "waiting" ? "reading" : "unread";
+  if (focus.model.changesUnavailable) return "unread";
+  const sets = focus.model.changes.filter((c) => c.name === NAME.loan).sort((a, b) => a.block - b.block);
+  if (sets.length === 0) return null;
   const last = sets.filter((c) => c.block <= block).at(-1);
   if (last) return { text: last.to, info: last.prov };
-  const next = sets[0];
-  return next?.from != null ? { text: next.from, info: next.prov } : null;
+  return sets[0].from != null ? { text: sets[0].from, info: sets[0].prov } : "unread";
 }
