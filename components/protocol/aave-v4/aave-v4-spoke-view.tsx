@@ -126,7 +126,6 @@ import { AgainstHoldingLine, AgainstHoldingWords } from "@/components/shared/aga
 import { computeOnchainUsd } from "@/lib/aave-v4/onchain-usd";
 import { priceKeyFor } from "@/lib/aave/prices";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
-import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import { AaveV4BaseReserveNotice } from "@/components/protocol/aave-v4/aave-v4-base-reserve-notice";
 import type { FlowsLife } from "@/lib/shared/flows-combined";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
@@ -682,17 +681,6 @@ function AaveV4SpokePageInner({
       return false;
     }
   }, [chainPosition, positionEvents]);
-  const owes = useMemo(
-    () =>
-      activeCard &&
-      aaveV4OpenState(
-        activeCard,
-        chainPosition && !chainPosition.chainStale ? chainPosition : null,
-        positionEvents,
-        servedStatus,
-      )?.owes,
-    [activeCard, chainPosition, positionEvents, servedStatus],
-  );
   const [focusTimeline, setFocusTimeline] = useState<FlowTimeline | null>(null);
   const flowFocus = useFlowFocusValue(focusRoot, focusTimeline);
   const tl = useTimelineEvents(spokeDisplayEvents, {
@@ -851,7 +839,6 @@ function AaveV4SpokePageInner({
             closedFactors={closedFactors}
             riskPremium={parseRiskPremiumFraction(chainPosition?.riskPremiumRaw ?? null)}
             exports={exports}
-            owes={owes}
             pagePath={`${deployment.basePath}/spoke/${rawSpoke}/${wallet}`}
             foot={
               deployment.key === "base" && chainPosition && !chainPosition.chainStale ? (

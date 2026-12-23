@@ -213,6 +213,9 @@ export interface AaveSpokeCardInfo {
   collRatio: number | null;
   /** By the chain read, else its shares, else the index (lib/aave-v4/holds.ts). */
   isClosed: boolean;
+  /** It owes something, by the same reads: a debt whose price is missing is
+   *  still a debt. */
+  owes: boolean;
   /** Nothing the page holds says whether the position is open: every surface
    *  says neither, and `isClosed` is false. */
   openUnknown?: true;
@@ -1126,7 +1129,15 @@ export function buildSpokeCards(
     const liquidationCount = g.result.reserves.reduce((n, r) => n + r.liquidationCount, 0);
     const wasLiquidated = liquidationCount > 0;
     const lastLife = whole ? aaveV4LatestLife(g.events, g.name) : null;
-    const state = aaveV4OpenState({ lastLife, totalDebtUsd: g.totalDebtUsd }, null, g.events, statusBySpoke?.[g.name]);
+    const debtReserveHistory = g.result.reserves
+      .filter((r) => r.borrowed > 0)
+      .map((r) => ({ symbol: r.symbol, borrowed: r.borrowed, repaid: r.repaid, liquidated: r.liquidatedDebt }));
+    const state = aaveV4OpenState(
+      { lastLife, totalDebtUsd: g.totalDebtUsd, debtReserveHistory },
+      null,
+      g.events,
+      statusBySpoke?.[g.name],
+    );
 
     // Collateral-only blended LT on the chain-state basis:
     // Σ(collateralUsd × lt) / Σ(collateralUsd) over collateral-enabled reserves,
@@ -1166,6 +1177,7 @@ export function buildSpokeCards(
       peakDebtUnpriced: g.result.peakDebtUnpriced,
       collRatio: g.collRatio,
       isClosed: state?.holds === false,
+      owes: state?.owes ?? g.totalDebtUsd > 0,
       ...(state ? {} : { openUnknown: true as const }),
       eventCount: g.eventCount,
       txCount: g.txCount,
@@ -1175,9 +1187,7 @@ export function buildSpokeCards(
       latestBorrowRate: spokeBorrowRate,
       latestBorrowRateSymbol: spokeBorrowRateSymbol,
       suppliedSymbolsEver: g.result.reserves.filter((r) => r.supplied > 0).map((r) => r.symbol),
-      debtReserveHistory: g.result.reserves
-        .filter((r) => r.borrowed > 0)
-        .map((r) => ({ symbol: r.symbol, borrowed: r.borrowed, repaid: r.repaid, liquidated: r.liquidatedDebt })),
+      debtReserveHistory,
       healthFactor: calcResult.healthFactor,
       liqPrice,
       assetLiqPrices,
