@@ -19,15 +19,15 @@ const DOCS = "https://docs.alchemix.fi";
 
 const D = {
   borrow: { label: "Take a loan", href: `${DOCS}/user/tutorials/borrowing-in-alchemix` },
-  borrowLimit: { label: "Key information", href: `${DOCS}/user/tutorials/borrowing-in-alchemix#key-information` },
-  repays: { label: "What repays the debt", href: `${DOCS}/user/tutorials/borrowing-in-alchemix#what-repays-the-debt` },
-  myt: { label: "The MYT", href: `${DOCS}/user/concepts/myt-and-yield#what-is-the-myt` },
+  borrowLimit: { label: "Key information", href: `${DOCS}/user/borrow/self-repaying-loans#key-information` },
+  repays: { label: "What repays the debt", href: `${DOCS}/user/borrow/take-a-loan#what-repays-the-debt` },
+  myt: { label: "The MYT", href: `${DOCS}/user/earn/mix-yield-token#what-is-the-myt` },
   alAssets: { label: "alAssets", href: `${DOCS}/user/concepts/alAssets` },
-  alUSDb: { label: "alUSDb on Base", href: `${DOCS}/user/concepts/alAssets#alusdb-on-base` },
-  transmuter: { label: "The Transmuter", href: `${DOCS}/user/concepts/transmuter#how-transmutations-flow` },
+  alUSDb: { label: "alUSDb on Base", href: `${DOCS}/user/protocol/alassets#alusdb-on-base` },
+  transmuter: { label: "The Transmuter", href: `${DOCS}/user/earn/transmuter#how-transmutations-flow` },
   selfRepaying: { label: "Self-repaying loans", href: `${DOCS}/user/concepts/self-repaying-loans` },
   faq: { label: "FAQ", href: `${DOCS}/user/faq` },
-  liquidation: { label: "Liquidations", href: `${DOCS}/user/concepts/liquidations#what-can-trigger-liquidation` },
+  liquidation: { label: "Liquidations", href: `${DOCS}/user/borrow/liquidations#what-can-trigger-liquidation` },
 } satisfies Record<string, InfoDocLink>;
 
 const UL = "list-disc space-y-1 pl-5";

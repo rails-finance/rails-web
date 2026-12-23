@@ -237,6 +237,7 @@ test("trades that are over are stated plainly: what is still converted, or what 
     /for 4\.5 WETH it sold over this position’s loans and has not bought back\./,
   );
   assert.deepEqual(ids(n.lost), ["lost"]);
+  assert.deepEqual(ids(n.lostDust), ["lost"]);
   assert.match(text(n.lost), /This loan has lost 0\.8 WETH/);
   assert.match(text(n.lostWindowed), /This position has lost 0\.8 WETH/);
   for (const name of ["stillConverted", "lost"]) assert.equal(cautions(n[name]), false, name);
@@ -248,6 +249,55 @@ test("the Explanation says who the interest goes to by the market's kind, and no
   assert.doesNotMatch(n.noteMint, /market&#x27;s lenders/);
   assert.match(n.noteLend, /market&#x27;s lenders/);
   assert.doesNotMatch(n.noteUnknown, /interest goes to/);
+});
+
+const flat = (html) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, " ")
+    .replace(/ ([.,])/g, "$1");
+
+test("a part-converted loan's collateral is both amounts and their total, on every surface", () => {
+  const { part, notDollars } = NOTICE().held;
+  // 17.5 WETH at 2,400 and the 10,600 crvUSD converted from it.
+  assert.equal(part.usd, 52_600);
+  assert.match(
+    flat(part.overview),
+    /holds 17\.50 WETH and 10\.6K crvUSD the AMM converted from it, worth 52\.6K crvUSD together, against 44\.0K crvUSD of debt\. Its health is 4\.21%\./,
+  );
+  for (const html of [part.overview, part.listing]) {
+    assert.match(html, /data-llamalend-converted/);
+    assert.match(flat(html), /and 10\.6K .*converted/);
+    assert.match(flat(html), /\$52,600/);
+    assert.ok(!/\$42,000/.test(flat(html)));
+  }
+  assert.equal(part.share[0].value, "$52,600");
+  // No dollar figure where the market borrows another token.
+  assert.equal(notDollars.usd, null);
+  assert.equal(notDollars.share[0].value, "17.50 WETH + 10.6K CRV");
+  assert.match(flat(notDollars.listing), /and 10\.6K .*converted/);
+});
+
+test("a wholly converted loan's collateral is what the AMM holds for it", () => {
+  const { all } = NOTICE().held;
+  assert.equal(all.usd, 50_000);
+  assert.match(
+    flat(all.overview),
+    /holds 50\.0K crvUSD, all of its WETH converted by the AMM, against 44\.0K crvUSD of debt\./,
+  );
+  assert.match(flat(all.listing), /50\.0K .*all converted from WETH.*\$50,000/);
+  assert.equal(all.share[0].value, "$50,000");
+});
+
+test("with nothing converted, or a dust balance, the collateral stands alone", () => {
+  const { nothing, dust } = NOTICE().held;
+  for (const at of [nothing, dust]) {
+    assert.equal(at.usd, 42_000);
+    assert.match(flat(at.overview), /holds 17\.50 WETH of collateral and 44\.0K crvUSD of debt\./);
+    assert.ok(!/data-llamalend-converted/.test(at.overview + at.listing));
+    assert.equal(at.share[0].value, "$42,000");
+  }
 });
 
 test("each figure the notice states carries its receipt", () => {

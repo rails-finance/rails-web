@@ -56,7 +56,7 @@ const marks = ({ wallet, timeline }, keep = () => true) =>
 const day = (e) => Math.floor(e.timestamp / DAY);
 
 test("over every event the marks fall on the served history's days and sides", () => {
-  for (const name of ["sample", "closed", "past-line"]) {
+  for (const name of ["sample", "closed", "past-line", "two-hubs"]) {
     const j = load(name);
     const served = ticks(aaveV4FlowSeriesTimeline(j.flows, null, {}));
     const of = (t) => t.map(({ day: d, kind, tick }) => ({ d, kind, tick }));
@@ -138,6 +138,25 @@ const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].
 const said = (html) => [...html.matchAll(/<span data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 /** The words outside a receipted figure. */
 const bare = (html) => html.replace(/<span[^>]*data-prov-[^>]*>.*?<\/span>/g, "").replace(/<[^>]+>/g, "");
+
+test("a token held on two hubs counts whole in the chart, the ledger and the liquidation price", () => {
+  const { rows, unlisted, owedInChart, owedTotal, card } = n.twoHubs;
+  const near = (a, b) => assert.ok(Math.abs(a / b - 1) < 1e-9, `${a} is ${b}`);
+  const by = Object.fromEntries(rows.map((r) => [r[0], r]));
+  near(by.USDC[2], 15147.56679);
+  near(by.wstETH[1], 10.0008);
+  near(by.wstETH[3], (6.0005 * 0.81 + 4.0003 * 0.845) / 10.0008);
+  assert.deepEqual(
+    unlisted.map((r) => r[0]),
+    ["wstETH", "USDC"],
+  );
+  near(unlisted[1][2], 15147.56679);
+  near(owedInChart, card.debt);
+  assert.ok(Math.abs(owedTotal - card.debt) < 0.02);
+  // One row for the token, at the price that takes the health factor to 1.
+  assert.equal(card.liq.length, 1);
+  near(card.liq[0].liqPrice, 3180 / card.hf);
+});
 
 test("the notice says nothing over a read still out, a closed position or an unread status", () => {
   for (const k of ["waiting", "closed", "unknown"]) assert.equal(n[k], "", k);

@@ -29,6 +29,8 @@ export interface FamilyFirstViewWords {
   glance: string;
   /** `limit` is the Max LTV or the minimum ratio as printed; null unread. */
   glanceTip: (limit: string | null) => string;
+  /** The limit's label, listed under the glance's tip with its receipt. */
+  glanceLimit: string;
   outcome: string;
   /** A closed Trove's summary: its peaks and the day it ended. */
   endedSummary: (s: {
@@ -110,6 +112,7 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
     idTip: (id) =>
       `The Trove's ID, ${id}. The Trove is an NFT: whoever holds it owns the Trove. The menu beside it copies the whole ID.`,
     glance: "At a glance",
+    glanceLimit: n.ratio.ltv ? "Max LTV" : n.ratio.limitText,
     glanceTip: (limit) => {
       if (limit == null) return GLANCE;
       const whose = n.branch ? `the ${n.branch}'s` : `${n.protocol}'s`;

@@ -136,8 +136,12 @@ export function calculateAaveV4Position({ supplies, debts }: CalcPositionInputs)
     if (!s.collateralEnabled || s.lt <= 0 || s.amount <= 0 || totalDebtUsd <= 0) {
       return { symbol: s.symbol, currentPrice: s.price, liqPrice: null, headroomPct: null };
     }
-    const contrib = s.amount * s.price * s.lt;
-    const otherWeighted = weightedCollateralUsd - contrib;
+    // Every reserve of the token moves with its price (one per hub).
+    const counted = supplies.reduce(
+      (n, x) => (x.collateralEnabled && x.lt > 0 && sameToken(s, x) ? n + x.amount * x.lt : n),
+      0,
+    );
+    const otherWeighted = weightedCollateralUsd - counted * s.price;
     const owed = debts.reduce((n, d) => (sameToken(s, d) ? n + d.amount : n), 0);
     const needed = totalDebtUsd - owed * s.price - otherWeighted;
     if (needed <= 0) {
@@ -145,7 +149,7 @@ export function calculateAaveV4Position({ supplies, debts }: CalcPositionInputs)
       // fall to zero without liquidation.
       return { symbol: s.symbol, currentPrice: s.price, liqPrice: 0, headroomPct: 100 };
     }
-    const net = s.amount * s.lt - owed;
+    const net = counted - owed;
     // Its debt outweighs its collateral: a fall raises the health factor.
     if (net <= 0) return { symbol: s.symbol, currentPrice: s.price, liqPrice: 0, headroomPct: 100 };
     const liqPrice = needed / net;

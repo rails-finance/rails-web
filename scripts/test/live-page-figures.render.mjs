@@ -30,14 +30,17 @@ const held = (over = {}, priced = {}) => [
     ...over,
   },
 ];
-const run = (flows) =>
+const run = (flows, collateral) =>
   COMPOUND_FOLDER_REGISTER({
     kind: "owner_run",
     shape: ["withdraw", "withdraw", "withdraw", "supply_collateral"],
     cycles: 2,
     counts: [],
     legs: [],
-    flows: flows && [{ key: "usdc", decimals: 6, epoch: null, legs: flows }],
+    flows: flows && [
+      { key: "usdc", decimals: 6, epoch: null, legs: flows },
+      { key: "weth", decimals: 18, epoch: null, legs: collateral ?? {} },
+    ],
   }).shapeLabel;
 
 console.log(
@@ -48,9 +51,10 @@ console.log(
     face: series(held({}, { face: true })),
     empty: series(held({ amount: 0 })),
     otherToken: series(held({ symbol: "WETH" })),
-    usd: [0, 1e-9, 0.004, 0.17, 0.2, -0.17, 0.999, 363, 5500].map((v) => formatFlowUsd(v)),
-    spoken: spokenUsd(0.17),
+    usd: [0, 1e-9, 0.004, -0.003, -0.007, 0.17, 0.2, -0.17, 0.999, 363, 5500].map((v) => formatFlowUsd(v)),
+    spoken: [0.17, -0.17, -0.007].map((v) => spokenUsd(v)),
     borrows: run({ borrowed: "3550000000000", withdrawn: "0" }),
+    besideCollateral: run({ borrowed: "10", withdrawn: "0" }, { withdrawn: "7", deposited: "3" }),
     withdrawals: run(null),
     mixed: run({ borrowed: "10", withdrawn: "5" }),
     once: ownerShapeLabel(["mint", "transfer"], (a) => ({ mint: "deposit", transfer: "share transfer" })[a]),

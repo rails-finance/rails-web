@@ -25,6 +25,7 @@ import {
 } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
+import type { Provenance } from "@/components/shared/provenance";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -59,6 +60,9 @@ interface AccountProps {
   unpriced?: { held: boolean; owed: boolean };
   /** A read the glance's sides need, beside `chain`, ended with no answer. */
   unread?: boolean;
+  /** The receipt of the liquidation threshold the glance marks, listed under
+   *  its tip (`words.glanceLimit`); absent, the tip has words alone. */
+  limitInfo?: Provenance;
   /** The open account's figures, in order. */
   figures: CardFigure[];
   /** The account's first event, where `life` is null and the page still knows
@@ -206,6 +210,9 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       ...(chain && !p.unread
         ? glanceShare(p.unpriced?.held ? null : coll, p.unpriced?.owed ? null : debt)
         : GLANCE_NOT_READ),
+      ...(lt != null && p.limitInfo && words.glanceLimit
+        ? { tipFigures: [{ label: words.glanceLimit, value: pct(lt), info: p.limitInfo }] }
+        : {}),
       mark: lt,
     },
     headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: [closedColl, closedDebt] },

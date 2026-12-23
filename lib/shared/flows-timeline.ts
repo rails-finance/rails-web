@@ -1996,7 +1996,8 @@ export function nextEventDay(m: FlowModel, stop: number): number {
 export const dayStart = (m: FlowModel, stop: number): number => (m.start + stop * DAY_MS) / 1000;
 
 /** "$123K" · "$5.5K" · "$363" · "$1.2M" · "$1.89B" · "−$5K" · "$0.17": cents
- *  under $1 as the overview prints them (`formatCompactUsd`), whole dollars
+ *  under $1 as the overview prints them (`formatCompactUsd`), with no sign
+ *  under one cent, whole dollars
  *  under $1K, one decimal under $10K, whole thousands under $1M, one decimal
  *  of millions under $1B, then billions to two decimals with a trailing zero
  *  dropped ("$1.0B", "$1.5B", "$1.89B"). */
@@ -2005,7 +2006,7 @@ export function formatFlowUsd(v: number, unit?: FlowUnit): string {
   // A figure with no price (not a number) prints no figure (ui-jobs 743).
   if (!Number.isFinite(v)) return "—";
   const a = Math.abs(v);
-  const sign = v < 0 && a >= 0.005 ? "−" : "";
+  const sign = v < 0 && a >= 0.01 ? "−" : "";
   let body: string;
   if (a < 0.995) return a < 1e-6 ? "$0" : sign + formatCompactUsd(a);
   if (a >= 999_950_000) body = `$${(a / 1e9).toFixed(2).replace(/(\.\d)0$/, "$1")}B`;

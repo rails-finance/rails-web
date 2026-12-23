@@ -11,6 +11,7 @@
 // then the live risk lines) followed by the unified timeline. A PURE function
 // of the data already in scope on the detail page — no fetching.
 
+import { factorText } from "@/lib/shared/format-compact";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
 import type { CompoundV2PositionView } from "@/components/protocol/compound-v2/compound-v2-position-card";
@@ -159,7 +160,7 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
         lines.push(
           `- **${m.symbol} market:** ${rates}` +
             (m.collateralFactor != null
-              ? `, collateral factor ${num(m.collateralFactor * 100, 0)}%`
+              ? `, collateral factor ${factorText(m.collateralFactor)}`
               : m.collateralDisabled
                 ? `, collateral disabled`
                 : "") +
