@@ -294,28 +294,6 @@ export const vaultValueProv = (
   ],
 });
 
-/** What a depositor put into the vault and took out, from its Deposit,
- *  Withdraw and fallback-exit logs, and what it earned. */
-export const vaultLedgerProv = (
-  what: "Deposited" | "Earned",
-  m: LidoLendMarket,
-  c: LidoLendCoords,
-  raw: string,
-): Provenance => ({
-  kind: what === "Earned" ? "derived" : "chain-derived",
-  pclass: "indexed",
-  verify: recompute(`To check: add the assets of the account's ${m.vault.name} Deposit and Withdraw logs.`),
-  summary:
-    what === "Deposited"
-      ? `${m.loan.symbol} deposited into the vault. The sum of the assets on the account's ${m.vault.name} Deposit logs.`
-      : `${m.loan.symbol} earned in the vault. What the shares are worth now, plus what was taken out (Withdraw logs' assets and the debt a fallback exit cancelled), less what was deposited.`,
-  contract: { name: m.vault.name, address: m.vault.address },
-  via: `${VIA} · vault Deposit, Withdraw and fallback-exit logs`,
-  ...(what === "Earned" ? { formula: "worth now + taken out − deposited" } : {}),
-  inputs: coordsInputs(c),
-  ...(what === "Deposited" ? { scaling: { raw, places: m.loan.decimals, why: "WETH carries 18 decimals" } } : {}),
-});
-
 /** Accounts banned in the market: those whose last GuardianSignals
  *  Banned / Unbanned log for the market is Banned, counted by the index. */
 export const bannedCountProv = (m: LidoLendMarket, block: number | null): Provenance => ({

@@ -1,6 +1,6 @@
 // Lido Lend's flows, vault, rail map, unlock words and against holding over
-// the fixtures (lib/lido-lend/fixtures.ts): the vault's share conversion and
-// a depositor's ledger, the rows as Morpho's flows replay reads them, the
+// the fixtures (lib/lido-lend/fixtures.ts): the vault's share conversion,
+// the rows as Morpho's flows replay reads them, the
 // fixture rail answer drawn as Morpho's map, the unlock clause by what holds
 // a lot, and the against-holding line in WETH. Run: npm test
 import test from "node:test";
@@ -24,7 +24,7 @@ const {
   fixturePositions,
   fixtureRail,
 } = await import("../../lib/lido-lend/fixtures.ts");
-const { vaultAssetsOf, vaultTotalAssets, vaultLedger } = await import("../../lib/lido-lend/vault.ts");
+const { vaultAssetsOf, vaultTotalAssets } = await import("../../lib/lido-lend/vault.ts");
 const { lidoLendFlowEvents, storedPrice, lidoLendNeedsPrices } = await import("../../lib/lido-lend/flows.ts");
 const { lidoLendUnlockWords, LIDO_MATURING_RULE, LIDO_MATURED_LINE } = await import("../../lib/lido-lend/words.ts");
 const { lidoLendAgainstHolding } = await import("../../lib/lido-lend/against-holding.ts");
@@ -52,14 +52,6 @@ test("vault shares convert as LidoLendERC4626 does, rounded down", () => {
   const total = vaultTotalAssets(rate);
   assert.equal(vaultAssetsOf(BigInt(100), rate), (BigInt(100) * (total + BigInt(1))) / BigInt(501));
   assert.equal(vaultAssetsOf(BigInt(1), { ...rate, vaultSupply: null }), null);
-});
-
-test("a depositor's ledger: deposits in, withdrawals and the fallback exit's settled part out", () => {
-  const g = vaultLedger(rowsOf(A.depositor));
-  assert.equal(g.putIn, BigInt("32439000000000000000"));
-  assert.equal(g.takenOut, BigInt(30) * E18 + BigInt("2439000000000000000"));
-  assert.equal(g.takenAsCollateral, BigInt("2439000000000000000"));
-  assert.equal(g.collateralPaid, BigInt(2) * E18);
 });
 
 test("the vault position's value is its shares at the vault's rate", () => {
@@ -344,36 +336,6 @@ test("the activation mark's line follows the state: matured, dust alone, held", 
   assert.equal(held.stateLine, "Activating, held while guardian strikes stand");
   const bare = mark({ active: false, state: "activating", held_by: null, unlock_at: null, activating_raw: "5" });
   assert.equal(bare.stateLine, "Activating");
-});
-
-test("the Explanation counts a matured lot as the card does", async () => {
-  const { lidoLendHead } = await import("../../lib/lido-lend/head.ts");
-  const { fixtureHeadRaw } = await import("../../lib/lido-lend/fixtures.ts");
-  const { lidoLendPositionSentences } = await import("../../lib/lido-lend/position-sentences.ts");
-  const live = lidoLendHead(fixtureHeadRaw(A.borrower), M, A.borrower, true);
-  const s = lidoLendSummary(fixturePositions({ user: A.borrower }).rows);
-  const ext = { total: 0, external: 0, actors: [] };
-  const say = (state) =>
-    lidoLendPositionSentences(
-      { ...s, borrow: { ...s.borrow, split: { ...s.borrow.split, state } } },
-      M.label,
-      live,
-      ext,
-      "",
-    ).join(" ");
-  const pos = live.position;
-  const g = pos.ifMatured;
-  const matured = say("matured");
-  assert.doesNotMatch(matured, /is activating/);
-  assert.match(matured, new RegExp(LIDO_MATURED_LINE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  const activating = say("activating");
-  assert.match(activating, /is activating and can become active from/);
-  // The capacity sentence follows the gate: the matured figure is the larger.
-  const { amountWords } = await import("../../lib/lido-lend/words.ts");
-  assert.ok(pos.debt.n > 0, "the fixture borrower owes WETH");
-  assert.ok(g.capacity.n > pos.capacity.n);
-  assert.ok(matured.includes(`backs ${amountWords(g.capacity.n, "WETH")} of debt`));
-  assert.ok(activating.includes(`backs ${amountWords(pos.capacity.n, "WETH")} of debt`));
 });
 
 test("the flow receipts cite each family's rail route", () => {

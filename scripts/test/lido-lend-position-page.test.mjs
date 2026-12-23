@@ -1,0 +1,206 @@
+/* The Lido Lend position page: what its strip marks under a filter, its
+ * fixtures (lib/lido-lend/position-page-fixture.ts), a vault holder's transfer
+ * to themselves (lib/lido-lend/self-transfer.ts), and what its notice and
+ * overview say of each head read. */
+import fs from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const { LIDO_LEND_PAGE_FIXTURE_NAMES, lidoLendPageFixturePath, readLidoLendPageFixture } = await import(
+  "../../lib/lido-lend/position-page-fixture.ts"
+);
+const { lidoLendPageParts } = await import("../../lib/lido-lend/rows.ts");
+const { settleSelfTransfers } = await import("../../lib/lido-lend/self-transfer.ts");
+const { lidoLendFlowEvents } = await import("../../lib/lido-lend/flows.ts");
+const { morphoFlowMarks, morphoFlowReplay, morphoFlowTimeline } = await import("../../lib/morpho/flows.ts");
+const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
+const { WETH_WSTETH_MARKET: M } = await import("../../lib/lido-lend/deployment.ts");
+
+const file = (name) => path.join(REPO, "scripts/fixtures/lido-lend-position-page", `${name}.json`);
+const load = (name) => JSON.parse(fs.readFileSync(file(name), "utf8"));
+const parts = (j) => lidoLendPageParts(j.positionId.split("-")[1], j.positions, j.timeline);
+const flowRows = (timeline, owner) =>
+  timeline.events.map((e) => ({
+    id: e.id,
+    ts: e.timestamp,
+    block: e.blockNumber,
+    tx: e.txHash,
+    owner,
+    row: e.context.data,
+  }));
+
+test("a fixture answers for its own position alone, off production", async () => {
+  assert.equal(lidoLendPageFixturePath("sample", { NODE_ENV: "production" }, REPO), null);
+  assert.equal(lidoLendPageFixturePath("other", { NODE_ENV: "development" }, REPO), null);
+  for (const name of LIDO_LEND_PAGE_FIXTURE_NAMES) {
+    assert.equal(lidoLendPageFixturePath(name, { NODE_ENV: "development" }, REPO), file(name));
+    const { positionId } = load(name);
+    assert.ok(await readLidoLendPageFixture(file(name), positionId));
+    assert.equal(await readLidoLendPageFixture(file(name), positionId.replace(/.$/, "9")), null);
+  }
+});
+
+test("a fixture holds the oracle's price at every event's block and the one after", () => {
+  for (const name of LIDO_LEND_PAGE_FIXTURE_NAMES) {
+    const { prices, timeline } = load(name);
+    for (const r of timeline.rows)
+      for (const b of [Number(r.block_number), Number(r.block_number) + 1]) assert.ok(prices[b], `${name} ${b}`);
+  }
+});
+
+test("a transfer to oneself is one event with no move, in either order of its legs", () => {
+  const j = load("vault");
+  const isPair = (r) => Number(r.log_index) === 3 && /^0x(5e)+$/.test(r.tx);
+  const at = j.timeline.rows.findIndex(isPair);
+  assert.equal(j.timeline.rows.filter(isPair).length, 2);
+  const turned = structuredClone(j);
+  const [a, b] = turned.timeline.rows.slice(at, at + 2);
+  turned.timeline.rows.splice(at, 2, b, a);
+  const drawn = [j, turned].map((x) => {
+    const { position, timeline } = parts(x);
+    const rows = timeline.events.map((e) => e.context.data);
+    const self = rows.filter((r) => r.src === "vault_transfer_self");
+    assert.equal(self.length, 1);
+    assert.equal(rows.length, j.timeline.rows.length - 1);
+    // The count is the events drawn, so the history reads whole.
+    assert.equal(timeline.totalEvents, rows.length);
+    assert.equal(position.status, "open");
+    const before = rows[rows.indexOf(self[0]) - 1];
+    assert.equal(self[0].vsh_after, before.vsh_after);
+    const flows = lidoLendFlowEvents(flowRows(timeline, x.positions[0].owner), M);
+    assert.ok(flows.length > 0);
+    assert.ok(!flows.some((e) => e.tx === self[0].tx || String(e.id).includes(self[0].tx)));
+    return { ...self[0], log_index: 0 };
+  });
+  assert.deepEqual(
+    drawn.map((r) => [r.vsh, r.vsh_after, r.detail]),
+    [0, 1].map(() => ["0", "20000000000000000000", { value: "20000000000000000000" }]),
+  );
+});
+
+test("a transfer to oneself that a part of a history begins with takes the next row's balance before its move", () => {
+  const leg = (src, vsh, vsh_after, log_index = 1) => ({ side: "vault", src, vsh, vsh_after, tx: "0x1", log_index });
+  const pair = [leg("vault_transfer_in", "5", "14"), leg("vault_transfer_out", "-5", "4")];
+  const first = (rows, whole) => settleSelfTransfers(rows, whole).rows[0].vsh_after;
+  assert.equal(first([...pair, leg("vault_deposit", "3", "12", 2)], false), "9");
+  assert.equal(first(pair, false), "");
+  assert.equal(first(pair, true), "0");
+});
+
+let said;
+const SAID = () =>
+  (said ??= JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+        "--tsconfig",
+        path.join(REPO, "tsconfig.json"),
+        path.join(REPO, "scripts/test/lido-lend-position-page.render.mjs"),
+      ],
+      { encoding: "utf8", maxBuffer: 1 << 26 },
+    ),
+  ));
+const text = (html) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, " ");
+const ids = (html) => [...html.matchAll(/data-lido-lend-notice="([^"]+)"/g)].map((m) => m[1]);
+/** The ids drawn in the caution box. */
+const cautions = (html) => {
+  const at = html.indexOf("data-lido-lend-caution");
+  if (at < 0) return [];
+  const end = html.indexOf("data-lido-lend-position-notice");
+  return ids(html.slice(at, end < 0 ? undefined : end));
+};
+
+test("the notice states in the caution tone what another account can do now", () => {
+  const n = SAID();
+  assert.deepEqual(cautions(n.sample), ["next-to-settle"]);
+  assert.match(text(n.sample), /a lender can cancel up to 4\.50 WETH of its debt now/);
+  assert.deepEqual(cautions(n.past), ["past-lltv"]);
+  assert.deepEqual(cautions(n.own), ["over-settlement-ltv"]);
+  assert.match(text(n.own), /above the 70\.0% settlement LTV the borrower set: a lender can cancel up to 7\.00 WETH/);
+  assert.deepEqual(cautions(n.banned), ["banned"]);
+  // Next in the queue with nothing a settlement can reach, and an LTV under the line set.
+  assert.equal(n.nextNothing, "");
+  assert.equal(n.ownUnder, "");
+});
+
+test("the notice states plainly the collateral that backs no borrowing", () => {
+  const n = SAID();
+  const plain = (k) => ids(n[k]).filter((id) => !cautions(n[k]).includes(id));
+  assert.deepEqual(plain("sample"), ["activating"]);
+  assert.deepEqual(plain("dust"), ["dust"]);
+  assert.deepEqual(plain("under"), ["under-threshold"]);
+  assert.deepEqual(plain("strikes"), ["strikes"]);
+  assert.deepEqual(plain("lenderVault"), ["lender-vault"]);
+  assert.deepEqual(plain("matured").slice(0, 1), ["matured"]);
+  assert.match(text(n.matured), /past its unlock time\. Rails counts it as active now/);
+});
+
+test("the notice says a failed read's risk is not stated, and nothing while the read is out", () => {
+  const n = SAID();
+  assert.deepEqual(ids(n.failed), ["unread", "activating"]);
+  assert.deepEqual(cautions(n.failed), []);
+  for (const k of ["reading", "closed", "vault", "quiet"]) assert.equal(n[k], "", k);
+});
+
+test("each figure the notice states carries its receipt", () => {
+  const n = SAID();
+  const receipts = (html) => (html.match(/data-prov-covered=/g) ?? []).length;
+  assert.deepEqual([n.sample, n.own, n.dust, n.strikes, n.failed].map(receipts), [2, 2, 1, 1, 1]);
+});
+
+test("the overview has the liquidation price, and the settlement LTV only where one is set", () => {
+  const n = SAID();
+  assert.match(text(n.overviewSet), /Liquidates at/);
+  assert.match(text(n.overviewSet), /has set a settlement LTV of 80\.0%/);
+  assert.doesNotMatch(text(n.overviewUnset), /settlement LTV/);
+});
+
+test("over some events the marks are those events' days, and over every event the whole history's", () => {
+  const DAY = 86_400;
+  const j = load("sample");
+  const { timeline } = parts(j);
+  const { oraclePrice } = j.head.market;
+  const bare = lidoLendFlowEvents(flowRows(timeline, j.positions[0].owner), M);
+  const rows = lidoLendFlowEvents(
+    flowRows(timeline, j.positions[0].owner),
+    M,
+    new Map(bare.map((e) => [Math.floor(e.ts / DAY), oraclePrice])),
+  );
+  const opts = {
+    loanSymbol: M.loan.symbol,
+    collSymbol: M.collateral.symbol,
+    loanAddress: M.loan.address,
+    collAddress: M.collateral.address,
+    lltv: M.lltv,
+    now: timeline.events.at(-1).timestamp + 5 * DAY,
+    live: null,
+  };
+  const replay = morphoFlowReplay(rows, opts);
+  const ticks = (t) => {
+    const m = buildFlowModel(t);
+    return m.ticks.map((x) => ({ ...x, day: x.day + m.start / (DAY * 1000) }));
+  };
+  const whole = ticks(morphoFlowTimeline(rows, opts));
+  // The strip asks by the timeline's event ids.
+  const marks = (events) => morphoFlowMarks(replay, opts, new Set(events.map((e) => e.id)));
+  assert.deepEqual(ticks(marks(timeline.events)), whole);
+  const settled = timeline.events.filter((e) => e.context.data.src === "settle");
+  assert.ok(settled.length > 0);
+  const days = new Set(settled.map((e) => Math.floor(e.timestamp / DAY)));
+  assert.deepEqual(
+    ticks(marks(settled)).map((t) => t.day),
+    [...days],
+  );
+  assert.equal(marks([]), null);
+});
