@@ -52,6 +52,9 @@ import {
 } from "./chain-truth-tower";
 
 /** Every bucket an Aave-family position can fill, in drawing order. */
+/** The headline words: the supply side counts every supply, collateral or not. */
+export const AAVE_V3_FLOW_LABELS: FlowTimeline["labels"] = { collateral: "Supplied", debt: "Debt" };
+
 export const AAVE_V3_FLOW_BUCKETS: FlowBucket[] = [
   { key: "deposited", label: "Supplied", event: "Supply", side: "collateral", dir: "in" },
   {
@@ -283,6 +286,7 @@ export function aaveV3FlowTimeline(
     live: aaveV3FlowLive(tower),
     todayPrices,
     totalEvents: flows.events.length,
+    labels: AAVE_V3_FLOW_LABELS,
   };
 }
 
@@ -316,6 +320,7 @@ export function flowMarks(flows: FlowEvent[]): FlowTimeline | null {
     ),
     live: { collateralUsd: 0, debtUsd: 0 },
     totalEvents: flows.length,
+    labels: AAVE_V3_FLOW_LABELS,
   };
 }
 
@@ -660,13 +665,14 @@ export function aaveV3FlowSeriesTimeline(
   tower: ChainTruthTowerData | null,
   todayPrices: Record<string, number> | undefined,
 ): FlowTimeline | null {
-  return flowSeriesTimeline(
+  const t = flowSeriesTimeline(
     series,
     AAVE_V3_FLOW_BUCKETS,
     tower?.valued === true ? aaveV3FlowLive(tower) : null,
     todayPrices,
     AAVE_V3_SERVED_NOTE,
   );
+  return t && { ...t, labels: AAVE_V3_FLOW_LABELS };
 }
 
 /** Any family's day rows as the scrubber's timeline. `live` is the ledger's
