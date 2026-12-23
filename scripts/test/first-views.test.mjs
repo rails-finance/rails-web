@@ -167,6 +167,15 @@ test("Maker: the stability fee's tip says what it comes to a year on today's deb
   lacks("makerUnread", "comes to about");
 });
 
+test("Maker: the liquidation price's tip says how far the price can fall to it", () => {
+  // $1,485 against Maker's $3,000.
+  has("makerLive", "The price can fall 51% before liquidation.");
+  has("makerCapped", "Maker's capped price can fall 51% before liquidation.");
+  // Under the line there is no fall left to state.
+  lacks("makerUnder", "before liquidation");
+  lacks("makerNoDebt", "before liquidation");
+});
+
 test("Maker: a closed vault's peak debt says in its tip what it is measured at", () => {
   has("makerClosed", "The most the vault owed at any of its events, stability fee accrued to that event included.");
 });

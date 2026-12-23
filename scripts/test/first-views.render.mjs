@@ -512,6 +512,8 @@ process.stdout.write(
     makerLedgerReading: ledger(false),
     makerLedgerFailed: ledger(true),
     makerQuiet: notice(makerView(), 1.5),
+    makerUnder: maker(makerView({ priceUsd: 1400, collateralUsd: 14000 })),
+    makerCapped: maker(makerView({ priceCap: { capUsd: 3000, oracleUsd: 3500 } })),
     makerNoDebt: maker(makerView(NO_DEBT)),
     makerLiquidated: maker(
       makerView({ status: "liquidated", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, everLiquidated: true }),

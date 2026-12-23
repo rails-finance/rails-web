@@ -385,6 +385,8 @@ export const liquidationPriceProv = (
   inkHuman: string,
   /** The result as the inputs above make it (ui-jobs 743). */
   result?: string,
+  /** How far Maker's price can fall to it, as the figure's tip states it. */
+  fall?: { price: string; drop: string },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -397,6 +399,17 @@ export const liquidationPriceProv = (
     { label: "mat", value: matPct, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat — liquidation ratio" },
     { label: "ink", value: inkHuman, kind: "chain", pclass: "state", note: "urn.ink collateral" },
     ...(result ? [{ label: "debt × mat ÷ ink", value: result, kind: "derived" as const, step: true as const }] : []),
+    ...(fall
+      ? [
+          { label: "Maker's price", value: fall.price, kind: "chain" as const, note: "spot × par × mat" },
+          {
+            label: "1 − liquidation price ÷ Maker's price",
+            value: fall.drop,
+            kind: "derived" as const,
+            step: true as const,
+          },
+        ]
+      : []),
   ],
 });
 
