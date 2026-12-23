@@ -203,7 +203,7 @@ function Owner({ row, href }: { row: AaveV3PositionRow; href: string }) {
       <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 sm:hidden">
         <PastLiquidations row={row} />
         <StatusDot tone={status.tone} />
-        {row.status === "open" ? <span className="sr-only">Open</span> : status.word}
+        <span className={row.status === "open" ? "sr-only" : undefined}>{status.word}</span>
         <MountedAge from={row.lastActivityAt} short />
       </span>
     </span>
