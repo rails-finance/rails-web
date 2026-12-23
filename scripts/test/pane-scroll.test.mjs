@@ -13,6 +13,8 @@ const M = paneMap(100, 400, [
 
 test("over the first row the list is at today", () => {
   assert.equal(paneAt(M, 100), null);
+  // A scroll to the top stops on a whole pixel, a little past it.
+  assert.equal(paneAt(M, 100.6), null);
   assert.deepEqual(paneY(M, 400), { y: 100, row: 0 });
 });
 
